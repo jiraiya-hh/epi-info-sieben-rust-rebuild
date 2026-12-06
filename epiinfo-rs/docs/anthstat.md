@@ -80,7 +80,7 @@ Each numbered step is one commit. After each, run the workspace test gate with C
 5. **Run saved expressions.** Implement the two function names in epi-analysis's existing evaluator (`src/program/interp.rs:1376`). Enter's check code and calculated fields already call it. Compare a grid of historical calls directly with the C# library, then run the Nutrition project on a copy. Check units, reference switch, rounded fields, parent links, failed saves and recovery. Report a missing or corrupted table before changing derived fields.
 6. **Expose one visit in StatCalc**, accessible from the start window. Select reference, sex, age or dates, units, position and oedema. Show score, percentile, flag and reference together. Check the display against the same fixtures. A following commit can add a Dashboard growth chart for one child's visits, checked against guide pp. 11-6–11-13.
 
-Decisions taken by the owner (2026-12-02): ship all three references with their own notices; restore ZSCORE and PFROMZ in Analysis; leave out NCHS 1977/78.
+Decisions taken by the owner (2026-12-02): ship all three references with their own notices; restore ZSCORE and PFROMZ in Analysis. NCHS 1977/78 was first left out, then added in v0.1.8 (see below).
 
 WHO 2007 assessments start at 61 months, the first row of the published
 tables. The anthroplus 1.1.0 oracle also scores month 60. For younger
