@@ -4,7 +4,12 @@ Epi Info Sieben is an independent Rust rebuild of Epi Info 7 for public health w
 
 [Download Epi Info Sieben](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest) · [Mac installation](epiinfo-rs/packaging/macos/README.txt) · [User guide](epiinfo-rs/apps/launcher/src/guide.html)
 
-CDC did not develop, review, endorse or support this rebuild. Epi Info™ is a CDC trademark. [CDC’s Epi Info](https://www.cdc.gov/epiinfo).
+> **Independent project — not CDC.** This is an independent rebuild. It is not
+> made, endorsed, reviewed or supported by the U.S. Centers for Disease Control
+> and Prevention (CDC). CDC has no connection with it and no responsibility for
+> it; please do not contact CDC about it. Epi Info™ is a trademark of CDC, used
+> here only to say where this work comes from. CDC's official Epi Info is at
+> <https://www.cdc.gov/epiinfo>.
 
 ## Where it stands in v0.1.8
 
