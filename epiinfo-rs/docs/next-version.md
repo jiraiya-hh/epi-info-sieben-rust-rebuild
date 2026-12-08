@@ -11,6 +11,20 @@ The Dashboard growth chart (one child's visits against the 5th, 50th and
 95th percentiles) and the historical NCHS 1977/78 reference shipped in
 v0.1.8. See the [AnthStat notes](anthstat.md).
 
+## Next round: complete the partial Analysis commands
+
+From the [chapter 13 checklist](chapter-13.md) (24 work, 30 partial). Small
+commits, each checked against the guide and CDC's code:
+
+- FREQ: wildcard exclusions. TABLES: several exposures in one command.
+- MEANS: STRATAVAR and OUTTABLE. LOGISTIC: NOINTERCEPT. GRAPH: WEIGHTVAR.
+- WRITE: Excel output. Then the remaining partial rows in the checklist
+  (KMSURVIVAL, COXPH, REGRESS, LIST, SET, DIALOG and others), one option
+  at a time. DEFINE DLLOBJECT stays out (Windows DLLs).
+
+Later idea (not planned): StatCalc in the browser through WebAssembly —
+static hosting, no server, data stays on the user's device.
+
 ## Next round: performance review
 
 Review the Rust workspace, including shared data readers, statistics, and each desktop tool. Start with the reported Analysis lag.
