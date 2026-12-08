@@ -486,7 +486,11 @@ impl Session {
             }
             Stmt::DefineObject { name, class } => self.objects.define(name, class).map_err(fail)?,
             Stmt::Define { name, kind, scope } => {
-                self.data(line)?;
+                // STANDARD works on the current data; GLOBAL / PERMANENT live in
+                // the memory region and need no record.
+                if *scope == DefineScope::Standard {
+                    self.data(line)?;
+                }
                 if self.groups.contains_key(&name.to_ascii_uppercase()) || self.data.as_ref().is_some_and(|d| d.column(name).is_some()) {
                     return Err(fail(format!("\"{name}\" already exists")));
                 }
@@ -1355,13 +1359,23 @@ impl Session {
     fn assign_global(&mut self, name: &str, expr: &Expr, mask: &[bool]) -> Result<(), String> {
         let mut expr = expr.clone();
         self.objects.bind(&mut expr)?;
-        let (v, notes) = {
-            let d = self.data.as_ref().ok_or("no data: use READ first")?;
-            let sel = self.selection();
-            let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else { return Ok(()); };
-            let mut notes = std::collections::BTreeSet::new();
-            let v = eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|e| e)?;
-            (v, notes)
+        let (v, notes) = match self.data.as_ref() {
+            Some(d) => {
+                let sel = self.selection();
+                let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else { return Ok(()); };
+                let mut notes = std::collections::BTreeSet::new();
+                let v = eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|e| e)?;
+                (v, notes)
+            }
+            None => {
+                // No record to evaluate against: constants (and functions of
+                // them) have a value; a field reference still needs READ.
+                let d = Dataset { columns: Vec::new() };
+                let mut notes = std::collections::BTreeSet::new();
+                let v = eval_with_notes(&expr, &d, 0, &mut |s| { notes.insert(s.to_owned()); })
+                    .map_err(|e| if e.starts_with("there is no variable called") { "no data: use READ first".to_string() } else { e })?;
+                (v, notes)
+            }
         };
         self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
         self.globals.push((name.to_string(), v));
@@ -1387,7 +1401,7 @@ impl Session {
             .map(|(_, v)| v.clone())
             .unwrap_or(Val::Missing);
         let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(&v));
-        let d = self.data.as_mut().expect("checked by caller");
+        let Some(d) = self.data.as_mut() else { return Ok(()); };
         let n = d.rows();
         let data = build(kind, &vec![v; n]).map_err(|e| format!("\"{name}\": {e}"))?;
         d.set_column(Column { name: name.to_string(), data, labels: None });
