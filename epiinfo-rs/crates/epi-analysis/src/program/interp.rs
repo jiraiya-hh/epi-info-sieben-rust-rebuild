@@ -7,7 +7,7 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, Stmt, TypeoutStyle};
+use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Stmt, TypeoutStyle};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
@@ -229,6 +229,25 @@ impl Session {
             }
         }
         Ok(())
+    }
+
+    /// Parse and run one program's text, with the RUNPGM depth guard.
+    fn run_program_src(&mut self, src: &str, label: &str, line: usize) -> Result<(), RunError> {
+        if self.depth >= 10 {
+            return Err(RunError { line, message: "RUNPGM goes more than 10 programs deep (does a program run itself?)".into() });
+        }
+        let prog = super::parse(src).map_err(|e| RunError { line, message: format!("{label}: {e}") })?;
+        self.say(format!("\n  RUNPGM {label}\n"));
+        self.depth += 1;
+        let r = self.run(&prog);
+        self.depth -= 1;
+        r.map_err(|e| RunError { line, message: format!("{label} line {}: {}", e.line, e.message) })
+    }
+
+    /// The text of the program `name` saved in `project`, if any.
+    fn project_program(project: &std::path::Path, name: &str) -> Result<Option<String>, String> {
+        let programs = epi_data::programs(project).map_err(|e| format!("{}: {e}", project.display()))?;
+        Ok(programs.into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| c))
     }
 
     fn data(&self, line: usize) -> Result<&Dataset, RunError> {
@@ -1028,18 +1047,33 @@ impl Session {
                     self.say(format!("\n  CLOSEOUT: {} closed\n", p.display()));
                 }
             }
-            Stmt::RunPgm(path) => {
-                if self.depth >= 10 {
-                    return Err(fail("RUNPGM goes more than 10 programs deep (does a program run itself?)".into()));
+            Stmt::RunPgm(which) => {
+                match which {
+                    RunPgm::File(path) => {
+                        let p = epi_data::resolve(&self.base_dir, path);
+                        match std::fs::read_to_string(&p) {
+                            Ok(src) => self.run_program_src(&src, &p.display().to_string(), line)?,
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                                // Epi Info: RUNPGM "Name" runs a program saved
+                                // in the project READ.
+                                let Some(proj) = self.source_file.clone() else {
+                                    return Err(fail(format!("{}: {e}", p.display())));
+                                };
+                                match Self::project_program(&proj, path) {
+                                    Ok(Some(src)) => self.run_program_src(&src, &format!("{path} in {}", proj.display()), line)?,
+                                    Ok(None) => return Err(fail(format!("{}: {e}", p.display()))),
+                                    Err(msg) => return Err(fail(msg)),
+                                }
+                            }
+                            Err(e) => return Err(fail(format!("{}: {e}", p.display()))),
+                        }
+                    }
+                    RunPgm::Project { project, name } => {
+                        let p = epi_data::resolve(&self.base_dir, project);
+                        let src = Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| fail(format!("{}: no program called \"{name}\"", p.display())))?;
+                        self.run_program_src(&src, &format!("{name} in {}", p.display()), line)?;
+                    }
                 }
-                let p = epi_data::resolve(&self.base_dir, path);
-                let src = std::fs::read_to_string(&p).map_err(|e| fail(format!("{}: {e}", p.display())))?;
-                let prog = super::parse(&src).map_err(|e| fail(format!("{}: {e}", p.display())))?;
-                self.say(format!("\n  RUNPGM {}\n", p.display()));
-                self.depth += 1;
-                let r = self.run(&prog);
-                self.depth -= 1;
-                r.map_err(|e| fail(format!("{} line {}: {}", p.display(), e.line, e.message)))?;
             }
             Stmt::DeleteFile(pattern,silent) => {
                 let paths = super::delete::files(&self.base_dir, pattern, self.source_file.as_deref()).map_err(fail)?;

@@ -58,6 +58,18 @@ fn as_text(v: Value) -> Option<String> {
     }
 }
 
+/// The programs saved in a project's `metaPrograms` table, as (name, content);
+/// none when the project has no such table. Used by Analysis RUNPGM.
+pub fn read_programs(path: &Path) -> Result<Vec<(String, String)>, DataError> {
+    let conn = open(path)?;
+    let Some(table) = conn.table("metaPrograms")? else { return Ok(Vec::new()) };
+    let cols = conn.columns(&table)?;
+    let name = cols.iter().find(|c| c.eq_ignore_ascii_case("Name")).cloned().unwrap_or_else(|| "Name".into());
+    let content = cols.iter().find(|c| c.eq_ignore_ascii_case("Content")).cloned().unwrap_or_else(|| "Content".into());
+    let rows = conn.rows(&format!("SELECT {}, {} FROM {}", ident(&name), ident(&content), ident(&table)), &[])?;
+    Ok(rows.into_iter().filter_map(|r| Some((r[0].text()?, r[1].text().unwrap_or_default()))).collect())
+}
+
 /// Read a whole table; each column's kind is detected from its values, as
 /// for CSV files.
 pub fn read_table(path: &Path, table: &str) -> Result<Dataset, DataError> {

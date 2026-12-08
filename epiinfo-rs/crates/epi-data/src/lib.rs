@@ -11,7 +11,7 @@ pub mod date;
 pub mod excel;
 pub mod mdb;
 pub mod open;
-pub use open::{home, open, open_scoped, parts, resolve, temp_dir};
+pub use open::{home, open, open_scoped, parts, programs, resolve, temp_dir};
 pub mod sqlite;
 pub mod project;
 pub mod write;

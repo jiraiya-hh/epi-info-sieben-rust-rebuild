@@ -59,7 +59,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-72 | REGRESS | Works | Fits linear models; NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |
 | 13-75 | ROUTEOUT | Works | Writes subsequent output to a file in replace or append mode. |
-| 13-76 | RUNPGM | Partial | Runs a program file. Project-library program lookup is missing. |
+| 13-76 | RUNPGM | Works | Runs a program file. `RUNPGM "Name"` runs a program saved in the project READ and `RUNPGM {project}:Name` one saved in another project, reading the project's metaPrograms table (Access .mdb/.accdb and SQLite). The rebuild's own projects don't create metaPrograms, so programs are saved in Epi Info 7; reading them is enough. |
 | 13-77 | SELECT | Works | Filters rows by an expression. |
 | 13-79 | SET | Partial | Supports record selection and output settings. Several statistics detail levels share one setting. |
 | 13-81 | SORT | Works | Orders rows by one or more keys. |

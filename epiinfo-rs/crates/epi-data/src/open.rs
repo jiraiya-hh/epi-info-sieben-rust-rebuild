@@ -47,6 +47,24 @@ pub fn open_scoped(path: &Path, what: Option<&str>, scope: crate::sqlite::Scope)
     }
 }
 
+/// The programs saved in a project's `metaPrograms` table, as (name, content),
+/// for any project Analysis can open: Access (.mdb/.accdb), SQLite and
+/// PostgreSQL. An empty list when the file is not a project or holds none.
+pub fn programs(path: &Path) -> Result<Vec<(String, String)>, DataError> {
+    if crate::db::is_url(&path.to_string_lossy()) {
+        return sqlite::read_programs(path);
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "db" | "sqlite" | "sqlite3" => sqlite::read_programs(path),
+        "mdb" | "accdb" => {
+            let p = MdbProject::open(path)?;
+            sqlite::read_programs(p.sqlite_file())
+        }
+        _ => Ok(Vec::new()),
+    }
+}
+
 /// Forms first (by name, any case), then raw tables.
 fn pick(
     what: Option<&str>,
