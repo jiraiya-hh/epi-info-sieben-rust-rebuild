@@ -19,7 +19,7 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
 | 13-15 | CLICK / END-CLICK | Works | Runs the field’s click block. |
 | 13-16 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
-| 13-18 | GOTO | Partial | Moves to a field or a page by name or number. Relative page offsets are missing. |
+| 13-18 | GOTO | Works | Moves to a field or a page by name or number; `GOTO +1` and `GOTO -1` move relative to the current page and stay put at the ends. `GOTO +2` moves two pages on; Epi Info 7 treats only +1 and -1 as relative and reads `+2` as page 2. |
 | 13-20 | HIDE | Works | Hides named fields and preserves their values. |
 | 13-20 | UNHIDE | Works | Shows hidden fields again. |
 | 13-22 | IF / THEN / ELSE | Works | Runs conditional blocks, including nested conditions. |
