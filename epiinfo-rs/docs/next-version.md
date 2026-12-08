@@ -17,7 +17,7 @@ From the [chapter 13 checklist](chapter-13.md) (24 work, 30 partial). Small
 commits, each checked against the guide and CDC's code:
 
 - FREQ: wildcard exclusions. TABLES: several exposures in one command.
-- MEANS: STRATAVAR and OUTTABLE. LOGISTIC: NOINTERCEPT. GRAPH: WEIGHTVAR.
+- MEANS: STRATAVAR and OUTTABLE (done). LOGISTIC: NOINTERCEPT. GRAPH: WEIGHTVAR.
 - WRITE: Excel output. Then the remaining partial rows in the checklist
   (KMSURVIVAL, COXPH, REGRESS, LIST, SET, DIALOG and others), one option
   at a time. DEFINE DLLOBJECT stays out (Windows DLLs).

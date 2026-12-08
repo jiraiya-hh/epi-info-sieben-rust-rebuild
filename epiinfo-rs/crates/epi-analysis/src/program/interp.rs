@@ -728,26 +728,33 @@ impl Session {
                 };
                 self.say(format!("\n  WRITE: {written} records, {} variables to {target}\n", out.columns.len()));
             }
-            Stmt::Means { var, by, weight, strata } => {
-                if let Some(fields) = self.groups.get(&var.to_ascii_uppercase()).cloned() {
-                    for field in fields {
-                        self.exec(&Located { line, stmt: Stmt::Means { var:field, by:by.clone(), weight:weight.clone(), strata:strata.clone() } },mask)?;
-                    }
-                    return Ok(());
-                }
+            Stmt::Means { var, by, weight, strata, out } => {
+                // a GROUP name runs MEANS for each member (one OUTTABLE for all)
+                let fields = self.groups.get(&var.to_ascii_uppercase()).cloned().unwrap_or_else(|| vec![var.clone()]);
                 let cur = self.current(line)?;
                 let before = cur.rows();
                 let cur = weighted(cur, weight).map_err(|m| fail(m))?;
                 if let Some(n) = weight_note(before, weight, cur.rows()) {
                     self.say(n);
                 }
-                // STRATAVAR: one report per stratum, as FREQ does
-                for (label, part) in strata_groups(cur, strata.as_deref()).map_err(|m| fail(m))? {
-                    if let Some(l) = label {
-                        self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
+                let mut results = Vec::new();
+                for field in &fields {
+                    // STRATAVAR: one report per stratum, as FREQ does
+                    for (label, part) in strata_groups(cur.clone(), strata.as_deref()).map_err(|m| fail(m))? {
+                        if let Some(l) = &label {
+                            self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
+                        }
+                        let m = means(&part, field, by.as_deref()).map_err(|e| fail(e.to_string()))?;
+                        self.say(report::means(&m));
+                        results.push((m, label));
                     }
-                    let m = means(&part, var, by.as_deref()).map_err(|e| fail(e.to_string()))?;
-                    self.say(report::means(&m));
+                }
+                if let Some(to) = out {
+                    let parts: Vec<_> = results.iter().map(|(m, l)| (m, l.clone())).collect();
+                    let t = crate::means::means_table(&parts, strata.as_deref());
+                    self.say(format!("\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n", t.rows()));
+                    self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+                    self.tables.push((to.clone(), t));
                 }
             }
             Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } => {

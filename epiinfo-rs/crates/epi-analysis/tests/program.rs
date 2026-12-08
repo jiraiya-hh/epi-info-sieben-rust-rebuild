@@ -327,6 +327,39 @@ fn means_by_stratum() {
     assert_eq!(mean_line(loikaw), mean_line(one.output.rsplit("SELECT").next().unwrap()), "{}\n---\n{}", loikaw, one.output);
 }
 
+/// MEANS … OUTTABLE=: one row per stratum and group, with the report's
+/// statistics; mean, maximum and SD agree with SUMMARIZE.
+#[test]
+fn means_outtable() {
+    use epi_data::ColumnData::Number;
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut s = Session::new(&dir);
+    s.run(&parse("READ {cases.csv}\nMEANS AGE ILL STRATAVAR=VILLAGE OUTTABLE=AgeStats\nSUMMARIZE M::AVG(AGE), X::MAX(AGE), SD::STDEV(AGE) TO Ref STRATAVAR=VILLAGE ILL\nREAD AgeStats\n").unwrap()).unwrap();
+    let out = s.data.clone().unwrap();
+    let names: Vec<&str> = out.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(&names[..5], ["Variable", "VILLAGE", "ILL", "Obs", "Total"], "{}", s.output);
+    s.run(&parse("READ Ref\n").unwrap()).unwrap();
+    let rf = s.data.clone().unwrap();
+    let text = |d: &epi_data::Dataset, c: &str, i: usize| d.column(c).unwrap().data.display(i).unwrap_or_default();
+    let num = |d: &epi_data::Dataset, c: &str, i: usize| match &d.column(c).unwrap().data {
+        Number(v) => v[i].unwrap(),
+        other => panic!("{c} is {other:?}"),
+    };
+    let mut checked = 0;
+    for i in 0..out.rows() {
+        let (v, g) = (text(&out, "VILLAGE", i), text(&out, "ILL", i));
+        let Some(j) = (0..rf.rows()).find(|&j| text(&rf, "VILLAGE", j) == v && text(&rf, "ILL", j) == g) else { continue };
+        for (a, b) in [("Mean", "M"), ("Maximum", "X")] {
+            assert!((num(&out, a, i) - num(&rf, b, j)).abs() < 1e-9, "{v}/{g} {a}");
+        }
+        if num(&out, "Obs", i) > 1.0 {
+            assert!((num(&out, "StdDev", i) - num(&rf, "SD", j)).abs() < 1e-9, "{v}/{g} SD");
+        }
+        checked += 1;
+    }
+    assert!(checked >= 2, "matched {checked} rows\n{}", s.output);
+}
+
 /// GRAPH … WEIGHTVAR=: a summary table (Oswego counts) charts like the
 /// 75 individual records it stands for.
 #[test]
