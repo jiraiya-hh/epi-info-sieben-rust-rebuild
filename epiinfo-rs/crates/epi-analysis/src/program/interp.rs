@@ -902,17 +902,12 @@ impl Session {
                 }
                 self.say(report::regress(&r, *confidence));
             }
-            Stmt::List { vars } => {
-                let vars = self.group_members(vars);
+            Stmt::List { vars, except } => {
                 let cur = self.current(line)?;
-                let cols: Vec<&Column> = if vars.is_empty() {
-                    let names = self.star_names(&cur);
-                    cur.columns.iter().filter(|c| names.contains(&c.name)).collect()
-                } else {
-                    vars.iter()
-                        .map(|v| cur.column(v).ok_or_else(|| fail(format!("there is no variable called \"{v}\""))))
-                        .collect::<Result<_, _>>()?
-                };
+                let names = self.freq_names(&cur, vars, except);
+                let cols: Vec<&Column> = names.iter()
+                    .map(|v| cur.column(v).ok_or_else(|| fail(format!("there is no variable called \"{v}\""))))
+                    .collect::<Result<_, _>>()?;
                 self.say(table_text(&cur, &cols));
             }
             Stmt::Sort { keys } if keys.is_empty() => {

@@ -198,6 +198,8 @@ pub struct SimpleD {
     pub text: String,
     pub vars: Vec<String>,
     pub descending: bool,
+    /// LIST: all variables except the selected ones.
+    pub all_except: bool,
 }
 
 /// WRITE: where, how, which variables.
@@ -376,7 +378,16 @@ impl Dialog {
                 need(&d.text, "a variable to sort by")?;
                 Ok(format!("SORT {}{}", q(&d.text), if d.descending { " DESCENDING" } else { "" }))
             }
-            Dialog::List(d) => Ok(if d.vars.is_empty() { "LIST *".into() } else { format!("LIST {}", d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ")) }),
+            Dialog::List(d) => {
+                let names = d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ");
+                let fields = match (d.all_except, names.is_empty()) {
+                    (true, true) => "*".into(),
+                    (true, false) => format!("* EXCEPT {names}"),
+                    (false, true) => "*".into(),
+                    _ => names,
+                };
+                Ok(format!("LIST {fields}"))
+            }
             Dialog::Write(d) => {
                 need(&d.path, "the file")?;
                 if d.database {
@@ -579,6 +590,8 @@ impl Dialog {
                 ui.end_row();
             }
             Dialog::List(d) => {
+                ui.checkbox(&mut d.all_except, "All except selected");
+                ui.end_row();
                 ui.label("Variables");
                 checklist(ui, "list-vars", &mut d.vars, &vars.names(any));
                 ui.end_row();
@@ -839,6 +852,7 @@ mod tests {
         let d = Dialog::Read(ReadD { path: "/data/Sample.mdb".into(), part: "Oswego".into(), ..Default::default() });
         assert_eq!(d.command().unwrap(), "READ {/data/Sample.mdb}:Oswego");
         assert_eq!(Dialog::List(SimpleD::default()).command().unwrap(), "LIST *");
+        assert_eq!(Dialog::List(SimpleD { all_except: true, vars: vec!["AGE".into(), "SEX".into()], ..Default::default() }).command().unwrap(), "LIST * EXCEPT AGE SEX");
         let d = Dialog::Means(MeansD { var: "NUMCIGAR".into(), by: "SEX".into(), strata: "STRATA".into(), survey: SurveyD { psu: "PSUID".into(), weight: "SAMPW".into() } });
         assert_eq!(d.command().unwrap(), "MEANS NUMCIGAR SEX STRATAVAR=STRATA WEIGHTVAR=SAMPW PSUVAR=PSUID");
     }

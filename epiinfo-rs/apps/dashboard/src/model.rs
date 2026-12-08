@@ -210,7 +210,7 @@ impl Card {
             Stmt::Freq { vars, .. } => Card { a: vars.join(" "), ..Card::new(Kind::Frequency) },
             Stmt::Tables { exposure, outcome, .. } => Card { a: exposure.clone(), b: outcome.clone(), ..Card::new(Kind::Table) },
             Stmt::Means { var, by, .. } => Card { a: var.clone(), b: by.clone().unwrap_or_default(), ..Card::new(Kind::Means) },
-            Stmt::List { vars } => Card { a: vars.join(" "), ..Card::new(Kind::List) },
+            Stmt::List { vars, .. } => Card { a: vars.join(" "), ..Card::new(Kind::List) },
             Stmt::MapAreas { agg, var, key, shapes, feature_key, background, points, .. } => {
                 let (lat, lon, point_group) = points.as_ref().map(|(a, b, g)| (a.clone(), b.clone(), g.clone().unwrap_or_default())).unwrap_or_default();
                 Card { a: var.clone(), b: key.clone(), file: shapes.clone(), c: feature_key.clone(), agg: agg.clone(), background: *background, lat, lon, point_group, ..Card::new(Kind::Map) }

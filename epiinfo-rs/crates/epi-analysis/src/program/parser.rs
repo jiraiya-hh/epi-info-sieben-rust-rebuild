@@ -166,7 +166,7 @@ pub enum Stmt {
     /// REGRESS outcome = terms [PVALUE=95%]
     /// `intercept: false` with NOINTERCEPT.
     Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String>, intercept: bool },
-    List { vars: Vec<String> },
+    List { vars: Vec<String>, except: Vec<String> },
     Sort { keys: Vec<(String, bool)> },
     Typeout(String),
     /// A command this rebuild does not run yet (kept so the rest runs).
@@ -1269,17 +1269,17 @@ impl Parser {
             "WRITE" => self.write(line),
             "GRAPH" => self.graph(line),
             "LIST" => {
-                let mut vars = Vec::new();
-                while !self.at_eol() {
-                    match self.next() {
-                        Some(Tok::Ident(s)) if s.contains('=') => {}
-                        Some(Tok::Ident(s)) => vars.push(s),
-                        Some(Tok::Op("*")) => vars.clear(),
-                        _ => {}
+                let (mut vars, _opts) = self.vars_and_options()?;
+                vars.retain(|v| !v.eq_ignore_ascii_case("GRIDTABLE"));
+                let mut except = Vec::new();
+                if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
+                    if i != 1 || vars[0] != "*" || vars.len() < 3 {
+                        return Err(self.err_at(line, "use LIST * EXCEPT followed by variable names".into()));
                     }
+                    except = vars.split_off(2);
+                    vars.pop();
                 }
-                self.skip_newlines();
-                Ok(Stmt::List { vars })
+                Ok(Stmt::List { vars, except })
             }
             "SORT" => {
                 let mut keys = Vec::new();

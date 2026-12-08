@@ -48,7 +48,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-52 | GRAPH | Works | Draws charts, including epi curves, scatter and box plots. WEIGHTVAR counts each record by its weight. |
 | 13-55 | IF / THEN / ELSE | Partial | Evaluates conditions per record. Only assignment, definition, recode and nested IF can run inside the block. |
 | 13-58 | KMSURVIVAL | Done | Calculates and plots survival. OUTTABLE saves the life table (group, time, at risk, failures, censored, survival, standard error, confidence limits) as a session table to READ; Epi Info 7 reads OUTTABLE but does not save a table. |
-| 13-59 | LIST | Partial | Lists named fields or all visible fields. EXCEPT and GRIDTABLE are read as field names. |
+| 13-59 | LIST | Works | Lists named fields or all visible fields; * EXCEPT drops named fields and GRIDTABLE is accepted as a display option. |
 | 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-61 | MEANS | Done | Reports numeric summaries with an optional group, weight or STRATAVAR (one report per stratum). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |

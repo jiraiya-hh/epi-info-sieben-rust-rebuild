@@ -321,6 +321,18 @@ fn freq_wildcard_except_preserves_field_order() {
     assert_eq!(actual.output, expected.output);
 }
 
+#[test]
+fn list_except_and_gridtable() {
+    let dir = setup("list-except");
+    // LIST * EXCEPT names lists everything else; GRIDTABLE is a no-op option.
+    let except = run(&dir, "READ {outbreak.csv}\nLIST * EXCEPT Age ID");
+    let explicit = run(&dir, "READ {outbreak.csv}\nLIST Sex Ill Supper Onset");
+    assert_eq!(except.output, explicit.output);
+    let grid = run(&dir, "READ {outbreak.csv}\nLIST ID Age GRIDTABLE");
+    let plain = run(&dir, "READ {outbreak.csv}\nLIST ID Age");
+    assert_eq!(grid.output, plain.output);
+}
+
 /// TABLES A B OUTCOME: one table per exposure, the last variable the outcome.
 #[test]
 fn tables_with_several_exposures() {
