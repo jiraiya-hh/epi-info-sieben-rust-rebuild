@@ -16,6 +16,32 @@ pub fn cells(row_var: &str, col_var: &str, rows: &[String], cols: &[String], cou
     cells_with(row_var, col_var, rows, cols, counts, false)
 }
 
+/// The detail levels of `SET STATISTICS`, as CDC names them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatisticsLevel {
+    None,
+    Minimal,
+    Intermediate,
+    Complete,
+}
+
+impl StatisticsLevel {
+    /// Whether FREQ limits and TABLES statistics are shown at all.
+    pub fn enabled(self) -> bool {
+        self != StatisticsLevel::None
+    }
+
+    /// The command spelling.
+    pub fn name(self) -> &'static str {
+        match self {
+            StatisticsLevel::None => "NONE",
+            StatisticsLevel::Minimal => "MINIMAL",
+            StatisticsLevel::Intermediate => "INTERMEDIATE",
+            StatisticsLevel::Complete => "COMPLETE",
+        }
+    }
+}
+
 /// How tables are printed (Analysis SET PERCENTS / STATISTICS).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Show {
@@ -23,11 +49,13 @@ pub struct Show {
     pub percents: bool,
     /// Confidence limits and tests (STATISTICS=NONE leaves them out).
     pub statistics: bool,
+    /// How much 2 x 2 detail to show (the SET STATISTICS level).
+    pub level: StatisticsLevel,
 }
 
 impl Default for Show {
     fn default() -> Show {
-        Show { percents: false, statistics: true }
+        Show { percents: false, statistics: true, level: StatisticsLevel::Complete }
     }
 }
 
@@ -77,45 +105,82 @@ pub fn cells_with(row_var: &str, col_var: &str, rows: &[String], cols: &[String]
 }
 
 pub fn two_by_two(r: &epi_stats::TwoByTwoResults) -> String {
+    two_by_two_with(r, StatisticsLevel::Complete)
+}
+
+fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> String {
     let mut o = String::new();
     let pct = (r.confidence * 100.0).round();
     writeln!(o, "  {:<32}{:>10}  {:>10}  {:>10}", "", "Estimate", "Lower", "Upper").unwrap();
     writeln!(o, "  {:<32}{:>34}", "", format!("{pct}% confidence interval")).unwrap();
-    row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
-    if let Some(e) = r.exact {
-        row(
-            &mut o,
-            "Odds ratio (MLE)",
-            &Estimate { value: Some(e.cmle), lower: Some(e.midp_lower), upper: Some(e.midp_upper) },
-            "M",
-        );
-        row(
-            &mut o,
-            "",
-            &Estimate { value: None, lower: Some(e.fisher_lower), upper: Some(e.fisher_upper) },
-            "F",
-        );
+    match level {
+        StatisticsLevel::Minimal => {
+            row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
+            row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
+        }
+        StatisticsLevel::Intermediate => {
+            row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
+            row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
+            row(&mut o, "Risk difference (RD%)", &r.risk_difference, "T");
+        }
+        StatisticsLevel::Complete => {
+            row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
+            if let Some(e) = r.exact {
+                row(
+                    &mut o,
+                    "Odds ratio (MLE)",
+                    &Estimate { value: Some(e.cmle), lower: Some(e.midp_lower), upper: Some(e.midp_upper) },
+                    "M",
+                );
+                row(
+                    &mut o,
+                    "",
+                    &Estimate { value: None, lower: Some(e.fisher_lower), upper: Some(e.fisher_upper) },
+                    "F",
+                );
+            }
+            row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
+            row(&mut o, "Risk difference (RD%)", &r.risk_difference, "T");
+            writeln!(o, "  (T = Taylor series; M = mid-p; F = Fisher exact)").unwrap();
+        }
+        StatisticsLevel::None => {}
     }
-    row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
-    row(&mut o, "Risk difference (RD%)", &r.risk_difference, "T");
-    writeln!(o, "  (T = Taylor series; M = mid-p; F = Fisher exact)").unwrap();
     writeln!(o).unwrap();
     writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", "Statistical tests", "Chi-square", "1-tailed p", "2-tailed p").unwrap();
-    for (name, x) in [
-        ("Chi-square, uncorrected", r.chi_uncorrected),
-        ("Chi-square, Mantel-Haenszel", r.chi_mantel_haenszel),
-        ("Chi-square, corrected (Yates)", r.chi_yates),
-    ] {
-        writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", name, num(x.value), "", p(x.p)).unwrap();
-    }
-    if let Some(e) = r.exact {
-        writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", "Mid-p exact", "", p(e.midp_one_tailed()), "").unwrap();
-        writeln!(o, 
-            "  {:<32}{:>10}  {:>12}  {:>12}",
-            "Fisher exact", "", p(e.fisher_p_one_tailed()), p(e.fisher_p_two_tailed)
-        ).unwrap();
-    } else {
-        writeln!(o, "  Exact tests: not computed (a row or column is empty)").unwrap();
+    match level {
+        StatisticsLevel::Minimal => {
+            writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", "Chi-square, Mantel-Haenszel", num(r.chi_mantel_haenszel.value), "", p(r.chi_mantel_haenszel.p)).unwrap();
+            fisher_row(&mut o, r);
+        }
+        StatisticsLevel::Intermediate => {
+            for (name, x) in [
+                ("Chi-square, uncorrected", r.chi_uncorrected),
+                ("Chi-square, Mantel-Haenszel", r.chi_mantel_haenszel),
+                ("Chi-square, corrected (Yates)", r.chi_yates),
+            ] {
+                writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", name, num(x.value), "", p(x.p)).unwrap();
+            }
+            fisher_row(&mut o, r);
+        }
+        StatisticsLevel::Complete => {
+            for (name, x) in [
+                ("Chi-square, uncorrected", r.chi_uncorrected),
+                ("Chi-square, Mantel-Haenszel", r.chi_mantel_haenszel),
+                ("Chi-square, corrected (Yates)", r.chi_yates),
+            ] {
+                writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", name, num(x.value), "", p(x.p)).unwrap();
+            }
+            if let Some(e) = r.exact {
+                writeln!(o, "  {:<32}{:>10}  {:>12}  {:>12}", "Mid-p exact", "", p(e.midp_one_tailed()), "").unwrap();
+                writeln!(o,
+                    "  {:<32}{:>10}  {:>12}  {:>12}",
+                    "Fisher exact", "", p(e.fisher_p_one_tailed()), p(e.fisher_p_two_tailed)
+                ).unwrap();
+            } else {
+                writeln!(o, "  Exact tests: not computed (a row or column is empty)").unwrap();
+            }
+        }
+        StatisticsLevel::None => {}
     }
     if r.lowest_expected < 5.0 {
         writeln!(o).unwrap();
@@ -128,6 +193,17 @@ pub fn two_by_two(r: &epi_stats::TwoByTwoResults) -> String {
     }
     writeln!(o).unwrap();
     o
+}
+
+fn fisher_row(o: &mut String, r: &epi_stats::TwoByTwoResults) {
+    if let Some(e) = r.exact {
+        writeln!(o,
+            "  {:<32}{:>10}  {:>12}  {:>12}",
+            "Fisher exact", "", p(e.fisher_p_one_tailed()), p(e.fisher_p_two_tailed)
+        ).unwrap();
+    } else {
+        writeln!(o, "  Exact tests: not computed (a row or column is empty)").unwrap();
+    }
 }
 
 pub fn crosstab(t: &CrossTab) -> String {
@@ -144,7 +220,7 @@ pub fn crosstab_with(t: &CrossTab, show: Show) -> String {
         return o;
     }
     match t.stats(0.95) {
-        Ok(TableStats::TwoByTwo(r)) => o.push_str(&two_by_two(&r)),
+        Ok(TableStats::TwoByTwo(r)) => o.push_str(&two_by_two_with(&r, show.level)),
         Ok(TableStats::Larger { pearson, fisher }) => {
             writeln!(o, "  {:<24}{:>10}  {:>4}  {:>12}", "", "Chi-square", "df", "p").unwrap();
             writeln!(o, "  {:<24}{:>10}  {:>4}  {:>12}", "Pearson chi-square", num(pearson.chi_square), pearson.df, p(pearson.p)).unwrap();

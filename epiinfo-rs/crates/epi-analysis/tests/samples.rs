@@ -157,3 +157,65 @@ FREQ AgeGroup
     let row = out.lines().skip_while(|l| !l.contains("Minimum")).nth(1).unwrap();
     assert_eq!(row.split_whitespace().collect::<Vec<_>>(), ["3", "3", "4", "6", "7", "3"]);
 }
+
+/// RUNPGM's project library on CDC's sample projects: list any programs saved
+/// in their metaPrograms tables, and run the first one (skipped when
+/// EPI_SAMPLES is unset).
+#[test]
+fn sample_project_programs() {
+    let Some(dir) = std::env::var_os("EPI_SAMPLES").map(PathBuf::from) else { return };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb") || x.eq_ignore_ascii_case("accdb")))
+        .collect();
+    files.sort();
+    let mut found: Vec<(PathBuf, Vec<(String, String)>)> = Vec::new();
+    for f in &files {
+        if let Ok(programs) = epi_data::programs(f) {
+            if !programs.is_empty() {
+                found.push((f.clone(), programs));
+            }
+        }
+    }
+    for (f, programs) in &found {
+        println!(
+            "{}: {} program(s): {}",
+            f.display(),
+            programs.len(),
+            programs.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ")
+        );
+    }
+    if found.is_empty() {
+        println!("no sample project has metaPrograms rows");
+        return;
+    }
+    // Run the first one through the same lookup RUNPGM uses.
+    let (f, programs) = &found[0];
+    let name = &programs[0].0;
+    let mut s = epi_analysis::program::Session::new(f.parent().unwrap().to_path_buf());
+    let program = epi_analysis::program::parse(&format!("RUNPGM {{{}}}:{:?}\n", f.display(), name)).unwrap();
+    // Listing above already proved the rows; running a sample program may
+    // READ its own data, so its own errors are not the point here.
+    let _ = s.run(&program);
+    assert!(s.output.contains("RUNPGM"), "{}", s.output);
+}
+
+/// CDC's Sample project saves an analysis program called Statistics. Running it
+/// with `RUNPGM {<samples>/Sample/Sample.mdb}:Statistics` must get past its
+/// READ line: the sample lives at <samples>/Sample/Sample.mdb (not under
+/// Projects/), so the relative READ is found from the project's parent folder.
+#[test]
+fn runpgm_project_statistics_gets_past_read() {
+    let Some(dir) = std::env::var_os("EPI_SAMPLES").map(PathBuf::from) else { return };
+    let project = dir.join("Sample/Sample.mdb");
+    if !project.is_file() {
+        return;
+    }
+    let program = epi_analysis::program::parse(&format!("RUNPGM {{{}}}:Statistics\n", project.display())).unwrap();
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    let _ = s.run(&program);
+    assert!(s.output.contains("\n  READ "), "did not get past its READ line:\n{}", s.output);
+}

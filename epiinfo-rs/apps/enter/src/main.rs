@@ -186,6 +186,18 @@ struct Screenshot {
 
 const DEMO: &str = "~/Documents/EpiInfo/demo.db";
 
+/// A relative page offset from GOTO (`GOTO +1` / `GOTO -1`): the signed
+/// number is added to the current 0-based page. Out of range stays put,
+/// as CDC's next/previous page does at the first/last page.
+fn goto_relative_page(pages: usize, current: usize, t: &str) -> Option<usize> {
+    let n = match t.parse::<isize>() {
+        Ok(n) if t.starts_with('+') || t.starts_with('-') => n,
+        _ => return None,
+    };
+    let target = current as isize + n;
+    (0..pages as isize).contains(&target).then_some(target as usize)
+}
+
 impl App {
     fn new(file: Option<String>, form: Option<String>, shot: Option<PathBuf>) -> App {
         let mut app = App {
@@ -246,11 +258,12 @@ impl App {
             return;
         }
         self.find = None;
-        // an Epi Info 7 Access project is brought in once, by Import
-        if !epi_data::db::is_url(&self.path) && self.path.trim().to_ascii_lowercase().ends_with(".mdb") {
+        // an Epi Info 7 Access project (or its .prj) is brought in once, by Import
+        let lower = self.path.trim().to_ascii_lowercase();
+        if !epi_data::db::is_url(&self.path) && (lower.ends_with(".mdb") || lower.ends_with(".accdb") || lower.ends_with(".prj")) {
             self.import_from = self.path.clone();
             self.entry = None;
-            self.status = "This is an Epi Info 7 project (.mdb). Press Import to bring its forms and records in, once; then open the copy.".into();
+            self.status = "This is an Epi Info 7 project (.mdb, .accdb, .prj). Press Import to bring its forms and records in, once; then open the copy.".into();
             return;
         }
         self.trail.clear();
@@ -855,7 +868,13 @@ impl App {
             let field = e.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(&t));
             let target_page = match field {
                 Some(i) => e.form.pages.iter().position(|p| p.page_id == e.form.fields[i].page_id),
-                None => e.form.pages.iter().position(|p| p.name.eq_ignore_ascii_case(&t)).or_else(|| t.parse::<usize>().ok().and_then(|k| k.checked_sub(1)).filter(|&k| k < e.form.pages.len())),
+                None => e.form.pages.iter().position(|p| p.name.eq_ignore_ascii_case(&t))
+                    .or_else(|| goto_relative_page(e.form.pages.len(), e.page, &t))
+                    .or_else(|| {
+                        // a signed offset that lands outside the form stays put
+                        if t.starts_with('+') || t.starts_with('-') { return None; }
+                        t.parse::<usize>().ok().and_then(|k| k.checked_sub(1)).filter(|&k| k < e.form.pages.len())
+                    }),
             };
             // another page: leave this one and enter that one, as moving does
             if let Some(pg) = target_page.filter(|&pg| pg != e.page) {
@@ -1084,9 +1103,9 @@ impl App {
         ui.add_space(12.0);
         ui.add_space(18.0);
         ui.label(egui::RichText::new("Import an Epi Info project").strong());
-        ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb): its forms, fields and records, ready to enter into").small().weak());
+        ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
         ui.horizontal(|ui| {
-            if ui.button("Choose and import…").on_hover_text("Pick the .mdb; a copy is made in ~/Documents/EpiInfo").clicked() {
+            if ui.button("Choose and import…").on_hover_text("Pick the .mdb, .accdb or .prj; a copy is made in ~/Documents/EpiInfo").clicked() {
                 self.files.show(ui.ctx(), "import", "Import an Epi Info 7 project", epi_ui::files::start_dir(&self.import_from), epi_ui::files::MDB, None);
             }
             ui.add(egui::TextEdit::singleline(&mut self.import_from).hint_text("or type ~/Documents/old/Sample.mdb").desired_width(260.0));
@@ -1167,7 +1186,7 @@ impl App {
         }
     }
 
-    /// Import the .mdb named in the box into ~/Documents/EpiInfo/<name>.db
+    /// Import the .mdb/.accdb/.prj named in the box into ~/Documents/EpiInfo/<name>.db
     /// (a free name) and open it.
     fn import_project(&mut self) {
         self.import_error = None;
@@ -2136,6 +2155,48 @@ mod tests {
         let e = app.entry.as_ref().unwrap();
         assert_eq!(e.page, 1);
         assert_eq!(e.buf[name], "page 2 seen");
+    }
+
+    /// `GOTO +1` / `GOTO -1` move relative to the current page and stay
+    /// put when there is no page beyond the first/last, as CDC does.
+    #[test]
+    fn goto_relative_page_offsets() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("goto-relative.db");
+        let _ = std::fs::remove_file(&p);
+        model::create_demo(&p).unwrap();
+
+        // `Name` is on page 1, `Onset` on page 2; leaving the field runs
+        // its After block and the GOTO it contains.
+        let drive = |goto: &str, from: &str| {
+            let code = format!("Field Name\n\tAfter\n\t\tGOTO {goto}\n\tEnd-After\nEnd-Field\nField Onset\n\tAfter\n\t\tGOTO {goto}\n\tEnd-After\nEnd-Field");
+            let db = epi_data::db::Db::open(&p.display().to_string()).unwrap();
+            db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'", &[epi_data::db::Val::Text(code)]).unwrap();
+            drop(db);
+            let mut app = App::new(Some(p.display().to_string()), Some("Outbreak".into()), None);
+            let ctx = egui::Context::default();
+            let i = app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == from).unwrap();
+            let page = app.entry.as_ref().unwrap().form.fields[i].page_id;
+            let field_page = app.entry.as_ref().unwrap().form.pages.iter().position(|p| p.page_id == page).unwrap();
+            app.entry.as_mut().unwrap().page = field_page;
+            let run = |app: &mut App, ctx: &egui::Context| {
+                let mut out = ctx.run_ui(Default::default(), |ui| {
+                    let ctx = ui.ctx().clone();
+                    app.cc_events(&ctx);
+                });
+                out.textures_delta.clear();
+            };
+            run(&mut app, &ctx); // record and page Before
+            app.cc_focus = Some(i); // the cursor leaves `from`
+            run(&mut app, &ctx); // its After runs the GOTO
+            app.entry.as_ref().unwrap().page
+        };
+
+        assert_eq!(drive("+1", "Name"), 1, "+1 from page 1 goes to page 2");
+        assert_eq!(drive("+1", "Onset"), 1, "+1 past the last page stays there");
+        assert_eq!(drive("-1", "Onset"), 0, "-1 from page 2 goes to page 1");
+        assert_eq!(drive("-1", "Name"), 0, "-1 before the first page stays there");
     }
 
     /// Save right after typing: the field's After block runs first, so its

@@ -1,5 +1,7 @@
 //! Open any supported file as a dataset, choosing the reader from the file
-//! extension: .csv, .xlsx/.xls/.xlsb/.ods, .db/.sqlite/.sqlite3, .mdb.
+//! extension: .csv, .xlsx/.xls/.xlsb/.ods, .db/.sqlite/.sqlite3, .mdb/.accdb
+//! and Epi Info 7 project files (.prj), which point at the data file beside
+//! them.
 //!
 //! `what` names the form, table or sheet. When it is `None`: a project with
 //! exactly one Epi Info form opens that form; a spreadsheet opens its first
@@ -34,16 +36,106 @@ pub fn open_scoped(path: &Path, what: Option<&str>, scope: crate::sqlite::Scope)
             let tables = sqlite::list_tables(path)?;
             pick(what, &forms, &tables, |f| sqlite::read_form_scoped(path, f, scope), |t| sqlite::read_table(path, t))
         }
-        "mdb" => {
+        "mdb" | "accdb" => {
             let p = MdbProject::open(path)?;
             let forms = p.forms()?;
             let tables = p.tables()?;
             pick(what, &forms, &tables, |f| p.read_form_scoped(f, scope), |t| p.read_table(t))
         }
+        "prj" => open_scoped(&prj_data(path)?, what, scope),
         _ => Err(DataError::Format(format!(
-            "don't know how to read \"{}\" (use .csv, .xlsx, .xls, .ods, .db or .mdb)",
+            "don't know how to read \"{}\" (use .csv, .xlsx, .xls, .ods, .db, .mdb, .accdb or .prj)",
             path.display()
         ))),
+    }
+}
+
+/// The data file beside a `.prj` project, in Epi Info 7's default layout: the
+/// same base name, trying .mdb, .accdb, .db then .sqlite. If none exists and
+/// the project's `dataDriver` says a server, the error says so rather than
+/// pretending the project is local.
+pub(crate) fn prj_data(path: &Path) -> Result<std::path::PathBuf, DataError> {
+    let base = path.with_extension("");
+    for ext in ["mdb", "accdb", "db", "sqlite"] {
+        let mut p = base.clone();
+        p.set_extension(ext);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    let driver = prj_driver(path).unwrap_or_default();
+    let lower = driver.to_ascii_lowercase();
+    if lower.contains("accessdbfactory") {
+        Err(DataError::Format(format!(
+            "\"{}\" is an Epi Info 7 project with no Access data file next to it (tried .mdb and .accdb)",
+            path.display()
+        )))
+    } else if lower.contains("sqlitedbfactory") {
+        Err(DataError::Format(format!(
+            "\"{}\" is an Epi Info 7 project with no SQLite data file next to it (tried .db and .sqlite)",
+            path.display()
+        )))
+    } else if lower.is_empty() {
+        Err(DataError::Format(format!(
+            "\"{}\" is an Epi Info 7 project with no data file next to it (tried .mdb, .accdb, .db and .sqlite)",
+            path.display()
+        )))
+    } else {
+        Err(DataError::Format(format!(
+            "this project keeps its data in {} ({}), which is left out on purpose",
+            friendly_driver(&driver),
+            driver
+        )))
+    }
+}
+
+/// The `dataDriver` attribute as written in a `.prj` (no XML library needed
+/// for the one attribute this dispatch cares about).
+fn prj_driver(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let at = text.find("dataDriver")?;
+    let after = text[at + "dataDriver".len()..].trim_start();
+    let after = after.strip_prefix('=')?.trim_start();
+    let quote = after.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let end = after[1..].find(quote)?;
+    Some(after[1..1 + end].to_string())
+}
+
+/// A short human name for a `dataDriver` value ("SqlServer" -> "SQL Server").
+fn friendly_driver(driver: &str) -> &str {
+    let name = driver.split(',').next().unwrap_or(driver).trim();
+    let short = name.strip_prefix("Epi.Data.").unwrap_or(name);
+    let short = short.split('.').next().unwrap_or(short);
+    match short {
+        "SqlServer" => "SQL Server",
+        "MySQL" => "MySQL",
+        "MongoDB" => "MongoDB",
+        "PostgreSQL" => "PostgreSQL",
+        "REDCap" => "REDCap",
+        _ => short,
+    }
+}
+
+/// The programs saved in a project's `metaPrograms` table, as (name, content),
+/// for any project Analysis can open: Access (.mdb/.accdb), SQLite,
+/// PostgreSQL and Epi Info 7 project files (.prj). An empty list when the
+/// file is not a project or holds none.
+pub fn programs(path: &Path) -> Result<Vec<(String, String)>, DataError> {
+    if crate::db::is_url(&path.to_string_lossy()) {
+        return sqlite::read_programs(path);
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "db" | "sqlite" | "sqlite3" => sqlite::read_programs(path),
+        "mdb" | "accdb" => {
+            let p = MdbProject::open(path)?;
+            sqlite::read_programs(p.sqlite_file())
+        }
+        "prj" => programs(&prj_data(path)?),
+        _ => Ok(Vec::new()),
     }
 }
 
@@ -135,13 +227,14 @@ pub fn parts(path: &Path) -> Result<Vec<String>, DataError> {
             v.extend(more);
             Ok(v)
         }
-        "mdb" => {
+        "mdb" | "accdb" => {
             let p = MdbProject::open(path)?;
             let mut v = p.forms()?;
             let more: Vec<String> = p.tables()?.into_iter().filter(|t| !v.contains(t)).collect();
             v.extend(more);
             Ok(v)
         }
+        "prj" => parts(&prj_data(path)?),
         _ => Ok(Vec::new()),
     }
 }

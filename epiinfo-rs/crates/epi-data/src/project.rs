@@ -727,7 +727,13 @@ impl Project {
         if dest.exists() {
             return Err(DataError::Format(format!("\"{}\" already exists", dest.display())));
         }
-        let m = crate::mdb::MdbProject::open(mdb)?;
+        // A .prj project keeps its data beside it (EI7's default layout).
+        let data = if mdb.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("prj")) {
+            crate::open::prj_data(mdb)?
+        } else {
+            mdb.to_path_buf()
+        };
+        let m = crate::mdb::MdbProject::open(&data)?;
         if let Some(dir) = dest.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| DataError::Format(e.to_string()))?;
         }

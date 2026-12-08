@@ -7,11 +7,11 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, Stmt, TypeoutStyle};
+use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Stmt, TypeoutStyle};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A value during evaluation.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +69,9 @@ pub struct Session {
     read_names: Vec<String>,
     /// The file last READ (DISPLAY TABLES).
     source_file: Option<PathBuf>,
+    /// The project a RUNPGM {project}:Name program came from, while it runs:
+    /// relative READs also try EI7's folder layout around that project.
+    runpgm_project: Option<PathBuf>,
     /// ROUTEOUT: output is also written to this file.
     route: Option<PathBuf>,
     /// QUIT was run.
@@ -147,8 +150,8 @@ pub struct Settings {
     pub missing: String,
     /// TABLES: row and column percents.
     pub percents: bool,
-    /// FREQ and TABLES: confidence limits and tests (STATISTICS=NONE: off).
-    pub statistics: bool,
+    /// FREQ and TABLES detail (SET STATISTICS = NONE/MINIMAL/INTERMEDIATE/COMPLETE).
+    pub statistics: report::StatisticsLevel,
 }
 
 impl Default for Settings {
@@ -160,14 +163,14 @@ impl Default for Settings {
             no: "No".into(),
             missing: "(.)".into(),
             percents: true,
-            statistics: true,
+            statistics: report::StatisticsLevel::Complete,
         }
     }
 }
 
 impl Settings {
     fn show(&self) -> report::Show {
-        report::Show { percents: self.percents, statistics: self.statistics }
+        report::Show { percents: self.percents, statistics: self.statistics.enabled(), level: self.statistics }
     }
 
     /// Yes/No/missing labels as SET asked (the defaults stay as they are).
@@ -191,12 +194,24 @@ impl Settings {
             "\n  SET  PROCESS = {process}   MISSING = {}   PERCENTS = {}   STATISTICS = {}   YN = \"{}\", \"{}\", \"{}\"\n",
             on(self.include_missing),
             on(self.percents),
-            if self.statistics { "COMPLETE" } else { "NONE" },
+            self.statistics.name(),
             self.yes,
             self.no,
             self.missing
         )
     }
+}
+
+/// The folder above `Projects` for a project laid out as
+/// `<root>/Projects/<name>/<name>.mdb` (or `.prj`): returns `<root>`.
+fn projects_root(proj: &Path) -> Option<PathBuf> {
+    let project_dir = proj.parent()?; // <root>/Projects/<name>
+    let projects_dir = project_dir.parent()?; // <root>/Projects
+    projects_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| n.eq_ignore_ascii_case("Projects"))?;
+    projects_dir.parent().map(Path::to_path_buf)
 }
 
 impl Session {
@@ -208,6 +223,45 @@ impl Session {
             s.permanent.push(name);
         }
         s
+    }
+
+    /// Resolve a READ path: the program's folder first; then, when the file is
+    /// not there, EI7's folder layout — the folder above `Projects` for a
+    /// project library program, then the project file's parent folders.
+    fn read_path(&self, path: &str) -> PathBuf {
+        let p = epi_data::resolve(&self.base_dir, path);
+        if p.exists() || epi_data::db::is_url(path) || Path::new(path).is_absolute() {
+            return p;
+        }
+        if let Some(proj) = &self.runpgm_project {
+            if let Some(root) = projects_root(proj) {
+                let candidate = epi_data::resolve(&root, path);
+                if candidate.exists() {
+                    return candidate;
+                }
+            }
+        }
+        // `.\Projects\Sample\Sample.prj` where the Projects folder has another
+        // name here: also try the path without its leading `Projects`.
+        let norm = path.replace('\\', "/");
+        let trimmed = norm.trim_start_matches("./");
+        let without_projects = trimmed
+            .split_once('/')
+            .filter(|(first, _)| first.eq_ignore_ascii_case("Projects"))
+            .map(|(_, rest)| rest.to_string());
+        for proj in [self.runpgm_project.as_ref(), self.source_file.as_ref()].into_iter().flatten() {
+            let mut dir = proj.parent();
+            while let Some(d) = dir {
+                for try_path in std::iter::once(path).chain(without_projects.as_deref()) {
+                    let candidate = epi_data::resolve(d, try_path);
+                    if candidate.exists() {
+                        return candidate;
+                    }
+                }
+                dir = d.parent();
+            }
+        }
+        p
     }
 
     /// Run statements; stops at the first error.
@@ -231,6 +285,25 @@ impl Session {
         Ok(())
     }
 
+    /// Parse and run one program's text, with the RUNPGM depth guard.
+    fn run_program_src(&mut self, src: &str, label: &str, line: usize) -> Result<(), RunError> {
+        if self.depth >= 10 {
+            return Err(RunError { line, message: "RUNPGM goes more than 10 programs deep (does a program run itself?)".into() });
+        }
+        let prog = super::parse(src).map_err(|e| RunError { line, message: format!("{label}: {e}") })?;
+        self.say(format!("\n  RUNPGM {label}\n"));
+        self.depth += 1;
+        let r = self.run(&prog);
+        self.depth -= 1;
+        r.map_err(|e| RunError { line, message: format!("{label} line {}: {}", e.line, e.message) })
+    }
+
+    /// The text of the program `name` saved in `project`, if any.
+    fn project_program(project: &std::path::Path, name: &str) -> Result<Option<String>, String> {
+        let programs = epi_data::programs(project).map_err(|e| format!("{}: {e}", project.display()))?;
+        Ok(programs.into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| c))
+    }
+
     fn data(&self, line: usize) -> Result<&Dataset, RunError> {
         self.data.as_ref().ok_or(RunError { line, message: "no data: use READ first".into() })
     }
@@ -248,6 +321,49 @@ impl Session {
             }
         }
         sel
+    }
+
+    /// Whether an expression reads a record's data (a source field or a
+    /// STANDARD variable). GLOBAL / PERMANENT variables and DIALOG answers
+    /// have one value for the run, so they do not count; nor do the
+    /// constant SYSTEMDATE / SYSTEMTIME pseudo-functions.
+    fn uses_data_field(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Var(name) => {
+                !self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
+                    && !name.eq_ignore_ascii_case("SYSTEMDATE")
+                    && !name.eq_ignore_ascii_case("SYSTEMTIME")
+            }
+            Expr::Neg(x) | Expr::Not(x) => self.uses_data_field(x),
+            Expr::Bin(_, l, r) => self.uses_data_field(l) || self.uses_data_field(r),
+            Expr::Call(_, args) => args.iter().any(|a| self.uses_data_field(a)),
+            Expr::Num(_) | Expr::Str(_) | Expr::Missing | Expr::Yes | Expr::No => false,
+        }
+    }
+
+    /// Evaluate a condition that uses no data fields (so its value is the
+    /// same for every record). With no READ, GLOBAL / PERMANENT values still
+    /// count as the one record Epi Info runs.
+    fn eval_once(&self, cond: &Expr, line: usize) -> Result<Val, RunError> {
+        let result = if let Some(data) = &self.data {
+            eval(cond, data, 0)
+        } else {
+            let one = self.constant_record();
+            eval(cond, &one, 0)
+        };
+        result.map_err(|m| RunError { line, message: m })
+    }
+
+    /// A one-row dataset holding the GLOBAL / PERMANENT values, for evaluating
+    /// a condition before any READ.
+    fn constant_record(&self) -> Dataset {
+        Dataset {
+            columns: self.globals.iter().map(|(name, v)| {
+                let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(v));
+                let data = build(kind, &[v.clone()]).unwrap_or_else(|_| ColumnData::Text(vec![Some(show(v))]));
+                Column::new(name.clone(), data)
+            }).collect(),
+        }
     }
 
     /// Names for `*` (all variables except hidden ones).
@@ -431,7 +547,7 @@ impl Session {
         let fail = |message: String| RunError { line, message };
         match &s.stmt {
             Stmt::Read { path, what, .. } => {
-                let p = epi_data::resolve(&self.base_dir, path);
+                let p = self.read_path(path);
                 let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process).map_err(|e| fail(e.to_string()))?;
                 self.say(format!("\n  READ {}{}: {} records, {} variables\n", path, what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(), d.rows(), d.columns.len()));
                 self.last_read = Some((path.clone(), what.clone()));
@@ -486,7 +602,11 @@ impl Session {
             }
             Stmt::DefineObject { name, class } => self.objects.define(name, class).map_err(fail)?,
             Stmt::Define { name, kind, scope } => {
-                self.data(line)?;
+                // STANDARD works on the current data; GLOBAL / PERMANENT live in
+                // the memory region and need no record.
+                if *scope == DefineScope::Standard {
+                    self.data(line)?;
+                }
                 if self.groups.contains_key(&name.to_ascii_uppercase()) || self.data.as_ref().is_some_and(|d| d.column(name).is_some()) {
                     return Err(fail(format!("\"{name}\" already exists")));
                 }
@@ -534,24 +654,39 @@ impl Session {
                 for message in notes { self.say(format!("{name}: {message}\n")); }
             }
             Stmt::If { cond, then, otherwise } => {
-                let d = self.data(line)?;
-                let mut t_mask = vec![false; d.rows()];
-                let mut f_mask = vec![false; d.rows()];
-                for i in 0..d.rows() {
-                    if mask[i] {
-                        if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
-                            t_mask[i] = true;
-                        } else {
-                            f_mask[i] = true;
+                if self.uses_data_field(cond) {
+                    // The condition varies by record: split the current mask
+                    // and run each branch only on its own records.
+                    let d = self.data(line)?;
+                    let mut t_mask = vec![false; d.rows()];
+                    let mut f_mask = vec![false; d.rows()];
+                    for i in 0..d.rows() {
+                        if mask[i] {
+                            if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
+                                t_mask[i] = true;
+                            } else {
+                                f_mask[i] = true;
+                            }
                         }
                     }
-                }
-                for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
-                    for st in block {
-                        if !matches!(st.stmt, Stmt::Assign { .. } | Stmt::If { .. } | Stmt::Recode { .. } | Stmt::Define { .. }) {
-                            return Err(RunError { line: st.line, message: "only ASSIGN, RECODE, DEFINE and IF can go inside IF".into() });
+                    for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
+                        for st in block {
+                            if !matches!(st.stmt, Stmt::Assign { .. } | Stmt::If { .. } | Stmt::Recode { .. } | Stmt::Define { .. }) {
+                                return Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) });
+                            }
+                            self.exec(st, m)?;
                         }
-                        self.exec(st, m)?;
+                    }
+                } else {
+                    // The condition has no data field, so it is the same for
+                    // every record: run the chosen branch once and allow any
+                    // command, as Epi Info does for a constant condition.
+                    if self.data.is_none() || mask.iter().any(|&m| m) {
+                        let v = self.eval_once(cond, line)?;
+                        let block = if truthy(&v) { then } else { otherwise };
+                        for st in block {
+                            self.exec(st, mask)?;
+                        }
                     }
                 }
             }
@@ -1024,18 +1159,36 @@ impl Session {
                     self.say(format!("\n  CLOSEOUT: {} closed\n", p.display()));
                 }
             }
-            Stmt::RunPgm(path) => {
-                if self.depth >= 10 {
-                    return Err(fail("RUNPGM goes more than 10 programs deep (does a program run itself?)".into()));
+            Stmt::RunPgm(which) => {
+                match which {
+                    RunPgm::File(path) => {
+                        let p = epi_data::resolve(&self.base_dir, path);
+                        match std::fs::read_to_string(&p) {
+                            Ok(src) => self.run_program_src(&src, &p.display().to_string(), line)?,
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                                // Epi Info: RUNPGM "Name" runs a program saved
+                                // in the project READ.
+                                let Some(proj) = self.source_file.clone() else {
+                                    return Err(fail(format!("{}: {e}", p.display())));
+                                };
+                                match Self::project_program(&proj, path) {
+                                    Ok(Some(src)) => self.run_program_src(&src, &format!("{path} in {}", proj.display()), line)?,
+                                    Ok(None) => return Err(fail(format!("{}: {e}", p.display()))),
+                                    Err(msg) => return Err(fail(msg)),
+                                }
+                            }
+                            Err(e) => return Err(fail(format!("{}: {e}", p.display()))),
+                        }
+                    }
+                    RunPgm::Project { project, name } => {
+                        let p = epi_data::resolve(&self.base_dir, project);
+                        let src = Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| fail(format!("{}: no program called \"{name}\"", p.display())))?;
+                        let prev = self.runpgm_project.replace(p.clone());
+                        let r = self.run_program_src(&src, &format!("{name} in {}", p.display()), line);
+                        self.runpgm_project = prev;
+                        r?;
+                    }
                 }
-                let p = epi_data::resolve(&self.base_dir, path);
-                let src = std::fs::read_to_string(&p).map_err(|e| fail(format!("{}: {e}", p.display())))?;
-                let prog = super::parse(&src).map_err(|e| fail(format!("{}: {e}", p.display())))?;
-                self.say(format!("\n  RUNPGM {}\n", p.display()));
-                self.depth += 1;
-                let r = self.run(&prog);
-                self.depth -= 1;
-                r.map_err(|e| fail(format!("{} line {}: {}", p.display(), e.line, e.message)))?;
             }
             Stmt::DeleteFile(pattern,silent) => {
                 let paths = super::delete::files(&self.base_dir, pattern, self.source_file.as_deref()).map_err(fail)?;
@@ -1183,8 +1336,10 @@ impl Session {
                         "PERCENTS" => self.settings.percents = onoff("PERCENTS")?,
                         "STATISTICS" => {
                             self.settings.statistics = match v.as_str() {
-                                "NONE" => false,
-                                "MINIMAL" | "INTERMEDIATE" | "COMPLETE" => true,
+                                "NONE" => report::StatisticsLevel::None,
+                                "MINIMAL" => report::StatisticsLevel::Minimal,
+                                "INTERMEDIATE" => report::StatisticsLevel::Intermediate,
+                                "COMPLETE" => report::StatisticsLevel::Complete,
                                 _ => return Err(fail("SET STATISTICS is NONE, MINIMAL, INTERMEDIATE or COMPLETE".into())),
                             }
                         }
@@ -1210,7 +1365,7 @@ impl Session {
                 // a project form is read again with the records now asked for
                 if self.settings.process != before {
                     if let Some((path, what)) = self.last_read.clone() {
-                        let p = epi_data::resolve(&self.base_dir, &path);
+                        let p = self.read_path(&path);
                         let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process).map_err(|e| fail(e.to_string()))?;
                         self.data_name = Some(what.map_or_else(|| path.clone(), |part| format!("{path} › {part}")));
                         self.say(format!("  READ again: {} records\n", d.rows()));
@@ -1355,13 +1510,23 @@ impl Session {
     fn assign_global(&mut self, name: &str, expr: &Expr, mask: &[bool]) -> Result<(), String> {
         let mut expr = expr.clone();
         self.objects.bind(&mut expr)?;
-        let (v, notes) = {
-            let d = self.data.as_ref().ok_or("no data: use READ first")?;
-            let sel = self.selection();
-            let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else { return Ok(()); };
-            let mut notes = std::collections::BTreeSet::new();
-            let v = eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|e| e)?;
-            (v, notes)
+        let (v, notes) = match self.data.as_ref() {
+            Some(d) => {
+                let sel = self.selection();
+                let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else { return Ok(()); };
+                let mut notes = std::collections::BTreeSet::new();
+                let v = eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|e| e)?;
+                (v, notes)
+            }
+            None => {
+                // No record to evaluate against: constants (and functions of
+                // them) have a value; a field reference still needs READ.
+                let d = Dataset { columns: Vec::new() };
+                let mut notes = std::collections::BTreeSet::new();
+                let v = eval_with_notes(&expr, &d, 0, &mut |s| { notes.insert(s.to_owned()); })
+                    .map_err(|e| if e.starts_with("there is no variable called") { "no data: use READ first".to_string() } else { e })?;
+                (v, notes)
+            }
         };
         self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
         self.globals.push((name.to_string(), v));
@@ -1387,7 +1552,7 @@ impl Session {
             .map(|(_, v)| v.clone())
             .unwrap_or(Val::Missing);
         let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(&v));
-        let d = self.data.as_mut().expect("checked by caller");
+        let Some(d) = self.data.as_mut() else { return Ok(()); };
         let n = d.rows();
         let data = build(kind, &vec![v; n]).map_err(|e| format!("\"{name}\": {e}"))?;
         d.set_column(Column { name: name.to_string(), data, labels: None });
@@ -1402,6 +1567,62 @@ impl Session {
             Some((p.clone(), (kind, value)))
         }).collect();
         save_permanent_file(&map)
+    }
+}
+
+/// The EI7 command a statement came from, for error messages.
+fn command_name(s: &Stmt) -> &str {
+    match s {
+        Stmt::Read { .. } => "READ",
+        Stmt::Select(_) => "SELECT",
+        Stmt::Execute(_) => "EXECUTE",
+        Stmt::DeleteFile(..) => "DELETE FILE",
+        Stmt::DeleteTable { .. } => "DELETE TABLES",
+        Stmt::PrintOut(_) => "PRINTOUT",
+        Stmt::Beep => "BEEP",
+        Stmt::DefineGroup { .. } => "DEFINE GROUPVAR",
+        Stmt::DefineObject { .. } => "DEFINE DLLOBJECT",
+        Stmt::Define { .. } => "DEFINE",
+        Stmt::Assign { .. } => "ASSIGN",
+        Stmt::If { .. } => "IF",
+        Stmt::Recode { .. } => "RECODE",
+        Stmt::Freq { .. } => "FREQ",
+        Stmt::Tables { .. } => "TABLES",
+        Stmt::Means { .. } => "MEANS",
+        Stmt::CsFreq { .. } => "FREQ",
+        Stmt::CsTables { .. } => "TABLES",
+        Stmt::CsMeans { .. } => "MEANS",
+        Stmt::Logistic { .. } => "LOGISTIC",
+        Stmt::KmSurvival { .. } => "KMSURVIVAL",
+        Stmt::Graph(_) => "GRAPH",
+        Stmt::Display { .. } => "DISPLAY",
+        Stmt::Undefine(_) => "UNDEFINE",
+        Stmt::Hide { .. } => "HIDE",
+        Stmt::MapAreas { .. } => "MAP",
+        Stmt::MapPoints { .. } => "MAP",
+        Stmt::Match { .. } => "MATCH",
+        Stmt::Set(_) => "SET",
+        Stmt::Dialog { .. } => "DIALOG",
+        Stmt::RouteOut { .. } => "ROUTEOUT",
+        Stmt::CloseOut => "CLOSEOUT",
+        Stmt::Header { .. } => "HEADER",
+        Stmt::TypeoutFile { .. } => "TYPEOUT",
+        Stmt::RunPgm(_) => "RUNPGM",
+        Stmt::Quit => "QUIT",
+        Stmt::CancelSort => "CANCEL SORT",
+        Stmt::Delete { .. } => "DELETE",
+        Stmt::Undelete(_) => "UNDELETE",
+        Stmt::ReadTable(_) => "READ",
+        Stmt::Summarize { .. } => "SUMMARIZE",
+        Stmt::Merge { .. } => "MERGE",
+        Stmt::Relate { .. } => "RELATE",
+        Stmt::Write { .. } => "WRITE",
+        Stmt::CoxPh { .. } => "COXPH",
+        Stmt::Regress { .. } => "REGRESS",
+        Stmt::List { .. } => "LIST",
+        Stmt::Sort { .. } => "SORT",
+        Stmt::Typeout { .. } => "TYPEOUT",
+        Stmt::Unsupported { command, .. } => command,
     }
 }
 

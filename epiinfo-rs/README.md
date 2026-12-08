@@ -95,7 +95,7 @@ location, then accept it to fill both coordinate fields.
   the record back next time. Stops are written to a log in the settings
   folder.
 - Projects in a SQLite file, or on a PostgreSQL server for several people at
-  once. Old Epi Info `.mdb` projects open directly.
+  once. Old Epi Info `.mdb`, `.accdb` and `.prj` projects open directly.
 
 **Analysis** (`epi-analysis`, and `epi` on the command line)
 
@@ -123,9 +123,18 @@ location, then accept it to fill both coordinate fields.
   flag for one visit. WHO 2007 starts at 61 months; use WHO 2006 below
   that age. NCHS 1977/78 is available for historical records. Dashboard plots one child’s visits against growth reference curves.
 
-Not rebuilt yet: data packages, more databases,
-translations. Left out on purpose: web surveys and the Android app, since
-this is a local, offline tool. See [DEVELOPING.md](DEVELOPING.md#open-work).
+Not rebuilt yet: data packages, translations.
+
+Left out on purpose, since this is a local, offline tool:
+- web surveys and the Android app;
+- server databases (SQL Server, MySQL, MongoDB) and REDCap — read REDCap's
+  CSV export instead;
+- writing Access .mdb and .accdb files — they are read; new data is written as CSV,
+  Excel or SQLite;
+- Windows DLL calls — the epidemic-week and unique-ID objects are built in.
+
+QUIT stops a program but leaves the Analysis window open, so the results
+can still be read. See [DEVELOPING.md](DEVELOPING.md#open-work).
 
 ## Pictures
 
@@ -178,7 +187,7 @@ cases per function. R checks them independently. Python makes the inputs and
 breaks ties by brute force. CDC's sample projects check them on real data:
 Oswego, LEUKEM2, Addicts, Smoke, H1N1, Hansen's disease, John Snow and more.
 
-Old `.mdb` files are read by [jetdb](https://crates.io/crates/jetdb), in pure
+Old `.mdb` and `.accdb` files are read by [jetdb](https://crates.io/crates/jetdb), in pure
 Rust. On all 19 CDC sample projects it matches mdbtools on 670 tables and
 60,578 rows. In the few places they differ, jetdb keeps the original
 value: GUIDs, dates before 1900 and very long text.

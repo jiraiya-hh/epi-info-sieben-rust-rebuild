@@ -165,8 +165,9 @@ pub enum Stmt {
     Header { level: u32, text: String },
     /// TYPEOUT {file} [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
     TypeoutFile { path: String, style: TypeoutStyle },
-    /// RUNPGM {file}
-    RunPgm(String),
+    /// RUNPGM {file}; RUNPGM "name" (a program saved in the open project);
+    /// RUNPGM {project}:name (a program saved in another project).
+    RunPgm(RunPgm),
     Quit,
     CancelSort,
     /// DELETE * | DELETE condition [PERMANENT]
@@ -194,6 +195,16 @@ pub enum Stmt {
     Typeout { text: String, style: TypeoutStyle },
     /// A command this rebuild does not run yet (kept so the rest runs).
     Unsupported { command: String, line: usize },
+}
+
+/// Where a RUNPGM takes its program from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RunPgm {
+    /// RUNPGM {file}: a program file on disk (also "file" with the
+    /// file's name; Analysis tries the file first, then the open project).
+    File(String),
+    /// RUNPGM {project}:name: the program `name` saved in another project.
+    Project { project: String, name: String },
 }
 
 /// Where MERGE / RELATE take records from: a file ({path}[:table]) or a
@@ -1180,12 +1191,23 @@ impl Parser {
                 Ok(Stmt::Header { level, text })
             }
             "RUNPGM" | "RUN" => {
-                let path = match self.next() {
+                let first = match self.next() {
                     Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
-                    _ => return Err(self.err_at(line, "RUNPGM needs a program file, e.g. RUNPGM {clean.pgm}".into())),
+                    _ => return Err(self.err_at(line, "RUNPGM needs a program file or name, e.g. RUNPGM {clean.pgm} or RUNPGM \"Clean\"".into())),
+                };
+                // RUNPGM {project}:name runs a program saved in a project
+                let which = if self.is_op(":") {
+                    self.pos += 1;
+                    let name = match self.next() {
+                        Some(Tok::Str(n)) | Some(Tok::Ident(n)) | Some(Tok::Brace(n)) => n,
+                        _ => return Err(self.err("expected the program name after ':'")),
+                    };
+                    RunPgm::Project { project: first, name }
+                } else {
+                    RunPgm::File(first)
                 };
                 self.rest_of_line();
-                Ok(Stmt::RunPgm(path))
+                Ok(Stmt::RunPgm(which))
             }
             "QUIT" => {
                 self.rest_of_line();

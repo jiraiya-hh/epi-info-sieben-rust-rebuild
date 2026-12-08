@@ -1106,7 +1106,7 @@ fn append_output(blocks: &mut Vec<Block>, output: &str) {
 
 /// An Analysis program (.pgm or plain text), not data to read.
 fn is_program(f: &std::path::Path) -> bool {
-    !matches!(f.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("db" | "sqlite" | "mdb" | "csv" | "xlsx" | "xls" | "xlsm" | "ods"))
+    !matches!(f.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("db" | "sqlite" | "mdb" | "accdb" | "csv" | "xlsx" | "xls" | "xlsm" | "ods"))
 }
 
 fn main() -> eframe::Result {
