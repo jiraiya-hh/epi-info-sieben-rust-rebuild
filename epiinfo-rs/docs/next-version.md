@@ -22,9 +22,6 @@ commits, each checked against the guide and CDC's code:
   (KMSURVIVAL, COXPH, REGRESS, LIST, SET, DIALOG and others), one option
   at a time. DEFINE DLLOBJECT stays out (Windows DLLs).
 
-Later idea (not planned): StatCalc in the browser through WebAssembly —
-static hosting, no server, data stays on the user's device.
-
 ## Next round: performance review
 
 Review the Rust workspace, including shared data readers, statistics, and each desktop tool. Start with the reported Analysis lag.
