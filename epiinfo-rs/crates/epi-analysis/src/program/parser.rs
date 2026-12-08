@@ -114,7 +114,7 @@ pub enum Stmt {
     /// `intercept: false` with NOINTERCEPT.
     Logistic { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, match_var: Option<String>, weight: Option<String>, intercept: bool },
     /// KMSURVIVAL time = group * status (failure value)
-    KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String> },
+    KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String>, out: Option<String> },
     /// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
     Graph(GraphSpec),
     /// DISPLAY DBVARIABLES [vars] | DISPLAY TABLES | DISPLAY DBVIEWS
@@ -675,7 +675,7 @@ impl Parser {
     }
 
     /// KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) [TIMEUNIT="weeks"] ...
-    fn kmsurvival(&mut self, line: usize) -> Result<Stmt, ParseError> {
+    fn kmsurvival(&mut self, _line: usize) -> Result<Stmt, ParseError> {
         let time = self.ident("the survival time variable")?;
         self.expect_op("=")?;
         let group = self.ident("the group variable")?;
@@ -683,12 +683,12 @@ impl Parser {
         let status = self.ident("the status (censoring) variable")?;
         let failure = self.failure_value("KMSURVIVAL")?;
         // options: TIMEUNIT, GRAPHTYPE, TITLETEXT only change the display;
-        // OUTTABLE is not run yet
-        let mut weight = None;
+        let (mut weight, mut out) = (None, None);
         while !self.at_eol() {
-            if self.is_kw("OUTTABLE") {
-                self.rest_of_line();
-                return Ok(Stmt::Unsupported { command: "KMSURVIVAL with OUTTABLE".into(), line });
+            if self.is_kw("OUTTABLE") && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. })) {
+                self.pos += 2;
+                out = Some(self.ident("the output table name")?);
+                continue;
             }
             if self.is_kw("WEIGHTVAR") && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. })) {
                 self.pos += 2;
@@ -698,7 +698,7 @@ impl Parser {
             self.pos += 1;
         }
         self.skip_newlines();
-        Ok(Stmt::KmSurvival { time, group, status, failure, weight })
+        Ok(Stmt::KmSurvival { time, group, status, failure, weight, out })
     }
 
     /// VAR, or (VAR) to treat a number as categorical

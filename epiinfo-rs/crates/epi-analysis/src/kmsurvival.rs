@@ -117,3 +117,29 @@ pub fn kmsurvival(data: &Dataset, time: &str, group: Option<&str>, status: &str,
     let tests = compare(&t, &ev, &gi, labels.len());
     Ok(KmResult { time: tc.name.clone(), group: gc.map(|g| g.name.clone()), groups, tests, missing })
 }
+
+/// KMSURVIVAL OUTTABLE: the life table, one row per group and time, with
+/// the columns of the report (a tidy table to READ, WRITE or GRAPH).
+pub fn km_table(r: &KmResult) -> Dataset {
+    use epi_data::Column;
+    let mut grp = Vec::new();
+    let mut stats: Vec<Vec<Option<f64>>> = vec![Vec::new(); 8];
+    for (label, c) in &r.groups {
+        for k in &c.rows {
+            grp.push(Some(label.clone()));
+            let vals = [k.time, k.at_risk, k.failures, k.censored, k.survival, k.se, k.lower, k.upper];
+            for (col, v) in stats.iter_mut().zip(vals) {
+                col.push(v.is_finite().then_some(v));
+            }
+        }
+    }
+    let mut columns = Vec::new();
+    if let Some(g) = &r.group {
+        columns.push(Column::new(g, ColumnData::Text(grp)));
+    }
+    let names = [r.time.as_str(), "AtRisk", "Failures", "Censored", "Survival", "StdErr", "Lower", "Upper"];
+    for (n, c) in names.iter().zip(stats) {
+        columns.push(Column::new(*n, ColumnData::Number(c)));
+    }
+    Dataset { columns }
+}

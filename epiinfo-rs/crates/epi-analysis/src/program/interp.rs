@@ -772,7 +772,7 @@ impl Session {
                 }
                 self.say(report::logistic(&r, *confidence));
             }
-            Stmt::KmSurvival { time, group, status, failure, weight } => {
+            Stmt::KmSurvival { time, group, status, failure, weight, out } => {
                 let cur = self.current(line)?;
                 let before = cur.rows();
                 let cur = weighted(cur, weight).map_err(|m| fail(m))?;
@@ -782,6 +782,12 @@ impl Session {
                 let r = crate::kmsurvival(&cur, time, Some(group), status, failure, 0.95).map_err(|e| fail(e.to_string()))?;
                 self.say(report::kmsurvival(&r, 0.95));
                 self.add_graph(crate::graph::km_chart(&r));
+                if let Some(to) = out {
+                    let t = crate::kmsurvival::km_table(&r);
+                    self.say(format!("\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n", t.rows()));
+                    self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+                    self.tables.push((to.clone(), t));
+                }
             }
             Stmt::Graph(g) => {
                 let cur = self.current(line)?;

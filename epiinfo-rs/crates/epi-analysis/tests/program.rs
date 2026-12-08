@@ -164,6 +164,28 @@ fn kmsurvival_command() {
     assert!(s.output.contains("Log-Rank"), "{}", s.output);
 }
 
+/// KMSURVIVAL … OUTTABLE=: the life table as a session table; Gehan's
+/// values match the printed report (6-MP 0.4706 at week 23: this copy of
+/// Gehan has one record without a time).
+#[test]
+fn kmsurvival_outtable() {
+    use epi_data::ColumnData::Number;
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let src = "READ {km_data.csv}\nKMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) OUTTABLE=Life TIMEUNIT=\"Weeks\"\nREAD Life\n";
+    let mut s = epi_analysis::program::Session::new(dir);
+    s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
+    let t = s.data.clone().unwrap();
+    let names: Vec<&str> = t.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["TREATMENT", "SURVTIME", "AtRisk", "Failures", "Censored", "Survival", "StdErr", "Lower", "Upper"], "{}", s.output);
+    let Number(surv) = &t.column("Survival").unwrap().data else { panic!() };
+    let Number(time) = &t.column("SURVTIME").unwrap().data else { panic!() };
+    let grp = |i: usize| t.column("TREATMENT").unwrap().data.display(i).unwrap_or_default();
+    let at = |g: &str, w: f64| (0..t.rows()).find(|&i| grp(i) == g && time[i] == Some(w)).and_then(|i| surv[i]).unwrap();
+    assert!((at("6-MP", 23.0) - 0.4706).abs() < 1e-4, "{}", s.output);
+    assert_eq!(at("Placebo", 23.0), 0.0);
+    assert!(s.output.contains("OUTTABLE:"), "{}", s.output);
+}
+
 #[test]
 fn coxph_command() {
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
