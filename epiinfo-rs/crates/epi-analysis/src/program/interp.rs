@@ -323,6 +323,49 @@ impl Session {
         sel
     }
 
+    /// Whether an expression reads a record's data (a source field or a
+    /// STANDARD variable). GLOBAL / PERMANENT variables and DIALOG answers
+    /// have one value for the run, so they do not count; nor do the
+    /// constant SYSTEMDATE / SYSTEMTIME pseudo-functions.
+    fn uses_data_field(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Var(name) => {
+                !self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
+                    && !name.eq_ignore_ascii_case("SYSTEMDATE")
+                    && !name.eq_ignore_ascii_case("SYSTEMTIME")
+            }
+            Expr::Neg(x) | Expr::Not(x) => self.uses_data_field(x),
+            Expr::Bin(_, l, r) => self.uses_data_field(l) || self.uses_data_field(r),
+            Expr::Call(_, args) => args.iter().any(|a| self.uses_data_field(a)),
+            Expr::Num(_) | Expr::Str(_) | Expr::Missing | Expr::Yes | Expr::No => false,
+        }
+    }
+
+    /// Evaluate a condition that uses no data fields (so its value is the
+    /// same for every record). With no READ, GLOBAL / PERMANENT values still
+    /// count as the one record Epi Info runs.
+    fn eval_once(&self, cond: &Expr, line: usize) -> Result<Val, RunError> {
+        let result = if let Some(data) = &self.data {
+            eval(cond, data, 0)
+        } else {
+            let one = self.constant_record();
+            eval(cond, &one, 0)
+        };
+        result.map_err(|m| RunError { line, message: m })
+    }
+
+    /// A one-row dataset holding the GLOBAL / PERMANENT values, for evaluating
+    /// a condition before any READ.
+    fn constant_record(&self) -> Dataset {
+        Dataset {
+            columns: self.globals.iter().map(|(name, v)| {
+                let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(v));
+                let data = build(kind, &[v.clone()]).unwrap_or_else(|_| ColumnData::Text(vec![Some(show(v))]));
+                Column::new(name.clone(), data)
+            }).collect(),
+        }
+    }
+
     /// Names for `*` (all variables except hidden ones).
     fn star_names(&self, d: &Dataset) -> Vec<String> {
         d.names().iter().filter(|n| !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(n))).map(|n| n.to_string()).collect()
@@ -611,24 +654,39 @@ impl Session {
                 for message in notes { self.say(format!("{name}: {message}\n")); }
             }
             Stmt::If { cond, then, otherwise } => {
-                let d = self.data(line)?;
-                let mut t_mask = vec![false; d.rows()];
-                let mut f_mask = vec![false; d.rows()];
-                for i in 0..d.rows() {
-                    if mask[i] {
-                        if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
-                            t_mask[i] = true;
-                        } else {
-                            f_mask[i] = true;
+                if self.uses_data_field(cond) {
+                    // The condition varies by record: split the current mask
+                    // and run each branch only on its own records.
+                    let d = self.data(line)?;
+                    let mut t_mask = vec![false; d.rows()];
+                    let mut f_mask = vec![false; d.rows()];
+                    for i in 0..d.rows() {
+                        if mask[i] {
+                            if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
+                                t_mask[i] = true;
+                            } else {
+                                f_mask[i] = true;
+                            }
                         }
                     }
-                }
-                for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
-                    for st in block {
-                        if !matches!(st.stmt, Stmt::Assign { .. } | Stmt::If { .. } | Stmt::Recode { .. } | Stmt::Define { .. }) {
-                            return Err(RunError { line: st.line, message: "only ASSIGN, RECODE, DEFINE and IF can go inside IF".into() });
+                    for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
+                        for st in block {
+                            if !matches!(st.stmt, Stmt::Assign { .. } | Stmt::If { .. } | Stmt::Recode { .. } | Stmt::Define { .. }) {
+                                return Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) });
+                            }
+                            self.exec(st, m)?;
                         }
-                        self.exec(st, m)?;
+                    }
+                } else {
+                    // The condition has no data field, so it is the same for
+                    // every record: run the chosen branch once and allow any
+                    // command, as Epi Info does for a constant condition.
+                    if self.data.is_none() || mask.iter().any(|&m| m) {
+                        let v = self.eval_once(cond, line)?;
+                        let block = if truthy(&v) { then } else { otherwise };
+                        for st in block {
+                            self.exec(st, mask)?;
+                        }
                     }
                 }
             }
@@ -1507,6 +1565,62 @@ impl Session {
             Some((p.clone(), (kind, value)))
         }).collect();
         save_permanent_file(&map)
+    }
+}
+
+/// The EI7 command a statement came from, for error messages.
+fn command_name(s: &Stmt) -> &str {
+    match s {
+        Stmt::Read { .. } => "READ",
+        Stmt::Select(_) => "SELECT",
+        Stmt::Execute(_) => "EXECUTE",
+        Stmt::DeleteFile(..) => "DELETE FILE",
+        Stmt::DeleteTable { .. } => "DELETE TABLES",
+        Stmt::PrintOut(_) => "PRINTOUT",
+        Stmt::Beep => "BEEP",
+        Stmt::DefineGroup { .. } => "DEFINE GROUPVAR",
+        Stmt::DefineObject { .. } => "DEFINE DLLOBJECT",
+        Stmt::Define { .. } => "DEFINE",
+        Stmt::Assign { .. } => "ASSIGN",
+        Stmt::If { .. } => "IF",
+        Stmt::Recode { .. } => "RECODE",
+        Stmt::Freq { .. } => "FREQ",
+        Stmt::Tables { .. } => "TABLES",
+        Stmt::Means { .. } => "MEANS",
+        Stmt::CsFreq { .. } => "FREQ",
+        Stmt::CsTables { .. } => "TABLES",
+        Stmt::CsMeans { .. } => "MEANS",
+        Stmt::Logistic { .. } => "LOGISTIC",
+        Stmt::KmSurvival { .. } => "KMSURVIVAL",
+        Stmt::Graph(_) => "GRAPH",
+        Stmt::Display { .. } => "DISPLAY",
+        Stmt::Undefine(_) => "UNDEFINE",
+        Stmt::Hide { .. } => "HIDE",
+        Stmt::MapAreas { .. } => "MAP",
+        Stmt::MapPoints { .. } => "MAP",
+        Stmt::Match { .. } => "MATCH",
+        Stmt::Set(_) => "SET",
+        Stmt::Dialog { .. } => "DIALOG",
+        Stmt::RouteOut { .. } => "ROUTEOUT",
+        Stmt::CloseOut => "CLOSEOUT",
+        Stmt::Header { .. } => "HEADER",
+        Stmt::TypeoutFile { .. } => "TYPEOUT",
+        Stmt::RunPgm(_) => "RUNPGM",
+        Stmt::Quit => "QUIT",
+        Stmt::CancelSort => "CANCEL SORT",
+        Stmt::Delete { .. } => "DELETE",
+        Stmt::Undelete(_) => "UNDELETE",
+        Stmt::ReadTable(_) => "READ",
+        Stmt::Summarize { .. } => "SUMMARIZE",
+        Stmt::Merge { .. } => "MERGE",
+        Stmt::Relate { .. } => "RELATE",
+        Stmt::Write { .. } => "WRITE",
+        Stmt::CoxPh { .. } => "COXPH",
+        Stmt::Regress { .. } => "REGRESS",
+        Stmt::List { .. } => "LIST",
+        Stmt::Sort { .. } => "SORT",
+        Stmt::Typeout { .. } => "TYPEOUT",
+        Stmt::Unsupported { command, .. } => command,
     }
 }
 

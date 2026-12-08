@@ -46,7 +46,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-48 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
 | 13-49 | FREQ | Works | Counts named variables or all fields with optional EXCEPT exclusions, strata and weights. |
 | 13-52 | GRAPH | Works | Draws charts, including epi curves, scatter and box plots. WEIGHTVAR counts each record by its weight. |
-| 13-55 | IF / THEN / ELSE | Partial | Evaluates conditions per record. Only assignment, definition, recode and nested IF can run inside the block. |
+| 13-55 | IF / THEN / ELSE | Works | Runs the chosen branch. A condition with no data field (constants, GLOBAL/PERMANENT values, DIALOG answers, or functions of them) is evaluated once and any command may run inside; a condition that uses data fields is evaluated per record, where ASSIGN, DEFINE, RECODE and nested IF run only on the branch's records and other commands report a clear error (Epi Info 7 runs those once over the whole data set). |
 | 13-58 | KMSURVIVAL | Done | Calculates and plots survival. OUTTABLE saves the life table (group, time, at risk, failures, censored, survival, standard error, confidence limits) as a session table to READ; Epi Info 7 reads OUTTABLE but does not save a table. |
 | 13-59 | LIST | Works | Lists named fields or all visible fields; * EXCEPT drops named fields and GRIDTABLE is accepted as a display option. |
 | 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). Without the constant, the first categorical term keeps every value, as R does. |
