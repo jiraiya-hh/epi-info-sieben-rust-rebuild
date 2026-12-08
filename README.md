@@ -21,7 +21,7 @@ Epi Info Sieben is an independent Rust rebuild of Epi Info 7 for public health w
 
 A tester checked Analysis and StatCalc on an Apple Silicon Mac running macOS 15.7 with v0.1.6. On a 120-record dataset, the results they checked agreed with R to the displayed precision.
 
-[Release notes](epiinfo-rs/README.md) · [Coverage by chapter](epiinfo-rs/HOW_WE_BUILT.md) · [Developer guide](epiinfo-rs/DEVELOPING.md)
+[Release notes](epiinfo-rs/README.md) · [Coverage by chapter](epiinfo-rs/HOW_WE_BUILT.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How it was made](epiinfo-rs/docs/how-it-was-made.md)
 
 The Rust rebuild lives in `epiinfo-rs/`. CDC’s original source is in `cdc-epi-info-7/` for reference. Its original README follows.
 
