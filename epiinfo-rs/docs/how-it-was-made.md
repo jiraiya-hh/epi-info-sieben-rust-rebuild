@@ -35,8 +35,9 @@ review, and built the offline country maps, nutritional anthropometry, the
 clinic template, the readable interface and later commands. It also reviewed
 Claude's work and sometimes corrected it.
 
-**Paseo** connected the two. It is a local tool that runs coding agents
-side by side. Through it:
+**[Paseo](https://paseo.sh)** connected the two. It is a local tool that
+runs coding agents side by side ([documentation](https://paseo.sh/docs)).
+Through it:
 
 - each agent worked in its own **git worktree**, so neither could break the
   other's work or the main branch;
@@ -45,9 +46,16 @@ side by side. Through it:
 - **heartbeats** woke Claude at set times to resume or check work;
 - **permission requests** came to Claude or the owner before anything
   outside the agent's own folder was touched;
-- **skills** gave repeatable procedures: a committee (two agents planning
-  the same problem independently, then reconciling), and handing work from
-  one agent to another with its context.
+- **skills** gave repeatable procedures. Paseo's skills are short written
+  instructions an agent loads when it needs them:
+  - `paseo` — how to start agents, worktrees, schedules and heartbeats;
+  - `paseo-committee` — two agents from different families (here Claude
+    and Codex) plan the same problem independently, with no edits allowed;
+    the lead then reconciles their answers. We used it to plan the
+    stabilisation release and the offline maps;
+  - `paseo-handoff` — pass a task from one agent to another with its
+    context, as when Codex took over from Claude;
+  - `paseo-advisor` — ask a second agent for an outside opinion.
 
 ## How the work ran
 
