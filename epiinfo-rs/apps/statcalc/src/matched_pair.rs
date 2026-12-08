@@ -128,7 +128,12 @@ impl MatchedPairPanel {
             ui.label("");
             right(ui, p(r.mcnemar_corrected_p));
             ui.end_row();
-            ui.label("Exact (binomial)");
+            ui.label("Mid-p exact");
+            ui.label("");
+            right(ui, p(r.mid_p_one_tailed));
+            right(ui, p(r.mid_p_two_tailed));
+            ui.end_row();
+            ui.label("Fisher exact");
             ui.label("");
             right(ui, p(r.exact_p_one_tailed));
             right(ui, p(r.exact_p_two_tailed));

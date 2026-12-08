@@ -628,7 +628,8 @@ pub fn matched(r: &crate::matched::MatchResult) -> String {
                 writeln!(o, "\n  {:<34}{:>10}  {:>12}", "", "Chi-square", "p").unwrap();
                 writeln!(o, "  {:<34}{:>10}  {:>12}", "McNemar, uncorrected", num(a.mcnemar), p(a.mcnemar_p)).unwrap();
                 writeln!(o, "  {:<34}{:>10}  {:>12}", "McNemar, corrected", num(a.mcnemar_corrected), p(a.mcnemar_corrected_p)).unwrap();
-                writeln!(o, "  {:<34}{:>10}  {:>12}", "Exact (binomial), two-tailed", "", p(a.exact_p_two_tailed)).unwrap();
+                writeln!(o, "  {:<34}{:>10}  {:>12}", "Fisher exact", "", p(a.exact_p_two_tailed)).unwrap();
+                writeln!(o, "  {:<34}{:>10}  {:>12}", "Mid-p exact", "", p(a.mid_p_two_tailed)).unwrap();
             }
             None => writeln!(o, "\n  No discordant pairs: nothing to estimate.").unwrap(),
         }

@@ -207,9 +207,9 @@ is listed here, so users can judge for themselves.
   p-value differs from Epi Info's, by up to 0.045; in each case it agrees
   with R's `fisher.test`. Tables too large for the exact method get a
   simulated p-value, labelled as such.
-- **Matched pairs.** The exact two-tailed p follows R's `binom.test`
-  (30 vs 10 pairs: Epi Info 0.00145, R 0.00222). Empty cells are not given
-  0.5.
+- **Matched pairs.** Both two-tailed p-values are shown: the exact p (R's
+  `binom.test`, 0.00222 for 30 vs 10 pairs) and the mid-p exact (what Epi
+  Info 7 reports, 0.00145 for 30 vs 10). Empty cells are not given 0.5.
 - **Conditional logistic regression** with more than one case per set uses
   the exact likelihood, as R's `clogit` does (checked on 120 datasets).
 - **REGRESS and LOGISTIC with NOINTERCEPT.** The first categorical term is

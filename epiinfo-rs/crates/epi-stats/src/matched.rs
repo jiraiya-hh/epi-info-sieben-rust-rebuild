@@ -5,10 +5,13 @@
 //! discordant pairs carry information:
 //! X = pairs where the case is exposed and the control is not, Y = the reverse.
 //!
+//! Both two-tailed p-values are reported, as in Epi Info's 2x2 output:
+//! - `exact_p_two_tailed` is the standard exact value (all outcomes no more
+//!   likely than the observed; R's `binom.test`).
+//! - `mid_p_two_tailed` is the mid-p value Epi Info 7's matched-pair analysis
+//!   reports (its `twoFish` two-tailed p).
+//!
 //! Deliberate differences from Epi Info (see README):
-//! - Exact two-tailed p is the standard one (all outcomes no more likely than
-//!   the observed; R's `binom.test`). CDC's `twoFish` leaves out the mirror
-//!   outcome and so understates it (30 vs 10: CDC 0.00145, correct 0.00222).
 //! - McNemar p-values use the exact chi-square tail.
 //! - No 0.5 is added when X or Y is 0: the odds ratio is then 0 or infinite,
 //!   the Taylor interval is undefined, and the exact limits are still given.
@@ -41,6 +44,10 @@ pub struct MatchedResult {
     /// Smaller one-sided exact (binomial) p.
     pub exact_p_one_tailed: f64,
     pub exact_p_two_tailed: f64,
+    /// Smaller one-sided mid-p: P(X > x) + ½P(X = x) on the more extreme tail.
+    pub mid_p_one_tailed: f64,
+    /// Two-tailed mid-p exactly as Epi Info 7's matched-pair analysis reports.
+    pub mid_p_two_tailed: f64,
 }
 
 impl MatchedPairs {
@@ -67,6 +74,18 @@ impl MatchedPairs {
         let one = b.less_equal.min(b.greater_equal);
         // Bin(n, 1/2) is symmetric, so "no more likely than observed" is both tails.
         let two = (2.0 * one).min(1.0);
+        let (lt, gt, eq) = (b.less, b.greater, b.equal);
+        let mid_one = (lt + 0.5 * eq).min(gt + 0.5 * eq);
+        // CDC's pmccTable.twoFish: the smaller one-sided tail plus the other
+        // side's outcomes strictly less likely than the observed one. Its loop
+        // runs k < X + Y, so when x <= y it leaves out the single P(X = n).
+        let mid_two = if self.x > self.y {
+            (2.0 * gt + eq).min(1.0)
+        } else {
+            let tail_n = 0.5_f64.powi(n as i32);
+            let mirror = if self.x == 0 { 0.0 } else { (lt - tail_n).max(0.0) };
+            (b.less_equal + mirror).min(1.0)
+        };
 
         let d = x - y;
         let mcnemar = d * d / (x + y);
@@ -82,6 +101,8 @@ impl MatchedPairs {
             mcnemar_corrected_p: chi2_sf(mcnemar_corrected, 1.0),
             exact_p_one_tailed: one,
             exact_p_two_tailed: two,
+            mid_p_one_tailed: mid_one,
+            mid_p_two_tailed: mid_two,
         })
     }
 }
