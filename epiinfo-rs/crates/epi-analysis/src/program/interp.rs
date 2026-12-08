@@ -150,8 +150,8 @@ pub struct Settings {
     pub missing: String,
     /// TABLES: row and column percents.
     pub percents: bool,
-    /// FREQ and TABLES: confidence limits and tests (STATISTICS=NONE: off).
-    pub statistics: bool,
+    /// FREQ and TABLES detail (SET STATISTICS = NONE/MINIMAL/INTERMEDIATE/COMPLETE).
+    pub statistics: report::StatisticsLevel,
 }
 
 impl Default for Settings {
@@ -163,14 +163,14 @@ impl Default for Settings {
             no: "No".into(),
             missing: "(.)".into(),
             percents: true,
-            statistics: true,
+            statistics: report::StatisticsLevel::Complete,
         }
     }
 }
 
 impl Settings {
     fn show(&self) -> report::Show {
-        report::Show { percents: self.percents, statistics: self.statistics }
+        report::Show { percents: self.percents, statistics: self.statistics.enabled(), level: self.statistics }
     }
 
     /// Yes/No/missing labels as SET asked (the defaults stay as they are).
@@ -194,7 +194,7 @@ impl Settings {
             "\n  SET  PROCESS = {process}   MISSING = {}   PERCENTS = {}   STATISTICS = {}   YN = \"{}\", \"{}\", \"{}\"\n",
             on(self.include_missing),
             on(self.percents),
-            if self.statistics { "COMPLETE" } else { "NONE" },
+            self.statistics.name(),
             self.yes,
             self.no,
             self.missing
@@ -1336,8 +1336,10 @@ impl Session {
                         "PERCENTS" => self.settings.percents = onoff("PERCENTS")?,
                         "STATISTICS" => {
                             self.settings.statistics = match v.as_str() {
-                                "NONE" => false,
-                                "MINIMAL" | "INTERMEDIATE" | "COMPLETE" => true,
+                                "NONE" => report::StatisticsLevel::None,
+                                "MINIMAL" => report::StatisticsLevel::Minimal,
+                                "INTERMEDIATE" => report::StatisticsLevel::Intermediate,
+                                "COMPLETE" => report::StatisticsLevel::Complete,
                                 _ => return Err(fail("SET STATISTICS is NONE, MINIMAL, INTERMEDIATE or COMPLETE".into())),
                             }
                         }

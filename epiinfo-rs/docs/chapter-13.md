@@ -61,7 +61,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-75 | ROUTEOUT | Works | Writes subsequent output to a file in replace or append mode. |
 | 13-76 | RUNPGM | Works | Runs a program file. `RUNPGM "Name"` runs a program saved in the project READ and `RUNPGM {project}:Name` one saved in another project, reading the project's metaPrograms table (Access .mdb/.accdb, .prj and SQLite). The rebuild's own projects don't create metaPrograms, so programs are saved in Epi Info 7; reading them is enough. |
 | 13-77 | SELECT | Works | Filters rows by an expression. |
-| 13-79 | SET | Partial | Supports record selection and output settings. Several statistics detail levels share one setting. |
+| 13-79 | SET | Works | Sets record selection and output options. STATISTICS = NONE hides FREQ limits and TABLES statistics; MINIMAL, INTERMEDIATE and COMPLETE show the FREQ limits and add TABLES 2x2 detail in three tiers (minimal: OR, RR, MH chi-square and Fisher; intermediate: + RD and the chi-square tests; complete: + MLE OR and mid-p). MEANS is unchanged. Epi Info 7 stores the level but its current FREQ, TABLES and MEANS show the same output at every level; the tiers here follow its older Table.vb. The default stays COMPLETE (full output). |
 | 13-81 | SORT | Works | Orders rows by one or more keys. |
 | 13-82 | SUMMARIZE | Works | Builds a summary table, optionally by group. |
 | 13-83 | TABLES | Works | Produces cross-tabulations, including weighted and stratified tables. Several exposures before the outcome give one table each. |
