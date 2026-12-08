@@ -39,8 +39,8 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions; Epi Info 7 uses EpiInfo.Config.xml). |
 | 13-37 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
 | 13-38 | DEFINE GROUPVAR | Works | Groups source fields for LIST, WRITE, FREQ, TABLES and MEANS. Nested groups expand once per field. |
-| 13-39 | DELETE FILE / TABLES | Partial | Deletes named files, wildcard matches with a fixed extension, session tables and ordinary SQLite tables. Form project tables stay under Designer. Quote file paths. |
-| 13-40 | DELETE RECORDS | Partial | Marks or removes records in the session. A permanent change to the file requires WRITE. |
+| 13-39 | DELETE FILE / TABLES | Works | Deletes named files, wildcard matches with a fixed extension, session tables and ordinary SQLite tables, after a Yes/No unless RUNSILENT. Kept safer on purpose: the open data source is never deleted, and form-project tables are deleted only in Designer (Epi Info 7 allows both from Analysis). Quote file paths. |
+| 13-40 | DELETE RECORDS | Works | Marks records (UNDELETE restores) or, with PERMANENT, removes them from the session. Kept safer on purpose: the file changes only when you WRITE (Epi Info 7's PERMANENT deletes from the source file at once). |
 | 13-40 | DIALOG | Partial | Displays messages and asks for values, choices and files. See the [tested dialog forms](../crates/epi-analysis/tests/dialog.rs). |
 | 13-46 | DISPLAY | Partial | Lists variable details and tables for the current source. |
 | 13-48 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
