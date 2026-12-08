@@ -339,3 +339,25 @@ fn graph_with_weights() {
     let data = format!("{:?}", s.graphs[0].kind);
     assert!(data.contains("46.0") && data.contains("29.0"), "{data}");
 }
+
+/// WRITE "Excel": an .xlsx that reads back with the same records, numbers
+/// still numbers; APPEND adds below, matching columns by name.
+#[test]
+fn write_excel() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let out = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("write-xlsx");
+    let _ = std::fs::remove_dir_all(&out);
+    let src = format!(
+        "READ {{km_data.csv}}\nSELECT TREATMENT = \"Placebo\"\nWRITE \"Excel\" {{{o}/placebo}}:Placebo SURVTIME TREATMENT\nWRITE APPEND \"Excel\" {{{o}/placebo.xlsx}} TREATMENT SURVTIME\nWRITE \"Excel\" {{{o}/placebo.xlsx}} SURVTIME\n",
+        o = out.display()
+    );
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    let e = s.run(&epi_analysis::program::parse(&src).unwrap()).unwrap_err().to_string();
+    assert!(e.contains("already exists"), "{e}");
+    let x = epi_data::open(&out.join("placebo.xlsx"), Some("Placebo")).unwrap();
+    assert_eq!((x.rows(), x.names()), (42, vec!["SURVTIME", "TREATMENT"]));
+    assert!(matches!(x.columns[0].data, epi_data::ColumnData::Number(_)));
+    let csv = epi_data::open(&dir.join("km_data.csv"), None).unwrap();
+    let first = (0..csv.rows()).find(|&i| csv.column("TREATMENT").unwrap().data.display(i).as_deref() == Some("Placebo")).unwrap();
+    assert_eq!(x.columns[0].data.display(21), csv.column("SURVTIME").unwrap().data.display(first));
+}

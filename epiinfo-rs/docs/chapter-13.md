@@ -68,6 +68,6 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-85 | TYPEOUT | Partial | Prints text or a file’s contents. The guide’s formatting options are missing. |
 | 13-86 | UNDEFINE | Works | Removes defined variables and protects source fields. |
 | 13-87 | UNDELETE | Works | Restores records marked deleted in the session. |
-| 13-88 | WRITE | Partial | Writes CSV and Epi7 database tables. Excel output is missing. |
+| 13-88 | WRITE | Partial | Writes CSV, Excel (.xlsx, one sheet; APPEND adds rows) and Epi7 database tables. Access (.mdb) output is missing. |
 
 Chapter 14 covers functions and operators. It still needs its own review.

@@ -1488,6 +1488,7 @@ dependencies = [
  "libc",
  "postgres",
  "rusqlite",
+ "zip",
 ]
 
 [[package]]

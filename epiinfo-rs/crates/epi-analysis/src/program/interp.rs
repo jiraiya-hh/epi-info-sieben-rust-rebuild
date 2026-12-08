@@ -713,12 +713,17 @@ impl Session {
                         file.set_extension("db");
                     }
                     epi_data::write::write_sqlite(&file, &t, &out, mode)
+                } else if fmt.starts_with("excel") || fmt == "xlsx" {
+                    if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("xlsx")) {
+                        file.set_extension("xlsx");
+                    }
+                    epi_data::write::write_xlsx(&file, table.as_deref(), &out, mode)
                 } else {
-                    return Err(fail(format!("WRITE in format \"{format}\" is not supported yet; use \"Text\" (CSV) or \"Epi7\" (a .db database)")));
+                    return Err(fail(format!("WRITE in format \"{format}\" is not supported yet; use \"Text\" (CSV), \"Excel\" (.xlsx) or \"Epi7\" (a .db database)")));
                 }
                 .map_err(|e| fail(e.to_string()))?;
                 let target = match table {
-                    Some(t) if fmt != "text" => format!("{}:{t}", file.display()),
+                    Some(t) if fmt != "text" && !fmt.starts_with("excel") && fmt != "xlsx" => format!("{}:{t}", file.display()),
                     _ => file.display().to_string(),
                 };
                 self.say(format!("\n  WRITE: {written} records, {} variables to {target}\n", out.columns.len()));
