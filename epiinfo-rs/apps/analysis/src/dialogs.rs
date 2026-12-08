@@ -412,7 +412,7 @@ impl Dialog {
                     if ui.button("Choose…").on_hover_text("Pick the file: CSV, Excel, Epi Info project").clicked() {
                         d.browse = true;
                     }
-                    ui.add(egui::TextEdit::singleline(&mut d.path).hint_text(".csv  .xlsx  .db  .mdb").desired_width(300.0));
+                    ui.add(egui::TextEdit::singleline(&mut d.path).hint_text(".csv  .xlsx  .db  .mdb  .accdb").desired_width(300.0));
                     if ui.button("Look inside").on_hover_text("List the forms, tables or sheets").clicked() {
                         d.look();
                     }

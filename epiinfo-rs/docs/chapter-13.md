@@ -54,7 +54,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
 | 13-65 | PRINTOUT | Partial | Sends current output or a named report to the default printer through the CUPS lp client. Requires a configured print queue. |
 | 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
-| 13-67 | READ | Partial | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and session tables. Access 2007 .accdb is next. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
+| 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
 | 13-72 | REGRESS | Works | Fits linear models; NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |

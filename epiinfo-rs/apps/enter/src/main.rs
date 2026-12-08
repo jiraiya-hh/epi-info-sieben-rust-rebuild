@@ -247,10 +247,11 @@ impl App {
         }
         self.find = None;
         // an Epi Info 7 Access project is brought in once, by Import
-        if !epi_data::db::is_url(&self.path) && self.path.trim().to_ascii_lowercase().ends_with(".mdb") {
+        let lower = self.path.trim().to_ascii_lowercase();
+        if !epi_data::db::is_url(&self.path) && (lower.ends_with(".mdb") || lower.ends_with(".accdb")) {
             self.import_from = self.path.clone();
             self.entry = None;
-            self.status = "This is an Epi Info 7 project (.mdb). Press Import to bring its forms and records in, once; then open the copy.".into();
+            self.status = "This is an Epi Info 7 project (.mdb, .accdb). Press Import to bring its forms and records in, once; then open the copy.".into();
             return;
         }
         self.trail.clear();

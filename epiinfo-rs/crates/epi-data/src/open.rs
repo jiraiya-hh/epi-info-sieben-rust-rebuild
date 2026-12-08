@@ -1,5 +1,5 @@
 //! Open any supported file as a dataset, choosing the reader from the file
-//! extension: .csv, .xlsx/.xls/.xlsb/.ods, .db/.sqlite/.sqlite3, .mdb.
+//! extension: .csv, .xlsx/.xls/.xlsb/.ods, .db/.sqlite/.sqlite3, .mdb/.accdb.
 //!
 //! `what` names the form, table or sheet. When it is `None`: a project with
 //! exactly one Epi Info form opens that form; a spreadsheet opens its first
@@ -34,14 +34,14 @@ pub fn open_scoped(path: &Path, what: Option<&str>, scope: crate::sqlite::Scope)
             let tables = sqlite::list_tables(path)?;
             pick(what, &forms, &tables, |f| sqlite::read_form_scoped(path, f, scope), |t| sqlite::read_table(path, t))
         }
-        "mdb" => {
+        "mdb" | "accdb" => {
             let p = MdbProject::open(path)?;
             let forms = p.forms()?;
             let tables = p.tables()?;
             pick(what, &forms, &tables, |f| p.read_form_scoped(f, scope), |t| p.read_table(t))
         }
         _ => Err(DataError::Format(format!(
-            "don't know how to read \"{}\" (use .csv, .xlsx, .xls, .ods, .db or .mdb)",
+            "don't know how to read \"{}\" (use .csv, .xlsx, .xls, .ods, .db, .mdb or .accdb)",
             path.display()
         ))),
     }
@@ -135,7 +135,7 @@ pub fn parts(path: &Path) -> Result<Vec<String>, DataError> {
             v.extend(more);
             Ok(v)
         }
-        "mdb" => {
+        "mdb" | "accdb" => {
             let p = MdbProject::open(path)?;
             let mut v = p.forms()?;
             let more: Vec<String> = p.tables()?.into_iter().filter(|t| !v.contains(t)).collect();

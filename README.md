@@ -17,7 +17,7 @@ Epi Info Sieben is an independent Rust rebuild of Epi Info 7 for public health w
 - **Analysis.** Count cases, compare groups, and make charts and maps. Large files use less memory, and SELECT lets you choose a field from your data.
 - **Nutrition.** Score a single visit in StatCalc or chart a child’s growth across visits in Dashboard. Historical records can use the NCHS growth reference.
 - **Command coverage.** The chapter 13 checklist records which commands work and where they have limits. The chapter 14 function review is still open. [Command checklist](epiinfo-rs/docs/chapter-13.md).
-- **Scope.** Left out on purpose: Web Survey, the Android companion, server databases (SQL Server, MySQL, MongoDB, REDCap — use its CSV export), writing Access .mdb files and Windows DLL calls. Data Packager may come later.
+- **Scope.** Left out on purpose: Web Survey, the Android companion, server databases (SQL Server, MySQL, MongoDB, REDCap — use its CSV export), writing Access .mdb and .accdb files and Windows DLL calls. Data Packager may come later.
 
 A tester checked Analysis and StatCalc on an Apple Silicon Mac running macOS 15.7 with v0.1.6. On a 120-record dataset, the results they checked agreed with R to the displayed precision.
 

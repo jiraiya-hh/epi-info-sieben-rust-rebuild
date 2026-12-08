@@ -186,7 +186,7 @@ impl eframe::App for App {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
                     if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb) to enter data").clicked() {
-                        self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb)", &["db", "mdb"]), None);
+                        self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb)", &["db", "mdb", "accdb"]), None);
                     }
                 });
                 ui.separator();
