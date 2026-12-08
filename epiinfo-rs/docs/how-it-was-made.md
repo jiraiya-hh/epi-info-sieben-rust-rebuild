@@ -56,7 +56,15 @@ Through it:
     stopped part-way to save usage, so Codex's plan was used);
   - `paseo-handoff` — pass a task from one agent to another with its
     context, as when Codex took over from Claude;
-  - `paseo-advisor` — ask a second agent for an outside opinion.
+  - `paseo-advisor` — ask a second agent for an outside opinion;
+  - `paseo-help` — answers questions about setting up and troubleshooting
+    Paseo itself;
+  - `paseo-plugin` — builds plugins that extend Paseo.
+
+  All six come bundled with Paseo and were installed together ("All
+  skills" in Paseo's skill settings). This project used `paseo`,
+  `paseo-committee` and, in spirit, `paseo-handoff` and `paseo-advisor`;
+  `paseo-help` and `paseo-plugin` were installed but not needed.
 
 ## How the work ran
 
