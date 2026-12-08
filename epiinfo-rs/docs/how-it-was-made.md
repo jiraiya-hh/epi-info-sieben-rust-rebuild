@@ -52,7 +52,8 @@ Through it:
   - `paseo-committee` — two agents from different families (here Claude
     and Codex) plan the same problem independently, with no edits allowed;
     the lead then reconciles their answers. We used it to plan the
-    stabilisation release and the offline maps;
+    stabilisation release and the offline maps (the Claude member was
+    stopped part-way to save usage, so Codex's plan was used);
   - `paseo-handoff` — pass a task from one agent to another with its
     context, as when Codex took over from Claude;
   - `paseo-advisor` — ask a second agent for an outside opinion.
