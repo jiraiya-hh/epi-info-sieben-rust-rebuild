@@ -188,45 +188,25 @@ value: GUIDs, dates before 1900 and very long text.
 Epi Info 7 is the reference for this work. In a few places the Rust gives a
 slightly different number, usually because it uses a newer or exact method
 where Epi Info uses an approximation. Each difference was checked with R and
-is listed here, so users can judge for themselves.
+is listed below. Conventions are shown both ways in the output where both
+methods are legitimate; bugs show only the corrected number.
 
-- **CDC weight for length.** For a boy of 85 cm and 14 kg, the Nutrition
-  form passes cm then kg. Sieben scores the published CDC LMS at 85 cm:
-  +2.001587 SD (97.73rd percentile). Epi Info 7 looks up 14 in the length
-  column and returns −1.011765 SD (15.58th percentile).
-  See `cdc-epi-info-7/AnthStat/NutriDataCalc.cs:5428`.
-- **WHO weight for standing height.** Sieben accepts the published 65–120 cm
-  range. The Enter wrapper checks cm against 0–60 at
-  `Epi.Core.EnterInterpreter/Rules/Functions/Rule_ZSCORE.cs:197`.
-- **Nutrition sample.** The 73-month visit stores BMI 15.8448812, BMIZ
-  0.33 and BMIP 62.93. On recalculation both Sieben and CDC's C# library
-  give 0.336277 SD. The form rounds to 0.34 before computing 63.31.
-- **Very small chi-square p-values.** Epi Info shows 0 below about 1e-7; the
-  Rust shows the value (e.g. 7.764e-9 for 100, 50, 50, 100).
-- **Fisher's exact test, M×N tables.** On 22 of 161 test tables the Rust's
-  p-value differs from Epi Info's, by up to 0.045; in each case it agrees
-  with R's `fisher.test`. Tables too large for the exact method get a
-  simulated p-value, labelled as such.
-- **Matched pairs.** Both two-tailed p-values are shown: the exact p (R's
-  `binom.test`, 0.00222 for 30 vs 10 pairs) and the mid-p exact (what Epi
-  Info 7 reports, 0.00145 for 30 vs 10). Empty cells are not given 0.5.
-- **Conditional logistic regression** with more than one case per set uses
-  the exact likelihood, as R's `clogit` does (checked on 120 datasets).
-- **REGRESS and LOGISTIC with NOINTERCEPT.** The first categorical term is
-  coded with every level (R's cell-means coding, `lm(y ~ G - 1)` /
-  `glm(y ~ G - 1)`); Epi Info 7 keeps a reference level.
-- **Poisson and binomial** with very large counts stay finite and agree with
-  R to 11–12 digits.
-- **Sample sizes.** Exact z values at 97, 99 and 99.99%; a few results
-  differ by one person.
-- **Stratified tables.** Records missing the stratum variable are left out
-  rather than made into a "NULL" stratum. The corrected MH chi-square
-  follows R.
-- **Confidence levels** other than 90, 95 and 99% use the exact z.
-- **Value labels.** FREQ shows "Male" and "Female" rather than the codes 1
-  and 2. `--codes` gives Epi Info's output.
-- **Added here:** COXPH with STRATAVAR fits a stratified model, and MATCH
-  and MAP run as commands.
+| What | Epi Info 7 | Sieben | R | Kind | Why |
+|---|---|---|---|---|---|
+| CDC weight-for-length, boy 85 cm 14 kg | −1.011765 SD (15.58%) | +2.001587 SD (97.73%) | +2.001587 SD (97.73%) | bug | Looks up 14 in the length column instead of scoring the published LMS at 85 cm. |
+| WHO weight-for-standing-height, 180 d 65 cm | rejects (0–60 cm check) | −0.46 SD | −0.46 SD | bug | The Enter wrapper checks the length range 0–60 cm, so it rejects a valid standing height. |
+| Nutrition sample, 73-month BMI 15.8448812 | BMIZ 0.34 → BMIP 63.31 | 0.336277 SD → 63.17 | pnorm → 63.17 | precision | The form rounds the z-score to 0.34 before computing the percentile. |
+| Chi-square p below ~1e-7, 100/50/50/100 | 0 | 7.764e-9 | 7.764e-9 | precision | PfromX2 loses digits for small p and returns 0; Sieben and R keep the value. |
+| Fisher exact M×N, 5/2/1 · 1/4/6 · 2/2/3 | 0.17403 | 0.17696 | 0.17696 | bug | CDC's FEXACT translation gives a different p on 22 of 161 tables (max 0.045); Sieben matches R's `fisher.test`, and simulates (labelled) when the table is too large. |
+| Matched pairs, 30 vs 10 | mid-p 0.00145 | shows 0.00145 and 0.00222 | exact 0.00222 | convention | Epi Info reports the two-sided mid-p, R's `binom.test` the exact p; Sieben shows both. |
+| Matched pairs empty cell, 0 vs 3 | OR 0.1429 (adds 0.5) | OR 0 | OR 0 | convention | Epi Info adds 0.5 to both discordant cells; Sieben and R keep 0 and infinite. |
+| Conditional logistic, >1 case per set | — | OR 2.1245 | OR 2.1245 | bug | No CDC fixture; Epi Info divides the likelihood by the sum over single records (the 1:M form), which holds only for one case per set. |
+| NOINTERCEPT categorical, G = a/b/c | — | a −1.0986, b 0, c 1.0986 | a −1.0986, b 0, c 1.0986 | convention | No CDC fixture; Epi Info keeps a reference level, Sieben uses R's cell-means coding. |
+| Poisson/binomial large counts, x=160 λ=138.599 | ±Infinity | 0.0403044 | 0.0403044 | bug | CDC's poipdf sums λ^j e^(−λ)/j! term by term and overflows; Sieben and R use the incomplete gamma function. |
+| Sample sizes, StatCalc defaults 99.99% | 1512 | 1511 | 1511 | precision | CDC's z is a slightly-off A&S approximation at 97/99/99.99%; Sieben uses the exact quantile. |
+| Stratified tables, 9 rows 1 missing stratum | 9 rows ("NULL") | 8 rows | 8 rows | convention | Epi Info keeps a missing stratum as "NULL"; Sieben and R leave those records out. The corrected MH chi-square follows R. |
+| Confidence levels other than 90/95/99%, 97% | negative z | z = 2.1701 | z = 2.1701 | bug | For other levels CDC's fallback `ZFROMP(P)` returns a one-sided negative value; Sieben keeps 1.64/1.96/2.58 for 90/95/99% and uses the exact quantile otherwise. |
+| Value labels in FREQ, Sex | 1: 672, 2: 487 | Male: 672, Female: 487 | — | convention | Sieben shows the code table's labels; Epi Info shows codes (`--codes`); R has no label concept. |
 
 Checked against R throughout: LOGISTIC (`glm`), REGRESS (`lm`), KMSURVIVAL
 (`survfit`, `survdiff`), COXPH (`coxph`, Breslow ties as Epi Info), complex
@@ -234,6 +214,9 @@ samples (`survey`), weights, MATCH (`clogit`, `mantelhaen.test`).
 
 Kept to match Epi Info: 1.64, 1.96 and 2.58 for 90, 95 and 99%, and 1.96 for
 the risk-difference interval.
+
+Added here: COXPH with STRATAVAR fits a stratified model, and MATCH and MAP
+run as commands.
 
 ## Licence
 
