@@ -326,3 +326,16 @@ fn means_by_stratum() {
     let mean_line = |o: &str| o.lines().find(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit())).map(str::trim).map(str::to_string);
     assert_eq!(mean_line(loikaw), mean_line(one.output.rsplit("SELECT").next().unwrap()), "{}\n---\n{}", loikaw, one.output);
 }
+
+/// GRAPH … WEIGHTVAR=: a summary table (Oswego counts) charts like the
+/// 75 individual records it stands for.
+#[test]
+fn graph_with_weights() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut s = Session::new(&dir);
+    s.run(&parse("READ {oswego_counts.csv}\nGRAPH ILL WEIGHTVAR=COUNT GRAPHTYPE=\"Column\"\n").unwrap()).unwrap();
+    assert_eq!(s.graphs.len(), 1, "{}", s.output);
+    // ill: 43 + 3 = 46; not ill: 11 + 18 = 29 (Oswego)
+    let data = format!("{:?}", s.graphs[0].kind);
+    assert!(data.contains("46.0") && data.contains("29.0"), "{data}");
+}

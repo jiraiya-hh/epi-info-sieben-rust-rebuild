@@ -773,6 +773,8 @@ impl Session {
             }
             Stmt::Graph(g) => {
                 let cur = self.current(line)?;
+                // WEIGHTVAR: frequency weights, as for FREQ and TABLES
+                let cur = weighted(cur, &g.weight).map_err(|m| fail(m))?;
                 use crate::graph::CountChart;
                 let kind = g.kind.to_ascii_lowercase().replace([' ', '-'], "");
                 let count_chart = match kind.as_str() {

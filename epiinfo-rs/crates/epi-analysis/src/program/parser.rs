@@ -200,6 +200,8 @@ pub struct GraphSpec {
     pub y_title: Option<String>,
     pub interval: Option<String>,
     pub start: Option<String>,
+    /// WEIGHTVAR=: each record counts as many times as its weight.
+    pub weight: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -461,10 +463,7 @@ impl Parser {
                 "YTITLE" => g.y_title = Some(value),
                 "INTERVAL" => g.interval = Some(value),
                 "STARTFROM" => g.start = Some(value),
-                "WEIGHTVAR" => {
-                    self.rest_of_line();
-                    return Ok(Stmt::Unsupported { command: "GRAPH with WEIGHTVAR".into(), line });
-                }
+                "WEIGHTVAR" => g.weight = Some(value),
                 _ => {} // DATEFORMAT, THREED, TEMPLATE, ...: display only
             }
         }
