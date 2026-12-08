@@ -123,9 +123,18 @@ location, then accept it to fill both coordinate fields.
   flag for one visit. WHO 2007 starts at 61 months; use WHO 2006 below
   that age. NCHS 1977/78 is available for historical records. Dashboard plots one child’s visits against growth reference curves.
 
-Not rebuilt yet: data packages, more databases,
-translations. Left out on purpose: web surveys and the Android app, since
-this is a local, offline tool. See [DEVELOPING.md](DEVELOPING.md#open-work).
+Not rebuilt yet: data packages, translations.
+
+Left out on purpose, since this is a local, offline tool:
+- web surveys and the Android app;
+- server databases (SQL Server, MySQL, MongoDB) and REDCap — read REDCap's
+  CSV export instead;
+- writing Access .mdb files — they are read; new data is written as CSV,
+  Excel or SQLite;
+- Windows DLL calls — the epidemic-week and unique-ID objects are built in.
+
+QUIT stops a program but leaves the Analysis window open, so the results
+can still be read. See [DEVELOPING.md](DEVELOPING.md#open-work).
 
 ## Pictures
 

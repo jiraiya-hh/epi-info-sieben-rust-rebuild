@@ -8,13 +8,13 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 
 | Page | Command | Status | Behavior |
 | --- | --- | --- | --- |
-| 13-2 | ASSIGN | Partial | Assigns expressions to fields and variables. DLL calls are missing. |
+| 13-2 | ASSIGN | Works | Assigns expressions to fields and variables. Windows DLL calls are left out on purpose; the epidemic-week and unique-ID objects are built in. |
 | 13-4 | AUTOSEARCH | Works | Searches matching fields, shows matching records and lets the user continue typing. |
 | 13-6 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-7 | CLEAR | Works | Clears named fields. |
 | 13-9 | COMMENTS | Works | Skips text inside /* … */ comments. |
 | 13-10 | DEFINE | Partial | Recognizes variable names in Enter check code. GLOBAL and PERMANENT lifetimes are implemented in Classic Analysis (see 13-35), not in Enter. |
-| 13-13 | DEFINE DLLOBJECT | Partial | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other objects report their name. |
+| 13-13 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
 | 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. |
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
 | 13-15 | CLICK / END-CLICK | Works | Runs the field’s click block. |
@@ -31,13 +31,13 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 
 | Page | Command | Status | Behavior |
 | --- | --- | --- | --- |
-| 13-27 | ASSIGN | Partial | Calculates values for selected rows. DLL calls are missing. |
+| 13-27 | ASSIGN | Works | Calculates values for selected rows. Windows DLL calls are left out on purpose; the epidemic-week and unique-ID objects are built in. |
 | 13-30 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-31 | CANCEL SELECT / SORT | Works | Clears the selection or restores the original row order. |
 | 13-32 | CLOSEOUT | Works | Stops writing to the current output file. |
 | 13-33 | COXPH | Partial | Fits a Cox model. Time functions are missing. |
 | 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions; Epi Info 7 uses EpiInfo.Config.xml). |
-| 13-37 | DEFINE DLLOBJECT | Partial | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other objects report their name. |
+| 13-37 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
 | 13-38 | DEFINE GROUPVAR | Works | Groups source fields for LIST, WRITE, FREQ, TABLES and MEANS. Nested groups expand once per field. |
 | 13-39 | DELETE FILE / TABLES | Partial | Deletes named files, wildcard matches with a fixed extension, session tables and ordinary SQLite tables. Form project tables stay under Designer. Quote file paths. |
 | 13-40 | DELETE RECORDS | Partial | Marks or removes records in the session. A permanent change to the file requires WRITE. |
@@ -53,8 +53,8 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-61 | MEANS | Done | Reports numeric summaries with an optional group, weight or STRATAVAR (one report per stratum). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
 | 13-65 | PRINTOUT | Partial | Sends current output or a named report to the default printer through the CUPS lp client. Requires a configured print queue. |
-| 13-66 | QUIT | Partial | Stops program execution. The Analysis window stays open. |
-| 13-67 | READ | Partial | Opens supported local data sources and session tables. Some guide database providers are unavailable. |
+| 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
+| 13-67 | READ | Partial | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and session tables. Access 2007 .accdb is next. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
 | 13-72 | REGRESS | Works | Fits linear models; NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |
