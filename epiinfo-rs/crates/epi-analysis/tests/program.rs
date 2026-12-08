@@ -285,3 +285,12 @@ fn field_groups_expand_once_and_expire_at_read() {
     s.run(&parse("READ {outbreak.csv}").unwrap()).unwrap();
     assert!(s.run(&parse("LIST Both").unwrap()).is_err());
 }
+
+#[test]
+fn freq_wildcard_except_preserves_field_order() {
+    let dir = setup("freq-except");
+    // Chapter 13 FREQ example 5 and CDC Rule_Freq's exception list.
+    let actual = run(&dir, "READ {outbreak.csv}\nFREQ * EXCEPT age ID Supper Onset");
+    let expected = run(&dir, "READ {outbreak.csv}\nFREQ Sex Ill");
+    assert_eq!(actual.output, expected.output);
+}

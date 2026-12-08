@@ -44,7 +44,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-40 | DIALOG | Partial | Displays messages and asks for values, choices and files. See the [tested dialog forms](../crates/epi-analysis/tests/dialog.rs). |
 | 13-46 | DISPLAY | Partial | Lists variable details and tables for the current source. |
 | 13-48 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
-| 13-49 | FREQ | Partial | Counts named variables, with strata or weights. The guide also specifies wildcard exclusions. |
+| 13-49 | FREQ | Works | Counts named variables or all fields with optional EXCEPT exclusions, strata and weights. |
 | 13-52 | GRAPH | Partial | Draws charts, including epi curves and scatter plots. GRAPH with WEIGHTVAR is skipped. |
 | 13-55 | IF / THEN / ELSE | Partial | Evaluates conditions per record. Only assignment, definition, recode and nested IF can run inside the block. |
 | 13-58 | KMSURVIVAL | Partial | Calculates and plots survival. OUTTABLE is missing. |

@@ -101,6 +101,7 @@ pub struct ReadD {
 
 #[derive(Debug, Clone, Default)]
 pub struct FreqD {
+    pub all_except: bool,
     pub vars: Vec<String>,
     pub strata: String,
     pub survey: SurveyD,
@@ -290,10 +291,16 @@ impl Dialog {
                 Ok(format!("SUMMARIZE N::COUNT(){average} TO {}{}", q(table.trim()), opt_strata(group)))
             }
             Dialog::Freq(d) => {
-                if d.vars.is_empty() {
+                if d.vars.is_empty() && !d.all_except {
                     return Err("choose at least one variable".into());
                 }
-                Ok(format!("FREQ {}{}{}", d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" "), opt_strata(&d.strata), d.survey.options()))
+                let names = d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ");
+                let fields = match (d.all_except, names.is_empty()) {
+                    (true, true) => "*".into(),
+                    (true, false) => format!("* EXCEPT {names}"),
+                    _ => names,
+                };
+                Ok(format!("FREQ {fields}{}{}", opt_strata(&d.strata), d.survey.options()))
             }
             Dialog::Tables(d) => {
                 need(&d.exposure, "the exposure")?;
@@ -423,6 +430,8 @@ impl Dialog {
                 ui.end_row();
             }
             Dialog::Freq(d) => {
+                ui.checkbox(&mut d.all_except, "All except selected");
+                ui.end_row();
                 ui.label("Variables");
                 checklist(ui, "freq-vars", &mut d.vars, &vars.names(any));
                 ui.end_row();
@@ -845,7 +854,7 @@ mod tests {
     fn written_commands_parse() {
         let all = [
             Dialog::Tables(TablesD { exposure: "A".into(), outcome: "B".into(), strata: "C".into(), ..Default::default() }),
-            Dialog::Freq(FreqD { vars: vec!["VAC".into()], strata: "S".into(), survey: SurveyD { psu: "CLUSTER".into(), weight: "POPW".into() } }),
+            Dialog::Freq(FreqD { all_except: false, vars: vec!["VAC".into()], strata: "S".into(), survey: SurveyD { psu: "CLUSTER".into(), weight: "POPW".into() } }),
             Dialog::Means(MeansD { var: "NUMCIGAR".into(), by: "SEX".into(), strata: "STRATA".into(), survey: SurveyD { psu: "PSUID".into(), weight: "SAMPW".into() } }),
             Dialog::Means(MeansD { var: "AGE".into(), by: "ILL".into(), ..Default::default() }),
             Dialog::Logistic(ModelD { outcome: "ILL".into(), terms: vec![("VANILLA".into(), false)], weight: "COUNT".into(), confidence: 90, ..Default::default() }),

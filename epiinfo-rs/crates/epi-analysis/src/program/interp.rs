@@ -233,6 +233,15 @@ impl Session {
         d.names().iter().filter(|n| !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(n))).map(|n| n.to_string()).collect()
     }
 
+    fn freq_names(&self, data: &Dataset, vars: &[String], except: &[String]) -> Vec<String> {
+        if vars.is_empty() || vars.iter().any(|v| v == "*") {
+            let excluded = self.group_members(except);
+            self.star_names(data).into_iter().filter(|v| !excluded.iter().any(|e| e.eq_ignore_ascii_case(v))).collect()
+        } else {
+            self.group_members(vars)
+        }
+    }
+
     fn group_members(&self, names: &[String]) -> Vec<String> {
         let mut fields: Vec<String> = Vec::new();
         for name in names {
@@ -537,12 +546,8 @@ impl Session {
                 }
                 self.store(to, vals).map_err(|m| fail(m))?;
             }
-            Stmt::Freq { vars, strata, weight } => {
-                let names: Vec<String> = if vars.is_empty() || vars.iter().any(|v| v == "*") {
-                    self.star_names(self.data(line)?)
-                } else {
-                    self.group_members(vars)
-                };
+            Stmt::Freq { vars, except, strata, weight } => {
+                let names = self.freq_names(self.data(line)?, vars, except);
                 let opts = FreqOptions { include_missing: self.settings.include_missing, ..FreqOptions::default() };
                 if weight.is_none() && strata.is_none() {
                     for v in names {
@@ -600,13 +605,9 @@ impl Session {
                     }
                 }
             }
-            Stmt::CsFreq { vars, design } => {
+            Stmt::CsFreq { vars, except, design } => {
                 let cur = self.current(line)?;
-                let names: Vec<String> = if vars.is_empty() || vars.iter().any(|v| v == "*") {
-                    self.star_names(&cur)
-                } else {
-                    vars.clone()
-                };
+                let names = self.freq_names(&cur, vars, except);
                 for v in &names {
                     let r = crate::complex::cs_freq(&cur, v, design, 0.95).map_err(|e| fail(e.to_string()))?;
                     self.say(report::cs_freq(&r, 0.95));

@@ -99,11 +99,11 @@ pub enum Stmt {
     If { cond: Expr, then: Vec<Located>, otherwise: Vec<Located> },
     Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
     /// `weight`: WEIGHTVAR without PSUVAR (frequency weights)
-    Freq { vars: Vec<String>, strata: Option<String>, weight: Option<String> },
+    Freq { vars: Vec<String>, except: Vec<String>, strata: Option<String>, weight: Option<String> },
     Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String> },
     Means { var: String, by: Option<String>, weight: Option<String> },
     /// FREQ with PSUVAR=: complex sample frequencies
-    CsFreq { vars: Vec<String>, design: crate::complex::SurveySpec },
+    CsFreq { vars: Vec<String>, except: Vec<String>, design: crate::complex::SurveySpec },
     /// TABLES with PSUVAR=
     CsTables { exposure: String, outcome: String, design: crate::complex::SurveySpec },
     /// MEANS with PSUVAR=
@@ -1353,10 +1353,21 @@ impl Parser {
         // without PSUVAR, WEIGHTVAR counts records (frequency weights)
         let fweight = if design.is_none() { weight.clone() } else { None };
         match cmd {
-            "FREQ" => Ok(match design {
-                Some(d) => Stmt::CsFreq { vars, design: d },
-                None => Stmt::Freq { vars, strata, weight: fweight },
-            }),
+            "FREQ" => {
+                let mut vars = vars;
+                let mut except = Vec::new();
+                if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
+                    if i != 1 || vars[0] != "*" || vars.len() < 3 {
+                        return Err(self.err_at(line, "use FREQ * EXCEPT followed by variable names".into()));
+                    }
+                    except = vars.split_off(2);
+                    vars.pop();
+                }
+                Ok(match design {
+                    Some(d) => Stmt::CsFreq { vars, except, design: d },
+                    None => Stmt::Freq { vars, except, strata, weight: fweight },
+                })
+            }
             "TABLES" => match &vars[..] {
                 [e, o] => Ok(match design {
                     Some(d) => Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d },
