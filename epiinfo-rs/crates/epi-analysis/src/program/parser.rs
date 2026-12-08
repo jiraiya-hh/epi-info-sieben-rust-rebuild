@@ -164,7 +164,8 @@ pub enum Stmt {
     /// COXPH time = terms * status (failure value) [STRATAVAR=...]
     CoxPh { time: String, terms: Vec<crate::TermSpec>, status: String, failure: String, strata: Vec<String>, confidence: f64, weight: Option<String> },
     /// REGRESS outcome = terms [PVALUE=95%]
-    Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String> },
+    /// `intercept: false` with NOINTERCEPT.
+    Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String>, intercept: bool },
     List { vars: Vec<String> },
     Sort { keys: Vec<(String, bool)> },
     Typeout(String),
@@ -345,7 +346,7 @@ impl Parser {
                 .into_iter()
                 .find(|o| self.is_kw(o) && (*o == "NOINTERCEPT" || matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. }))));
             match opt {
-                Some("NOINTERCEPT") if cmd == "LOGISTIC" => {
+                Some("NOINTERCEPT") if matches!(cmd, "LOGISTIC" | "REGRESS") => {
                     self.pos += 1;
                     intercept = false;
                 }
@@ -394,7 +395,7 @@ impl Parser {
         if terms.is_empty() {
             return Err(self.err_at(line, format!("{cmd} needs terms after the =, e.g. {cmd} ILL = VANILLA AGE")));
         }
-        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } })
+        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight, intercept } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } })
     }
     /// The failure value after a status variable: (1), ("dead"), (+), (-)
     fn failure_value(&mut self, cmd: &str) -> Result<String, ParseError> {

@@ -889,9 +889,14 @@ impl Session {
                 }
                 self.say(report::coxph(&r, *confidence));
             }
-            Stmt::Regress { outcome, terms, confidence, weight } => {
+            Stmt::Regress { outcome, terms, confidence, weight, intercept } => {
                 let cur = self.current(line)?;
-                let r = crate::regress_weighted(&cur, outcome, terms, weight.as_deref(), *confidence).map_err(|e| fail(e.to_string()))?;
+                let r = if *intercept {
+                    crate::regress_weighted(&cur, outcome, terms, weight.as_deref(), *confidence)
+                } else {
+                    crate::regress_no_intercept(&cur, outcome, terms, weight.as_deref(), *confidence)
+                }
+                .map_err(|e| fail(e.to_string()))?;
                 if let Some(w) = weight {
                     self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
                 }

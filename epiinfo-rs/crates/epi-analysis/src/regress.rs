@@ -22,6 +22,15 @@ pub fn regress(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], conf
 
 /// REGRESS ... WEIGHTVAR=: frequency weights (residual df = Σw − terms).
 pub fn regress_weighted(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], weight: Option<&str>, confidence: f64) -> Result<RegressResult, ModelError> {
+    fit(data, outcome, terms, weight, confidence, true)
+}
+
+/// REGRESS … NOINTERCEPT: as [`regress_weighted`] without the constant.
+pub fn regress_no_intercept(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], weight: Option<&str>, confidence: f64) -> Result<RegressResult, ModelError> {
+    fit(data, outcome, terms, weight, confidence, false)
+}
+
+fn fit(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], weight: Option<&str>, confidence: f64, intercept: bool) -> Result<RegressResult, ModelError> {
     let d = design_with(data, outcome, terms, weight.as_slice())?;
     let w = row_weights(data, &d, weight)?;
     let out = d.outcome;
@@ -30,6 +39,6 @@ pub fn regress_weighted(data: &epi_data::Dataset, outcome: &str, terms: &[TermSp
         ColumnData::YesNo(v) => d.rows.iter().map(|&i| if v[i] == Some(true) { 1.0 } else { 0.0 }).collect(),
         _ => return Err(ModelError::OutcomeNotNumeric(out.name.clone())),
     };
-    let fit = epi_stats::linear::linear_weighted(&y, &d.x, w.as_deref(), &d.names, confidence).map_err(ModelError::Linear)?;
+    let fit = epi_stats::linear::linear_fit(&y, &d.x, w.as_deref(), &d.names, confidence, intercept).map_err(ModelError::Linear)?;
     Ok(RegressResult { outcome: out.name.clone(), fit, missing: d.missing })
 }

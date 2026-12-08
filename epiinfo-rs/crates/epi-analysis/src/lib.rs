@@ -24,7 +24,7 @@ pub use coxph::{coxph, coxph_weighted, CoxResult};
 pub use kmsurvival::{kmsurvival, KmResult};
 pub use logistic::{logistic, logistic_matched, logistic_no_intercept, logistic_weighted, LogisticResult};
 pub use model::{ModelError, TermSpec};
-pub use regress::{regress, regress_weighted, RegressResult};
+pub use regress::{regress, regress_no_intercept, regress_weighted, RegressResult};
 pub use means::{means, MeansResult};
 pub use tables::{crosstab, crosstab_strata, CrossTab, StratifiedTables, TableStats};
 

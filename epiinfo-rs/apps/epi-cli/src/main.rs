@@ -25,7 +25,7 @@ const USAGE: &str = "usage: epi tables <a> <b> <c> <d> [--conf 0.95]
        epi write <file> [--form NAME] [--replace|--append] OUT.csv|OUT.db:TABLE [VARIABLE...]
              (save or convert data; all variables when none are named)
        epi import <old.mdb> <new.db>   (an Epi Info 7 project, ready for entry in Enter)
-       epi regress <file> [--form NAME] [--conf 0.95] OUTCOME TERM...   (linear)
+       epi regress <file> [--form NAME] [--conf 0.95] [--no-intercept] OUTCOME TERM...   (linear)
              terms: AGE, (AGEGROUP) for a number as categories, VANILLA*SEX
 
   complex samples: add --psu CLUSTER [--weight W] [--design-strata S] to
@@ -376,11 +376,12 @@ fn model_cmd(args: &[String], linear: bool) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    let (mut form, mut conf, mut vars, mut matched, mut weight) = (None, 0.95, Vec::new(), None, None);
+    let (mut form, mut conf, mut vars, mut matched, mut weight, mut intercept) = (None, 0.95, Vec::new(), None, None, true);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--form" => form = it.next().cloned(),
             "--match" if !linear => matched = it.next().cloned(),
+            "--no-intercept" if linear => intercept = false,
             "--weight" => weight = it.next().cloned(),
             "--conf" => match it.next().and_then(|v| v.parse::<f64>().ok()) {
                 Some(v) if v > 0.0 && v < 1.0 => conf = v,
@@ -405,7 +406,12 @@ fn model_cmd(args: &[String], linear: bool) -> ExitCode {
         }
     };
     let out = if linear {
-        epi_analysis::regress_weighted(&data, outcome, &terms, weight.as_deref(), conf).map(|r| report::regress(&r, conf))
+        let r = if intercept {
+            epi_analysis::regress_weighted(&data, outcome, &terms, weight.as_deref(), conf)
+        } else {
+            epi_analysis::regress_no_intercept(&data, outcome, &terms, weight.as_deref(), conf)
+        };
+        r.map(|r| report::regress(&r, conf))
     } else if let Some(m) = &matched {
         if weight.is_some() {
             eprintln!("--match with --weight is not supported; use one or the other");

@@ -56,7 +56,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-66 | QUIT | Partial | Stops program execution. The Analysis window stays open. |
 | 13-67 | READ | Partial | Opens supported local data sources and session tables. Some guide database providers are unavailable. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
-| 13-72 | REGRESS | Partial | Fits linear models. NOINTERCEPT is missing. |
+| 13-72 | REGRESS | Works | Fits linear models; NOINTERCEPT fits without the constant (checked against R's lm). |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |
 | 13-75 | ROUTEOUT | Works | Writes subsequent output to a file in replace or append mode. |
 | 13-76 | RUNPGM | Partial | Runs a program file. Project-library program lookup is missing. |
