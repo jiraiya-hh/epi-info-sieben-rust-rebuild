@@ -12,7 +12,7 @@ kept to Epi Info 7's way of doing things, and where the limits are.
 
 ## Who did what
 
-**The owner** — a public-health practitioner, not a programmer — set the
+**The user01** — a public-health practitioner, not a programmer — set the
 direction and made every decision that mattered: rebuild Epi Info 7 rather
 than invent something new; keep it independent of CDC and say so plainly;
 local and offline first; simple, fast data entry; what is in scope and what
@@ -118,7 +118,7 @@ the tools work as one, every number checked — are set out in
 [HOW_WE_BUILT.md](../HOW_WE_BUILT.md#1-what-epi-info-7-is-for); differences
 from Epi Info 7 are listed in the [README](../README.md#where-results-differ-from-epi-info-7).
 
-## Honest limits
+## Limits
 
 - **Written by AI.** The code was reviewed by AI agents and tested, not
   audited line by line by an experienced human programmer. Tests show that
