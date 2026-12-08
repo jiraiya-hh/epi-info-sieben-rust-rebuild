@@ -90,6 +90,19 @@ pub enum DefineScope {
     Permanent,
 }
 
+/// TYPEOUT's formatting: the effect words and an optional TEXTFONT colour/size.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TypeoutStyle {
+    /// Recognised effects in the order written: BOLD, ITALIC, UNDERLINE.
+    pub effects: Vec<String>,
+    /// The colour as written (a name such as RED, or #RRGGBB).
+    pub color: Option<String>,
+    /// The size as written (12, +2, -2), only when it is a whole number.
+    pub size: Option<String>,
+    /// Options EI7 does not style; shown as a note, not an error.
+    pub notes: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     /// READ {file}:form   (`what` = form, table or sheet)
@@ -150,8 +163,8 @@ pub enum Stmt {
     CloseOut,
     /// HEADER n "text"
     Header { level: u32, text: String },
-    /// TYPEOUT {file}
-    TypeoutFile(String),
+    /// TYPEOUT {file} [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
+    TypeoutFile { path: String, style: TypeoutStyle },
     /// RUNPGM {file}
     RunPgm(String),
     Quit,
@@ -177,7 +190,8 @@ pub enum Stmt {
     Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String>, intercept: bool },
     List { vars: Vec<String>, except: Vec<String> },
     Sort { keys: Vec<(String, bool)> },
-    Typeout(String),
+    /// TYPEOUT "text" [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
+    Typeout { text: String, style: TypeoutStyle },
     /// A command this rebuild does not run yet (kept so the rest runs).
     Unsupported { command: String, line: usize },
 }
@@ -270,6 +284,7 @@ fn describe(t: &Tok) -> String {
         Tok::Num(n) => n.to_string(),
         Tok::Str(s) => format!("\"{s}\""),
         Tok::Brace(s) => format!("{{{s}}}"),
+        Tok::Hex(s) => s.clone(),
         Tok::Missing => "(.)".into(),
         Tok::Yes => "(+)".into(),
         Tok::No => "(-)".into(),
@@ -729,6 +744,86 @@ impl Parser {
             self.pos += 1;
         }
         self.skip_newlines();
+    }
+
+    /// TYPEOUT's optional `(BOLD, ITALIC, UNDERLINE)` effects and
+    /// `TEXTFONT colour size`. Anything else is kept as a note.
+    fn typeout_style(&mut self) -> TypeoutStyle {
+        let mut style = TypeoutStyle::default();
+        while !self.at_eol() {
+            if self.is_op("(") {
+                self.pos += 1;
+                while !self.at_eol() {
+                    if self.is_op(",") {
+                        self.pos += 1;
+                        continue;
+                    }
+                    if self.is_op(")") {
+                        self.pos += 1;
+                        break;
+                    }
+                    match self.next() {
+                        Some(Tok::Ident(word)) => {
+                            let upper = word.to_ascii_uppercase();
+                            match upper.as_str() {
+                                "BOLD" | "ITALIC" | "UNDERLINE" => style.effects.push(upper),
+                                _ => style.notes.push(format!("{word} is not a TYPEOUT effect; ignored")),
+                            }
+                        }
+                        Some(t) => style.notes.push(format!("{} is not a TYPEOUT effect; ignored", describe(&t))),
+                        None => break,
+                    }
+                }
+            } else if self.is_kw("TEXTFONT") {
+                self.pos += 1;
+                let mut got = false;
+                if matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(_) | Tok::Hex(_))) {
+                    if let Some(Tok::Ident(s) | Tok::Hex(s)) = self.next() {
+                        style.color = Some(s);
+                        got = true;
+                    }
+                }
+                if let Some(size) = self.typeout_size() {
+                    style.size = Some(size);
+                    got = true;
+                }
+                if !got {
+                    style.notes.push("TEXTFONT needs a colour or a size".into());
+                }
+            } else {
+                if let Some(t) = self.next() {
+                    style.notes.push(format!("{} is not a TYPEOUT option; ignored", describe(&t)));
+                }
+            }
+        }
+        style
+    }
+
+    /// A whole-number font size, as written: 12, +2, -2.
+    fn typeout_size(&mut self) -> Option<String> {
+        let sign = match self.peek().map(|t| &t.tok) {
+            Some(Tok::Op("+")) => {
+                self.pos += 1;
+                "+"
+            }
+            Some(Tok::Op("-")) => {
+                self.pos += 1;
+                "-"
+            }
+            _ => "",
+        };
+        match self.peek().map(|t| t.tok.clone()) {
+            Some(Tok::Num(n)) if n.fract() == 0.0 => {
+                self.pos += 1;
+                Some(format!("{sign}{}", n as i64))
+            }
+            _ => {
+                if !sign.is_empty() {
+                    self.pos -= 1;
+                }
+                None
+            }
+        }
     }
 
     /// Statements until one of `stop` (e.g. ELSE, END) or the end.
@@ -1312,18 +1407,20 @@ impl Parser {
                 self.skip_newlines();
                 Ok(Stmt::Sort { keys })
             }
-            "TYPEOUT" if matches!(self.peek(), Some(Token { tok: Tok::Brace(_), .. })) => {
-                let Some(Tok::Brace(p)) = self.next() else { unreachable!() };
-                self.rest_of_line();
-                Ok(Stmt::TypeoutFile(p))
-            }
             "TYPEOUT" => {
-                let text = match self.next() {
-                    Some(Tok::Str(s)) => s,
-                    _ => return Err(self.err_at(line, "TYPEOUT needs \"text\"".into())),
+                let stmt = match self.next() {
+                    Some(Tok::Brace(p)) => {
+                        let style = self.typeout_style();
+                        Stmt::TypeoutFile { path: p, style }
+                    }
+                    Some(Tok::Str(text)) => {
+                        let style = self.typeout_style();
+                        Stmt::Typeout { text, style }
+                    }
+                    _ => return Err(self.err_at(line, "TYPEOUT needs \"text\" or {file}".into())),
                 };
-                self.rest_of_line();
-                Ok(Stmt::Typeout(text))
+                self.skip_newlines();
+                Ok(stmt)
             }
             _ => {
                 self.rest_of_line();
@@ -1620,5 +1717,26 @@ TYPEOUT "Done"
         assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent } if name == "Y" && k == "TEXTINPUT"));
         assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "Z" && k == "NUMERIC"));
         assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "W" && k == "NUMERIC"));
+    }
+
+    #[test]
+    fn parses_typeout_formatting_options() {
+        let p = parse(
+            "TYPEOUT \"Hi\"\n\
+             TYPEOUT \"Hi\" (BOLD, ITALIC, UNDERLINE)\n\
+             TYPEOUT \"Hi\" TEXTFONT RED 12\n\
+             TYPEOUT \"Hi\" (BOLD) TEXTFONT #FF0000 +2\n\
+             TYPEOUT \"Hi\" (STRIKEOUT)\n\
+             TYPEOUT {note.txt} (ITALIC) TEXTFONT BLUE -1\n",
+        ).unwrap();
+        fn effects(s: &TypeoutStyle) -> Vec<&str> {
+            s.effects.iter().map(String::as_str).collect()
+        }
+        assert!(matches!(&p[0].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.color.is_none() && style.size.is_none()));
+        assert!(matches!(&p[1].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD", "ITALIC", "UNDERLINE"]));
+        assert!(matches!(&p[2].stmt, Stmt::Typeout { text, style } if text == "Hi" && style.color.as_deref() == Some("RED") && style.size.as_deref() == Some("12")));
+        assert!(matches!(&p[3].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD"] && style.color.as_deref() == Some("#FF0000") && style.size.as_deref() == Some("+2")));
+        assert!(matches!(&p[4].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.notes == ["STRIKEOUT is not a TYPEOUT effect; ignored".to_string()]));
+        assert!(matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1")));
     }
 }

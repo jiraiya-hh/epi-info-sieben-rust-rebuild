@@ -7,7 +7,7 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, Stmt};
+use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, Stmt, TypeoutStyle};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
@@ -55,6 +55,8 @@ pub struct Session {
     pub output: String,
     /// Windows opt in to structured frequency tables alongside the plain report.
     pub frequency_output: Option<Vec<report::FrequencyOutput>>,
+    /// Windows opt in to TYPEOUT formatting alongside the plain report.
+    pub typeout_output: Option<Vec<TypeoutOutput>>,
     /// Charts drawn so far (GRAPH, KMSURVIVAL), in order.
     pub graphs: Vec<epi_graph::Chart>,
     /// Tables made in this session (SUMMARIZE ... TO name), for READ name.
@@ -120,6 +122,16 @@ impl std::fmt::Debug for Asker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Asker")
     }
+}
+
+/// A TYPEOUT with formatting, for the saved web page; the plain text stays
+/// in [`Session::output`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct TypeoutOutput {
+    /// Where the TYPEOUT's plain text sits in [`Session::output`].
+    pub range: std::ops::Range<usize>,
+    /// EI7's HTML for it (`<B>`, `<I>`, `<U>`, and/or `<FONT ...>`).
+    pub html: String,
 }
 
 /// What SET changes.
@@ -962,7 +974,16 @@ impl Session {
                 });
                 self.order = Some(order);
             }
-            Stmt::Typeout(t) => self.say(format!("\n  {t}\n")),
+            Stmt::Typeout { text, style } => {
+                for note in &style.notes {
+                    self.say(format!("\n  (TYPEOUT: {note})\n"));
+                }
+                let start = self.output.len();
+                self.say(format!("\n  {text}\n"));
+                if let Some(out) = &mut self.typeout_output {
+                    out.push(TypeoutOutput { range: start..self.output.len(), html: typeout_html(text, style) });
+                }
+            }
             Stmt::CancelSort => {
                 self.order = None;
                 self.say("\n  SORT cancelled: records in their original order\n");
@@ -975,10 +996,17 @@ impl Session {
                 let rule = if *level <= 1 { '=' } else { '-' };
                 self.say(format!("\n  {text}\n  {}\n", rule.to_string().repeat(text.chars().count())));
             }
-            Stmt::TypeoutFile(path) => {
+            Stmt::TypeoutFile { path, style } => {
                 let p = epi_data::resolve(&self.base_dir, path);
                 let t = std::fs::read_to_string(&p).map_err(|e| fail(format!("{}: {e}", p.display())))?;
+                for note in &style.notes {
+                    self.say(format!("\n  (TYPEOUT: {note})\n"));
+                }
+                let start = self.output.len();
                 self.say(format!("\n{t}\n"));
+                if let Some(out) = &mut self.typeout_output {
+                    out.push(TypeoutOutput { range: start..self.output.len(), html: typeout_html(&t, style) });
+                }
             }
             Stmt::RouteOut { path, append } => {
                 let p = epi_data::resolve(&self.base_dir, path);
@@ -1375,6 +1403,36 @@ impl Session {
         }).collect();
         save_permanent_file(&map)
     }
+}
+
+/// EI7's TYPEOUT HTML: effects nest in the order written, then an optional
+/// `<FONT SIZE COLOR>` wraps them (the text itself is escaped here).
+fn typeout_html(text: &str, style: &TypeoutStyle) -> String {
+    let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let mut inner = "{0}".to_string();
+    for effect in &style.effects {
+        let tag = match effect.as_str() {
+            "BOLD" => "B",
+            "ITALIC" => "I",
+            "UNDERLINE" => "U",
+            _ => continue,
+        };
+        inner = inner.replacen("{0}", &format!("<{tag}>{{0}}</{tag}>"), 1);
+    }
+    if style.size.is_some() || style.color.is_some() {
+        let mut font = "<FONT".to_string();
+        if let Some(size) = &style.size {
+            if size.parse::<i64>().is_ok() {
+                font.push_str(&format!(" SIZE=\"{size}\""));
+            }
+        }
+        if let Some(color) = &style.color {
+            font.push_str(&format!(" COLOR=\"{color}\""));
+        }
+        font.push_str(">{0}</FONT>");
+        inner = font.replacen("{0}", &inner, 1);
+    }
+    format!("{}{}", inner.replacen("{0}", &esc(text), 1), "<BR/>")
 }
 
 /// The folder small per-user files live in: the portable app's Data/settings,

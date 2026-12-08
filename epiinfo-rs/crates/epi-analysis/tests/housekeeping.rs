@@ -51,6 +51,21 @@ fn delete_undelete_sort() {
 }
 
 #[test]
+fn typeout_formatting_styles_html_and_keeps_plain_text() {
+    let mut s = session();
+    s.typeout_output = Some(Vec::new());
+    run(&mut s, "TYPEOUT \"Hello & goodbye\" (BOLD, ITALIC) TEXTFONT RED 12\nTYPEOUT \"Plain\" (STRIKEOUT)\n").unwrap();
+    assert!(s.output.contains("\n  Hello & goodbye\n"), "{}", s.output);
+    assert!(s.output.contains("\n  Plain\n"), "{}", s.output);
+    assert!(!s.output.contains("<B>"), "{}", s.output);
+    assert!(s.output.contains("(TYPEOUT: STRIKEOUT is not a TYPEOUT effect; ignored)"), "{}", s.output);
+    let out = s.typeout_output.as_ref().unwrap();
+    assert_eq!(out.len(), 2);
+    assert!(out[0].html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B><I>Hello &amp; goodbye</I></B></FONT><BR/>"), "{}", out[0].html);
+    assert_eq!(out[1].html, "Plain<BR/>");
+}
+
+#[test]
 fn routeout_header_typeout_runpgm_quit() {
     let dir = tmp();
     let out = dir.join("report.txt");

@@ -104,10 +104,19 @@ const COMMANDS: &[(&str, &[(&str, &str)])] = &[
 enum Block {
     Text(String),
     Frequency(epi_analysis::report::FrequencyOutput, String),
+    /// A TYPEOUT with formatting: the styled web-page fragment, plus the
+    /// plain text for the window.
+    Typeout { html: String, plain: String },
     /// A quiet marker, e.g. "Ran lines 3–4".
     Note(String),
     Error(String),
     Graph(usize),
+}
+
+/// A structured piece of output waiting to be placed in the right order.
+enum Piece {
+    Freq(epi_analysis::report::FrequencyOutput),
+    Typeout(String),
 }
 
 struct App {
@@ -313,6 +322,7 @@ impl App {
             self.output.push(Block::Note(format!("Ran {l}")));
         }
         session.frequency_output = Some(Vec::new());
+        session.typeout_output = Some(Vec::new());
         let before = session.output.len();
         // DIALOG questions come to the window; the program waits for the answer
         let (qtx, qrx) = channel::<(Ask, Sender<Option<String>>)>();
@@ -426,13 +436,32 @@ impl App {
     /// Show what a finished run printed and drew.
     fn finish(&mut self, mut session: Session, result: Result<(), RunError>, before: usize, label: Option<String>) {
         session.asker = None;
-        // "[graph n: title]" lines mark where each graph goes
+        // "[graph n: title]" lines mark where each graph goes; FREQ and
+        // TYPEOUT ranges carry their own richer pieces, in the order they ran.
         let mut start = before;
+        let mut pieces: Vec<(std::ops::Range<usize>, Piece)> = Vec::new();
         for table in session.frequency_output.take().unwrap_or_default() {
-            append_output(&mut self.output, &session.output[start..table.range.start]);
-            let plain = session.output[table.range.clone()].to_owned();
-            start = table.range.end;
-            self.output.push(Block::Frequency(table, plain));
+            let range = table.range.clone();
+            pieces.push((range, Piece::Freq(table)));
+        }
+        for typed in session.typeout_output.take().unwrap_or_default() {
+            let range = typed.range.clone();
+            pieces.push((range, Piece::Typeout(typed.html)));
+        }
+        pieces.sort_by(|a, b| a.0.start.cmp(&b.0.start));
+        for (range, piece) in pieces {
+            append_output(&mut self.output, &session.output[start..range.start]);
+            match piece {
+                Piece::Freq(table) => {
+                    let plain = session.output[range.clone()].to_owned();
+                    self.output.push(Block::Frequency(table, plain));
+                }
+                Piece::Typeout(html) => {
+                    let plain = session.output[range.clone()].to_owned();
+                    self.output.push(Block::Typeout { html, plain });
+                }
+            }
+            start = range.end;
         }
         append_output(&mut self.output, &session.output[start..]);
         self.graphs = session.graphs.clone();
@@ -761,6 +790,7 @@ fn output_html(title: &str, blocks: &[Block], graphs: &[epi_graph::Chart], progr
                 body.push_str(&format!("<details><summary>Plain text</summary><pre>{}</pre></details>", esc(plain)));
             }
             Block::Text(t) => body.push_str(&format!("<pre>{}</pre>\n", esc(t.trim_end()))),
+            Block::Typeout { html, .. } => body.push_str(&format!("{html}\n")),
             Block::Note(t) => body.push_str(&format!("<p class=\"note\">{}</p>\n", esc(t))),
             Block::Error(e) => body.push_str(&format!("<p class=\"error\">Error: {}</p>\n", esc(e))),
             Block::Graph(n) => {
@@ -1024,6 +1054,9 @@ impl eframe::App for App {
                         Block::Text(t) => {
                             ui.add(egui::Label::new(egui::RichText::new(t.trim_end()).monospace()).extend());
                         }
+                        Block::Typeout { html: _, plain } => {
+                            ui.add(egui::Label::new(egui::RichText::new(plain.trim_end()).monospace()).extend());
+                        }
                         Block::Frequency(t, plain) => {
                             ui.push_id(t.range.start, |ui| epi_ui::report(ui, &t.rows, t.missing, plain));
                         }
@@ -1191,6 +1224,13 @@ mod tests {
         assert!(html.contains("<figure><svg"));
         assert!(html.contains("<p class=\"error\">Error: x</p>"));
         assert!(html.contains("<summary>Program</summary><pre>FREQ ILL</pre>"));
+    }
+
+    #[test]
+    fn output_page_keeps_typeout_styling() {
+        let blocks = [Block::Typeout { html: "<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>".into(), plain: "Hi".into() }];
+        let html = output_html("t", &blocks, &[], "");
+        assert!(html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>"), "{html}");
     }
 
     #[test]

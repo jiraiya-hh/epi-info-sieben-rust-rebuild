@@ -9,6 +9,8 @@ pub enum Tok {
     Str(String),
     /// {C:\path\file.mdb} — Epi Info's file names
     Brace(String),
+    /// #RRGGBB — a colour in TYPEOUT / HEADER TEXTFONT
+    Hex(String),
     /// (.) missing, (+) yes, (-) no
     Missing,
     Yes,
@@ -158,6 +160,14 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             push(&mut out, Tok::Ident(chars[i..j].iter().collect()));
             i = j;
             continue;
+        }
+        if c == '#' {
+            let j = i + 1 + chars[i + 1..].iter().take_while(|ch| ch.is_ascii_hexdigit()).count();
+            if j > i + 1 {
+                push(&mut out, Tok::Hex(chars[i..j].iter().collect()));
+                i = j;
+                continue;
+            }
         }
         let rest: String = chars[i..chars.len().min(i + 2)].iter().collect();
         match OPS.iter().find(|op| rest.starts_with(**op)) {
