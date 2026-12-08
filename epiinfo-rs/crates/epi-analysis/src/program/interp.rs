@@ -723,10 +723,10 @@ impl Session {
                 };
                 self.say(format!("\n  WRITE: {written} records, {} variables to {target}\n", out.columns.len()));
             }
-            Stmt::Means { var, by, weight } => {
+            Stmt::Means { var, by, weight, strata } => {
                 if let Some(fields) = self.groups.get(&var.to_ascii_uppercase()).cloned() {
                     for field in fields {
-                        self.exec(&Located { line, stmt: Stmt::Means { var:field, by:by.clone(), weight:weight.clone() } },mask)?;
+                        self.exec(&Located { line, stmt: Stmt::Means { var:field, by:by.clone(), weight:weight.clone(), strata:strata.clone() } },mask)?;
                     }
                     return Ok(());
                 }
@@ -736,8 +736,14 @@ impl Session {
                 if let Some(n) = weight_note(before, weight, cur.rows()) {
                     self.say(n);
                 }
-                let m = means(&cur, var, by.as_deref()).map_err(|e| fail(e.to_string()))?;
-                self.say(report::means(&m));
+                // STRATAVAR: one report per stratum, as FREQ does
+                for (label, part) in strata_groups(cur, strata.as_deref()).map_err(|m| fail(m))? {
+                    if let Some(l) = label {
+                        self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
+                    }
+                    let m = means(&part, var, by.as_deref()).map_err(|e| fail(e.to_string()))?;
+                    self.say(report::means(&m));
+                }
             }
             Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } => {
                 let cur = self.current(line)?;

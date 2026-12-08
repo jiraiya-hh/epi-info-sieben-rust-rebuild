@@ -50,7 +50,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-58 | KMSURVIVAL | Partial | Calculates and plots survival. OUTTABLE is missing. |
 | 13-59 | LIST | Partial | Lists named fields or all visible fields. EXCEPT and GRIDTABLE are read as field names. |
 | 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). |
-| 13-61 | MEANS | Partial | Reports numeric summaries with an optional group or weight. Ordinary MEANS ignores STRATAVAR and OUTTABLE. |
+| 13-61 | MEANS | Partial | Reports numeric summaries with an optional group, weight or STRATAVAR (one report per stratum). OUTTABLE is missing. |
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
 | 13-65 | PRINTOUT | Partial | Sends current output or a named report to the default printer through the CUPS lp client. Requires a configured print queue. |
 | 13-66 | QUIT | Partial | Stops program execution. The Analysis window stays open. |

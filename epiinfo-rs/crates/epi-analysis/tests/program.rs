@@ -312,3 +312,17 @@ fn tables_with_several_exposures() {
     let tail = |o: &str| o.split_once("variables").map(|(_, t)| t.to_string()).unwrap_or_default();
     assert_eq!(tail(&both), tail(&one.output));
 }
+
+/// MEANS … STRATAVAR=: one report per stratum, the same as selecting each.
+#[test]
+fn means_by_stratum() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut s = Session::new(&dir);
+    s.run(&parse("READ {cases.csv}\nMEANS AGE STRATAVAR=VILLAGE\n").unwrap()).unwrap();
+    assert!(s.output.contains("VILLAGE = Loikaw") && s.output.contains("VILLAGE = Demoso"), "{}", s.output);
+    let mut one = Session::new(&dir);
+    one.run(&parse("READ {cases.csv}\nSELECT VILLAGE = \"Loikaw\"\nMEANS AGE\n").unwrap()).unwrap();
+    let loikaw = s.output.split("VILLAGE = Loikaw").nth(1).unwrap().split("VILLAGE =").next().unwrap();
+    let mean_line = |o: &str| o.lines().find(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit())).map(str::trim).map(str::to_string);
+    assert_eq!(mean_line(loikaw), mean_line(one.output.rsplit("SELECT").next().unwrap()), "{}\n---\n{}", loikaw, one.output);
+}

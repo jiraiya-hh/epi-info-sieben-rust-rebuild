@@ -102,7 +102,8 @@ pub enum Stmt {
     Freq { vars: Vec<String>, except: Vec<String>, strata: Option<String>, weight: Option<String> },
     /// `more`: further exposures (TABLES A B C OUTCOME gives one table each).
     Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String>, more: Vec<String> },
-    Means { var: String, by: Option<String>, weight: Option<String> },
+    /// `strata`: MEANS … STRATAVAR=, one report per stratum.
+    Means { var: String, by: Option<String>, weight: Option<String>, strata: Option<String> },
     /// FREQ with PSUVAR=: complex sample frequencies
     CsFreq { vars: Vec<String>, except: Vec<String>, design: crate::complex::SurveySpec },
     /// TABLES with PSUVAR=
@@ -1389,7 +1390,7 @@ impl Parser {
                 };
                 Ok(match design {
                     Some(d) => Stmt::CsMeans { var, by, design: d },
-                    None => Stmt::Means { var, by, weight: fweight },
+                    None => Stmt::Means { var, by, weight: fweight, strata },
                 })
             }
         }
