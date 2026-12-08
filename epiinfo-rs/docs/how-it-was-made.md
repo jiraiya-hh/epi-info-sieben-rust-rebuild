@@ -67,6 +67,30 @@ Through it:
   `paseo-committee` and, in spirit, `paseo-handoff` and `paseo-advisor`;
   `paseo-help` and `paseo-plugin` were installed but not needed.
 
+## What was swapped
+
+Same forms, files, commands and numbers; a new engine underneath. Each
+Windows-only or proprietary part of Epi Info 7 was replaced with a free,
+open-source one that runs on Windows, macOS and Linux.
+
+| Epi Info 7 (CDC) | Epi Info Sieben |
+|---|---|
+| C# and VB.NET on .NET Framework 4.8, Windows only | Rust, compiled to one native program per tool; no runtime to install |
+| WinForms, WPF and Silverlight windows | egui, one toolkit for every window |
+| Microsoft Access `.mdb` through the Jet/ACE engine; SQL Server | SQLite (one `.db` file, public domain) for a project; PostgreSQL for several people at once |
+| Opening old `.mdb` needs Microsoft's Access engine | jetdb, a pure-Rust reader: old projects open on any system |
+| Excel through Microsoft Office drivers | calamine, a pure-Rust reader for `.xlsx`, `.xls`, `.ods` |
+| Maps with ESRI ArcGIS components and online map servers | Its own map drawing (SVG), shapefile/KML/GeoJSON readers, built-in Natural Earth countries, OpenStreetMap streets only when switched on |
+| ComponentArt charts (commercial) | Its own chart drawing (SVG) |
+| Check code read by a GOLD parser grammar | A small Rust reader and runner for the same check code |
+| Statistics in C# and VB.NET (`StatisticsRepository`, `Epi.Statistics`) | `epi-stats` in Rust, checked against that same CDC code and R |
+| Installer and updater | Portable zip on Windows, an app on macOS, a folder with `install.sh` on Linux |
+| Segoe UI (Windows font) | Noto Sans (free, with Myanmar) |
+
+Things kept as they were: Epi Info 7's project layout (`metaViews`,
+`metaFields`, page tables), its check code, its Analysis command language,
+and its sample projects as test data.
+
 ## How the work ran
 
 1. **Plan.** A short written plan per batch (`HOW_WE_BUILT.md`,
