@@ -294,3 +294,19 @@ fn freq_wildcard_except_preserves_field_order() {
     let expected = run(&dir, "READ {outbreak.csv}\nFREQ Sex Ill");
     assert_eq!(actual.output, expected.output);
 }
+
+/// TABLES A B OUTCOME: one table per exposure, the last variable the outcome.
+#[test]
+fn tables_with_several_exposures() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let p = epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE AGE ILL\n").unwrap();
+    assert!(matches!(&p[1].stmt, epi_analysis::program::Stmt::Tables { exposure, outcome, more, .. } if exposure == "VILLAGE" && outcome == "ILL" && more == &["AGE"]));
+    let mut s = epi_analysis::program::Session::new(dir);
+    s.run(&p).unwrap();
+    let both = s.output.clone();
+    let mut one = epi_analysis::program::Session::new(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests"));
+    one.run(&epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE ILL\nTABLES AGE ILL\n").unwrap()).unwrap();
+    // the same output as two separate commands (after the READ line)
+    let tail = |o: &str| o.split_once("variables").map(|(_, t)| t.to_string()).unwrap_or_default();
+    assert_eq!(tail(&both), tail(&one.output));
+}

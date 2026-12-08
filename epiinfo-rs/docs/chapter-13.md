@@ -64,7 +64,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-79 | SET | Partial | Supports record selection and output settings. Several statistics detail levels share one setting. |
 | 13-81 | SORT | Works | Orders rows by one or more keys. |
 | 13-82 | SUMMARIZE | Works | Builds a summary table, optionally by group. |
-| 13-83 | TABLES | Partial | Produces cross-tabulations, including weighted and stratified tables. Takes one exposure and one outcome per command. |
+| 13-83 | TABLES | Works | Produces cross-tabulations, including weighted and stratified tables. Several exposures before the outcome give one table each. |
 | 13-85 | TYPEOUT | Partial | Prints text or a file’s contents. The guide’s formatting options are missing. |
 | 13-86 | UNDEFINE | Works | Removes defined variables and protects source fields. |
 | 13-87 | UNDELETE | Works | Restores records marked deleted in the session. |

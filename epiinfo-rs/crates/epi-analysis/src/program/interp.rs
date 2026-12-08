@@ -574,11 +574,17 @@ impl Session {
                     }
                 }
             }
-            Stmt::Tables { exposure, outcome, strata, weight } => {
+            Stmt::Tables { exposure, outcome, strata, weight, more } => {
+                if !more.is_empty() {
+                    for e in std::iter::once(exposure).chain(more) {
+                        self.exec(&Located { line, stmt: Stmt::Tables { exposure: e.clone(), outcome: outcome.clone(), strata: strata.clone(), weight: weight.clone(), more: Vec::new() } }, mask)?;
+                    }
+                    return Ok(());
+                }
                 if self.groups.contains_key(&exposure.to_ascii_uppercase()) || self.groups.contains_key(&outcome.to_ascii_uppercase()) {
                     for e in self.group_members(std::slice::from_ref(exposure)) {
                         for o in self.group_members(std::slice::from_ref(outcome)) {
-                            self.exec(&Located { line, stmt: Stmt::Tables {exposure:e.clone(), outcome:o, strata:strata.clone(), weight:weight.clone()} },mask)?;
+                            self.exec(&Located { line, stmt: Stmt::Tables {exposure:e.clone(), outcome:o, strata:strata.clone(), weight:weight.clone(), more: Vec::new()} },mask)?;
                         }
                     }
                     return Ok(());

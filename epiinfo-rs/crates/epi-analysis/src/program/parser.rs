@@ -100,7 +100,8 @@ pub enum Stmt {
     Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
     /// `weight`: WEIGHTVAR without PSUVAR (frequency weights)
     Freq { vars: Vec<String>, except: Vec<String>, strata: Option<String>, weight: Option<String> },
-    Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String> },
+    /// `more`: further exposures (TABLES A B C OUTCOME gives one table each).
+    Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String>, more: Vec<String> },
     Means { var: String, by: Option<String>, weight: Option<String> },
     /// FREQ with PSUVAR=: complex sample frequencies
     CsFreq { vars: Vec<String>, except: Vec<String>, design: crate::complex::SurveySpec },
@@ -1368,11 +1369,11 @@ impl Parser {
                     None => Stmt::Freq { vars, except, strata, weight: fweight },
                 })
             }
-            "TABLES" => match &vars[..] {
-                [e, o] => Ok(match design {
-                    Some(d) => Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d },
-                    None => Stmt::Tables { exposure: e.clone(), outcome: o.clone(), strata, weight: fweight },
-                }),
+            "TABLES" => match (&vars[..], design) {
+                ([e, o], Some(d)) => Ok(Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d }),
+                (_, Some(_)) => Err(self.err_at(line, "TABLES with PSUVAR takes one exposure and one outcome".into())),
+                // the last variable is the outcome; each one before it is an exposure
+                ([e, rest @ .., o], None) => Ok(Stmt::Tables { exposure: e.clone(), outcome: o.clone(), strata, weight: fweight, more: rest.to_vec() }),
                 _ => Err(self.err_at(line, "TABLES needs an exposure and an outcome".into())),
             },
             _ => {
