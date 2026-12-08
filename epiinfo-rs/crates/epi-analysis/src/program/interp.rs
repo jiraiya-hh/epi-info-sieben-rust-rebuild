@@ -739,11 +739,13 @@ impl Session {
                 let m = means(&cur, var, by.as_deref()).map_err(|e| fail(e.to_string()))?;
                 self.say(report::means(&m));
             }
-            Stmt::Logistic { outcome, terms, confidence, match_var, weight } => {
+            Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } => {
                 let cur = self.current(line)?;
                 let r = match (match_var, weight) {
                     (Some(_), Some(_)) => return Err(fail("MATCHVAR with WEIGHTVAR is not supported; use one or the other".into())),
+                    // a matched (conditional) model has no constant anyway
                     (Some(m), None) => crate::logistic_matched(&cur, outcome, terms, m, *confidence),
+                    (None, w) if !*intercept => crate::logistic_no_intercept(&cur, outcome, terms, w.as_deref(), *confidence),
                     (None, w) => crate::logistic_weighted(&cur, outcome, terms, w.as_deref(), *confidence),
                 }
                 .map_err(|e| fail(e.to_string()))?;

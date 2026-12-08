@@ -69,13 +69,20 @@ pub fn logistic(y: &[f64], x: &[Vec<f64>], names: &[String], confidence: f64) ->
 /// As [`logistic`], with frequency weights (a record of weight 3 counts as
 /// three; any positive weight, as R's `glm(weights = )`).
 pub fn logistic_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64) -> Result<LogisticFit, FitError> {
+    logistic_fit(y, x, weights, names, confidence, true)
+}
+
+/// As [`logistic_weighted`]; `intercept: false` fits without a constant
+/// (LOGISTIC … NOINTERCEPT, R's `glm(y ~ x - 1)`). The null model is then
+/// every probability 0.5, and the tests have one more degree of freedom.
+pub fn logistic_fit(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64, intercept: bool) -> Result<LogisticFit, FitError> {
     let n = y.len();
     if n == 0 {
         return Err(FitError::NoData);
     }
     let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
-    let k = names.len() + 1; // + intercept (last)
-    let row = |i: usize| -> Vec<f64> { x[i].iter().copied().chain(std::iter::once(1.0)).collect() };
+    let k = names.len() + intercept as usize; // + intercept (last)
+    let row = |i: usize| -> Vec<f64> { x[i].iter().copied().chain(intercept.then_some(1.0)).collect() };
     let ybar = (0..n).map(|i| wt(i) * y[i]).sum::<f64>() / (0..n).map(wt).sum::<f64>();
     if ybar <= 0.0 || ybar >= 1.0 {
         return Err(FitError::OutcomeConstant);
@@ -117,7 +124,9 @@ pub fn logistic_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, nam
 
     // null model: intercept only
     let mut b0 = vec![0.0; k];
-    b0[k - 1] = (ybar / (1.0 - ybar)).ln();
+    if intercept {
+        b0[k - 1] = (ybar / (1.0 - ybar)).ln();
+    }
     let ll0 = loglik(&b0);
 
     // True collinearity shows at the start; a matrix that only becomes
@@ -140,7 +149,7 @@ pub fn logistic_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, nam
             let se = cov[j][j].abs().sqrt();
             let z = b[j] / se;
             Term {
-                name: if j == k - 1 { "CONSTANT".into() } else { names[j].clone() },
+                name: if intercept && j == k - 1 { "CONSTANT".into() } else { names[j].clone() },
                 coef: b[j],
                 se,
                 z,
@@ -152,13 +161,13 @@ pub fn logistic_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, nam
         })
         .collect();
     // Epi Info prints no odds ratio for the constant.
-    if let Some(c) = terms.last_mut() {
+    if let Some(c) = terms.last_mut().filter(|_| intercept) {
         c.odds_ratio = f64::NAN;
         c.lower = f64::NAN;
         c.upper = f64::NAN;
     }
 
-    let df = (k - 1) as f64;
+    let df = (k - intercept as usize) as f64;
     let lr = -2.0 * (ll0 - ll);
     let score = solve(&h0, &g0).map_or(f64::NAN, |s| s.iter().zip(&g0).map(|(a, c)| a * c).sum());
     Ok(LogisticFit {

@@ -110,7 +110,8 @@ pub enum Stmt {
     /// MEANS with PSUVAR=
     CsMeans { var: String, by: Option<String>, design: crate::complex::SurveySpec },
     /// LOGISTIC outcome = terms [PVALUE=95%] [MATCHVAR=set]
-    Logistic { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, match_var: Option<String>, weight: Option<String> },
+    /// `intercept: false` with NOINTERCEPT.
+    Logistic { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, match_var: Option<String>, weight: Option<String>, intercept: bool },
     /// KMSURVIVAL time = group * status (failure value)
     KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String> },
     /// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
@@ -335,12 +336,16 @@ impl Parser {
     fn model(&mut self, line: usize, cmd: &str) -> Result<Stmt, ParseError> {
         let outcome = self.ident("the outcome variable")?;
         self.expect_op("=")?;
-        let (mut terms, mut confidence, mut match_var, mut weight) = (Vec::new(), 0.95, None, None);
+        let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) = (Vec::new(), 0.95, None, None, true);
         while !self.at_eol() {
             let opt = ["PVALUE", "NOINTERCEPT", "MATCHVAR", "WEIGHTVAR", "TITLETEXT", "OUTTABLE"]
                 .into_iter()
                 .find(|o| self.is_kw(o) && (*o == "NOINTERCEPT" || matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. }))));
             match opt {
+                Some("NOINTERCEPT") if cmd == "LOGISTIC" => {
+                    self.pos += 1;
+                    intercept = false;
+                }
                 Some("PVALUE") => {
                     self.pos += 2;
                     let Some(Tok::Num(v)) = self.next() else {
@@ -386,7 +391,7 @@ impl Parser {
         if terms.is_empty() {
             return Err(self.err_at(line, format!("{cmd} needs terms after the =, e.g. {cmd} ILL = VANILLA AGE")));
         }
-        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight } })
+        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } })
     }
     /// The failure value after a status variable: (1), ("dead"), (+), (-)
     fn failure_value(&mut self, cmd: &str) -> Result<String, ParseError> {

@@ -129,3 +129,26 @@ fn matched_sets() {
     assert!(text.contains("Conditional Logistic Regression: CASE (matched sets: PAIR)"));
     assert!(!text.contains("CONSTANT"));
 }
+
+/// LOGISTIC … NOINTERCEPT matches R's glm(Y ~ DOSE - 1, binomial):
+/// coefficient 0.1432822449, SE 0.0455351547; LR = null deviance − deviance
+/// = 109.517255 − 98.217402 on 1 df (null model: every p = 0.5).
+#[test]
+fn no_intercept_matches_r() {
+    use epi_analysis::program::{parse, Session, Stmt};
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let p = parse("READ {logistic_data.csv}\nLOGISTIC Y = DOSE NOINTERCEPT\n").unwrap();
+    assert!(matches!(&p[1].stmt, Stmt::Logistic { intercept: false, .. }));
+    let d = epi_data::open(&dir.join("logistic_data.csv"), None).unwrap();
+    let t = vec![epi_analysis::TermSpec::parse("DOSE")];
+    let r = epi_analysis::logistic_no_intercept(&d, "Y", &t, None, 0.95).unwrap();
+    assert_eq!(r.fit.terms.len(), 1, "no CONSTANT row");
+    assert!((r.fit.terms[0].coef - 0.1432822449).abs() < 1e-7, "{}", r.fit.terms[0].coef);
+    assert!((r.fit.terms[0].se - 0.0455351547).abs() < 1e-7, "{}", r.fit.terms[0].se);
+    let (lr, df, _) = r.fit.likelihood_ratio;
+    assert!((lr - (109.517255 - 98.217402)).abs() < 1e-5, "{lr}");
+    assert_eq!(df, 1.0);
+    let mut s = Session::new(dir);
+    s.run(&p).unwrap();
+    assert!(!s.output.contains("CONSTANT"), "{}", s.output);
+}
