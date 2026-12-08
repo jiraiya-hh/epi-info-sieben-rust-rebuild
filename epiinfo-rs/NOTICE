@@ -37,3 +37,11 @@ OTHER MATERIAL
 - The programs include open-source Rust libraries under permissive licences
   (MIT, Apache-2.0, BSD, Zlib, ISC and similar); their notices are in
   THIRD-PARTY-LICENSES.txt in each download.
+
+LICENSING OF THIS REBUILD
+
+The Rust code written for this project is offered under MIT OR Apache-2.0
+(LICENSE-MIT, LICENSE), at the user's choice. Material derived from CDC's
+Epi Info 7 (Apache-2.0), including the NCHS 1977/78 tables taken from its
+source, remains under Apache-2.0 with this notice. Third-party data keep
+their own terms (WHO-NOTICE.txt, CDC-2000-NOTICE.txt).

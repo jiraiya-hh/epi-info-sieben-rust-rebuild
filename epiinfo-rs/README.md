@@ -234,8 +234,13 @@ the risk-difference interval.
 
 ## Licence
 
-Apache-2.0, like Epi Info 7 ([LICENSE](LICENSE)). [NOTICE](NOTICE) says where
-the work comes from and that it is independent of CDC.
+Our Rust code is available under **either** the MIT licence
+([LICENSE-MIT](LICENSE-MIT)) **or** Apache-2.0 ([LICENSE](LICENSE)), at your
+choice — the usual practice for Rust projects. Copyright: the Epi Info Sieben
+contributors. Parts that come from CDC's Epi Info 7 stay under Apache-2.0:
+CDC's original code in `cdc-epi-info-7/` and the NCHS 1977/78 tables taken
+from its source. [NOTICE](NOTICE) says where the work comes from and that it
+is independent of CDC.
 
 
 The growth tables keep their own terms. CDC 2000 is public domain,

@@ -5,7 +5,7 @@ members = ["crates/epi-stats", "crates/epi-data", "crates/epi-analysis", "crates
 [workspace.package]
 version = "0.1.8"
 edition = "2021"
-license = "Apache-2.0"
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild"
 rust-version = "1.85"
 

@@ -69,7 +69,7 @@ jobs:
           OUT=dist/EpiInfoSieben
           # licence, notice (independent of CDC), libraries' licences, fonts
           (python3 packaging/third_party.py || python packaging/third_party.py) > "$OUT/THIRD-PARTY-LICENSES.txt"
-          cp LICENSE NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt "$OUT/"
+          cp LICENSE LICENSE-MIT NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt "$OUT/"
           mkdir -p dist/EpiInfoSieben/Data
           cd dist && 7z a -tzip "EpiInfoSieben-${VERSION}-windows-portable.zip" EpiInfoSieben > /dev/null
 
@@ -87,7 +87,7 @@ jobs:
           OUT="dist/Epi Info Sieben"
           # licence, notice (independent of CDC), libraries' licences, fonts
           (python3 packaging/third_party.py || python packaging/third_party.py) > "$OUT/THIRD-PARTY-LICENSES.txt"
-          cp LICENSE NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt "$OUT/"
+          cp LICENSE LICENSE-MIT NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt "$OUT/"
           cd dist && ditto -c -k --keepParent "Epi Info Sieben" "EpiInfoSieben-${VERSION}-macos.zip"
 
       - name: build (Linux)
@@ -100,7 +100,7 @@ jobs:
           OUT="dist/epiinfo-sieben-${VERSION}"
           # licence, notice (independent of CDC), libraries' licences, fonts
           (python3 packaging/third_party.py || python packaging/third_party.py) > "$OUT/THIRD-PARTY-LICENSES.txt"
-          cp LICENSE NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt "$OUT/"
+          cp LICENSE LICENSE-MIT NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt "$OUT/"
           cd dist && tar czf "EpiInfoSieben-${VERSION}-linux-x86_64.tar.gz" "epiinfo-sieben-${VERSION}"
 
       - uses: actions/upload-artifact@v4
