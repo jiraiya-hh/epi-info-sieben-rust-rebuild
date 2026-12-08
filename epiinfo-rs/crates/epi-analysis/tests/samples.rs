@@ -202,3 +202,20 @@ fn sample_project_programs() {
     let _ = s.run(&program);
     assert!(s.output.contains("RUNPGM"), "{}", s.output);
 }
+
+/// CDC's Sample project saves an analysis program called Statistics. Running it
+/// with `RUNPGM {<samples>/Sample/Sample.mdb}:Statistics` must get past its
+/// READ line: the sample lives at <samples>/Sample/Sample.mdb (not under
+/// Projects/), so the relative READ is found from the project's parent folder.
+#[test]
+fn runpgm_project_statistics_gets_past_read() {
+    let Some(dir) = std::env::var_os("EPI_SAMPLES").map(PathBuf::from) else { return };
+    let project = dir.join("Sample/Sample.mdb");
+    if !project.is_file() {
+        return;
+    }
+    let program = epi_analysis::program::parse(&format!("RUNPGM {{{}}}:Statistics\n", project.display())).unwrap();
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    let _ = s.run(&program);
+    assert!(s.output.contains("\n  READ "), "did not get past its READ line:\n{}", s.output);
+}

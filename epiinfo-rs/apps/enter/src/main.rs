@@ -258,12 +258,12 @@ impl App {
             return;
         }
         self.find = None;
-        // an Epi Info 7 Access project is brought in once, by Import
+        // an Epi Info 7 Access project (or its .prj) is brought in once, by Import
         let lower = self.path.trim().to_ascii_lowercase();
-        if !epi_data::db::is_url(&self.path) && (lower.ends_with(".mdb") || lower.ends_with(".accdb")) {
+        if !epi_data::db::is_url(&self.path) && (lower.ends_with(".mdb") || lower.ends_with(".accdb") || lower.ends_with(".prj")) {
             self.import_from = self.path.clone();
             self.entry = None;
-            self.status = "This is an Epi Info 7 project (.mdb, .accdb). Press Import to bring its forms and records in, once; then open the copy.".into();
+            self.status = "This is an Epi Info 7 project (.mdb, .accdb, .prj). Press Import to bring its forms and records in, once; then open the copy.".into();
             return;
         }
         self.trail.clear();
@@ -1103,9 +1103,9 @@ impl App {
         ui.add_space(12.0);
         ui.add_space(18.0);
         ui.label(egui::RichText::new("Import an Epi Info project").strong());
-        ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb): its forms, fields and records, ready to enter into").small().weak());
+        ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
         ui.horizontal(|ui| {
-            if ui.button("Choose and import…").on_hover_text("Pick the .mdb; a copy is made in ~/Documents/EpiInfo").clicked() {
+            if ui.button("Choose and import…").on_hover_text("Pick the .mdb, .accdb or .prj; a copy is made in ~/Documents/EpiInfo").clicked() {
                 self.files.show(ui.ctx(), "import", "Import an Epi Info 7 project", epi_ui::files::start_dir(&self.import_from), epi_ui::files::MDB, None);
             }
             ui.add(egui::TextEdit::singleline(&mut self.import_from).hint_text("or type ~/Documents/old/Sample.mdb").desired_width(260.0));
@@ -1186,7 +1186,7 @@ impl App {
         }
     }
 
-    /// Import the .mdb named in the box into ~/Documents/EpiInfo/<name>.db
+    /// Import the .mdb/.accdb/.prj named in the box into ~/Documents/EpiInfo/<name>.db
     /// (a free name) and open it.
     fn import_project(&mut self) {
         self.import_error = None;

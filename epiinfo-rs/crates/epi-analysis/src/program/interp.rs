@@ -11,7 +11,7 @@ use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Stmt,
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A value during evaluation.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +69,9 @@ pub struct Session {
     read_names: Vec<String>,
     /// The file last READ (DISPLAY TABLES).
     source_file: Option<PathBuf>,
+    /// The project a RUNPGM {project}:Name program came from, while it runs:
+    /// relative READs also try EI7's folder layout around that project.
+    runpgm_project: Option<PathBuf>,
     /// ROUTEOUT: output is also written to this file.
     route: Option<PathBuf>,
     /// QUIT was run.
@@ -199,6 +202,18 @@ impl Settings {
     }
 }
 
+/// The folder above `Projects` for a project laid out as
+/// `<root>/Projects/<name>/<name>.mdb` (or `.prj`): returns `<root>`.
+fn projects_root(proj: &Path) -> Option<PathBuf> {
+    let project_dir = proj.parent()?; // <root>/Projects/<name>
+    let projects_dir = project_dir.parent()?; // <root>/Projects
+    projects_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| n.eq_ignore_ascii_case("Projects"))?;
+    projects_dir.parent().map(Path::to_path_buf)
+}
+
 impl Session {
     pub fn new(base_dir: impl Into<PathBuf>) -> Session {
         let mut s = Session { base_dir: base_dir.into(), ..Default::default() };
@@ -208,6 +223,45 @@ impl Session {
             s.permanent.push(name);
         }
         s
+    }
+
+    /// Resolve a READ path: the program's folder first; then, when the file is
+    /// not there, EI7's folder layout — the folder above `Projects` for a
+    /// project library program, then the project file's parent folders.
+    fn read_path(&self, path: &str) -> PathBuf {
+        let p = epi_data::resolve(&self.base_dir, path);
+        if p.exists() || epi_data::db::is_url(path) || Path::new(path).is_absolute() {
+            return p;
+        }
+        if let Some(proj) = &self.runpgm_project {
+            if let Some(root) = projects_root(proj) {
+                let candidate = epi_data::resolve(&root, path);
+                if candidate.exists() {
+                    return candidate;
+                }
+            }
+        }
+        // `.\Projects\Sample\Sample.prj` where the Projects folder has another
+        // name here: also try the path without its leading `Projects`.
+        let norm = path.replace('\\', "/");
+        let trimmed = norm.trim_start_matches("./");
+        let without_projects = trimmed
+            .split_once('/')
+            .filter(|(first, _)| first.eq_ignore_ascii_case("Projects"))
+            .map(|(_, rest)| rest.to_string());
+        for proj in [self.runpgm_project.as_ref(), self.source_file.as_ref()].into_iter().flatten() {
+            let mut dir = proj.parent();
+            while let Some(d) = dir {
+                for try_path in std::iter::once(path).chain(without_projects.as_deref()) {
+                    let candidate = epi_data::resolve(d, try_path);
+                    if candidate.exists() {
+                        return candidate;
+                    }
+                }
+                dir = d.parent();
+            }
+        }
+        p
     }
 
     /// Run statements; stops at the first error.
@@ -450,7 +504,7 @@ impl Session {
         let fail = |message: String| RunError { line, message };
         match &s.stmt {
             Stmt::Read { path, what, .. } => {
-                let p = epi_data::resolve(&self.base_dir, path);
+                let p = self.read_path(path);
                 let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process).map_err(|e| fail(e.to_string()))?;
                 self.say(format!("\n  READ {}{}: {} records, {} variables\n", path, what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(), d.rows(), d.columns.len()));
                 self.last_read = Some((path.clone(), what.clone()));
@@ -1071,7 +1125,10 @@ impl Session {
                     RunPgm::Project { project, name } => {
                         let p = epi_data::resolve(&self.base_dir, project);
                         let src = Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| fail(format!("{}: no program called \"{name}\"", p.display())))?;
-                        self.run_program_src(&src, &format!("{name} in {}", p.display()), line)?;
+                        let prev = self.runpgm_project.replace(p.clone());
+                        let r = self.run_program_src(&src, &format!("{name} in {}", p.display()), line);
+                        self.runpgm_project = prev;
+                        r?;
                     }
                 }
             }
@@ -1248,7 +1305,7 @@ impl Session {
                 // a project form is read again with the records now asked for
                 if self.settings.process != before {
                     if let Some((path, what)) = self.last_read.clone() {
-                        let p = epi_data::resolve(&self.base_dir, &path);
+                        let p = self.read_path(&path);
                         let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process).map_err(|e| fail(e.to_string()))?;
                         self.data_name = Some(what.map_or_else(|| path.clone(), |part| format!("{path} › {part}")));
                         self.say(format!("  READ again: {} records\n", d.rows()));

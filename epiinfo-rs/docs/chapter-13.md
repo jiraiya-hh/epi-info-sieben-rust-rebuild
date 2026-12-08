@@ -54,12 +54,12 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
 | 13-65 | PRINTOUT | Partial | Sends current output or a named report to the default printer through the CUPS lp client. Requires a configured print queue. |
 | 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
-| 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
+| 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb, .prj project files and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
 | 13-72 | REGRESS | Works | Fits linear models; NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |
 | 13-75 | ROUTEOUT | Works | Writes subsequent output to a file in replace or append mode. |
-| 13-76 | RUNPGM | Works | Runs a program file. `RUNPGM "Name"` runs a program saved in the project READ and `RUNPGM {project}:Name` one saved in another project, reading the project's metaPrograms table (Access .mdb/.accdb and SQLite). The rebuild's own projects don't create metaPrograms, so programs are saved in Epi Info 7; reading them is enough. |
+| 13-76 | RUNPGM | Works | Runs a program file. `RUNPGM "Name"` runs a program saved in the project READ and `RUNPGM {project}:Name` one saved in another project, reading the project's metaPrograms table (Access .mdb/.accdb, .prj and SQLite). The rebuild's own projects don't create metaPrograms, so programs are saved in Epi Info 7; reading them is enough. |
 | 13-77 | SELECT | Works | Filters rows by an expression. |
 | 13-79 | SET | Partial | Supports record selection and output settings. Several statistics detail levels share one setting. |
 | 13-81 | SORT | Works | Orders rows by one or more keys. |

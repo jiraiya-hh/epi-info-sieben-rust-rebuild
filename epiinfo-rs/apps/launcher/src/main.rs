@@ -185,8 +185,8 @@ impl eframe::App for App {
                 ui.add_space(14.0);
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
-                    if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb) to enter data").clicked() {
-                        self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb)", &["db", "mdb", "accdb"]), None);
+                    if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
+                        self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
                     }
                 });
                 ui.separator();

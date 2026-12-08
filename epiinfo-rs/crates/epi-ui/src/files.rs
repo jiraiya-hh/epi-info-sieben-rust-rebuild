@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 
 /// Data files Analysis and the Dashboard read.
-pub const DATA: (&str, &[&str]) = ("Data (CSV, Excel, Epi Info project)", &["csv", "txt", "xlsx", "xls", "xlsm", "ods", "db", "sqlite", "mdb", "accdb"]);
+pub const DATA: (&str, &[&str]) = ("Data (CSV, Excel, Epi Info project)", &["csv", "txt", "xlsx", "xls", "xlsm", "ods", "db", "sqlite", "mdb", "accdb", "prj"]);
 /// Epi Info projects made here (SQLite).
 pub const PROJECT: (&str, &[&str]) = ("Epi Info project (.db)", &["db"]);
-/// Old Epi Info 7 projects (Access).
-pub const MDB: (&str, &[&str]) = ("Epi Info 7 project (.mdb, .accdb)", &["mdb", "accdb"]);
+/// Old Epi Info 7 projects (Access) and their project files.
+pub const MDB: (&str, &[&str]) = ("Epi Info 7 project (.mdb, .accdb, .prj)", &["mdb", "accdb", "prj"]);
 /// Analysis programs and dashboards.
 pub const PROGRAM: (&str, &[&str]) = ("Analysis program (.pgm)", &["pgm"]);
 /// Boundary files for maps.

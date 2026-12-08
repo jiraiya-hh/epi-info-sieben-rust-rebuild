@@ -95,7 +95,7 @@ location, then accept it to fill both coordinate fields.
   the record back next time. Stops are written to a log in the settings
   folder.
 - Projects in a SQLite file, or on a PostgreSQL server for several people at
-  once. Old Epi Info `.mdb` and `.accdb` projects open directly.
+  once. Old Epi Info `.mdb`, `.accdb` and `.prj` projects open directly.
 
 **Analysis** (`epi-analysis`, and `epi` on the command line)
 
