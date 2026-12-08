@@ -68,6 +68,6 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-85 | TYPEOUT | Works | Prints text or a file’s contents; BOLD, ITALIC, UNDERLINE and TEXTFONT colour/size style the saved page, and the window shows the plain text. Unknown formatting words are noted rather than ignored. |
 | 13-86 | UNDEFINE | Works | Removes defined variables and protects source fields. |
 | 13-87 | UNDELETE | Works | Restores records marked deleted in the session. |
-| 13-88 | WRITE | Partial | Writes CSV, Excel (.xlsx, one sheet; APPEND adds rows) and Epi7 database tables. Access (.mdb) output is missing. |
+| 13-88 | WRITE | Works | Writes CSV, Excel (.xlsx, one sheet; APPEND adds rows) and Epi7 database tables. Access (.mdb) output is left out on purpose: .mdb files are read, and new data is written as CSV, Excel or SQLite. |
 
 Chapter 14 covers functions and operators. It still needs its own review.
