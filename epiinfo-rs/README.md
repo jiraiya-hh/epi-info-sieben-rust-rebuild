@@ -212,6 +212,9 @@ is listed here, so users can judge for themselves.
   0.5.
 - **Conditional logistic regression** with more than one case per set uses
   the exact likelihood, as R's `clogit` does (checked on 120 datasets).
+- **REGRESS and LOGISTIC with NOINTERCEPT.** The first categorical term is
+  coded with every level (R's cell-means coding, `lm(y ~ G - 1)` /
+  `glm(y ~ G - 1)`); Epi Info 7 keeps a reference level.
 - **Poisson and binomial** with very large counts stay finite and agree with
   R to 11–12 digits.
 - **Sample sizes.** Exact z values at 97, 99 and 99.99%; a few results

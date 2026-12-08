@@ -152,3 +152,38 @@ fn no_intercept_matches_r() {
     s.run(&p).unwrap();
     assert!(!s.output.contains("CONSTANT"), "{}", s.output);
 }
+
+/// LOGISTIC … NOINTERCEPT with a text predictor: R's `glm(ILL ~ G - 1,
+/// binomial)` cell-means coding gives one coefficient per level —
+/// logit(0.25), logit(0.5), logit(0.75).
+#[test]
+fn no_intercept_categorical_matches_r() {
+    use epi_data::{Column, ColumnData, Dataset};
+    let d = Dataset {
+        columns: vec![
+            Column::new(
+                "ILL",
+                ColumnData::YesNo(vec![
+                    Some(true), Some(false), Some(false), Some(false),
+                    Some(true), Some(true), Some(false), Some(false),
+                    Some(true), Some(true), Some(true), Some(false),
+                ]),
+            ),
+            Column::new(
+                "G",
+                ColumnData::Text(vec![
+                    Some("a".into()), Some("a".into()), Some("a".into()), Some("a".into()),
+                    Some("b".into()), Some("b".into()), Some("b".into()), Some("b".into()),
+                    Some("c".into()), Some("c".into()), Some("c".into()), Some("c".into()),
+                ]),
+            ),
+        ],
+    };
+    let r = epi_analysis::logistic_no_intercept(&d, "ILL", &[TermSpec::parse("G")], None, 0.95).unwrap();
+    let got: Vec<&str> = r.fit.terms.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(got, vec!["G (a)", "G (b)", "G (c)"]);
+    let want = [-1.0986122887, 0.0, 1.0986122887];
+    for (t, w) in r.fit.terms.iter().zip(want) {
+        assert!((t.coef - w).abs() < 1e-6, "{w}: got {}", t.coef);
+    }
+}

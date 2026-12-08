@@ -93,15 +93,11 @@ fn no_intercept_matches_r() {
     assert_eq!(with.fit.terms.last().unwrap().name, "CONSTANT");
 }
 
-/// REGRESS … NOINTERCEPT with a text predictor. Epi Info drops the reference
-/// level and fits the remaining levels as dummies, so the reference level is
-/// forced to 0. R's `lm(y ~ factor(G) - 1)` is a cell-means model (one
-/// coefficient per level: a=2, b=6, c=10; SSE 6, R-squared 140/143). Our
-/// no-intercept dummy coding fits b=6, c=10 with a=0 (SSE 14, R-squared
-/// 136/143), so it does NOT match R's `-1`; the coding is left as Epi Info
-/// defines it.
+/// REGRESS … NOINTERCEPT with a text predictor. R's `lm(y ~ factor(G) - 1)`
+/// is a cell-means model: one coefficient per level (a=2, b=6, c=10; SSE 6,
+/// R-squared 140/143). Our no-intercept coding now matches that.
 #[test]
-fn no_intercept_categorical_differs_from_r() {
+fn no_intercept_categorical_matches_r() {
     use epi_data::{Column, ColumnData, Dataset};
     let d = Dataset {
         columns: vec![
@@ -111,12 +107,15 @@ fn no_intercept_categorical_differs_from_r() {
     };
     let r = epi_analysis::regress_no_intercept(&d, "Y", &[TermSpec::parse("G")], None, 0.95).unwrap();
     let got: Vec<&str> = r.fit.terms.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(got, vec!["G (b/a)", "G (c/a)"], "reference level a is dropped");
-    close(r.fit.terms[0].coef, 6.0, "b coef");
-    close(r.fit.terms[1].coef, 10.0, "c coef");
-    close(r.fit.r_squared, 136.0 / 143.0, "r2");
-    close(r.fit.regression_ss, 272.0, "reg SS");
-    close(r.fit.residual_ss, 14.0, "SSE");
+    assert_eq!(got, vec!["G (a)", "G (b)", "G (c)"], "one column per level");
+    close(r.fit.terms[0].coef, 2.0, "a coef");
+    close(r.fit.terms[1].coef, 6.0, "b coef");
+    close(r.fit.terms[2].coef, 10.0, "c coef");
+    close(r.fit.r_squared, 140.0 / 143.0, "r2");
+    close(r.fit.regression_ss, 280.0, "reg SS");
+    close(r.fit.residual_ss, 6.0, "SSE");
     close(r.fit.total_ss, 286.0, "SST");
-    assert_eq!((r.fit.regression_df, r.fit.residual_df, r.fit.total_df), (2.0, 4.0, 6.0));
+    assert_eq!((r.fit.regression_df, r.fit.residual_df, r.fit.total_df), (3.0, 3.0, 6.0));
+    let text = epi_analysis::report::regress(&r, 0.95);
+    assert!(text.contains("as R's"), "{text}");
 }
