@@ -169,17 +169,7 @@ Earlier font sample:
 
 ## Build
 
-Rust 1.95 or newer. On Ubuntu: `sudo apt install rustc-1.97 cargo-1.97`.
-
-```bash
-cargo test
-cargo run -p launcher
-cargo run -p enter
-cargo run -p analysis -- oswego.pgm --run
-cargo run -p epi-cli -- tables Sample.mdb --form Oswego VANILLA ILL
-```
-
-More in [DEVELOPING.md](DEVELOPING.md).
+See [DEVELOPING.md](DEVELOPING.md#build-and-run).
 
 ## How results are checked
 

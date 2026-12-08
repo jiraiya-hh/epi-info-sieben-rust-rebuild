@@ -96,16 +96,9 @@ one web page.
 
 ## How it was built
 
-One piece at a time, each tested and committed before the next:
-
-1. The statistics and StatCalc, checked against CDC's code and R.
-2. Reading data.
-3. Analysis commands, one by one, then the Analysis window.
-4. Data entry: storage, Enter, the Form Designer, check code, related forms.
-5. The Dashboard, maps and PostgreSQL.
-6. Epi Info's form-design strengths: questions first, templates, forms from
-   spreadsheets, paper layout, every field type.
-7. Packaging last.
+See [HOW_WE_BUILT.md](HOW_WE_BUILT.md#3-how-it-was-built) for the order of
+work and how each piece was checked, and
+[docs/how-it-was-made.md](docs/how-it-was-made.md) for who built it.
 
 ## Build and run
 
@@ -205,32 +198,12 @@ publishes them as a Release.
 
 ## Open work
 
-The priorities, chapter by chapter against the user guide, are in
-[HOW_WE_BUILT.md](HOW_WE_BUILT.md#5-where-to-focus-next).
-
-Epi Info 7 is about 613,000 lines in 45 projects. This rebuild is about
-28,500. Some of the gap is a leaner design. The rest is work not done yet.
-The original code for each item is in `cdc-epi-info-7/`.
-
-- **Data packages** (maybe later) — encrypted field data, merged centrally
-  (`Epi.Windows.DataPackager`, `Epi.Windows.DataUnpackager`).
-- **More databases** — SQL Server, MySQL, MongoDB, REDCap
-  (`Epi.Data.*`).
-- **Languages** — Epi Info has Spanish and French; this is English only.
-  Burmese and others are welcome.
-- **Plugins** (`EpiInfoPlugin`, `EpiMenuCommandPlugin`).
-- **More Dashboard gadgets** (`EpiDashboard/Gadgets`).
-- **Richer maps** — layers, dot density (`Epi.Windows.Mapping`).
-- **Full check code** and the Command button field
-  (`Epi.Core.EnterInterpreter`).
-
-Smaller: Excel output from WRITE, NOINTERCEPT, encrypted PostgreSQL
-connections, `.mdb` straight into PostgreSQL, signed builds, and a speed test
-against Epi Info 7 on the same Windows computer.
-
-Left out on purpose: web surveys and the Android companion (online and
-mobile collection; this is a local, offline tool), installers and the updater (the portable folder does
-their job) and Silverlight (gone).
+What is done and what is missing, chapter by chapter, is in
+[HOW_WE_BUILT.md](HOW_WE_BUILT.md#4-where-we-stand-against-the-user-guide);
+the next steps are in [docs/next-version.md](docs/next-version.md).
+Left out on purpose: web surveys and the Android companion (this is a
+local, offline tool), installers and the updater (the portable folder does
+their job).
 
 ## Licence
 

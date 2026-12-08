@@ -110,21 +110,13 @@ and its sample projects as test data.
 
 ## How we kept to Epi Info 7's philosophy
 
-- **The user guide and CDC's code were the specification.** The 645-page
-  Epi Info 7 User Guide (2016) and the Quick Start Guide were read for
-  intent; CDC's C# and VB.NET, kept unchanged in `cdc-epi-info-7/`, for
-  exact behaviour. Each Rust module names the file it replaces.
-- **Built for health workers without an IT background:** plain words,
-  dialogs that write commands, a start window like Epi Info 7's menu.
-- **The form designs the database,** in Epi Info 7's own table layout, so
-  old projects open and new ones stay readable.
-- **Check code protects the data,** and forms made in Epi Info 7 run their
-  own check code.
-- **The tools work as one:** Enter opens the Dashboard, maps and line lists;
-  Analysis reads what Enter saves.
-- **Every number is checked** against CDC's own code, R, WHO's `anthro`
-  packages and CDC's sample projects. Where a result differs from Epi Info
-  7, the README lists both numbers and the evidence.
+The 645-page Epi Info 7 User Guide and the Quick Start Guide were read for
+intent; CDC's C# and VB.NET in `cdc-epi-info-7/` were the specification for
+exact behaviour. The principles — tools for health workers without an IT
+background, the form designs the database, check code protects the data,
+the tools work as one, every number checked — are set out in
+[HOW_WE_BUILT.md](../HOW_WE_BUILT.md#1-what-epi-info-7-is-for); differences
+from Epi Info 7 are listed in the [README](../README.md#where-results-differ-from-epi-info-7).
 
 ## Honest limits
 
