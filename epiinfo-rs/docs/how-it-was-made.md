@@ -23,19 +23,20 @@ asked the questions a field user would ask. Many features — the clinic
 template, loading lists from a file, the readable interface — began as
 those questions.
 
-**Claude** (Anthropic's Claude Opus, in Claude Code) built most of the
+**Claude** (Anthropic's Claude Opus 5.5, in Claude Code) built most of the
 program: the statistics, Analysis, Enter and the Form Designer, the
 Dashboard, maps, packaging, and Epi Info 7's check code. Later it acted as
 lead and reviewer: it planned work, answered Codex's questions, reviewed
 each batch before merging, and published releases.
 
-**Codex** (OpenAI's Codex) joined as a second reviewer and then became the
+**Codex** (OpenAI's Codex; mostly the GPT-6.2-Astra model, with
+GPT-6.2-Sol for its first fix) joined as a second reviewer and then became the
 main executor when Claude's usage ran low. It fixed the bugs found in
 review, and built the offline country maps, nutritional anthropometry, the
 clinic template, the readable interface and later commands. It also reviewed
 Claude's work and sometimes corrected it.
 
-**[Paseo](https://paseo.sh)** connected the two. It is a local tool that
+**[Paseo](https://paseo.sh)** connected the two (Claude and Codex). It is a local tool that
 runs coding agents side by side ([documentation](https://paseo.sh/docs)).
 Through it:
 
