@@ -7,7 +7,7 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, Expr, Located, RecodeFrom, Stmt};
+use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, Stmt};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
@@ -82,6 +82,10 @@ pub struct Session {
     pub asker: Option<Asker>,
     /// Values DIALOG set: kept as variables across READs.
     globals: Vec<(String, Val)>,
+    /// Declared kinds for GLOBAL / PERMANENT variables, kept beside `globals`.
+    global_kinds: Vec<(String, Option<String>)>,
+    /// Names of GLOBAL / PERMANENT variables kept in permanent-variables.json.
+    permanent: Vec<String>,
 }
 
 /// A DIALOG question, for the window to show.
@@ -185,7 +189,13 @@ impl Settings {
 
 impl Session {
     pub fn new(base_dir: impl Into<PathBuf>) -> Session {
-        Session { base_dir: base_dir.into(), ..Default::default() }
+        let mut s = Session { base_dir: base_dir.into(), ..Default::default() };
+        for (name, (kind, value)) in load_permanents() {
+            s.global_kinds.push((name.clone(), kind));
+            s.globals.push((name.clone(), value));
+            s.permanent.push(name);
+        }
+        s
     }
 
     /// Run statements; stops at the first error.
@@ -271,11 +281,10 @@ impl Session {
         self.selected = None;
         self.order = None;
         self.deleted = None;
-        // DIALOG answers stay
-        for (name, v) in self.globals.clone() {
+        // GLOBAL and PERMANENT values (and DIALOG answers) stay
+        for (name, _) in self.globals.clone() {
             if self.data.as_ref().is_some_and(|d| d.column(&name).is_none()) {
-                let n = self.data.as_ref().map_or(0, |d| d.rows());
-                let _ = self.store(&name, vec![Some(v.clone()); n]);
+                let _ = self.store_global(&name);
             }
         }
     }
@@ -464,20 +473,40 @@ impl Session {
                 self.groups.insert(name.to_ascii_uppercase(), members);
             }
             Stmt::DefineObject { name, class } => self.objects.define(name, class).map_err(fail)?,
-            Stmt::Define { name, kind } => {
+            Stmt::Define { name, kind, scope } => {
                 self.data(line)?;
                 if self.groups.contains_key(&name.to_ascii_uppercase()) || self.data.as_ref().is_some_and(|d| d.column(name).is_some()) {
                     return Err(fail(format!("\"{name}\" already exists")));
                 }
-                self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                self.defined.push((name.clone(), kind.clone()));
-                // an empty column of the declared kind
-                let n = self.rows();
-                let data = empty_column(kind.as_deref(), n);
-                self.data.as_mut().expect("checked").set_column(Column::new(name.clone(), data));
+                match scope {
+                    DefineScope::Standard => {
+                        self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.defined.push((name.clone(), kind.clone()));
+                        // an empty column of the declared kind
+                        let n = self.rows();
+                        let data = empty_column(kind.as_deref(), n);
+                        self.data.as_mut().expect("checked").set_column(Column::new(name.clone(), data));
+                    }
+                    DefineScope::Global | DefineScope::Permanent => {
+                        self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.global_kinds.push((name.clone(), kind.clone()));
+                        self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.globals.push((name.clone(), Val::Missing));
+                        if *scope == DefineScope::Permanent {
+                            self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
+                            self.permanent.push(name.clone());
+                            self.save_permanents().map_err(fail)?;
+                        }
+                        self.store_global(name).map_err(fail)?;
+                    }
+                }
             }
             Stmt::Assign { name, expr } => {
                 if self.groups.contains_key(&name.to_ascii_uppercase()) { return Err(fail(format!("{name} is a field group."))); }
+                if self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                    self.assign_global(name, expr, mask).map_err(fail)?;
+                    return Ok(());
+                }
                 let mut expr = expr.clone();
                 self.objects.bind(&mut expr).map_err(fail)?;
                 let d = self.data(line)?;
@@ -1183,19 +1212,35 @@ impl Session {
                 self.say(format!("\n  {} hidden from * lists\n", if self.hidden.is_empty() { "No variables".to_string() } else { self.hidden.join(", ") }));
             }
             Stmt::Undefine(names) => {
-                let d = self.data.as_mut().ok_or_else(|| fail("no data: use READ first".into()))?;
-                let made: Vec<String> = d.names().iter().filter(|n| !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(n))).map(|s| s.to_string()).collect();
-                let targets: Vec<String> = if names.iter().any(|n| n == "*") { made.clone() } else { names.clone() };
-                for t in &targets {
-                    if self.read_names.iter().any(|r| r.eq_ignore_ascii_case(t)) {
-                        return Err(fail(format!("{t} is a field of the data, not a variable made here; use HIDE {t} to keep it out of lists")));
+                let targets = {
+                    let d = self.data.as_mut().ok_or_else(|| fail("no data: use READ first".into()))?;
+                    let made: Vec<String> = d.names().iter().filter(|n| !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(n))).map(|s| s.to_string()).collect();
+                    let targets: Vec<String> = if names.iter().any(|n| n == "*") { made.clone() } else { names.clone() };
+                    for t in &targets {
+                        if self.read_names.iter().any(|r| r.eq_ignore_ascii_case(t)) {
+                            return Err(fail(format!("{t} is a field of the data, not a variable made here; use HIDE {t} to keep it out of lists")));
+                        }
+                        let is_global = self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(t));
+                        if d.column(t).is_none() && !self.defined.iter().any(|(n, _)| n.eq_ignore_ascii_case(t)) && !is_global {
+                            return Err(fail(format!("there is no variable called \"{t}\"")));
+                        }
                     }
-                    if d.column(t).is_none() && !self.defined.iter().any(|(n, _)| n.eq_ignore_ascii_case(t)) {
-                        return Err(fail(format!("there is no variable called \"{t}\"")));
-                    }
-                }
-                d.columns.retain(|c| !targets.iter().any(|t| t.eq_ignore_ascii_case(&c.name)));
+                    d.columns.retain(|c| !targets.iter().any(|t| t.eq_ignore_ascii_case(&c.name)));
+                    targets
+                };
                 self.defined.retain(|(n, _)| !targets.iter().any(|t| t.eq_ignore_ascii_case(n)));
+                let mut removed_permanent = false;
+                for t in &targets {
+                    self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(t));
+                    self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(t));
+                    if self.permanent.iter().any(|n| n.eq_ignore_ascii_case(t)) {
+                        removed_permanent = true;
+                    }
+                    self.permanent.retain(|n| !n.eq_ignore_ascii_case(t));
+                }
+                if removed_permanent {
+                    self.save_permanents().map_err(fail)?;
+                }
                 self.say(format!("\n  UNDEFINE: {}\n", if targets.is_empty() { "nothing to remove".to_string() } else { targets.join(", ") }));
             }
             Stmt::Display { what, vars } => {
@@ -1276,6 +1321,131 @@ impl Session {
         debug_assert_eq!(d.column(name).unwrap().data.len(), n);
         Ok(())
     }
+
+    /// ASSIGN to a GLOBAL / PERMANENT variable: one value for the run, taken
+    /// from the first selected record and written into every row.
+    fn assign_global(&mut self, name: &str, expr: &Expr, mask: &[bool]) -> Result<(), String> {
+        let mut expr = expr.clone();
+        self.objects.bind(&mut expr)?;
+        let (v, notes) = {
+            let d = self.data.as_ref().ok_or("no data: use READ first")?;
+            let sel = self.selection();
+            let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else { return Ok(()); };
+            let mut notes = std::collections::BTreeSet::new();
+            let v = eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|e| e)?;
+            (v, notes)
+        };
+        self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+        self.globals.push((name.to_string(), v));
+        self.store_global(name)?;
+        for message in notes { self.say(format!("{name}: {message}\n")); }
+        if self.is_permanent(name) {
+            self.save_permanents()?;
+        }
+        Ok(())
+    }
+
+    fn is_permanent(&self, name: &str) -> bool {
+        self.permanent.iter().any(|n| n.eq_ignore_ascii_case(name))
+    }
+
+    fn global_kind(&self, name: &str) -> Option<String> {
+        self.global_kinds.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).and_then(|(_, k)| k.clone())
+    }
+
+    /// Put a global's single value into the current data as a constant column.
+    fn store_global(&mut self, name: &str) -> Result<(), String> {
+        let v = self.globals.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.clone())
+            .unwrap_or(Val::Missing);
+        let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(&v));
+        let d = self.data.as_mut().expect("checked by caller");
+        let n = d.rows();
+        let data = build(kind, &vec![v; n]).map_err(|e| format!("\"{name}\": {e}"))?;
+        d.set_column(Column { name: name.to_string(), data, labels: None });
+        Ok(())
+    }
+
+    /// Write the PERMANENT variables to their file (atomically).
+    fn save_permanents(&self) -> Result<(), String> {
+        let map: std::collections::BTreeMap<String, (Option<String>, Val)> = self.permanent.iter().filter_map(|p| {
+            let value = self.globals.iter().find(|(n, _)| n.eq_ignore_ascii_case(p))?.1.clone();
+            let kind = self.global_kinds.iter().find(|(n, _)| n.eq_ignore_ascii_case(p)).and_then(|(_, k)| k.clone());
+            Some((p.clone(), (kind, value)))
+        }).collect();
+        save_permanent_file(&map)
+    }
+}
+
+/// The folder small per-user files live in: the portable app's Data/settings,
+/// else the system settings folder (the same logic as epi-ui's settings).
+fn settings_dir() -> Option<PathBuf> {
+    Some(if let Some(h) = std::env::var_os("EPIINFO_HOME").filter(|x| !x.is_empty()) {
+        PathBuf::from(h).join("settings")
+    } else if cfg!(windows) {
+        PathBuf::from(std::env::var_os("APPDATA")?).join("EpiInfo-rs")
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support/EpiInfo-rs")
+    } else {
+        match std::env::var_os("XDG_CONFIG_HOME").filter(|x| !x.is_empty()) {
+            Some(c) => PathBuf::from(c).join("epiinfo-rs"),
+            None => PathBuf::from(std::env::var_os("HOME")?).join(".config/epiinfo-rs"),
+        }
+    })
+}
+
+fn permanent_file() -> Option<PathBuf> {
+    settings_dir().map(|d| d.join("permanent-variables.json"))
+}
+
+fn val_to_json(v: &Val) -> serde_json::Value {
+    match v {
+        Val::Num(x) => serde_json::json!({"t": "number", "v": x}),
+        Val::Text(s) => serde_json::json!({"t": "text", "v": s}),
+        Val::Bool(b) => serde_json::json!({"t": "yesno", "v": b}),
+        Val::Date(d) => serde_json::json!({"t": "date", "v": d.days}),
+        Val::DateTime(t) => serde_json::json!({"t": "datetime", "v": t.seconds}),
+        Val::Missing => serde_json::json!({"t": "missing"}),
+    }
+}
+
+fn val_from_json(v: &serde_json::Value) -> Option<Val> {
+    match v.get("t")?.as_str()? {
+        "number" => v.get("v")?.as_f64().map(Val::Num),
+        "text" => v.get("v")?.as_str().map(|s| Val::Text(s.to_string())),
+        "yesno" => v.get("v")?.as_bool().map(Val::Bool),
+        "date" => v.get("v")?.as_i64().map(|d| Val::Date(Date { days: d as i32 })),
+        "datetime" => v.get("v")?.as_i64().map(|s| Val::DateTime(DateTime { seconds: s })),
+        "missing" => Some(Val::Missing),
+        _ => None,
+    }
+}
+
+fn load_permanents() -> std::collections::BTreeMap<String, (Option<String>, Val)> {
+    let Some(path) = permanent_file() else { return Default::default(); };
+    let Ok(text) = std::fs::read_to_string(&path) else { return Default::default(); };
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { return Default::default(); };
+    let Some(obj) = json.as_object() else { return Default::default(); };
+    obj.iter().filter_map(|(name, entry)| {
+        let kind = entry.get("kind").and_then(|k| k.as_str().map(str::to_string));
+        let value = entry.get("value").and_then(val_from_json)?;
+        Some((name.clone(), (kind, value)))
+    }).collect()
+}
+
+fn save_permanent_file(map: &std::collections::BTreeMap<String, (Option<String>, Val)>) -> Result<(), String> {
+    let Some(path) = permanent_file() else { return Ok(()); };
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let entries: serde_json::Map<String, serde_json::Value> = map.iter().map(|(name, (kind, value))| {
+        (name.clone(), serde_json::json!({"kind": kind, "value": val_to_json(value)}))
+    }).collect();
+    let text = serde_json::to_string_pretty(&serde_json::Value::Object(entries)).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, &text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(())
 }
 
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.

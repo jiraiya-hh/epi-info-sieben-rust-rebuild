@@ -81,6 +81,15 @@ pub struct Located {
     pub stmt: Stmt,
 }
 
+/// DEFINE's lifetime: a working variable of the current data, one value for
+/// the whole run, or one stored on disk between runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DefineScope {
+    Standard,
+    Global,
+    Permanent,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     /// READ {file}:form   (`what` = form, table or sheet)
@@ -94,7 +103,7 @@ pub enum Stmt {
     Beep,
     DefineGroup { name: String, fields: Vec<String> },
     DefineObject { name: String, class: String },
-    Define { name: String, kind: Option<String> },
+    Define { name: String, kind: Option<String>, scope: DefineScope },
     Assign { name: String, expr: Expr },
     If { cond: Expr, then: Vec<Located>, otherwise: Vec<Located> },
     Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
@@ -1185,15 +1194,24 @@ impl Parser {
                     return Ok(Stmt::DefineObject { name, class });
                 }
                 // optional scope, then type
-                if self.is_kw("STANDARD") || self.is_kw("GLOBAL") || self.is_kw("PERMANENT") {
+                let scope = if self.is_kw("STANDARD") {
                     self.pos += 1;
-                }
+                    DefineScope::Standard
+                } else if self.is_kw("GLOBAL") {
+                    self.pos += 1;
+                    DefineScope::Global
+                } else if self.is_kw("PERMANENT") {
+                    self.pos += 1;
+                    DefineScope::Permanent
+                } else {
+                    DefineScope::Standard
+                };
                 let kind = match self.peek() {
                     Some(Token { tok: Tok::Ident(s), .. }) => Some(s.to_ascii_uppercase()),
                     _ => None,
                 };
                 self.rest_of_line();
-                Ok(Stmt::Define { name, kind })
+                Ok(Stmt::Define { name, kind, scope })
             }
             "ASSIGN" | "LET" => {
                 let name = self.ident("a variable name")?;
@@ -1593,5 +1611,14 @@ TYPEOUT "Done"
         let e = parse("IF x > 1 THEN\n  ASSIGN y = 2\n").unwrap_err();
         assert_eq!((e.line, e.message.as_str()), (1, "IF ... THEN has no END"));
         assert_eq!(parse("ASSIGN y = (1 + \n").unwrap_err().to_string(), "line 2: expected a value, found end of line");
+    }
+
+    #[test]
+    fn parses_define_scopes() {
+        let p = parse("DEFINE X GLOBAL NUMERIC\nDEFINE Y PERMANENT TEXTINPUT\nDEFINE Z STANDARD NUMERIC\nDEFINE W NUMERIC\n").unwrap();
+        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global } if name == "X" && k == "NUMERIC"));
+        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent } if name == "Y" && k == "TEXTINPUT"));
+        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "Z" && k == "NUMERIC"));
+        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "W" && k == "NUMERIC"));
     }
 }

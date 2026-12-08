@@ -12,6 +12,7 @@ epi-data.workspace = true
 epi-graph.workspace = true
 epi-map.workspace = true
 epi-stats.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 epi-graph.workspace = true

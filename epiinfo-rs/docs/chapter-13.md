@@ -13,7 +13,7 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 | 13-6 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-7 | CLEAR | Works | Clears named fields. |
 | 13-9 | COMMENTS | Works | Skips text inside /* … */ comments. |
-| 13-10 | DEFINE | Partial | Recognizes variable names. The full scope and persistence rules are missing. |
+| 13-10 | DEFINE | Partial | Recognizes variable names in Enter check code. GLOBAL and PERMANENT lifetimes are implemented in Classic Analysis (see 13-35), not in Enter. |
 | 13-13 | DEFINE DLLOBJECT | Partial | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other objects report their name. |
 | 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. |
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
@@ -36,7 +36,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-31 | CANCEL SELECT / SORT | Works | Clears the selection or restores the original row order. |
 | 13-32 | CLOSEOUT | Works | Stops writing to the current output file. |
 | 13-33 | COXPH | Partial | Fits a Cox model. Time functions are missing. |
-| 13-35 | DEFINE | Partial | Creates working variables. GLOBAL and PERMANENT do not have their documented lifetimes. |
+| 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions; Epi Info 7 uses EpiInfo.Config.xml). |
 | 13-37 | DEFINE DLLOBJECT | Partial | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other objects report their name. |
 | 13-38 | DEFINE GROUPVAR | Works | Groups source fields for LIST, WRITE, FREQ, TABLES and MEANS. Nested groups expand once per field. |
 | 13-39 | DELETE FILE / TABLES | Partial | Deletes named files, wildcard matches with a fixed extension, session tables and ordinary SQLite tables. Form project tables stay under Designer. Quote file paths. |

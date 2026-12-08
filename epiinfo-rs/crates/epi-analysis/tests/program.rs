@@ -430,3 +430,21 @@ fn write_excel() {
     let first = (0..csv.rows()).find(|&i| csv.column("TREATMENT").unwrap().data.display(i).as_deref() == Some("Placebo")).unwrap();
     assert_eq!(x.columns[0].data.display(21), csv.column("SURVTIME").unwrap().data.display(first));
 }
+
+#[test]
+fn global_survives_read_and_standard_does_not() {
+    let dir = setup("scope");
+    std::fs::write(dir.join("other.csv"), "ID,Age\n1,10\n2,20\n").unwrap();
+    let s = run(&dir, r#"
+READ {outbreak.csv}
+DEFINE X GLOBAL NUMERIC
+DEFINE W STANDARD NUMERIC
+ASSIGN X = Age
+ASSIGN W = 7
+READ {other.csv}
+"#);
+    // X is one value for the whole run (the first record's Age), and it
+    // survives the second READ; W, a standard variable, is gone after READ.
+    assert_eq!(numbers(&s, "X"), [Some(8.0), Some(8.0)]);
+    assert!(s.data.as_ref().unwrap().column("W").is_none());
+}

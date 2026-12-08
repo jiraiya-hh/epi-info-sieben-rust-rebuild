@@ -1466,6 +1466,7 @@ dependencies = [
  "epi-graph",
  "epi-map",
  "epi-stats",
+ "serde_json",
 ]
 
 [[package]]
