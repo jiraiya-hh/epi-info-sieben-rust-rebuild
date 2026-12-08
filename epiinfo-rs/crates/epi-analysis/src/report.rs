@@ -335,7 +335,7 @@ pub fn logistic(r: &LogisticResult, confidence: f64) -> String {
     if r.matched.is_some() {
         notes.push("(records in matched sets with both cases and controls)".to_string());
     }
-    ratio_fit(&title, "Odds Ratio", &r.fit, confidence, &notes, r.missing)
+    ratio_fit(&title, "Odds Ratio", &r.fit, confidence, &notes, r.missing, r.note.as_deref())
 }
 
 /// COXPH output, as Epi Info's: hazard ratios, convergence, and the score
@@ -346,12 +346,12 @@ pub fn coxph(r: &CoxResult, confidence: f64) -> String {
         title.push_str(&format!(" (stratified by {})", r.strata.join(", ")));
     }
     let notes = vec![format!("Failures: {}", r.failures), "(ties: Breslow)".to_string()];
-    ratio_fit(&title, "Hazard Ratio", &r.fit, confidence, &notes, r.missing)
+    ratio_fit(&title, "Hazard Ratio", &r.fit, confidence, &notes, r.missing, None)
 }
 
 /// The table shared by LOGISTIC and COXPH: ratio with limits, coefficient,
 /// S.E., Z and p per term; convergence; score and likelihood-ratio tests.
-fn ratio_fit(title: &str, ratio: &str, f: &epi_stats::logistic::LogisticFit, confidence: f64, notes: &[String], missing: u64) -> String {
+fn ratio_fit(title: &str, ratio: &str, f: &epi_stats::logistic::LogisticFit, confidence: f64, notes: &[String], missing: u64, note: Option<&str>) -> String {
     let mut o = String::new();
     let w = f.terms.iter().map(|t| t.name.chars().count()).max().unwrap_or(4).max(8) + 2;
     let pct = format!("{:.0}%", confidence * 100.0);
@@ -360,6 +360,9 @@ fn ratio_fit(title: &str, ratio: &str, f: &epi_stats::logistic::LogisticFit, con
     for t in &f.terms {
         let or = |v: f64| if v.is_nan() { "*".to_string() } else { num(v) };
         writeln!(o, "  {:<w$}{:>13}{:>11}{:>11}{:>13}{:>10}{:>13}{:>14}", t.name, or(t.odds_ratio), or(t.lower), or(t.upper), num(t.coef), num(t.se), num(t.z), p(t.p)).unwrap();
+    }
+    if let Some(n) = note {
+        writeln!(o, "  {n}").unwrap();
     }
     writeln!(o, "\n  {:<26}{}", "Convergence:", if f.converged { "Converged" } else { "Not converged (estimates are unreliable: check for a term that predicts the outcome perfectly)" }).unwrap();
     writeln!(o, "  {:<26}{}", "Iterations:", f.iterations).unwrap();
@@ -390,6 +393,9 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
     writeln!(o, "\n  {:<w$}{:>13}{:>12}{:>12}{:>12}{:>12}{:>14}", "Variable", "Coefficient", format!("{pct} LCL"), format!("{pct} UCL"), "Std Error", "F-test", "P-Value").unwrap();
     for t in &f.terms {
         writeln!(o, "  {:<w$}{:>13}{:>12}{:>12}{:>12}{:>12}{:>14}", t.name, num(t.coef), num(t.lower), num(t.upper), num(t.se), num(t.f), p(t.p)).unwrap();
+    }
+    if let Some(n) = &r.note {
+        writeln!(o, "  {n}").unwrap();
     }
     writeln!(o, "\n  R-squared = {:.4}", f.r_squared).unwrap();
     writeln!(o, "\n  {:<12}{:>6}{:>18}{:>16}{:>14}{:>14}", "Source", "df", "Sum of Squares", "Mean Square", "F-statistic", "P-Value").unwrap();
@@ -622,7 +628,8 @@ pub fn matched(r: &crate::matched::MatchResult) -> String {
                 writeln!(o, "\n  {:<34}{:>10}  {:>12}", "", "Chi-square", "p").unwrap();
                 writeln!(o, "  {:<34}{:>10}  {:>12}", "McNemar, uncorrected", num(a.mcnemar), p(a.mcnemar_p)).unwrap();
                 writeln!(o, "  {:<34}{:>10}  {:>12}", "McNemar, corrected", num(a.mcnemar_corrected), p(a.mcnemar_corrected_p)).unwrap();
-                writeln!(o, "  {:<34}{:>10}  {:>12}", "Exact (binomial), two-tailed", "", p(a.exact_p_two_tailed)).unwrap();
+                writeln!(o, "  {:<34}{:>10}  {:>12}", "Fisher exact", "", p(a.exact_p_two_tailed)).unwrap();
+                writeln!(o, "  {:<34}{:>10}  {:>12}", "Mid-p exact", "", p(a.mid_p_two_tailed)).unwrap();
             }
             None => writeln!(o, "\n  No discordant pairs: nothing to estimate.").unwrap(),
         }

@@ -129,3 +129,61 @@ fn matched_sets() {
     assert!(text.contains("Conditional Logistic Regression: CASE (matched sets: PAIR)"));
     assert!(!text.contains("CONSTANT"));
 }
+
+/// LOGISTIC … NOINTERCEPT matches R's glm(Y ~ DOSE - 1, binomial):
+/// coefficient 0.1432822449, SE 0.0455351547; LR = null deviance − deviance
+/// = 109.517255 − 98.217402 on 1 df (null model: every p = 0.5).
+#[test]
+fn no_intercept_matches_r() {
+    use epi_analysis::program::{parse, Session, Stmt};
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let p = parse("READ {logistic_data.csv}\nLOGISTIC Y = DOSE NOINTERCEPT\n").unwrap();
+    assert!(matches!(&p[1].stmt, Stmt::Logistic { intercept: false, .. }));
+    let d = epi_data::open(&dir.join("logistic_data.csv"), None).unwrap();
+    let t = vec![epi_analysis::TermSpec::parse("DOSE")];
+    let r = epi_analysis::logistic_no_intercept(&d, "Y", &t, None, 0.95).unwrap();
+    assert_eq!(r.fit.terms.len(), 1, "no CONSTANT row");
+    assert!((r.fit.terms[0].coef - 0.1432822449).abs() < 1e-7, "{}", r.fit.terms[0].coef);
+    assert!((r.fit.terms[0].se - 0.0455351547).abs() < 1e-7, "{}", r.fit.terms[0].se);
+    let (lr, df, _) = r.fit.likelihood_ratio;
+    assert!((lr - (109.517255 - 98.217402)).abs() < 1e-5, "{lr}");
+    assert_eq!(df, 1.0);
+    let mut s = Session::new(dir);
+    s.run(&p).unwrap();
+    assert!(!s.output.contains("CONSTANT"), "{}", s.output);
+}
+
+/// LOGISTIC … NOINTERCEPT with a text predictor: R's `glm(ILL ~ G - 1,
+/// binomial)` cell-means coding gives one coefficient per level —
+/// logit(0.25), logit(0.5), logit(0.75).
+#[test]
+fn no_intercept_categorical_matches_r() {
+    use epi_data::{Column, ColumnData, Dataset};
+    let d = Dataset {
+        columns: vec![
+            Column::new(
+                "ILL",
+                ColumnData::YesNo(vec![
+                    Some(true), Some(false), Some(false), Some(false),
+                    Some(true), Some(true), Some(false), Some(false),
+                    Some(true), Some(true), Some(true), Some(false),
+                ]),
+            ),
+            Column::new(
+                "G",
+                ColumnData::Text(vec![
+                    Some("a".into()), Some("a".into()), Some("a".into()), Some("a".into()),
+                    Some("b".into()), Some("b".into()), Some("b".into()), Some("b".into()),
+                    Some("c".into()), Some("c".into()), Some("c".into()), Some("c".into()),
+                ]),
+            ),
+        ],
+    };
+    let r = epi_analysis::logistic_no_intercept(&d, "ILL", &[TermSpec::parse("G")], None, 0.95).unwrap();
+    let got: Vec<&str> = r.fit.terms.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(got, vec!["G (a)", "G (b)", "G (c)"]);
+    let want = [-1.0986122887, 0.0, 1.0986122887];
+    for (t, w) in r.fit.terms.iter().zip(want) {
+        assert!((t.coef - w).abs() < 1e-6, "{w}: got {}", t.coef);
+    }
+}

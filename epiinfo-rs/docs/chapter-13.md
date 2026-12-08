@@ -13,7 +13,7 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 | 13-6 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-7 | CLEAR | Works | Clears named fields. |
 | 13-9 | COMMENTS | Works | Skips text inside /* … */ comments. |
-| 13-10 | DEFINE | Partial | Recognizes variable names. The full scope and persistence rules are missing. |
+| 13-10 | DEFINE | Partial | Recognizes variable names in Enter check code. GLOBAL and PERMANENT lifetimes are implemented in Classic Analysis (see 13-35), not in Enter. |
 | 13-13 | DEFINE DLLOBJECT | Partial | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other objects report their name. |
 | 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. |
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
@@ -36,7 +36,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-31 | CANCEL SELECT / SORT | Works | Clears the selection or restores the original row order. |
 | 13-32 | CLOSEOUT | Works | Stops writing to the current output file. |
 | 13-33 | COXPH | Partial | Fits a Cox model. Time functions are missing. |
-| 13-35 | DEFINE | Partial | Creates working variables. GLOBAL and PERMANENT do not have their documented lifetimes. |
+| 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions; Epi Info 7 uses EpiInfo.Config.xml). |
 | 13-37 | DEFINE DLLOBJECT | Partial | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other objects report their name. |
 | 13-38 | DEFINE GROUPVAR | Works | Groups source fields for LIST, WRITE, FREQ, TABLES and MEANS. Nested groups expand once per field. |
 | 13-39 | DELETE FILE / TABLES | Partial | Deletes named files, wildcard matches with a fixed extension, session tables and ordinary SQLite tables. Form project tables stay under Designer. Quote file paths. |
@@ -44,19 +44,19 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-40 | DIALOG | Partial | Displays messages and asks for values, choices and files. See the [tested dialog forms](../crates/epi-analysis/tests/dialog.rs). |
 | 13-46 | DISPLAY | Partial | Lists variable details and tables for the current source. |
 | 13-48 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
-| 13-49 | FREQ | Partial | Counts named variables, with strata or weights. The guide also specifies wildcard exclusions. |
-| 13-52 | GRAPH | Partial | Draws charts, including epi curves and scatter plots. GRAPH with WEIGHTVAR is skipped. |
+| 13-49 | FREQ | Works | Counts named variables or all fields with optional EXCEPT exclusions, strata and weights. |
+| 13-52 | GRAPH | Works | Draws charts, including epi curves, scatter and box plots. WEIGHTVAR counts each record by its weight. |
 | 13-55 | IF / THEN / ELSE | Partial | Evaluates conditions per record. Only assignment, definition, recode and nested IF can run inside the block. |
-| 13-58 | KMSURVIVAL | Partial | Calculates and plots survival. OUTTABLE is missing. |
-| 13-59 | LIST | Partial | Lists named fields or all visible fields. EXCEPT and GRIDTABLE are read as field names. |
-| 13-60 | LOGISTIC | Partial | Fits ordinary and matched models. NOINTERCEPT is missing. |
-| 13-61 | MEANS | Partial | Reports numeric summaries with an optional group or weight. Ordinary MEANS ignores STRATAVAR and OUTTABLE. |
+| 13-58 | KMSURVIVAL | Done | Calculates and plots survival. OUTTABLE saves the life table (group, time, at risk, failures, censored, survival, standard error, confidence limits) as a session table to READ; Epi Info 7 reads OUTTABLE but does not save a table. |
+| 13-59 | LIST | Works | Lists named fields or all visible fields; * EXCEPT drops named fields and GRIDTABLE is accepted as a display option. |
+| 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). Without the constant, the first categorical term keeps every value, as R does. |
+| 13-61 | MEANS | Done | Reports numeric summaries with an optional group, weight or STRATAVAR (one report per stratum). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
 | 13-65 | PRINTOUT | Partial | Sends current output or a named report to the default printer through the CUPS lp client. Requires a configured print queue. |
 | 13-66 | QUIT | Partial | Stops program execution. The Analysis window stays open. |
 | 13-67 | READ | Partial | Opens supported local data sources and session tables. Some guide database providers are unavailable. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
-| 13-72 | REGRESS | Partial | Fits linear models. NOINTERCEPT is missing. |
+| 13-72 | REGRESS | Works | Fits linear models; NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |
 | 13-75 | ROUTEOUT | Works | Writes subsequent output to a file in replace or append mode. |
 | 13-76 | RUNPGM | Partial | Runs a program file. Project-library program lookup is missing. |
@@ -64,10 +64,10 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-79 | SET | Partial | Supports record selection and output settings. Several statistics detail levels share one setting. |
 | 13-81 | SORT | Works | Orders rows by one or more keys. |
 | 13-82 | SUMMARIZE | Works | Builds a summary table, optionally by group. |
-| 13-83 | TABLES | Partial | Produces cross-tabulations, including weighted and stratified tables. Takes one exposure and one outcome per command. |
-| 13-85 | TYPEOUT | Partial | Prints text or a file’s contents. The guide’s formatting options are missing. |
+| 13-83 | TABLES | Works | Produces cross-tabulations, including weighted and stratified tables. Several exposures before the outcome give one table each. |
+| 13-85 | TYPEOUT | Works | Prints text or a file’s contents; BOLD, ITALIC, UNDERLINE and TEXTFONT colour/size style the saved page, and the window shows the plain text. Unknown formatting words are noted rather than ignored. |
 | 13-86 | UNDEFINE | Works | Removes defined variables and protects source fields. |
 | 13-87 | UNDELETE | Works | Restores records marked deleted in the session. |
-| 13-88 | WRITE | Partial | Writes CSV and Epi7 database tables. Excel output is missing. |
+| 13-88 | WRITE | Partial | Writes CSV, Excel (.xlsx, one sheet; APPEND adds rows) and Epi7 database tables. Access (.mdb) output is missing. |
 
 Chapter 14 covers functions and operators. It still needs its own review.

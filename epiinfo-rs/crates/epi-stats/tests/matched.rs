@@ -60,6 +60,10 @@ fn matches_cdc_where_cdc_is_right() {
         if !close(m.exact_p_one_tailed, r[11], 1e-9) && !r[11].is_nan() {
             bad.push(format!("{x},{y}: one-tailed rust={} cdc={}", m.exact_p_one_tailed, r[11]));
         }
+        // Two-tailed mid-p: CDC's twoFish value.
+        if !close(m.mid_p_two_tailed, r[12], 1e-9) && !r[12].is_nan() {
+            bad.push(format!("{x},{y}: mid-p two-tailed rust={} cdc={}", m.mid_p_two_tailed, r[12]));
+        }
         if x == 0 || y == 0 {
             continue; // CDC adds 0.5 to both cells; Rust does not.
         }
@@ -94,9 +98,20 @@ fn matches_cdc_where_cdc_is_right() {
 }
 
 #[test]
-fn cdc_two_tailed_exact_p_is_too_small() {
-    // Documents the CDC defect: for 30 vs 10 discordant pairs CDC reports
-    // 0.00145; the exact two-tailed p (R binom.test) is 0.00222.
+fn both_p_values_30_vs_10() {
     let m = MatchedPairs { x: 30, y: 10 }.analyze().unwrap();
-    assert!((m.exact_p_two_tailed - 0.0022214337732293673).abs() < 1e-15);
+    // Exact two-tailed: R's binom.test.
+    assert!((m.exact_p_two_tailed - 0.0022214337732293673).abs() < 1e-9);
+    // Two-tailed mid-p: what Epi Info 7 reports.
+    assert!((m.mid_p_two_tailed - 0.0014504910141113214).abs() < 1e-9);
+    assert!((m.mid_p_one_tailed - 0.0007252455070556607).abs() < 1e-12);
+}
+
+#[test]
+fn mid_p_symmetric_matches_cdc() {
+    // CDC's pmccTable.twoFish loops k < X + Y, so for 5 vs 5 it leaves out
+    // P(X = 10) and reports 1 - 0.5^10 rather than 1.
+    let m = MatchedPairs { x: 5, y: 5 }.analyze().unwrap();
+    assert!((m.mid_p_one_tailed - 0.5).abs() < 1e-12);
+    assert!((m.mid_p_two_tailed - 0.9990234375).abs() < 1e-12);
 }

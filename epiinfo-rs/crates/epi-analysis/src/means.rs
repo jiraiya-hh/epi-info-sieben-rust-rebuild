@@ -85,3 +85,37 @@ pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansRe
         missing,
     })
 }
+
+/// MEANS OUTTABLE: one row per variable, stratum and group, with the
+/// statistics of the report (a tidy table to READ, WRITE or GRAPH).
+/// `parts` = (variable's result, stratum value); the stratum column appears
+/// only with `strata`, the group column only when a result has `by`.
+pub fn means_table(parts: &[(&MeansResult, Option<String>)], strata: Option<&str>) -> Dataset {
+    use epi_data::Column;
+    let by = parts.iter().find_map(|(r, _)| r.by.clone());
+    let (mut var, mut st, mut grp) = (Vec::new(), Vec::new(), Vec::new());
+    let mut stats: Vec<Vec<Option<f64>>> = vec![Vec::new(); 11];
+    for (r, s) in parts {
+        for (label, d) in &r.groups {
+            var.push(Some(r.variable.clone()));
+            st.push(s.clone());
+            grp.push(Some(label.clone()));
+            let vals = [d.obs, d.total, d.mean, d.variance, d.std_dev, d.min, d.p25, d.median, d.p75, d.max, d.mode];
+            for (c, v) in stats.iter_mut().zip(vals) {
+                c.push(v.is_finite().then_some(v));
+            }
+        }
+    }
+    let mut columns = vec![Column::new("Variable", ColumnData::Text(var))];
+    if let Some(s) = strata {
+        columns.push(Column::new(s, ColumnData::Text(st)));
+    }
+    if let Some(b) = by {
+        columns.push(Column::new(b, ColumnData::Text(grp)));
+    }
+    let names = ["Obs", "Total", "Mean", "Variance", "StdDev", "Minimum", "P25", "Median", "P75", "Maximum", "Mode"];
+    for (n, c) in names.iter().zip(stats) {
+        columns.push(Column::new(*n, ColumnData::Number(c)));
+    }
+    Dataset { columns }
+}

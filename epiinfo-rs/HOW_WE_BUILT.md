@@ -231,7 +231,11 @@ and total ran together. A test now checks the spacing, rounding and tied modes.
   any stop.
 - Look at it with `--screenshot`, light and dark.
 - Update the README in plain words, without clutter.
-- Say where we differ, with the evidence.
+- When a result differs from Epi Info 7, check with R and sort it: bug
+  (CDC's code slips or overflows: show only the corrected number), convention
+  (both methods are legitimate: show both, labelled, as Epi Info does for
+  mid-p and Fisher), precision (display or rounding only: note it). Every
+  difference gets a row in the README table.
 - Every document says it is independent of CDC. Never contact CDC about
   this project, and never open issues or pull requests on CDC's
   repository.

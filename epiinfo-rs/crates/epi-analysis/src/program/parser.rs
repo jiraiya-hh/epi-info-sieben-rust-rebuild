@@ -81,6 +81,28 @@ pub struct Located {
     pub stmt: Stmt,
 }
 
+/// DEFINE's lifetime: a working variable of the current data, one value for
+/// the whole run, or one stored on disk between runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DefineScope {
+    Standard,
+    Global,
+    Permanent,
+}
+
+/// TYPEOUT's formatting: the effect words and an optional TEXTFONT colour/size.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TypeoutStyle {
+    /// Recognised effects in the order written: BOLD, ITALIC, UNDERLINE.
+    pub effects: Vec<String>,
+    /// The colour as written (a name such as RED, or #RRGGBB).
+    pub color: Option<String>,
+    /// The size as written (12, +2, -2), only when it is a whole number.
+    pub size: Option<String>,
+    /// Options EI7 does not style; shown as a note, not an error.
+    pub notes: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     /// READ {file}:form   (`what` = form, table or sheet)
@@ -94,24 +116,27 @@ pub enum Stmt {
     Beep,
     DefineGroup { name: String, fields: Vec<String> },
     DefineObject { name: String, class: String },
-    Define { name: String, kind: Option<String> },
+    Define { name: String, kind: Option<String>, scope: DefineScope },
     Assign { name: String, expr: Expr },
     If { cond: Expr, then: Vec<Located>, otherwise: Vec<Located> },
     Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
     /// `weight`: WEIGHTVAR without PSUVAR (frequency weights)
-    Freq { vars: Vec<String>, strata: Option<String>, weight: Option<String> },
-    Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String> },
-    Means { var: String, by: Option<String>, weight: Option<String> },
+    Freq { vars: Vec<String>, except: Vec<String>, strata: Option<String>, weight: Option<String> },
+    /// `more`: further exposures (TABLES A B C OUTCOME gives one table each).
+    Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String>, more: Vec<String> },
+    /// `strata`: MEANS … STRATAVAR=, one report per stratum.
+    Means { var: String, by: Option<String>, weight: Option<String>, strata: Option<String>, out: Option<String> },
     /// FREQ with PSUVAR=: complex sample frequencies
-    CsFreq { vars: Vec<String>, design: crate::complex::SurveySpec },
+    CsFreq { vars: Vec<String>, except: Vec<String>, design: crate::complex::SurveySpec },
     /// TABLES with PSUVAR=
     CsTables { exposure: String, outcome: String, design: crate::complex::SurveySpec },
     /// MEANS with PSUVAR=
     CsMeans { var: String, by: Option<String>, design: crate::complex::SurveySpec },
     /// LOGISTIC outcome = terms [PVALUE=95%] [MATCHVAR=set]
-    Logistic { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, match_var: Option<String>, weight: Option<String> },
+    /// `intercept: false` with NOINTERCEPT.
+    Logistic { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, match_var: Option<String>, weight: Option<String>, intercept: bool },
     /// KMSURVIVAL time = group * status (failure value)
-    KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String> },
+    KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String>, out: Option<String> },
     /// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
     Graph(GraphSpec),
     /// DISPLAY DBVARIABLES [vars] | DISPLAY TABLES | DISPLAY DBVIEWS
@@ -138,8 +163,8 @@ pub enum Stmt {
     CloseOut,
     /// HEADER n "text"
     Header { level: u32, text: String },
-    /// TYPEOUT {file}
-    TypeoutFile(String),
+    /// TYPEOUT {file} [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
+    TypeoutFile { path: String, style: TypeoutStyle },
     /// RUNPGM {file}
     RunPgm(String),
     Quit,
@@ -161,10 +186,12 @@ pub enum Stmt {
     /// COXPH time = terms * status (failure value) [STRATAVAR=...]
     CoxPh { time: String, terms: Vec<crate::TermSpec>, status: String, failure: String, strata: Vec<String>, confidence: f64, weight: Option<String> },
     /// REGRESS outcome = terms [PVALUE=95%]
-    Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String> },
-    List { vars: Vec<String> },
+    /// `intercept: false` with NOINTERCEPT.
+    Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String>, intercept: bool },
+    List { vars: Vec<String>, except: Vec<String> },
     Sort { keys: Vec<(String, bool)> },
-    Typeout(String),
+    /// TYPEOUT "text" [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
+    Typeout { text: String, style: TypeoutStyle },
     /// A command this rebuild does not run yet (kept so the rest runs).
     Unsupported { command: String, line: usize },
 }
@@ -197,6 +224,8 @@ pub struct GraphSpec {
     pub y_title: Option<String>,
     pub interval: Option<String>,
     pub start: Option<String>,
+    /// WEIGHTVAR=: each record counts as many times as its weight.
+    pub weight: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -255,6 +284,7 @@ fn describe(t: &Tok) -> String {
         Tok::Num(n) => n.to_string(),
         Tok::Str(s) => format!("\"{s}\""),
         Tok::Brace(s) => format!("{{{s}}}"),
+        Tok::Hex(s) => s.clone(),
         Tok::Missing => "(.)".into(),
         Tok::Yes => "(+)".into(),
         Tok::No => "(-)".into(),
@@ -334,12 +364,16 @@ impl Parser {
     fn model(&mut self, line: usize, cmd: &str) -> Result<Stmt, ParseError> {
         let outcome = self.ident("the outcome variable")?;
         self.expect_op("=")?;
-        let (mut terms, mut confidence, mut match_var, mut weight) = (Vec::new(), 0.95, None, None);
+        let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) = (Vec::new(), 0.95, None, None, true);
         while !self.at_eol() {
             let opt = ["PVALUE", "NOINTERCEPT", "MATCHVAR", "WEIGHTVAR", "TITLETEXT", "OUTTABLE"]
                 .into_iter()
                 .find(|o| self.is_kw(o) && (*o == "NOINTERCEPT" || matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. }))));
             match opt {
+                Some("NOINTERCEPT") if matches!(cmd, "LOGISTIC" | "REGRESS") => {
+                    self.pos += 1;
+                    intercept = false;
+                }
                 Some("PVALUE") => {
                     self.pos += 2;
                     let Some(Tok::Num(v)) = self.next() else {
@@ -385,7 +419,7 @@ impl Parser {
         if terms.is_empty() {
             return Err(self.err_at(line, format!("{cmd} needs terms after the =, e.g. {cmd} ILL = VANILLA AGE")));
         }
-        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight } })
+        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight, intercept } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } })
     }
     /// The failure value after a status variable: (1), ("dead"), (+), (-)
     fn failure_value(&mut self, cmd: &str) -> Result<String, ParseError> {
@@ -454,10 +488,7 @@ impl Parser {
                 "YTITLE" => g.y_title = Some(value),
                 "INTERVAL" => g.interval = Some(value),
                 "STARTFROM" => g.start = Some(value),
-                "WEIGHTVAR" => {
-                    self.rest_of_line();
-                    return Ok(Stmt::Unsupported { command: "GRAPH with WEIGHTVAR".into(), line });
-                }
+                "WEIGHTVAR" => g.weight = Some(value),
                 _ => {} // DATEFORMAT, THREED, TEMPLATE, ...: display only
             }
         }
@@ -669,7 +700,7 @@ impl Parser {
     }
 
     /// KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) [TIMEUNIT="weeks"] ...
-    fn kmsurvival(&mut self, line: usize) -> Result<Stmt, ParseError> {
+    fn kmsurvival(&mut self, _line: usize) -> Result<Stmt, ParseError> {
         let time = self.ident("the survival time variable")?;
         self.expect_op("=")?;
         let group = self.ident("the group variable")?;
@@ -677,12 +708,12 @@ impl Parser {
         let status = self.ident("the status (censoring) variable")?;
         let failure = self.failure_value("KMSURVIVAL")?;
         // options: TIMEUNIT, GRAPHTYPE, TITLETEXT only change the display;
-        // OUTTABLE is not run yet
-        let mut weight = None;
+        let (mut weight, mut out) = (None, None);
         while !self.at_eol() {
-            if self.is_kw("OUTTABLE") {
-                self.rest_of_line();
-                return Ok(Stmt::Unsupported { command: "KMSURVIVAL with OUTTABLE".into(), line });
+            if self.is_kw("OUTTABLE") && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. })) {
+                self.pos += 2;
+                out = Some(self.ident("the output table name")?);
+                continue;
             }
             if self.is_kw("WEIGHTVAR") && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. })) {
                 self.pos += 2;
@@ -692,7 +723,7 @@ impl Parser {
             self.pos += 1;
         }
         self.skip_newlines();
-        Ok(Stmt::KmSurvival { time, group, status, failure, weight })
+        Ok(Stmt::KmSurvival { time, group, status, failure, weight, out })
     }
 
     /// VAR, or (VAR) to treat a number as categorical
@@ -713,6 +744,86 @@ impl Parser {
             self.pos += 1;
         }
         self.skip_newlines();
+    }
+
+    /// TYPEOUT's optional `(BOLD, ITALIC, UNDERLINE)` effects and
+    /// `TEXTFONT colour size`. Anything else is kept as a note.
+    fn typeout_style(&mut self) -> TypeoutStyle {
+        let mut style = TypeoutStyle::default();
+        while !self.at_eol() {
+            if self.is_op("(") {
+                self.pos += 1;
+                while !self.at_eol() {
+                    if self.is_op(",") {
+                        self.pos += 1;
+                        continue;
+                    }
+                    if self.is_op(")") {
+                        self.pos += 1;
+                        break;
+                    }
+                    match self.next() {
+                        Some(Tok::Ident(word)) => {
+                            let upper = word.to_ascii_uppercase();
+                            match upper.as_str() {
+                                "BOLD" | "ITALIC" | "UNDERLINE" => style.effects.push(upper),
+                                _ => style.notes.push(format!("{word} is not a TYPEOUT effect; ignored")),
+                            }
+                        }
+                        Some(t) => style.notes.push(format!("{} is not a TYPEOUT effect; ignored", describe(&t))),
+                        None => break,
+                    }
+                }
+            } else if self.is_kw("TEXTFONT") {
+                self.pos += 1;
+                let mut got = false;
+                if matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(_) | Tok::Hex(_))) {
+                    if let Some(Tok::Ident(s) | Tok::Hex(s)) = self.next() {
+                        style.color = Some(s);
+                        got = true;
+                    }
+                }
+                if let Some(size) = self.typeout_size() {
+                    style.size = Some(size);
+                    got = true;
+                }
+                if !got {
+                    style.notes.push("TEXTFONT needs a colour or a size".into());
+                }
+            } else {
+                if let Some(t) = self.next() {
+                    style.notes.push(format!("{} is not a TYPEOUT option; ignored", describe(&t)));
+                }
+            }
+        }
+        style
+    }
+
+    /// A whole-number font size, as written: 12, +2, -2.
+    fn typeout_size(&mut self) -> Option<String> {
+        let sign = match self.peek().map(|t| &t.tok) {
+            Some(Tok::Op("+")) => {
+                self.pos += 1;
+                "+"
+            }
+            Some(Tok::Op("-")) => {
+                self.pos += 1;
+                "-"
+            }
+            _ => "",
+        };
+        match self.peek().map(|t| t.tok.clone()) {
+            Some(Tok::Num(n)) if n.fract() == 0.0 => {
+                self.pos += 1;
+                Some(format!("{sign}{}", n as i64))
+            }
+            _ => {
+                if !sign.is_empty() {
+                    self.pos -= 1;
+                }
+                None
+            }
+        }
     }
 
     /// Statements until one of `stop` (e.g. ELSE, END) or the end.
@@ -1178,15 +1289,24 @@ impl Parser {
                     return Ok(Stmt::DefineObject { name, class });
                 }
                 // optional scope, then type
-                if self.is_kw("STANDARD") || self.is_kw("GLOBAL") || self.is_kw("PERMANENT") {
+                let scope = if self.is_kw("STANDARD") {
                     self.pos += 1;
-                }
+                    DefineScope::Standard
+                } else if self.is_kw("GLOBAL") {
+                    self.pos += 1;
+                    DefineScope::Global
+                } else if self.is_kw("PERMANENT") {
+                    self.pos += 1;
+                    DefineScope::Permanent
+                } else {
+                    DefineScope::Standard
+                };
                 let kind = match self.peek() {
                     Some(Token { tok: Tok::Ident(s), .. }) => Some(s.to_ascii_uppercase()),
                     _ => None,
                 };
                 self.rest_of_line();
-                Ok(Stmt::Define { name, kind })
+                Ok(Stmt::Define { name, kind, scope })
             }
             "ASSIGN" | "LET" => {
                 let name = self.ident("a variable name")?;
@@ -1262,17 +1382,17 @@ impl Parser {
             "WRITE" => self.write(line),
             "GRAPH" => self.graph(line),
             "LIST" => {
-                let mut vars = Vec::new();
-                while !self.at_eol() {
-                    match self.next() {
-                        Some(Tok::Ident(s)) if s.contains('=') => {}
-                        Some(Tok::Ident(s)) => vars.push(s),
-                        Some(Tok::Op("*")) => vars.clear(),
-                        _ => {}
+                let (mut vars, _opts) = self.vars_and_options()?;
+                vars.retain(|v| !v.eq_ignore_ascii_case("GRIDTABLE"));
+                let mut except = Vec::new();
+                if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
+                    if i != 1 || vars[0] != "*" || vars.len() < 3 {
+                        return Err(self.err_at(line, "use LIST * EXCEPT followed by variable names".into()));
                     }
+                    except = vars.split_off(2);
+                    vars.pop();
                 }
-                self.skip_newlines();
-                Ok(Stmt::List { vars })
+                Ok(Stmt::List { vars, except })
             }
             "SORT" => {
                 let mut keys = Vec::new();
@@ -1287,18 +1407,20 @@ impl Parser {
                 self.skip_newlines();
                 Ok(Stmt::Sort { keys })
             }
-            "TYPEOUT" if matches!(self.peek(), Some(Token { tok: Tok::Brace(_), .. })) => {
-                let Some(Tok::Brace(p)) = self.next() else { unreachable!() };
-                self.rest_of_line();
-                Ok(Stmt::TypeoutFile(p))
-            }
             "TYPEOUT" => {
-                let text = match self.next() {
-                    Some(Tok::Str(s)) => s,
-                    _ => return Err(self.err_at(line, "TYPEOUT needs \"text\"".into())),
+                let stmt = match self.next() {
+                    Some(Tok::Brace(p)) => {
+                        let style = self.typeout_style();
+                        Stmt::TypeoutFile { path: p, style }
+                    }
+                    Some(Tok::Str(text)) => {
+                        let style = self.typeout_style();
+                        Stmt::Typeout { text, style }
+                    }
+                    _ => return Err(self.err_at(line, "TYPEOUT needs \"text\" or {file}".into())),
                 };
-                self.rest_of_line();
-                Ok(Stmt::Typeout(text))
+                self.skip_newlines();
+                Ok(stmt)
             }
             _ => {
                 self.rest_of_line();
@@ -1353,15 +1475,26 @@ impl Parser {
         // without PSUVAR, WEIGHTVAR counts records (frequency weights)
         let fweight = if design.is_none() { weight.clone() } else { None };
         match cmd {
-            "FREQ" => Ok(match design {
-                Some(d) => Stmt::CsFreq { vars, design: d },
-                None => Stmt::Freq { vars, strata, weight: fweight },
-            }),
-            "TABLES" => match &vars[..] {
-                [e, o] => Ok(match design {
-                    Some(d) => Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d },
-                    None => Stmt::Tables { exposure: e.clone(), outcome: o.clone(), strata, weight: fweight },
-                }),
+            "FREQ" => {
+                let mut vars = vars;
+                let mut except = Vec::new();
+                if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
+                    if i != 1 || vars[0] != "*" || vars.len() < 3 {
+                        return Err(self.err_at(line, "use FREQ * EXCEPT followed by variable names".into()));
+                    }
+                    except = vars.split_off(2);
+                    vars.pop();
+                }
+                Ok(match design {
+                    Some(d) => Stmt::CsFreq { vars, except, design: d },
+                    None => Stmt::Freq { vars, except, strata, weight: fweight },
+                })
+            }
+            "TABLES" => match (&vars[..], design) {
+                ([e, o], Some(d)) => Ok(Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d }),
+                (_, Some(_)) => Err(self.err_at(line, "TABLES with PSUVAR takes one exposure and one outcome".into())),
+                // the last variable is the outcome; each one before it is an exposure
+                ([e, rest @ .., o], None) => Ok(Stmt::Tables { exposure: e.clone(), outcome: o.clone(), strata, weight: fweight, more: rest.to_vec() }),
                 _ => Err(self.err_at(line, "TABLES needs an exposure and an outcome".into())),
             },
             _ => {
@@ -1372,7 +1505,7 @@ impl Parser {
                 };
                 Ok(match design {
                     Some(d) => Stmt::CsMeans { var, by, design: d },
-                    None => Stmt::Means { var, by, weight: fweight },
+                    None => Stmt::Means { var, by, weight: fweight, strata, out: opt("OUTTABLE") },
                 })
             }
         }
@@ -1575,5 +1708,35 @@ TYPEOUT "Done"
         let e = parse("IF x > 1 THEN\n  ASSIGN y = 2\n").unwrap_err();
         assert_eq!((e.line, e.message.as_str()), (1, "IF ... THEN has no END"));
         assert_eq!(parse("ASSIGN y = (1 + \n").unwrap_err().to_string(), "line 2: expected a value, found end of line");
+    }
+
+    #[test]
+    fn parses_define_scopes() {
+        let p = parse("DEFINE X GLOBAL NUMERIC\nDEFINE Y PERMANENT TEXTINPUT\nDEFINE Z STANDARD NUMERIC\nDEFINE W NUMERIC\n").unwrap();
+        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global } if name == "X" && k == "NUMERIC"));
+        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent } if name == "Y" && k == "TEXTINPUT"));
+        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "Z" && k == "NUMERIC"));
+        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "W" && k == "NUMERIC"));
+    }
+
+    #[test]
+    fn parses_typeout_formatting_options() {
+        let p = parse(
+            "TYPEOUT \"Hi\"\n\
+             TYPEOUT \"Hi\" (BOLD, ITALIC, UNDERLINE)\n\
+             TYPEOUT \"Hi\" TEXTFONT RED 12\n\
+             TYPEOUT \"Hi\" (BOLD) TEXTFONT #FF0000 +2\n\
+             TYPEOUT \"Hi\" (STRIKEOUT)\n\
+             TYPEOUT {note.txt} (ITALIC) TEXTFONT BLUE -1\n",
+        ).unwrap();
+        fn effects(s: &TypeoutStyle) -> Vec<&str> {
+            s.effects.iter().map(String::as_str).collect()
+        }
+        assert!(matches!(&p[0].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.color.is_none() && style.size.is_none()));
+        assert!(matches!(&p[1].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD", "ITALIC", "UNDERLINE"]));
+        assert!(matches!(&p[2].stmt, Stmt::Typeout { text, style } if text == "Hi" && style.color.as_deref() == Some("RED") && style.size.as_deref() == Some("12")));
+        assert!(matches!(&p[3].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD"] && style.color.as_deref() == Some("#FF0000") && style.size.as_deref() == Some("+2")));
+        assert!(matches!(&p[4].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.notes == ["STRIKEOUT is not a TYPEOUT effect; ignored".to_string()]));
+        assert!(matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1")));
     }
 }

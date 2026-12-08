@@ -1,7 +1,7 @@
 //! Linear regression against R's lm() on 150 datasets (1–5 predictors,
 //! 8–400 records; one-predictor sets also check Pearson and Spearman).
 
-use epi_stats::linear::{linear, LinearError};
+use epi_stats::linear::{linear, linear_fit, LinearError};
 
 fn close(got: f64, want: f64) -> bool {
     (got - want).abs() <= 1e-8 * want.abs().max(1.0) || (want.is_nan() && got.is_nan())
@@ -61,4 +61,34 @@ fn collinear_and_too_few() {
     // a constant predictor duplicates the intercept
     let c = vec![vec![1.0], vec![1.0], vec![1.0], vec![1.0]];
     assert_eq!(linear(&[1.0, 2.0, 3.0, 5.0], &c, &names[..1], 0.95).unwrap_err(), LinearError::Singular);
+}
+
+/// NOINTERCEPT against R's `lm(c(7, 8) ~ c(3, 4) - 1)`: coefficient 2.12,
+/// SE 0.16, F 175.5625, and R-squared = 2809/2825 from the uncentred
+/// total sum of squares 113 (residual df 1).
+#[test]
+fn no_intercept_matches_r() {
+    let y = [7.0, 8.0];
+    let x = vec![vec![3.0], vec![4.0]];
+    let names = vec!["x1".to_string()];
+    let fit = linear_fit(&y, &x, None, &names, 0.95, false).unwrap();
+    assert_eq!(fit.terms.len(), 1);
+    assert_eq!(fit.terms[0].name, "x1");
+    let tcrit = 12.7062047361747; // qt(0.975, 1)
+    let checks = [
+        ("coef", fit.terms[0].coef, 2.12),
+        ("se", fit.terms[0].se, 0.16),
+        ("lower", fit.terms[0].lower, 2.12 - tcrit * 0.16),
+        ("upper", fit.terms[0].upper, 2.12 + tcrit * 0.16),
+        ("F", fit.terms[0].f, 175.5625),
+        ("r2", fit.r_squared, 2809.0 / 2825.0),
+        ("reg SS", fit.regression_ss, 112.36),
+        ("SSE", fit.residual_ss, 0.64),
+        ("SST", fit.total_ss, 113.0),
+    ];
+    for (name, got, want) in checks {
+        assert!(close(got, want), "{name}: rust={got} r={want}");
+    }
+    assert_eq!((fit.regression_df, fit.residual_df, fit.total_df), (1.0, 1.0, 2.0));
+    assert!(fit.pearson.is_none());
 }

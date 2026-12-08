@@ -135,8 +135,8 @@ The CDC and R results are saved in the repository, so tests need neither.
 1. Find the Epi Info code that does it, and read what it really does.
 2. Write the Rust in a library crate. Name the file it replaces.
 3. Check it against CDC's code, R and the sample projects. Write the test
-   first. If the result differs from Epi Info, check with R and list it
-   in the README.
+   first. If the result differs from Epi Info, check with R, sort it into
+   bug, convention or precision, and add a row to the README table.
 4. Store it the way Epi Info stores it.
 5. Keep the window simple. Check before saving.
 6. Look at it with `--screenshot`.

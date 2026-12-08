@@ -101,6 +101,7 @@ pub struct ReadD {
 
 #[derive(Debug, Clone, Default)]
 pub struct FreqD {
+    pub all_except: bool,
     pub vars: Vec<String>,
     pub strata: String,
     pub survey: SurveyD,
@@ -197,6 +198,8 @@ pub struct SimpleD {
     pub text: String,
     pub vars: Vec<String>,
     pub descending: bool,
+    /// LIST: all variables except the selected ones.
+    pub all_except: bool,
 }
 
 /// WRITE: where, how, which variables.
@@ -290,10 +293,16 @@ impl Dialog {
                 Ok(format!("SUMMARIZE N::COUNT(){average} TO {}{}", q(table.trim()), opt_strata(group)))
             }
             Dialog::Freq(d) => {
-                if d.vars.is_empty() {
+                if d.vars.is_empty() && !d.all_except {
                     return Err("choose at least one variable".into());
                 }
-                Ok(format!("FREQ {}{}{}", d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" "), opt_strata(&d.strata), d.survey.options()))
+                let names = d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ");
+                let fields = match (d.all_except, names.is_empty()) {
+                    (true, true) => "*".into(),
+                    (true, false) => format!("* EXCEPT {names}"),
+                    _ => names,
+                };
+                Ok(format!("FREQ {fields}{}{}", opt_strata(&d.strata), d.survey.options()))
             }
             Dialog::Tables(d) => {
                 need(&d.exposure, "the exposure")?;
@@ -369,7 +378,16 @@ impl Dialog {
                 need(&d.text, "a variable to sort by")?;
                 Ok(format!("SORT {}{}", q(&d.text), if d.descending { " DESCENDING" } else { "" }))
             }
-            Dialog::List(d) => Ok(if d.vars.is_empty() { "LIST *".into() } else { format!("LIST {}", d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ")) }),
+            Dialog::List(d) => {
+                let names = d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ");
+                let fields = match (d.all_except, names.is_empty()) {
+                    (true, true) => "*".into(),
+                    (true, false) => format!("* EXCEPT {names}"),
+                    (false, true) => "*".into(),
+                    _ => names,
+                };
+                Ok(format!("LIST {fields}"))
+            }
             Dialog::Write(d) => {
                 need(&d.path, "the file")?;
                 if d.database {
@@ -423,6 +441,8 @@ impl Dialog {
                 ui.end_row();
             }
             Dialog::Freq(d) => {
+                ui.checkbox(&mut d.all_except, "All except selected");
+                ui.end_row();
                 ui.label("Variables");
                 checklist(ui, "freq-vars", &mut d.vars, &vars.names(any));
                 ui.end_row();
@@ -570,6 +590,8 @@ impl Dialog {
                 ui.end_row();
             }
             Dialog::List(d) => {
+                ui.checkbox(&mut d.all_except, "All except selected");
+                ui.end_row();
                 ui.label("Variables");
                 checklist(ui, "list-vars", &mut d.vars, &vars.names(any));
                 ui.end_row();
@@ -830,6 +852,7 @@ mod tests {
         let d = Dialog::Read(ReadD { path: "/data/Sample.mdb".into(), part: "Oswego".into(), ..Default::default() });
         assert_eq!(d.command().unwrap(), "READ {/data/Sample.mdb}:Oswego");
         assert_eq!(Dialog::List(SimpleD::default()).command().unwrap(), "LIST *");
+        assert_eq!(Dialog::List(SimpleD { all_except: true, vars: vec!["AGE".into(), "SEX".into()], ..Default::default() }).command().unwrap(), "LIST * EXCEPT AGE SEX");
         let d = Dialog::Means(MeansD { var: "NUMCIGAR".into(), by: "SEX".into(), strata: "STRATA".into(), survey: SurveyD { psu: "PSUID".into(), weight: "SAMPW".into() } });
         assert_eq!(d.command().unwrap(), "MEANS NUMCIGAR SEX STRATAVAR=STRATA WEIGHTVAR=SAMPW PSUVAR=PSUID");
     }
@@ -845,7 +868,7 @@ mod tests {
     fn written_commands_parse() {
         let all = [
             Dialog::Tables(TablesD { exposure: "A".into(), outcome: "B".into(), strata: "C".into(), ..Default::default() }),
-            Dialog::Freq(FreqD { vars: vec!["VAC".into()], strata: "S".into(), survey: SurveyD { psu: "CLUSTER".into(), weight: "POPW".into() } }),
+            Dialog::Freq(FreqD { all_except: false, vars: vec!["VAC".into()], strata: "S".into(), survey: SurveyD { psu: "CLUSTER".into(), weight: "POPW".into() } }),
             Dialog::Means(MeansD { var: "NUMCIGAR".into(), by: "SEX".into(), strata: "STRATA".into(), survey: SurveyD { psu: "PSUID".into(), weight: "SAMPW".into() } }),
             Dialog::Means(MeansD { var: "AGE".into(), by: "ILL".into(), ..Default::default() }),
             Dialog::Logistic(ModelD { outcome: "ILL".into(), terms: vec![("VANILLA".into(), false)], weight: "COUNT".into(), confidence: 90, ..Default::default() }),

@@ -134,3 +134,115 @@ pub fn write_sqlite(path: &Path, table: &str, data: &Dataset, mode: WriteMode) -
     tx.commit().map_err(io)?;
     Ok(data.rows())
 }
+
+/// One spreadsheet cell: numbers stay numbers, everything else is text.
+enum Cell {
+    Num(f64),
+    Str(String),
+    Empty,
+}
+
+fn cells(data: &Dataset, i: usize) -> Vec<Cell> {
+    data.columns
+        .iter()
+        .map(|c| match &c.data {
+            ColumnData::Number(v) => v[i].map_or(Cell::Empty, Cell::Num),
+            d => d.display(i).map_or(Cell::Empty, Cell::Str),
+        })
+        .collect()
+}
+
+fn xml_escape(s: &str) -> String {
+    s.chars()
+        .filter(|&c| c == '\t' || c == '\n' || c == '\r' || c >= ' ')
+        .map(|c| match c {
+            '&' => "&amp;".to_string(),
+            '<' => "&lt;".to_string(),
+            '>' => "&gt;".to_string(),
+            '"' => "&quot;".to_string(),
+            c => c.to_string(),
+        })
+        .collect()
+}
+
+/// Column letters: 0 → A, 25 → Z, 26 → AA.
+fn col_ref(mut j: usize) -> String {
+    let mut s = Vec::new();
+    loop {
+        s.push(b'A' + (j % 26) as u8);
+        if j < 26 {
+            break;
+        }
+        j = j / 26 - 1;
+    }
+    s.reverse();
+    String::from_utf8(s).unwrap()
+}
+
+/// Write `data` as a one-sheet Excel workbook (.xlsx); returns the number
+/// of records written. The sheet is named `sheet` (default "Sheet1").
+/// APPEND reads the existing first sheet back and rewrites the file with
+/// the new records added below, matching columns by name.
+pub fn write_xlsx(path: &Path, sheet: Option<&str>, data: &Dataset, mode: WriteMode) -> Result<usize, DataError> {
+    use std::io::Write;
+    let exists = path.exists();
+    if exists && mode == WriteMode::New {
+        return Err(DataError::Format(format!("\"{}\" already exists; use WRITE REPLACE or WRITE APPEND", path.display())));
+    }
+    let n = data.rows();
+    let mut sheet = sheet.map(str::to_string);
+    let (header, mut rows): (Vec<String>, Vec<Vec<Cell>>) = if exists && mode == WriteMode::Append {
+        let old = crate::excel::read_sheet(path, sheet.as_deref())?;
+        if sheet.is_none() {
+            sheet = crate::excel::sheet_names(path)?.into_iter().next();
+        }
+        let header: Vec<String> = old.columns.iter().map(|c| c.name.clone()).collect();
+        let map = match_columns(&header, data)?;
+        let mut rows: Vec<Vec<Cell>> = (0..old.rows()).map(|i| cells(&old, i)).collect();
+        for i in 0..n {
+            let mut v: Vec<Option<Cell>> = cells(data, i).into_iter().map(Some).collect();
+            rows.push(map.iter().map(|m| m.and_then(|j| v[j].take()).unwrap_or(Cell::Empty)).collect());
+        }
+        (header, rows)
+    } else {
+        (data.columns.iter().map(|c| c.name.clone()).collect(), (0..n).map(|i| cells(data, i)).collect())
+    };
+    rows.insert(0, header.into_iter().map(Cell::Str).collect());
+
+    let mut sx = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
+    );
+    for (r, row) in rows.iter().enumerate() {
+        sx += &format!("<row r=\"{}\">", r + 1);
+        for (j, c) in row.iter().enumerate() {
+            let at = format!("{}{}", col_ref(j), r + 1);
+            match c {
+                Cell::Num(x) if x.is_finite() => sx += &format!("<c r=\"{at}\"><v>{x}</v></c>"),
+                Cell::Str(s) => sx += &format!("<c r=\"{at}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>", xml_escape(s)),
+                _ => {}
+            }
+        }
+        sx += "</row>";
+    }
+    sx += "</sheetData></worksheet>";
+
+    let name = xml_escape(sheet.as_deref().unwrap_or("Sheet1"));
+    let parts: [(&str, String); 5] = [
+        ("[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>".into()),
+        ("_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>".into()),
+        ("xl/workbook.xml", format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"{name}\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")),
+        ("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>".into()),
+        ("xl/worksheets/sheet1.xml", sx),
+    ];
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(io)?;
+    }
+    let mut z = zip::ZipWriter::new(std::fs::File::create(path).map_err(io)?);
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (p, body) in parts {
+        z.start_file(p, opts).map_err(io)?;
+        z.write_all(body.as_bytes()).map_err(io)?;
+    }
+    z.finish().map_err(io)?;
+    Ok(n)
+}

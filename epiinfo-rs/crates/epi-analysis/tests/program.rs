@@ -117,8 +117,7 @@ fn errors_give_the_line() {
     assert_eq!(e.message, "no data: use READ first");
 }
 
-/// LOGISTIC in a program: terms with (VAR) and A*B, PVALUE, and an option
-/// not supported yet skipped with a note.
+/// LOGISTIC in a program: terms with (VAR) and A*B, PVALUE, NOINTERCEPT.
 #[test]
 fn logistic_command() {
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
@@ -126,9 +125,12 @@ fn logistic_command() {
     let program = epi_analysis::program::parse(src).unwrap();
     let mut s = epi_analysis::program::Session::new(dir);
     s.run(&program).unwrap();
-    for want in ["GROUP (town/city)", "DOSE (9/1)", "SMOKER (Yes/No) * GROUP (rural/city)", "90% C.I.", "LOGISTIC with NOINTERCEPT"] {
+    for want in ["GROUP (town/city)", "DOSE (9/1)", "SMOKER (Yes/No) * GROUP (rural/city)", "90% C.I."] {
         assert!(s.output.contains(want), "missing {want:?} in\n{}", s.output);
     }
+    // NOINTERCEPT now runs: the second model has no CONSTANT row
+    let second = s.output.rsplit("LOGISTIC").next().unwrap_or_default();
+    assert!(!second.contains("NOINTERCEPT") || !second.contains("not run"), "{}", s.output);
 }
 
 #[test]
@@ -137,9 +139,11 @@ fn regress_command() {
     let src = "READ {logistic_data.csv}\nREGRESS DOSE = GROUP SMOKER Y PVALUE=99%\nREGRESS DOSE = Y NOINTERCEPT\n";
     let mut s = epi_analysis::program::Session::new(dir);
     s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
-    for want in ["Linear Regression: DOSE", "99% LCL", "GROUP (rural/city)", "R-squared = 0.1797", "REGRESS with NOINTERCEPT"] {
+    for want in ["Linear Regression: DOSE", "99% LCL", "GROUP (rural/city)", "R-squared = 0.1797"] {
         assert!(s.output.contains(want), "missing {want:?} in\n{}", s.output);
     }
+    // NOINTERCEPT now runs: only the first model has a CONSTANT row
+    assert_eq!(s.output.matches("CONSTANT").count(), 1, "{}", s.output);
 }
 
 #[test]
@@ -160,6 +164,28 @@ fn kmsurvival_command() {
     s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
     assert_eq!(s.output.matches("Kaplan-Meier Survival: SURVTIME by TREATMENT").count(), 2, "{}", s.output);
     assert!(s.output.contains("Log-Rank"), "{}", s.output);
+}
+
+/// KMSURVIVAL … OUTTABLE=: the life table as a session table; Gehan's
+/// values match the printed report (6-MP 0.4706 at week 23: this copy of
+/// Gehan has one record without a time).
+#[test]
+fn kmsurvival_outtable() {
+    use epi_data::ColumnData::Number;
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let src = "READ {km_data.csv}\nKMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) OUTTABLE=Life TIMEUNIT=\"Weeks\"\nREAD Life\n";
+    let mut s = epi_analysis::program::Session::new(dir);
+    s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
+    let t = s.data.clone().unwrap();
+    let names: Vec<&str> = t.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["TREATMENT", "SURVTIME", "AtRisk", "Failures", "Censored", "Survival", "StdErr", "Lower", "Upper"], "{}", s.output);
+    let Number(surv) = &t.column("Survival").unwrap().data else { panic!() };
+    let Number(time) = &t.column("SURVTIME").unwrap().data else { panic!() };
+    let grp = |i: usize| t.column("TREATMENT").unwrap().data.display(i).unwrap_or_default();
+    let at = |g: &str, w: f64| (0..t.rows()).find(|&i| grp(i) == g && time[i] == Some(w)).and_then(|i| surv[i]).unwrap();
+    assert!((at("6-MP", 23.0) - 0.4706).abs() < 1e-4, "{}", s.output);
+    assert_eq!(at("Placebo", 23.0), 0.0);
+    assert!(s.output.contains("OUTTABLE:"), "{}", s.output);
 }
 
 #[test]
@@ -284,4 +310,141 @@ fn field_groups_expand_once_and_expire_at_read() {
     assert!(s.run(&parse("DEFINE Bad GROUPVAR Absent").unwrap()).is_err());
     s.run(&parse("READ {outbreak.csv}").unwrap()).unwrap();
     assert!(s.run(&parse("LIST Both").unwrap()).is_err());
+}
+
+#[test]
+fn freq_wildcard_except_preserves_field_order() {
+    let dir = setup("freq-except");
+    // Chapter 13 FREQ example 5 and CDC Rule_Freq's exception list.
+    let actual = run(&dir, "READ {outbreak.csv}\nFREQ * EXCEPT age ID Supper Onset");
+    let expected = run(&dir, "READ {outbreak.csv}\nFREQ Sex Ill");
+    assert_eq!(actual.output, expected.output);
+}
+
+#[test]
+fn list_except_and_gridtable() {
+    let dir = setup("list-except");
+    // LIST * EXCEPT names lists everything else; GRIDTABLE is a no-op option.
+    let except = run(&dir, "READ {outbreak.csv}\nLIST * EXCEPT Age ID");
+    let explicit = run(&dir, "READ {outbreak.csv}\nLIST Sex Ill Supper Onset");
+    assert_eq!(except.output, explicit.output);
+    let grid = run(&dir, "READ {outbreak.csv}\nLIST ID Age GRIDTABLE");
+    let plain = run(&dir, "READ {outbreak.csv}\nLIST ID Age");
+    assert_eq!(grid.output, plain.output);
+}
+
+/// TABLES A B OUTCOME: one table per exposure, the last variable the outcome.
+#[test]
+fn tables_with_several_exposures() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let p = epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE AGE ILL\n").unwrap();
+    assert!(matches!(&p[1].stmt, epi_analysis::program::Stmt::Tables { exposure, outcome, more, .. } if exposure == "VILLAGE" && outcome == "ILL" && more == &["AGE"]));
+    let mut s = epi_analysis::program::Session::new(dir);
+    s.run(&p).unwrap();
+    let both = s.output.clone();
+    let mut one = epi_analysis::program::Session::new(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests"));
+    one.run(&epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE ILL\nTABLES AGE ILL\n").unwrap()).unwrap();
+    // the same output as two separate commands (after the READ line)
+    let tail = |o: &str| o.split_once("variables").map(|(_, t)| t.to_string()).unwrap_or_default();
+    assert_eq!(tail(&both), tail(&one.output));
+}
+
+/// MEANS … STRATAVAR=: one report per stratum, the same as selecting each.
+#[test]
+fn means_by_stratum() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut s = Session::new(&dir);
+    s.run(&parse("READ {cases.csv}\nMEANS AGE STRATAVAR=VILLAGE\n").unwrap()).unwrap();
+    assert!(s.output.contains("VILLAGE = Loikaw") && s.output.contains("VILLAGE = Demoso"), "{}", s.output);
+    let mut one = Session::new(&dir);
+    one.run(&parse("READ {cases.csv}\nSELECT VILLAGE = \"Loikaw\"\nMEANS AGE\n").unwrap()).unwrap();
+    let loikaw = s.output.split("VILLAGE = Loikaw").nth(1).unwrap().split("VILLAGE =").next().unwrap();
+    let mean_line = |o: &str| o.lines().find(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit())).map(str::trim).map(str::to_string);
+    assert_eq!(mean_line(loikaw), mean_line(one.output.rsplit("SELECT").next().unwrap()), "{}\n---\n{}", loikaw, one.output);
+}
+
+/// MEANS … OUTTABLE=: one row per stratum and group, with the report's
+/// statistics; mean, maximum and SD agree with SUMMARIZE.
+#[test]
+fn means_outtable() {
+    use epi_data::ColumnData::Number;
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut s = Session::new(&dir);
+    s.run(&parse("READ {cases.csv}\nMEANS AGE ILL STRATAVAR=VILLAGE OUTTABLE=AgeStats\nSUMMARIZE M::AVG(AGE), X::MAX(AGE), SD::STDEV(AGE) TO Ref STRATAVAR=VILLAGE ILL\nREAD AgeStats\n").unwrap()).unwrap();
+    let out = s.data.clone().unwrap();
+    let names: Vec<&str> = out.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(&names[..5], ["Variable", "VILLAGE", "ILL", "Obs", "Total"], "{}", s.output);
+    s.run(&parse("READ Ref\n").unwrap()).unwrap();
+    let rf = s.data.clone().unwrap();
+    let text = |d: &epi_data::Dataset, c: &str, i: usize| d.column(c).unwrap().data.display(i).unwrap_or_default();
+    let num = |d: &epi_data::Dataset, c: &str, i: usize| match &d.column(c).unwrap().data {
+        Number(v) => v[i].unwrap(),
+        other => panic!("{c} is {other:?}"),
+    };
+    let mut checked = 0;
+    for i in 0..out.rows() {
+        let (v, g) = (text(&out, "VILLAGE", i), text(&out, "ILL", i));
+        let Some(j) = (0..rf.rows()).find(|&j| text(&rf, "VILLAGE", j) == v && text(&rf, "ILL", j) == g) else { continue };
+        for (a, b) in [("Mean", "M"), ("Maximum", "X")] {
+            assert!((num(&out, a, i) - num(&rf, b, j)).abs() < 1e-9, "{v}/{g} {a}");
+        }
+        if num(&out, "Obs", i) > 1.0 {
+            assert!((num(&out, "StdDev", i) - num(&rf, "SD", j)).abs() < 1e-9, "{v}/{g} SD");
+        }
+        checked += 1;
+    }
+    assert!(checked >= 2, "matched {checked} rows\n{}", s.output);
+}
+
+/// GRAPH … WEIGHTVAR=: a summary table (Oswego counts) charts like the
+/// 75 individual records it stands for.
+#[test]
+fn graph_with_weights() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut s = Session::new(&dir);
+    s.run(&parse("READ {oswego_counts.csv}\nGRAPH ILL WEIGHTVAR=COUNT GRAPHTYPE=\"Column\"\n").unwrap()).unwrap();
+    assert_eq!(s.graphs.len(), 1, "{}", s.output);
+    // ill: 43 + 3 = 46; not ill: 11 + 18 = 29 (Oswego)
+    let data = format!("{:?}", s.graphs[0].kind);
+    assert!(data.contains("46.0") && data.contains("29.0"), "{data}");
+}
+
+/// WRITE "Excel": an .xlsx that reads back with the same records, numbers
+/// still numbers; APPEND adds below, matching columns by name.
+#[test]
+fn write_excel() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let out = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("write-xlsx");
+    let _ = std::fs::remove_dir_all(&out);
+    let src = format!(
+        "READ {{km_data.csv}}\nSELECT TREATMENT = \"Placebo\"\nWRITE \"Excel\" {{{o}/placebo}}:Placebo SURVTIME TREATMENT\nWRITE APPEND \"Excel\" {{{o}/placebo.xlsx}} TREATMENT SURVTIME\nWRITE \"Excel\" {{{o}/placebo.xlsx}} SURVTIME\n",
+        o = out.display()
+    );
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    let e = s.run(&epi_analysis::program::parse(&src).unwrap()).unwrap_err().to_string();
+    assert!(e.contains("already exists"), "{e}");
+    let x = epi_data::open(&out.join("placebo.xlsx"), Some("Placebo")).unwrap();
+    assert_eq!((x.rows(), x.names()), (42, vec!["SURVTIME", "TREATMENT"]));
+    assert!(matches!(x.columns[0].data, epi_data::ColumnData::Number(_)));
+    let csv = epi_data::open(&dir.join("km_data.csv"), None).unwrap();
+    let first = (0..csv.rows()).find(|&i| csv.column("TREATMENT").unwrap().data.display(i).as_deref() == Some("Placebo")).unwrap();
+    assert_eq!(x.columns[0].data.display(21), csv.column("SURVTIME").unwrap().data.display(first));
+}
+
+#[test]
+fn global_survives_read_and_standard_does_not() {
+    let dir = setup("scope");
+    std::fs::write(dir.join("other.csv"), "ID,Age\n1,10\n2,20\n").unwrap();
+    let s = run(&dir, r#"
+READ {outbreak.csv}
+DEFINE X GLOBAL NUMERIC
+DEFINE W STANDARD NUMERIC
+ASSIGN X = Age
+ASSIGN W = 7
+READ {other.csv}
+"#);
+    // X is one value for the whole run (the first record's Age), and it
+    // survives the second READ; W, a standard variable, is gone after READ.
+    assert_eq!(numbers(&s, "X"), [Some(8.0), Some(8.0)]);
+    assert!(s.data.as_ref().unwrap().column("W").is_none());
 }

@@ -73,15 +73,23 @@ impl std::error::Error for LinearError {}
 /// Fit `y` on the predictors `x[i]` (one row per record, without the
 /// intercept). `names` names the predictor columns.
 pub fn linear(y: &[f64], x: &[Vec<f64>], names: &[String], confidence: f64) -> Result<LinearFit, LinearError> {
-    linear_weighted(y, x, None, names, confidence)
+    linear_fit(y, x, None, names, confidence, true)
 }
 
 /// As [`linear`], with frequency weights: a record of weight 3 counts as
 /// three, so the residual df is Σw − k (as the repeated records give;
 /// R's `lm(weights = )` treats weights as precision and uses n − k).
 pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64) -> Result<LinearFit, LinearError> {
+    linear_fit(y, x, weights, names, confidence, true)
+}
+
+/// As [`linear_weighted`]; `intercept: false` fits without a constant
+/// (REGRESS … NOINTERCEPT, R's `lm(y ~ x - 1)`). R-squared then uses the
+/// uncentred total sum of squares, and the tests have one more degree of
+/// freedom.
+pub fn linear_fit(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64, intercept: bool) -> Result<LinearFit, LinearError> {
     let n = y.len();
-    let k = names.len() + 1;
+    let k = names.len() + intercept as usize;
     let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
     let total_w: f64 = (0..n).map(wt).sum();
     if n < k || total_w <= k as f64 {
@@ -89,7 +97,7 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
     }
     // weighted least squares: rows scaled by √w; design by columns, intercept last
     let sw: Vec<f64> = (0..n).map(|i| wt(i).sqrt()).collect();
-    let mut a: Vec<Vec<f64>> = (0..k).map(|j| (0..n).map(|i| sw[i] * if j == k - 1 { 1.0 } else { x[i][j] }).collect()).collect();
+    let mut a: Vec<Vec<f64>> = (0..k).map(|j| (0..n).map(|i| sw[i] * if intercept && j == k - 1 { 1.0 } else { x[i][j] }).collect()).collect();
     let mut qty: Vec<f64> = (0..n).map(|i| sw[i] * y[i]).collect();
     let mut r = vec![vec![0.0; k]; k];
     let scale = a.iter().map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt()).fold(0.0_f64, f64::max).max(1e-300);
@@ -136,8 +144,12 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
         }
     }
     let sse: f64 = qty[k..].iter().map(|v| v * v).sum();
-    let ybar = (0..n).map(|i| wt(i) * y[i]).sum::<f64>() / total_w;
-    let ssy: f64 = (0..n).map(|i| wt(i) * (y[i] - ybar).powi(2)).sum();
+    let total_ss: f64 = if intercept {
+        let ybar = (0..n).map(|i| wt(i) * y[i]).sum::<f64>() / total_w;
+        (0..n).map(|i| wt(i) * (y[i] - ybar).powi(2)).sum()
+    } else {
+        (0..n).map(|i| wt(i) * y[i] * y[i]).sum()
+    };
     let df = total_w - k as f64;
     let mse = sse / df;
     let tcrit = t_quantile_upper((1.0 - confidence) / 2.0, df);
@@ -147,7 +159,7 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
             let se = var.sqrt();
             let f = (b[j] / se).powi(2);
             LinearTerm {
-                name: if j == k - 1 { "CONSTANT".into() } else { names[j].clone() },
+                name: if intercept && j == k - 1 { "CONSTANT".into() } else { names[j].clone() },
                 coef: b[j],
                 lower: b[j] - tcrit * se,
                 upper: b[j] + tcrit * se,
@@ -157,10 +169,10 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
             }
         })
         .collect();
-    let reg_df = (k - 1) as f64;
-    let reg_ss = ssy - sse;
+    let reg_df = if intercept { (k - 1) as f64 } else { k as f64 };
+    let reg_ss = total_ss - sse;
     let f = reg_ss / reg_df / mse;
-    let (pearson, spearman) = if k == 2 {
+    let (pearson, spearman) = if intercept && k == 2 {
         let xs: Vec<f64> = x.iter().map(|r| r[0]).collect();
         let w: Vec<f64> = (0..n).map(wt).collect();
         (Some(correlation(&xs, y, &w)), Some(correlation(&ranks(&xs, &w), &ranks(y, &w), &w)))
@@ -169,7 +181,7 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
     };
     Ok(LinearFit {
         terms,
-        r_squared: reg_ss / ssy,
+        r_squared: reg_ss / total_ss,
         regression_df: reg_df,
         regression_ss: reg_ss,
         regression_ms: reg_ss / reg_df,
@@ -178,8 +190,8 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
         residual_df: df,
         residual_ss: sse,
         residual_ms: mse,
-        total_df: total_w - 1.0,
-        total_ss: ssy,
+        total_df: if intercept { total_w - 1.0 } else { total_w },
+        total_ss,
         pearson,
         spearman,
         n,
