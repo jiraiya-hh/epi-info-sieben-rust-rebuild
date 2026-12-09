@@ -146,6 +146,162 @@ fn project_rings(f: &Feature, geo: bool) -> Vec<Vec<(f64, f64)>> {
 
 /// Shaded areas.
 #[allow(clippy::too_many_arguments)]
+/// A map as a chart: just a title, no axes.
+fn map_chart(title: String, plot: MapPlot) -> Chart {
+	Chart { title, x_title: String::new(), y_title: String::new(), kind: Kind::Map(plot) }
+}
+
+/// A record's value: 1 when counting (if not missing), else the number.
+fn record_value(agg: Agg, v: &ColumnData, i: usize) -> Option<f64> {
+	if agg == Agg::Count {
+		(!v.is_missing(i)).then_some(1.0)
+	} else {
+		num_at(v, i)
+	}
+}
+
+/// The default title, e.g. "Mean of AGE per POP by DISTRICT".
+fn area_title(agg: Agg, var: &str, denominator: Option<&str>, key: &str) -> String {
+	let what = match (agg, denominator) {
+		(Agg::Count, None) => format!("Records ({var})"),
+		(a, None) => format!("{} of {var}", a.name()),
+		(a, Some(d)) => format!("{} of {var} per {d}", a.name()),
+	};
+	format!("{what} by {key}")
+}
+
+/// An area's key (to match groups) and its name to show.
+fn area_key(
+	f: &epi_map::Feature,
+	i: usize,
+	countries: bool,
+	feature_key: &str,
+) -> (String, String) {
+	let fk =
+		if countries { i.to_string() } else { key_text(f.prop(feature_key).unwrap_or("")) };
+	let name = if countries {
+		f.prop("ADMIN").unwrap_or("").to_string()
+	} else {
+		area_name(f, feature_key)
+	};
+	(fk, name)
+}
+
+/// A record's country, as the built-in map's index; counts matched [0],
+/// unknown [1] and ambiguous [2] names.
+fn country_key(
+	mut kt: String,
+	names: &std::collections::HashMap<String, Option<usize>>,
+	counts: &mut [usize; 3],
+) -> Option<String> {
+	if let Ok(n) = kt.parse::<u16>() {
+		kt = n.to_string();
+	}
+	match names.get(&kt) {
+		Some(Some(i)) => {
+			counts[0] += 1;
+			Some(i.to_string())
+		}
+		Some(None) => {
+			counts[2] += 1;
+			None
+		}
+		None => {
+			counts[1] += 1;
+			None
+		}
+	}
+}
+
+/// Add value `x` (and denominator `d`) to the group with key `kt`.
+fn add_to_group(
+	groups: &mut Vec<(String, String, [f64; 5])>,
+	kt: String,
+	kv: &str,
+	x: f64,
+	d: f64,
+) {
+	match groups.iter_mut().find(|g| g.0 == kt) {
+		Some(g) => {
+			let a = &mut g.2;
+			(a[0], a[1], a[2], a[3], a[4]) =
+				(a[0] + 1.0, a[1] + x, a[2].min(x), a[3].max(x), a[4] + d);
+		}
+		None => groups.push((kt, kv.trim().to_string(), [1.0, x, x, x, d])),
+	}
+}
+
+/// Built-in countries: every name and code a country goes by, to its
+/// index (None when two countries share it).
+fn country_index(
+	features: &[epi_map::Feature],
+) -> std::collections::HashMap<String, Option<usize>> {
+	let mut names = std::collections::HashMap::new();
+	for (i, f) in features.iter().enumerate() {
+		for field in [
+			"ADMIN",
+			"NAME",
+			"NAME_LONG",
+			"NAME_EN",
+			"FORMAL_EN",
+			"ABBREV",
+			"ISO_A2",
+			"ISO_A2_EH",
+			"ISO_A3",
+			"ISO_A3_EH",
+			"ISO_N3",
+			"ADM0_A3",
+			"BRK_NAME",
+			"NAME_CIAWF",
+			"NAME_SORT",
+		] {
+			let Some(value) = f.prop(field) else { continue };
+			let alias = if field == "NAME_SORT" {
+				value.split(',').next().unwrap_or(value)
+			} else {
+				value
+			};
+			let mut key = key_text(alias.trim_matches(char::from(0)));
+			if field == "ISO_N3" {
+				if let Ok(n) = key.parse::<u16>() {
+					key = n.to_string();
+				}
+			}
+			if !key.is_empty() && key != "-99" {
+				names.entry(key)
+					.and_modify(|id| {
+						if *id != Some(i) {
+							*id = None;
+						}
+					})
+					.or_insert(Some(i));
+			}
+		}
+	}
+	names
+}
+
+/// A group's value from its (count, sum, min, max, denominator sum),
+/// as a rate when there is a denominator.
+fn agg_value(agg: Agg, rate: bool, a: &[f64; 5]) -> f64 {
+	let v = match agg {
+		Agg::Count => a[0],
+		Agg::Sum => a[1],
+		Agg::Avg => a[1] / a[0],
+		Agg::Min => a[2],
+		Agg::Max => a[3],
+	};
+	if rate {
+		if a[4] > 0.0 {
+			v / a[4]
+		} else {
+			f64::NAN
+		}
+	} else {
+		v
+	}
+}
+
 pub fn area_map(
 	data: &Dataset,
 	agg: Agg,
@@ -165,50 +321,7 @@ pub fn area_map(
 	let features = epi_map::read(shapes)?;
 	let countries = shapes == Path::new(epi_map::COUNTRIES)
 		&& feature_key.eq_ignore_ascii_case("country");
-	let mut names = std::collections::HashMap::new();
-	if countries {
-		for (i, f) in features.iter().enumerate() {
-			for field in [
-				"ADMIN",
-				"NAME",
-				"NAME_LONG",
-				"NAME_EN",
-				"FORMAL_EN",
-				"ABBREV",
-				"ISO_A2",
-				"ISO_A2_EH",
-				"ISO_A3",
-				"ISO_A3_EH",
-				"ISO_N3",
-				"ADM0_A3",
-				"BRK_NAME",
-				"NAME_CIAWF",
-				"NAME_SORT",
-			] {
-				let Some(value) = f.prop(field) else { continue };
-				let alias = if field == "NAME_SORT" {
-					value.split(',').next().unwrap_or(value)
-				} else {
-					value
-				};
-				let mut key = key_text(alias.trim_matches(char::from(0)));
-				if field == "ISO_N3" {
-					if let Ok(n) = key.parse::<u16>() {
-						key = n.to_string();
-					}
-				}
-				if !key.is_empty() && key != "-99" {
-					names.entry(key)
-						.and_modify(|id| {
-							if *id != Some(i) {
-								*id = None;
-							}
-						})
-						.or_insert(Some(i));
-				}
-			}
-		}
-	}
+	let names = if countries { country_index(&features) } else { Default::default() };
 	let mut counts = [0; 3];
 	if !countries && !features.iter().any(|f| f.prop(feature_key).is_some()) {
 		return Err(format!(
@@ -224,11 +337,7 @@ pub fn area_map(
 			missing += 1;
 			continue;
 		};
-		let x = if agg == Agg::Count {
-			(!v.data.is_missing(i)).then_some(1.0)
-		} else {
-			num_at(&v.data, i)
-		};
+		let x = record_value(agg, &v.data, i);
 		let Some(x) = x else {
 			missing += 1;
 			continue;
@@ -236,51 +345,12 @@ pub fn area_map(
 		let d = den.map(|c| num_at(&c.data, i).unwrap_or(0.0)).unwrap_or(0.0);
 		let mut kt = key_text(&kv);
 		if countries {
-			if let Ok(n) = kt.parse::<u16>() {
-				kt = n.to_string();
-			}
-			match names.get(&kt) {
-				Some(Some(i)) => {
-					kt = i.to_string();
-					counts[0] += 1;
-				}
-				Some(None) => {
-					counts[2] += 1;
-					continue;
-				}
-				None => {
-					counts[1] += 1;
-					continue;
-				}
-			}
+			let Some(id) = country_key(kt, &names, &mut counts) else { continue };
+			kt = id;
 		}
-		match groups.iter_mut().find(|g| g.0 == kt) {
-			Some(g) => {
-				let a = &mut g.2;
-				(a[0], a[1], a[2], a[3], a[4]) =
-					(a[0] + 1.0, a[1] + x, a[2].min(x), a[3].max(x), a[4] + d);
-			}
-			None => groups.push((kt, kv.trim().to_string(), [1.0, x, x, x, d])),
-		}
+		add_to_group(&mut groups, kt, &kv, x, d);
 	}
-	let value = |a: &[f64; 5]| {
-		let v = match agg {
-			Agg::Count => a[0],
-			Agg::Sum => a[1],
-			Agg::Avg => a[1] / a[0],
-			Agg::Min => a[2],
-			Agg::Max => a[3],
-		};
-		if denominator.is_some() {
-			if a[4] > 0.0 {
-				v / a[4]
-			} else {
-				f64::NAN
-			}
-		} else {
-			v
-		}
-	};
+	let value = |a: &[f64; 5]| agg_value(agg, denominator.is_some(), a);
 	let geo = geographic(&features);
 	let mut areas = Vec::new();
 	let mut vals: Vec<(usize, f64)> = Vec::new();
@@ -292,16 +362,7 @@ pub fn area_map(
 	};
 	let mut used = vec![false; groups.len()];
 	for (i, f) in features.iter().enumerate() {
-		let fk = if countries {
-			i.to_string()
-		} else {
-			key_text(f.prop(feature_key).unwrap_or(""))
-		};
-		let name = if countries {
-			f.prop("ADMIN").unwrap_or("").to_string()
-		} else {
-			area_name(f, feature_key)
-		};
+		let (fk, name) = area_key(f, i, countries, feature_key);
 		let g = groups.iter().position(|g| g.0 == fk && !fk.is_empty());
 		let val = g.map(|g| value(&groups[g].2)).filter(|x| x.is_finite());
 		if let Some(g) = g {
@@ -326,12 +387,8 @@ pub fn area_map(
 	}
 	summary.values.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
 	let nodata = summary.areas - summary.values.len();
-	let what = match (agg, denominator) {
-		(Agg::Count, None) => format!("Records ({var})"),
-		(a, None) => format!("{} of {var}", a.name()),
-		(a, Some(d)) => format!("{} of {var} per {d}", a.name()),
-	};
-	let title = title.map(str::to_string).unwrap_or_else(|| format!("{what} by {key}"));
+	let title =
+		title.map(str::to_string).unwrap_or_else(|| area_title(agg, var, denominator, key));
 	let mut note = if nodata > 0 {
 		format!("{nodata} of {} areas without data", summary.areas)
 	} else {
@@ -352,15 +409,7 @@ pub fn area_map(
 		background: bg,
 		credit,
 	};
-	Ok((
-		Chart {
-			title,
-			x_title: String::new(),
-			y_title: String::new(),
-			kind: Kind::Map(plot),
-		},
-		summary,
-	))
+	Ok((map_chart(title, plot), summary))
 }
 
 /// Points from latitude/longitude, coloured by `group`, over `shapes`.
@@ -453,12 +502,7 @@ pub fn point_map(
 		credit,
 	};
 	Ok((
-		Chart {
-			title,
-			x_title: String::new(),
-			y_title: String::new(),
-			kind: Kind::Map(plot),
-		},
+		map_chart(title, plot),
 		MapSummary { areas: features.len(), missing, ..Default::default() },
 	))
 }
