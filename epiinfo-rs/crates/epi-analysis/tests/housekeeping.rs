@@ -109,6 +109,8 @@ fn printout_opens_current_output_and_named_files_in_browser() {
     let dir = tmp().join("printout");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("sample.txt"),"Named report").unwrap();
+    // the fake opener appends: start from an empty log on every run
+    let _ = std::fs::remove_file(dir.join("opened"));
     let opener = dir.join("xdg-open");
     std::fs::write(&opener,"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_PRINT_DIR/opened\"\n").unwrap();
     std::fs::set_permissions(&opener,std::fs::Permissions::from_mode(0o755)).unwrap();
