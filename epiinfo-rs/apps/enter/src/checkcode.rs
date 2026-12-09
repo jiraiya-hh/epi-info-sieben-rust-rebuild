@@ -8,8 +8,8 @@
 //!   `Click` when a box, option or list is chosen.
 //!
 //! Commands run: IF … THEN … ELSE … END(-IF), ASSIGN, CLEAR, ENABLE,
-//! DISABLE, HIDE, UNHIDE, HIGHLIGHT, UNHIGHLIGHT, GOTO, DIALOG (a message)
-//! and DEFINE. Anything else (GEOCODE, QUIT, …) is listed,
+//! DISABLE, HIDE, UNHIDE, HIGHLIGHT, UNHIGHLIGHT, GOTO, DIALOG (a message or a question),
+//! DEFINE and QUIT. Anything else (GEOCODE) is listed,
 //! not run, so the designer can say what is missing. Expressions are the
 //! Analysis language's (same functions, `(+)` `(-)` `(.)`).
 //!
@@ -62,6 +62,10 @@ pub enum Stmt {
     /// A field, or a page (`[Page name]` or its number).
     Goto(String),
     Dialog { text: String, title: String },
+    /// DIALOG asking for a value: the block waits for the answer.
+    Ask(Ask),
+    /// QUIT: close the form the way closing the window does.
+    Quit,
     /// Run a subroutine.
     Call(String),
     /// NEWRECORD, SAVE-RECORD, GOTOFORM name: done by Enter after the block.
@@ -70,6 +74,39 @@ pub enum Stmt {
     GotoForm(String),
     /// A command this rebuild does not run yet (its first word).
     Skipped(String),
+}
+
+/// A DIALOG question (CDC's GuiMediator.Dialog with a variable).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ask {
+    /// The field or DEFINEd variable that gets the answer.
+    pub var: String,
+    pub prompt: String,
+    pub title: String,
+    pub kind: AskKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum AskKind {
+    Text,
+    Number,
+    YesNo,
+    Date,
+    /// Pick one of these.
+    Choice(Vec<String>),
+}
+
+/// A question waiting for its answer, and the statements to run after it.
+#[derive(Debug, Clone)]
+pub struct Pending {
+    pub ask: Ask,
+    pub rest: Vec<Stmt>,
+}
+
+impl PartialEq for Pending {
+    fn eq(&self, other: &Self) -> bool {
+        self.ask == other.ask
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -131,7 +168,8 @@ fn strip_comment(line: &str) -> &str {
     for k in 0..b.len() {
         match b[k] {
             b'"' => quoted = !quoted,
-            b'/' if !quoted && b.get(k + 1) == Some(&b'/') => return &line[..k],
+            // `//` starts a comment, except in an unquoted web address (http://…)
+            b'/' if !quoted && b.get(k + 1) == Some(&b'/') && !(k > 0 && b[k - 1] == b':') => return &line[..k],
             _ => {}
         }
     }
@@ -373,9 +411,13 @@ pub fn parse(code: &str, form: &str) -> Program {
             "GOTO" => push(&mut stack, &mut body, Stmt::Goto(own(&unbracket(rest), form))),
             "DIALOG" => match dialog(rest) {
                 Some((text, title)) => push(&mut stack, &mut body, Stmt::Dialog { text, title }),
-                None => push(&mut stack, &mut body, Stmt::Skipped("DIALOG (asking for a value)".into())),
+                None => match dialog_ask(rest) {
+                    Some(ask) => push(&mut stack, &mut body, Stmt::Ask(ask)),
+                    None => push(&mut stack, &mut body, Stmt::Skipped("DIALOG (this form of it)".into())),
+                },
             },
             "CALL" => push(&mut stack, &mut body, Stmt::Call(rest.trim().to_string())),
+            "QUIT" => push(&mut stack, &mut body, Stmt::Quit),
             "NEWRECORD" => push(&mut stack, &mut body, Stmt::NewRecord),
             "SAVE-RECORD" | "SAVERECORD" => push(&mut stack, &mut body, Stmt::SaveRecord),
             "GOTOFORM" => push(&mut stack, &mut body, Stmt::GotoForm(unbracket(rest))),
@@ -569,6 +611,37 @@ fn dialog(rest: &str) -> Option<(String, String)> {
     Some((text, title))
 }
 
+/// `DIALOG "prompt" Var [TEXTINPUT|NUMERIC|YN|DATEFORMAT|"a","b",...]
+/// [TITLETEXT="title"]` (the Enter grammar's Dialog with a variable). A bare
+/// variable is a number, as in CDC.
+fn dialog_ask(rest: &str) -> Option<Ask> {
+    let r = rest.trim().strip_prefix('"')?;
+    let end = r.find('"')?;
+    let prompt = r[..end].to_string();
+    let mut after = r[end + 1..].trim().to_string();
+    let mut title = String::new();
+    if let Some(i) = after.to_ascii_uppercase().find("TITLETEXT") {
+        let t = after[i + 9..].trim_start().strip_prefix('=')?.trim().trim_matches('"').to_string();
+        title = t;
+        after.truncate(i);
+    }
+    let (var, kind_text) = match define_name(&after) {
+        Some((v, k)) => (v, k.trim().to_string()),
+        None => return None,
+    };
+    let up = kind_text.to_ascii_uppercase();
+    let first = up.split_whitespace().next().unwrap_or("");
+    let kind = match first {
+        "" | "NUMERIC" => AskKind::Number,
+        "TEXTINPUT" => AskKind::Text,
+        "YN" => AskKind::YesNo,
+        "DATEFORMAT" | "DATETIMEFORMAT" => AskKind::Date,
+        _ if kind_text.starts_with('"') => AskKind::Choice(kind_text.split(',').map(|c| c.trim().trim_matches('"').to_string()).filter(|c| !c.is_empty()).collect()),
+        _ => return None,
+    };
+    Some(Ask { var, prompt, title, kind })
+}
+
 /// A DEFINE's name: a plain identifier or `[Name With Spaces]`.
 fn define_name(s: &str) -> Option<(String, &str)> {
     let s = s.trim_start();
@@ -681,6 +754,10 @@ pub struct Effects {
     pub notes: Vec<String>,
     /// Statements that could not run (why).
     pub problems: Vec<String>,
+    /// A DIALOG question: Enter asks, then calls [`resume`] with the answer.
+    pub pending: Option<Pending>,
+    /// QUIT: close the form as closing the window does (saving first).
+    pub quit: bool,
 }
 
 /// The record being entered, as the runner sees it.
@@ -743,7 +820,29 @@ impl Record<'_> {
 pub fn run(p: &Program, scope: &Scope, when: When, rec: &mut Record) -> Effects {
     let mut fx = Effects::default();
     if let Some(b) = p.block(scope, when) {
-        exec(p, &b.body, rec, &mut fx, 0);
+        if let Some(rest) = exec(p, &b.body, rec, &mut fx, 0) {
+            if let Some(pending) = &mut fx.pending {
+                pending.rest = rest;
+            }
+        }
+    }
+    fx
+}
+
+/// Put a DIALOG answer in its field or variable (None = Cancel: left as it
+/// was) and run the statements after the question.
+pub fn resume(p: &Program, pending: Pending, answer: Option<String>, rec: &mut Record) -> Effects {
+    if let Some(a) = answer {
+        match rec.field(&pending.ask.var) {
+            Some(i) => rec.buf[i] = a,
+            None => set_cc_var(rec, &pending.ask.var, a),
+        }
+    }
+    let mut fx = Effects::default();
+    if let Some(rest) = exec(p, &pending.rest, rec, &mut fx, 0) {
+        if let Some(next) = &mut fx.pending {
+            next.rest = rest;
+        }
     }
     fx
 }
@@ -789,11 +888,18 @@ fn set(list: &mut Vec<(String, bool)>, names: &[String], on: bool) {
     }
 }
 
-fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: usize) {
+/// Run statements. A DIALOG question stops here: the result is what is left
+/// to run after the answer (this body's remaining statements after those of
+/// the IF or Sub it is inside).
+fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: usize) -> Option<Vec<Stmt>> {
     if depth > 32 {
-        return;
+        return None;
     }
-    for s in body {
+    for (k, s) in body.iter().enumerate() {
+        if fx.quit {
+            return None;
+        }
+        let after = || body[k + 1..].to_vec();
         match s {
             Stmt::If { cond, then, otherwise } => {
                 let d = rec.dataset();
@@ -806,7 +912,10 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
                         false
                     }
                 };
-                exec(p, if yes { then } else { otherwise }, rec, fx, depth + 1);
+                if let Some(mut rest) = exec(p, if yes { then } else { otherwise }, rec, fx, depth + 1) {
+                    rest.extend(after());
+                    return Some(rest);
+                }
             }
             Stmt::Assign { field, expr } => {
                 let d = rec.dataset();
@@ -875,9 +984,22 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
             Stmt::Goto(t) => fx.goto = Some(t.clone()),
             Stmt::Dialog { text, title } => fx.dialogs.push((title.clone(), text.clone())),
             Stmt::Call(name) => match p.block(&Scope::Sub(name.clone()), When::Before) {
-                Some(b) => exec(p, &b.body, rec, fx, depth + 1),
+                Some(b) => {
+                    if let Some(mut rest) = exec(p, &b.body, rec, fx, depth + 1) {
+                        rest.extend(after());
+                        return Some(rest);
+                    }
+                }
                 None => fx.problems.push(format!("CALL {name}: no Sub {name}")),
             },
+            Stmt::Ask(ask) => {
+                fx.pending = Some(Pending { ask: ask.clone(), rest: Vec::new() });
+                return Some(after());
+            }
+            Stmt::Quit => {
+                fx.quit = true;
+                return None;
+            }
             Stmt::Execute(launch) => fx.launches.push(launch.clone()),
             Stmt::Beep => fx.beep = true,
             Stmt::AutoSearch(fields) => fx.auto_search = Some(fields.clone()),
@@ -887,6 +1009,7 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
             Stmt::Skipped(_) => {}
         }
     }
+    None
 }
 
 #[cfg(test)]
@@ -1187,6 +1310,7 @@ End-Field
         assert_eq!(dialog("\"Check it\"  TITLETEXT=\"Verify\""), Some(("Check it".into(), "Verify".into())));
         assert_eq!(dialog("\"Age?\" Age"), None);
         assert_eq!(strip_comment("ASSIGN A = \"http://x\" // note"), "ASSIGN A = \"http://x\" ");
+        assert_eq!(strip_comment("EXECUTE http://www.cdc.gov/flu/ // CDC"), "EXECUTE http://www.cdc.gov/flu/ ");
         let p = parse("Field A\nAfter\nIF A = 1 THEN ASSIGN B = 2\nEND\nEnd-After\nEnd-Field", "F");
         assert!(p.problems.is_empty(), "{:?}", p.problems);
         assert!(matches!(&p.blocks[0].body[0], Stmt::If { then, .. } if then.len() == 1));

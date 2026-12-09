@@ -24,6 +24,9 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 | 13-20 | UNHIDE | Works | Shows hidden fields again. |
 | 13-22 | IF / THEN / ELSE | Works | Runs conditional blocks, including nested conditions. |
 | 13-26 | NEWRECORD | Works | Requests a new record through Enter’s navigation logic. |
+| — | DIALOG (check code) | Works | Shows messages, and asks for a value (text, number, yes/no, date or a choice from a list) into a field or DEFINEd variable; the rest of the block, also after an IF, runs once it is answered. Cancel leaves the value as it was. |
+| — | QUIT (check code) | Works | Closes the form the way closing the window does: the record is checked and saved first, as Epi Info 7 closes only a record that can be closed. |
+| — | GEOCODE | Left out on purpose | Turns an address into latitude and longitude through an online map service; this is an offline tool. Enter the coordinates, or pick them on the map. |
 
 ## Classic Analysis
 

@@ -63,6 +63,8 @@ struct App {
     running: Option<std::process::Child>,
     duplicates: Vec<find::Hit>,
     cc_dialogs: Vec<(String, String)>,
+    /// The answer being typed for a check-code DIALOG question.
+    cc_answer: String,
     /// A GOTO waiting until the message before it is acknowledged.
     cc_goto: Option<String>,
     /// The field a GOTO sent the cursor to, until the cursor is in it (only
@@ -220,6 +222,7 @@ impl App {
             running: None,
             duplicates: Vec::new(),
             cc_dialogs: Vec::new(),
+            cc_answer: String::new(),
             cc_goto: None,
             cc_wait: None,
             cc_dialog_frame: 0,
@@ -841,6 +844,12 @@ impl App {
         // what the blocks asked for
         if !e.cc_out.launches.is_empty() { self.cc_focus = None; return; }
         let mut out = std::mem::take(&mut e.cc_out);
+        // a DIALOG question stays with the record until it is answered
+        e.cc_out.pending = out.pending.take();
+        if std::mem::take(&mut out.quit) {
+            // QUIT closes the form as the window's close does: saved first
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         if std::mem::take(&mut out.beep) {
             if let Err(err) = epi_analysis::desktop::beep() { out.notes.push(format!("BEEP: {err}")); }
         }
@@ -950,6 +959,62 @@ impl App {
             self.status = "Check the message, then try again.".into();
         }
         !stay
+    }
+
+    /// A check-code DIALOG question (after any messages): the answer goes in
+    /// its field or variable and the rest of the block runs.
+    fn cc_ask_window(&mut self, ctx: &egui::Context) {
+        if !self.cc_dialogs.is_empty() {
+            return;
+        }
+        let Some(ask) = self.entry.as_ref().and_then(|e| e.cc_out.pending.as_ref()).map(|p| p.ask.clone()) else { return };
+        use checkcode::AskKind;
+        let mut done: Option<Option<String>> = None;
+        let mut problem = String::new();
+        egui::Modal::new(egui::Id::unique("check-code-question")).show(ctx, |ui| {
+            ui.set_max_width(420.0);
+            ui.heading(if ask.title.is_empty() { "Question" } else { &ask.title });
+            ui.label(&ask.prompt);
+            ui.add_space(8.0);
+            match &ask.kind {
+                AskKind::YesNo => {
+                    ui.horizontal(|ui| {
+                        if ui.button("Yes").clicked() { done = Some(Some("Yes".into())); }
+                        if ui.button("No").clicked() { done = Some(Some("No".into())); }
+                    });
+                }
+                AskKind::Choice(items) => {
+                    for c in items {
+                        if ui.button(c).clicked() { done = Some(Some(c.clone())); }
+                    }
+                }
+                kind => {
+                    let r = ui.text_edit_singleline(&mut self.cc_answer);
+                    r.request_focus();
+                    let ok = ui.button("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                    let text = self.cc_answer.trim().to_string();
+                    let valid = match kind {
+                        AskKind::Number => text.is_empty() || text.parse::<f64>().is_ok(),
+                        AskKind::Date => text.is_empty() || epi_data::DateTime::parse(&text).is_some(),
+                        _ => true,
+                    };
+                    if !valid {
+                        problem = if matches!(kind, AskKind::Number) { "Type a number.".into() } else { "Type a date, e.g. 2024-03-01.".into() };
+                    }
+                    if ok && valid { done = Some(Some(text)); }
+                }
+            }
+            if !problem.is_empty() { ui.colored_label(ui.visuals().error_fg_color, &problem); }
+            ui.add_space(4.0);
+            if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(None); }
+        });
+        if let Some(answer) = done {
+            self.cc_answer.clear();
+            if let Some(e) = &mut self.entry {
+                e.cc_answer(answer);
+            }
+            ctx.request_repaint();
+        }
     }
 
     /// Check code's DIALOG messages, one at a time.
@@ -1958,6 +2023,7 @@ impl eframe::App for App {
         });
         self.cc_events(&ctx);
         self.cc_dialog_window(&ctx);
+        self.cc_ask_window(&ctx);
         self.track_recovery();
     }
 

@@ -11,12 +11,12 @@ Epi Info Sieben is an independent Rust rebuild of Epi Info 7 for public health w
 > here only to say where this work comes from. CDC's official Epi Info is at
 > <https://www.cdc.gov/epiinfo>.
 
-## Where it stands in v0.1.8
+## Where it stands in v0.1.9
 
-- **Field work.** Design a form, register patients and record linked visits. Enter can search for duplicate records with AUTOSEARCH.
-- **Analysis.** Count cases, compare groups, and make charts and maps. Large files use less memory, and SELECT lets you choose a field from your data.
+- **Field work.** Design a form, register patients and record linked visits. Check code can ask questions, find duplicates (AUTOSEARCH, ISUNIQUE) and close the form.
+- **Analysis.** Open Epi Info 7 projects (`.prj`, `.mdb`, `.accdb`) and run their programs; CDC's sample programs run from start to end. Count cases, compare groups, and make charts and maps.
 - **Nutrition.** Score a single visit in StatCalc or chart a child’s growth across visits in Dashboard. Historical records can use the NCHS growth reference.
-- **Command coverage.** The chapter 13 checklist records which commands work and where they have limits. Every function and operator in chapter 14 works. [Command checklist](epiinfo-rs/docs/chapter-13.md) · [Function checklist](epiinfo-rs/docs/chapter-14.md).
+- **Command coverage.** Every command in chapter 13 works except Cox time functions; the checklist records any limits. Every function and operator in chapter 14 works. [Command checklist](epiinfo-rs/docs/chapter-13.md) · [Function checklist](epiinfo-rs/docs/chapter-14.md).
 - **Scope.** Left out on purpose: Web Survey, the Android companion, server databases (SQL Server, MySQL, MongoDB, REDCap — use its CSV export), writing Access .mdb and .accdb files and Windows DLL calls. Data Packager may come later.
 
 A tester checked Analysis and StatCalc on an Apple Silicon Mac running macOS 15.7 with v0.1.6. On a 120-record dataset, the results they checked agreed with R to the displayed precision.

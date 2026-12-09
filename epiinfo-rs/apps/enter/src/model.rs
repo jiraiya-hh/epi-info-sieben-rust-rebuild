@@ -193,6 +193,8 @@ pub struct Entry {
     pub cc_high: Vec<bool>,
     /// What runs left for the window to do: messages, GOTO, NEWRECORD…
     pub cc_out: crate::checkcode::Effects,
+    /// Where the waiting DIALOG question's block runs (for its GOTO rule).
+    pub cc_pending_scope: Option<crate::checkcode::Scope>,
     /// Which record is on screen: a new number each time another record
     /// (or a fresh new one) is shown, unique across forms and projects.
     /// Saving in place keeps it, so check code's record blocks run once
@@ -494,6 +496,7 @@ impl Entry {
             cc_hidden: Vec::new(),
             cc_high: Vec::new(),
             cc_out: Default::default(),
+            cc_pending_scope: None,
             shown: next_shown(),
             opened: next_shown(),
             codes_seen: Vec::new(),
@@ -762,6 +765,12 @@ impl Entry {
         if self.cc_disabled.len() != self.form.fields.len() {
             self.cc_reset();
         }
+        let fx = self.with_record(|cc, rec| crate::checkcode::run(cc, scope, when, rec));
+        self.cc_apply(fx, scope);
+    }
+
+    /// The record as check code sees it (with ISUNIQUE's search), for `f`.
+    fn with_record<R>(&mut self, f: impl FnOnce(&crate::checkcode::Program, &mut crate::checkcode::Record) -> R) -> R {
         let current = self.current_id();
         let (project, form, records) = (&self.project, &self.form, &self.records);
         // ISUNIQUE: no other saved (not deleted) record has the same values,
@@ -780,7 +789,21 @@ impl Entry {
             }
             Ok(true)
         };
-        let fx = crate::checkcode::run(&self.cc, scope, when, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars, record_count: self.records.len(), is_unique: Some(&is_unique) });
+        f(&self.cc, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars, record_count: self.records.len(), is_unique: Some(&is_unique) })
+    }
+
+    /// A DIALOG question was answered (None = Cancel): put the answer in and
+    /// run the rest of the block.
+    pub fn cc_answer(&mut self, answer: Option<String>) {
+        let Some(pending) = self.cc_out.pending.take() else { return };
+        let scope = self.cc_pending_scope.clone().unwrap_or(crate::checkcode::Scope::Record);
+        let fx = self.with_record(|cc, rec| crate::checkcode::resume(cc, pending, answer, rec));
+        self.cc_apply(fx, &scope);
+    }
+
+    /// Show what a block changed: enabled, hidden, highlighted fields and the
+    /// things Enter does after it.
+    fn cc_apply(&mut self, fx: crate::checkcode::Effects, scope: &crate::checkcode::Scope) {
         let pos = |n: &str| self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n));
         for (n, on) in &fx.enabled {
             if let Some(i) = pos(n) {
@@ -812,6 +835,11 @@ impl Entry {
         if fx.goto_form.is_some() {
             out.goto_form = fx.goto_form;
         }
+        if fx.pending.is_some() {
+            out.pending = fx.pending;
+            self.cc_pending_scope = Some(scope.clone());
+        }
+        out.quit |= fx.quit;
     }
 
     /// Work out calculated fields from what is typed; true if any changed.
@@ -1152,6 +1180,55 @@ mod tests {
         assert_eq!(get(&e, "Name"), "a*test");
         set(&mut e, "Name", "*");
         assert!(crate::find::duplicates(&e, &keys).unwrap().is_empty());
+    }
+
+    #[test]
+    fn dialog_question_waits_for_the_answer_then_runs_the_rest() {
+        use crate::checkcode::{AskKind, Scope, When};
+        let mut e = demo("cc-ask.db");
+        e.cc = crate::checkcode::parse(
+            "Record\nAfter\nIF 1 = 1 THEN\nDIALOG \"Age in years?\" Age NUMERIC TITLETEXT=\"Check\"\nASSIGN Name = \"asked\"\nEND-IF\nASSIGN CaseID = \"after\"\nEnd-After\nEnd-Record",
+            "Outbreak",
+        );
+        assert!(e.cc.skipped().is_empty(), "{:?}", e.cc.skipped());
+        e.go(Position::New).unwrap();
+        e.cc_run(&Scope::Record, When::After);
+        let ask = e.cc_out.pending.as_ref().expect("the question waits").ask.clone();
+        assert_eq!((ask.var.as_str(), ask.prompt.as_str(), ask.title.as_str(), ask.kind), ("Age", "Age in years?", "Check", AskKind::Number));
+        // nothing after the question has run yet
+        assert_eq!(get(&e, "Name"), "");
+        e.cc_answer(Some("42".into()));
+        assert_eq!(get(&e, "Age"), "42");
+        assert_eq!(get(&e, "Name"), "asked");
+        assert_eq!(get(&e, "CaseID"), "after");
+        assert!(e.cc_out.pending.is_none());
+
+        // Cancel leaves the field as it was and still runs the rest
+        set(&mut e, "Age", "7");
+        set(&mut e, "CaseID", "");
+        e.cc_run(&Scope::Record, When::After);
+        e.cc_answer(None);
+        assert_eq!(get(&e, "Age"), "7");
+        assert_eq!(get(&e, "CaseID"), "after");
+    }
+
+    #[test]
+    fn dialog_question_kinds_and_quit() {
+        use crate::checkcode::{AskKind, Stmt};
+        let p = crate::checkcode::parse(
+            "Record\nAfter\nDIALOG \"Name?\" Name TEXTINPUT\nDIALOG \"Sick?\" Ill YN\nDIALOG \"Pick\" Name \"North\",\"South\"\nDIALOG \"When?\" D DATEFORMAT\nDIALOG \"How many?\" N\nQUIT\nEnd-After\nEnd-Record",
+            "Outbreak",
+        );
+        let kinds: Vec<AskKind> = p.blocks[0].body.iter().filter_map(|s| if let Stmt::Ask(a) = s { Some(a.kind.clone()) } else { None }).collect();
+        assert_eq!(kinds, [AskKind::Text, AskKind::YesNo, AskKind::Choice(vec!["North".into(), "South".into()]), AskKind::Date, AskKind::Number]);
+        assert!(matches!(p.blocks[0].body.last(), Some(Stmt::Quit)));
+
+        let mut e = demo("cc-quit.db");
+        e.cc = crate::checkcode::parse("Record\nAfter\nQUIT\nASSIGN Name = \"not reached\"\nEnd-After\nEnd-Record", "Outbreak");
+        e.go(Position::New).unwrap();
+        e.cc_run(&crate::checkcode::Scope::Record, crate::checkcode::When::After);
+        assert!(e.cc_out.quit);
+        assert_eq!(get(&e, "Name"), "");
     }
 
     #[test]
