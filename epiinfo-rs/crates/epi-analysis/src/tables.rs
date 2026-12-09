@@ -15,211 +15,236 @@ use epi_stats::{TwoByTwo, TwoByTwoResults};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CrossTab {
-    pub exposure: String,
-    pub outcome: String,
-    pub row_labels: Vec<String>,
-    pub col_labels: Vec<String>,
-    /// counts[row][col]
-    pub counts: Vec<Vec<u64>>,
-    /// Records left out because the exposure or outcome is missing.
-    pub missing: u64,
+	pub exposure: String,
+	pub outcome: String,
+	pub row_labels: Vec<String>,
+	pub col_labels: Vec<String>,
+	/// counts[row][col]
+	pub counts: Vec<Vec<u64>>,
+	/// Records left out because the exposure or outcome is missing.
+	pub missing: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TableStats {
-    TwoByTwo(TwoByTwoResults),
-    Larger { pearson: PearsonResult, fisher: FisherResult },
+	TwoByTwo(TwoByTwoResults),
+	Larger { pearson: PearsonResult, fisher: FisherResult },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TablesError {
-    NoSuchVariable(String),
-    TooFewValues(String),
+	NoSuchVariable(String),
+	TooFewValues(String),
 }
 
 impl std::fmt::Display for TablesError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            TablesError::NoSuchVariable(v) => write!(f, "there is no variable called \"{v}\""),
-            TablesError::TooFewValues(v) => {
-                write!(f, "\"{v}\" needs at least two different values")
-            }
-        }
-    }
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			TablesError::NoSuchVariable(v) => {
+				write!(f, "there is no variable called \"{v}\"")
+			}
+			TablesError::TooFewValues(v) => {
+				write!(f, "\"{v}\" needs at least two different values")
+			}
+		}
+	}
 }
 
 impl std::error::Error for TablesError {}
 
 /// Distinct values of a column among `rows`, in table order, with labels.
 fn levels(data: &Dataset, var: &str, rows: &[usize], descending: bool) -> Vec<(Key, String)> {
-    let col = data.column(var).expect("checked");
-    let mut out: Vec<(Key, String)> = Vec::new();
-    for &i in rows {
-        let k = key(&col.data, i);
-        if !out.iter().any(|(o, _)| *o == k) {
-            out.push((k, col.label(i).unwrap_or_default()));
-        }
-    }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
-    if descending {
-        out.reverse();
-    }
-    out
+	let col = data.column(var).expect("checked");
+	let mut out: Vec<(Key, String)> = Vec::new();
+	for &i in rows {
+		let k = key(&col.data, i);
+		if !out.iter().any(|(o, _)| *o == k) {
+			out.push((k, col.label(i).unwrap_or_default()));
+		}
+	}
+	out.sort_by(|a, b| a.0.cmp(&b.0));
+	if descending {
+		out.reverse();
+	}
+	out
 }
 
 /// Cross-tabulate `exposure` by `outcome` over the records in `rows` (all
 /// records if `None`).
 pub fn crosstab(
-    data: &Dataset,
-    exposure: &str,
-    outcome: &str,
-    rows: Option<&[usize]>,
+	data: &Dataset,
+	exposure: &str,
+	outcome: &str,
+	rows: Option<&[usize]>,
 ) -> Result<CrossTab, TablesError> {
-    let all: Vec<usize> = (0..data.rows()).collect();
-    let rows = rows.unwrap_or(&all);
-    let complete = complete_rows(data, exposure, outcome, rows)?;
-    let (e, o) = table_levels(data, exposure, outcome, &complete);
-    Ok(count(data, exposure, outcome, &complete, (rows.len() - complete.len()) as u64, &e, &o))
+	let all: Vec<usize> = (0..data.rows()).collect();
+	let rows = rows.unwrap_or(&all);
+	let complete = complete_rows(data, exposure, outcome, rows)?;
+	let (e, o) = table_levels(data, exposure, outcome, &complete);
+	Ok(count(data, exposure, outcome, &complete, (rows.len() - complete.len()) as u64, &e, &o))
 }
 
 /// Records in `rows` with both variables present.
 fn complete_rows(
-    data: &Dataset,
-    exposure: &str,
-    outcome: &str,
-    rows: &[usize],
+	data: &Dataset,
+	exposure: &str,
+	outcome: &str,
+	rows: &[usize],
 ) -> Result<Vec<usize>, TablesError> {
-    let ecol = data.column(exposure).ok_or_else(|| TablesError::NoSuchVariable(exposure.into()))?;
-    let ocol = data.column(outcome).ok_or_else(|| TablesError::NoSuchVariable(outcome.into()))?;
-    Ok(rows
-        .iter()
-        .copied()
-        .filter(|&i| !ecol.data.is_missing(i) && !ocol.data.is_missing(i))
-        .collect())
+	let ecol = data
+		.column(exposure)
+		.ok_or_else(|| TablesError::NoSuchVariable(exposure.into()))?;
+	let ocol =
+		data.column(outcome).ok_or_else(|| TablesError::NoSuchVariable(outcome.into()))?;
+	Ok(rows.iter()
+		.copied()
+		.filter(|&i| !ecol.data.is_missing(i) && !ocol.data.is_missing(i))
+		.collect())
 }
 
 /// Row and column values in table order: Yes first only when the table is 2 x 2.
 fn table_levels(
-    data: &Dataset,
-    exposure: &str,
-    outcome: &str,
-    complete: &[usize],
+	data: &Dataset,
+	exposure: &str,
+	outcome: &str,
+	complete: &[usize],
 ) -> (Vec<(Key, String)>, Vec<(Key, String)>) {
-    let e_asc = levels(data, exposure, complete, false);
-    let o_asc = levels(data, outcome, complete, false);
-    let two_by_two = e_asc.len() == 2 && o_asc.len() == 2;
-    let ecol = &data.column(exposure).expect("checked").data;
-    let ocol = &data.column(outcome).expect("checked").data;
-    let e =
-        if two_by_two && yes_first(ecol) { levels(data, exposure, complete, true) } else { e_asc };
-    let o =
-        if two_by_two && yes_first(ocol) { levels(data, outcome, complete, true) } else { o_asc };
-    (e, o)
+	let e_asc = levels(data, exposure, complete, false);
+	let o_asc = levels(data, outcome, complete, false);
+	let two_by_two = e_asc.len() == 2 && o_asc.len() == 2;
+	let ecol = &data.column(exposure).expect("checked").data;
+	let ocol = &data.column(outcome).expect("checked").data;
+	let e = if two_by_two && yes_first(ecol) {
+		levels(data, exposure, complete, true)
+	} else {
+		e_asc
+	};
+	let o = if two_by_two && yes_first(ocol) {
+		levels(data, outcome, complete, true)
+	} else {
+		o_asc
+	};
+	(e, o)
 }
 
 fn count(
-    data: &Dataset,
-    exposure: &str,
-    outcome: &str,
-    complete: &[usize],
-    missing: u64,
-    e: &[(Key, String)],
-    o: &[(Key, String)],
+	data: &Dataset,
+	exposure: &str,
+	outcome: &str,
+	complete: &[usize],
+	missing: u64,
+	e: &[(Key, String)],
+	o: &[(Key, String)],
 ) -> CrossTab {
-    let ecol = data.column(exposure).expect("checked");
-    let ocol = data.column(outcome).expect("checked");
-    let mut counts = vec![vec![0u64; o.len()]; e.len()];
-    for &i in complete {
-        let (ek, ok) = (key(&ecol.data, i), key(&ocol.data, i));
-        if let (Some(r), Some(c)) =
-            (e.iter().position(|(k, _)| *k == ek), o.iter().position(|(k, _)| *k == ok))
-        {
-            counts[r][c] += 1;
-        }
-    }
-    CrossTab {
-        exposure: ecol.name.clone(),
-        outcome: ocol.name.clone(),
-        row_labels: e.iter().map(|(_, l)| l.clone()).collect(),
-        col_labels: o.iter().map(|(_, l)| l.clone()).collect(),
-        counts,
-        missing,
-    }
+	let ecol = data.column(exposure).expect("checked");
+	let ocol = data.column(outcome).expect("checked");
+	let mut counts = vec![vec![0u64; o.len()]; e.len()];
+	for &i in complete {
+		let (ek, ok) = (key(&ecol.data, i), key(&ocol.data, i));
+		if let (Some(r), Some(c)) =
+			(e.iter().position(|(k, _)| *k == ek), o.iter().position(|(k, _)| *k == ok))
+		{
+			counts[r][c] += 1;
+		}
+	}
+	CrossTab {
+		exposure: ecol.name.clone(),
+		outcome: ocol.name.clone(),
+		row_labels: e.iter().map(|(_, l)| l.clone()).collect(),
+		col_labels: o.iter().map(|(_, l)| l.clone()).collect(),
+		counts,
+		missing,
+	}
 }
 
 /// TABLES with a stratifying variable: one table per stratum, all with the
 /// same rows and columns (taken from the whole dataset).
 #[derive(Debug, Clone, PartialEq)]
 pub struct StratifiedTables {
-    pub strata_var: String,
-    /// (stratum label, its table)
-    pub strata: Vec<(String, CrossTab)>,
-    /// Records left out because the stratifying variable is missing.
-    pub strata_missing: u64,
+	pub strata_var: String,
+	/// (stratum label, its table)
+	pub strata: Vec<(String, CrossTab)>,
+	/// Records left out because the stratifying variable is missing.
+	pub strata_missing: u64,
 }
 
 pub fn crosstab_strata(
-    data: &Dataset,
-    exposure: &str,
-    outcome: &str,
-    strata_var: &str,
+	data: &Dataset,
+	exposure: &str,
+	outcome: &str,
+	strata_var: &str,
 ) -> Result<StratifiedTables, TablesError> {
-    let scol =
-        data.column(strata_var).ok_or_else(|| TablesError::NoSuchVariable(strata_var.into()))?;
-    let with_stratum: Vec<usize> = (0..data.rows()).filter(|&i| !scol.data.is_missing(i)).collect();
-    let strata_missing = (data.rows() - with_stratum.len()) as u64;
-    let complete = complete_rows(data, exposure, outcome, &with_stratum)?;
-    let (e, o) = table_levels(data, exposure, outcome, &complete);
-    let mut strata = Vec::new();
-    for (sk, label) in levels(data, strata_var, &with_stratum, false) {
-        let in_stratum: Vec<usize> =
-            with_stratum.iter().copied().filter(|&i| key(&scol.data, i) == sk).collect();
-        let comp: Vec<usize> =
-            in_stratum.iter().copied().filter(|i| complete.contains(i)).collect();
-        let missing = (in_stratum.len() - comp.len()) as u64;
-        strata.push((label, count(data, exposure, outcome, &comp, missing, &e, &o)));
-    }
-    Ok(StratifiedTables { strata_var: scol.name.clone(), strata, strata_missing })
+	let scol = data
+		.column(strata_var)
+		.ok_or_else(|| TablesError::NoSuchVariable(strata_var.into()))?;
+	let with_stratum: Vec<usize> =
+		(0..data.rows()).filter(|&i| !scol.data.is_missing(i)).collect();
+	let strata_missing = (data.rows() - with_stratum.len()) as u64;
+	let complete = complete_rows(data, exposure, outcome, &with_stratum)?;
+	let (e, o) = table_levels(data, exposure, outcome, &complete);
+	let mut strata = Vec::new();
+	for (sk, label) in levels(data, strata_var, &with_stratum, false) {
+		let in_stratum: Vec<usize> = with_stratum
+			.iter()
+			.copied()
+			.filter(|&i| key(&scol.data, i) == sk)
+			.collect();
+		let comp: Vec<usize> =
+			in_stratum.iter().copied().filter(|i| complete.contains(i)).collect();
+		let missing = (in_stratum.len() - comp.len()) as u64;
+		strata.push((label, count(data, exposure, outcome, &comp, missing, &e, &o)));
+	}
+	Ok(StratifiedTables { strata_var: scol.name.clone(), strata, strata_missing })
 }
 
 impl StratifiedTables {
-    /// Crude and adjusted statistics when every stratum is 2 x 2.
-    pub fn summary(&self, confidence: f64) -> Option<epi_stats::stratified::StratifiedResults> {
-        if self.strata.is_empty() || !self.strata.iter().all(|(_, t)| t.is_two_by_two()) {
-            return None;
-        }
-        let tables: Vec<TwoByTwo> = self
-            .strata
-            .iter()
-            .map(|(_, t)| {
-                let c = &t.counts;
-                TwoByTwo::new(c[0][0] as f64, c[0][1] as f64, c[1][0] as f64, c[1][1] as f64)
-            })
-            .collect();
-        Some(epi_stats::stratified::analyze(&tables, confidence))
-    }
+	/// Crude and adjusted statistics when every stratum is 2 x 2.
+	pub fn summary(&self, confidence: f64) -> Option<epi_stats::stratified::StratifiedResults> {
+		if self.strata.is_empty() || !self.strata.iter().all(|(_, t)| t.is_two_by_two()) {
+			return None;
+		}
+		let tables: Vec<TwoByTwo> = self
+			.strata
+			.iter()
+			.map(|(_, t)| {
+				let c = &t.counts;
+				TwoByTwo::new(
+					c[0][0] as f64,
+					c[0][1] as f64,
+					c[1][0] as f64,
+					c[1][1] as f64,
+				)
+			})
+			.collect();
+		Some(epi_stats::stratified::analyze(&tables, confidence))
+	}
 }
 
 impl CrossTab {
-    pub fn is_two_by_two(&self) -> bool {
-        self.counts.len() == 2 && self.counts[0].len() == 2
-    }
+	pub fn is_two_by_two(&self) -> bool {
+		self.counts.len() == 2 && self.counts[0].len() == 2
+	}
 
-    /// The statistics Epi Info shows for this table.
-    pub fn stats(&self, confidence: f64) -> Result<TableStats, TablesError> {
-        if self.counts.len() < 2 {
-            return Err(TablesError::TooFewValues(self.exposure.clone()));
-        }
-        if self.counts[0].len() < 2 {
-            return Err(TablesError::TooFewValues(self.outcome.clone()));
-        }
-        if self.is_two_by_two() {
-            let c = &self.counts;
-            let t = TwoByTwo::new(c[0][0] as f64, c[0][1] as f64, c[1][0] as f64, c[1][1] as f64);
-            return Ok(TableStats::TwoByTwo(t.analyze(confidence)));
-        }
-        let f: Vec<Vec<f64>> =
-            self.counts.iter().map(|r| r.iter().map(|&x| x as f64).collect()).collect();
-        Ok(TableStats::Larger { pearson: pearson(&f), fisher: fisher(&self.counts) })
-    }
+	/// The statistics Epi Info shows for this table.
+	pub fn stats(&self, confidence: f64) -> Result<TableStats, TablesError> {
+		if self.counts.len() < 2 {
+			return Err(TablesError::TooFewValues(self.exposure.clone()));
+		}
+		if self.counts[0].len() < 2 {
+			return Err(TablesError::TooFewValues(self.outcome.clone()));
+		}
+		if self.is_two_by_two() {
+			let c = &self.counts;
+			let t = TwoByTwo::new(
+				c[0][0] as f64,
+				c[0][1] as f64,
+				c[1][0] as f64,
+				c[1][1] as f64,
+			);
+			return Ok(TableStats::TwoByTwo(t.analyze(confidence)));
+		}
+		let f: Vec<Vec<f64>> =
+			self.counts.iter().map(|r| r.iter().map(|&x| x as f64).collect()).collect();
+		Ok(TableStats::Larger { pearson: pearson(&f), fisher: fisher(&self.counts) })
+	}
 }

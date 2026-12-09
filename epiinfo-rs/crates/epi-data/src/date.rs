@@ -6,230 +6,246 @@ use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Date {
-    /// Days since 1970-01-01 (negative before).
-    pub days: i32,
+	/// Days since 1970-01-01 (negative before).
+	pub days: i32,
 }
 
 impl Date {
-    /// `None` for an impossible date such as 2023-02-30.
-    pub fn from_ymd(y: i32, m: u32, d: u32) -> Option<Date> {
-        if !(1..=12).contains(&m) || d == 0 || d > days_in_month(y, m) {
-            return None;
-        }
-        let y = if m <= 2 { y - 1 } else { y };
-        let era = if y >= 0 { y } else { y - 399 } / 400;
-        let yoe = y - era * 400;
-        let mp = (m as i32 + 9) % 12;
-        let doy = (153 * mp + 2) / 5 + d as i32 - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        Some(Date { days: era * 146_097 + doe - 719_468 })
-    }
+	/// `None` for an impossible date such as 2023-02-30.
+	pub fn from_ymd(y: i32, m: u32, d: u32) -> Option<Date> {
+		if !(1..=12).contains(&m) || d == 0 || d > days_in_month(y, m) {
+			return None;
+		}
+		let y = if m <= 2 { y - 1 } else { y };
+		let era = if y >= 0 { y } else { y - 399 } / 400;
+		let yoe = y - era * 400;
+		let mp = (m as i32 + 9) % 12;
+		let doy = (153 * mp + 2) / 5 + d as i32 - 1;
+		let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+		Some(Date { days: era * 146_097 + doe - 719_468 })
+	}
 
-    pub fn ymd(self) -> (i32, u32, u32) {
-        let z = self.days + 719_468;
-        let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-        let doe = z - era * 146_097;
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-        let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-        let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
-        (y, m, d)
-    }
+	pub fn ymd(self) -> (i32, u32, u32) {
+		let z = self.days + 719_468;
+		let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+		let doe = z - era * 146_097;
+		let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+		let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+		let mp = (5 * doy + 2) / 153;
+		let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+		let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+		let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+		(y, m, d)
+	}
 
-    /// Parse the date part of common forms: `2009-04-12`, `2009-04-12 00:00:00`,
-    /// `2009-04-12T08:30:00`, `4/12/2009` (US month/day/year, as Epi Info
-    /// exports). Two-digit years are not accepted (ambiguous).
-    pub fn parse(s: &str) -> Option<Date> {
-        let s = s.trim();
-        let date_part = s.split([' ', 'T']).next()?;
-        if let Some((y, rest)) = date_part.split_once('-') {
-            let (m, d) = rest.split_once('-')?;
-            if y.len() != 4 {
-                return None;
-            }
-            return Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
-        }
-        let mut it = date_part.split('/');
-        let (m, d, y) = (it.next()?, it.next()?, it.next()?);
-        if it.next().is_some() || y.len() != 4 {
-            return None;
-        }
-        Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)
-    }
+	/// Parse the date part of common forms: `2009-04-12`, `2009-04-12 00:00:00`,
+	/// `2009-04-12T08:30:00`, `4/12/2009` (US month/day/year, as Epi Info
+	/// exports). Two-digit years are not accepted (ambiguous).
+	pub fn parse(s: &str) -> Option<Date> {
+		let s = s.trim();
+		let date_part = s.split([' ', 'T']).next()?;
+		if let Some((y, rest)) = date_part.split_once('-') {
+			let (m, d) = rest.split_once('-')?;
+			if y.len() != 4 {
+				return None;
+			}
+			return Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
+		}
+		let mut it = date_part.split('/');
+		let (m, d, y) = (it.next()?, it.next()?, it.next()?);
+		if it.next().is_some() || y.len() != 4 {
+			return None;
+		}
+		Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)
+	}
 }
 
 /// A date with a time of day, as seconds since 1970-01-01 00:00:00.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DateTime {
-    pub seconds: i64,
+	pub seconds: i64,
 }
 
 impl DateTime {
-    /// Local wall time for the form's Today button and SYSTEMDATE/SYSTEMTIME.
-    pub fn local_now() -> Self {
-        Self::local(std::time::SystemTime::now())
-    }
+	/// Local wall time for the form's Today button and SYSTEMDATE/SYSTEMTIME.
+	pub fn local_now() -> Self {
+		Self::local(std::time::SystemTime::now())
+	}
 
-    /// Local wall time of a system time (a file's change time for FILEDATE).
-    pub fn local(at: std::time::SystemTime) -> Self {
-        let seconds = at.duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() as i64);
-        #[cfg(any(unix, windows))]
-        {
-            let timestamp = seconds as libc::time_t;
-            let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
-            // Both OS routines write to the supplied buffer and report failure explicitly.
-            #[cfg(unix)]
-            let ok = unsafe { !libc::localtime_r(&timestamp, out.as_mut_ptr()).is_null() };
-            #[cfg(windows)]
-            let ok = unsafe { libc::localtime_s(out.as_mut_ptr(), &timestamp) == 0 };
-            if ok {
-                // SAFETY: the OS call initialized out on success.
-                let tm = unsafe { out.assume_init() };
-                if let Some(date) =
-                    Date::from_ymd(tm.tm_year + 1900, (tm.tm_mon + 1) as u32, tm.tm_mday as u32)
-                {
-                    return Self {
-                        seconds: i64::from(date.days) * 86400
-                            + i64::from(tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec),
-                    };
-                }
-            }
-        }
-        Self { seconds }
-    }
+	/// Local wall time of a system time (a file's change time for FILEDATE).
+	pub fn local(at: std::time::SystemTime) -> Self {
+		let seconds =
+			at.duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() as i64);
+		#[cfg(any(unix, windows))]
+		{
+			let timestamp = seconds as libc::time_t;
+			let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
+			// Both OS routines write to the supplied buffer and report failure explicitly.
+			#[cfg(unix)]
+			let ok = unsafe { !libc::localtime_r(&timestamp, out.as_mut_ptr()).is_null() };
+			#[cfg(windows)]
+			let ok = unsafe { libc::localtime_s(out.as_mut_ptr(), &timestamp) == 0 };
+			if ok {
+				// SAFETY: the OS call initialized out on success.
+				let tm = unsafe { out.assume_init() };
+				if let Some(date) = Date::from_ymd(
+					tm.tm_year + 1900,
+					(tm.tm_mon + 1) as u32,
+					tm.tm_mday as u32,
+				) {
+					return Self {
+						seconds: i64::from(date.days) * 86400
+							+ i64::from(
+								tm.tm_hour * 3600
+									+ tm.tm_min * 60 + tm.tm_sec,
+							),
+					};
+				}
+			}
+		}
+		Self { seconds }
+	}
 
-    pub fn new(date: Date, hour: u32, minute: u32, second: u32) -> Option<DateTime> {
-        (hour < 24 && minute < 60 && second < 60).then(|| DateTime {
-            seconds: date.days as i64 * 86_400 + (hour * 3600 + minute * 60 + second) as i64,
-        })
-    }
+	pub fn new(date: Date, hour: u32, minute: u32, second: u32) -> Option<DateTime> {
+		(hour < 24 && minute < 60 && second < 60).then(|| DateTime {
+			seconds: date.days as i64 * 86_400
+				+ (hour * 3600 + minute * 60 + second) as i64,
+		})
+	}
 
-    pub fn date(self) -> Date {
-        Date { days: self.seconds.div_euclid(86_400) as i32 }
-    }
+	pub fn date(self) -> Date {
+		Date { days: self.seconds.div_euclid(86_400) as i32 }
+	}
 
-    /// (hour, minute, second)
-    pub fn time(self) -> (u32, u32, u32) {
-        let s = self.seconds.rem_euclid(86_400) as u32;
-        (s / 3600, s / 60 % 60, s % 60)
-    }
+	/// (hour, minute, second)
+	pub fn time(self) -> (u32, u32, u32) {
+		let s = self.seconds.rem_euclid(86_400) as u32;
+		(s / 3600, s / 60 % 60, s % 60)
+	}
 
-    /// Hours from `self` to `later` (negative if `later` is earlier).
-    pub fn hours_until(self, later: DateTime) -> f64 {
-        (later.seconds - self.seconds) as f64 / 3600.0
-    }
+	/// Hours from `self` to `later` (negative if `later` is earlier).
+	pub fn hours_until(self, later: DateTime) -> f64 {
+		(later.seconds - self.seconds) as f64 / 3600.0
+	}
 
-    /// Parse a date with an optional time: `1940-04-18 22:00:00`,
-    /// `1940-04-18T22:00`, `4/18/1940 10:00 PM`, `4/18/1940 22:00:00`. A date
-    /// alone is midnight. `None` if the time is malformed.
-    pub fn parse(s: &str) -> Option<DateTime> {
-        let s = s.trim();
-        let (date_part, rest) = match s.find([' ', 'T']) {
-            Some(i) => (&s[..i], s[i + 1..].trim()),
-            None => (s, ""),
-        };
-        let date = Date::parse(date_part)?;
-        if rest.is_empty() {
-            return DateTime::new(date, 0, 0, 0);
-        }
-        let (clock, ampm) = match rest.rsplit_once(' ') {
-            Some((c, m)) if m.eq_ignore_ascii_case("am") || m.eq_ignore_ascii_case("pm") => {
-                (c.trim(), Some(m.eq_ignore_ascii_case("pm")))
-            }
-            _ => (rest, None),
-        };
-        let mut it = clock.split(':');
-        let h: u32 = it.next()?.trim().parse().ok()?;
-        let m: u32 = it.next().unwrap_or("0").trim().parse().ok()?;
-        // Seconds may carry a fraction ("00.000"): keep whole seconds.
-        let sec: u32 = it.next().map_or(Some(0), |x| x.trim().split('.').next()?.parse().ok())?;
-        if it.next().is_some() {
-            return None;
-        }
-        let h = match ampm {
-            Some(pm) if (1..=12).contains(&h) => (h % 12) + if pm { 12 } else { 0 },
-            Some(_) => return None,
-            None => h,
-        };
-        DateTime::new(date, h, m, sec)
-    }
+	/// Parse a date with an optional time: `1940-04-18 22:00:00`,
+	/// `1940-04-18T22:00`, `4/18/1940 10:00 PM`, `4/18/1940 22:00:00`. A date
+	/// alone is midnight. `None` if the time is malformed.
+	pub fn parse(s: &str) -> Option<DateTime> {
+		let s = s.trim();
+		let (date_part, rest) = match s.find([' ', 'T']) {
+			Some(i) => (&s[..i], s[i + 1..].trim()),
+			None => (s, ""),
+		};
+		let date = Date::parse(date_part)?;
+		if rest.is_empty() {
+			return DateTime::new(date, 0, 0, 0);
+		}
+		let (clock, ampm) = match rest.rsplit_once(' ') {
+			Some((c, m))
+				if m.eq_ignore_ascii_case("am") || m.eq_ignore_ascii_case("pm") =>
+			{
+				(c.trim(), Some(m.eq_ignore_ascii_case("pm")))
+			}
+			_ => (rest, None),
+		};
+		let mut it = clock.split(':');
+		let h: u32 = it.next()?.trim().parse().ok()?;
+		let m: u32 = it.next().unwrap_or("0").trim().parse().ok()?;
+		// Seconds may carry a fraction ("00.000"): keep whole seconds.
+		let sec: u32 =
+			it.next().map_or(Some(0), |x| x.trim().split('.').next()?.parse().ok())?;
+		if it.next().is_some() {
+			return None;
+		}
+		let h = match ampm {
+			Some(pm) if (1..=12).contains(&h) => (h % 12) + if pm { 12 } else { 0 },
+			Some(_) => return None,
+			None => h,
+		};
+		DateTime::new(date, h, m, sec)
+	}
 
-    /// Whether the text is a date-time with a time other than midnight. Epi
-    /// Info writes plain dates as "1940-04-18 00:00:00", so midnight alone
-    /// does not make a column date-time.
-    pub fn has_time(s: &str) -> bool {
-        DateTime::parse(s).is_some_and(|t| t.time() != (0, 0, 0))
-    }
+	/// Whether the text is a date-time with a time other than midnight. Epi
+	/// Info writes plain dates as "1940-04-18 00:00:00", so midnight alone
+	/// does not make a column date-time.
+	pub fn has_time(s: &str) -> bool {
+		DateTime::parse(s).is_some_and(|t| t.time() != (0, 0, 0))
+	}
 }
 
 impl fmt::Display for DateTime {
-    /// `1940-04-18 22:00`, with seconds only when not zero.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (h, m, s) = self.time();
-        if s == 0 {
-            write!(f, "{} {h:02}:{m:02}", self.date())
-        } else {
-            write!(f, "{} {h:02}:{m:02}:{s:02}", self.date())
-        }
-    }
+	/// `1940-04-18 22:00`, with seconds only when not zero.
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		let (h, m, s) = self.time();
+		if s == 0 {
+			write!(f, "{} {h:02}:{m:02}", self.date())
+		} else {
+			write!(f, "{} {h:02}:{m:02}:{s:02}", self.date())
+		}
+	}
 }
 
 fn days_in_month(y: i32, m: u32) -> u32 {
-    match m {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        _ if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
-        _ => 28,
-    }
+	match m {
+		1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+		4 | 6 | 9 | 11 => 30,
+		_ if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
+		_ => 28,
+	}
 }
 
 impl fmt::Display for Date {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (y, m, d) = self.ymd();
-        write!(f, "{y:04}-{m:02}-{d:02}")
-    }
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		let (y, m, d) = self.ymd();
+		write!(f, "{y:04}-{m:02}-{d:02}")
+	}
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+	use super::*;
 
-    #[test]
-    fn round_trips_and_known_days() {
-        assert_eq!(Date::from_ymd(1970, 1, 1).unwrap().days, 0);
-        assert_eq!(Date::from_ymd(2000, 3, 1).unwrap().days, 11_017);
-        for days in -800_000..800_000 {
-            let d = Date { days };
-            let (y, m, dd) = d.ymd();
-            assert_eq!(Date::from_ymd(y, m, dd), Some(d));
-        }
-    }
+	#[test]
+	fn round_trips_and_known_days() {
+		assert_eq!(Date::from_ymd(1970, 1, 1).unwrap().days, 0);
+		assert_eq!(Date::from_ymd(2000, 3, 1).unwrap().days, 11_017);
+		for days in -800_000..800_000 {
+			let d = Date { days };
+			let (y, m, dd) = d.ymd();
+			assert_eq!(Date::from_ymd(y, m, dd), Some(d));
+		}
+	}
 
-    #[test]
-    fn date_times() {
-        let t = DateTime::parse("1940-04-18 22:00:00").unwrap();
-        assert_eq!(t.to_string(), "1940-04-18 22:00");
-        assert_eq!(DateTime::parse("4/18/1940 10:00 PM"), Some(t));
-        assert_eq!(DateTime::parse("1940-04-18T22:00"), Some(t));
-        assert_eq!(DateTime::parse("4/18/1940 12:30 AM").unwrap().to_string(), "1940-04-18 00:30");
-        let onset = DateTime::parse("1940-04-19 00:30").unwrap();
-        assert_eq!(DateTime::parse("1940-04-18 18:30").unwrap().hours_until(onset), 6.0);
-        assert_eq!(DateTime::parse("1940-04-18 25:00"), None);
-        assert!(DateTime::has_time("1940-04-18 22:00") && !DateTime::has_time("1940-04-18"));
-        assert!(!DateTime::has_time("1940-04-18 00:00:00"));
-        assert_eq!(DateTime::parse("1969-12-31 23:00").unwrap().date().to_string(), "1969-12-31");
-    }
+	#[test]
+	fn date_times() {
+		let t = DateTime::parse("1940-04-18 22:00:00").unwrap();
+		assert_eq!(t.to_string(), "1940-04-18 22:00");
+		assert_eq!(DateTime::parse("4/18/1940 10:00 PM"), Some(t));
+		assert_eq!(DateTime::parse("1940-04-18T22:00"), Some(t));
+		assert_eq!(
+			DateTime::parse("4/18/1940 12:30 AM").unwrap().to_string(),
+			"1940-04-18 00:30"
+		);
+		let onset = DateTime::parse("1940-04-19 00:30").unwrap();
+		assert_eq!(DateTime::parse("1940-04-18 18:30").unwrap().hours_until(onset), 6.0);
+		assert_eq!(DateTime::parse("1940-04-18 25:00"), None);
+		assert!(DateTime::has_time("1940-04-18 22:00") && !DateTime::has_time("1940-04-18"));
+		assert!(!DateTime::has_time("1940-04-18 00:00:00"));
+		assert_eq!(
+			DateTime::parse("1969-12-31 23:00").unwrap().date().to_string(),
+			"1969-12-31"
+		);
+	}
 
-    #[test]
-    fn parses_epi_info_forms() {
-        let want = Date::from_ymd(2009, 4, 12);
-        assert_eq!(Date::parse("2009-04-12"), want);
-        assert_eq!(Date::parse("2009-04-12 00:00:00"), want);
-        assert_eq!(Date::parse("4/12/2009"), want);
-        assert_eq!(Date::parse("2009-02-29"), None);
-        assert_eq!(Date::parse("12/4/09"), None);
-        assert_eq!(Date::parse("Yes"), None);
-    }
+	#[test]
+	fn parses_epi_info_forms() {
+		let want = Date::from_ymd(2009, 4, 12);
+		assert_eq!(Date::parse("2009-04-12"), want);
+		assert_eq!(Date::parse("2009-04-12 00:00:00"), want);
+		assert_eq!(Date::parse("4/12/2009"), want);
+		assert_eq!(Date::parse("2009-02-29"), None);
+		assert_eq!(Date::parse("12/4/09"), None);
+		assert_eq!(Date::parse("Yes"), None);
+	}
 }

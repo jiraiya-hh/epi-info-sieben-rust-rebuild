@@ -13,57 +13,57 @@ use std::sync::Arc;
 
 /// A tool on the start window.
 struct Tool {
-    title: &'static str,
-    what: &'static str,
-    exe: &'static str,
-    /// The macOS .app it lives in, beside this one.
-    mac_app: &'static str,
-    args: &'static [&'static str],
+	title: &'static str,
+	what: &'static str,
+	exe: &'static str,
+	/// The macOS .app it lives in, beside this one.
+	mac_app: &'static str,
+	args: &'static [&'static str],
 }
 
 const TOOLS: [Tool; 6] = [
-    Tool {
-        title: "Create forms and enter data",
-        what: "Form Designer and Enter",
-        exe: "epi-enter",
-        mac_app: "Epi Info Enter",
-        args: &[],
-    },
-    Tool {
-        title: "Classic Analysis",
-        what: "READ, FREQ, TABLES, MEANS, GRAPH…",
-        exe: "epi-analysis",
-        mac_app: "Epi Info Analysis",
-        args: &[],
-    },
-    Tool {
-        title: "Visual Dashboard",
-        what: "Cards for tables, charts and line lists, kept live",
-        exe: "epi-dashboard",
-        mac_app: "Epi Info Dashboard",
-        args: &[],
-    },
-    Tool {
-        title: "Create maps",
-        what: "Shaded areas or points, on a street map if you like",
-        exe: "epi-dashboard",
-        mac_app: "Epi Info Dashboard",
-        args: &["--map"],
-    },
-    Tool {
-        title: "Nutritional anthropometry",
-        what: "Child growth scores for one visit",
-        exe: "epi-statcalc",
-        mac_app: "Epi Info StatCalc",
-        args: &["--open", "9"],
-    },
-    Tool {
-        title: "StatCalc",
-        what: "Sample sizes and summary-data calculators",
-        exe: "epi-statcalc",
-        mac_app: "Epi Info StatCalc",
-        args: &[],
-    },
+	Tool {
+		title: "Create forms and enter data",
+		what: "Form Designer and Enter",
+		exe: "epi-enter",
+		mac_app: "Epi Info Enter",
+		args: &[],
+	},
+	Tool {
+		title: "Classic Analysis",
+		what: "READ, FREQ, TABLES, MEANS, GRAPH…",
+		exe: "epi-analysis",
+		mac_app: "Epi Info Analysis",
+		args: &[],
+	},
+	Tool {
+		title: "Visual Dashboard",
+		what: "Cards for tables, charts and line lists, kept live",
+		exe: "epi-dashboard",
+		mac_app: "Epi Info Dashboard",
+		args: &[],
+	},
+	Tool {
+		title: "Create maps",
+		what: "Shaded areas or points, on a street map if you like",
+		exe: "epi-dashboard",
+		mac_app: "Epi Info Dashboard",
+		args: &["--map"],
+	},
+	Tool {
+		title: "Nutritional anthropometry",
+		what: "Child growth scores for one visit",
+		exe: "epi-statcalc",
+		mac_app: "Epi Info StatCalc",
+		args: &["--open", "9"],
+	},
+	Tool {
+		title: "StatCalc",
+		what: "Sample sizes and summary-data calculators",
+		exe: "epi-statcalc",
+		mac_app: "Epi Info StatCalc",
+		args: &[],
+	},
 ];
 
 /// The short guide, built into the program so it works offline.
@@ -71,263 +71,276 @@ const GUIDE: &str = include_str!("guide.html");
 
 /// Write the guide to the settings folder and open it in the browser.
 fn open_guide() -> String {
-    let dir = epi_ui::settings::dir().unwrap_or_else(std::env::temp_dir);
-    let path = dir.join("guide.html");
-    let _ = std::fs::create_dir_all(&dir);
-    match std::fs::write(&path, GUIDE) {
-        Ok(()) => epi_ui::files::open_with_desktop(&path),
-        Err(e) => format!("Could not write the guide: {e}"),
-    }
+	let dir = epi_ui::settings::dir().unwrap_or_else(std::env::temp_dir);
+	let path = dir.join("guide.html");
+	let _ = std::fs::create_dir_all(&dir);
+	match std::fs::write(&path, GUIDE) {
+		Ok(()) => epi_ui::files::open_with_desktop(&path),
+		Err(e) => format!("Could not write the guide: {e}"),
+	}
 }
 
 struct App {
-    recent: Vec<PathBuf>,
-    status: String,
-    files: epi_ui::files::FileWindow,
-    shot: Option<Shot>,
+	recent: Vec<PathBuf>,
+	status: String,
+	files: epi_ui::files::FileWindow,
+	shot: Option<Shot>,
 }
 
 /// `--screenshot out.png`: save the window as PNG, quit.
 struct Shot {
-    path: PathBuf,
-    frames: u32,
-    requested: bool,
-    done: Arc<AtomicBool>,
+	path: PathBuf,
+	frames: u32,
+	requested: bool,
+	done: Arc<AtomicBool>,
 }
 
 impl App {
-    fn new(shot: Option<PathBuf>) -> App {
-        App {
-            recent: epi_ui::recent::list(),
-            status: String::new(),
-            files: Default::default(),
-            shot: shot.map(|path| Shot {
-                path,
-                frames: 0,
-                requested: false,
-                done: Arc::new(AtomicBool::new(false)),
-            }),
-        }
-    }
+	fn new(shot: Option<PathBuf>) -> App {
+		App {
+			recent: epi_ui::recent::list(),
+			status: String::new(),
+			files: Default::default(),
+			shot: shot.map(|path| Shot {
+				path,
+				frames: 0,
+				requested: false,
+				done: Arc::new(AtomicBool::new(false)),
+			}),
+		}
+	}
 
-    fn start(&mut self, t: &Tool, file: Option<&Path>) {
-        let mut args: Vec<String> = t.args.iter().map(|a| a.to_string()).collect();
-        if let Some(f) = file {
-            args.push(f.display().to_string());
-        }
-        self.status = match epi_ui::launch::launch(t.exe, t.mac_app, &args) {
-            Ok(()) => format!("Opening {}…", t.title),
-            Err(e) => e,
-        };
-    }
+	fn start(&mut self, t: &Tool, file: Option<&Path>) {
+		let mut args: Vec<String> = t.args.iter().map(|a| a.to_string()).collect();
+		if let Some(f) = file {
+			args.push(f.display().to_string());
+		}
+		self.status = match epi_ui::launch::launch(t.exe, t.mac_app, &args) {
+			Ok(()) => format!("Opening {}…", t.title),
+			Err(e) => e,
+		};
+	}
 
-    fn screenshot_step(&mut self, ctx: &egui::Context) {
-        let Some(shot) = &mut self.shot else { return };
-        if shot.done.load(Ordering::SeqCst) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            return;
-        }
-        shot.frames += 1;
-        if shot.frames >= 5 && !shot.requested {
-            shot.requested = true;
-            let (path, done, ctx2) = (shot.path.clone(), shot.done.clone(), ctx.clone());
-            ctx.request_screenshot(move |img| {
-                let [w, h] = img.size;
-                let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8)
-                {
-                    Ok(()) => eprintln!("saved {}", path.display()),
-                    Err(e) => eprintln!("could not save {}: {e}", path.display()),
-                }
-                done.store(true, Ordering::SeqCst);
-                ctx2.request_repaint();
-            });
-        }
-        ctx.request_repaint();
-    }
+	fn screenshot_step(&mut self, ctx: &egui::Context) {
+		let Some(shot) = &mut self.shot else { return };
+		if shot.done.load(Ordering::SeqCst) {
+			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+			return;
+		}
+		shot.frames += 1;
+		if shot.frames >= 5 && !shot.requested {
+			shot.requested = true;
+			let (path, done, ctx2) =
+				(shot.path.clone(), shot.done.clone(), ctx.clone());
+			ctx.request_screenshot(move |img| {
+				let [w, h] = img.size;
+				let bytes: Vec<u8> =
+					img.pixels.iter().flat_map(|c| c.to_array()).collect();
+				match image::save_buffer(
+					&path,
+					&bytes,
+					w as u32,
+					h as u32,
+					image::ColorType::Rgba8,
+				) {
+					Ok(()) => eprintln!("saved {}", path.display()),
+					Err(e) => {
+						eprintln!("could not save {}: {e}", path.display())
+					}
+				}
+				done.store(true, Ordering::SeqCst);
+				ctx2.request_repaint();
+			});
+		}
+		ctx.request_repaint();
+	}
 
-    /// A big button: title over a short line.
-    fn tile(ui: &mut egui::Ui, t: &Tool, width: f32) -> bool {
-        let mut job = egui::text::LayoutJob::default();
-        let strong = ui.visuals().strong_text_color();
-        let weak = ui.visuals().weak_text_color();
-        job.append(
-            t.title,
-            0.0,
-            egui::TextFormat {
-                font_id: egui::FontId::proportional(19.0),
-                color: strong,
-                ..Default::default()
-            },
-        );
-        job.append(
-            &format!("\n{}", t.what),
-            0.0,
-            egui::TextFormat {
-                font_id: egui::FontId::proportional(13.0),
-                color: weak,
-                ..Default::default()
-            },
-        );
-        job.wrap.max_width = width - 36.0;
-        job.wrap.max_rows = 3;
-        // drawn by hand so the text sits at the left, the same in every tile
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 84.0), egui::Sense::click());
-        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        let style = ui.style().interact(&resp);
-        ui.painter().rect_filled(rect, 8.0, style.bg_fill);
-        let galley = ui.fonts_mut(|f| f.layout_job(job));
-        let y = rect.center().y - galley.size().y / 2.0;
-        ui.painter().galley(egui::pos2(rect.left() + 18.0, y), galley, strong);
-        resp.clicked()
-    }
+	/// A big button: title over a short line.
+	fn tile(ui: &mut egui::Ui, t: &Tool, width: f32) -> bool {
+		let mut job = egui::text::LayoutJob::default();
+		let strong = ui.visuals().strong_text_color();
+		let weak = ui.visuals().weak_text_color();
+		job.append(
+			t.title,
+			0.0,
+			egui::TextFormat {
+				font_id: egui::FontId::proportional(19.0),
+				color: strong,
+				..Default::default()
+			},
+		);
+		job.append(
+			&format!("\n{}", t.what),
+			0.0,
+			egui::TextFormat {
+				font_id: egui::FontId::proportional(13.0),
+				color: weak,
+				..Default::default()
+			},
+		);
+		job.wrap.max_width = width - 36.0;
+		job.wrap.max_rows = 3;
+		// drawn by hand so the text sits at the left, the same in every tile
+		let (rect, resp) =
+			ui.allocate_exact_size(egui::vec2(width, 84.0), egui::Sense::click());
+		let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+		let style = ui.style().interact(&resp);
+		ui.painter().rect_filled(rect, 8.0, style.bg_fill);
+		let galley = ui.fonts_mut(|f| f.layout_job(job));
+		let y = rect.center().y - galley.size().y / 2.0;
+		ui.painter().galley(egui::pos2(rect.left() + 18.0, y), galley, strong);
+		resp.clicked()
+	}
 }
 
 impl eframe::App for App {
-    fn persist_egui_memory(&self) -> bool {
-        self.shot.is_none()
-    }
+	fn persist_egui_memory(&self) -> bool {
+		self.shot.is_none()
+	}
 
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        self.screenshot_step(&ctx);
-        self.files.set_parent(frame);
-        if let Some((_, f)) = self.files.take() {
-            self.start(&TOOLS[0], Some(&f));
-        }
-        // the list changes as the other programs open projects: read it
-        // again whenever this window comes back to the front
-        if ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true)))) {
-            self.recent = epi_ui::recent::list();
-        }
+	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		let ctx = ui.ctx().clone();
+		self.screenshot_step(&ctx);
+		self.files.set_parent(frame);
+		if let Some((_, f)) = self.files.take() {
+			self.start(&TOOLS[0], Some(&f));
+		}
+		// the list changes as the other programs open projects: read it
+		// again whenever this window comes back to the front
+		if ctx.input(|i| {
+			i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true)))
+		}) {
+			self.recent = epi_ui::recent::list();
+		}
 
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new(if self.status.is_empty() {
-                        "Independent rebuild — not made or supported by CDC."
-                    } else {
-                        &self.status
-                    })
-                    .weak(),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    epi_ui::fonts::display_menu(ui);
-                    ui.separator();
-                    if ui
-                        .button("Help")
-                        .on_hover_text(
-                            "A short guide to every tool (opens in your browser; works offline)",
-                        )
-                        .clicked()
-                    {
-                        self.status = open_guide();
-                    }
-                });
-            });
-        });
+		egui::Panel::bottom("status").show(ui, |ui| {
+			ui.horizontal(|ui| {
+				ui.label(egui::RichText::new(if self.status.is_empty() {
+					"Independent rebuild — not made or supported by CDC."
+				} else {
+					&self.status
+				})
+				.weak());
+				ui.with_layout(
+					egui::Layout::right_to_left(egui::Align::Center),
+					|ui| {
+						epi_ui::fonts::display_menu(ui);
+						ui.separator();
+						if ui
+						.button("Help")
+						.on_hover_text(
+							"A short guide to every tool (opens in your browser; works offline)",
+						)
+						.clicked()
+					{
+						self.status = open_guide();
+					}
+					},
+				);
+			});
+		});
 
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.add_space(12.0);
-                ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
-                ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · version {}", env!("CARGO_PKG_VERSION"))).weak());
-                ui.add_space(18.0);
+		egui::CentralPanel::default().show(ui, |ui| {
+			egui::ScrollArea::vertical().show(ui, |ui| {
+				ui.add_space(12.0);
+				ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
+				ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · version {}", env!("CARGO_PKG_VERSION"))).weak());
+				ui.add_space(18.0);
 
-                let gap = 12.0;
-                let cols = if ui.available_width() > 700.0 { 3 } else if ui.available_width() > 460.0 { 2 } else { 1 };
-                let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32).min(320.0);
-                let mut picked = None;
-                for row in TOOLS.chunks(cols) {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = gap;
-                        for t in row {
-                            if Self::tile(ui, t, width) {
-                                picked = Some(t);
-                            }
-                        }
-                    });
-                    ui.add_space(gap);
-                }
-                if let Some(t) = picked {
-                    self.start(t, None);
-                }
+				let gap = 12.0;
+				let cols = if ui.available_width() > 700.0 { 3 } else if ui.available_width() > 460.0 { 2 } else { 1 };
+				let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32).min(320.0);
+				let mut picked = None;
+				for row in TOOLS.chunks(cols) {
+					ui.horizontal(|ui| {
+						ui.spacing_mut().item_spacing.x = gap;
+						for t in row {
+							if Self::tile(ui, t, width) {
+								picked = Some(t);
+							}
+						}
+					});
+					ui.add_space(gap);
+				}
+				if let Some(t) = picked {
+					self.start(t, None);
+				}
 
-                ui.add_space(14.0);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
-                    if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
-                        self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
-                    }
-                });
-                ui.separator();
-                if self.recent.is_empty() {
-                    ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
-                }
-                let mut go: Option<(usize, PathBuf)> = None;
-                for p in &self.recent {
-                    ui.horizontal(|ui| {
-                        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                        let folder = p.parent().map(|d| d.display().to_string()).unwrap_or_default();
-                        if ui.button("Enter").on_hover_text("Enter data or design the forms").clicked() {
-                            go = Some((0, p.clone()));
-                        }
-                        if ui.button("Analysis").clicked() {
-                            go = Some((1, p.clone()));
-                        }
-                        if ui.button("Dashboard").clicked() {
-                            go = Some((2, p.clone()));
-                        }
-                        ui.label(egui::RichText::new(name).strong());
-                        ui.label(egui::RichText::new(folder).weak().small());
-                    });
-                }
-                if let Some((i, p)) = go {
-                    self.start(&TOOLS[i], Some(&p));
-                }
-            });
-        });
-    }
+				ui.add_space(14.0);
+				ui.horizontal(|ui| {
+					ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
+					if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
+						self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
+					}
+				});
+				ui.separator();
+				if self.recent.is_empty() {
+					ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
+				}
+				let mut go: Option<(usize, PathBuf)> = None;
+				for p in &self.recent {
+					ui.horizontal(|ui| {
+						let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+						let folder = p.parent().map(|d| d.display().to_string()).unwrap_or_default();
+						if ui.button("Enter").on_hover_text("Enter data or design the forms").clicked() {
+							go = Some((0, p.clone()));
+						}
+						if ui.button("Analysis").clicked() {
+							go = Some((1, p.clone()));
+						}
+						if ui.button("Dashboard").clicked() {
+							go = Some((2, p.clone()));
+						}
+						ui.label(egui::RichText::new(name).strong());
+						ui.label(egui::RichText::new(folder).weak().small());
+					});
+				}
+				if let Some((i, p)) = go {
+					self.start(&TOOLS[i], Some(&p));
+				}
+			});
+		});
+	}
 }
 
 fn main() -> eframe::Result {
-    // portable (portable.txt beside the program): everything in Data/
-    let portable = epi_ui::portable::setup();
-    // a stop on a bug is written to logs/launcher.log in the settings folder
-    epi_ui::crash::install("launcher");
-    let mut args = std::env::args().skip(1);
-    let (mut shot, mut theme) = (None, None);
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--screenshot" => shot = args.next().map(PathBuf::from),
-            "--theme" => {
-                theme = match args.next().as_deref() {
-                    Some("light") => Some(egui::ThemePreference::Light),
-                    Some("dark") => Some(egui::ThemePreference::Dark),
-                    _ => None,
-                }
-            }
-            _ => {}
-        }
-    }
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Epi Info Sieben")
-            .with_inner_size([1040.0, 640.0])
-            .with_min_inner_size([420.0, 420.0]),
-        persist_window: shot.is_none(),
-        persistence_path: epi_ui::portable::settings(&portable, "launcher"),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "EpiInfo",
-        options,
-        Box::new(move |cc| {
-            epi_ui::fonts::install(&cc.egui_ctx);
-            if let Some(t) = theme {
-                cc.egui_ctx.set_theme(t);
-            }
-            Ok(Box::new(App::new(shot)))
-        }),
-    )
+	// portable (portable.txt beside the program): everything in Data/
+	let portable = epi_ui::portable::setup();
+	// a stop on a bug is written to logs/launcher.log in the settings folder
+	epi_ui::crash::install("launcher");
+	let mut args = std::env::args().skip(1);
+	let (mut shot, mut theme) = (None, None);
+	while let Some(a) = args.next() {
+		match a.as_str() {
+			"--screenshot" => shot = args.next().map(PathBuf::from),
+			"--theme" => {
+				theme = match args.next().as_deref() {
+					Some("light") => Some(egui::ThemePreference::Light),
+					Some("dark") => Some(egui::ThemePreference::Dark),
+					_ => None,
+				}
+			}
+			_ => {}
+		}
+	}
+	let options = eframe::NativeOptions {
+		viewport: egui::ViewportBuilder::default()
+			.with_title("Epi Info Sieben")
+			.with_inner_size([1040.0, 640.0])
+			.with_min_inner_size([420.0, 420.0]),
+		persist_window: shot.is_none(),
+		persistence_path: epi_ui::portable::settings(&portable, "launcher"),
+		..Default::default()
+	};
+	eframe::run_native(
+		"EpiInfo",
+		options,
+		Box::new(move |cc| {
+			epi_ui::fonts::install(&cc.egui_ctx);
+			if let Some(t) = theme {
+				cc.egui_ctx.set_theme(t);
+			}
+			Ok(Box::new(App::new(shot)))
+		}),
+	)
 }

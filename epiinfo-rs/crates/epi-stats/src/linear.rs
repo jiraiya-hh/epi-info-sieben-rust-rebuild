@@ -13,62 +13,64 @@ use crate::dist::{f_upper, t_quantile_upper, t_two_sided};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LinearTerm {
-    pub name: String,
-    pub coef: f64,
-    pub lower: f64,
-    pub upper: f64,
-    pub se: f64,
-    /// (coef / se)²
-    pub f: f64,
-    pub p: f64,
+	pub name: String,
+	pub coef: f64,
+	pub lower: f64,
+	pub upper: f64,
+	pub se: f64,
+	/// (coef / se)²
+	pub f: f64,
+	pub p: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Correlation {
-    pub r: f64,
-    pub t: f64,
-    pub p: f64,
+	pub r: f64,
+	pub t: f64,
+	pub p: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LinearFit {
-    /// The predictors, then "CONSTANT".
-    pub terms: Vec<LinearTerm>,
-    pub r_squared: f64,
-    pub regression_df: f64,
-    pub regression_ss: f64,
-    pub regression_ms: f64,
-    pub f: f64,
-    pub f_p: f64,
-    pub residual_df: f64,
-    pub residual_ss: f64,
-    pub residual_ms: f64,
-    pub total_df: f64,
-    pub total_ss: f64,
-    /// With one predictor: Pearson's r (signed) and Spearman's rho.
-    pub pearson: Option<Correlation>,
-    pub spearman: Option<Correlation>,
-    pub n: usize,
+	/// The predictors, then "CONSTANT".
+	pub terms: Vec<LinearTerm>,
+	pub r_squared: f64,
+	pub regression_df: f64,
+	pub regression_ss: f64,
+	pub regression_ms: f64,
+	pub f: f64,
+	pub f_p: f64,
+	pub residual_df: f64,
+	pub residual_ss: f64,
+	pub residual_ms: f64,
+	pub total_df: f64,
+	pub total_ss: f64,
+	/// With one predictor: Pearson's r (signed) and Spearman's rho.
+	pub pearson: Option<Correlation>,
+	pub spearman: Option<Correlation>,
+	pub n: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LinearError {
-    /// Fewer records than coefficients + 1.
-    TooFewRecords,
-    /// The terms are collinear (or a term is constant).
-    Singular,
+	/// Fewer records than coefficients + 1.
+	TooFewRecords,
+	/// The terms are collinear (or a term is constant).
+	Singular,
 }
 
 impl std::fmt::Display for LinearError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            LinearError::TooFewRecords => write!(f, "too few complete records for this many terms"),
-            LinearError::Singular => write!(
-                f,
-                "the terms are collinear (one is constant or a combination of others); remove one"
-            ),
-        }
-    }
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			LinearError::TooFewRecords => {
+				write!(f, "too few complete records for this many terms")
+			}
+			LinearError::Singular => write!(
+				f,
+				"the terms are collinear (one is constant or a combination of others); remove one"
+			),
+		}
+	}
 }
 
 impl std::error::Error for LinearError {}
@@ -76,25 +78,25 @@ impl std::error::Error for LinearError {}
 /// Fit `y` on the predictors `x[i]` (one row per record, without the
 /// intercept). `names` names the predictor columns.
 pub fn linear(
-    y: &[f64],
-    x: &[Vec<f64>],
-    names: &[String],
-    confidence: f64,
+	y: &[f64],
+	x: &[Vec<f64>],
+	names: &[String],
+	confidence: f64,
 ) -> Result<LinearFit, LinearError> {
-    linear_fit(y, x, None, names, confidence, true)
+	linear_fit(y, x, None, names, confidence, true)
 }
 
 /// As [`linear`], with frequency weights: a record of weight 3 counts as
 /// three, so the residual df is Σw − k (as the repeated records give;
 /// R's `lm(weights = )` treats weights as precision and uses n − k).
 pub fn linear_weighted(
-    y: &[f64],
-    x: &[Vec<f64>],
-    weights: Option<&[f64]>,
-    names: &[String],
-    confidence: f64,
+	y: &[f64],
+	x: &[Vec<f64>],
+	weights: Option<&[f64]>,
+	names: &[String],
+	confidence: f64,
 ) -> Result<LinearFit, LinearError> {
-    linear_fit(y, x, weights, names, confidence, true)
+	linear_fit(y, x, weights, names, confidence, true)
 }
 
 /// As [`linear_weighted`]; `intercept: false` fits without a constant
@@ -102,166 +104,174 @@ pub fn linear_weighted(
 /// uncentred total sum of squares, and the tests have one more degree of
 /// freedom.
 pub fn linear_fit(
-    y: &[f64],
-    x: &[Vec<f64>],
-    weights: Option<&[f64]>,
-    names: &[String],
-    confidence: f64,
-    intercept: bool,
+	y: &[f64],
+	x: &[Vec<f64>],
+	weights: Option<&[f64]>,
+	names: &[String],
+	confidence: f64,
+	intercept: bool,
 ) -> Result<LinearFit, LinearError> {
-    let n = y.len();
-    let k = names.len() + intercept as usize;
-    let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
-    let total_w: f64 = (0..n).map(wt).sum();
-    if n < k || total_w <= k as f64 {
-        return Err(LinearError::TooFewRecords);
-    }
-    // weighted least squares: rows scaled by √w; design by columns, intercept last
-    let sw: Vec<f64> = (0..n).map(|i| wt(i).sqrt()).collect();
-    let mut a: Vec<Vec<f64>> = (0..k)
-        .map(|j| {
-            (0..n).map(|i| sw[i] * if intercept && j == k - 1 { 1.0 } else { x[i][j] }).collect()
-        })
-        .collect();
-    let mut qty: Vec<f64> = (0..n).map(|i| sw[i] * y[i]).collect();
-    let mut r = vec![vec![0.0; k]; k];
-    let scale = a
-        .iter()
-        .map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt())
-        .fold(0.0_f64, f64::max)
-        .max(1e-300);
-    // Householder: reduce column j below the diagonal, applying to later
-    // columns and to y
-    for j in 0..k {
-        let norm = a[j][j..].iter().map(|v| v * v).sum::<f64>().sqrt();
-        if norm <= 1e-10 * scale {
-            return Err(LinearError::Singular);
-        }
-        let alpha = if a[j][j] > 0.0 { -norm } else { norm };
-        let mut v: Vec<f64> = a[j][j..].to_vec();
-        v[0] -= alpha;
-        let vv: f64 = v.iter().map(|t| t * t).sum();
-        let reflect = |col: &mut [f64]| {
-            let d: f64 = v.iter().zip(col.iter()).map(|(p, q)| p * q).sum::<f64>() * 2.0 / vv;
-            for (c, vi) in col.iter_mut().zip(&v) {
-                *c -= d * vi;
-            }
-        };
-        for c in j..k {
-            reflect(&mut a[c][j..]);
-        }
-        reflect(&mut qty[j..]);
-        for c in j..k {
-            r[j][c] = a[c][j];
-        }
-        if r[j][j].abs() <= 1e-10 * scale {
-            return Err(LinearError::Singular);
-        }
-    }
-    // coefficients: back substitution R b = (Qᵀy)[..k]
-    let mut b = vec![0.0; k];
-    for i in (0..k).rev() {
-        let s: f64 = (i + 1..k).map(|c| r[i][c] * b[c]).sum();
-        b[i] = (qty[i] - s) / r[i][i];
-    }
-    // R⁻¹ (upper triangular), then (XᵀX)⁻¹ = R⁻¹ R⁻ᵀ
-    let mut ri = vec![vec![0.0; k]; k];
-    for c in 0..k {
-        for i in (0..=c).rev() {
-            let s: f64 = (i + 1..=c).map(|m| r[i][m] * ri[m][c]).sum();
-            ri[i][c] = (if i == c { 1.0 } else { 0.0 } - s) / r[i][i];
-        }
-    }
-    let sse: f64 = qty[k..].iter().map(|v| v * v).sum();
-    let total_ss: f64 = if intercept {
-        let ybar = (0..n).map(|i| wt(i) * y[i]).sum::<f64>() / total_w;
-        (0..n).map(|i| wt(i) * (y[i] - ybar).powi(2)).sum()
-    } else {
-        (0..n).map(|i| wt(i) * y[i] * y[i]).sum()
-    };
-    let df = total_w - k as f64;
-    let mse = sse / df;
-    let tcrit = t_quantile_upper((1.0 - confidence) / 2.0, df);
-    let terms = (0..k)
-        .map(|j| {
-            let var: f64 = (j..k).map(|m| ri[j][m] * ri[j][m]).sum::<f64>() * mse;
-            let se = var.sqrt();
-            let f = (b[j] / se).powi(2);
-            LinearTerm {
-                name: if intercept && j == k - 1 { "CONSTANT".into() } else { names[j].clone() },
-                coef: b[j],
-                lower: b[j] - tcrit * se,
-                upper: b[j] + tcrit * se,
-                se,
-                f,
-                p: f_upper(f, 1.0, df),
-            }
-        })
-        .collect();
-    let reg_df = if intercept { (k - 1) as f64 } else { k as f64 };
-    let reg_ss = total_ss - sse;
-    let f = reg_ss / reg_df / mse;
-    let (pearson, spearman) = if intercept && k == 2 {
-        let xs: Vec<f64> = x.iter().map(|r| r[0]).collect();
-        let w: Vec<f64> = (0..n).map(wt).collect();
-        (Some(correlation(&xs, y, &w)), Some(correlation(&ranks(&xs, &w), &ranks(y, &w), &w)))
-    } else {
-        (None, None)
-    };
-    Ok(LinearFit {
-        terms,
-        r_squared: reg_ss / total_ss,
-        regression_df: reg_df,
-        regression_ss: reg_ss,
-        regression_ms: reg_ss / reg_df,
-        f,
-        f_p: f_upper(f, reg_df, df),
-        residual_df: df,
-        residual_ss: sse,
-        residual_ms: mse,
-        total_df: if intercept { total_w - 1.0 } else { total_w },
-        total_ss,
-        pearson,
-        spearman,
-        n,
-    })
+	let n = y.len();
+	let k = names.len() + intercept as usize;
+	let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
+	let total_w: f64 = (0..n).map(wt).sum();
+	if n < k || total_w <= k as f64 {
+		return Err(LinearError::TooFewRecords);
+	}
+	// weighted least squares: rows scaled by √w; design by columns, intercept last
+	let sw: Vec<f64> = (0..n).map(|i| wt(i).sqrt()).collect();
+	let mut a: Vec<Vec<f64>> = (0..k)
+		.map(|j| {
+			(0..n).map(|i| sw[i] * if intercept && j == k - 1 { 1.0 } else { x[i][j] })
+				.collect()
+		})
+		.collect();
+	let mut qty: Vec<f64> = (0..n).map(|i| sw[i] * y[i]).collect();
+	let mut r = vec![vec![0.0; k]; k];
+	let scale =
+		a.iter().map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt())
+			.fold(0.0_f64, f64::max)
+			.max(1e-300);
+	// Householder: reduce column j below the diagonal, applying to later
+	// columns and to y
+	for j in 0..k {
+		let norm = a[j][j..].iter().map(|v| v * v).sum::<f64>().sqrt();
+		if norm <= 1e-10 * scale {
+			return Err(LinearError::Singular);
+		}
+		let alpha = if a[j][j] > 0.0 { -norm } else { norm };
+		let mut v: Vec<f64> = a[j][j..].to_vec();
+		v[0] -= alpha;
+		let vv: f64 = v.iter().map(|t| t * t).sum();
+		let reflect = |col: &mut [f64]| {
+			let d: f64 = v.iter().zip(col.iter()).map(|(p, q)| p * q).sum::<f64>()
+				* 2.0 / vv;
+			for (c, vi) in col.iter_mut().zip(&v) {
+				*c -= d * vi;
+			}
+		};
+		for c in j..k {
+			reflect(&mut a[c][j..]);
+		}
+		reflect(&mut qty[j..]);
+		for c in j..k {
+			r[j][c] = a[c][j];
+		}
+		if r[j][j].abs() <= 1e-10 * scale {
+			return Err(LinearError::Singular);
+		}
+	}
+	// coefficients: back substitution R b = (Qᵀy)[..k]
+	let mut b = vec![0.0; k];
+	for i in (0..k).rev() {
+		let s: f64 = (i + 1..k).map(|c| r[i][c] * b[c]).sum();
+		b[i] = (qty[i] - s) / r[i][i];
+	}
+	// R⁻¹ (upper triangular), then (XᵀX)⁻¹ = R⁻¹ R⁻ᵀ
+	let mut ri = vec![vec![0.0; k]; k];
+	for c in 0..k {
+		for i in (0..=c).rev() {
+			let s: f64 = (i + 1..=c).map(|m| r[i][m] * ri[m][c]).sum();
+			ri[i][c] = (if i == c { 1.0 } else { 0.0 } - s) / r[i][i];
+		}
+	}
+	let sse: f64 = qty[k..].iter().map(|v| v * v).sum();
+	let total_ss: f64 = if intercept {
+		let ybar = (0..n).map(|i| wt(i) * y[i]).sum::<f64>() / total_w;
+		(0..n).map(|i| wt(i) * (y[i] - ybar).powi(2)).sum()
+	} else {
+		(0..n).map(|i| wt(i) * y[i] * y[i]).sum()
+	};
+	let df = total_w - k as f64;
+	let mse = sse / df;
+	let tcrit = t_quantile_upper((1.0 - confidence) / 2.0, df);
+	let terms = (0..k)
+		.map(|j| {
+			let var: f64 = (j..k).map(|m| ri[j][m] * ri[j][m]).sum::<f64>() * mse;
+			let se = var.sqrt();
+			let f = (b[j] / se).powi(2);
+			LinearTerm {
+				name: if intercept && j == k - 1 {
+					"CONSTANT".into()
+				} else {
+					names[j].clone()
+				},
+				coef: b[j],
+				lower: b[j] - tcrit * se,
+				upper: b[j] + tcrit * se,
+				se,
+				f,
+				p: f_upper(f, 1.0, df),
+			}
+		})
+		.collect();
+	let reg_df = if intercept { (k - 1) as f64 } else { k as f64 };
+	let reg_ss = total_ss - sse;
+	let f = reg_ss / reg_df / mse;
+	let (pearson, spearman) = if intercept && k == 2 {
+		let xs: Vec<f64> = x.iter().map(|r| r[0]).collect();
+		let w: Vec<f64> = (0..n).map(wt).collect();
+		(
+			Some(correlation(&xs, y, &w)),
+			Some(correlation(&ranks(&xs, &w), &ranks(y, &w), &w)),
+		)
+	} else {
+		(None, None)
+	};
+	Ok(LinearFit {
+		terms,
+		r_squared: reg_ss / total_ss,
+		regression_df: reg_df,
+		regression_ss: reg_ss,
+		regression_ms: reg_ss / reg_df,
+		f,
+		f_p: f_upper(f, reg_df, df),
+		residual_df: df,
+		residual_ss: sse,
+		residual_ms: mse,
+		total_df: if intercept { total_w - 1.0 } else { total_w },
+		total_ss,
+		pearson,
+		spearman,
+		n,
+	})
 }
 
 /// Pearson's r (frequency weights `w`) with t = r·√((N−2)/(1−r²)), df
 /// N − 2, N = Σw.
 fn correlation(x: &[f64], y: &[f64], w: &[f64]) -> Correlation {
-    let n: f64 = w.iter().sum();
-    let mx = x.iter().zip(w).map(|(a, w)| a * w).sum::<f64>() / n;
-    let my = y.iter().zip(w).map(|(b, w)| b * w).sum::<f64>() / n;
-    let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
-    for i in 0..x.len() {
-        sxy += w[i] * (x[i] - mx) * (y[i] - my);
-        sxx += w[i] * (x[i] - mx).powi(2);
-        syy += w[i] * (y[i] - my).powi(2);
-    }
-    let r = sxy / (sxx * syy).sqrt();
-    let t = ((n - 2.0) * r * r / (1.0 - r * r)).sqrt();
-    Correlation { r, t, p: t_two_sided(t, n - 2.0) }
+	let n: f64 = w.iter().sum();
+	let mx = x.iter().zip(w).map(|(a, w)| a * w).sum::<f64>() / n;
+	let my = y.iter().zip(w).map(|(b, w)| b * w).sum::<f64>() / n;
+	let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
+	for i in 0..x.len() {
+		sxy += w[i] * (x[i] - mx) * (y[i] - my);
+		sxx += w[i] * (x[i] - mx).powi(2);
+		syy += w[i] * (y[i] - my).powi(2);
+	}
+	let r = sxy / (sxx * syy).sqrt();
+	let t = ((n - 2.0) * r * r / (1.0 - r * r)).sqrt();
+	Correlation { r, t, p: t_two_sided(t, n - 2.0) }
 }
 
 /// Mid-ranks with frequency weights `w`: a tie group of total weight W
 /// after C ranked records gets C + (W + 1)/2 (1..n with weights all 1).
 fn ranks(v: &[f64], w: &[f64]) -> Vec<f64> {
-    let mut idx: Vec<usize> = (0..v.len()).collect();
-    idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
-    let mut out = vec![0.0; v.len()];
-    let (mut i, mut below) = (0, 0.0);
-    while i < idx.len() {
-        let mut j = i;
-        while j + 1 < idx.len() && v[idx[j + 1]] == v[idx[i]] {
-            j += 1;
-        }
-        let tie: f64 = idx[i..=j].iter().map(|&m| w[m]).sum();
-        for &m in &idx[i..=j] {
-            out[m] = below + (tie + 1.0) / 2.0;
-        }
-        below += tie;
-        i = j + 1;
-    }
-    out
+	let mut idx: Vec<usize> = (0..v.len()).collect();
+	idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
+	let mut out = vec![0.0; v.len()];
+	let (mut i, mut below) = (0, 0.0);
+	while i < idx.len() {
+		let mut j = i;
+		while j + 1 < idx.len() && v[idx[j + 1]] == v[idx[i]] {
+			j += 1;
+		}
+		let tie: f64 = idx[i..=j].iter().map(|&m| w[m]).sum();
+		for &m in &idx[i..=j] {
+			out[m] = below + (tie + 1.0) / 2.0;
+		}
+		below += tie;
+		i = j + 1;
+	}
+	out
 }

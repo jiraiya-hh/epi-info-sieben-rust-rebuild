@@ -19,228 +19,231 @@ use crate::dist::{chi2_sf, f_upper, t_quantile_upper, t_two_sided};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Descriptives {
-    pub obs: f64,
-    pub total: f64,
-    pub mean: f64,
-    pub variance: f64,
-    pub std_dev: f64,
-    pub std_err: f64,
-    pub min: f64,
-    pub p25: f64,
-    pub median: f64,
-    pub p75: f64,
-    pub max: f64,
-    pub mode: f64,
-    pub mode_tied: bool,
-    /// t-test of mean = 0 (Epi Info's "T Statistic", n − 1 df).
-    pub t_zero: f64,
-    pub t_zero_p: f64,
+	pub obs: f64,
+	pub total: f64,
+	pub mean: f64,
+	pub variance: f64,
+	pub std_dev: f64,
+	pub std_err: f64,
+	pub min: f64,
+	pub p25: f64,
+	pub median: f64,
+	pub p75: f64,
+	pub max: f64,
+	pub mode: f64,
+	pub mode_tied: bool,
+	/// t-test of mean = 0 (Epi Info's "T Statistic", n − 1 df).
+	pub t_zero: f64,
+	pub t_zero_p: f64,
 }
 
 /// Descriptive statistics of `values` (missing values already removed).
 /// `None` for an empty list.
 pub fn describe(values: &[f64]) -> Option<Descriptives> {
-    let n = values.len();
-    if n == 0 {
-        return None;
-    }
-    let mut v = values.to_vec();
-    v.sort_by(|a, b| a.total_cmp(b));
-    let nf = n as f64;
-    let total: f64 = v.iter().sum();
-    let mean = total / nf;
-    let variance = v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (nf - 1.0);
-    let std_dev = variance.sqrt();
-    let std_err = std_dev / nf.sqrt();
-    let t_zero = mean / std_err;
-    let (mode, mode_tied) = mode(&v);
-    Some(Descriptives {
-        obs: nf,
-        total,
-        mean,
-        variance,
-        std_dev,
-        std_err,
-        min: v[0],
-        p25: percentile(&v, 0.25),
-        median: percentile(&v, 0.5),
-        p75: percentile(&v, 0.75),
-        max: v[n - 1],
-        mode,
-        mode_tied,
-        t_zero,
-        t_zero_p: t_two_sided(t_zero, nf - 1.0),
-    })
+	let n = values.len();
+	if n == 0 {
+		return None;
+	}
+	let mut v = values.to_vec();
+	v.sort_by(|a, b| a.total_cmp(b));
+	let nf = n as f64;
+	let total: f64 = v.iter().sum();
+	let mean = total / nf;
+	let variance = v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (nf - 1.0);
+	let std_dev = variance.sqrt();
+	let std_err = std_dev / nf.sqrt();
+	let t_zero = mean / std_err;
+	let (mode, mode_tied) = mode(&v);
+	Some(Descriptives {
+		obs: nf,
+		total,
+		mean,
+		variance,
+		std_dev,
+		std_err,
+		min: v[0],
+		p25: percentile(&v, 0.25),
+		median: percentile(&v, 0.5),
+		p75: percentile(&v, 0.75),
+		max: v[n - 1],
+		mode,
+		mode_tied,
+		t_zero,
+		t_zero_p: t_two_sided(t_zero, nf - 1.0),
+	})
 }
 
 /// Epi Info's percentile of sorted values (R type 2).
 fn percentile(sorted: &[f64], p: f64) -> f64 {
-    let n = sorted.len();
-    let pos = n as f64 * p;
-    let k = pos.floor() as usize;
-    if (pos - pos.floor()).abs() < 1e-12 && k >= 1 && k < n {
-        (sorted[k - 1] + sorted[k]) / 2.0
-    } else {
-        sorted[(pos.ceil() as usize).clamp(1, n) - 1]
-    }
+	let n = sorted.len();
+	let pos = n as f64 * p;
+	let k = pos.floor() as usize;
+	if (pos - pos.floor()).abs() < 1e-12 && k >= 1 && k < n {
+		(sorted[k - 1] + sorted[k]) / 2.0
+	} else {
+		sorted[(pos.ceil() as usize).clamp(1, n) - 1]
+	}
 }
 
 fn mode(sorted: &[f64]) -> (f64, bool) {
-    let mut tied = false;
-    let (mut best, mut best_n) = (sorted[0], 0);
-    let mut i = 0;
-    while i < sorted.len() {
-        let j = sorted[i..].iter().take_while(|x| **x == sorted[i]).count();
-        if j > best_n {
-            best = sorted[i];
-            best_n = j;
-            tied = false;
-        } else if j == best_n {
-            tied = true;
-        }
-        i += j;
-    }
-    (best, tied)
+	let mut tied = false;
+	let (mut best, mut best_n) = (sorted[0], 0);
+	let mut i = 0;
+	while i < sorted.len() {
+		let j = sorted[i..].iter().take_while(|x| **x == sorted[i]).count();
+		if j > best_n {
+			best = sorted[i];
+			best_n = j;
+			tied = false;
+		} else if j == best_n {
+			tied = true;
+		}
+		i += j;
+	}
+	(best, tied)
 }
 
 /// A test statistic with degrees of freedom and p-value.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Test {
-    pub statistic: f64,
-    pub df: f64,
-    pub p: f64,
+	pub statistic: f64,
+	pub df: f64,
+	pub p: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Anova {
-    pub ss_between: f64,
-    pub df_between: f64,
-    pub ms_between: f64,
-    pub ss_within: f64,
-    pub df_within: f64,
-    pub ms_within: f64,
-    pub f: f64,
-    pub p: f64,
+	pub ss_between: f64,
+	pub df_between: f64,
+	pub ms_between: f64,
+	pub ss_within: f64,
+	pub df_within: f64,
+	pub ms_within: f64,
+	pub f: f64,
+	pub p: f64,
 }
 
 /// A two-group t-test with the 95% interval for the difference in means.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TTest {
-    pub diff: f64,
-    pub lower: f64,
-    pub upper: f64,
-    pub t: f64,
-    pub df: f64,
-    pub p: f64,
+	pub diff: f64,
+	pub lower: f64,
+	pub upper: f64,
+	pub t: f64,
+	pub df: f64,
+	pub p: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GroupTests {
-    pub anova: Anova,
-    /// Bartlett's test for equal variances: NaN when a group has fewer than
-    /// two values; infinite (p = 0) when some but not all groups have no
-    /// spread, as R's `bartlett.test` (CDC's code silently resets its sums
-    /// there).
-    pub bartlett: Test,
-    pub kruskal_wallis: Test,
-    /// Only for exactly two groups: (pooled, Welch).
-    pub t_tests: Option<(TTest, TTest)>,
+	pub anova: Anova,
+	/// Bartlett's test for equal variances: NaN when a group has fewer than
+	/// two values; infinite (p = 0) when some but not all groups have no
+	/// spread, as R's `bartlett.test` (CDC's code silently resets its sums
+	/// there).
+	pub bartlett: Test,
+	pub kruskal_wallis: Test,
+	/// Only for exactly two groups: (pooled, Welch).
+	pub t_tests: Option<(TTest, TTest)>,
 }
 
 /// Compare the means of two or more groups. `None` with fewer than two
 /// non-empty groups.
 pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
-    let groups: Vec<&Vec<f64>> = groups.iter().filter(|g| !g.is_empty()).collect();
-    let k = groups.len();
-    if k < 2 {
-        return None;
-    }
-    let d: Vec<Descriptives> = groups.iter().map(|g| describe(g).expect("non-empty")).collect();
-    let n_total: f64 = d.iter().map(|x| x.obs).sum();
-    let grand = d.iter().map(|x| x.total).sum::<f64>() / n_total;
+	let groups: Vec<&Vec<f64>> = groups.iter().filter(|g| !g.is_empty()).collect();
+	let k = groups.len();
+	if k < 2 {
+		return None;
+	}
+	let d: Vec<Descriptives> = groups.iter().map(|g| describe(g).expect("non-empty")).collect();
+	let n_total: f64 = d.iter().map(|x| x.obs).sum();
+	let grand = d.iter().map(|x| x.total).sum::<f64>() / n_total;
 
-    let ss_between: f64 = d.iter().map(|x| x.obs * (x.mean - grand).powi(2)).sum();
-    let ss_within: f64 =
-        d.iter().map(|x| if x.obs > 1.0 { (x.obs - 1.0) * x.variance } else { 0.0 }).sum();
-    let (df_b, df_w) = (k as f64 - 1.0, n_total - k as f64);
-    let (ms_b, ms_w) = (ss_between / df_b, ss_within / df_w);
-    let f = ms_b / ms_w;
-    let anova = Anova {
-        ss_between,
-        df_between: df_b,
-        ms_between: ms_b,
-        ss_within,
-        df_within: df_w,
-        ms_within: ms_w,
-        f,
-        p: f_upper(f, df_b, df_w),
-    };
+	let ss_between: f64 = d.iter().map(|x| x.obs * (x.mean - grand).powi(2)).sum();
+	let ss_within: f64 =
+		d.iter().map(|x| if x.obs > 1.0 { (x.obs - 1.0) * x.variance } else { 0.0 }).sum();
+	let (df_b, df_w) = (k as f64 - 1.0, n_total - k as f64);
+	let (ms_b, ms_w) = (ss_between / df_b, ss_within / df_w);
+	let f = ms_b / ms_w;
+	let anova = Anova {
+		ss_between,
+		df_between: df_b,
+		ms_between: ms_b,
+		ss_within,
+		df_within: df_w,
+		ms_within: ms_w,
+		f,
+		p: f_upper(f, df_b, df_w),
+	};
 
-    // Bartlett
-    let bartlett_stat = if d.iter().any(|x| x.obs < 2.0) {
-        f64::NAN
-    } else {
-        let sum_inv: f64 = d.iter().map(|x| 1.0 / (x.obs - 1.0)).sum();
-        let sum_log: f64 = d.iter().map(|x| (x.obs - 1.0) * x.variance.ln()).sum();
-        let c = 1.0 + (sum_inv - 1.0 / df_w) / (3.0 * df_b);
-        (df_w * ms_w.ln() - sum_log) / c
-    };
-    let bartlett = Test { statistic: bartlett_stat, df: df_b, p: chi2_sf(bartlett_stat, df_b) };
+	// Bartlett
+	let bartlett_stat = if d.iter().any(|x| x.obs < 2.0) {
+		f64::NAN
+	} else {
+		let sum_inv: f64 = d.iter().map(|x| 1.0 / (x.obs - 1.0)).sum();
+		let sum_log: f64 = d.iter().map(|x| (x.obs - 1.0) * x.variance.ln()).sum();
+		let c = 1.0 + (sum_inv - 1.0 / df_w) / (3.0 * df_b);
+		(df_w * ms_w.ln() - sum_log) / c
+	};
+	let bartlett = Test { statistic: bartlett_stat, df: df_b, p: chi2_sf(bartlett_stat, df_b) };
 
-    // Kruskal–Wallis with midranks and the tie correction.
-    let mut all: Vec<(f64, usize)> =
-        groups.iter().enumerate().flat_map(|(gi, g)| g.iter().map(move |&x| (x, gi))).collect();
-    all.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut rank_sum = vec![0.0; k];
-    let mut ties = 0.0;
-    let mut i = 0;
-    while i < all.len() {
-        let j = all[i..].iter().take_while(|x| x.0 == all[i].0).count();
-        let mid = (i + 1 + i + j) as f64 / 2.0;
-        for x in &all[i..i + j] {
-            rank_sum[x.1] += mid;
-        }
-        let t = j as f64;
-        ties += t * t * t - t;
-        i += j;
-    }
-    let h0: f64 = rank_sum.iter().zip(&d).map(|(r, x)| r * r / x.obs).sum::<f64>() * 12.0
-        / (n_total * (n_total + 1.0))
-        - 3.0 * (n_total + 1.0);
-    let h = h0 / (1.0 - ties / (n_total.powi(3) - n_total));
-    let kruskal_wallis = Test { statistic: h, df: df_b, p: chi2_sf(h, df_b) };
+	// Kruskal–Wallis with midranks and the tie correction.
+	let mut all: Vec<(f64, usize)> = groups
+		.iter()
+		.enumerate()
+		.flat_map(|(gi, g)| g.iter().map(move |&x| (x, gi)))
+		.collect();
+	all.sort_by(|a, b| a.0.total_cmp(&b.0));
+	let mut rank_sum = vec![0.0; k];
+	let mut ties = 0.0;
+	let mut i = 0;
+	while i < all.len() {
+		let j = all[i..].iter().take_while(|x| x.0 == all[i].0).count();
+		let mid = (i + 1 + i + j) as f64 / 2.0;
+		for x in &all[i..i + j] {
+			rank_sum[x.1] += mid;
+		}
+		let t = j as f64;
+		ties += t * t * t - t;
+		i += j;
+	}
+	let h0: f64 = rank_sum.iter().zip(&d).map(|(r, x)| r * r / x.obs).sum::<f64>() * 12.0
+		/ (n_total * (n_total + 1.0))
+		- 3.0 * (n_total + 1.0);
+	let h = h0 / (1.0 - ties / (n_total.powi(3) - n_total));
+	let kruskal_wallis = Test { statistic: h, df: df_b, p: chi2_sf(h, df_b) };
 
-    let t_tests = (k == 2).then(|| {
-        let (a, b) = (&d[0], &d[1]);
-        let diff = a.mean - b.mean;
-        // pooled
-        let df = a.obs + b.obs - 2.0;
-        let sp = (((a.obs - 1.0) * a.variance + (b.obs - 1.0) * b.variance) / df).sqrt();
-        let se = sp * (1.0 / a.obs + 1.0 / b.obs).sqrt();
-        let tq = t_quantile_upper(0.025, df);
-        let pooled = TTest {
-            diff,
-            lower: diff - tq * se,
-            upper: diff + tq * se,
-            t: diff / se,
-            df,
-            p: t_two_sided(diff / se, df),
-        };
-        // Welch–Satterthwaite
-        let (va, vb) = (a.variance / a.obs, b.variance / b.obs);
-        let se_u = (va + vb).sqrt();
-        let df_u = (va + vb).powi(2) / (va * va / (a.obs - 1.0) + vb * vb / (b.obs - 1.0));
-        let tq_u = t_quantile_upper(0.025, df_u);
-        let welch = TTest {
-            diff,
-            lower: diff - tq_u * se_u,
-            upper: diff + tq_u * se_u,
-            t: diff / se_u,
-            df: df_u,
-            p: t_two_sided(diff / se_u, df_u),
-        };
-        (pooled, welch)
-    });
+	let t_tests = (k == 2).then(|| {
+		let (a, b) = (&d[0], &d[1]);
+		let diff = a.mean - b.mean;
+		// pooled
+		let df = a.obs + b.obs - 2.0;
+		let sp = (((a.obs - 1.0) * a.variance + (b.obs - 1.0) * b.variance) / df).sqrt();
+		let se = sp * (1.0 / a.obs + 1.0 / b.obs).sqrt();
+		let tq = t_quantile_upper(0.025, df);
+		let pooled = TTest {
+			diff,
+			lower: diff - tq * se,
+			upper: diff + tq * se,
+			t: diff / se,
+			df,
+			p: t_two_sided(diff / se, df),
+		};
+		// Welch–Satterthwaite
+		let (va, vb) = (a.variance / a.obs, b.variance / b.obs);
+		let se_u = (va + vb).sqrt();
+		let df_u = (va + vb).powi(2) / (va * va / (a.obs - 1.0) + vb * vb / (b.obs - 1.0));
+		let tq_u = t_quantile_upper(0.025, df_u);
+		let welch = TTest {
+			diff,
+			lower: diff - tq_u * se_u,
+			upper: diff + tq_u * se_u,
+			t: diff / se_u,
+			df: df_u,
+			p: t_two_sided(diff / se_u, df_u),
+		};
+		(pooled, welch)
+	});
 
-    Some(GroupTests { anova, bartlett, kruskal_wallis, t_tests })
+	Some(GroupTests { anova, bartlett, kruskal_wallis, t_tests })
 }

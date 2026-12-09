@@ -4,70 +4,73 @@
 use std::path::PathBuf;
 
 fn run(src: &str) -> Result<(String, epi_data::Dataset), String> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let mut s = epi_analysis::program::Session::new(dir);
-    let p = epi_analysis::program::parse(src).map_err(|e| e.to_string())?;
-    s.run(&p).map_err(|e| e.to_string())?;
-    Ok((s.output, s.data.unwrap_or_default()))
+	let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+	let mut s = epi_analysis::program::Session::new(dir);
+	let p = epi_analysis::program::parse(src).map_err(|e| e.to_string())?;
+	s.run(&p).map_err(|e| e.to_string())?;
+	Ok((s.output, s.data.unwrap_or_default()))
 }
 
 #[test]
 fn process_deleted_records() {
-    use epi_data::project::{FieldDef, FieldType, FieldValue, Project};
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("set-tests");
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("cases.db");
-    let _ = std::fs::remove_file(&path);
-    let mut p = Project::create(&path, "Cases").unwrap();
-    let f = p.add_form("Cases").unwrap();
-    p.add_field("Cases", f.pages[0].page_id, &FieldDef::new("Age", "Age", FieldType::Number))
-        .unwrap();
-    let f = p.form("Cases").unwrap();
-    let ids: Vec<String> = [30.0, 4.0, 61.0]
-        .iter()
-        .map(|a| p.save(&f, None, &[("Age".into(), FieldValue::Number(*a))]).unwrap())
-        .collect();
-    p.set_deleted(&f, &ids[1], true).unwrap();
-    drop(p);
-    let read = format!("READ {{{}}}:Cases\n", path.display());
-    assert_eq!(run(&read).unwrap().1.rows(), 2);
-    // SET after READ reads the form again
-    let (out, d) = run(&format!("{read}SET PROCESS = DELETED\n")).unwrap();
-    assert!(out.contains("READ again: 1 records"), "{out}");
-    assert_eq!(d.column("Age").unwrap().data.display(0).as_deref(), Some("4"));
-    assert_eq!(run(&format!("SET PROCESS = BOTH\n{read}")).unwrap().1.rows(), 3);
-    assert_eq!(run(&format!("SET DELETED = NO\n{read}")).unwrap().1.rows(), 2);
-    assert!(run("SET PROCESS = SOME\n").unwrap_err().contains("UNDELETED, DELETED or BOTH"));
+	use epi_data::project::{FieldDef, FieldType, FieldValue, Project};
+	let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("set-tests");
+	std::fs::create_dir_all(&dir).unwrap();
+	let path = dir.join("cases.db");
+	let _ = std::fs::remove_file(&path);
+	let mut p = Project::create(&path, "Cases").unwrap();
+	let f = p.add_form("Cases").unwrap();
+	p.add_field("Cases", f.pages[0].page_id, &FieldDef::new("Age", "Age", FieldType::Number))
+		.unwrap();
+	let f = p.form("Cases").unwrap();
+	let ids: Vec<String> = [30.0, 4.0, 61.0]
+		.iter()
+		.map(|a| p.save(&f, None, &[("Age".into(), FieldValue::Number(*a))]).unwrap())
+		.collect();
+	p.set_deleted(&f, &ids[1], true).unwrap();
+	drop(p);
+	let read = format!("READ {{{}}}:Cases\n", path.display());
+	assert_eq!(run(&read).unwrap().1.rows(), 2);
+	// SET after READ reads the form again
+	let (out, d) = run(&format!("{read}SET PROCESS = DELETED\n")).unwrap();
+	assert!(out.contains("READ again: 1 records"), "{out}");
+	assert_eq!(d.column("Age").unwrap().data.display(0).as_deref(), Some("4"));
+	assert_eq!(run(&format!("SET PROCESS = BOTH\n{read}")).unwrap().1.rows(), 3);
+	assert_eq!(run(&format!("SET DELETED = NO\n{read}")).unwrap().1.rows(), 2);
+	assert!(run("SET PROCESS = SOME\n").unwrap_err().contains("UNDELETED, DELETED or BOTH"));
 }
 
 #[test]
 fn freq_and_tables_follow_the_settings() {
-    // defaults: no missing row, Yes/No, percents and statistics
-    let (out, _) = run("READ {cases.csv}\nFREQ ILL\nTABLES VILLAGE ILL\n").unwrap();
-    assert!(
-        out.contains("Conf Limits")
-            && out.contains("Row %")
-            && out.contains("Col %")
-            && out.contains("Odds ratio"),
-        "{out}"
-    );
-    let (out, _) = run("READ {cases.csv}\nSET YN = \"Oui\", \"Non\", \"Manque\" STATISTICS = NONE PERCENTS = OFF\nFREQ ILL\nTABLES VILLAGE ILL\n").unwrap();
-    assert!(out.contains("Oui") && out.contains("Non"), "{out}");
-    assert!(
-        !out.contains("Conf Limits") && !out.contains("Row %") && !out.contains("Odds ratio"),
-        "{out}"
-    );
-    assert!(out.contains("STATISTICS = NONE"), "{out}");
-    // (+) alone; screen-only options are accepted and said to do nothing
-    let (out, _) = run("SET (+) = \"Ill\" HYPERLINKS = ON\nREAD {cases.csv}\nFREQ ILL\n").unwrap();
-    assert!(out.contains("Ill ") && out.contains("HYPERLINKS changes nothing"), "{out}");
-    assert!(run("SET COLOR = RED\n").unwrap_err().contains("no option COLOR"));
+	// defaults: no missing row, Yes/No, percents and statistics
+	let (out, _) = run("READ {cases.csv}\nFREQ ILL\nTABLES VILLAGE ILL\n").unwrap();
+	assert!(
+		out.contains("Conf Limits")
+			&& out.contains("Row %")
+			&& out.contains("Col %")
+			&& out.contains("Odds ratio"),
+		"{out}"
+	);
+	let (out, _) = run("READ {cases.csv}\nSET YN = \"Oui\", \"Non\", \"Manque\" STATISTICS = NONE PERCENTS = OFF\nFREQ ILL\nTABLES VILLAGE ILL\n").unwrap();
+	assert!(out.contains("Oui") && out.contains("Non"), "{out}");
+	assert!(
+		!out.contains("Conf Limits")
+			&& !out.contains("Row %")
+			&& !out.contains("Odds ratio"),
+		"{out}"
+	);
+	assert!(out.contains("STATISTICS = NONE"), "{out}");
+	// (+) alone; screen-only options are accepted and said to do nothing
+	let (out, _) =
+		run("SET (+) = \"Ill\" HYPERLINKS = ON\nREAD {cases.csv}\nFREQ ILL\n").unwrap();
+	assert!(out.contains("Ill ") && out.contains("HYPERLINKS changes nothing"), "{out}");
+	assert!(run("SET COLOR = RED\n").unwrap_err().contains("no option COLOR"));
 }
 
 #[test]
 fn missing_values_counted_when_asked() {
-    let (out, _) = run("READ {cases.csv}\nSET MISSING = ON\nFREQ ONSET\n").unwrap();
-    assert!(out.contains("(.)"), "{out}");
-    let (out, _) = run("READ {cases.csv}\nFREQ ONSET\n").unwrap();
-    assert!(!out.contains("(.) ") && out.contains("missing, not counted"), "{out}");
+	let (out, _) = run("READ {cases.csv}\nSET MISSING = ON\nFREQ ONSET\n").unwrap();
+	assert!(out.contains("(.)"), "{out}");
+	let (out, _) = run("READ {cases.csv}\nFREQ ONSET\n").unwrap();
+	assert!(!out.contains("(.) ") && out.contains("missing, not counted"), "{out}");
 }

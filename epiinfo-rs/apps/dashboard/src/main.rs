@@ -18,1229 +18,1349 @@ use std::time::{Duration, Instant};
 const DEFAULT_FILE: &str = "~/Documents/EpiInfo/dashboard.pgm";
 
 struct App {
-    dash: Dashboard,
-    /// The dashboard file (open / save), as typed.
-    file: String,
-    results: Option<Results>,
-    /// Problem reading the data or the filter.
-    error: Option<String>,
-    status: String,
-    /// Forms/tables/sheets of the data file.
-    parts: Vec<String>,
-    /// Card being edited.
-    editing: Option<usize>,
-    auto: bool,
-    /// The recoded-variables panel is open; Fill ranges boxes per recode.
-    recoding: bool,
-    filtering: bool,
-    fill: std::collections::HashMap<usize, (String, String, String)>,
-    last_run: Instant,
-    /// Bumped on every run so graph images are redrawn.
-    run_id: u64,
-    dirty: bool,
-    shot: Option<Shot>,
-    /// The system's Open / Save window.
-    files: epi_ui::files::FileWindow,
-    /// Map files' attribute names (or why they could not be read), by path.
-    map_attrs: std::collections::HashMap<String, Result<Vec<String>, String>>,
+	dash: Dashboard,
+	/// The dashboard file (open / save), as typed.
+	file: String,
+	results: Option<Results>,
+	/// Problem reading the data or the filter.
+	error: Option<String>,
+	status: String,
+	/// Forms/tables/sheets of the data file.
+	parts: Vec<String>,
+	/// Card being edited.
+	editing: Option<usize>,
+	auto: bool,
+	/// The recoded-variables panel is open; Fill ranges boxes per recode.
+	recoding: bool,
+	filtering: bool,
+	fill: std::collections::HashMap<usize, (String, String, String)>,
+	last_run: Instant,
+	/// Bumped on every run so graph images are redrawn.
+	run_id: u64,
+	dirty: bool,
+	shot: Option<Shot>,
+	/// The system's Open / Save window.
+	files: epi_ui::files::FileWindow,
+	/// Map files' attribute names (or why they could not be read), by path.
+	map_attrs: std::collections::HashMap<String, Result<Vec<String>, String>>,
 }
 
 struct Shot {
-    path: PathBuf,
-    frames: u32,
-    requested: bool,
-    done: Arc<AtomicBool>,
+	path: PathBuf,
+	frames: u32,
+	requested: bool,
+	done: Arc<AtomicBool>,
 }
 
 impl App {
-    fn new(file: Option<String>, shot: Option<PathBuf>) -> App {
-        // a project or data file (from the start window) is the data, not
-        // a saved dashboard
-        let data = file.clone().filter(|f| !f.to_ascii_lowercase().ends_with(".pgm"));
-        let file = if data.is_some() { None } else { file };
-        let mut app = App {
-            dash: Dashboard::default(),
-            file: file.clone().unwrap_or_else(|| DEFAULT_FILE.into()),
-            results: None,
-            error: None,
-            status:
-                "Press Open… to choose the data (CSV, Excel, Epi Info project); then add cards."
-                    .into(),
-            parts: Vec::new(),
-            editing: None,
-            auto: false,
-            recoding: false,
-            filtering: false,
-            fill: Default::default(),
-            last_run: Instant::now(),
-            run_id: 0,
-            dirty: false,
-            files: Default::default(),
-            map_attrs: Default::default(),
-            shot: shot.map(|path| Shot {
-                path,
-                frames: 0,
-                requested: false,
-                done: Arc::new(AtomicBool::new(false)),
-            }),
-        };
-        if file.is_some() {
-            app.open_file();
-        }
-        if let Some(d) = data {
-            app.dash.source = d;
-            app.open_data();
-        }
-        app
-    }
+	fn new(file: Option<String>, shot: Option<PathBuf>) -> App {
+		// a project or data file (from the start window) is the data, not
+		// a saved dashboard
+		let data = file.clone().filter(|f| !f.to_ascii_lowercase().ends_with(".pgm"));
+		let file = if data.is_some() { None } else { file };
+		let mut app = App {
+			dash: Dashboard::default(),
+			file: file.clone().unwrap_or_else(|| DEFAULT_FILE.into()),
+			results: None,
+			error: None,
+			status:
+				"Press Open… to choose the data (CSV, Excel, Epi Info project); then add cards."
+					.into(),
+			parts: Vec::new(),
+			editing: None,
+			auto: false,
+			recoding: false,
+			filtering: false,
+			fill: Default::default(),
+			last_run: Instant::now(),
+			run_id: 0,
+			dirty: false,
+			files: Default::default(),
+			map_attrs: Default::default(),
+			shot: shot.map(|path| Shot {
+				path,
+				frames: 0,
+				requested: false,
+				done: Arc::new(AtomicBool::new(false)),
+			}),
+		};
+		if file.is_some() {
+			app.open_file();
+		}
+		if let Some(d) = data {
+			app.dash.source = d;
+			app.open_data();
+		}
+		app
+	}
 
-    fn choose(&mut self, ctx: &egui::Context, what: &'static str) {
-        use epi_ui::files::{start_dir, DATA, PROGRAM};
-        let data = epi_data::resolve(&self.base(), self.dash.source.trim()).display().to_string();
-        match what {
-            "data" => self.files.show(
-                ctx,
-                "data",
-                "Choose the data",
-                start_dir(if self.dash.source.trim().is_empty() { "" } else { &data }),
-                DATA,
-                None,
-            ),
-            "open" => self.files.show(
-                ctx,
-                "open",
-                "Open a dashboard",
-                start_dir(&self.file),
-                PROGRAM,
-                None,
-            ),
-            _ => self.files.show(
-                ctx,
-                "save",
-                "Save the dashboard",
-                start_dir(&self.file),
-                PROGRAM,
-                Some(&epi_ui::files::file_name(&self.file, "dashboard.pgm")),
-            ),
-        }
-    }
+	fn choose(&mut self, ctx: &egui::Context, what: &'static str) {
+		use epi_ui::files::{start_dir, DATA, PROGRAM};
+		let data = epi_data::resolve(&self.base(), self.dash.source.trim())
+			.display()
+			.to_string();
+		match what {
+			"data" => self.files.show(
+				ctx,
+				"data",
+				"Choose the data",
+				start_dir(if self.dash.source.trim().is_empty() {
+					""
+				} else {
+					&data
+				}),
+				DATA,
+				None,
+			),
+			"open" => self.files.show(
+				ctx,
+				"open",
+				"Open a dashboard",
+				start_dir(&self.file),
+				PROGRAM,
+				None,
+			),
+			_ => self.files.show(
+				ctx,
+				"save",
+				"Save the dashboard",
+				start_dir(&self.file),
+				PROGRAM,
+				Some(&epi_ui::files::file_name(&self.file, "dashboard.pgm")),
+			),
+		}
+	}
 
-    fn take_picked(&mut self) {
-        let Some((tag, f)) = self.files.take() else { return };
-        match tag.as_str() {
-            "data" => {
-                self.dash.source = f.display().to_string();
-                self.dash.form.clear();
-                self.open_data();
-            }
-            "open" => {
-                self.file = f.display().to_string();
-                self.open_file();
-            }
-            t if t.starts_with("map:") => {
-                if let Some(c) =
-                    t[4..].parse::<usize>().ok().and_then(|i| self.dash.cards.get_mut(i))
-                {
-                    c.file = f.display().to_string();
-                    c.c.clear();
-                    self.dirty = true;
-                }
-            }
-            _ => {
-                self.file = f.with_extension("pgm").display().to_string();
-                self.save_file();
-            }
-        }
-    }
+	fn take_picked(&mut self) {
+		let Some((tag, f)) = self.files.take() else { return };
+		match tag.as_str() {
+			"data" => {
+				self.dash.source = f.display().to_string();
+				self.dash.form.clear();
+				self.open_data();
+			}
+			"open" => {
+				self.file = f.display().to_string();
+				self.open_file();
+			}
+			t if t.starts_with("map:") => {
+				if let Some(c) = t[4..]
+					.parse::<usize>()
+					.ok()
+					.and_then(|i| self.dash.cards.get_mut(i))
+				{
+					c.file = f.display().to_string();
+					c.c.clear();
+					self.dirty = true;
+				}
+			}
+			_ => {
+				self.file = f.with_extension("pgm").display().to_string();
+				self.save_file();
+			}
+		}
+	}
 
-    /// A map file's attributes, read once.
-    fn attrs(&mut self, file: &str) -> Result<Vec<String>, String> {
-        if file == epi_map::COUNTRIES {
-            return Ok(vec!["country".into()]);
-        }
-        let path = epi_data::resolve(&self.base(), file.trim());
-        let key = path.display().to_string();
-        self.map_attrs
-            .entry(key)
-            .or_insert_with(|| epi_map::read(&path).map(|f| epi_map::attribute_names(&f)))
-            .clone()
-    }
+	/// A map file's attributes, read once.
+	fn attrs(&mut self, file: &str) -> Result<Vec<String>, String> {
+		if file == epi_map::COUNTRIES {
+			return Ok(vec!["country".into()]);
+		}
+		let path = epi_data::resolve(&self.base(), file.trim());
+		let key = path.display().to_string();
+		self.map_attrs
+			.entry(key)
+			.or_insert_with(|| {
+				epi_map::read(&path).map(|f| epi_map::attribute_names(&f))
+			})
+			.clone()
+	}
 
-    fn base(&self) -> PathBuf {
-        model::base_of(&self.file)
-    }
+	fn base(&self) -> PathBuf {
+		model::base_of(&self.file)
+	}
 
-    fn data_path(&self) -> PathBuf {
-        epi_data::resolve(&self.base(), self.dash.source.trim())
-    }
+	fn data_path(&self) -> PathBuf {
+		epi_data::resolve(&self.base(), self.dash.source.trim())
+	}
 
-    /// Run every card (after any change, Refresh, or the timer).
-    fn refresh(&mut self) {
-        self.dirty = false;
-        self.last_run = Instant::now();
-        self.run_id += 1;
-        if self.dash.source.trim().is_empty() {
-            return;
-        }
-        match self.dash.run(&self.base()) {
-            Ok(r) => {
-                self.status = format!(
-                    "{} of {} records{}. Updated {}.",
-                    r.shown,
-                    r.total,
-                    if self.dash.filter.trim().is_empty() { "" } else { " (filtered)" },
-                    clock()
-                );
-                self.results = Some(r);
-                self.error = None;
-            }
-            Err(e) => self.error = Some(e),
-        }
-    }
+	/// Run every card (after any change, Refresh, or the timer).
+	fn refresh(&mut self) {
+		self.dirty = false;
+		self.last_run = Instant::now();
+		self.run_id += 1;
+		if self.dash.source.trim().is_empty() {
+			return;
+		}
+		match self.dash.run(&self.base()) {
+			Ok(r) => {
+				self.status = format!(
+					"{} of {} records{}. Updated {}.",
+					r.shown,
+					r.total,
+					if self.dash.filter.trim().is_empty() {
+						""
+					} else {
+						" (filtered)"
+					},
+					clock()
+				);
+				self.results = Some(r);
+				self.error = None;
+			}
+			Err(e) => self.error = Some(e),
+		}
+	}
 
-    fn open_data(&mut self) {
-        self.parts = epi_data::parts(&self.data_path()).unwrap_or_default();
-        if !self.parts.is_empty() && self.data_path().is_file() && !cfg!(test) {
-            epi_ui::recent::add(&self.data_path());
-        }
-        if !self.parts.is_empty()
-            && !self.parts.iter().any(|p| p.eq_ignore_ascii_case(self.dash.form.trim()))
-        {
-            self.dash.form = self.parts[0].clone();
-        }
-        if self.parts.is_empty() {
-            self.dash.form.clear();
-        }
-        self.refresh();
-    }
+	fn open_data(&mut self) {
+		self.parts = epi_data::parts(&self.data_path()).unwrap_or_default();
+		if !self.parts.is_empty() && self.data_path().is_file() && !cfg!(test) {
+			epi_ui::recent::add(&self.data_path());
+		}
+		if !self.parts.is_empty()
+			&& !self.parts.iter().any(|p| p.eq_ignore_ascii_case(self.dash.form.trim()))
+		{
+			self.dash.form = self.parts[0].clone();
+		}
+		if self.parts.is_empty() {
+			self.dash.form.clear();
+		}
+		self.refresh();
+	}
 
-    fn open_file(&mut self) {
-        let p = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), self.file.trim());
-        match std::fs::read_to_string(&p)
-            .map_err(|e| e.to_string())
-            .and_then(|t| Dashboard::from_program(&t))
-        {
-            Ok(mut d) => {
-                // Older saved cards defaulted to online tiles. Opening a file
-                // does not grant permission to send its map bounds.
-                for card in &mut d.cards {
-                    card.background = false;
-                }
-                self.dash = d;
-                self.editing = None;
-                self.open_data();
-                if self.error.is_none() {
-                    self.status = format!("Opened {}. {}", p.display(), self.status);
-                }
-            }
-            Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
-        }
-    }
+	fn open_file(&mut self) {
+		let p = epi_data::resolve(
+			&std::env::current_dir().unwrap_or_default(),
+			self.file.trim(),
+		);
+		match std::fs::read_to_string(&p)
+			.map_err(|e| e.to_string())
+			.and_then(|t| Dashboard::from_program(&t))
+		{
+			Ok(mut d) => {
+				// Older saved cards defaulted to online tiles. Opening a file
+				// does not grant permission to send its map bounds.
+				for card in &mut d.cards {
+					card.background = false;
+				}
+				self.dash = d;
+				self.editing = None;
+				self.open_data();
+				if self.error.is_none() {
+					self.status =
+						format!("Opened {}. {}", p.display(), self.status);
+				}
+			}
+			Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
+		}
+	}
 
-    fn save_file(&mut self) {
-        let p = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), self.file.trim());
-        self.status = match self.dash.save(&p) {
-            Ok(()) => format!("Saved {} (it also runs in Analysis)", p.display()),
-            Err(e) => format!("Could not save {}: {e}", p.display()),
-        };
-    }
+	fn save_file(&mut self) {
+		let p = epi_data::resolve(
+			&std::env::current_dir().unwrap_or_default(),
+			self.file.trim(),
+		);
+		self.status = match self.dash.save(&p) {
+			Ok(()) => format!("Saved {} (it also runs in Analysis)", p.display()),
+			Err(e) => format!("Could not save {}: {e}", p.display()),
+		};
+	}
 
-    fn save_page(&mut self) {
-        let p = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), self.file.trim())
-            .with_extension("html");
-        let Some(r) = &self.results else {
-            self.status = "Nothing to save yet.".into();
-            return;
-        };
-        let html = page_html(&self.dash, r);
-        self.status = match std::fs::write(&p, html) {
-            Ok(()) => format!("Saved the web page {}", p.display()),
-            Err(e) => format!("Could not save {}: {e}", p.display()),
-        };
-    }
+	fn save_page(&mut self) {
+		let p = epi_data::resolve(
+			&std::env::current_dir().unwrap_or_default(),
+			self.file.trim(),
+		)
+		.with_extension("html");
+		let Some(r) = &self.results else {
+			self.status = "Nothing to save yet.".into();
+			return;
+		};
+		let html = page_html(&self.dash, r);
+		self.status = match std::fs::write(&p, html) {
+			Ok(()) => format!("Saved the web page {}", p.display()),
+			Err(e) => format!("Could not save {}: {e}", p.display()),
+		};
+	}
 
-    fn top(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.heading("Dashboard");
-            ui.add_space(12.0);
-            ui.label("Data");
-            if ui
-                .button("Open…")
-                .on_hover_text("Choose a data file: CSV, Excel, Epi Info project (.db, .mdb)")
-                .clicked()
-            {
-                let ctx = ui.ctx().clone();
-                self.choose(&ctx, "data");
-            }
-            let r = ui.add(
-                egui::TextEdit::singleline(&mut self.dash.source)
-                    .hint_text("or type a path and press Enter")
-                    .desired_width(220.0),
-            );
-            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                self.open_data();
-            }
-            if !self.parts.is_empty() {
-                let before = self.dash.form.clone();
-                egui::ComboBox::from_id_salt("form").selected_text(&self.dash.form).show_ui(
-                    ui,
-                    |ui| {
-                        for f in &self.parts {
-                            ui.selectable_value(&mut self.dash.form, f.clone(), f);
-                        }
-                    },
-                );
-                if self.dash.form != before {
-                    self.dirty = true;
-                }
-            }
-            ui.separator();
-            ui.toggle_value(
-                &mut self.filtering,
-                if self.dash.filter.trim().is_empty() {
-                    "Data filters"
-                } else {
-                    "Data filters ●"
-                },
-            );
-            ui.separator();
-            if ui
-                .button("⟳ Refresh")
-                .on_hover_text("Read the data again (new records from Enter appear)")
-                .clicked()
-            {
-                self.dirty = true;
-            }
-            ui.checkbox(&mut self.auto, "every 30 s");
-        });
-        // wraps on a narrow window rather than running off the edge
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Add card:");
-            for k in Kind::ALL {
-                if ui.button(format!("+ {}", k.label())).clicked() {
-                    self.dash.cards.push(Card::new(k));
-                    self.editing = Some(self.dash.cards.len() - 1);
-                    self.dirty = true;
-                }
-            }
-            ui.separator();
-            let n = self.dash.recodes.len();
-            let label = if n == 0 { "Defined variables".to_string() } else { format!("Defined variables ({n})") };
-            if ui.selectable_label(self.recoding, label).on_hover_text("New variables made from others, such as age groups (Epi Info's Defined Variables)").clicked() {
-                self.recoding = !self.recoding;
-            }
-            ui.separator();
-            ui.label("Dashboard");
-            if ui.button("Open…").on_hover_text("Open a saved dashboard (.pgm)").clicked() {
-                let ctx = ui.ctx().clone();
-                self.choose(&ctx, "open");
-            }
-            if ui.button("Save").on_hover_text(format!("Save to {} (it also runs in Analysis)", self.file)).clicked() {
-                self.save_file();
-            }
-            ui.menu_button("More", |ui| {
-                if ui.button("Save as…").clicked() {
-                    let ctx = ui.ctx().clone();
-                    self.choose(&ctx, "save");
-                }
-                if ui.button("Save as web page").clicked() {
-                    self.save_page();
-                }
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                epi_ui::fonts::display_menu(ui);
-            });
-        });
-    }
+	fn top(&mut self, ui: &mut egui::Ui) {
+		ui.horizontal(|ui| {
+			ui.heading("Dashboard");
+			ui.add_space(12.0);
+			ui.label("Data");
+			if ui
+				.button("Open…")
+				.on_hover_text("Choose a data file: CSV, Excel, Epi Info project (.db, .mdb)")
+				.clicked()
+			{
+				let ctx = ui.ctx().clone();
+				self.choose(&ctx, "data");
+			}
+			let r = ui.add(egui::TextEdit::singleline(&mut self.dash.source)
+				.hint_text("or type a path and press Enter")
+				.desired_width(220.0));
+			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+				self.open_data();
+			}
+			if !self.parts.is_empty() {
+				let before = self.dash.form.clone();
+				egui::ComboBox::from_id_salt("form")
+					.selected_text(&self.dash.form)
+					.show_ui(ui, |ui| {
+						for f in &self.parts {
+							ui.selectable_value(
+								&mut self.dash.form,
+								f.clone(),
+								f,
+							);
+						}
+					});
+				if self.dash.form != before {
+					self.dirty = true;
+				}
+			}
+			ui.separator();
+			ui.toggle_value(
+				&mut self.filtering,
+				if self.dash.filter.trim().is_empty() {
+					"Data filters"
+				} else {
+					"Data filters ●"
+				},
+			);
+			ui.separator();
+			if ui.button("⟳ Refresh")
+				.on_hover_text(
+					"Read the data again (new records from Enter appear)",
+				)
+				.clicked()
+			{
+				self.dirty = true;
+			}
+			ui.checkbox(&mut self.auto, "every 30 s");
+		});
+		// wraps on a narrow window rather than running off the edge
+		ui.horizontal_wrapped(|ui| {
+			ui.label("Add card:");
+			for k in Kind::ALL {
+				if ui.button(format!("+ {}", k.label())).clicked() {
+					self.dash.cards.push(Card::new(k));
+					self.editing = Some(self.dash.cards.len() - 1);
+					self.dirty = true;
+				}
+			}
+			ui.separator();
+			let n = self.dash.recodes.len();
+			let label = if n == 0 { "Defined variables".to_string() } else { format!("Defined variables ({n})") };
+			if ui.selectable_label(self.recoding, label).on_hover_text("New variables made from others, such as age groups (Epi Info's Defined Variables)").clicked() {
+				self.recoding = !self.recoding;
+			}
+			ui.separator();
+			ui.label("Dashboard");
+			if ui.button("Open…").on_hover_text("Open a saved dashboard (.pgm)").clicked() {
+				let ctx = ui.ctx().clone();
+				self.choose(&ctx, "open");
+			}
+			if ui.button("Save").on_hover_text(format!("Save to {} (it also runs in Analysis)", self.file)).clicked() {
+				self.save_file();
+			}
+			ui.menu_button("More", |ui| {
+				if ui.button("Save as…").clicked() {
+					let ctx = ui.ctx().clone();
+					self.choose(&ctx, "save");
+				}
+				if ui.button("Save as web page").clicked() {
+					self.save_page();
+				}
+			});
+			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+				epi_ui::fonts::display_menu(ui);
+			});
+		});
+	}
 
-    /// Recoded variables: a new variable from ranges or values of another
-    /// (as Epi Info's "With Recoded Value"), e.g. age groups.
-    fn recodes(&mut self, ui: &mut egui::Ui) {
-        let vars: Vec<String> = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
-        let errors: Vec<Option<String>> =
-            self.results.as_ref().map(|r| r.recode_errors.clone()).unwrap_or_default();
-        let mut changed = false;
-        let mut remove = None;
-        egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| {
-            ui.label(egui::RichText::new("Recoded variables").strong().size(15.0));
-            ui.label(egui::RichText::new("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.").small().weak());
-            ui.add_space(6.0);
-            for (k, r) in self.dash.recodes.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.label("New variable");
-                    changed |= ui.add(egui::TextEdit::singleline(&mut r.name).hint_text("e.g. AgeGroup").desired_width(130.0)).lost_focus();
-                    for h in model::How::ALL {
-                        if ui.selectable_label(r.how == h, h.label()).clicked() && r.how != h {
-                            r.how = h;
-                            changed = true;
-                        }
-                    }
-                    if r.how == model::How::Ranges {
-                        ui.label("from");
-                        let own: Vec<String> = vars.iter().filter(|v| !v.eq_ignore_ascii_case(&r.name)).cloned().collect();
-                        changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
-                    }
-                    changed |= ui.checkbox(&mut r.numeric, "holds numbers").changed();
-                    if ui.small_button("Delete").clicked() {
-                        remove = Some(k);
-                    }
-                });
-                let problem = r.problem().or_else(|| errors.get(k).cloned().flatten());
-                if let Some(p) = problem {
-                    ui.label(egui::RichText::new(p).small().color(ui.visuals().warn_fg_color));
-                }
-                if r.how == model::How::Expression {
-                    ui.horizontal(|ui| {
-                        ui.label("=");
-                        changed |= ui.add(egui::TextEdit::singleline(&mut r.expr).hint_text("AGE, AGE * 12, YEARS(DOB, VISITDATE), FIRST & \" \" & LAST").desired_width(420.0)).lost_focus();
-                    });
-                    ui.separator();
-                    continue;
-                }
-                if r.how == model::How::Conditional {
-                    let mut drop_row = None;
-                    egui::Grid::new(("cond-rows", k)).num_columns(3).spacing([8.0, 4.0]).min_col_width(140.0).show(ui, |ui| {
-                        ui.label(egui::RichText::new("When (the first that holds)").weak());
-                        ui.label(egui::RichText::new("Value").weak());
-                        ui.label("");
-                        ui.end_row();
-                        for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
-                            changed |= ui.add(egui::TextEdit::singleline(c).hint_text("e.g. AGE < 5 AND ILL = (+)").desired_width(260.0)).lost_focus();
-                            changed |= ui.add(egui::TextEdit::singleline(v).desired_width(140.0)).lost_focus();
-                            if ui.small_button("✕").clicked() {
-                                drop_row = Some(j);
-                            }
-                            ui.end_row();
-                        }
-                    });
-                    if let Some(j) = drop_row {
-                        r.rows.remove(j);
-                        changed = true;
-                    }
-                    ui.horizontal(|ui| {
-                        if ui.small_button("+ Condition").clicked() {
-                            r.rows.push(Default::default());
-                        }
-                        ui.label("Otherwise");
-                        changed |= ui.add(egui::TextEdit::singleline(&mut r.otherwise).hint_text("(left empty)").desired_width(140.0)).lost_focus();
-                    });
-                    ui.separator();
-                    continue;
-                }
-                let mut drop_row = None;
-                egui::Grid::new(("recode-rows", k)).num_columns(4).spacing([8.0, 4.0]).min_col_width(90.0).show(ui, |ui| {
-                    ui.label(egui::RichText::new("From").weak());
-                    ui.label(egui::RichText::new("To (not included)").weak());
-                    ui.label(egui::RichText::new("New value").weak());
-                    ui.label("");
-                    ui.end_row();
-                    for (j, (f, t, v)) in r.rows.iter_mut().enumerate() {
-                        changed |= ui.add(egui::TextEdit::singleline(f).desired_width(90.0)).lost_focus();
-                        changed |= ui.add(egui::TextEdit::singleline(t).desired_width(90.0)).lost_focus();
-                        changed |= ui.add(egui::TextEdit::singleline(v).desired_width(140.0)).lost_focus();
-                        if ui.small_button("✕").clicked() {
-                            drop_row = Some(j);
-                        }
-                        ui.end_row();
-                    }
-                });
-                if let Some(j) = drop_row {
-                    r.rows.remove(j);
-                    changed = true;
-                }
-                ui.horizontal(|ui| {
-                    if ui.small_button("+ Row").clicked() {
-                        r.rows.push(Default::default());
-                    }
-                    ui.separator();
-                    let (a, b, c) = self.fill.entry(k).or_insert_with(|| ("0".into(), "65".into(), "5".into()));
-                    ui.label("Fill ranges from");
-                    ui.add(egui::TextEdit::singleline(a).desired_width(44.0));
-                    ui.label("to");
-                    ui.add(egui::TextEdit::singleline(b).desired_width(44.0));
-                    ui.label("by");
-                    ui.add(egui::TextEdit::singleline(c).desired_width(36.0));
-                    if ui.small_button("Fill").on_hover_text("Rows 0-4, 5-9, … and one for the rest (65+)").clicked() {
-                        match (a.trim().parse::<f64>(), b.trim().parse::<f64>(), c.trim().parse::<f64>()) {
-                            (Ok(x), Ok(y), Ok(z)) => match r.fill_ranges(x, y, z) {
-                                Ok(()) => changed = true,
-                                Err(e) => self.status = e,
-                            },
-                            _ => self.status = "Fill ranges needs three numbers.".into(),
-                        }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Any other value becomes");
-                    changed |= ui.add(egui::TextEdit::singleline(&mut r.otherwise).hint_text("(left empty)").desired_width(140.0)).lost_focus();
-                });
-                ui.separator();
-            }
-            if ui.button("+ New recoded variable").clicked() {
-                self.dash.recodes.push(model::Recode { rows: vec![Default::default()], ..Default::default() });
-            }
-        });
-        if let Some(k) = remove {
-            self.dash.recodes.remove(k);
-            if let Some(results) = &mut self.results {
-                if k < results.recode_errors.len() {
-                    results.recode_errors.remove(k);
-                }
-            }
-            self.fill.clear();
-            changed = true;
-        }
-        if changed {
-            self.dirty = true;
-        }
-        ui.add_space(8.0);
-    }
+	/// Recoded variables: a new variable from ranges or values of another
+	/// (as Epi Info's "With Recoded Value"), e.g. age groups.
+	fn recodes(&mut self, ui: &mut egui::Ui) {
+		let vars: Vec<String> =
+			self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
+		let errors: Vec<Option<String>> =
+			self.results.as_ref().map(|r| r.recode_errors.clone()).unwrap_or_default();
+		let mut changed = false;
+		let mut remove = None;
+		egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| {
+			ui.label(egui::RichText::new("Recoded variables").strong().size(15.0));
+			ui.label(egui::RichText::new("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.").small().weak());
+			ui.add_space(6.0);
+			for (k, r) in self.dash.recodes.iter_mut().enumerate() {
+				ui.horizontal(|ui| {
+					ui.label("New variable");
+					changed |= ui.add(egui::TextEdit::singleline(&mut r.name).hint_text("e.g. AgeGroup").desired_width(130.0)).lost_focus();
+					for h in model::How::ALL {
+						if ui.selectable_label(r.how == h, h.label()).clicked() && r.how != h {
+							r.how = h;
+							changed = true;
+						}
+					}
+					if r.how == model::How::Ranges {
+						ui.label("from");
+						let own: Vec<String> = vars.iter().filter(|v| !v.eq_ignore_ascii_case(&r.name)).cloned().collect();
+						changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
+					}
+					changed |= ui.checkbox(&mut r.numeric, "holds numbers").changed();
+					if ui.small_button("Delete").clicked() {
+						remove = Some(k);
+					}
+				});
+				let problem = r.problem().or_else(|| errors.get(k).cloned().flatten());
+				if let Some(p) = problem {
+					ui.label(egui::RichText::new(p).small().color(ui.visuals().warn_fg_color));
+				}
+				if r.how == model::How::Expression {
+					ui.horizontal(|ui| {
+						ui.label("=");
+						changed |= ui.add(egui::TextEdit::singleline(&mut r.expr).hint_text("AGE, AGE * 12, YEARS(DOB, VISITDATE), FIRST & \" \" & LAST").desired_width(420.0)).lost_focus();
+					});
+					ui.separator();
+					continue;
+				}
+				if r.how == model::How::Conditional {
+					let mut drop_row = None;
+					egui::Grid::new(("cond-rows", k)).num_columns(3).spacing([8.0, 4.0]).min_col_width(140.0).show(ui, |ui| {
+						ui.label(egui::RichText::new("When (the first that holds)").weak());
+						ui.label(egui::RichText::new("Value").weak());
+						ui.label("");
+						ui.end_row();
+						for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
+							changed |= ui.add(egui::TextEdit::singleline(c).hint_text("e.g. AGE < 5 AND ILL = (+)").desired_width(260.0)).lost_focus();
+							changed |= ui.add(egui::TextEdit::singleline(v).desired_width(140.0)).lost_focus();
+							if ui.small_button("✕").clicked() {
+								drop_row = Some(j);
+							}
+							ui.end_row();
+						}
+					});
+					if let Some(j) = drop_row {
+						r.rows.remove(j);
+						changed = true;
+					}
+					ui.horizontal(|ui| {
+						if ui.small_button("+ Condition").clicked() {
+							r.rows.push(Default::default());
+						}
+						ui.label("Otherwise");
+						changed |= ui.add(egui::TextEdit::singleline(&mut r.otherwise).hint_text("(left empty)").desired_width(140.0)).lost_focus();
+					});
+					ui.separator();
+					continue;
+				}
+				let mut drop_row = None;
+				egui::Grid::new(("recode-rows", k)).num_columns(4).spacing([8.0, 4.0]).min_col_width(90.0).show(ui, |ui| {
+					ui.label(egui::RichText::new("From").weak());
+					ui.label(egui::RichText::new("To (not included)").weak());
+					ui.label(egui::RichText::new("New value").weak());
+					ui.label("");
+					ui.end_row();
+					for (j, (f, t, v)) in r.rows.iter_mut().enumerate() {
+						changed |= ui.add(egui::TextEdit::singleline(f).desired_width(90.0)).lost_focus();
+						changed |= ui.add(egui::TextEdit::singleline(t).desired_width(90.0)).lost_focus();
+						changed |= ui.add(egui::TextEdit::singleline(v).desired_width(140.0)).lost_focus();
+						if ui.small_button("✕").clicked() {
+							drop_row = Some(j);
+						}
+						ui.end_row();
+					}
+				});
+				if let Some(j) = drop_row {
+					r.rows.remove(j);
+					changed = true;
+				}
+				ui.horizontal(|ui| {
+					if ui.small_button("+ Row").clicked() {
+						r.rows.push(Default::default());
+					}
+					ui.separator();
+					let (a, b, c) = self.fill.entry(k).or_insert_with(|| ("0".into(), "65".into(), "5".into()));
+					ui.label("Fill ranges from");
+					ui.add(egui::TextEdit::singleline(a).desired_width(44.0));
+					ui.label("to");
+					ui.add(egui::TextEdit::singleline(b).desired_width(44.0));
+					ui.label("by");
+					ui.add(egui::TextEdit::singleline(c).desired_width(36.0));
+					if ui.small_button("Fill").on_hover_text("Rows 0-4, 5-9, … and one for the rest (65+)").clicked() {
+						match (a.trim().parse::<f64>(), b.trim().parse::<f64>(), c.trim().parse::<f64>()) {
+							(Ok(x), Ok(y), Ok(z)) => match r.fill_ranges(x, y, z) {
+								Ok(()) => changed = true,
+								Err(e) => self.status = e,
+							},
+							_ => self.status = "Fill ranges needs three numbers.".into(),
+						}
+					}
+				});
+				ui.horizontal(|ui| {
+					ui.label("Any other value becomes");
+					changed |= ui.add(egui::TextEdit::singleline(&mut r.otherwise).hint_text("(left empty)").desired_width(140.0)).lost_focus();
+				});
+				ui.separator();
+			}
+			if ui.button("+ New recoded variable").clicked() {
+				self.dash.recodes.push(model::Recode { rows: vec![Default::default()], ..Default::default() });
+			}
+		});
+		if let Some(k) = remove {
+			self.dash.recodes.remove(k);
+			if let Some(results) = &mut self.results {
+				if k < results.recode_errors.len() {
+					results.recode_errors.remove(k);
+				}
+			}
+			self.fill.clear();
+			changed = true;
+		}
+		if changed {
+			self.dirty = true;
+		}
+		ui.add_space(8.0);
+	}
 
-    fn cards(&mut self, ui: &mut egui::Ui) {
-        if let Some(e) = &self.error {
-            ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
-        }
-        if self.dash.cards.is_empty() {
-            ui.add_space(30.0);
-            ui.vertical_centered(|ui| {
-                ui.label(egui::RichText::new("No cards yet").heading());
-                ui.label("Press Open… by Data to choose a file, then add cards: + Frequency, + Table, + Chart, + Map …");
-            });
-            return;
-        }
-        let vars = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
-        let width = ui.available_width();
-        let cols = ((width / 560.0).floor() as usize).clamp(1, 3);
-        let card_w = (width - 16.0 * (cols as f32 - 1.0)) / cols as f32;
-        let mut action: Option<(usize, &'static str)> = None;
-        let n = self.dash.cards.len();
-        // attributes of the map files of the card being edited
-        let mut map_attrs = std::collections::HashMap::new();
-        if let Some(i) = self.editing {
-            if let Some(f) = self
-                .dash
-                .cards
-                .get(i)
-                .filter(|c| c.kind == Kind::Map && !c.file.trim().is_empty())
-                .map(|c| c.file.clone())
-            {
-                map_attrs.insert(i, self.attrs(&f));
-            }
-        }
-        for row in (0..n).collect::<Vec<_>>().chunks(cols) {
-            ui.horizontal_top(|ui| {
-                for &i in row {
-                    ui.vertical(|ui| {
-                        ui.set_width(card_w);
-                        egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| ui.vertical(|ui| {
-                            ui.set_width(card_w - 26.0);
-                            let card = &mut self.dash.cards[i];
-                            ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new(card.title()).strong().size(15.0));
-                                if !card.filter.trim().is_empty() {
-                                    ui.label(egui::RichText::new(format!("where {}", card.filter.trim())).small().weak());
-                                }
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.small_button("✕").on_hover_text("Remove the card").clicked() {
-                                        action = Some((i, "remove"));
-                                    }
-                                    if i + 1 < n && ui.small_button("→").on_hover_text("Move later").clicked() {
-                                        action = Some((i, "down"));
-                                    }
-                                    if i > 0 && ui.small_button("←").on_hover_text("Move earlier").clicked() {
-                                        action = Some((i, "up"));
-                                    }
-                                    if ui.small_button("✎").on_hover_text("Change the card").clicked() {
-                                        action = Some((i, "edit"));
-                                    }
-                                });
-                            });
-                            if card.kind == Kind::Map {
-                                if ui.checkbox(&mut card.background, "Show street background (OpenStreetMap, uses internet)")
-                                    .on_hover_text("Downloads tiles for this map area. Tiles stay cached for 30 days.").changed() {
-                                    self.dirty = true;
-                                }
-                            }
-                            if self.editing == Some(i) {
-                                let attrs = if card.kind == Kind::Map && card.chart != "Points" && !card.file.trim().is_empty() { Some(map_attrs.get(&i).cloned().unwrap_or(Ok(Vec::new()))) } else { None };
-                                let children = self.results.as_ref().and_then(|r| r.cards.get(i)).map_or(&[][..], |o| o.children.as_slice());
-                                let (changed, browse) = edit_card(ui, i, card, &vars, children, attrs.as_ref());
-                                if changed {
-                                    self.dirty = true;
-                                }
-                                if browse {
-                                    action = Some((i, "map-file"));
-                                }
-                            }
-                            ui.separator();
-                            let out = self.results.as_ref().and_then(|r| r.cards.get(i));
-                            match out {
-                                Some(o) => {
-                                    if let Some(e) = &o.error {
-                                        ui.label(egui::RichText::new(e).color(ui.visuals().warn_fg_color));
-                                    }
-                                    let dark = ui.visuals().dark_mode;
-                                    for (g, chart) in o.graphs.iter().enumerate() {
-                                        let theme = if dark { epi_graph::Theme::Dark } else { epi_graph::Theme::Light };
-                                        let uri = format!("bytes://dash-{}-{i}-{g}-{}.svg", self.run_id, if dark { "d" } else { "l" });
-                                        // built once per run: a map with its street tiles is large
-                                        let img = if ui.ctx().try_load_bytes(&uri).is_ok() {
-                                            egui::Image::new(uri)
-                                        } else {
-                                            egui::Image::from_bytes(uri, epi_graph::svg(chart, theme, 900.0, 480.0).into_bytes())
-                                        };
-                                        ui.add(img.max_width(card_w - 26.0));
-                                    }
-                                    if o.graphs.is_empty() && !o.text.is_empty() {
-                                        egui::ScrollArea::both().id_salt(("card", i)).max_height(380.0).show(ui, |ui| {
-                                            let mut start = 0;
-                                            for table in &o.frequencies {
-                                                let prefix = o.text[start..table.range.start].trim();
-                                                if !prefix.is_empty() { ui.monospace(prefix); }
-                                                ui.push_id(table.range.start, |ui| epi_ui::report(ui, &table.rows, table.missing, &o.text[table.range.clone()]));
-                                                start = table.range.end;
-                                            }
-                                            let tail = o.text[start..].trim();
-                                            if !tail.is_empty() { ui.add(egui::Label::new(egui::RichText::new(tail).monospace()).extend()); }
-                                        });
-                                    }
-                                }
-                                None => {
-                                    ui.label(egui::RichText::new("Open data to see this card.").weak());
-                                }
-                            }
-                        }));
-                    });
-                    ui.add_space(8.0);
-                }
-            });
-            ui.add_space(12.0);
-        }
-        if let Some((i, what)) = action {
-            match what {
-                "remove" => {
-                    self.dash.cards.remove(i);
-                    self.editing = None;
-                }
-                "map-file" => {
-                    let start = epi_ui::files::start_dir(
-                        &epi_data::resolve(&self.base(), self.dash.cards[i].file.trim())
-                            .display()
-                            .to_string(),
-                    );
-                    let ctx = ui.ctx().clone();
-                    self.files.show(
-                        &ctx,
-                        &format!("map:{i}"),
-                        "Choose the map (boundaries)",
-                        start,
-                        epi_ui::files::MAPS,
-                        None,
-                    );
-                }
-                "up" => self.dash.cards.swap(i, i - 1),
-                "down" => self.dash.cards.swap(i, i + 1),
-                _ => self.editing = if self.editing == Some(i) { None } else { Some(i) },
-            }
-            if what != "edit" && what != "map-file" {
-                self.dirty = true;
-            }
-        }
-    }
+	fn cards(&mut self, ui: &mut egui::Ui) {
+		if let Some(e) = &self.error {
+			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
+		}
+		if self.dash.cards.is_empty() {
+			ui.add_space(30.0);
+			ui.vertical_centered(|ui| {
+				ui.label(egui::RichText::new("No cards yet").heading());
+				ui.label("Press Open… by Data to choose a file, then add cards: + Frequency, + Table, + Chart, + Map …");
+			});
+			return;
+		}
+		let vars = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
+		let width = ui.available_width();
+		let cols = ((width / 560.0).floor() as usize).clamp(1, 3);
+		let card_w = (width - 16.0 * (cols as f32 - 1.0)) / cols as f32;
+		let mut action: Option<(usize, &'static str)> = None;
+		let n = self.dash.cards.len();
+		// attributes of the map files of the card being edited
+		let mut map_attrs = std::collections::HashMap::new();
+		if let Some(i) = self.editing {
+			if let Some(f) = self
+				.dash
+				.cards
+				.get(i)
+				.filter(|c| c.kind == Kind::Map && !c.file.trim().is_empty())
+				.map(|c| c.file.clone())
+			{
+				map_attrs.insert(i, self.attrs(&f));
+			}
+		}
+		for row in (0..n).collect::<Vec<_>>().chunks(cols) {
+			ui.horizontal_top(|ui| {
+				for &i in row {
+					ui.vertical(|ui| {
+						ui.set_width(card_w);
+						egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| ui.vertical(|ui| {
+							ui.set_width(card_w - 26.0);
+							let card = &mut self.dash.cards[i];
+							ui.horizontal(|ui| {
+								ui.label(egui::RichText::new(card.title()).strong().size(15.0));
+								if !card.filter.trim().is_empty() {
+									ui.label(egui::RichText::new(format!("where {}", card.filter.trim())).small().weak());
+								}
+								ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+									if ui.small_button("✕").on_hover_text("Remove the card").clicked() {
+										action = Some((i, "remove"));
+									}
+									if i + 1 < n && ui.small_button("→").on_hover_text("Move later").clicked() {
+										action = Some((i, "down"));
+									}
+									if i > 0 && ui.small_button("←").on_hover_text("Move earlier").clicked() {
+										action = Some((i, "up"));
+									}
+									if ui.small_button("✎").on_hover_text("Change the card").clicked() {
+										action = Some((i, "edit"));
+									}
+								});
+							});
+							if card.kind == Kind::Map {
+								if ui.checkbox(&mut card.background, "Show street background (OpenStreetMap, uses internet)")
+									.on_hover_text("Downloads tiles for this map area. Tiles stay cached for 30 days.").changed() {
+									self.dirty = true;
+								}
+							}
+							if self.editing == Some(i) {
+								let attrs = if card.kind == Kind::Map && card.chart != "Points" && !card.file.trim().is_empty() { Some(map_attrs.get(&i).cloned().unwrap_or(Ok(Vec::new()))) } else { None };
+								let children = self.results.as_ref().and_then(|r| r.cards.get(i)).map_or(&[][..], |o| o.children.as_slice());
+								let (changed, browse) = edit_card(ui, i, card, &vars, children, attrs.as_ref());
+								if changed {
+									self.dirty = true;
+								}
+								if browse {
+									action = Some((i, "map-file"));
+								}
+							}
+							ui.separator();
+							let out = self.results.as_ref().and_then(|r| r.cards.get(i));
+							match out {
+								Some(o) => {
+									if let Some(e) = &o.error {
+										ui.label(egui::RichText::new(e).color(ui.visuals().warn_fg_color));
+									}
+									let dark = ui.visuals().dark_mode;
+									for (g, chart) in o.graphs.iter().enumerate() {
+										let theme = if dark { epi_graph::Theme::Dark } else { epi_graph::Theme::Light };
+										let uri = format!("bytes://dash-{}-{i}-{g}-{}.svg", self.run_id, if dark { "d" } else { "l" });
+										// built once per run: a map with its street tiles is large
+										let img = if ui.ctx().try_load_bytes(&uri).is_ok() {
+											egui::Image::new(uri)
+										} else {
+											egui::Image::from_bytes(uri, epi_graph::svg(chart, theme, 900.0, 480.0).into_bytes())
+										};
+										ui.add(img.max_width(card_w - 26.0));
+									}
+									if o.graphs.is_empty() && !o.text.is_empty() {
+										egui::ScrollArea::both().id_salt(("card", i)).max_height(380.0).show(ui, |ui| {
+											let mut start = 0;
+											for table in &o.frequencies {
+												let prefix = o.text[start..table.range.start].trim();
+												if !prefix.is_empty() { ui.monospace(prefix); }
+												ui.push_id(table.range.start, |ui| epi_ui::report(ui, &table.rows, table.missing, &o.text[table.range.clone()]));
+												start = table.range.end;
+											}
+											let tail = o.text[start..].trim();
+											if !tail.is_empty() { ui.add(egui::Label::new(egui::RichText::new(tail).monospace()).extend()); }
+										});
+									}
+								}
+								None => {
+									ui.label(egui::RichText::new("Open data to see this card.").weak());
+								}
+							}
+						}));
+					});
+					ui.add_space(8.0);
+				}
+			});
+			ui.add_space(12.0);
+		}
+		if let Some((i, what)) = action {
+			match what {
+				"remove" => {
+					self.dash.cards.remove(i);
+					self.editing = None;
+				}
+				"map-file" => {
+					let start = epi_ui::files::start_dir(
+						&epi_data::resolve(
+							&self.base(),
+							self.dash.cards[i].file.trim(),
+						)
+						.display()
+						.to_string(),
+					);
+					let ctx = ui.ctx().clone();
+					self.files.show(
+						&ctx,
+						&format!("map:{i}"),
+						"Choose the map (boundaries)",
+						start,
+						epi_ui::files::MAPS,
+						None,
+					);
+				}
+				"up" => self.dash.cards.swap(i, i - 1),
+				"down" => self.dash.cards.swap(i, i + 1),
+				_ => {
+					self.editing =
+						if self.editing == Some(i) { None } else { Some(i) }
+				}
+			}
+			if what != "edit" && what != "map-file" {
+				self.dirty = true;
+			}
+		}
+	}
 
-    fn screenshot_step(&mut self, ctx: &egui::Context) {
-        let Some(shot) = &mut self.shot else { return };
-        if shot.done.load(Ordering::SeqCst) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            return;
-        }
-        shot.frames += 1;
-        if shot.frames >= 12 && !shot.requested {
-            shot.requested = true;
-            let (path, done, ctx2) = (shot.path.clone(), shot.done.clone(), ctx.clone());
-            ctx.request_screenshot(move |img| {
-                let [w, h] = img.size;
-                let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8)
-                {
-                    Ok(()) => eprintln!("saved {}", path.display()),
-                    Err(e) => eprintln!("could not save {}: {e}", path.display()),
-                }
-                done.store(true, Ordering::SeqCst);
-                ctx2.request_repaint();
-            });
-        }
-        ctx.request_repaint();
-    }
+	fn screenshot_step(&mut self, ctx: &egui::Context) {
+		let Some(shot) = &mut self.shot else { return };
+		if shot.done.load(Ordering::SeqCst) {
+			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+			return;
+		}
+		shot.frames += 1;
+		if shot.frames >= 12 && !shot.requested {
+			shot.requested = true;
+			let (path, done, ctx2) =
+				(shot.path.clone(), shot.done.clone(), ctx.clone());
+			ctx.request_screenshot(move |img| {
+				let [w, h] = img.size;
+				let bytes: Vec<u8> =
+					img.pixels.iter().flat_map(|c| c.to_array()).collect();
+				match image::save_buffer(
+					&path,
+					&bytes,
+					w as u32,
+					h as u32,
+					image::ColorType::Rgba8,
+				) {
+					Ok(()) => eprintln!("saved {}", path.display()),
+					Err(e) => {
+						eprintln!("could not save {}: {e}", path.display())
+					}
+				}
+				done.store(true, Ordering::SeqCst);
+				ctx2.request_repaint();
+			});
+		}
+		ctx.request_repaint();
+	}
 }
 
 /// A variable picker; `optional` adds "(none)". True if changed.
 fn pick(
-    ui: &mut egui::Ui,
-    id: (usize, &str),
-    value: &mut String,
-    vars: &[String],
-    optional: bool,
+	ui: &mut egui::Ui,
+	id: (usize, &str),
+	value: &mut String,
+	vars: &[String],
+	optional: bool,
 ) -> bool {
-    let before = value.clone();
-    let shown = if value.is_empty() {
-        if optional { "(none)" } else { "choose…" }.to_string()
-    } else {
-        value.clone()
-    };
-    egui::ComboBox::from_id_salt(id).width(170.0).selected_text(shown).show_ui(ui, |ui| {
-        if optional {
-            ui.selectable_value(value, String::new(), "(none)");
-        }
-        for v in vars {
-            ui.selectable_value(value, v.clone(), v);
-        }
-    });
-    *value != before
+	let before = value.clone();
+	let shown = if value.is_empty() {
+		if optional { "(none)" } else { "choose…" }.to_string()
+	} else {
+		value.clone()
+	};
+	egui::ComboBox::from_id_salt(id).width(170.0).selected_text(shown).show_ui(ui, |ui| {
+		if optional {
+			ui.selectable_value(value, String::new(), "(none)");
+		}
+		for v in vars {
+			ui.selectable_value(value, v.clone(), v);
+		}
+	});
+	*value != before
 }
 
 /// The card's settings: (something changed, Choose… pressed for a map file).
 fn edit_card(
-    ui: &mut egui::Ui,
-    i: usize,
-    c: &mut Card,
-    vars: &[String],
-    children: &[String],
-    attrs: Option<&Result<Vec<String>, String>>,
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	children: &[String],
+	attrs: Option<&Result<Vec<String>, String>>,
 ) -> (bool, bool) {
-    let mut changed = false;
-    let mut browse = false;
-    egui::Grid::new(("edit", i)).num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-        match c.kind {
-            Kind::Frequency => {
-                ui.label("Variable");
-                changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                ui.end_row();
-            }
-            Kind::Table => {
-                ui.label("Exposure (rows)");
-                changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                ui.end_row();
-                ui.label("Outcome (columns)");
-                changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
-                ui.end_row();
-            }
-            Kind::Means => {
-                ui.label("Number variable");
-                changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                ui.end_row();
-                ui.label("By group");
-                changed |= pick(ui, (i, "b"), &mut c.b, vars, true);
-                ui.end_row();
-            }
-            Kind::Chart => {
-                ui.label("Chart");
-                let before = c.chart.clone();
-                egui::ComboBox::from_id_salt((i, "chart")).selected_text(&c.chart).show_ui(
-                    ui,
-                    |ui| {
-                        for k in CHARTS {
-                            ui.selectable_value(&mut c.chart, k.to_string(), k);
-                        }
-                    },
-                );
-                changed |= c.chart != before;
-                ui.end_row();
-                if c.chart == "Growth chart" {
-                    use epi_analysis::graph::{indicators, REFERENCES};
-                    let g = &mut c.growth;
-                    if !REFERENCES.contains(&g.reference.as_str()) {
-                        g.reference = REFERENCES[0].into();
-                    }
-                    let mut menu =
-                        |ui: &mut egui::Ui, label: &str, value: &mut String, options: &[&str]| {
-                            ui.label(label);
-                            egui::ComboBox::from_id_salt((i, label))
-                                .selected_text(if value.is_empty() {
-                                    "Choose…"
-                                } else {
-                                    value.as_str()
-                                })
-                                .show_ui(ui, |ui| {
-                                    for &option in options {
-                                        changed |= ui
-                                            .selectable_value(value, option.to_owned(), option)
-                                            .changed();
-                                    }
-                                });
-                            ui.end_row();
-                        };
-                    menu(ui, "Reference", &mut g.reference, &REFERENCES);
-                    let options = indicators(&g.reference);
-                    if !options.contains(&g.indicator.as_str()) {
-                        g.indicator = options[0].into();
-                    }
-                    menu(ui, "Indicator", &mut g.indicator, options);
-                    menu(ui, "Reference sex", &mut g.sex, &["Boys", "Girls"]);
-                    for (label, field) in [
-                        ("Age (months)", &mut c.a),
-                        ("Measurement", &mut c.b),
-                        ("Child ID field", &mut g.id_field),
-                    ] {
-                        ui.label(label);
-                        if pick(ui, (i, label), field, vars, false) {
-                            changed = true;
-                            if label == "Child ID field" {
-                                g.child.clear();
-                            }
-                        }
-                        ui.end_row();
-                    }
-                    if let Some(label) = epi_analysis::graph::size_axis(&g.indicator) {
-                        ui.label(label);
-                        changed |= pick(ui, (i, "size"), &mut c.c, vars, false);
-                        ui.end_row();
-                    }
-                    ui.label("Child ID");
-                    changed |= pick(ui, (i, "child"), &mut g.child, children, false);
-                    ui.end_row();
-                    return;
-                }
-                ui.label(match c.chart.as_str() {
-                    "Epi Curve" => "Date",
-                    "Scatter" => "Across (a number)",
-                    _ => "Variable",
-                });
-                changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                ui.end_row();
-                let scatter = c.chart == "Scatter";
-                ui.label(if scatter { "Up the side (a number)" } else { "Split by" });
-                changed |= pick(ui, (i, "b"), &mut c.b, vars, !scatter);
-                ui.end_row();
-                if c.chart == "Epi Curve" {
-                    ui.label("Interval");
-                    let r = ui.add(
-                        egui::TextEdit::singleline(&mut c.interval)
-                            .hint_text("1 day, 1 week, 2 hours")
-                            .desired_width(120.0),
-                    );
-                    changed |= r.lost_focus();
-                    ui.end_row();
-                }
-            }
-            Kind::Map => {
-                ui.label("Map");
-                ui.horizontal(|ui| {
-                    for m in MAPS {
-                        if ui.selectable_label(c.chart == m, m).clicked() && c.chart != m {
-                            c.chart = m.to_string();
-                            (c.a, c.b, c.c) = (String::new(), String::new(), String::new());
-                            changed = true;
-                        }
-                    }
-                });
-                ui.end_row();
-                let points = c.chart == "Points";
-                if points {
-                    ui.label("Latitude");
-                    changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                    ui.end_row();
-                    ui.label("Longitude");
-                    changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
-                    ui.end_row();
-                    ui.label("Colour by");
-                    changed |= pick(ui, (i, "c"), &mut c.c, vars, true);
-                    ui.end_row();
-                    ui.label("Clusters");
-                    changed |= ui
-                        .checkbox(
-                            &mut c.cluster,
-                            "records close together as one circle with their number",
-                        )
-                        .changed();
-                    ui.end_row();
-                } else {
-                    ui.label("Shade by");
-                    ui.horizontal(|ui| {
-                        let before = c.agg.clone();
-                        egui::ComboBox::from_id_salt((i, "agg"))
-                            .width(80.0)
-                            .selected_text(&c.agg)
-                            .show_ui(ui, |ui| {
-                                for a in AGGS {
-                                    ui.selectable_value(&mut c.agg, a.to_string(), a);
-                                }
-                            });
-                        changed |= c.agg != before;
-                        changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                    });
-                    ui.end_row();
-                    ui.label("Area variable");
-                    changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
-                    ui.end_row();
-                    ui.label("Records on top");
-                    ui.horizontal(|ui| {
-                        changed |= pick(ui, (i, "lat"), &mut c.lat, vars, true);
-                        changed |= pick(ui, (i, "lon"), &mut c.lon, vars, true);
-                    })
-                    .response
-                    .on_hover_text(
-                        "Latitude and longitude: the records as points over the shaded areas",
-                    );
-                    ui.end_row();
-                    if !c.lat.is_empty() && !c.lon.is_empty() {
-                        ui.label("Colour points by");
-                        changed |= pick(ui, (i, "point_group"), &mut c.point_group, vars, true);
-                        ui.end_row();
-                    }
-                }
-                ui.label(if points { "Areas under (optional)" } else { "Map file" });
-                ui.horizontal(|ui| {
-                    browse = ui
-                        .button("Choose…")
-                        .on_hover_text("A .kml, .geojson or .shp file of the areas")
-                        .clicked();
-                    if ui.button("Built-in countries").clicked() {
-                        c.file = epi_map::COUNTRIES.into();
-                        if !points {
-                            c.c = "country".into();
-                        }
-                        changed = true;
-                    }
-                    let name = std::path::Path::new(c.file.trim())
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    ui.label(if name.is_empty() { "none".to_string() } else { name });
-                    if points && !c.file.is_empty() && ui.small_button("✕").clicked() {
-                        c.file.clear();
-                        changed = true;
-                    }
-                });
-                ui.end_row();
-                if !points {
-                    ui.label("Matches the map's");
-                    match attrs {
-                        Some(Ok(a)) if !a.is_empty() => {
-                            changed |= pick(ui, (i, "c"), &mut c.c, a, false)
-                        }
-                        Some(Err(e)) => {
-                            ui.label(egui::RichText::new(e).color(ui.visuals().warn_fg_color));
-                        }
-                        _ => {
-                            ui.label(egui::RichText::new("choose the map file first").weak());
-                        }
-                    }
-                    ui.end_row();
-                }
-            }
-            Kind::Logistic | Kind::Linear => {
-                ui.label(if c.kind == Kind::Logistic {
-                    "Outcome (yes/no)"
-                } else {
-                    "Outcome (a number)"
-                });
-                changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-                ui.end_row();
-                ui.label("Exposures");
-                ui.vertical(|ui| {
-                    let r = ui.add(
-                        egui::TextEdit::singleline(&mut c.b)
-                            .hint_text("names; (GROUP) for categories")
-                            .desired_width(260.0),
-                    );
-                    changed |= r.lost_focus();
-                    let mut add = String::new();
-                    if pick(ui, (i, "addx"), &mut add, vars, false) {
-                        c.b = format!("{} {add}", c.b.trim()).trim().to_string();
-                        changed = true;
-                    }
-                });
-                ui.end_row();
-            }
-            Kind::List => {
-                ui.label("Variables");
-                ui.vertical(|ui| {
-                    let r = ui.add(
-                        egui::TextEdit::singleline(&mut c.a)
-                            .hint_text("* for all, or names")
-                            .desired_width(260.0),
-                    );
-                    changed |= r.lost_focus();
-                    let mut add = String::new();
-                    if pick(ui, (i, "add"), &mut add, vars, false) {
-                        c.a = format!("{} {add}", c.a.trim()).trim().to_string();
-                        changed = true;
-                    }
-                });
-                ui.end_row();
-            }
-        }
-        // every card: its own filter, added to the dashboard's
-        ui.label("Only where");
-        let r = ui.add(
-            egui::TextEdit::singleline(&mut c.filter)
-                .hint_text("this card only, e.g. ILL = (+)")
-                .desired_width(220.0),
-        );
-        changed |= r.lost_focus();
-        ui.end_row();
-    });
-    (changed, browse)
+	let mut changed = false;
+	let mut browse = false;
+	egui::Grid::new(("edit", i)).num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
+		match c.kind {
+			Kind::Frequency => {
+				ui.label("Variable");
+				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+				ui.end_row();
+			}
+			Kind::Table => {
+				ui.label("Exposure (rows)");
+				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+				ui.end_row();
+				ui.label("Outcome (columns)");
+				changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
+				ui.end_row();
+			}
+			Kind::Means => {
+				ui.label("Number variable");
+				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+				ui.end_row();
+				ui.label("By group");
+				changed |= pick(ui, (i, "b"), &mut c.b, vars, true);
+				ui.end_row();
+			}
+			Kind::Chart => {
+				ui.label("Chart");
+				let before = c.chart.clone();
+				egui::ComboBox::from_id_salt((i, "chart"))
+					.selected_text(&c.chart)
+					.show_ui(ui, |ui| {
+						for k in CHARTS {
+							ui.selectable_value(
+								&mut c.chart,
+								k.to_string(),
+								k,
+							);
+						}
+					});
+				changed |= c.chart != before;
+				ui.end_row();
+				if c.chart == "Growth chart" {
+					use epi_analysis::graph::{indicators, REFERENCES};
+					let g = &mut c.growth;
+					if !REFERENCES.contains(&g.reference.as_str()) {
+						g.reference = REFERENCES[0].into();
+					}
+					let mut menu = |ui: &mut egui::Ui,
+					                label: &str,
+					                value: &mut String,
+					                options: &[&str]| {
+						ui.label(label);
+						egui::ComboBox::from_id_salt((i, label))
+							.selected_text(if value.is_empty() {
+								"Choose…"
+							} else {
+								value.as_str()
+							})
+							.show_ui(ui, |ui| {
+								for &option in options {
+									changed |= ui
+											.selectable_value(value, option.to_owned(), option)
+											.changed();
+								}
+							});
+						ui.end_row();
+					};
+					menu(ui, "Reference", &mut g.reference, &REFERENCES);
+					let options = indicators(&g.reference);
+					if !options.contains(&g.indicator.as_str()) {
+						g.indicator = options[0].into();
+					}
+					menu(ui, "Indicator", &mut g.indicator, options);
+					menu(ui, "Reference sex", &mut g.sex, &["Boys", "Girls"]);
+					for (label, field) in [
+						("Age (months)", &mut c.a),
+						("Measurement", &mut c.b),
+						("Child ID field", &mut g.id_field),
+					] {
+						ui.label(label);
+						if pick(ui, (i, label), field, vars, false) {
+							changed = true;
+							if label == "Child ID field" {
+								g.child.clear();
+							}
+						}
+						ui.end_row();
+					}
+					if let Some(label) =
+						epi_analysis::graph::size_axis(&g.indicator)
+					{
+						ui.label(label);
+						changed |= pick(
+							ui,
+							(i, "size"),
+							&mut c.c,
+							vars,
+							false,
+						);
+						ui.end_row();
+					}
+					ui.label("Child ID");
+					changed |= pick(
+						ui,
+						(i, "child"),
+						&mut g.child,
+						children,
+						false,
+					);
+					ui.end_row();
+					return;
+				}
+				ui.label(match c.chart.as_str() {
+					"Epi Curve" => "Date",
+					"Scatter" => "Across (a number)",
+					_ => "Variable",
+				});
+				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+				ui.end_row();
+				let scatter = c.chart == "Scatter";
+				ui.label(if scatter {
+					"Up the side (a number)"
+				} else {
+					"Split by"
+				});
+				changed |= pick(ui, (i, "b"), &mut c.b, vars, !scatter);
+				ui.end_row();
+				if c.chart == "Epi Curve" {
+					ui.label("Interval");
+					let r = ui.add(egui::TextEdit::singleline(&mut c.interval)
+						.hint_text("1 day, 1 week, 2 hours")
+						.desired_width(120.0));
+					changed |= r.lost_focus();
+					ui.end_row();
+				}
+			}
+			Kind::Map => {
+				ui.label("Map");
+				ui.horizontal(|ui| {
+					for m in MAPS {
+						if ui.selectable_label(c.chart == m, m).clicked()
+							&& c.chart != m
+						{
+							c.chart = m.to_string();
+							(c.a, c.b, c.c) = (
+								String::new(),
+								String::new(),
+								String::new(),
+							);
+							changed = true;
+						}
+					}
+				});
+				ui.end_row();
+				let points = c.chart == "Points";
+				if points {
+					ui.label("Latitude");
+					changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+					ui.end_row();
+					ui.label("Longitude");
+					changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
+					ui.end_row();
+					ui.label("Colour by");
+					changed |= pick(ui, (i, "c"), &mut c.c, vars, true);
+					ui.end_row();
+					ui.label("Clusters");
+					changed |= ui
+						.checkbox(
+							&mut c.cluster,
+							"records close together as one circle with their number",
+						)
+						.changed();
+					ui.end_row();
+				} else {
+					ui.label("Shade by");
+					ui.horizontal(|ui| {
+						let before = c.agg.clone();
+						egui::ComboBox::from_id_salt((i, "agg"))
+							.width(80.0)
+							.selected_text(&c.agg)
+							.show_ui(ui, |ui| {
+								for a in AGGS {
+									ui.selectable_value(
+										&mut c.agg,
+										a.to_string(),
+										a,
+									);
+								}
+							});
+						changed |= c.agg != before;
+						changed |=
+							pick(ui, (i, "a"), &mut c.a, vars, false);
+					});
+					ui.end_row();
+					ui.label("Area variable");
+					changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
+					ui.end_row();
+					ui.label("Records on top");
+					ui.horizontal(|ui| {
+						changed |= pick(ui, (i, "lat"), &mut c.lat, vars, true);
+						changed |= pick(ui, (i, "lon"), &mut c.lon, vars, true);
+					})
+					.response
+					.on_hover_text(
+						"Latitude and longitude: the records as points over the shaded areas",
+					);
+					ui.end_row();
+					if !c.lat.is_empty() && !c.lon.is_empty() {
+						ui.label("Colour points by");
+						changed |= pick(
+							ui,
+							(i, "point_group"),
+							&mut c.point_group,
+							vars,
+							true,
+						);
+						ui.end_row();
+					}
+				}
+				ui.label(if points {
+					"Areas under (optional)"
+				} else {
+					"Map file"
+				});
+				ui.horizontal(|ui| {
+					browse = ui
+						.button("Choose…")
+						.on_hover_text("A .kml, .geojson or .shp file of the areas")
+						.clicked();
+					if ui.button("Built-in countries").clicked() {
+						c.file = epi_map::COUNTRIES.into();
+						if !points {
+							c.c = "country".into();
+						}
+						changed = true;
+					}
+					let name = std::path::Path::new(c.file.trim())
+						.file_name()
+						.map(|n| n.to_string_lossy().to_string())
+						.unwrap_or_default();
+					ui.label(if name.is_empty() {
+						"none".to_string()
+					} else {
+						name
+					});
+					if points
+						&& !c.file.is_empty() && ui.small_button("✕").clicked()
+					{
+						c.file.clear();
+						changed = true;
+					}
+				});
+				ui.end_row();
+				if !points {
+					ui.label("Matches the map's");
+					match attrs {
+						Some(Ok(a)) if !a.is_empty() => {
+							changed |= pick(
+								ui,
+								(i, "c"),
+								&mut c.c,
+								a,
+								false,
+							)
+						}
+						Some(Err(e)) => {
+							ui.label(egui::RichText::new(e)
+								.color(ui.visuals().warn_fg_color));
+						}
+						_ => {
+							ui.label(egui::RichText::new(
+								"choose the map file first",
+							)
+							.weak());
+						}
+					}
+					ui.end_row();
+				}
+			}
+			Kind::Logistic | Kind::Linear => {
+				ui.label(if c.kind == Kind::Logistic {
+					"Outcome (yes/no)"
+				} else {
+					"Outcome (a number)"
+				});
+				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+				ui.end_row();
+				ui.label("Exposures");
+				ui.vertical(|ui| {
+					let r = ui.add(egui::TextEdit::singleline(&mut c.b)
+						.hint_text("names; (GROUP) for categories")
+						.desired_width(260.0));
+					changed |= r.lost_focus();
+					let mut add = String::new();
+					if pick(ui, (i, "addx"), &mut add, vars, false) {
+						c.b = format!("{} {add}", c.b.trim())
+							.trim()
+							.to_string();
+						changed = true;
+					}
+				});
+				ui.end_row();
+			}
+			Kind::List => {
+				ui.label("Variables");
+				ui.vertical(|ui| {
+					let r = ui.add(egui::TextEdit::singleline(&mut c.a)
+						.hint_text("* for all, or names")
+						.desired_width(260.0));
+					changed |= r.lost_focus();
+					let mut add = String::new();
+					if pick(ui, (i, "add"), &mut add, vars, false) {
+						c.a = format!("{} {add}", c.a.trim())
+							.trim()
+							.to_string();
+						changed = true;
+					}
+				});
+				ui.end_row();
+			}
+		}
+		// every card: its own filter, added to the dashboard's
+		ui.label("Only where");
+		let r = ui.add(egui::TextEdit::singleline(&mut c.filter)
+			.hint_text("this card only, e.g. ILL = (+)")
+			.desired_width(220.0));
+		changed |= r.lost_focus();
+		ui.end_row();
+	});
+	(changed, browse)
 }
 
 fn clock() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
-    let t = epi_data::DateTime { seconds: secs }.to_string();
-    t.split(' ').nth(1).unwrap_or(&t).to_string()
+	let secs = std::time::SystemTime::now()
+		.duration_since(std::time::UNIX_EPOCH)
+		.map_or(0, |d| d.as_secs() as i64);
+	let t = epi_data::DateTime { seconds: secs }.to_string();
+	t.split(' ').nth(1).unwrap_or(&t).to_string()
 }
 
 /// The dashboard as one web page: cards in a grid, charts as pictures.
 fn page_html(d: &Dashboard, r: &Results) -> String {
-    let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-    let mut body = String::new();
-    for (c, o) in d.cards.iter().zip(&r.cards) {
-        body.push_str(&format!("<section><h2>{}</h2>", esc(&c.title())));
-        if !c.filter.trim().is_empty() {
-            body.push_str(&format!("<p class=\"meta\">where {}</p>", esc(c.filter.trim())));
-        }
-        if let Some(e) = &o.error {
-            body.push_str(&format!("<p class=\"error\">{}</p>", esc(e)));
-        }
-        for g in &o.graphs {
-            body.push_str(&format!(
-                "<figure>{}</figure>",
-                epi_graph::svg(g, epi_graph::Theme::Light, 900.0, 480.0)
-            ));
-        }
-        if o.graphs.is_empty() && !o.text.is_empty() {
-            body.push_str(&format!("<pre>{}</pre>", esc(&o.text)));
-        }
-        body.push_str("</section>\n");
-    }
-    let source =
-        if d.form.is_empty() { d.source.clone() } else { format!("{}:{}", d.source, d.form) };
-    let filter = if d.filter.trim().is_empty() {
-        String::new()
-    } else {
-        format!(" · filter: {}", esc(d.filter.trim()))
-    };
-    format!(
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 16px; }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
-        esc(&source),
-        r.shown,
-        r.total,
-        filter,
-        clock()
-    )
+	let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+	let mut body = String::new();
+	for (c, o) in d.cards.iter().zip(&r.cards) {
+		body.push_str(&format!("<section><h2>{}</h2>", esc(&c.title())));
+		if !c.filter.trim().is_empty() {
+			body.push_str(&format!(
+				"<p class=\"meta\">where {}</p>",
+				esc(c.filter.trim())
+			));
+		}
+		if let Some(e) = &o.error {
+			body.push_str(&format!("<p class=\"error\">{}</p>", esc(e)));
+		}
+		for g in &o.graphs {
+			body.push_str(&format!(
+				"<figure>{}</figure>",
+				epi_graph::svg(g, epi_graph::Theme::Light, 900.0, 480.0)
+			));
+		}
+		if o.graphs.is_empty() && !o.text.is_empty() {
+			body.push_str(&format!("<pre>{}</pre>", esc(&o.text)));
+		}
+		body.push_str("</section>\n");
+	}
+	let source = if d.form.is_empty() {
+		d.source.clone()
+	} else {
+		format!("{}:{}", d.source, d.form)
+	};
+	let filter = if d.filter.trim().is_empty() {
+		String::new()
+	} else {
+		format!(" · filter: {}", esc(d.filter.trim()))
+	};
+	format!(
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 16px; }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
+		esc(&source),
+		r.shown,
+		r.total,
+		filter,
+		clock()
+	)
 }
 
 impl eframe::App for App {
-    fn persist_egui_memory(&self) -> bool {
-        self.shot.is_none()
-    }
+	fn persist_egui_memory(&self) -> bool {
+		self.shot.is_none()
+	}
 
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        self.files.set_parent(frame);
-        let ctx = ui.ctx().clone();
-        self.screenshot_step(&ctx);
-        self.take_picked();
-        if self.auto {
-            if self.last_run.elapsed() >= Duration::from_secs(30) {
-                self.dirty = true;
-            }
-            ctx.request_repaint_after(Duration::from_secs(1));
-        }
-        egui::Panel::top("top").show(ui, |ui| {
-            ui.add_space(6.0);
-            self.top(ui);
-            ui.add_space(4.0);
-        });
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.label(egui::RichText::new(&self.status).small());
-        });
-        if self.recoding {
-            egui::Panel::left("defined-variables").resizable(true).default_size(400.0).show(
-                ui,
-                |ui| {
-                    egui::ScrollArea::both().show(ui, |ui| self.recodes(ui));
-                },
-            );
-        }
-        if self.filtering {
-            egui::Panel::right("data-filters").resizable(true).default_size(240.0).show(ui, |ui| {
-                ui.heading("Data filters");
-                let r = ui.add(
-                    egui::TextEdit::singleline(&mut self.dash.filter)
-                        .hint_text("e.g. AGE >= 15 AND ILL = (+)")
-                        .desired_width(f32::INFINITY),
-                );
-                if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    self.dirty = true;
-                }
-                if ui.button("Apply").clicked() {
-                    self.dirty = true;
-                }
-            });
-        }
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.cards(ui));
-        });
-        if self.dirty {
-            self.refresh();
-        }
-    }
+	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		self.files.set_parent(frame);
+		let ctx = ui.ctx().clone();
+		self.screenshot_step(&ctx);
+		self.take_picked();
+		if self.auto {
+			if self.last_run.elapsed() >= Duration::from_secs(30) {
+				self.dirty = true;
+			}
+			ctx.request_repaint_after(Duration::from_secs(1));
+		}
+		egui::Panel::top("top").show(ui, |ui| {
+			ui.add_space(6.0);
+			self.top(ui);
+			ui.add_space(4.0);
+		});
+		egui::Panel::bottom("status").show(ui, |ui| {
+			ui.label(egui::RichText::new(&self.status).small());
+		});
+		if self.recoding {
+			egui::Panel::left("defined-variables")
+				.resizable(true)
+				.default_size(400.0)
+				.show(ui, |ui| {
+					egui::ScrollArea::both().show(ui, |ui| self.recodes(ui));
+				});
+		}
+		if self.filtering {
+			egui::Panel::right("data-filters")
+				.resizable(true)
+				.default_size(240.0)
+				.show(ui, |ui| {
+					ui.heading("Data filters");
+					let r = ui.add(egui::TextEdit::singleline(
+						&mut self.dash.filter,
+					)
+					.hint_text("e.g. AGE >= 15 AND ILL = (+)")
+					.desired_width(f32::INFINITY));
+					if r.lost_focus()
+						&& ui.input(|i| i.key_pressed(egui::Key::Enter))
+					{
+						self.dirty = true;
+					}
+					if ui.button("Apply").clicked() {
+						self.dirty = true;
+					}
+				});
+		}
+		egui::CentralPanel::default().show(ui, |ui| {
+			egui::ScrollArea::vertical()
+				.auto_shrink(false)
+				.show(ui, |ui| self.cards(ui));
+		});
+		if self.dirty {
+			self.refresh();
+		}
+	}
 }
 
 fn main() -> eframe::Result {
-    // portable (portable.txt beside the program): everything in Data/
-    let portable = epi_ui::portable::setup();
-    // a stop on a bug is written to logs/dashboard.log in the settings folder
-    epi_ui::crash::install("dashboard");
-    let mut args = std::env::args().skip(1);
-    let (mut file, mut shot, mut theme, mut map) = (None, None, None, false);
-    let (mut form, mut list, mut points): (Option<String>, bool, Option<(String, String)>) =
-        (None, false, None);
-    let mut recoding = false;
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            // the start window's Create maps: open with a map card ready
-            "--map" => map = true,
-            // open the Recode panel (for screenshots)
-            "--recoding" => recoding = true,
-            // from Enter's toolbar: which form, a line list, GPS fields
-            "--form" => form = args.next(),
-            "--list" => list = true,
-            "--points" => {
-                points = args.next().and_then(|p| {
-                    p.split_once(',').map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
-                })
-            }
-            "--screenshot" => shot = args.next().map(PathBuf::from),
-            "--theme" => {
-                theme = match args.next().as_deref() {
-                    Some("light") => Some(egui::ThemePreference::Light),
-                    Some("dark") => Some(egui::ThemePreference::Dark),
-                    _ => None,
-                }
-            }
-            f => file = Some(f.to_string()),
-        }
-    }
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Dashboard — Epi Info Sieben")
-            .with_inner_size([1280.0, 860.0])
-            .with_min_inner_size([700.0, 500.0]),
-        persist_window: shot.is_none(),
-        persistence_path: epi_ui::portable::settings(&portable, "dashboard"),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "EpiInfoDashboard",
-        options,
-        Box::new(move |cc| {
-            epi_ui::fonts::install(&cc.egui_ctx);
-            egui_extras::install_image_loaders(&cc.egui_ctx);
-            if let Some(t) = theme {
-                cc.egui_ctx.set_theme(t);
-            }
-            let mut app = App::new(file, shot);
-            app.recoding = recoding;
-            if let Some(f) = form.filter(|f| app.parts.iter().any(|p| p.eq_ignore_ascii_case(f))) {
-                app.dash.form = f;
-                app.refresh();
-            }
-            if list {
-                app.dash.cards.push(Card { a: "*".into(), ..Card::new(Kind::List) });
-                app.dirty = true;
-            }
-            if map {
-                let card = match &points {
-                    // the form's GPS fields: a map of the records
-                    Some((lat, lon)) => Card {
-                        a: lat.clone(),
-                        b: lon.clone(),
-                        chart: "Points".into(),
-                        background: false,
-                        ..Card::new(Kind::Map)
-                    },
-                    None => Card::new(Kind::Map),
-                };
-                let ready = points.is_some();
-                app.dash.cards.push(card);
-                if ready {
-                    app.dirty = true;
-                } else {
-                    app.editing = Some(app.dash.cards.len() - 1);
-                }
-            }
-            Ok(Box::new(app))
-        }),
-    )
+	// portable (portable.txt beside the program): everything in Data/
+	let portable = epi_ui::portable::setup();
+	// a stop on a bug is written to logs/dashboard.log in the settings folder
+	epi_ui::crash::install("dashboard");
+	let mut args = std::env::args().skip(1);
+	let (mut file, mut shot, mut theme, mut map) = (None, None, None, false);
+	let (mut form, mut list, mut points): (Option<String>, bool, Option<(String, String)>) =
+		(None, false, None);
+	let mut recoding = false;
+	while let Some(a) = args.next() {
+		match a.as_str() {
+			// the start window's Create maps: open with a map card ready
+			"--map" => map = true,
+			// open the Recode panel (for screenshots)
+			"--recoding" => recoding = true,
+			// from Enter's toolbar: which form, a line list, GPS fields
+			"--form" => form = args.next(),
+			"--list" => list = true,
+			"--points" => {
+				points = args.next().and_then(|p| {
+					p.split_once(',').map(|(a, b)| {
+						(a.trim().to_string(), b.trim().to_string())
+					})
+				})
+			}
+			"--screenshot" => shot = args.next().map(PathBuf::from),
+			"--theme" => {
+				theme = match args.next().as_deref() {
+					Some("light") => Some(egui::ThemePreference::Light),
+					Some("dark") => Some(egui::ThemePreference::Dark),
+					_ => None,
+				}
+			}
+			f => file = Some(f.to_string()),
+		}
+	}
+	let options = eframe::NativeOptions {
+		viewport: egui::ViewportBuilder::default()
+			.with_title("Dashboard — Epi Info Sieben")
+			.with_inner_size([1280.0, 860.0])
+			.with_min_inner_size([700.0, 500.0]),
+		persist_window: shot.is_none(),
+		persistence_path: epi_ui::portable::settings(&portable, "dashboard"),
+		..Default::default()
+	};
+	eframe::run_native(
+		"EpiInfoDashboard",
+		options,
+		Box::new(move |cc| {
+			epi_ui::fonts::install(&cc.egui_ctx);
+			egui_extras::install_image_loaders(&cc.egui_ctx);
+			if let Some(t) = theme {
+				cc.egui_ctx.set_theme(t);
+			}
+			let mut app = App::new(file, shot);
+			app.recoding = recoding;
+			if let Some(f) =
+				form.filter(|f| app.parts.iter().any(|p| p.eq_ignore_ascii_case(f)))
+			{
+				app.dash.form = f;
+				app.refresh();
+			}
+			if list {
+				app.dash.cards
+					.push(Card { a: "*".into(), ..Card::new(Kind::List) });
+				app.dirty = true;
+			}
+			if map {
+				let card = match &points {
+					// the form's GPS fields: a map of the records
+					Some((lat, lon)) => Card {
+						a: lat.clone(),
+						b: lon.clone(),
+						chart: "Points".into(),
+						background: false,
+						..Card::new(Kind::Map)
+					},
+					None => Card::new(Kind::Map),
+				};
+				let ready = points.is_some();
+				app.dash.cards.push(card);
+				if ready {
+					app.dirty = true;
+				} else {
+					app.editing = Some(app.dash.cards.len() - 1);
+				}
+			}
+			Ok(Box::new(app))
+		}),
+	)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+	use super::*;
 
-    #[test]
-    fn opening_an_old_map_requires_a_fresh_choice_for_tiles() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("old.pgm");
-        std::fs::write(&file, "READ {cases.csv}\nMAP POINTS LAT LON BACKGROUND=STREETS\n").unwrap();
-        std::fs::write(dir.path().join("cases.csv"), "LAT,LON\n16,97\n").unwrap();
-        let mut app = App::new(Some(file.display().to_string()), None);
-        assert!(!app.dash.cards[0].background);
-        app.refresh();
-        assert!(app.results.as_ref().unwrap().cards[0].error.is_none());
-        assert!(!app.dash.to_program().contains("BACKGROUND=STREETS"));
-    }
+	#[test]
+	fn opening_an_old_map_requires_a_fresh_choice_for_tiles() {
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("old.pgm");
+		std::fs::write(&file, "READ {cases.csv}\nMAP POINTS LAT LON BACKGROUND=STREETS\n")
+			.unwrap();
+		std::fs::write(dir.path().join("cases.csv"), "LAT,LON\n16,97\n").unwrap();
+		let mut app = App::new(Some(file.display().to_string()), None);
+		assert!(!app.dash.cards[0].background);
+		app.refresh();
+		assert!(app.results.as_ref().unwrap().cards[0].error.is_none());
+		assert!(!app.dash.to_program().contains("BACKGROUND=STREETS"));
+	}
 
-    #[test]
-    fn web_page_has_every_card() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests");
-        let mut chart = Card::new(Kind::Chart);
-        chart.a = "VILLAGE".into();
-        let d = Dashboard {
-            source: "cases.csv".into(),
-            cards: vec![Card { a: "ILL".into(), ..Card::new(Kind::Frequency) }, chart],
-            ..Default::default()
-        };
-        let r = d.run(&dir).unwrap();
-        let html = page_html(&d, &r);
-        assert!(
-            html.starts_with("<!doctype html>")
-                && html.contains("<h2>Frequency of ILL</h2>")
-                && html.contains("<figure><svg")
-        );
-        assert!(html.contains("4 of 4 records"));
-    }
+	#[test]
+	fn web_page_has_every_card() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../crates/epi-analysis/tests");
+		let mut chart = Card::new(Kind::Chart);
+		chart.a = "VILLAGE".into();
+		let d = Dashboard {
+			source: "cases.csv".into(),
+			cards: vec![Card { a: "ILL".into(), ..Card::new(Kind::Frequency) }, chart],
+			..Default::default()
+		};
+		let r = d.run(&dir).unwrap();
+		let html = page_html(&d, &r);
+		assert!(html.starts_with("<!doctype html>")
+			&& html.contains("<h2>Frequency of ILL</h2>")
+			&& html.contains("<figure><svg"));
+		assert!(html.contains("4 of 4 records"));
+	}
 
-    #[test]
-    fn cards_draw_without_crashing() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests");
-        let mut app = App::new(None, None);
-        app.file = dir.join("dash.pgm").display().to_string();
-        app.dash.source = "cases.csv".into();
-        for k in Kind::ALL {
-            app.dash.cards.push(Card { a: "AGE".into(), b: "ILL".into(), ..Card::new(k) });
-        }
-        app.editing = Some(1);
-        app.refresh();
-        assert!(
-            app.error.is_none() && app.results.as_ref().unwrap().cards.len() == Kind::ALL.len()
-        );
-        let ctx = egui::Context::default();
-        for w in [700.0, 1300.0, 2000.0] {
-            let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(w, 900.0),
-                )),
-                ..Default::default()
-            };
-            let mut out = ctx.run_ui(input, |ui| {
-                egui::CentralPanel::default().show(ui, |ui| app.cards(ui));
-            });
-            out.textures_delta.clear();
-        }
-    }
+	#[test]
+	fn cards_draw_without_crashing() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../crates/epi-analysis/tests");
+		let mut app = App::new(None, None);
+		app.file = dir.join("dash.pgm").display().to_string();
+		app.dash.source = "cases.csv".into();
+		for k in Kind::ALL {
+			app.dash.cards.push(Card {
+				a: "AGE".into(),
+				b: "ILL".into(),
+				..Card::new(k)
+			});
+		}
+		app.editing = Some(1);
+		app.refresh();
+		assert!(app.error.is_none()
+			&& app.results.as_ref().unwrap().cards.len() == Kind::ALL.len());
+		let ctx = egui::Context::default();
+		for w in [700.0, 1300.0, 2000.0] {
+			let input = egui::RawInput {
+				screen_rect: Some(egui::Rect::from_min_size(
+					egui::Pos2::ZERO,
+					egui::vec2(w, 900.0),
+				)),
+				..Default::default()
+			};
+			let mut out = ctx.run_ui(input, |ui| {
+				egui::CentralPanel::default().show(ui, |ui| app.cards(ui));
+			});
+			out.textures_delta.clear();
+		}
+	}
 }

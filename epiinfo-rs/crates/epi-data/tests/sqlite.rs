@@ -8,13 +8,13 @@ use std::path::PathBuf;
 
 /// Each test gets its own file: tests run in parallel.
 fn project(test: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("epi-data-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(format!("{test}.db"));
-    let _ = std::fs::remove_file(&path);
-    let c = Connection::open(&path).unwrap();
-    c.execute_batch(
-        "
+	let dir = std::env::temp_dir().join(format!("epi-data-test-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	let path = dir.join(format!("{test}.db"));
+	let _ = std::fs::remove_file(&path);
+	let c = Connection::open(&path).unwrap();
+	c.execute_batch(
+		"
         CREATE TABLE metaViews (ViewId INTEGER, Name TEXT);
         INSERT INTO metaViews VALUES (1, 'Survey');
         CREATE TABLE metaPages (PageId INTEGER, Name TEXT, Position INTEGER, ViewId INTEGER);
@@ -37,41 +37,44 @@ fn project(test: &str) -> PathBuf {
         CREATE TABLE Survey2 (GlobalRecordId TEXT, Ill INTEGER, Vanilla INTEGER);
         INSERT INTO Survey2 VALUES ('g1', 1, -1), ('g3', 0, 0);
         ",
-    )
-    .unwrap();
-    path
+	)
+	.unwrap();
+	path
 }
 
 #[test]
 fn reads_an_epi_info_form() {
-    let path = project("form");
-    assert_eq!(list_forms(&path).unwrap(), ["Survey"]);
-    let d = read_form(&path, "survey").unwrap();
-    // Deleted record g2 is left out; rows follow UniqueKey.
-    assert_eq!(d.rows(), 2);
-    // Pages by position, fields by tab order; labels skipped.
-    assert_eq!(d.names(), ["UniqueKey", "Age", "Sex", "Onset", "Ill", "Vanilla"]);
-    assert_eq!(d.column("Age").unwrap().data, ColumnData::Number(vec![Some(11.0), Some(52.0)]));
-    assert_eq!(d.column("Onset").unwrap().data.display(0).as_deref(), Some("1940-04-18"));
-    assert!(d.column("Onset").unwrap().data.is_missing(1));
-    assert_eq!(d.column("Ill").unwrap().data, ColumnData::YesNo(vec![Some(true), Some(false)]));
-    assert_eq!(d.column("Vanilla").unwrap().data, ColumnData::YesNo(vec![Some(true), Some(false)]));
-    assert_eq!(d.column("Sex").unwrap().data.kind(), Kind::Text);
+	let path = project("form");
+	assert_eq!(list_forms(&path).unwrap(), ["Survey"]);
+	let d = read_form(&path, "survey").unwrap();
+	// Deleted record g2 is left out; rows follow UniqueKey.
+	assert_eq!(d.rows(), 2);
+	// Pages by position, fields by tab order; labels skipped.
+	assert_eq!(d.names(), ["UniqueKey", "Age", "Sex", "Onset", "Ill", "Vanilla"]);
+	assert_eq!(d.column("Age").unwrap().data, ColumnData::Number(vec![Some(11.0), Some(52.0)]));
+	assert_eq!(d.column("Onset").unwrap().data.display(0).as_deref(), Some("1940-04-18"));
+	assert!(d.column("Onset").unwrap().data.is_missing(1));
+	assert_eq!(d.column("Ill").unwrap().data, ColumnData::YesNo(vec![Some(true), Some(false)]));
+	assert_eq!(
+		d.column("Vanilla").unwrap().data,
+		ColumnData::YesNo(vec![Some(true), Some(false)])
+	);
+	assert_eq!(d.column("Sex").unwrap().data.kind(), Kind::Text);
 }
 
 #[test]
 fn reads_any_table() {
-    let path = project("table");
-    assert!(list_tables(&path).unwrap().contains(&"Survey1".to_string()));
-    let d = read_table(&path, "Survey1").unwrap();
-    assert_eq!(d.rows(), 3);
-    assert_eq!(d.column("Age").unwrap().data.kind(), Kind::Number);
-    assert_eq!(d.column("Onset").unwrap().data.kind(), Kind::Date);
+	let path = project("table");
+	assert!(list_tables(&path).unwrap().contains(&"Survey1".to_string()));
+	let d = read_table(&path, "Survey1").unwrap();
+	assert_eq!(d.rows(), 3);
+	assert_eq!(d.column("Age").unwrap().data.kind(), Kind::Number);
+	assert_eq!(d.column("Onset").unwrap().data.kind(), Kind::Date);
 }
 
 #[test]
 fn unknown_form_is_a_clear_error() {
-    let path = project("unknown");
-    let e = read_form(&path, "Nope").unwrap_err().to_string();
-    assert!(e.contains("no form called \"Nope\""), "{e}");
+	let path = project("unknown");
+	let e = read_form(&path, "Nope").unwrap_err().to_string();
+	assert!(e.contains("no form called \"Nope\""), "{e}");
 }

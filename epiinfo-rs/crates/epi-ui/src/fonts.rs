@@ -11,227 +11,260 @@ pub const SPACE: f32 = 8.0;
 
 /// Use the Myanmar face's own line height when stacked marks need it.
 pub fn entry_font(ui: &egui::Ui, text: &str) -> FontId {
-    let mut font = TextStyle::Body.resolve(ui.style());
-    if text.chars().any(|c| matches!(c as u32, 0x1000..=0x109f | 0xa9e0..=0xa9ff | 0xaa60..=0xaa7f))
-    {
-        font.family = FontFamily::Name("Myanmar".into());
-    }
-    font
+	let mut font = TextStyle::Body.resolve(ui.style());
+	if text.chars()
+		.any(|c| matches!(c as u32, 0x1000..=0x109f | 0xa9e0..=0xa9ff | 0xaa60..=0xaa7f))
+	{
+		font.family = FontFamily::Name("Myanmar".into());
+	}
+	font
 }
 
 pub fn install(ctx: &egui::Context) {
-    let mut defs = FontDefinitions::default();
-    for (name, bytes) in [
-        ("NotoSans-Regular", &include_bytes!("../assets/fonts/NotoSans-Regular.ttf")[..]),
-        ("NotoSans-Bold", &include_bytes!("../assets/fonts/NotoSans-Bold.ttf")[..]),
-        (
-            "NotoSansMyanmar-Regular",
-            &include_bytes!("../assets/fonts/NotoSansMyanmar-Regular.ttf")[..],
-        ),
-        ("NotoSansMyanmar-Bold", &include_bytes!("../assets/fonts/NotoSansMyanmar-Bold.ttf")[..]),
-    ] {
-        defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
-    }
-    // Keep egui's symbols after the text fonts.
-    let rest = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
-    let with = |first: &[&str]| -> Vec<String> {
-        first.iter().map(|s| s.to_string()).chain(rest.iter().cloned()).collect()
-    };
-    defs.families
-        .insert(FontFamily::Proportional, with(&["NotoSans-Regular", "NotoSansMyanmar-Regular"]));
-    defs.families
-        .insert(FontFamily::Name(HEADING.into()), with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]));
-    defs.families
-        .insert(FontFamily::Name(BOLD.into()), with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]));
-    defs.families.insert(
-        FontFamily::Name("Myanmar".into()),
-        with(&["NotoSansMyanmar-Regular", "NotoSans-Regular"]),
-    );
-    ctx.set_fonts(defs);
+	let mut defs = FontDefinitions::default();
+	for (name, bytes) in [
+		("NotoSans-Regular", &include_bytes!("../assets/fonts/NotoSans-Regular.ttf")[..]),
+		("NotoSans-Bold", &include_bytes!("../assets/fonts/NotoSans-Bold.ttf")[..]),
+		(
+			"NotoSansMyanmar-Regular",
+			&include_bytes!("../assets/fonts/NotoSansMyanmar-Regular.ttf")[..],
+		),
+		(
+			"NotoSansMyanmar-Bold",
+			&include_bytes!("../assets/fonts/NotoSansMyanmar-Bold.ttf")[..],
+		),
+	] {
+		defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
+	}
+	// Keep egui's symbols after the text fonts.
+	let rest = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+	let with = |first: &[&str]| -> Vec<String> {
+		first.iter().map(|s| s.to_string()).chain(rest.iter().cloned()).collect()
+	};
+	defs.families.insert(
+		FontFamily::Proportional,
+		with(&["NotoSans-Regular", "NotoSansMyanmar-Regular"]),
+	);
+	defs.families.insert(
+		FontFamily::Name(HEADING.into()),
+		with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]),
+	);
+	defs.families.insert(
+		FontFamily::Name(BOLD.into()),
+		with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]),
+	);
+	defs.families.insert(
+		FontFamily::Name("Myanmar".into()),
+		with(&["NotoSansMyanmar-Regular", "NotoSans-Regular"]),
+	);
+	ctx.set_fonts(defs);
 
-    // Generous sizes for reading results on screen.
-    ctx.all_styles_mut(|style| {
-        let heading = FontFamily::Name(HEADING.into());
-        style.text_styles = [
-            (TextStyle::Heading, FontId::new(24.0, heading)),
-            (TextStyle::Body, FontId::new(15.5, FontFamily::Proportional)),
-            (TextStyle::Button, FontId::new(15.0, FontFamily::Proportional)),
-            (TextStyle::Small, FontId::new(12.5, FontFamily::Proportional)),
-            (TextStyle::Monospace, FontId::new(14.0, FontFamily::Monospace)),
-        ]
-        .into();
-        style.spacing.item_spacing = egui::Vec2::splat(SPACE);
-    });
-    let high = crate::settings::dir().is_some_and(|d| d.join("high-contrast").exists());
-    apply_contrast(ctx, high);
-    let saved =
-        crate::settings::dir().and_then(|dir| std::fs::read_to_string(dir.join("text-size")).ok());
-    if let Some((_, scale)) = SIZES.iter().find(|(name, _)| Some(*name) == saved.as_deref()) {
-        ctx.set_zoom_factor(*scale);
-    }
+	// Generous sizes for reading results on screen.
+	ctx.all_styles_mut(|style| {
+		let heading = FontFamily::Name(HEADING.into());
+		style.text_styles = [
+			(TextStyle::Heading, FontId::new(24.0, heading)),
+			(TextStyle::Body, FontId::new(15.5, FontFamily::Proportional)),
+			(TextStyle::Button, FontId::new(15.0, FontFamily::Proportional)),
+			(TextStyle::Small, FontId::new(12.5, FontFamily::Proportional)),
+			(TextStyle::Monospace, FontId::new(14.0, FontFamily::Monospace)),
+		]
+		.into();
+		style.spacing.item_spacing = egui::Vec2::splat(SPACE);
+	});
+	let high = crate::settings::dir().is_some_and(|d| d.join("high-contrast").exists());
+	apply_contrast(ctx, high);
+	let saved = crate::settings::dir()
+		.and_then(|dir| std::fs::read_to_string(dir.join("text-size")).ok());
+	if let Some((_, scale)) = SIZES.iter().find(|(name, _)| Some(*name) == saved.as_deref()) {
+		ctx.set_zoom_factor(*scale);
+	}
 }
 
 fn apply_contrast(ctx: &egui::Context, high: bool) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("high-contrast"), high));
-    ctx.all_styles_mut(|style| {
-        let defaults =
-            if style.visuals.dark_mode { egui::Visuals::dark() } else { egui::Visuals::light() };
-        style.visuals.panel_fill = defaults.panel_fill;
-        style.visuals.window_fill = defaults.window_fill;
-        let v = &mut style.visuals;
-        let ink = egui::Color32::from_gray(if high {
-            if v.dark_mode {
-                255
-            } else {
-                0
-            }
-        } else if v.dark_mode {
-            244
-        } else {
-            24
-        });
-        v.override_text_color = Some(ink);
-        v.weak_text_color = Some(egui::Color32::from_gray(if v.dark_mode { 218 } else { 55 }));
-        if high {
-            let paper = if v.dark_mode { egui::Color32::BLACK } else { egui::Color32::WHITE };
-            v.panel_fill = paper;
-            v.window_fill = paper;
-            v.weak_text_color = Some(ink);
-        }
-        v.hyperlink_color = if v.dark_mode {
-            egui::Color32::from_rgb(168, 214, 255)
-        } else {
-            egui::Color32::from_rgb(0, 58, 116)
-        };
-        v.disabled_alpha = 0.82;
-        v.widgets.active.bg_stroke = egui::Stroke::new(2.0, ink);
-        v.selection.stroke = egui::Stroke::new(2.0, ink);
-        v.warn_fg_color = if v.dark_mode {
-            egui::Color32::LIGHT_YELLOW
-        } else {
-            egui::Color32::from_rgb(92, 51, 0)
-        };
-        v.error_fg_color =
-            if v.dark_mode { egui::Color32::LIGHT_RED } else { egui::Color32::from_rgb(125, 0, 0) };
-    });
+	ctx.data_mut(|d| d.insert_temp(egui::Id::unique("high-contrast"), high));
+	ctx.all_styles_mut(|style| {
+		let defaults = if style.visuals.dark_mode {
+			egui::Visuals::dark()
+		} else {
+			egui::Visuals::light()
+		};
+		style.visuals.panel_fill = defaults.panel_fill;
+		style.visuals.window_fill = defaults.window_fill;
+		let v = &mut style.visuals;
+		let ink = egui::Color32::from_gray(if high {
+			if v.dark_mode {
+				255
+			} else {
+				0
+			}
+		} else if v.dark_mode {
+			244
+		} else {
+			24
+		});
+		v.override_text_color = Some(ink);
+		v.weak_text_color =
+			Some(egui::Color32::from_gray(if v.dark_mode { 218 } else { 55 }));
+		if high {
+			let paper = if v.dark_mode {
+				egui::Color32::BLACK
+			} else {
+				egui::Color32::WHITE
+			};
+			v.panel_fill = paper;
+			v.window_fill = paper;
+			v.weak_text_color = Some(ink);
+		}
+		v.hyperlink_color = if v.dark_mode {
+			egui::Color32::from_rgb(168, 214, 255)
+		} else {
+			egui::Color32::from_rgb(0, 58, 116)
+		};
+		v.disabled_alpha = 0.82;
+		v.widgets.active.bg_stroke = egui::Stroke::new(2.0, ink);
+		v.selection.stroke = egui::Stroke::new(2.0, ink);
+		v.warn_fg_color = if v.dark_mode {
+			egui::Color32::LIGHT_YELLOW
+		} else {
+			egui::Color32::from_rgb(92, 51, 0)
+		};
+		v.error_fg_color = if v.dark_mode {
+			egui::Color32::LIGHT_RED
+		} else {
+			egui::Color32::from_rgb(125, 0, 0)
+		};
+	});
 }
 
 const SIZES: [(&str, f32); 3] = [("Normal", 1.0), ("Large", 1.2), ("Larger", 1.4)];
 
 pub fn display_menu(ui: &mut egui::Ui) {
-    ui.menu_button("Display", |ui| {
-        ui.label("Theme");
-        for (name, theme) in [
-            ("Light", egui::ThemePreference::Light),
-            ("Dark", egui::ThemePreference::Dark),
-            ("Auto", egui::ThemePreference::System),
-        ] {
-            if ui
-                .selectable_label(ui.ctx().options(|o| o.theme_preference == theme), name)
-                .clicked()
-            {
-                ui.ctx().set_theme(theme);
-            }
-        }
-        let mut high =
-            ui.ctx().data(|d| d.get_temp(egui::Id::unique("high-contrast")).unwrap_or(false));
-        if ui.checkbox(&mut high, "High contrast").changed() {
-            apply_contrast(ui.ctx(), high);
-            if let Some(dir) = crate::settings::dir() {
-                let path = dir.join("high-contrast");
-                if high {
-                    let _ = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(path, ""));
-                } else {
-                    let _ = std::fs::remove_file(path);
-                }
-            }
-        }
-        ui.separator();
-        ui.label("Text size");
-        for (name, scale) in SIZES {
-            if ui.selectable_label((ui.ctx().zoom_factor() - scale).abs() < 0.01, name).clicked() {
-                ui.ctx().set_zoom_factor(scale);
-                if let Some(dir) = crate::settings::dir() {
-                    if let Err(err) = std::fs::create_dir_all(&dir)
-                        .and_then(|_| std::fs::write(dir.join("text-size"), name))
-                    {
-                        eprintln!("Could not remember text size: {err}");
-                    }
-                }
-            }
-        }
-    });
+	ui.menu_button("Display", |ui| {
+		ui.label("Theme");
+		for (name, theme) in [
+			("Light", egui::ThemePreference::Light),
+			("Dark", egui::ThemePreference::Dark),
+			("Auto", egui::ThemePreference::System),
+		] {
+			if ui.selectable_label(
+				ui.ctx().options(|o| o.theme_preference == theme),
+				name,
+			)
+			.clicked()
+			{
+				ui.ctx().set_theme(theme);
+			}
+		}
+		let mut high = ui
+			.ctx()
+			.data(|d| d.get_temp(egui::Id::unique("high-contrast")).unwrap_or(false));
+		if ui.checkbox(&mut high, "High contrast").changed() {
+			apply_contrast(ui.ctx(), high);
+			if let Some(dir) = crate::settings::dir() {
+				let path = dir.join("high-contrast");
+				if high {
+					let _ = std::fs::create_dir_all(&dir)
+						.and_then(|_| std::fs::write(path, ""));
+				} else {
+					let _ = std::fs::remove_file(path);
+				}
+			}
+		}
+		ui.separator();
+		ui.label("Text size");
+		for (name, scale) in SIZES {
+			if ui.selectable_label((ui.ctx().zoom_factor() - scale).abs() < 0.01, name)
+				.clicked()
+			{
+				ui.ctx().set_zoom_factor(scale);
+				if let Some(dir) = crate::settings::dir() {
+					if let Err(err) =
+						std::fs::create_dir_all(&dir).and_then(|_| {
+							std::fs::write(dir.join("text-size"), name)
+						}) {
+						eprintln!("Could not remember text size: {err}");
+					}
+				}
+			}
+		}
+	});
 }
 
 /// `--font-sample`: titles, body text in several scripts, and a column of
 /// numbers to check that digits line up.
 pub fn sample(ui: &mut egui::Ui) {
-    ui.heading("Malaria surveillance, Tak province");
-    ui.label("Crude and adjusted odds ratios, 95% confidence intervals.");
-    ui.add_space(8.0);
-    for (lang, text) in [
-        ("Burmese", "ငှက်ဖျားရောဂါ စောင့်ကြည့်ခြင်း — ကွင်းဆင်းစစ်တမ်း ၂၀၂၆"),
-        ("Thai", "การเฝ้าระวังโรคมาลาเรีย จังหวัดตาก"),
-        ("Vietnamese", "Giám sát bệnh sốt rét ở tỉnh Gia Lai"),
-        ("French", "Surveillance épidémiologique, déclaration obligatoire"),
-    ] {
-        ui.horizontal(|ui| {
-            ui.add_sized([110.0, 20.0], egui::Label::new(egui::RichText::new(lang).weak()));
-            ui.label(text);
-        });
-    }
-    ui.add_space(12.0);
-    ui.label(egui::RichText::new("Digits (right-aligned; should line up)").strong());
-    egui::Grid::new("digits").striped(true).show(ui, |ui| {
-        for v in ["1.4585", "11.1111", "6.5005", "0.0024", "38.3270", "147.0000"] {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(v);
-            });
-            ui.end_row();
-        }
-    });
+	ui.heading("Malaria surveillance, Tak province");
+	ui.label("Crude and adjusted odds ratios, 95% confidence intervals.");
+	ui.add_space(8.0);
+	for (lang, text) in [
+		("Burmese", "ငှက်ဖျားရောဂါ စောင့်ကြည့်ခြင်း — ကွင်းဆင်းစစ်တမ်း ၂၀၂၆"),
+		("Thai", "การเฝ้าระวังโรคมาลาเรีย จังหวัดตาก"),
+		("Vietnamese", "Giám sát bệnh sốt rét ở tỉnh Gia Lai"),
+		("French", "Surveillance épidémiologique, déclaration obligatoire"),
+	] {
+		ui.horizontal(|ui| {
+			ui.add_sized(
+				[110.0, 20.0],
+				egui::Label::new(egui::RichText::new(lang).weak()),
+			);
+			ui.label(text);
+		});
+	}
+	ui.add_space(12.0);
+	ui.label(egui::RichText::new("Digits (right-aligned; should line up)").strong());
+	egui::Grid::new("digits").striped(true).show(ui, |ui| {
+		for v in ["1.4585", "11.1111", "6.5005", "0.0024", "38.3270", "147.0000"] {
+			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+				ui.label(v);
+			});
+			ui.end_row();
+		}
+	});
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+	use super::*;
 
-    fn luminance(c: egui::Color32) -> f64 {
-        let linear = |byte: u8| {
-            let v = f64::from(byte) / 255.0;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
-    }
+	fn luminance(c: egui::Color32) -> f64 {
+		let linear = |byte: u8| {
+			let v = f64::from(byte) / 255.0;
+			if v <= 0.04045 {
+				v / 12.92
+			} else {
+				((v + 0.055) / 1.055).powf(2.4)
+			}
+		};
+		0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
+	}
 
-    #[test]
-    fn text_meets_aa_on_both_themes() {
-        let ctx = egui::Context::default();
-        for high in [false, true] {
-            apply_contrast(&ctx, high);
-            for theme in [egui::Theme::Light, egui::Theme::Dark] {
-                let style = ctx.style_of(theme);
-                let v = &style.visuals;
-                for ink in [
-                    v.text_color(),
-                    v.weak_text_color(),
-                    v.hyperlink_color,
-                    v.error_fg_color,
-                    v.warn_fg_color,
-                ] {
-                    for bg in [v.panel_fill, v.window_fill, v.extreme_bg_color] {
-                        let (a, b) = (luminance(ink), luminance(bg));
-                        assert!(
-                            (a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5,
-                            "{theme:?} {ink:?} on {bg:?}"
-                        );
-                    }
-                }
-            }
-        }
-    }
+	#[test]
+	fn text_meets_aa_on_both_themes() {
+		let ctx = egui::Context::default();
+		for high in [false, true] {
+			apply_contrast(&ctx, high);
+			for theme in [egui::Theme::Light, egui::Theme::Dark] {
+				let style = ctx.style_of(theme);
+				let v = &style.visuals;
+				for ink in [
+					v.text_color(),
+					v.weak_text_color(),
+					v.hyperlink_color,
+					v.error_fg_color,
+					v.warn_fg_color,
+				] {
+					for bg in [v.panel_fill, v.window_fill, v.extreme_bg_color]
+					{
+						let (a, b) = (luminance(ink), luminance(bg));
+						assert!(
+							(a.max(b) + 0.05) / (a.min(b) + 0.05)
+								>= 4.5,
+							"{theme:?} {ink:?} on {bg:?}"
+						);
+					}
+				}
+			}
+		}
+	}
 }

@@ -21,96 +21,101 @@ pub use date::{Date, DateTime};
 /// The values of one variable.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ColumnData {
-    Number(Vec<Option<f64>>),
-    Text(Vec<Option<String>>),
-    YesNo(Vec<Option<bool>>),
-    Date(Vec<Option<Date>>),
-    DateTime(Vec<Option<DateTime>>),
+	Number(Vec<Option<f64>>),
+	Text(Vec<Option<String>>),
+	YesNo(Vec<Option<bool>>),
+	Date(Vec<Option<Date>>),
+	DateTime(Vec<Option<DateTime>>),
 }
 
 /// The kind of a variable, without its values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    Number,
-    Text,
-    YesNo,
-    Date,
-    DateTime,
+	Number,
+	Text,
+	YesNo,
+	Date,
+	DateTime,
 }
 
 impl ColumnData {
-    pub fn len(&self) -> usize {
-        match self {
-            ColumnData::Number(v) => v.len(),
-            ColumnData::Text(v) => v.len(),
-            ColumnData::YesNo(v) => v.len(),
-            ColumnData::Date(v) => v.len(),
-            ColumnData::DateTime(v) => v.len(),
-        }
-    }
+	pub fn len(&self) -> usize {
+		match self {
+			ColumnData::Number(v) => v.len(),
+			ColumnData::Text(v) => v.len(),
+			ColumnData::YesNo(v) => v.len(),
+			ColumnData::Date(v) => v.len(),
+			ColumnData::DateTime(v) => v.len(),
+		}
+	}
 
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
+	pub fn is_empty(&self) -> bool {
+		self.len() == 0
+	}
 
-    pub fn kind(&self) -> Kind {
-        match self {
-            ColumnData::Number(_) => Kind::Number,
-            ColumnData::Text(_) => Kind::Text,
-            ColumnData::YesNo(_) => Kind::YesNo,
-            ColumnData::Date(_) => Kind::Date,
-            ColumnData::DateTime(_) => Kind::DateTime,
-        }
-    }
+	pub fn kind(&self) -> Kind {
+		match self {
+			ColumnData::Number(_) => Kind::Number,
+			ColumnData::Text(_) => Kind::Text,
+			ColumnData::YesNo(_) => Kind::YesNo,
+			ColumnData::Date(_) => Kind::Date,
+			ColumnData::DateTime(_) => Kind::DateTime,
+		}
+	}
 
-    pub fn is_missing(&self, row: usize) -> bool {
-        match self {
-            ColumnData::Number(v) => v[row].is_none(),
-            ColumnData::Text(v) => v[row].is_none(),
-            ColumnData::YesNo(v) => v[row].is_none(),
-            ColumnData::Date(v) => v[row].is_none(),
-            ColumnData::DateTime(v) => v[row].is_none(),
-        }
-    }
+	pub fn is_missing(&self, row: usize) -> bool {
+		match self {
+			ColumnData::Number(v) => v[row].is_none(),
+			ColumnData::Text(v) => v[row].is_none(),
+			ColumnData::YesNo(v) => v[row].is_none(),
+			ColumnData::Date(v) => v[row].is_none(),
+			ColumnData::DateTime(v) => v[row].is_none(),
+		}
+	}
 
-    /// Hours from this column's date-times (or dates, at midnight) to
-    /// `later`'s, row by row, as Epi Info's HOURS(); missing where either is
-    /// missing. `None` if either column is not a date or date-time.
-    pub fn hours_until(&self, later: &ColumnData) -> Option<ColumnData> {
-        fn as_dt(c: &ColumnData) -> Option<Vec<Option<DateTime>>> {
-            match c {
-                ColumnData::DateTime(v) => Some(v.clone()),
-                ColumnData::Date(v) => {
-                    Some(v.iter().map(|d| d.and_then(|d| DateTime::new(d, 0, 0, 0))).collect())
-                }
-                _ => None,
-            }
-        }
-        let (a, b) = (as_dt(self)?, as_dt(later)?);
-        Some(ColumnData::Number(
-            a.iter().zip(&b).map(|(x, y)| Some(x.as_ref()?.hours_until(*y.as_ref()?))).collect(),
-        ))
-    }
+	/// Hours from this column's date-times (or dates, at midnight) to
+	/// `later`'s, row by row, as Epi Info's HOURS(); missing where either is
+	/// missing. `None` if either column is not a date or date-time.
+	pub fn hours_until(&self, later: &ColumnData) -> Option<ColumnData> {
+		fn as_dt(c: &ColumnData) -> Option<Vec<Option<DateTime>>> {
+			match c {
+				ColumnData::DateTime(v) => Some(v.clone()),
+				ColumnData::Date(v) => Some(v
+					.iter()
+					.map(|d| d.and_then(|d| DateTime::new(d, 0, 0, 0)))
+					.collect()),
+				_ => None,
+			}
+		}
+		let (a, b) = (as_dt(self)?, as_dt(later)?);
+		Some(ColumnData::Number(
+			a.iter().zip(&b)
+				.map(|(x, y)| Some(x.as_ref()?.hours_until(*y.as_ref()?)))
+				.collect(),
+		))
+	}
 
-    /// The value as Epi Info would print it: "Yes"/"No", ISO dates, numbers
-    /// without trailing zeros; `None` when missing.
-    pub fn display(&self, row: usize) -> Option<String> {
-        match self {
-            ColumnData::Number(v) => v[row].map(fmt_number),
-            ColumnData::Text(v) => v[row].clone(),
-            ColumnData::YesNo(v) => v[row].map(|b| if b { "Yes" } else { "No" }.to_string()),
-            ColumnData::Date(v) => v[row].map(|d| d.to_string()),
-            ColumnData::DateTime(v) => v[row].map(|d| d.to_string()),
-        }
-    }
+	/// The value as Epi Info would print it: "Yes"/"No", ISO dates, numbers
+	/// without trailing zeros; `None` when missing.
+	pub fn display(&self, row: usize) -> Option<String> {
+		match self {
+			ColumnData::Number(v) => v[row].map(fmt_number),
+			ColumnData::Text(v) => v[row].clone(),
+			ColumnData::YesNo(v) => {
+				v[row].map(|b| if b { "Yes" } else { "No" }.to_string())
+			}
+			ColumnData::Date(v) => v[row].map(|d| d.to_string()),
+			ColumnData::DateTime(v) => v[row].map(|d| d.to_string()),
+		}
+	}
 }
 
 fn fmt_number(x: f64) -> String {
-    if x.fract() == 0.0 && x.abs() < 1e15 {
-        format!("{}", x as i64)
-    } else {
-        format!("{x}")
-    }
+	if x.fract() == 0.0 && x.abs() < 1e15 {
+		format!("{}", x as i64)
+	} else {
+		format!("{x}")
+	}
 }
 
 /// Value labels: stored code → text to show, e.g. "1" → "Male" (Epi Info
@@ -119,142 +124,161 @@ fn fmt_number(x: f64) -> String {
 pub struct ValueLabels(pub Vec<(String, String)>);
 
 impl ValueLabels {
-    /// The label for a stored code; codes match as text or as numbers
-    /// ("1" matches "1.0").
-    pub fn get(&self, code: &str) -> Option<&str> {
-        let code = code.trim();
-        let num = code.parse::<f64>().ok();
-        self.0
-            .iter()
-            .find(|(c, _)| c == code || (num.is_some() && c.parse::<f64>().ok() == num))
-            .map(|(_, l)| l.as_str())
-    }
+	/// The label for a stored code; codes match as text or as numbers
+	/// ("1" matches "1.0").
+	pub fn get(&self, code: &str) -> Option<&str> {
+		let code = code.trim();
+		let num = code.parse::<f64>().ok();
+		self.0.iter()
+			.find(|(c, _)| c == code || (num.is_some() && c.parse::<f64>().ok() == num))
+			.map(|(_, l)| l.as_str())
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Column {
-    pub name: String,
-    pub data: ColumnData,
-    /// Labels for coded values, when the source defines them.
-    pub labels: Option<ValueLabels>,
+	pub name: String,
+	pub data: ColumnData,
+	/// Labels for coded values, when the source defines them.
+	pub labels: Option<ValueLabels>,
 }
 
 impl Column {
-    pub fn new(name: impl Into<String>, data: ColumnData) -> Column {
-        Column { name: name.into(), data, labels: None }
-    }
+	pub fn new(name: impl Into<String>, data: ColumnData) -> Column {
+		Column { name: name.into(), data, labels: None }
+	}
 
-    /// The value to show: its label if it has one, else as stored; `None`
-    /// when missing.
-    pub fn label(&self, row: usize) -> Option<String> {
-        let shown = self.data.display(row)?;
-        match &self.labels {
-            Some(l) => Some(l.get(&shown).map_or(shown, str::to_string)),
-            None => Some(shown),
-        }
-    }
+	/// The value to show: its label if it has one, else as stored; `None`
+	/// when missing.
+	pub fn label(&self, row: usize) -> Option<String> {
+		let shown = self.data.display(row)?;
+		match &self.labels {
+			Some(l) => Some(l.get(&shown).map_or(shown, str::to_string)),
+			None => Some(shown),
+		}
+	}
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Dataset {
-    pub columns: Vec<Column>,
+	pub columns: Vec<Column>,
 }
 
 impl Dataset {
-    /// Add a column, replacing one with the same name (ignoring case).
-    pub fn set_column(&mut self, column: Column) {
-        match self.columns.iter_mut().find(|c| c.name.eq_ignore_ascii_case(&column.name)) {
-            Some(c) => *c = column,
-            None => self.columns.push(column),
-        }
-    }
+	/// Add a column, replacing one with the same name (ignoring case).
+	pub fn set_column(&mut self, column: Column) {
+		match self.columns.iter_mut().find(|c| c.name.eq_ignore_ascii_case(&column.name)) {
+			Some(c) => *c = column,
+			None => self.columns.push(column),
+		}
+	}
 
-    pub fn rows(&self) -> usize {
-        self.columns.first().map_or(0, |c| c.data.len())
-    }
+	pub fn rows(&self) -> usize {
+		self.columns.first().map_or(0, |c| c.data.len())
+	}
 
-    /// Find a column by name, ignoring case (as Epi Info does).
-    pub fn column(&self, name: &str) -> Option<&Column> {
-        self.columns.iter().find(|c| c.name.eq_ignore_ascii_case(name))
-    }
+	/// Find a column by name, ignoring case (as Epi Info does).
+	pub fn column(&self, name: &str) -> Option<&Column> {
+		self.columns.iter().find(|c| c.name.eq_ignore_ascii_case(name))
+	}
 
-    /// The records `rows`, in that order (a row may repeat).
-    pub fn take_rows(&self, rows: &[usize]) -> Dataset {
-        fn pick<T: Clone>(v: &[T], rows: &[usize]) -> Vec<T> {
-            rows.iter().map(|&i| v[i].clone()).collect()
-        }
-        Dataset {
-            columns: self
-                .columns
-                .iter()
-                .map(|c| Column {
-                    name: c.name.clone(),
-                    labels: c.labels.clone(),
-                    data: match &c.data {
-                        ColumnData::Number(v) => ColumnData::Number(pick(v, rows)),
-                        ColumnData::Text(v) => ColumnData::Text(pick(v, rows)),
-                        ColumnData::YesNo(v) => ColumnData::YesNo(pick(v, rows)),
-                        ColumnData::Date(v) => ColumnData::Date(pick(v, rows)),
-                        ColumnData::DateTime(v) => ColumnData::DateTime(pick(v, rows)),
-                    },
-                })
-                .collect(),
-        }
-    }
+	/// The records `rows`, in that order (a row may repeat).
+	pub fn take_rows(&self, rows: &[usize]) -> Dataset {
+		fn pick<T: Clone>(v: &[T], rows: &[usize]) -> Vec<T> {
+			rows.iter().map(|&i| v[i].clone()).collect()
+		}
+		Dataset {
+			columns: self
+				.columns
+				.iter()
+				.map(|c| Column {
+					name: c.name.clone(),
+					labels: c.labels.clone(),
+					data: match &c.data {
+						ColumnData::Number(v) => {
+							ColumnData::Number(pick(v, rows))
+						}
+						ColumnData::Text(v) => {
+							ColumnData::Text(pick(v, rows))
+						}
+						ColumnData::YesNo(v) => {
+							ColumnData::YesNo(pick(v, rows))
+						}
+						ColumnData::Date(v) => {
+							ColumnData::Date(pick(v, rows))
+						}
+						ColumnData::DateTime(v) => {
+							ColumnData::DateTime(pick(v, rows))
+						}
+					},
+				})
+				.collect(),
+		}
+	}
 
-    /// As [`take_rows`](Self::take_rows); `None` gives a missing value.
-    pub fn take_rows_opt(&self, rows: &[Option<usize>]) -> Dataset {
-        fn pick<T: Clone>(v: &[Option<T>], rows: &[Option<usize>]) -> Vec<Option<T>> {
-            rows.iter().map(|r| r.and_then(|i| v[i].clone())).collect()
-        }
-        Dataset {
-            columns: self
-                .columns
-                .iter()
-                .map(|c| Column {
-                    name: c.name.clone(),
-                    labels: c.labels.clone(),
-                    data: match &c.data {
-                        ColumnData::Number(v) => ColumnData::Number(pick(v, rows)),
-                        ColumnData::Text(v) => ColumnData::Text(pick(v, rows)),
-                        ColumnData::YesNo(v) => ColumnData::YesNo(pick(v, rows)),
-                        ColumnData::Date(v) => ColumnData::Date(pick(v, rows)),
-                        ColumnData::DateTime(v) => ColumnData::DateTime(pick(v, rows)),
-                    },
-                })
-                .collect(),
-        }
-    }
+	/// As [`take_rows`](Self::take_rows); `None` gives a missing value.
+	pub fn take_rows_opt(&self, rows: &[Option<usize>]) -> Dataset {
+		fn pick<T: Clone>(v: &[Option<T>], rows: &[Option<usize>]) -> Vec<Option<T>> {
+			rows.iter().map(|r| r.and_then(|i| v[i].clone())).collect()
+		}
+		Dataset {
+			columns: self
+				.columns
+				.iter()
+				.map(|c| Column {
+					name: c.name.clone(),
+					labels: c.labels.clone(),
+					data: match &c.data {
+						ColumnData::Number(v) => {
+							ColumnData::Number(pick(v, rows))
+						}
+						ColumnData::Text(v) => {
+							ColumnData::Text(pick(v, rows))
+						}
+						ColumnData::YesNo(v) => {
+							ColumnData::YesNo(pick(v, rows))
+						}
+						ColumnData::Date(v) => {
+							ColumnData::Date(pick(v, rows))
+						}
+						ColumnData::DateTime(v) => {
+							ColumnData::DateTime(pick(v, rows))
+						}
+					},
+				})
+				.collect(),
+		}
+	}
 
-    pub fn names(&self) -> Vec<&str> {
-        self.columns.iter().map(|c| c.name.as_str()).collect()
-    }
+	pub fn names(&self) -> Vec<&str> {
+		self.columns.iter().map(|c| c.name.as_str()).collect()
+	}
 }
 
 /// Errors from reading data.
 #[derive(Debug)]
 pub enum DataError {
-    Io(std::io::Error),
-    Csv(String),
-    Sql(String),
-    Format(String),
+	Io(std::io::Error),
+	Csv(String),
+	Sql(String),
+	Format(String),
 }
 
 impl std::fmt::Display for DataError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            DataError::Io(e) => write!(f, "{e}"),
-            DataError::Csv(e) => write!(f, "CSV: {e}"),
-            DataError::Sql(e) => write!(f, "database: {e}"),
-            DataError::Format(e) => write!(f, "{e}"),
-        }
-    }
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			DataError::Io(e) => write!(f, "{e}"),
+			DataError::Csv(e) => write!(f, "CSV: {e}"),
+			DataError::Sql(e) => write!(f, "database: {e}"),
+			DataError::Format(e) => write!(f, "{e}"),
+		}
+	}
 }
 
 impl std::error::Error for DataError {}
 
 impl From<std::io::Error> for DataError {
-    fn from(e: std::io::Error) -> Self {
-        DataError::Io(e)
-    }
+	fn from(e: std::io::Error) -> Self {
+		DataError::Io(e)
+	}
 }
