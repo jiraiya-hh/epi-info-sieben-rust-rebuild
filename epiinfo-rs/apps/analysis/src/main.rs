@@ -404,17 +404,35 @@ impl App {
                 }
                 k => {
                     let hint = match k {
-                        AskKind::Number => "a number",
-                        AskKind::Date => "YYYY-MM-DD",
-                        AskKind::DateTime => "YYYY-MM-DD HH:MM",
-                        AskKind::Time => "HH:MM",
-                        AskKind::File { write: true } => "file to write, e.g. ~/Documents/EpiInfo/out.csv",
-                        AskKind::File { write: false } => "file to read, e.g. ~/Documents/EpiInfo/data.csv",
-                        _ => "",
+                        AskKind::Number => "a number".to_string(),
+                        AskKind::Date => "YYYY-MM-DD".to_string(),
+                        AskKind::DateTime => "YYYY-MM-DD HH:MM".to_string(),
+                        AskKind::Time => "HH:MM".to_string(),
+                        AskKind::File { write: true, extensions } => {
+                            if extensions.is_empty() { "file to write, e.g. ~/Documents/EpiInfo/out.csv".to_string() } else { format!("file to write ({})", extensions.join(", ")) }
+                        }
+                        AskKind::File { write: false, extensions } => {
+                            if extensions.is_empty() { "file to read, e.g. ~/Documents/EpiInfo/data.csv".to_string() } else { format!("file to read ({})", extensions.join(", ")) }
+                        }
+                        _ => String::new(),
                     };
-                    let r = ui.add(egui::TextEdit::singleline(&mut a.answer).hint_text(hint).desired_width(320.0));
-                    r.request_focus();
-                    enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.horizontal(|ui| {
+                        let r = ui.add(egui::TextEdit::singleline(&mut a.answer).hint_text(hint.as_str()).desired_width(240.0));
+                        r.request_focus();
+                        enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if let AskKind::File { write, extensions } = k {
+                            if ui.button("Choose…").on_hover_text("Open the file window").clicked() {
+                                let exts: Vec<&str> = if extensions.is_empty() {
+                                    (if *write { epi_ui::files::OUTPUT.1 } else { epi_ui::files::DATA.1 }).to_vec()
+                                } else {
+                                    extensions.iter().map(String::as_str).collect()
+                                };
+                                let label = if *write { "Files to write" } else { "Data files" };
+                                let name = if *write { Some(epi_ui::files::file_name(&a.answer, "out.csv")) } else { None };
+                                self.files.show(ui.ctx(), "dialog", &a.ask.title, epi_ui::files::start_dir(&a.answer), (label, &exts), name.as_deref());
+                            }
+                        }
+                    });
                 }
             }
             ui.add_space(6.0);
@@ -873,6 +891,11 @@ impl eframe::App for App {
                 "write" => {
                     if let Some(Dialog::Write(w)) = &mut self.dialog {
                         w.path = path;
+                    }
+                }
+                "dialog" => {
+                    if let Some(a) = &mut self.asking {
+                        a.answer = path;
                     }
                 }
                 _ => {}

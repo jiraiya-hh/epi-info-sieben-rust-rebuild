@@ -7,7 +7,7 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Stmt, TypeoutStyle};
+use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Source, Stmt, TypeoutStyle};
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
@@ -114,8 +114,9 @@ pub enum AskKind {
     DateTime,
     Time,
     Choice(Vec<String>),
-    /// A file path (to save to, if `write`).
-    File { write: bool },
+    /// A file path (to save to, if `write`), with the extensions the file
+    /// window offers (empty: the window's usual data/output files).
+    File { write: bool, extensions: Vec<String> },
 }
 
 /// What answers DIALOG: given the question, the answer as typed, or None
@@ -421,7 +422,6 @@ impl Session {
     /// DIALOG: ask (or show), and put the answer in the variable.
     fn dialog(&mut self, prompt: &str, var: Option<&str>, kind: &super::parser::DialogKind, title: Option<&str>) -> Result<(), String> {
         use super::parser::DialogKind as D;
-        let names = || self.data.as_ref().map(|d| d.names().iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap_or_default();
         let ask_kind = match kind {
             D::Message => AskKind::Message,
             D::Number => AskKind::Number,
@@ -431,10 +431,10 @@ impl Session {
             D::DateTime => AskKind::DateTime,
             D::Time => AskKind::Time,
             D::Choice(c) => AskKind::Choice(c.clone()),
-            D::Variables => AskKind::Choice(names()),
-            D::Values(v) => {
-                let d = self.data.as_ref().ok_or("DIALOG DBVALUES needs data: READ first")?;
-                let c = d.column(v).ok_or_else(|| format!("there is no variable called \"{v}\""))?;
+            D::Variables => AskKind::Choice(self.variable_names()),
+            D::Values { table, variable } => {
+                let d = self.source(&Source { path: table.clone(), what: None, file: false })?;
+                let c = d.column(variable).ok_or_else(|| format!("there is no variable called \"{variable}\""))?;
                 let mut vals: Vec<String> = (0..d.rows()).filter_map(|i| c.data.display(i)).collect();
                 vals.sort();
                 vals.dedup();
@@ -444,7 +444,7 @@ impl Session {
                 let f = self.source_file.as_ref().ok_or("DIALOG DBVIEWS needs a project: READ one first")?;
                 AskKind::Choice(epi_data::sqlite::list_forms(f).map_err(|e| e.to_string())?)
             }
-            D::File { write } => AskKind::File { write: *write },
+            D::File { write, extensions } => AskKind::File { write: *write, extensions: extensions.clone() },
         };
         let ask = Ask { title: title.unwrap_or("Epi Info").to_string(), prompt: prompt.to_string(), kind: ask_kind.clone() };
         let answer = match &mut self.asker {
@@ -480,6 +480,35 @@ impl Session {
             self.store(var, vec![Some(v); n])?;
         }
         Ok(())
+    }
+
+    /// The variables DBVARIABLES offers: the current data's fields, the
+    /// STANDARD variables DEFINE made, and GLOBAL / PERMANENT values.
+    fn variable_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        let mut add = |n: &str| {
+            if !names.iter().any(|x| x.eq_ignore_ascii_case(n)) {
+                names.push(n.to_string());
+            }
+        };
+        if let Some(d) = &self.data {
+            for n in d.names() {
+                add(n);
+            }
+        }
+        for (n, _) in &self.defined {
+            add(n);
+        }
+        for (n, _) in &self.globals {
+            add(n);
+        }
+        for (n, _) in &self.global_kinds {
+            add(n);
+        }
+        for n in &self.permanent {
+            add(n);
+        }
+        names
     }
 
     /// Selected records in output order, as a dataset of their own.
