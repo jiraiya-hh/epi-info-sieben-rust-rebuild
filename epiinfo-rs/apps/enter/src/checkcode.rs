@@ -286,34 +286,158 @@ fn own(name: &str, form: &str) -> String {
 	}
 }
 
+/// The check code's lines with comments removed and spaces trimmed.
+fn clean_lines(code: &str) -> Vec<String> {
+	drop_block_comments(code).lines().map(|l| strip_comment(l).trim().to_string()).collect()
+}
+
+/// An IF being read: condition, THEN part, ELSE part, inside ELSE yet.
+type IfFrame = (Expr, Vec<Stmt>, Vec<Stmt>, bool);
+
+/// Add a statement to the innermost open IF, or else to the block.
+fn push(stack: &mut [IfFrame], body: &mut Vec<Stmt>, s: Stmt) {
+	match stack.last_mut() {
+		Some((_, t, e, in_else)) => {
+			if *in_else {
+				e.push(s)
+			} else {
+				t.push(s)
+			}
+		}
+		None => body.push(s),
+	}
+}
+
+/// End of a block: close any IF left open, as Epi Info's reader forgives;
+/// if the block had a problem, keep only a note of it.
+fn finish_body(
+	p: &mut Program,
+	stack: &mut Vec<IfFrame>,
+	body: &mut Vec<Stmt>,
+	scope: &Option<Scope>,
+	problem_start: usize,
+) {
+	while let Some((c, t, e, _)) = stack.pop() {
+		p.problems.push(format!("an IF in {} has no END", describe(scope)));
+		push(stack, body, Stmt::If { cond: c, then: t, otherwise: e });
+	}
+	if let Some(problem) = p.problems.get(problem_start) {
+		*body = vec![Stmt::Skipped(format!("{} block: {problem}", describe(scope)))];
+	}
+}
+
+/// The condition of an IF line; one that can't be read is never true.
+fn if_condition(p: &mut Program, up: &str, line: &str, rest: &str, form: &str) -> Expr {
+	let cond_src = match then_at(up) {
+		Some(at) => line[2..at].trim(),
+		None => rest,
+	};
+	match parse_expr(&tidy_expr(&own_all(cond_src, form))) {
+		Ok(c) => c,
+		Err(err) => {
+			p.problems.push(format!("IF {cond_src}: {}", err.message));
+			// keep the shape: an IF that is never true
+			Expr::No
+		}
+	}
+}
+
+/// DEFINE: record the variable (or DLL object); inside a block it is also
+/// a statement, returned to add.
+fn define(p: &mut Program, rest: &str, line: &str, form: &str, in_block: bool) -> Option<Stmt> {
+	let declaration = names(rest);
+	if declaration.get(1).is_some_and(|kind| kind.eq_ignore_ascii_case("DLLOBJECT")) {
+		let class = rest.split_once('"').and_then(|(_, tail)| tail.strip_suffix('"'));
+		if let Err(err) = class
+			.ok_or_else(|| "Expected a quoted object name".to_string())
+			.and_then(|class| p.objects.define(&declaration[0], class))
+		{
+			p.problems.push(err);
+		}
+		return None;
+	}
+	match parse_define(rest, form) {
+		Ok(d) => {
+			if !p.defines.iter().any(|x| x.name.eq_ignore_ascii_case(&d.name)) {
+				p.defines.push(d.clone());
+			}
+			if in_block {
+				return Some(Stmt::Define(d));
+			}
+		}
+		Err(err) => p.problems.push(format!("{line}: {err}")),
+	}
+	None
+}
+
+/// One plain statement (not a block keyword): the statement to add, nothing,
+/// or a problem to report.
+fn statement(word: &str, rest: &str, line: &str, form: &str) -> Result<Option<Stmt>, String> {
+	let fields = || names(rest).iter().map(|n| own(n, form)).collect();
+	let s = match word {
+		"ASSIGN" | "LET" => match rest.split_once('=') {
+			Some((f, e)) => match parse_expr(&tidy_expr(&own_all(e.trim(), form))) {
+				Ok(x) => Stmt::Assign { field: own(&unbracket(f), form), expr: x },
+				Err(err) => return Err(format!("{line}: {}", err.message)),
+			},
+			None => return Err(format!("{line}: no '='")),
+		},
+		"EXECUTE" => match epi_analysis::program::parse(line) {
+			Ok(v) => {
+				let [epi_analysis::program::parser::Located {
+					stmt: epi_analysis::program::Stmt::Execute(launch),
+					..
+				}] = v.as_slice()
+				else {
+					return Ok(None);
+				};
+				Stmt::Execute(launch.clone())
+			}
+			Err(err) => return Err(err.to_string()),
+		},
+		"BEEP" => Stmt::Beep,
+		"AUTOSEARCH" => Stmt::AutoSearch(names(rest)),
+		"CLEAR" => Stmt::Clear(fields()),
+		"ENABLE" | "DISABLE" => Stmt::Enable(fields(), word == "ENABLE"),
+		"HIDE" | "UNHIDE" => Stmt::Hide(fields(), word == "HIDE"),
+		"HIGHLIGHT" | "UNHIGHLIGHT" => Stmt::Highlight(fields(), word == "HIGHLIGHT"),
+		"GOTO" => Stmt::Goto(own(&unbracket(rest), form)),
+		"DIALOG" => match dialog(rest) {
+			Some((text, title)) => Stmt::Dialog { text, title },
+			None => match dialog_ask(rest) {
+				Some(ask) => Stmt::Ask(ask),
+				None => Stmt::Skipped("DIALOG (this form of it)".into()),
+			},
+		},
+		"CALL" => Stmt::Call(rest.trim().to_string()),
+		"QUIT" => Stmt::Quit,
+		"NEWRECORD" => Stmt::NewRecord,
+		"SAVE-RECORD" | "SAVERECORD" => Stmt::SaveRecord,
+		"GOTOFORM" => Stmt::GotoForm(unbracket(rest)),
+		// Epi Info also takes "Field = value" without ASSIGN
+		_ if implicit_assign(line) => {
+			let (f, e) = line.split_once('=').expect("checked");
+			match parse_expr(&tidy_expr(&own_all(e.trim(), form))) {
+				Ok(x) => Stmt::Assign { field: own(&unbracket(f), form), expr: x },
+				Err(err) => return Err(format!("{line}: {}", err.message)),
+			}
+		}
+		_ => Stmt::Skipped(word.to_string()),
+	};
+	Ok(Some(s))
+}
+
 /// Read a form's check code. `form`: its name, for `Form.Field`.
 pub fn parse(code: &str, form: &str) -> Program {
 	let mut p = Program::default();
 	// (scope, when, statements so far); IF nesting: stack of (cond, then, else, in_else)
 	let mut scope: Option<Scope> = None;
 	let mut when: Option<When> = None;
-	let mut stack: Vec<(Expr, Vec<Stmt>, Vec<Stmt>, bool)> = Vec::new();
+	let mut stack: Vec<IfFrame> = Vec::new();
 	let mut problem_start = 0;
 	let mut body: Vec<Stmt> = Vec::new();
 
-	fn push(stack: &mut [(Expr, Vec<Stmt>, Vec<Stmt>, bool)], body: &mut Vec<Stmt>, s: Stmt) {
-		match stack.last_mut() {
-			Some((_, t, e, in_else)) => {
-				if *in_else {
-					e.push(s)
-				} else {
-					t.push(s)
-				}
-			}
-			None => body.push(s),
-		}
-	}
-
-	let raw: Vec<String> = drop_block_comments(code)
-		.lines()
-		.map(|l| strip_comment(l).trim().to_string())
-		.collect();
-	let lines = one_per_line(&raw);
+	let lines = one_per_line(&clean_lines(code));
 
 	for line in lines.iter().filter(|l| !l.is_empty()) {
 		let up = line.to_ascii_uppercase();
@@ -333,23 +457,7 @@ pub fn parse(code: &str, form: &str) -> Program {
 				when = Some(When::Before);
 			}
 			"END-SUB" => {
-				while let Some((c, t, e, _)) = stack.pop() {
-					p.problems.push(format!(
-						"an IF in {} has no END",
-						describe(&scope)
-					));
-					push(
-						&mut stack,
-						&mut body,
-						Stmt::If { cond: c, then: t, otherwise: e },
-					);
-				}
-				if let Some(problem) = p.problems.get(problem_start) {
-					body = vec![Stmt::Skipped(format!(
-						"{} block: {problem}",
-						describe(&scope)
-					))];
-				}
+				finish_body(&mut p, &mut stack, &mut body, &scope, problem_start);
 				if let Some(s) = scope.take() {
 					p.blocks.push(Block {
 						scope: s,
@@ -367,37 +475,16 @@ pub fn parse(code: &str, form: &str) -> Program {
 			| "END-FORM"
 				if when.is_none() => {}
 			"END-FIELD" | "END-PAGE" | "END-RECORD" => scope = None,
-			"BEFORE" if scope.is_some() && when.is_none() => {
+			"BEFORE" | "AFTER" | "CLICK" if scope.is_some() && when.is_none() => {
 				problem_start = p.problems.len();
-				when = Some(When::Before);
-			}
-			"AFTER" if scope.is_some() && when.is_none() => {
-				problem_start = p.problems.len();
-				when = Some(When::After);
-			}
-			"CLICK" if scope.is_some() && when.is_none() => {
-				problem_start = p.problems.len();
-				when = Some(When::Click);
+				when = Some(match word.as_str() {
+					"BEFORE" => When::Before,
+					"AFTER" => When::After,
+					_ => When::Click,
+				});
 			}
 			"END-BEFORE" | "END-AFTER" | "END-CLICK" => {
-				// close any IF left open, as Epi Info's reader forgives
-				while let Some((c, t, e, _)) = stack.pop() {
-					p.problems.push(format!(
-						"an IF in {} has no END",
-						describe(&scope)
-					));
-					push(
-						&mut stack,
-						&mut body,
-						Stmt::If { cond: c, then: t, otherwise: e },
-					);
-				}
-				if let Some(problem) = p.problems.get(problem_start) {
-					body = vec![Stmt::Skipped(format!(
-						"{} block: {problem}",
-						describe(&scope)
-					))];
-				}
+				finish_body(&mut p, &mut stack, &mut body, &scope, problem_start);
 				if let (Some(s), Some(w)) = (scope.clone(), when) {
 					p.blocks.push(Block {
 						scope: s,
@@ -409,26 +496,8 @@ pub fn parse(code: &str, form: &str) -> Program {
 				when = None;
 			}
 			"IF" => {
-				let cond_src = match then_at(&up) {
-					Some(at) => line[2..at].trim(),
-					None => rest,
-				};
-				match parse_expr(&tidy_expr(&own_all(cond_src, form))) {
-					Ok(c) => stack.push((c, Vec::new(), Vec::new(), false)),
-					Err(err) => {
-						p.problems.push(format!(
-							"IF {cond_src}: {}",
-							err.message
-						));
-						// keep the shape: an IF that is never true
-						stack.push((
-							Expr::No,
-							Vec::new(),
-							Vec::new(),
-							false,
-						));
-					}
-				}
+				let c = if_condition(&mut p, &up, line, rest, form);
+				stack.push((c, Vec::new(), Vec::new(), false));
 			}
 			"ELSE" => {
 				if let Some(top) = stack.last_mut() {
@@ -445,41 +514,8 @@ pub fn parse(code: &str, form: &str) -> Program {
 				}
 			}
 			"DEFINE" => {
-				let declaration = names(rest);
-				if declaration
-					.get(1)
-					.is_some_and(|kind| kind.eq_ignore_ascii_case("DLLOBJECT"))
-				{
-					let class = rest
-						.split_once('"')
-						.and_then(|(_, tail)| tail.strip_suffix('"'));
-					if let Err(err) = class
-						.ok_or_else(|| {
-							"Expected a quoted object name".to_string()
-						})
-						.and_then(|class| {
-							p.objects.define(&declaration[0], class)
-						}) {
-						p.problems.push(err);
-					}
-					continue;
-				}
-				match parse_define(rest, form) {
-					Ok(d) => {
-						if !p.defines.iter().any(|x| {
-							x.name.eq_ignore_ascii_case(&d.name)
-						}) {
-							p.defines.push(d.clone());
-						}
-						if when.is_some() {
-							push(
-								&mut stack,
-								&mut body,
-								Stmt::Define(d),
-							);
-						}
-					}
-					Err(err) => p.problems.push(format!("{line}: {err}")),
+				if let Some(d) = define(&mut p, rest, line, form, when.is_some()) {
+					push(&mut stack, &mut body, d);
 				}
 			}
 			_ if when.is_none() => {
@@ -487,112 +523,11 @@ pub fn parse(code: &str, form: &str) -> Program {
 					p.problems.push(format!("outside a block: {line}"));
 				}
 			}
-			"ASSIGN" | "LET" => match rest.split_once('=') {
-				Some((f, e)) => {
-					match parse_expr(&tidy_expr(&own_all(e.trim(), form))) {
-						Ok(x) => push(
-							&mut stack,
-							&mut body,
-							Stmt::Assign {
-								field: own(&unbracket(f), form),
-								expr: x,
-							},
-						),
-						Err(err) => p
-							.problems
-							.push(format!("{line}: {}", err.message)),
-					}
-				}
-				None => p.problems.push(format!("{line}: no '='")),
+			_ => match statement(&word, rest, line, form) {
+				Ok(Some(s)) => push(&mut stack, &mut body, s),
+				Ok(None) => {}
+				Err(e) => p.problems.push(e),
 			},
-			"EXECUTE" => match epi_analysis::program::parse(line) {
-				Ok(v) => {
-					if let [epi_analysis::program::parser::Located {
-						stmt: epi_analysis::program::Stmt::Execute(launch),
-						..
-					}] = v.as_slice()
-					{
-						push(
-							&mut stack,
-							&mut body,
-							Stmt::Execute(launch.clone()),
-						);
-					}
-				}
-				Err(err) => p.problems.push(err.to_string()),
-			},
-			"BEEP" => push(&mut stack, &mut body, Stmt::Beep),
-			"AUTOSEARCH" => push(&mut stack, &mut body, Stmt::AutoSearch(names(rest))),
-			"CLEAR" => push(
-				&mut stack,
-				&mut body,
-				Stmt::Clear(names(rest).iter().map(|n| own(n, form)).collect()),
-			),
-			"ENABLE" | "DISABLE" => push(
-				&mut stack,
-				&mut body,
-				Stmt::Enable(
-					names(rest).iter().map(|n| own(n, form)).collect(),
-					word == "ENABLE",
-				),
-			),
-			"HIDE" | "UNHIDE" => push(
-				&mut stack,
-				&mut body,
-				Stmt::Hide(
-					names(rest).iter().map(|n| own(n, form)).collect(),
-					word == "HIDE",
-				),
-			),
-			"HIGHLIGHT" | "UNHIGHLIGHT" => push(
-				&mut stack,
-				&mut body,
-				Stmt::Highlight(
-					names(rest).iter().map(|n| own(n, form)).collect(),
-					word == "HIGHLIGHT",
-				),
-			),
-			"GOTO" => {
-				push(&mut stack, &mut body, Stmt::Goto(own(&unbracket(rest), form)))
-			}
-			"DIALOG" => match dialog(rest) {
-				Some((text, title)) => {
-					push(&mut stack, &mut body, Stmt::Dialog { text, title })
-				}
-				None => match dialog_ask(rest) {
-					Some(ask) => push(&mut stack, &mut body, Stmt::Ask(ask)),
-					None => push(
-						&mut stack,
-						&mut body,
-						Stmt::Skipped("DIALOG (this form of it)".into()),
-					),
-				},
-			},
-			"CALL" => push(&mut stack, &mut body, Stmt::Call(rest.trim().to_string())),
-			"QUIT" => push(&mut stack, &mut body, Stmt::Quit),
-			"NEWRECORD" => push(&mut stack, &mut body, Stmt::NewRecord),
-			"SAVE-RECORD" | "SAVERECORD" => {
-				push(&mut stack, &mut body, Stmt::SaveRecord)
-			}
-			"GOTOFORM" => push(&mut stack, &mut body, Stmt::GotoForm(unbracket(rest))),
-			// Epi Info also takes "Field = value" without ASSIGN
-			_ if implicit_assign(line) => {
-				let (f, e) = line.split_once('=').expect("checked");
-				match parse_expr(&tidy_expr(&own_all(e.trim(), form))) {
-					Ok(x) => push(
-						&mut stack,
-						&mut body,
-						Stmt::Assign {
-							field: own(&unbracket(f), form),
-							expr: x,
-						},
-					),
-					Err(err) => {
-						p.problems.push(format!("{line}: {}", err.message))
-					}
-				}
-			}
-			_ => push(&mut stack, &mut body, Stmt::Skipped(word)),
 		}
 	}
 	p
