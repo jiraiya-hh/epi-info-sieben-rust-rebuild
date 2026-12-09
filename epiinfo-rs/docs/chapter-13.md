@@ -38,7 +38,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-30 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-31 | CANCEL SELECT / SORT | Works | Clears the selection or restores the original row order. |
 | 13-32 | CLOSEOUT | Works | Stops writing to the current output file. |
-| 13-33 | COXPH | Works | Fits a Cox model; a time function (`AGE :LN(STIME):`) fits the extended Cox model. Epi Info 7 reads time functions but does not use them, so R `coxph(tt = )` is the check. |
+| 13-33 | COXPH | Works | Fits a Cox model; a time function (`AGE :LN(STIME):`, or Extended terms in the dialog) fits the extended Cox model. Epi Info 7 reads time functions but does not use them, so R `coxph(tt = )` is the check. |
 | 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions, shared with Enter; Epi Info 7 uses EpiInfo.Config.xml). `DEFINE name = expression` evaluates and stores the value. |
 | 13-37 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
 | 13-38 | DEFINE GROUPVAR | Works | Groups source fields for LIST, WRITE, FREQ, TABLES and MEANS. Nested groups expand once per field. |

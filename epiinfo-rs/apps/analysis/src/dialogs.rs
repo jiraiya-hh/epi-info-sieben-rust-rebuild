@@ -166,6 +166,12 @@ pub struct SurvD {
     pub status: String,
     pub failure: String,
     pub terms: Vec<(String, bool)>,
+    /// COXPH extended terms: (variable, categories, time function), written
+    /// `VAR :LN(TIME):`.
+    pub extended: Vec<(String, bool, String)>,
+    /// The extended term being typed (variable, time function).
+    pub ext_var: String,
+    pub ext_fn: String,
     pub strata: String,
     /// WEIGHTVAR (frequency weights)
     pub weight: String,
@@ -347,10 +353,12 @@ impl Dialog {
                 need(&d.time, "the time variable")?;
                 need(&d.status, "the status variable")?;
                 need(&d.failure, "the value that means failure")?;
-                if d.terms.is_empty() {
+                if d.terms.is_empty() && d.extended.is_empty() {
                     return Err("choose at least one term".into());
                 }
-                let terms: Vec<String> = d.terms.iter().map(|(v, cat)| if *cat { format!("({})", q(v)) } else { q(v) }).collect();
+                let var = |v: &str, cat: bool| if cat { format!("({})", q(v)) } else { q(v) };
+                let mut terms: Vec<String> = d.terms.iter().map(|(v, cat)| var(v, *cat)).collect();
+                terms.extend(d.extended.iter().map(|(v, cat, f)| format!("{} :{f}:", var(v, *cat))));
                 let w = if d.weight.is_empty() { String::new() } else { format!(" WEIGHTVAR={}", q(&d.weight)) };
                 Ok(format!("COXPH {} = {} * {} {}{}{w}", q(&d.time), terms.join(" "), q(&d.status), value_lit(&d.failure), opt_strata(&d.strata)))
             }
@@ -654,6 +662,32 @@ impl Dialog {
                 ui.add_space(4.0);
                 ui.label("Terms");
                 terms(ui, "cox-terms", &mut d.terms, &vars.names(any), &d.time);
+                ui.add_space(4.0);
+                ui.label("Extended terms (a term times a function of time)")
+                    .on_hover_text("For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable.");
+                let mut remove = None;
+                for (i, (v, cat, f)) in d.extended.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        ui.label(if *cat { format!("({v}) × {f}") } else { format!("{v} × {f}") });
+                        if ui.small_button("Remove").clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                }
+                if let Some(i) = remove {
+                    d.extended.remove(i);
+                }
+                ui.horizontal(|ui| {
+                    combo(ui, "cox-ext-var", &mut d.ext_var, &vars.names(any), true);
+                    let hint = if d.time.is_empty() { "LN(time)".to_string() } else { format!("LN({})", d.time) };
+                    ui.add(egui::TextEdit::singleline(&mut d.ext_fn).hint_text(hint).desired_width(160.0));
+                    let ready = !d.ext_var.trim().is_empty() && !d.ext_fn.trim().is_empty();
+                    if ui.add_enabled(ready, egui::Button::new("Add")).clicked() {
+                        let cat = d.terms.iter().any(|(t, c)| *c && *t == d.ext_var);
+                        d.extended.push((d.ext_var.trim().to_string(), cat, d.ext_fn.trim().trim_matches(':').to_string()));
+                        d.ext_fn.clear();
+                    }
+                });
                 ui.horizontal(|ui| {
                     ui.label("Stratify by");
                     combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
@@ -845,6 +879,16 @@ mod tests {
         assert_eq!(d.command().unwrap(), "KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0)");
         let d = Dialog::Cox(SurvD { time: "T".into(), status: "DIED".into(), failure: "Yes".into(), terms: vec![("CLINIC".into(), true)], strata: "SITE".into(), ..Default::default() });
         assert_eq!(d.command().unwrap(), "COXPH T = (CLINIC) * DIED (+) STRATAVAR=SITE");
+        let d = Dialog::Cox(SurvD {
+            time: "T".into(),
+            status: "DIED".into(),
+            failure: "1".into(),
+            terms: vec![("AGE".into(), false)],
+            extended: vec![("AGE".into(), false, "LN(T)".into()), ("CLINIC".into(), true, "T >= 365".into())],
+            ..Default::default()
+        });
+        assert_eq!(d.command().unwrap(), "COXPH T = AGE AGE :LN(T): (CLINIC) :T >= 365: * DIED (1)");
+        epi_analysis::program::parse(&d.command().unwrap()).unwrap();
         let d = Dialog::Graph(GraphD { var: "DATEONSET".into(), second: "SEX".into(), interval_n: 2, interval_unit: "Hours", title: "Onset".into(), ..Default::default() });
         assert_eq!(d.command().unwrap(), "GRAPH DATEONSET * SEX GRAPHTYPE=\"Epi Curve\" INTERVAL=\"2 Hours\" TITLETEXT=\"Onset\"");
         let d = Dialog::Graph(GraphD { kind: "Scatter", var: "AGE".into(), second: "DOSE".into(), ..Default::default() });
