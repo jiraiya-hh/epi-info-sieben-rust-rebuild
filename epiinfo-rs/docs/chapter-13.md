@@ -18,7 +18,7 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 | 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. |
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
 | 13-15 | CLICK / END-CLICK | Works | Runs the field’s click block. |
-| 13-16 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
+| 13-16 | EXECUTE | Works | Opens documents and http/https/mailto links with the platform opener, and runs programs after a Yes/No approval — kept as a deliberate safety difference (Epi Info 7 runs with no confirmation). On Windows, .bat and .cmd run through cmd /C as programs, matching Epi Info 7's Enter rule. Quote paths and each argument separately; WAITFOREXIT waits for the launched process. |
 | 13-18 | GOTO | Works | Moves to a field or a page by name or number; `GOTO +1` and `GOTO -1` move relative to the current page and stay put at the ends. `GOTO +2` moves two pages on; Epi Info 7 treats only +1 and -1 as relative and reads `+2` as page 2. |
 | 13-20 | HIDE | Works | Hides named fields and preserves their values. |
 | 13-20 | UNHIDE | Works | Shows hidden fields again. |
@@ -43,7 +43,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-40 | DELETE RECORDS | Works | Marks records (UNDELETE restores) or, with PERMANENT, removes them from the session. Kept safer on purpose: the file changes only when you WRITE (Epi Info 7's PERMANENT deletes from the source file at once). |
 | 13-40 | DIALOG | Partial | Displays messages and asks for values, choices and files. See the [tested dialog forms](../crates/epi-analysis/tests/dialog.rs). |
 | 13-46 | DISPLAY | Partial | Lists variable details and tables for the current source. |
-| 13-48 | EXECUTE | Partial | Opens a document or runs a program after approval. Quote paths and each argument separately. WAITFOREXIT waits for the launched process. |
+| 13-48 | EXECUTE | Works | Opens documents and http/https/mailto links with the platform opener, and runs programs after a Yes/No approval — kept as a deliberate safety difference (Epi Info 7 runs with no confirmation). On Windows, .bat and .cmd run through cmd /C as programs, matching Epi Info 7's Enter rule. Quote paths and each argument separately; WAITFOREXIT waits for the launched process. |
 | 13-49 | FREQ | Works | Counts named variables or all fields with optional EXCEPT exclusions, strata and weights. |
 | 13-52 | GRAPH | Works | Draws charts, including epi curves, scatter and box plots. WEIGHTVAR counts each record by its weight. |
 | 13-55 | IF / THEN / ELSE | Works | Runs the chosen branch. A condition with no data field (constants, GLOBAL/PERMANENT values, DIALOG answers, or functions of them) is evaluated once and any command may run inside; a condition that uses data fields is evaluated per record, where ASSIGN, DEFINE, RECODE and nested IF run only on the branch's records and other commands report a clear error (Epi Info 7 runs those once over the whole data set). |

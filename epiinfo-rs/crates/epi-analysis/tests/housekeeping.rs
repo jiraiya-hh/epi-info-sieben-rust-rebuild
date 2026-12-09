@@ -137,6 +137,34 @@ fn execute_runs_only_the_approved_target() {
     assert_eq!(std::fs::read_to_string(dir.join("sent")).unwrap(),"two words");
 }
 
+#[cfg(unix)]
+#[test]
+fn execute_opens_urls_with_the_desktop_opener() {
+    use std::os::unix::fs::PermissionsExt;
+    use epi_analysis::program::Asker;
+    // A child test process gets a fake xdg-open. No browser or mail client runs.
+    if let Some(dir) = std::env::var_os("EPI_TEST_OPENER_DIR") {
+        let dir = PathBuf::from(dir);
+        let mut s = epi_analysis::program::Session::new(&dir);
+        s.asker = Some(Asker(Box::new(|_| Some("Yes".into()))));
+        run(&mut s, "EXECUTE WAITFOREXIT \"https://example.com\"\nEXECUTE WAITFOREXIT http://example.org\nEXECUTE WAITFOREXIT mailto:test@example.com\n").unwrap();
+        return;
+    }
+    let dir = tmp().join("open-url");
+    std::fs::create_dir_all(&dir).unwrap();
+    let opener = dir.join("xdg-open");
+    std::fs::write(&opener, "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_OPENER_DIR/opened\"\n").unwrap();
+    std::fs::set_permissions(&opener, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let result = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "execute_opens_urls_with_the_desktop_opener"])
+        .env("PATH", &dir).env("EPI_TEST_OPENER_DIR", &dir).output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stdout));
+    let opened = std::fs::read_to_string(dir.join("opened")).unwrap();
+    assert!(opened.lines().any(|l| l == "https://example.com"), "{opened}");
+    assert!(opened.lines().any(|l| l == "http://example.org"), "{opened}");
+    assert!(opened.lines().any(|l| l == "mailto:test@example.com"), "{opened}");
+}
+
 #[test]
 fn delete_files_and_tables_protects_the_open_source() {
     let dir = tmp().join("delete");

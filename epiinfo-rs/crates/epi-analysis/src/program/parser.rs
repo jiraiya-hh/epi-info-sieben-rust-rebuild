@@ -294,6 +294,7 @@ fn describe(t: &Tok) -> String {
         Tok::Ident(s) => format!("\"{s}\""),
         Tok::Num(n) => n.to_string(),
         Tok::Str(s) => format!("\"{s}\""),
+        Tok::Url(s) => s.clone(),
         Tok::Brace(s) => format!("{{{s}}}"),
         Tok::Hex(s) => s.clone(),
         Tok::Missing => "(.)".into(),
@@ -865,7 +866,7 @@ impl Parser {
                 let mut args = Vec::new();
                 while !self.at_eol() {
                     match self.next() {
-                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v)) => args.push(v),
+                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v) | Tok::Url(v)) => args.push(v),
                         Some(Tok::Num(v)) => args.push(v.to_string()),
                         Some(Tok::Op(";")) if !args.is_empty() => targets.push(std::mem::take(&mut args)),
                         _ => return Err(self.err("Quote each path or program argument")),
