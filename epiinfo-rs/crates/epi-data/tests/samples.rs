@@ -267,6 +267,62 @@ fn grid_fields_from_epi_info() {
 	assert!(med.iter().any(|c| c.kind == epi_data::project::FieldType::Date), "{med:?}");
 }
 
+/// Every .mdb one folder down in `dir` (CDC's sample projects).
+fn sample_mdb_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+	std::fs::read_dir(dir)
+		.unwrap()
+		.filter_map(|e| e.ok())
+		.flat_map(|e| {
+			std::fs::read_dir(e.path())
+				.into_iter()
+				.flatten()
+				.filter_map(|x| x.ok().map(|x| x.path()))
+		})
+		.filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb")))
+		.collect()
+}
+
+/// A difference between mdbtools (`p`) and jetdb (`q`) that is a known
+/// mdbtools limit, not a jetdb error.
+fn mdbtools_gap(p: &Option<String>, q: &Option<String>) -> bool {
+	// mdbtools leaves GUID columns empty; jetdb reads them
+	if p.as_deref() == Some("")
+		&& q.as_deref().is_some_and(|g| g.starts_with('{') && g.ends_with('}'))
+	{
+		return true;
+	}
+	// mdbtools prints numbers with fewer digits than are stored
+	let (a, b) = (
+		p.as_deref().and_then(|x| x.parse::<f64>().ok()),
+		q.as_deref().and_then(|x| x.parse::<f64>().ok()),
+	);
+	if matches!((a, b), (Some(a), Some(b)) if (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0))
+	{
+		return true;
+	}
+	// mdbtools cuts long text at 199,999 characters
+	if p.as_ref().is_some_and(|a| {
+		a.chars().count() >= 199_999
+			&& q.as_ref().is_some_and(|b| b.starts_with(a.as_str()))
+	}) {
+		return true;
+	}
+	// mdbtools cannot write dates before 1900 ("1900-01-00")
+	p.as_deref().is_some_and(|a| a.starts_with("1900-01-00"))
+}
+
+/// One Access cell as text for comparing (None for binary data).
+fn cell(v: &rusqlite::types::Value) -> Option<String> {
+	use rusqlite::types::Value as V;
+	match v {
+		V::Null => Some(String::new()),
+		V::Integer(i) => Some(i.to_string()),
+		V::Real(x) => Some(format!("{x}")),
+		V::Text(t) => Some(t.trim_end().to_string()),
+		V::Blob(_) => None,
+	}
+}
+
 /// The pure-Rust Access reader (jetdb, used on every system) gives the same
 /// tables, rows and values as mdbtools on all of CDC's sample projects.
 #[test]
@@ -278,28 +334,9 @@ fn jetdb_matches_mdbtools_on_every_sample() {
 	if !epi_data::mdb::mdbtools_available() {
 		return;
 	}
-	let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
-		.unwrap()
-		.filter_map(|e| e.ok())
-		.flat_map(|e| {
-			std::fs::read_dir(e.path())
-				.into_iter()
-				.flatten()
-				.filter_map(|x| x.ok().map(|x| x.path()))
-		})
-		.filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb")))
-		.collect();
+	let mut files = sample_mdb_files(&dir);
 	files.sort();
 	assert!(files.len() >= 19, "{}", files.len());
-	let cell = |v: &V| -> Option<String> {
-		match v {
-			V::Null => Some(String::new()),
-			V::Integer(i) => Some(i.to_string()),
-			V::Real(x) => Some(format!("{x}")),
-			V::Text(t) => Some(t.trim_end().to_string()),
-			V::Blob(_) => None,
-		}
-	};
 	let (mut tables, mut rows_checked, mut problems) = (0, 0, Vec::new());
 	for f in &files {
 		let a = epi_data::mdb::MdbProject::open_with(f, true).unwrap();
@@ -352,46 +389,12 @@ fn jetdb_matches_mdbtools_on_every_sample() {
 			}
 			for (x, y) in ra.iter().zip(&rb) {
 				rows_checked += 1;
-				// mdbtools leaves GUID columns empty; jetdb reads them
 				let diffs: Vec<String> = x
 					.iter()
 					.zip(y)
 					.enumerate()
 					.filter(|(_, (p, q))| p.is_some() && q.is_some() && p != q)
-					.filter(|(_, (p, q))| {
-						!(p.as_deref() == Some("")
-							&& q.as_deref().is_some_and(|g| {
-								g.starts_with('{')
-									&& g.ends_with('}')
-							}))
-					})
-					// mdbtools prints numbers with fewer digits than are stored
-					.filter(|(_, (p, q))| {
-						let (a, b) = (
-							p.as_deref().and_then(|x| {
-								x.parse::<f64>().ok()
-							}),
-							q.as_deref().and_then(|x| {
-								x.parse::<f64>().ok()
-							}),
-						);
-						!matches!((a, b), (Some(a), Some(b)) if (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0))
-					})
-					// mdbtools cuts long text at 199,999 characters
-					.filter(|(_, (p, q))| {
-						!(p.as_ref().is_some_and(|a| {
-							a.chars().count() >= 199_999
-								&& q.as_ref().is_some_and(|b| {
-									b.starts_with(a.as_str())
-								})
-						}))
-					})
-					// mdbtools cannot write dates before 1900 ("1900-01-00")
-					.filter(|(_, (p, _))| {
-						!p.as_deref().is_some_and(|a| {
-							a.starts_with("1900-01-00")
-						})
-					})
+					.filter(|(_, (p, q))| !mdbtools_gap(p, q))
 					.map(|(k, (p, q))| format!("col {k}: {p:?} vs {q:?}"))
 					.collect();
 				if !diffs.is_empty() {
