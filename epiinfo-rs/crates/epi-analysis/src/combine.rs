@@ -33,6 +33,72 @@ fn as_number(c: &ColumnData, i: usize) -> Option<f64> {
 	}
 }
 
+/// One SUMMARIZE aggregate (COUNT, SUM, AVG ...) over each group of rows.
+fn aggregate(d: &Dataset, a: &Aggregate, groups: &[Vec<usize>]) -> ColumnData {
+	let f = a.func.to_ascii_uppercase();
+	let col = a.var.as_deref().map(|v| d.column(v).expect("checked"));
+	match (f.as_str(), col) {
+		("FIRST" | "LAST", Some(c)) => {
+			let pick: Vec<usize> = groups
+				.iter()
+				.map(|g| if f == "FIRST" { g[0] } else { g[g.len() - 1] })
+				.collect();
+			one(d, &c.name).take_rows(&pick).columns.remove(0).data
+		}
+		("MIN" | "MAX", Some(c))
+			if matches!(c.data, ColumnData::Date(_) | ColumnData::DateTime(_)) =>
+		{
+			let pick: Vec<Option<usize>> = groups
+				.iter()
+				.map(|g| {
+					let present =
+						g.iter().copied()
+							.filter(|&i| !c.data.is_missing(i));
+					if f == "MIN" {
+						present.min_by_key(|&i| {
+							as_number(&c.data, i).unwrap_or(0.0) as i64
+						})
+					} else {
+						present.max_by_key(|&i| {
+							as_number(&c.data, i).unwrap_or(0.0) as i64
+						})
+					}
+				})
+				.collect();
+			one(d, &c.name).take_rows_opt(&pick).columns.remove(0).data
+		}
+		_ => ColumnData::Number(
+			groups.iter()
+				.map(|g| {
+					let vals: Vec<f64> = match col {
+						Some(c) => g
+							.iter()
+							.filter_map(|&i| as_number(&c.data, i))
+							.collect(),
+						None => vec![1.0; g.len()],
+					};
+					let n = vals.len() as f64;
+					let mean = vals.iter().sum::<f64>() / n;
+					let var = vals
+						.iter()
+						.map(|x| (x - mean).powi(2))
+						.sum::<f64>() / (n - 1.0);
+					match f.as_str() {
+						"COUNT" => Some(n),
+						_ if vals.is_empty() => None,
+						"SUM" => Some(vals.iter().sum()),
+						"AVG" => Some(mean),
+						"MIN" => vals.iter().copied().reduce(f64::min),
+						"MAX" => vals.iter().copied().reduce(f64::max),
+						"VAR" => (n > 1.0).then_some(var),
+						_ => (n > 1.0).then(|| var.sqrt()),
+					}
+				})
+				.collect(),
+		),
+	}
+}
+
 /// SUMMARIZE: one row per group of `strata` (all records as one group when
 /// none), with each aggregate. Group columns keep their kind and labels.
 pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<Dataset, String> {
@@ -88,82 +154,7 @@ pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<D
 		out.columns.push(col);
 	}
 	for a in aggs {
-		let f = a.func.to_ascii_uppercase();
-		let col = a.var.as_deref().map(|v| d.column(v).expect("checked"));
-		let data = match (f.as_str(), col) {
-			("FIRST" | "LAST", Some(c)) => {
-				let pick: Vec<usize> = groups
-					.iter()
-					.map(|g| if f == "FIRST" { g[0] } else { g[g.len() - 1] })
-					.collect();
-				one(d, &c.name).take_rows(&pick).columns.remove(0).data
-			}
-			("MIN" | "MAX", Some(c))
-				if matches!(
-					c.data,
-					ColumnData::Date(_) | ColumnData::DateTime(_)
-				) =>
-			{
-				let pick: Vec<Option<usize>> = groups
-					.iter()
-					.map(|g| {
-						let present =
-							g.iter().copied()
-								.filter(|&i| !c.data.is_missing(i));
-						if f == "MIN" {
-							present.min_by_key(|&i| {
-								as_number(&c.data, i).unwrap_or(0.0)
-									as i64
-							})
-						} else {
-							present.max_by_key(|&i| {
-								as_number(&c.data, i).unwrap_or(0.0)
-									as i64
-							})
-						}
-					})
-					.collect();
-				one(d, &c.name).take_rows_opt(&pick).columns.remove(0).data
-			}
-			_ => ColumnData::Number(
-				groups.iter()
-					.map(|g| {
-						let vals: Vec<f64> = match col {
-							Some(c) => {
-								g.iter().filter_map(|&i| {
-									as_number(&c.data, i)
-								})
-								.collect()
-							}
-							None => vec![1.0; g.len()],
-						};
-						let n = vals.len() as f64;
-						let mean = vals.iter().sum::<f64>() / n;
-						let var = vals
-							.iter()
-							.map(|x| (x - mean).powi(2))
-							.sum::<f64>() / (n - 1.0);
-						match f.as_str() {
-							"COUNT" => Some(n),
-							_ if vals.is_empty() => None,
-							"SUM" => Some(vals.iter().sum()),
-							"AVG" => Some(mean),
-							"MIN" => vals
-								.iter()
-								.copied()
-								.reduce(f64::min),
-							"MAX" => vals
-								.iter()
-								.copied()
-								.reduce(f64::max),
-							"VAR" => (n > 1.0).then_some(var),
-							_ => (n > 1.0).then(|| var.sqrt()),
-						}
-					})
-					.collect(),
-			),
-		};
-		out.columns.push(Column::new(a.name.clone(), data));
+		out.columns.push(Column::new(a.name.clone(), aggregate(d, a, &groups)));
 	}
 	Ok(out)
 }
