@@ -199,16 +199,24 @@ fn printout_opens_current_output_and_named_files_in_browser() {
         .args(["--exact","printout_opens_current_output_and_named_files_in_browser"])
         .env("PATH",&dir).env("EPI_TEST_PRINT_DIR",&dir).env("EPIINFO_TEMP",&dir).output().unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stdout));
-    let opened = std::fs::read_to_string(dir.join("opened")).unwrap();
-    let mut lines = opened.lines();
-    let page = PathBuf::from(lines.next().expect("PRINTOUT did not open the current output"));
-    let named = lines.next().expect("PRINTOUT did not open the named report");
-    assert_eq!(page.file_name().and_then(|n| n.to_str()), Some("epiinfo-output.html"), "{opened}");
+    // the opener is started without waiting (a real browser keeps running):
+    // wait for both lines, in whichever order they arrive
+    let mut opened = String::new();
+    for _ in 0..100 {
+        opened = std::fs::read_to_string(dir.join("opened")).unwrap_or_default();
+        if opened.lines().count() >= 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let mut lines: Vec<&str> = opened.lines().collect();
+    lines.sort();
+    assert_eq!(lines.len(), 2, "PRINTOUT should open the current output and the named report:\n{opened}");
+    let page = PathBuf::from(lines.iter().find(|l| l.ends_with("epiinfo-output.html")).expect("current output not opened"));
     let html = std::fs::read_to_string(&page).unwrap();
     assert!(html.starts_with("<!doctype html>"), "{html}");
     assert!(html.contains("Test report"), "{html}");
-    assert_eq!(named, dir.join("sample.txt").to_str().unwrap(), "{opened}");
-    assert_eq!(lines.next(), None, "{opened}");
+    assert!(lines.contains(&dir.join("sample.txt").to_str().unwrap()), "{opened}");
 }
 
 #[cfg(unix)]
