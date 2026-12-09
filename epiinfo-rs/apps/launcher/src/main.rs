@@ -155,6 +155,48 @@ impl App {
 		ctx.request_repaint();
 	}
 
+	/// The tools as big buttons, up to three per row; a click starts one.
+	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
+		let gap = 12.0;
+		let cols = if ui.available_width() > 700.0 {
+			3
+		} else if ui.available_width() > 460.0 {
+			2
+		} else {
+			1
+		};
+		let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
+			.min(320.0);
+		let mut picked = None;
+		for row in TOOLS.chunks(cols) {
+			picked = Self::tile_row(ui, row, width, gap).or(picked);
+			ui.add_space(gap);
+		}
+		if let Some(t) = picked {
+			self.start(t, None);
+		}
+	}
+
+	/// One row of tiles; returns the tool clicked, if any.
+	fn tile_row(
+		ui: &mut egui::Ui,
+		row: &'static [Tool],
+		width: f32,
+		gap: f32,
+	) -> Option<&'static Tool> {
+		ui.horizontal(|ui| {
+			ui.spacing_mut().item_spacing.x = gap;
+			let mut picked = None;
+			for t in row {
+				if Self::tile(ui, t, width) {
+					picked = Some(t);
+				}
+			}
+			picked
+		})
+		.inner
+	}
+
 	/// A big button: title over a short line.
 	fn tile(ui: &mut egui::Ui, t: &Tool, width: f32) -> bool {
 		let mut job = egui::text::LayoutJob::default();
@@ -247,24 +289,7 @@ impl eframe::App for App {
 				ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · version {}", env!("CARGO_PKG_VERSION"))).weak());
 				ui.add_space(18.0);
 
-				let gap = 12.0;
-				let cols = if ui.available_width() > 700.0 { 3 } else if ui.available_width() > 460.0 { 2 } else { 1 };
-				let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32).min(320.0);
-				let mut picked = None;
-				for row in TOOLS.chunks(cols) {
-					ui.horizontal(|ui| {
-						ui.spacing_mut().item_spacing.x = gap;
-						for t in row {
-							if Self::tile(ui, t, width) {
-								picked = Some(t);
-							}
-						}
-					});
-					ui.add_space(gap);
-				}
-				if let Some(t) = picked {
-					self.start(t, None);
-				}
+				self.tool_tiles(ui);
 
 				ui.add_space(14.0);
 				ui.horizontal(|ui| {
