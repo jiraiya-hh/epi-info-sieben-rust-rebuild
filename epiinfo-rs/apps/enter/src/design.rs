@@ -1528,6 +1528,73 @@ fn save_rules(e: &mut Entry, name: &str, draft: &Draft) -> Result<(), epi_data::
 	Ok(())
 }
 
+/// One "Show only if" condition: field, operator, value and a remove
+/// button. Returns (the condition changed, remove it).
+fn condition_row(
+	ui: &mut egui::Ui,
+	form: &Form,
+	others: &[&epi_data::project::StoredField],
+	k: usize,
+	(field, op, value): (&mut String, &mut &'static str, &mut String),
+) -> (bool, bool) {
+	let mut rebuild = false;
+	let mut remove = false;
+	if k > 0 {
+		ui.label("and");
+	}
+	egui::ComboBox::from_id_salt(("c-field", k))
+		.width(120.0)
+		.selected_text(if field.is_empty() { "field…" } else { field.as_str() })
+		.show_ui(ui, |ui| {
+			for f in others {
+				if ui.selectable_value(field, f.def.name.clone(), &f.def.name)
+					.changed()
+				{
+					value.clear();
+					rebuild = true;
+				}
+			}
+		});
+	let kind = form.field(field).map(|f| f.def.kind);
+	let numeric = kind == Some(FieldType::Number);
+	egui::ComboBox::from_id_salt(("c-op", k))
+		.width(80.0)
+		.selected_text(OPS.iter().find(|o| o.1 == *op).map_or("is", |o| o.0))
+		.show_ui(ui, |ui| {
+			for (label, o) in
+				OPS.iter().filter(|o| numeric || o.1 == "=" || o.1 == "<>")
+			{
+				rebuild |= ui.selectable_value(op, *o, *label).changed();
+			}
+		});
+	let choices: Vec<String> = match form.field(field).map(|f| (&f.def.kind, &f.def.choices)) {
+		Some((FieldType::YesNo | FieldType::Checkbox, _)) => {
+			vec!["Yes".into(), "No".into()]
+		}
+		Some((FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal, c)) => {
+			c.clone()
+		}
+		_ => Vec::new(),
+	};
+	if choices.is_empty() {
+		rebuild |= ui.add(egui::TextEdit::singleline(value).desired_width(90.0)).changed();
+	} else {
+		egui::ComboBox::from_id_salt(("c-val", k))
+			.width(130.0)
+			.selected_text(if value.is_empty() { "value…" } else { value.as_str() })
+			.show_ui(ui, |ui| {
+				for c in &choices {
+					rebuild |=
+						ui.selectable_value(value, c.clone(), c).changed();
+				}
+			});
+	}
+	if ui.small_button("✕").clicked() {
+		remove = true;
+	}
+	(rebuild, remove)
+}
+
 /// The Rules section: show only if (with a builder), calculated as, check,
 /// starts as.
 fn rules_ui(ui: &mut egui::Ui, form: &Form, d: &mut Draft) {
@@ -1549,89 +1616,13 @@ fn rules_ui(ui: &mut egui::Ui, form: &Form, d: &mut Draft) {
 	let mut rebuild = false;
 	let mut remove = None;
 	for (k, (field, op, value)) in d.conditions.iter_mut().enumerate() {
-		ui.horizontal(|ui| {
-			if k > 0 {
-				ui.label("and");
-			}
-			egui::ComboBox::from_id_salt(("c-field", k))
-				.width(120.0)
-				.selected_text(if field.is_empty() {
-					"field…"
-				} else {
-					field.as_str()
-				})
-				.show_ui(ui, |ui| {
-					for f in &others {
-						if ui.selectable_value(
-							field,
-							f.def.name.clone(),
-							&f.def.name,
-						)
-						.changed()
-						{
-							value.clear();
-							rebuild = true;
-						}
-					}
-				});
-			let kind = form.field(field).map(|f| f.def.kind);
-			let numeric = kind == Some(FieldType::Number);
-			egui::ComboBox::from_id_salt(("c-op", k))
-				.width(80.0)
-				.selected_text(
-					OPS.iter().find(|o| o.1 == *op).map_or("is", |o| o.0),
-				)
-				.show_ui(ui, |ui| {
-					for (label, o) in OPS
-						.iter()
-						.filter(|o| numeric || o.1 == "=" || o.1 == "<>")
-					{
-						rebuild |= ui
-							.selectable_value(op, *o, *label)
-							.changed();
-					}
-				});
-			let choices: Vec<String> =
-				match form.field(field).map(|f| (&f.def.kind, &f.def.choices)) {
-					Some((FieldType::YesNo | FieldType::Checkbox, _)) => {
-						vec!["Yes".into(), "No".into()]
-					}
-					Some((
-						FieldType::Option
-						| FieldType::LegalValues
-						| FieldType::CommentLegal,
-						c,
-					)) => c.clone(),
-					_ => Vec::new(),
-				};
-			if choices.is_empty() {
-				rebuild |= ui
-					.add(egui::TextEdit::singleline(value).desired_width(90.0))
-					.changed();
-			} else {
-				egui::ComboBox::from_id_salt(("c-val", k))
-					.width(130.0)
-					.selected_text(if value.is_empty() {
-						"value…"
-					} else {
-						value.as_str()
-					})
-					.show_ui(ui, |ui| {
-						for c in &choices {
-							rebuild |= ui
-								.selectable_value(
-									value,
-									c.clone(),
-									c,
-								)
-								.changed();
-						}
-					});
-			}
-			if ui.small_button("✕").clicked() {
-				remove = Some(k);
-			}
-		});
+		let (changed, gone) = ui
+			.horizontal(|ui| condition_row(ui, form, &others, k, (field, op, value)))
+			.inner;
+		rebuild |= changed;
+		if gone {
+			remove = Some(k);
+		}
 	}
 	if let Some(k) = remove {
 		d.conditions.remove(k);
