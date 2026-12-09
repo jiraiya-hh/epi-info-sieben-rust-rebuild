@@ -484,23 +484,8 @@ impl MapView {
 	}
 }
 
-fn draw_map(
-	o: &mut String,
-	c: &Chart,
-	p: &Palette,
-	m: &MapPlot,
-	dark: bool,
-	width: f64,
-	height: f64,
-) {
-	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
-	let groups = &m.groups;
-	let head = header(o, c, p, width, groups);
-	let legend_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
-	let note_h = if m.note.is_empty() { 0.0 } else { 18.0 };
-	let (left, right, top, bottom) =
-		(16.0, width - 16.0, head + 8.0, height - 12.0 - legend_h - note_h);
-	// bounds of everything drawn
+/// Bounds of everything on the map, or None when nothing has coordinates.
+fn map_bounds(m: &MapPlot) -> Option<[f64; 4]> {
 	let (mut x0, mut y0, mut x1, mut y1) =
 		(f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
 	for (x, y) in
@@ -512,69 +497,39 @@ fn draw_map(
 			(x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
 		}
 	}
-	if !x0.is_finite() {
-		writeln!(
-			o,
-			r#"<text x="{left}" y="{}" {font} font-size="13" fill="{}">Nothing to draw</text>"#,
-			top + 20.0,
-			p.muted
-		)
-		.unwrap();
-		return;
-	}
-	let Some(view) =
-		MapView::fit([x0, y0, x1, y1], [left, top, right, bottom], 1.0, (0.0, 0.0))
-	else {
-		return;
-	};
-	let scale = view.scale;
+	x0.is_finite().then_some([x0, y0, x1, y1])
+}
+
+/// One ring as SVG path data, skipping points closer than half a pixel.
+fn ring_path(d: &mut String, ring: &[(f64, f64)], view: &MapView) {
 	let px = |x| view.screen(x, 0.0).0;
 	let py = |y| view.screen(0.0, y).1;
-	let bg = !m.background.is_empty();
-	// street tiles are light whatever the theme: shade as on light, so darker is always more
-	let dark = dark && !bg;
-	let no_data = if dark { "#2c2c2a" } else { "#ecebe6" };
-	if bg {
-		writeln!(o, r#"<clipPath id="mapclip"><rect x="{left}" y="{top:.1}" width="{:.1}" height="{:.1}"/></clipPath><g clip-path="url(#mapclip)">"#, right - left, bottom - top).unwrap();
-		for t in &m.background {
-			// a hair of overlap hides seams between tiles
-			let (x, y, w, h) = (
-				px(t.x0),
-				py(t.y1),
-				(t.x1 - t.x0) * scale + 0.5,
-				(t.y1 - t.y0) * scale + 0.5,
-			);
-			writeln!(o, r#"<image x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" preserveAspectRatio="none" href="data:image/png;base64,{}"/>"#, base64(&t.png)).unwrap();
+	let mut last: Option<(f64, f64)> = None;
+	let mut n = 0;
+	for &(x, y) in ring {
+		let q = (px(x), py(y));
+		// skip points closer than half a pixel to the last
+		if let Some(l) = last {
+			if (q.0 - l.0).abs() < 0.5 && (q.1 - l.1).abs() < 0.5 {
+				continue;
+			}
 		}
-		writeln!(o, "</g>").unwrap();
+		write!(d, "{}{:.1},{:.1}", if n == 0 { "M" } else { "L" }, q.0, q.1).unwrap();
+		last = Some(q);
+		n += 1;
 	}
+	if n > 0 {
+		d.push('Z');
+	}
+}
+
+/// The shaded areas, with their outlines and hover text.
+fn map_areas(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView, dark: bool, bg: bool) {
+	let no_data = if dark { "#2c2c2a" } else { "#ecebe6" };
 	for a in &m.areas {
 		let mut d = String::new();
 		for ring in &a.rings {
-			let mut last: Option<(f64, f64)> = None;
-			let mut n = 0;
-			for &(x, y) in ring {
-				let q = (px(x), py(y));
-				// skip points closer than half a pixel to the last
-				if let Some(l) = last {
-					if (q.0 - l.0).abs() < 0.5 && (q.1 - l.1).abs() < 0.5 {
-						continue;
-					}
-				}
-				write!(
-					d,
-					"{}{:.1},{:.1}",
-					if n == 0 { "M" } else { "L" },
-					q.0,
-					q.1
-				)
-				.unwrap();
-				last = Some(q);
-				n += 1;
-			}
-			if n > 0 {
-				d.push('Z');
-			}
+			ring_path(&mut d, ring, view);
 		}
 		let fill = match a.class {
 			Some(k) => seq(dark, k, m.classes.len()),
@@ -607,6 +562,13 @@ fn draw_map(
 		};
 		writeln!(o, r#"<path d="{d}" fill="{fill}" fill-opacity="{op}" fill-rule="evenodd" stroke="{stroke}" stroke-width="{}" stroke-linejoin="round"><title>{}</title></path>"#, if bg { 1.2 } else { 0.8 }, esc(&tip)).unwrap();
 	}
+}
+
+/// The points: single cases, or clusters with their count inside.
+fn map_points(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView, font: &str) {
+	let groups = &m.groups;
+	let px = |x| view.screen(x, 0.0).0;
+	let py = |y| view.screen(0.0, y).1;
 	let (r, op) = if m.points.len() > 500 { (2.5, 0.6) } else { (4.0, 0.9) };
 	for q in &m.points {
 		// a cluster: area grows with the count, the number inside
@@ -640,6 +602,60 @@ fn draw_map(
 			writeln!(o, r#"<text x="{:.1}" y="{:.1}" {font} font-size="11" font-weight="600" text-anchor="middle" fill="{}" pointer-events="none">{}</text>"#, px(q.x), py(q.y) + 4.0, p.surface, q.count).unwrap();
 		}
 	}
+}
+
+fn draw_map(
+	o: &mut String,
+	c: &Chart,
+	p: &Palette,
+	m: &MapPlot,
+	dark: bool,
+	width: f64,
+	height: f64,
+) {
+	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
+	let groups = &m.groups;
+	let head = header(o, c, p, width, groups);
+	let legend_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
+	let note_h = if m.note.is_empty() { 0.0 } else { 18.0 };
+	let (left, right, top, bottom) =
+		(16.0, width - 16.0, head + 8.0, height - 12.0 - legend_h - note_h);
+	let Some(bounds) = map_bounds(m) else {
+		writeln!(
+			o,
+			r#"<text x="{left}" y="{}" {font} font-size="13" fill="{}">Nothing to draw</text>"#,
+			top + 20.0,
+			p.muted
+		)
+		.unwrap();
+		return;
+	};
+	let Some(view) = MapView::fit(bounds, [left, top, right, bottom], 1.0, (0.0, 0.0)) else {
+		return;
+	};
+	let scale = view.scale;
+	let px = |x| view.screen(x, 0.0).0;
+	let py = |y| view.screen(0.0, y).1;
+	let bg = !m.background.is_empty();
+	// street tiles are light whatever the theme: shade as on light, so darker is always more
+	let dark = dark && !bg;
+	let no_data = if dark { "#2c2c2a" } else { "#ecebe6" };
+	if bg {
+		writeln!(o, r#"<clipPath id="mapclip"><rect x="{left}" y="{top:.1}" width="{:.1}" height="{:.1}"/></clipPath><g clip-path="url(#mapclip)">"#, right - left, bottom - top).unwrap();
+		for t in &m.background {
+			// a hair of overlap hides seams between tiles
+			let (x, y, w, h) = (
+				px(t.x0),
+				py(t.y1),
+				(t.x1 - t.x0) * scale + 0.5,
+				(t.y1 - t.y0) * scale + 0.5,
+			);
+			writeln!(o, r#"<image x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" preserveAspectRatio="none" href="data:image/png;base64,{}"/>"#, base64(&t.png)).unwrap();
+		}
+		writeln!(o, "</g>").unwrap();
+	}
+	map_areas(o, p, m, &view, dark, bg);
+	map_points(o, p, m, &view, font);
 	// legend: the classes, then "No data" if any area has none
 	let mut x = left;
 	let ly = height - 12.0 - note_h - 6.0;
