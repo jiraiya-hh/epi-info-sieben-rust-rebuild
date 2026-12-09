@@ -53,19 +53,19 @@ fn matches_r_survival() {
 					r.time, r.at_risk, r.failures, r.censored, r.survival,
 					r.se, r.lower, r.upper,
 				];
-				for (k, name) in [
+				let names = [
 					"time", "at risk", "failures", "censored", "survival",
 					"se", "lower", "upper",
-				]
-				.iter()
-				.enumerate()
+				];
+				for (k, name) in names
+					.iter()
+					.enumerate()
+					.filter(|(k, _)| !close(got[*k], w[*k]))
 				{
-					if !close(got[k], w[k]) {
-						bad.push(format!(
-							"line {n} group {g} t={} {name}: rust={} r={}",
-							w[0], got[k], w[k]
-						));
-					}
+					bad.push(format!(
+						"line {n} group {g} t={} {name}: rust={} r={}",
+						w[0], got[k], w[k]
+					));
 				}
 			}
 		}
