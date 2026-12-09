@@ -521,41 +521,7 @@ impl Dialog {
         egui::Grid::new("dialog-grid").num_columns(2).spacing([12.0, 8.0]).show(
             ui,
             |ui| match self {
-                Dialog::Read(d) => {
-                    ui.label("File");
-                    ui.horizontal(|ui| {
-                        if ui
-                            .button("Choose…")
-                            .on_hover_text("Pick the file: CSV, Excel, Epi Info project")
-                            .clicked()
-                        {
-                            d.browse = true;
-                        }
-                        ui.add(
-                            egui::TextEdit::singleline(&mut d.path)
-                                .hint_text(".csv  .xlsx  .db  .mdb  .accdb")
-                                .desired_width(300.0),
-                        );
-                        if ui
-                            .button("Look inside")
-                            .on_hover_text("List the forms, tables or sheets")
-                            .clicked()
-                        {
-                            d.look();
-                        }
-                    });
-                    ui.end_row();
-                    if !d.parts.is_empty() {
-                        ui.label("Form / table");
-                        combo(ui, "read-part", &mut d.part, &d.parts, true);
-                        ui.end_row();
-                    }
-                    if !d.note.is_empty() {
-                        ui.label("");
-                        ui.label(egui::RichText::new(&d.note).weak());
-                        ui.end_row();
-                    }
-                }
+                Dialog::Read(d) => read_rows(ui, d),
                 Dialog::Summarize { mean, group, table } => {
                     ui.label("Group by");
                     combo(ui, "summary-group", group, &vars.names(any), true);
@@ -578,159 +544,12 @@ impl Dialog {
                     ui.end_row();
                     survey_rows(ui, "freq", &mut d.survey, vars);
                 }
-                Dialog::Tables(d) => {
-                    ui.label("Exposure");
-                    combo(ui, "t-exp", &mut d.exposure, &vars.names(any), false);
-                    ui.end_row();
-                    ui.label("Outcome");
-                    combo(ui, "t-out", &mut d.outcome, &vars.names(any), false);
-                    ui.end_row();
-                    ui.label(if d.survey.psu.is_empty() { "Stratify by" } else { "Design strata" });
-                    combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);
-                    ui.end_row();
-                    survey_rows(ui, "tables", &mut d.survey, vars);
-                }
-                Dialog::Means(d) => {
-                    ui.label("Means of");
-                    combo(ui, "m-var", &mut d.var, &vars.names(numeric), false);
-                    ui.end_row();
-                    ui.label("Grouped by");
-                    combo(ui, "m-by", &mut d.by, &vars.names(any), true);
-                    ui.end_row();
-                    survey_rows(ui, "means", &mut d.survey, vars);
-                    if !d.survey.psu.is_empty() {
-                        ui.label("Design strata");
-                        combo(ui, "m-strata", &mut d.strata, &vars.names(any), true);
-                        ui.end_row();
-                    }
-                }
-                Dialog::Logistic(d) | Dialog::Regress(d) => {
-                    ui.label("Outcome");
-                    combo(ui, "lr-out", &mut d.outcome, &vars.names(outcome_kind), false);
-                    ui.end_row();
-                    ui.label("More terms");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut d.extra)
-                            .hint_text("interactions, e.g. VANILLA*SEX"),
-                    );
-                    ui.end_row();
-                    ui.label("Confidence %");
-                    ui.add(egui::DragValue::new(&mut d.confidence).range(50..=99));
-                    ui.end_row();
-                    weight_row(ui, "lr-weight", &mut d.weight, vars);
-                }
-                Dialog::Km(d) | Dialog::Cox(d) => {
-                    ui.label("Time");
-                    combo(ui, "s-time", &mut d.time, &vars.names(numeric), false);
-                    ui.end_row();
-                    ui.label("Status (censoring)");
-                    combo(ui, "s-status", &mut d.status, &vars.names(any), false);
-                    ui.end_row();
-                    ui.label("Failure value");
-                    let suggestions = vars.values_of(&d.status).to_vec();
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut d.failure)
-                                .desired_width(90.0)
-                                .hint_text("1"),
-                        );
-                        for v in suggestions.iter().take(6) {
-                            if ui.small_button(v).clicked() {
-                                d.failure = v.clone();
-                            }
-                        }
-                    });
-                    ui.end_row();
-                    weight_row(ui, "s-weight", &mut d.weight, vars);
-                }
-                Dialog::Graph(d) => {
-                    ui.label("Type");
-                    egui::ComboBox::from_id_salt("g-type").selected_text(d.kind).show_ui(
-                        ui,
-                        |ui| {
-                            for t in GRAPH_TYPES {
-                                ui.selectable_value(&mut d.kind, t, t);
-                            }
-                        },
-                    );
-                    ui.end_row();
-                    let (main_label, keep): (&str, fn(&str) -> bool) = match d.kind {
-                        "Epi Curve" => ("Date or time", time_like),
-                        "Scatter" => ("Horizontal (x)", numeric),
-                        "Box Plot" => ("Number", numeric),
-                        _ => ("Variable", any),
-                    };
-                    ui.label(main_label);
-                    combo(ui, "g-var", &mut d.var, &vars.names(keep), false);
-                    ui.end_row();
-                    match d.kind {
-                        "Pie" => {}
-                        "Scatter" => {
-                            ui.label("Vertical (y)");
-                            combo(ui, "g-second", &mut d.second, &vars.names(numeric), false);
-                            ui.end_row();
-                        }
-                        _ => {
-                            ui.label(if d.kind == "Epi Curve" { "Stack by" } else { "Split by" });
-                            combo(ui, "g-second", &mut d.second, &vars.names(any), true);
-                            ui.end_row();
-                        }
-                    }
-                    if d.kind == "Epi Curve" {
-                        ui.label("Interval");
-                        ui.horizontal(|ui| {
-                            ui.add(egui::DragValue::new(&mut d.interval_n).range(1..=1000));
-                            egui::ComboBox::from_id_salt("g-unit")
-                                .selected_text(d.interval_unit)
-                                .show_ui(ui, |ui| {
-                                    for u in UNITS {
-                                        ui.selectable_value(&mut d.interval_unit, u, u);
-                                    }
-                                });
-                        });
-                        ui.end_row();
-                    }
-                    if d.kind != "Scatter" {
-                        ui.label("One graph per");
-                        combo(ui, "g-strata", &mut d.strata, &vars.names(any), true);
-                        ui.end_row();
-                    }
-                    ui.label("Title");
-                    ui.text_edit_singleline(&mut d.title);
-                    ui.end_row();
-                }
-                Dialog::Select(d) => {
-                    let id = ui.make_persistent_id("select-condition");
-                    let names = vars.names(any);
-                    if !names.is_empty() {
-                        ui.label("Variable");
-                        let mut picked = String::new();
-                        combo(ui, "select-variable", &mut picked, &names, false);
-                        if !picked.is_empty() {
-                            let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id)
-                                .unwrap_or_default();
-                            let range = state
-                                .cursor
-                                .char_range()
-                                .map(|r| (r.primary.index.0, r.secondary.index.0));
-                            let next = insert_field(&mut d.text, range, &picked);
-                            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(
-                                egui::text::CCursor::new(next),
-                            )));
-                            state.store(ui.ctx(), id);
-                            ui.memory_mut(|m| m.request_focus(id));
-                        }
-                        ui.end_row();
-                    }
-                    ui.label("Keep records where");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut d.text)
-                            .id(id)
-                            .hint_text("Leave empty for all records")
-                            .desired_width(340.0),
-                    );
-                    ui.end_row();
-                }
+                Dialog::Tables(d) => tables_rows(ui, d, vars),
+                Dialog::Means(d) => means_rows(ui, d, vars),
+                Dialog::Logistic(d) | Dialog::Regress(d) => model_rows(ui, d, vars, outcome_kind),
+                Dialog::Km(d) | Dialog::Cox(d) => survival_rows(ui, d, vars),
+                Dialog::Graph(d) => graph_rows(ui, d, vars),
+                Dialog::Select(d) => select_rows(ui, d, vars),
                 Dialog::Sort(d) => {
                     ui.label("Sort by");
                     combo(ui, "sort-var", &mut d.text, &vars.names(any), false);
@@ -746,60 +565,7 @@ impl Dialog {
                     checklist(ui, "list-vars", &mut d.vars, &vars.names(any));
                     ui.end_row();
                 }
-                Dialog::Write(d) => {
-                    ui.label("Save as");
-                    ui.horizontal(|ui| {
-                        if ui.radio(!d.database, "CSV file").clicked() {
-                            d.database = false;
-                            if d.path.ends_with(".db") {
-                                d.path = format!("{}.csv", d.path.trim_end_matches(".db"));
-                            }
-                        }
-                        if ui.radio(d.database, "Database table (.db)").clicked() {
-                            d.database = true;
-                            if d.path.ends_with(".csv") {
-                                d.path = format!("{}.db", d.path.trim_end_matches(".csv"));
-                            }
-                        }
-                    });
-                    ui.end_row();
-                    ui.label("File");
-                    ui.horizontal(|ui| {
-                        if ui.button("Choose…").on_hover_text("Pick where to write").clicked() {
-                            d.browse = true;
-                        }
-                        ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(300.0));
-                    });
-                    ui.end_row();
-                    if d.database {
-                        ui.label("Table");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut d.table)
-                                .hint_text("e.g. Cases")
-                                .desired_width(200.0),
-                        );
-                        ui.end_row();
-                    }
-                    ui.label("If it exists");
-                    ui.horizontal(|ui| {
-                        ui.radio_value(&mut d.mode, "REPLACE", "Replace");
-                        ui.radio_value(&mut d.mode, "APPEND", "Add records");
-                        ui.radio_value(&mut d.mode, "", "Stop");
-                    });
-                    ui.end_row();
-                    ui.label("Variables");
-                    ui.vertical(|ui| {
-                        ui.label(
-                            egui::RichText::new(
-                                "none ticked = all; only selected records are written",
-                            )
-                            .small()
-                            .weak(),
-                        );
-                        checklist(ui, "write-vars", &mut d.vars, &vars.names(any));
-                    });
-                    ui.end_row();
-                }
+                Dialog::Write(d) => write_rows(ui, d, vars),
             },
         );
         // survival terms and models' match variable below the grid
@@ -811,57 +577,7 @@ impl Dialog {
                     combo(ui, "km-group", &mut d.group, &vars.names(any), false);
                 });
             }
-            Dialog::Cox(d) => {
-                ui.add_space(4.0);
-                ui.label("Terms");
-                terms(ui, "cox-terms", &mut d.terms, &vars.names(any), &d.time);
-                ui.add_space(4.0);
-                ui.label("Extended terms (a term times a function of time)")
-                    .on_hover_text("For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable.");
-                let mut remove = None;
-                for (i, (v, cat, f)) in d.extended.iter().enumerate() {
-                    ui.horizontal(|ui| {
-                        ui.label(if *cat {
-                            format!("({v}) × {f}")
-                        } else {
-                            format!("{v} × {f}")
-                        });
-                        if ui.small_button("Remove").clicked() {
-                            remove = Some(i);
-                        }
-                    });
-                }
-                if let Some(i) = remove {
-                    d.extended.remove(i);
-                }
-                ui.horizontal(|ui| {
-                    combo(ui, "cox-ext-var", &mut d.ext_var, &vars.names(any), true);
-                    let hint = if d.time.is_empty() {
-                        "LN(time)".to_string()
-                    } else {
-                        format!("LN({})", d.time)
-                    };
-                    ui.add(
-                        egui::TextEdit::singleline(&mut d.ext_fn)
-                            .hint_text(hint)
-                            .desired_width(160.0),
-                    );
-                    let ready = !d.ext_var.trim().is_empty() && !d.ext_fn.trim().is_empty();
-                    if ui.add_enabled(ready, egui::Button::new("Add")).clicked() {
-                        let cat = d.terms.iter().any(|(t, c)| *c && *t == d.ext_var);
-                        d.extended.push((
-                            d.ext_var.trim().to_string(),
-                            cat,
-                            d.ext_fn.trim().trim_matches(':').to_string(),
-                        ));
-                        d.ext_fn.clear();
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Stratify by");
-                    combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
-                });
-            }
+            Dialog::Cox(d) => cox_terms(ui, d, vars),
             Dialog::Logistic(d) | Dialog::Regress(d) => {
                 ui.add_space(4.0);
                 ui.label("Terms (tick to include; \"categories\" treats a number as groups)");
@@ -881,6 +597,285 @@ impl Dialog {
             }
         }
     }
+}
+
+/// Read dialog: its rows.
+fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
+    ui.label("File");
+    ui.horizontal(|ui| {
+        if ui
+            .button("Choose…")
+            .on_hover_text("Pick the file: CSV, Excel, Epi Info project")
+            .clicked()
+        {
+            d.browse = true;
+        }
+        ui.add(
+            egui::TextEdit::singleline(&mut d.path)
+                .hint_text(".csv  .xlsx  .db  .mdb  .accdb")
+                .desired_width(300.0),
+        );
+        if ui.button("Look inside").on_hover_text("List the forms, tables or sheets").clicked() {
+            d.look();
+        }
+    });
+    ui.end_row();
+    if !d.parts.is_empty() {
+        ui.label("Form / table");
+        combo(ui, "read-part", &mut d.part, &d.parts, true);
+        ui.end_row();
+    }
+    if !d.note.is_empty() {
+        ui.label("");
+        ui.label(egui::RichText::new(&d.note).weak());
+        ui.end_row();
+    }
+}
+
+/// Tables dialog: its rows.
+fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
+    ui.label("Exposure");
+    combo(ui, "t-exp", &mut d.exposure, &vars.names(any), false);
+    ui.end_row();
+    ui.label("Outcome");
+    combo(ui, "t-out", &mut d.outcome, &vars.names(any), false);
+    ui.end_row();
+    ui.label(if d.survey.psu.is_empty() { "Stratify by" } else { "Design strata" });
+    combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);
+    ui.end_row();
+    survey_rows(ui, "tables", &mut d.survey, vars);
+}
+
+/// Means dialog: its rows.
+fn means_rows(ui: &mut egui::Ui, d: &mut MeansD, vars: &Vars) {
+    ui.label("Means of");
+    combo(ui, "m-var", &mut d.var, &vars.names(numeric), false);
+    ui.end_row();
+    ui.label("Grouped by");
+    combo(ui, "m-by", &mut d.by, &vars.names(any), true);
+    ui.end_row();
+    survey_rows(ui, "means", &mut d.survey, vars);
+    if !d.survey.psu.is_empty() {
+        ui.label("Design strata");
+        combo(ui, "m-strata", &mut d.strata, &vars.names(any), true);
+        ui.end_row();
+    }
+}
+
+/// Logistic / Regress dialog: its rows.
+fn model_rows(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars, outcome_kind: fn(&str) -> bool) {
+    ui.label("Outcome");
+    combo(ui, "lr-out", &mut d.outcome, &vars.names(outcome_kind), false);
+    ui.end_row();
+    ui.label("More terms");
+    ui.add(egui::TextEdit::singleline(&mut d.extra).hint_text("interactions, e.g. VANILLA*SEX"));
+    ui.end_row();
+    ui.label("Confidence %");
+    ui.add(egui::DragValue::new(&mut d.confidence).range(50..=99));
+    ui.end_row();
+    weight_row(ui, "lr-weight", &mut d.weight, vars);
+}
+
+/// Km / Cox dialog: its rows.
+fn survival_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
+    ui.label("Time");
+    combo(ui, "s-time", &mut d.time, &vars.names(numeric), false);
+    ui.end_row();
+    ui.label("Status (censoring)");
+    combo(ui, "s-status", &mut d.status, &vars.names(any), false);
+    ui.end_row();
+    ui.label("Failure value");
+    let suggestions = vars.values_of(&d.status).to_vec();
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut d.failure).desired_width(90.0).hint_text("1"));
+        for v in suggestions.iter().take(6) {
+            if ui.small_button(v).clicked() {
+                d.failure = v.clone();
+            }
+        }
+    });
+    ui.end_row();
+    weight_row(ui, "s-weight", &mut d.weight, vars);
+}
+
+/// Graph dialog: its rows.
+fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
+    ui.label("Type");
+    egui::ComboBox::from_id_salt("g-type").selected_text(d.kind).show_ui(ui, |ui| {
+        for t in GRAPH_TYPES {
+            ui.selectable_value(&mut d.kind, t, t);
+        }
+    });
+    ui.end_row();
+    let (main_label, keep): (&str, fn(&str) -> bool) = match d.kind {
+        "Epi Curve" => ("Date or time", time_like),
+        "Scatter" => ("Horizontal (x)", numeric),
+        "Box Plot" => ("Number", numeric),
+        _ => ("Variable", any),
+    };
+    ui.label(main_label);
+    combo(ui, "g-var", &mut d.var, &vars.names(keep), false);
+    ui.end_row();
+    match d.kind {
+        "Pie" => {}
+        "Scatter" => {
+            ui.label("Vertical (y)");
+            combo(ui, "g-second", &mut d.second, &vars.names(numeric), false);
+            ui.end_row();
+        }
+        _ => {
+            ui.label(if d.kind == "Epi Curve" { "Stack by" } else { "Split by" });
+            combo(ui, "g-second", &mut d.second, &vars.names(any), true);
+            ui.end_row();
+        }
+    }
+    if d.kind == "Epi Curve" {
+        ui.label("Interval");
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut d.interval_n).range(1..=1000));
+            egui::ComboBox::from_id_salt("g-unit").selected_text(d.interval_unit).show_ui(
+                ui,
+                |ui| {
+                    for u in UNITS {
+                        ui.selectable_value(&mut d.interval_unit, u, u);
+                    }
+                },
+            );
+        });
+        ui.end_row();
+    }
+    if d.kind != "Scatter" {
+        ui.label("One graph per");
+        combo(ui, "g-strata", &mut d.strata, &vars.names(any), true);
+        ui.end_row();
+    }
+    ui.label("Title");
+    ui.text_edit_singleline(&mut d.title);
+    ui.end_row();
+}
+
+/// Select dialog: its rows.
+fn select_rows(ui: &mut egui::Ui, d: &mut SimpleD, vars: &Vars) {
+    let id = ui.make_persistent_id("select-condition");
+    let names = vars.names(any);
+    if !names.is_empty() {
+        ui.label("Variable");
+        let mut picked = String::new();
+        combo(ui, "select-variable", &mut picked, &names, false);
+        if !picked.is_empty() {
+            let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
+            let range = state.cursor.char_range().map(|r| (r.primary.index.0, r.secondary.index.0));
+            let next = insert_field(&mut d.text, range, &picked);
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                egui::text::CCursor::new(next),
+            )));
+            state.store(ui.ctx(), id);
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+        ui.end_row();
+    }
+    ui.label("Keep records where");
+    ui.add(
+        egui::TextEdit::singleline(&mut d.text)
+            .id(id)
+            .hint_text("Leave empty for all records")
+            .desired_width(340.0),
+    );
+    ui.end_row();
+}
+
+/// Write dialog: its rows.
+fn write_rows(ui: &mut egui::Ui, d: &mut WriteD, vars: &Vars) {
+    ui.label("Save as");
+    ui.horizontal(|ui| {
+        if ui.radio(!d.database, "CSV file").clicked() {
+            d.database = false;
+            if d.path.ends_with(".db") {
+                d.path = format!("{}.csv", d.path.trim_end_matches(".db"));
+            }
+        }
+        if ui.radio(d.database, "Database table (.db)").clicked() {
+            d.database = true;
+            if d.path.ends_with(".csv") {
+                d.path = format!("{}.db", d.path.trim_end_matches(".csv"));
+            }
+        }
+    });
+    ui.end_row();
+    ui.label("File");
+    ui.horizontal(|ui| {
+        if ui.button("Choose…").on_hover_text("Pick where to write").clicked() {
+            d.browse = true;
+        }
+        ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(300.0));
+    });
+    ui.end_row();
+    if d.database {
+        ui.label("Table");
+        ui.add(
+            egui::TextEdit::singleline(&mut d.table).hint_text("e.g. Cases").desired_width(200.0),
+        );
+        ui.end_row();
+    }
+    ui.label("If it exists");
+    ui.horizontal(|ui| {
+        ui.radio_value(&mut d.mode, "REPLACE", "Replace");
+        ui.radio_value(&mut d.mode, "APPEND", "Add records");
+        ui.radio_value(&mut d.mode, "", "Stop");
+    });
+    ui.end_row();
+    ui.label("Variables");
+    ui.vertical(|ui| {
+        ui.label(
+            egui::RichText::new("none ticked = all; only selected records are written")
+                .small()
+                .weak(),
+        );
+        checklist(ui, "write-vars", &mut d.vars, &vars.names(any));
+    });
+    ui.end_row();
+}
+
+/// Cox dialog: its terms below the grid.
+fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
+    ui.add_space(4.0);
+    ui.label("Terms");
+    terms(ui, "cox-terms", &mut d.terms, &vars.names(any), &d.time);
+    ui.add_space(4.0);
+    ui.label("Extended terms (a term times a function of time)")
+    .on_hover_text("For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable.");
+    let mut remove = None;
+    for (i, (v, cat, f)) in d.extended.iter().enumerate() {
+        ui.horizontal(|ui| {
+            ui.label(if *cat { format!("({v}) × {f}") } else { format!("{v} × {f}") });
+            if ui.small_button("Remove").clicked() {
+                remove = Some(i);
+            }
+        });
+    }
+    if let Some(i) = remove {
+        d.extended.remove(i);
+    }
+    ui.horizontal(|ui| {
+        combo(ui, "cox-ext-var", &mut d.ext_var, &vars.names(any), true);
+        let hint =
+            if d.time.is_empty() { "LN(time)".to_string() } else { format!("LN({})", d.time) };
+        ui.add(egui::TextEdit::singleline(&mut d.ext_fn).hint_text(hint).desired_width(160.0));
+        let ready = !d.ext_var.trim().is_empty() && !d.ext_fn.trim().is_empty();
+        if ui.add_enabled(ready, egui::Button::new("Add")).clicked() {
+            let cat = d.terms.iter().any(|(t, c)| *c && *t == d.ext_var);
+            d.extended.push((
+                d.ext_var.trim().to_string(),
+                cat,
+                d.ext_fn.trim().trim_matches(':').to_string(),
+            ));
+            d.ext_fn.clear();
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label("Stratify by");
+        combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
+    });
 }
 
 /// Weight and complex sample design: without a PSU the weight counts
