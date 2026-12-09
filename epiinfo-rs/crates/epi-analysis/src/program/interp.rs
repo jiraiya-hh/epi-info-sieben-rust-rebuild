@@ -1350,7 +1350,10 @@ impl Session {
                 // an empty column of the declared kind
                 let n = self.rows();
                 let data = empty_column(kind.as_deref(), n);
-                self.data.as_mut().expect("checked").set_column(Column::new(name.to_string(), data));
+                self.data
+                    .as_mut()
+                    .expect("checked")
+                    .set_column(Column::new(name.to_string(), data));
             }
             (DefineScope::Global | DefineScope::Permanent, Some(e)) => {
                 self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));

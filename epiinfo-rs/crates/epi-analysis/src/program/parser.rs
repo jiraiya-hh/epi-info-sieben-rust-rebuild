@@ -451,6 +451,15 @@ impl std::fmt::Display for ParseError {
     }
 }
 
+/// MAP options after the main part of the command.
+#[derive(Default)]
+struct MapOptions {
+    denominator: Option<String>,
+    title: Option<String>,
+    background: bool,
+    cluster: bool,
+}
+
 impl From<LexError> for ParseError {
     fn from(e: LexError) -> Self {
         ParseError { line: e.line, message: e.message }
@@ -1167,542 +1176,27 @@ impl Parser {
                 self.rest_of_line();
                 Ok(Stmt::ReadTable(name))
             }
-            "EXECUTE" => {
-                let wait = self.is_kw("WAITFOREXIT");
-                if wait || self.is_kw("NOWAITFOREXIT") {
-                    self.pos += 1;
-                }
-                let mut targets = Vec::new();
-                let mut args = Vec::new();
-                while !self.at_eol() {
-                    match self.next() {
-                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v) | Tok::Url(v)) => {
-                            args.push(v)
-                        }
-                        Some(Tok::Num(v)) => args.push(v.to_string()),
-                        Some(Tok::Op(";")) if !args.is_empty() => {
-                            targets.push(std::mem::take(&mut args))
-                        }
-                        _ => return Err(self.err("Quote each path or program argument")),
-                    }
-                }
-                if args.is_empty() {
-                    return Err(self.err("EXECUTE needs a file or program"));
-                }
-                targets.push(args);
-                self.skip_newlines();
-                Ok(Stmt::Execute(crate::desktop::Launch { targets, wait }))
-            }
-            "PRINTOUT" => {
-                let path = if self.at_eol() {
-                    None
-                } else {
-                    match self.next() {
-                        Some(Tok::Str(path) | Tok::Brace(path) | Tok::Ident(path)) => Some(path),
-                        _ => return Err(self.err("Expected a report file name")),
-                    }
-                };
-                self.end_line()?;
-                Ok(Stmt::PrintOut(path))
-            }
+            "EXECUTE" => self.parse_execute(),
+            "PRINTOUT" => self.parse_printout(),
             "BEEP" => {
                 self.end_line()?;
                 Ok(Stmt::Beep)
             }
             "SUMMARIZE" => self.summarize(line),
-            "DISPLAY" => {
-                let what = self.ident("DBVARIABLES, TABLES or DBVIEWS")?.to_ascii_uppercase();
-                if !matches!(what.as_str(), "DBVARIABLES" | "TABLES" | "DBVIEWS") {
-                    return Err(
-                        self.err_at(line, "DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into())
-                    );
-                }
-                let is_outtable = |p: &Parser| {
-                    p.is_kw("OUTTABLE")
-                        && matches!(p.toks.get(p.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")))
-                };
-                let mut filter = DisplayFilter::All;
-                let mut file = None;
-                if what == "DBVARIABLES" {
-                    if self.is_kw("DEFINE") {
-                        self.pos += 1;
-                        filter = DisplayFilter::Define;
-                    } else if self.is_kw("FIELDVAR") {
-                        self.pos += 1;
-                        filter = DisplayFilter::FieldVar;
-                    } else if self.is_kw("LIST") {
-                        self.pos += 1;
-                        let mut vars = Vec::new();
-                        while !self.at_eol() && !is_outtable(self) {
-                            match self.next() {
-                                Some(Tok::Ident(v)) => vars.push(v),
-                                Some(t) => {
-                                    return Err(self.err_at(
-                                        line,
-                                        format!("unexpected {} after LIST", describe(&t)),
-                                    ))
-                                }
-                                None => break,
-                            }
-                        }
-                        filter = DisplayFilter::List(vars);
-                    } else {
-                        let mut vars = Vec::new();
-                        while !self.at_eol() && !is_outtable(self) {
-                            match self.next() {
-                                Some(Tok::Ident(v)) => vars.push(v),
-                                Some(t) => {
-                                    return Err(self.err_at(
-                                        line,
-                                        format!(
-                                            "unexpected {} in DISPLAY DBVARIABLES",
-                                            describe(&t)
-                                        ),
-                                    ))
-                                }
-                                None => break,
-                            }
-                        }
-                        if !vars.is_empty() {
-                            filter = DisplayFilter::List(vars);
-                        }
-                    }
-                } else if !self.at_eol() && !is_outtable(self) {
-                    match self.next() {
-                        Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => {
-                            file = Some(p)
-                        }
-                        Some(t) => {
-                            return Err(self.err_at(
-                                line,
-                                format!("unexpected {} in DISPLAY {what}", describe(&t)),
-                            ))
-                        }
-                        None => {}
-                    }
-                }
-                let mut out_table = None;
-                if is_outtable(self) {
-                    self.pos += 2;
-                    out_table = Some(self.ident("the output table name")?);
-                }
-                self.end_line()?;
-                Ok(Stmt::Display { what, filter, file, out_table })
-            }
-            "UNDEFINE" => {
-                let names = if self.is_op("*") {
-                    self.pos += 1;
-                    vec!["*".to_string()]
-                } else {
-                    vec![self.ident("a variable to undefine")?]
-                };
-                self.rest_of_line();
-                Ok(Stmt::Undefine(names))
-            }
-            "HIDE" | "UNHIDE" => {
-                let hide = cmd.eq_ignore_ascii_case("HIDE");
-                let mut except = false;
-                if self.is_op("*") {
-                    self.pos += 1;
-                    if self.is_kw("EXCEPT") {
-                        self.pos += 1;
-                        except = true;
-                    } else {
-                        except = true; // * alone: all (except nothing)
-                    }
-                }
-                let mut vars = Vec::new();
-                while !self.at_eol() {
-                    vars.push(self.ident("a variable")?);
-                }
-                self.skip_newlines();
-                Ok(Stmt::Hide { vars, except, hide })
-            }
-            "MAP" => {
-                let file = |p: &mut Self| -> Result<String, ParseError> {
-                    match p.next() {
-                        Some(Tok::Brace(f)) | Some(Tok::Str(f)) => Ok(f),
-                        _ => Err(p.err_at(
-                            line,
-                            "MAP needs the map file in braces, e.g. :: {counties.kml}".into(),
-                        )),
-                    }
-                };
-                let stmt = if self.is_kw("POINTS") {
-                    self.pos += 1;
-                    let lat =
-                        self.ident("the latitude variable, e.g. MAP POINTS LATITUDE LONGITUDE")?;
-                    let lon = self.ident("the longitude variable after the latitude")?;
-                    let mut group = None;
-                    if self.is_op("*") {
-                        self.pos += 1;
-                        group = Some(self.ident("a variable to colour the points by")?);
-                    }
-                    let mut shapes = None;
-                    if self.is_op(":") {
-                        self.double_colon()?;
-                        shapes = Some(file(self)?);
-                    }
-                    Stmt::MapPoints {
-                        lat,
-                        lon,
-                        group,
-                        shapes,
-                        title: None,
-                        background: false,
-                        cluster: false,
-                    }
-                } else {
-                    let agg = self.ident("COUNT, SUM, AVG, MIN or MAX, e.g. MAP COUNT(ID) COUNTY :: {counties.kml} : NAME")?;
-                    if crate::map::Agg::parse(&agg).is_none() {
-                        return Err(self.err_at(
-                            line,
-                            format!("MAP {agg}: use COUNT, SUM, AVG, MIN, MAX, or POINTS"),
-                        ));
-                    }
-                    self.expect_op("(")?;
-                    let var = if self.is_op("*") {
-                        self.pos += 1;
-                        "*".to_string()
-                    } else {
-                        self.ident("the variable inside the brackets")?
-                    };
-                    self.expect_op(")")?;
-                    let key = self.ident("the variable naming each area, e.g. COUNTY")?;
-                    self.double_colon()?;
-                    let shapes = file(self)?;
-                    self.expect_op(":")?;
-                    let feature_key = match self.next() {
-                        Some(Tok::Ident(k)) | Some(Tok::Str(k)) => k,
-                        _ => return Err(self.err_at(line, "after the map file: the areas' attribute that matches the key, e.g. : NAME".into())),
-                    };
-                    let var = if var == "*" { key.clone() } else { var };
-                    // the records on top: POINTS lat lon [* group]
-                    let mut points = None;
-                    if self.is_kw("POINTS") {
-                        self.pos += 1;
-                        let lat = self.ident("the latitude variable after POINTS")?;
-                        let lon = self.ident("the longitude variable after the latitude")?;
-                        let mut g = None;
-                        if self.is_op("*") {
-                            self.pos += 1;
-                            g = Some(self.ident("a variable to colour the points by")?);
-                        }
-                        points = Some((lat, lon, g));
-                    }
-                    Stmt::MapAreas {
-                        agg: agg.to_ascii_uppercase(),
-                        var,
-                        key,
-                        shapes,
-                        feature_key,
-                        denominator: None,
-                        title: None,
-                        background: false,
-                        points,
-                    }
-                };
-                let (mut den, mut ttl, mut bg, mut cl) = (None, None, false, false);
-                while !self.at_eol() {
-                    let k = self.ident("an option (DENOMINATOR = var, TITLETEXT = \"...\", BACKGROUND = STREETS, CLUSTER)")?.to_ascii_uppercase();
-                    if k == "RUNSILENT" {
-                        continue;
-                    }
-                    if k == "CLUSTER" {
-                        cl = true;
-                        continue;
-                    }
-                    self.expect_op("=")?;
-                    match (k.as_str(), self.next()) {
-                        ("DENOMINATOR", Some(Tok::Ident(v))) => den = Some(v),
-                        ("TITLETEXT", Some(Tok::Str(t))) => ttl = Some(t),
-                        ("BACKGROUND", Some(Tok::Ident(v) | Tok::Str(v))) => {
-                            bg = match v.to_ascii_uppercase().as_str() {
-                                "STREETS" | "OPENSTREETMAP" | "OSM" | "ON" | "YES" => true,
-                                "NONE" | "OFF" | "NO" => false,
-                                _ => return Err(self.err_at(line, "BACKGROUND is STREETS (OpenStreetMap) or NONE".into())),
-                            }
-                        }
-                        ("OUTTABLE" | "TEMPLATE", Some(_)) => {}
-                        (k, _) => return Err(self.err_at(line, format!("MAP: {k} is not an option here (DENOMINATOR = var, TITLETEXT = \"...\")"))),
-                    }
-                }
-                self.skip_newlines();
-                Ok(match stmt {
-                    Stmt::MapAreas { agg, var, key, shapes, feature_key, points, .. } => {
-                        if cl && points.is_none() {
-                            return Err(self.err_at(line, "CLUSTER goes with points (MAP POINTS …, or POINTS after a shaded map)".into()));
-                        }
-                        Stmt::MapAreas {
-                            agg,
-                            var,
-                            key,
-                            shapes,
-                            feature_key,
-                            denominator: den,
-                            title: ttl,
-                            background: bg,
-                            points,
-                        }
-                    }
-                    Stmt::MapPoints { lat, lon, group, shapes, .. } => {
-                        if den.is_some() {
-                            return Err(self.err_at(
-                                line,
-                                "DENOMINATOR goes with shaded areas, not points".into(),
-                            ));
-                        }
-                        Stmt::MapPoints {
-                            lat,
-                            lon,
-                            group,
-                            shapes,
-                            title: ttl,
-                            background: bg,
-                            cluster: cl,
-                        }
-                    }
-                    other => other,
-                })
-            }
-            "MATCH" => {
-                let exposure =
-                    self.ident("an exposure, e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
-                let outcome = self
-                    .ident("an outcome (cases = Yes), e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
-                let mut match_vars = Vec::new();
-                while !self.at_eol() {
-                    if self.is_kw("MATCHVAR") {
-                        self.pos += 1;
-                        if self.is_op("=") {
-                            self.pos += 1;
-                        }
-                        while !self.at_eol() && !self.is_kw("WEIGHTVAR") {
-                            match_vars.push(self.ident("a matching variable")?);
-                        }
-                    } else if self.is_kw("WEIGHTVAR") {
-                        return Err(self.err_at(
-                            line,
-                            "MATCH does not take WEIGHTVAR (each record is one person)".into(),
-                        ));
-                    } else {
-                        return Err(self.err_at(
-                            line,
-                            "MATCH: after the outcome comes MATCHVAR = the set variable".into(),
-                        ));
-                    }
-                }
-                self.skip_newlines();
-                if match_vars.is_empty() {
-                    return Err(self.err_at(
-                        line,
-                        "MATCH needs MATCHVAR = the variable naming each matched set".into(),
-                    ));
-                }
-                Ok(Stmt::Match { exposure, outcome, match_vars })
-            }
-            "DIALOG" => {
-                let prompt =
-                    match self.next() {
-                        Some(Tok::Str(t)) => t,
-                        _ => return Err(self.err_at(
-                            line,
-                            "DIALOG needs a message in quotes, e.g. DIALOG \"Year?\" YEAR NUMERIC"
-                                .into(),
-                        )),
-                    };
-                let mut title = None;
-                let mut var = None;
-                let mut kind = DialogKind::Message;
-                if let Some(Token { tok: Tok::Ident(v), .. }) = self.peek() {
-                    if !v.eq_ignore_ascii_case("TITLETEXT") {
-                        var = Some(v.clone());
-                        self.pos += 1;
-                        kind = DialogKind::Number; // a variable alone: a number, as in Epi Info
-                        let word = match self.peek() {
-                            Some(Token { tok: Tok::Ident(w), .. })
-                                if !w.eq_ignore_ascii_case("TITLETEXT") =>
-                            {
-                                Some(w.to_ascii_uppercase())
-                            }
-                            _ => None,
-                        };
-                        if let Some(w) = word {
-                            self.pos += 1;
-                            let word = w.to_ascii_uppercase();
-                            kind = match word.as_str() {
-                                "NUMERIC" => DialogKind::Number,
-                                "TEXTINPUT" => DialogKind::Text,
-                                "YN" => DialogKind::YesNo,
-                                "DATEFORMAT" => DialogKind::Date,
-                                "DATETIMEFORMAT" => DialogKind::DateTime,
-                                "TIMEFORMAT" => DialogKind::Time,
-                                "DBVARIABLES" => DialogKind::Variables,
-                                "DBVIEWS" => DialogKind::Forms,
-                                "DATABASES" | "READ" => DialogKind::File { write: false, extensions: Vec::new() },
-                                "WRITE" => DialogKind::File { write: true, extensions: Vec::new() },
-                                "DBVALUES" => {
-                                    // DBVALUES table variable: the variable's values
-                                    let a = self.ident("a table and a variable after DBVALUES")?;
-                                    let b = match self.peek() {
-                                        Some(Token { tok: Tok::Ident(b), .. }) if !b.eq_ignore_ascii_case("TITLETEXT") => {
-                                            let b = b.clone();
-                                            self.pos += 1;
-                                            b
-                                        }
-                                        _ => a.clone(),
-                                    };
-                                    DialogKind::Values { table: a, variable: b }
-                                }
-                                _ => return Err(self.err_at(line, format!("DIALOG: unknown kind {word} (NUMERIC, TEXTINPUT, YN, DATEFORMAT, DBVALUES, DBVARIABLES, READ, WRITE or a list of \"choices\")"))),
-                            };
-                            // a mask or file filter in quotes
-                            let filter = match self.peek() {
-                                Some(Token { tok: Tok::Str(f), .. }) => {
-                                    let f = f.clone();
-                                    self.pos += 1;
-                                    f
-                                }
-                                _ => String::new(),
-                            };
-                            if let DialogKind::File { write, .. } = &kind {
-                                let extensions = if word == "DATABASES" {
-                                    ["db", "sqlite", "mdb", "accdb", "prj"]
-                                        .into_iter()
-                                        .map(str::to_string)
-                                        .collect()
-                                } else {
-                                    file_extensions(&filter)
-                                };
-                                kind = DialogKind::File { write: *write, extensions };
-                            }
-                        } else if let Some(Token { tok: Tok::Str(_), .. }) = self.peek() {
-                            let mut choices = Vec::new();
-                            while let Some(Token { tok: Tok::Str(c), .. }) = self.peek() {
-                                choices.push(c.clone());
-                                self.pos += 1;
-                                if self.is_op(",") {
-                                    self.pos += 1;
-                                }
-                            }
-                            kind = DialogKind::Choice(choices);
-                        }
-                    }
-                }
-                if self.is_kw("TITLETEXT") {
-                    self.pos += 1;
-                    if self.is_op("=") {
-                        self.pos += 1;
-                    }
-                    match self.next() {
-                        Some(Tok::Str(t)) => title = Some(t),
-                        _ => {
-                            return Err(
-                                self.err_at(line, "TITLETEXT needs a title in quotes".into())
-                            )
-                        }
-                    }
-                }
-                self.skip_newlines();
-                Ok(Stmt::Dialog { prompt, var, kind, title })
-            }
-            "SET" => {
-                let mut opts = Vec::new();
-                while !self.at_eol() {
-                    let key = match self.next() {
-                        Some(Tok::Ident(k)) => k.to_ascii_uppercase(),
-                        Some(Tok::Yes) => "(+)".into(),
-                        Some(Tok::No) => "(-)".into(),
-                        Some(Tok::Missing) => "(.)".into(),
-                        _ => {
-                            return Err(self.err_at(
-                                line,
-                                "SET needs option = value, e.g. SET MISSING = ON".into(),
-                            ))
-                        }
-                    };
-                    if !self.is_op("=") {
-                        return Err(self.err_at(
-                            line,
-                            format!("SET {key} needs = and a value, e.g. SET {key} = ON"),
-                        ));
-                    }
-                    self.pos += 1;
-                    let mut vals = Vec::new();
-                    loop {
-                        match self.next() {
-                            Some(Tok::Ident(v)) | Some(Tok::Str(v)) => vals.push(v),
-                            Some(Tok::Num(n)) => vals.push(n.to_string()),
-                            _ => {
-                                return Err(self.err_at(line, format!("SET {key} = needs a value")))
-                            }
-                        }
-                        if self.is_op(",") {
-                            self.pos += 1;
-                        } else {
-                            break;
-                        }
-                    }
-                    opts.push((key, vals));
-                }
-                self.skip_newlines();
-                Ok(Stmt::Set(opts))
-            }
-            "ROUTEOUT" => {
-                let path = match self.next() {
-                    Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
-                    _ => {
-                        return Err(self.err_at(
-                            line,
-                            "ROUTEOUT needs a file, e.g. ROUTEOUT {results.html}".into(),
-                        ))
-                    }
-                };
-                let append = self.is_kw("APPEND");
-                self.rest_of_line();
-                Ok(Stmt::RouteOut { path, append })
-            }
+            "DISPLAY" => self.parse_display(line),
+            "UNDEFINE" => self.parse_undefine(),
+            "HIDE" | "UNHIDE" => self.parse_hide(&cmd),
+            "MAP" => self.parse_map(line),
+            "MATCH" => self.parse_match(line),
+            "DIALOG" => self.parse_dialog(line),
+            "SET" => self.parse_set(line),
+            "ROUTEOUT" => self.parse_routeout(line),
             "CLOSEOUT" => {
                 self.rest_of_line();
                 Ok(Stmt::CloseOut)
             }
-            "HEADER" => {
-                let level = match self.next() {
-                    Some(Tok::Num(n)) => n as u32,
-                    _ => {
-                        return Err(self.err_at(
-                            line,
-                            "HEADER needs a level and text, e.g. HEADER 1 \"Outbreak report\""
-                                .into(),
-                        ))
-                    }
-                };
-                let text = match self.next() {
-                    Some(Tok::Str(t)) => t,
-                    _ => return Err(self.err_at(line, "HEADER needs \"text\"".into())),
-                };
-                self.rest_of_line();
-                Ok(Stmt::Header { level, text })
-            }
-            "RUNPGM" | "RUN" => {
-                let first = match self.next() {
-                    Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
-                    _ => return Err(self.err_at(line, "RUNPGM needs a program file or name, e.g. RUNPGM {clean.pgm} or RUNPGM \"Clean\"".into())),
-                };
-                // RUNPGM {project}:name runs a program saved in a project
-                let which = if self.is_op(":") {
-                    self.pos += 1;
-                    let name = match self.next() {
-                        Some(Tok::Str(n)) | Some(Tok::Ident(n)) | Some(Tok::Brace(n)) => n,
-                        _ => return Err(self.err("expected the program name after ':'")),
-                    };
-                    RunPgm::Project { project: first, name }
-                } else {
-                    RunPgm::File(first)
-                };
-                self.rest_of_line();
-                Ok(Stmt::RunPgm(which))
-            }
+            "HEADER" => self.parse_header(line),
+            "RUNPGM" | "RUN" => self.parse_runpgm(line),
             "QUIT" => {
                 self.rest_of_line();
                 Ok(Stmt::Quit)
@@ -1712,106 +1206,11 @@ impl Parser {
                 self.end_line()?;
                 Ok(Stmt::CancelSort)
             }
-            "DELETE" if self.is_kw("TABLES") => {
-                self.pos += 1;
-                let file_or_table = |p: &mut Self| match p.next() {
-                    Some(Tok::Ident(v) | Tok::Str(v) | Tok::Brace(v)) => Ok(v),
-                    _ => Err(p.err("Expected a file or table name")),
-                };
-                let first = file_or_table(self)?;
-                let (path, name) = if self.is_op(":") {
-                    self.pos += 1;
-                    (Some(first), file_or_table(self)?)
-                } else {
-                    (None, first)
-                };
-                let silent = self.is_kw("RUNSILENT");
-                let keep = self.is_kw("SAVEDATA");
-                if silent || keep {
-                    self.pos += 1;
-                }
-                self.end_line()?;
-                Ok(Stmt::DeleteTable { path, name, silent, keep })
-            }
-            "DELETE"
-                if matches!(self.peek().map(|t| &t.tok), Some(Tok::Str(_) | Tok::Brace(_)))
-                    || (self.is_kw("FILE")
-                        && matches!(
-                            self.toks.get(self.pos + 1).map(|t| &t.tok),
-                            Some(Tok::Brace(_) | Tok::Str(_) | Tok::Ident(_))
-                        ))
-                    || (matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(name)) if name.contains('.'))
-                        && matches!(
-                            self.toks.get(self.pos + 1).map(|t| &t.tok),
-                            None | Some(Tok::Newline) | Some(Tok::Ident(_))
-                        )) =>
-            {
-                if self.is_kw("FILE") {
-                    self.pos += 1;
-                }
-                let Some(Tok::Str(file) | Tok::Brace(file) | Tok::Ident(file)) = self.next() else {
-                    return Err(self.err("Quote the file name or pattern"));
-                };
-                let silent = self.is_kw("RUNSILENT");
-                if silent {
-                    self.pos += 1;
-                }
-                self.end_line()?;
-                Ok(Stmt::DeleteFile(file, silent))
-            }
-            "DELETE" | "UNDELETE" => {
-                let del = cmd.eq_ignore_ascii_case("DELETE");
-                let cond = if self.is_op("*") {
-                    self.pos += 1;
-                    None
-                } else {
-                    Some(self.expr()?)
-                };
-                let (mut permanent, mut silent, mut savedata) = (false, false, false);
-                while !self.at_eol() {
-                    if self.is_kw("PERMANENT") {
-                        permanent = true;
-                    } else if self.is_kw("RUNSILENT") {
-                        silent = true;
-                    } else if self.is_kw("SAVEDATA") {
-                        savedata = true;
-                    }
-                    self.pos += 1;
-                }
-                self.skip_newlines();
-                Ok(if del {
-                    Stmt::Delete { cond, permanent, silent, savedata }
-                } else {
-                    Stmt::Undelete(cond)
-                })
-            }
+            "DELETE" if self.is_kw("TABLES") => self.parse_delete_tables(),
+            "DELETE" if self.at_delete_file() => self.parse_delete_file(),
+            "DELETE" | "UNDELETE" => self.parse_delete(&cmd),
             "MERGE" | "RELATE" => self.merge_relate(line, cmd.eq_ignore_ascii_case("MERGE")),
-            "READ" => {
-                let path = match self.next() {
-                    Some(Tok::Brace(s)) | Some(Tok::Str(s)) => s,
-                    _ => {
-                        return Err(self.err_at(
-                            line,
-                            "READ needs a file, e.g. READ {Sample.mdb}:Oswego".into(),
-                        ))
-                    }
-                };
-                let what = if self.is_op(":") {
-                    self.pos += 1;
-                    // a name with spaces: [Pct Uninsured] or "Pct Uninsured"
-                    if let Some(Token { tok: Tok::Str(s), .. }) = self.peek() {
-                        let s = s.clone();
-                        self.pos += 1;
-                        Some(s)
-                    } else {
-                        Some(self.ident("a form or table name after ':'")?)
-                    }
-                } else {
-                    None
-                };
-                self.rest_of_line(); // e.g. file options
-                Ok(Stmt::Read { path, what, line })
-            }
+            "READ" => self.parse_read(line),
             "SELECT" => {
                 let e = if self.at_eol() { None } else { Some(self.expr()?) };
                 self.end_line()?;
@@ -1822,66 +1221,7 @@ impl Parser {
                 self.end_line()?;
                 Ok(Stmt::Select(None))
             }
-            "DEFINE" => {
-                let name = self.ident("a variable name")?;
-                if self.is_kw("GROUPVAR") {
-                    self.pos += 1;
-                    let mut fields = vec![self.ident("a group member")?];
-                    while !self.at_eol() {
-                        fields.push(self.ident("a group member")?);
-                    }
-                    self.skip_newlines();
-                    return Ok(Stmt::DefineGroup { name, fields });
-                }
-                if self.is_kw("DLLOBJECT") {
-                    self.pos += 1;
-                    let Some(Tok::Str(class)) = self.next() else {
-                        return Err(self.err("Expected a quoted object name"));
-                    };
-                    self.end_line()?;
-                    return Ok(Stmt::DefineObject { name, class });
-                }
-                // optional scope, then type; then either an optional prompt
-                // ("text" or (text)) or an expression after '='.
-                let scope = if self.is_kw("STANDARD") {
-                    self.pos += 1;
-                    DefineScope::Standard
-                } else if self.is_kw("GLOBAL") {
-                    self.pos += 1;
-                    DefineScope::Global
-                } else if self.is_kw("PERMANENT") {
-                    self.pos += 1;
-                    DefineScope::Permanent
-                } else {
-                    DefineScope::Standard
-                };
-                let kind = match self.peek() {
-                    Some(Token { tok: Tok::Ident(s), .. }) => Some(s.to_ascii_uppercase()),
-                    _ => None,
-                };
-                if kind.is_some() {
-                    self.pos += 1;
-                }
-                // optional prompt after the type
-                if matches!(self.peek(), Some(Token { tok: Tok::Str(_), .. })) {
-                    self.pos += 1;
-                } else if self.is_op("(") {
-                    while !self.at_eol() {
-                        if matches!(self.next(), Some(Tok::Op(")"))) {
-                            break;
-                        }
-                    }
-                }
-                if self.is_op("=") {
-                    self.pos += 1;
-                    let expr = self.expr()?;
-                    self.end_line()?;
-                    Ok(Stmt::Define { name, kind, scope, expr: Some(expr) })
-                } else {
-                    self.rest_of_line();
-                    Ok(Stmt::Define { name, kind, scope, expr: None })
-                }
-            }
+            "DEFINE" => self.parse_define(),
             "ASSIGN" | "LET" => {
                 let name = self.ident("a variable name")?;
                 self.expect_op("=")?;
@@ -1889,65 +1229,8 @@ impl Parser {
                 self.end_line()?;
                 Ok(Stmt::Assign { name, expr })
             }
-            "IF" => {
-                let cond = self.expr()?;
-                if !self.is_kw("THEN") {
-                    return Err(self.err("expected THEN"));
-                }
-                self.pos += 1;
-                let then = self.statements(&["ELSE", "END"])?;
-                let otherwise = if self.is_kw("ELSE") {
-                    self.pos += 1;
-                    self.statements(&["END"])?
-                } else {
-                    Vec::new()
-                };
-                if !self.is_kw("END") {
-                    return Err(self.err_at(line, "IF ... THEN has no END".into()));
-                }
-                self.pos += 1;
-                if self.is_kw("IF") {
-                    self.pos += 1; // tolerate "END IF"
-                }
-                self.end_line()?;
-                Ok(Stmt::If { cond, then, otherwise })
-            }
-            "RECODE" => {
-                let from = self.ident("the variable to recode")?;
-                if !self.is_kw("TO") {
-                    return Err(self.err("expected TO"));
-                }
-                self.pos += 1;
-                let to = self.ident("the new variable")?;
-                self.skip_newlines();
-                let mut rules = Vec::new();
-                while !self.is_kw("END") {
-                    if self.peek().is_none() {
-                        return Err(self.err_at(line, "RECODE has no END".into()));
-                    }
-                    let lhs = if self.is_kw("ELSE") {
-                        self.pos += 1;
-                        RecodeFrom::Else
-                    } else {
-                        let lo = self.recode_bound("LOVALUE")?;
-                        if self.is_op("-") {
-                            self.pos += 1;
-                            let hi = self.recode_bound("HIVALUE")?;
-                            RecodeFrom::Range(lo, hi)
-                        } else {
-                            RecodeFrom::Value(lo.ok_or_else(|| {
-                                self.err("LOVALUE needs a range, e.g. LOVALUE - 10")
-                            })?)
-                        }
-                    };
-                    self.expect_op("=")?;
-                    rules.push((lhs, self.expr()?));
-                    self.end_line()?;
-                }
-                self.pos += 1; // END
-                self.end_line()?;
-                Ok(Stmt::Recode { from, to, rules })
-            }
+            "IF" => self.parse_if(line),
+            "RECODE" => self.parse_recode(line),
             "FREQ" => self.analysis(line, "FREQ"),
             "TABLES" => self.analysis(line, "TABLES"),
             "MEANS" => self.analysis(line, "MEANS"),
@@ -1957,54 +1240,861 @@ impl Parser {
             "COXPH" => self.coxph(line),
             "WRITE" => self.write(line),
             "GRAPH" => self.graph(line),
-            "LIST" => {
-                let (mut vars, _opts) = self.vars_and_options()?;
-                vars.retain(|v| !v.eq_ignore_ascii_case("GRIDTABLE"));
-                let mut except = Vec::new();
-                if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
-                    if i != 1 || vars[0] != "*" || vars.len() < 3 {
-                        return Err(self
-                            .err_at(line, "use LIST * EXCEPT followed by variable names".into()));
-                    }
-                    except = vars.split_off(2);
-                    vars.pop();
-                }
-                Ok(Stmt::List { vars, except })
-            }
-            "SORT" => {
-                let mut keys = Vec::new();
-                while !self.at_eol() {
-                    let name = self.ident("a variable to sort by")?;
-                    let desc = self.is_kw("DESCENDING") || self.is_kw("DESC");
-                    if desc || self.is_kw("ASCENDING") || self.is_kw("ASC") {
-                        self.pos += 1;
-                    }
-                    keys.push((name, desc));
-                }
-                self.skip_newlines();
-                Ok(Stmt::Sort { keys })
-            }
-            "TYPEOUT" => {
-                let stmt = match self.next() {
-                    Some(Tok::Brace(p)) => {
-                        let style = self.typeout_style();
-                        Stmt::TypeoutFile { path: p, style }
-                    }
-                    Some(Tok::Str(text)) => {
-                        let style = self.typeout_style();
-                        Stmt::Typeout { text, style }
-                    }
-                    _ => return Err(self.err_at(line, "TYPEOUT needs \"text\" or {file}".into())),
-                };
-                self.skip_newlines();
-                Ok(stmt)
-            }
+            "LIST" => self.parse_list(line),
+            "SORT" => self.parse_sort(),
+            "TYPEOUT" => self.parse_typeout(line),
             _ => {
                 self.rest_of_line();
                 // block commands of unsupported kinds would need their END; none in the first set
                 Ok(Stmt::Unsupported { command: cmd.to_ascii_uppercase(), line })
             }
         }
+    }
+
+    /// PRINTOUT (one arm of `statement`).
+    fn parse_printout(&mut self) -> Result<Stmt, ParseError> {
+        let path = if self.at_eol() {
+            None
+        } else {
+            match self.next() {
+                Some(Tok::Str(path) | Tok::Brace(path) | Tok::Ident(path)) => Some(path),
+                _ => return Err(self.err("Expected a report file name")),
+            }
+        };
+        self.end_line()?;
+        Ok(Stmt::PrintOut(path))
+    }
+
+    /// UNDEFINE (one arm of `statement`).
+    fn parse_undefine(&mut self) -> Result<Stmt, ParseError> {
+        let names = if self.is_op("*") {
+            self.pos += 1;
+            vec!["*".to_string()]
+        } else {
+            vec![self.ident("a variable to undefine")?]
+        };
+        self.rest_of_line();
+        Ok(Stmt::Undefine(names))
+    }
+
+    /// SORT (one arm of `statement`).
+    fn parse_sort(&mut self) -> Result<Stmt, ParseError> {
+        let mut keys = Vec::new();
+        while !self.at_eol() {
+            let name = self.ident("a variable to sort by")?;
+            let desc = self.is_kw("DESCENDING") || self.is_kw("DESC");
+            if desc || self.is_kw("ASCENDING") || self.is_kw("ASC") {
+                self.pos += 1;
+            }
+            keys.push((name, desc));
+        }
+        self.skip_newlines();
+        Ok(Stmt::Sort { keys })
+    }
+
+    /// DELETE "file" or DELETE FILE x: a file, not records or a table.
+    fn at_delete_file(&self) -> bool {
+        matches!(self.peek().map(|t| &t.tok), Some(Tok::Str(_) | Tok::Brace(_)))
+            || (self.is_kw("FILE")
+                && matches!(
+                    self.toks.get(self.pos + 1).map(|t| &t.tok),
+                    Some(Tok::Brace(_) | Tok::Str(_) | Tok::Ident(_))
+                ))
+            || (matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(name)) if name.contains('.'))
+                && matches!(
+                    self.toks.get(self.pos + 1).map(|t| &t.tok),
+                    None | Some(Tok::Newline) | Some(Tok::Ident(_))
+                ))
+    }
+
+    /// DELETE of a file (one arm of `statement`).
+    fn parse_delete_file(&mut self) -> Result<Stmt, ParseError> {
+        if self.is_kw("FILE") {
+            self.pos += 1;
+        }
+        let Some(Tok::Str(file) | Tok::Brace(file) | Tok::Ident(file)) = self.next() else {
+            return Err(self.err("Quote the file name or pattern"));
+        };
+        let silent = self.is_kw("RUNSILENT");
+        if silent {
+            self.pos += 1;
+        }
+        self.end_line()?;
+        Ok(Stmt::DeleteFile(file, silent))
+    }
+
+    /// EXECUTE (one arm of `statement`).
+    fn parse_execute(&mut self) -> Result<Stmt, ParseError> {
+        let wait = self.is_kw("WAITFOREXIT");
+        if wait || self.is_kw("NOWAITFOREXIT") {
+            self.pos += 1;
+        }
+        let mut targets = Vec::new();
+        let mut args = Vec::new();
+        while !self.at_eol() {
+            match self.next() {
+                Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v) | Tok::Url(v)) => args.push(v),
+                Some(Tok::Num(v)) => args.push(v.to_string()),
+                Some(Tok::Op(";")) if !args.is_empty() => targets.push(std::mem::take(&mut args)),
+                _ => return Err(self.err("Quote each path or program argument")),
+            }
+        }
+        if args.is_empty() {
+            return Err(self.err("EXECUTE needs a file or program"));
+        }
+        targets.push(args);
+        self.skip_newlines();
+        Ok(Stmt::Execute(crate::desktop::Launch { targets, wait }))
+    }
+
+    /// DISPLAY (one arm of `statement`).
+    fn parse_display(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let what = self.ident("DBVARIABLES, TABLES or DBVIEWS")?.to_ascii_uppercase();
+        if !matches!(what.as_str(), "DBVARIABLES" | "TABLES" | "DBVIEWS") {
+            return Err(self.err_at(line, "DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into()));
+        }
+        let is_outtable = |p: &Parser| {
+            p.is_kw("OUTTABLE")
+                && matches!(p.toks.get(p.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")))
+        };
+        let mut filter = DisplayFilter::All;
+        let mut file = None;
+        if what == "DBVARIABLES" {
+            if self.is_kw("DEFINE") {
+                self.pos += 1;
+                filter = DisplayFilter::Define;
+            } else if self.is_kw("FIELDVAR") {
+                self.pos += 1;
+                filter = DisplayFilter::FieldVar;
+            } else if self.is_kw("LIST") {
+                self.pos += 1;
+                let mut vars = Vec::new();
+                while !self.at_eol() && !is_outtable(self) {
+                    match self.next() {
+                        Some(Tok::Ident(v)) => vars.push(v),
+                        Some(t) => {
+                            return Err(self
+                                .err_at(line, format!("unexpected {} after LIST", describe(&t))))
+                        }
+                        None => break,
+                    }
+                }
+                filter = DisplayFilter::List(vars);
+            } else {
+                let mut vars = Vec::new();
+                while !self.at_eol() && !is_outtable(self) {
+                    match self.next() {
+                        Some(Tok::Ident(v)) => vars.push(v),
+                        Some(t) => {
+                            return Err(self.err_at(
+                                line,
+                                format!("unexpected {} in DISPLAY DBVARIABLES", describe(&t)),
+                            ))
+                        }
+                        None => break,
+                    }
+                }
+                if !vars.is_empty() {
+                    filter = DisplayFilter::List(vars);
+                }
+            }
+        } else if !self.at_eol() && !is_outtable(self) {
+            match self.next() {
+                Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => file = Some(p),
+                Some(t) => {
+                    return Err(
+                        self.err_at(line, format!("unexpected {} in DISPLAY {what}", describe(&t)))
+                    )
+                }
+                None => {}
+            }
+        }
+        let mut out_table = None;
+        if is_outtable(self) {
+            self.pos += 2;
+            out_table = Some(self.ident("the output table name")?);
+        }
+        self.end_line()?;
+        Ok(Stmt::Display { what, filter, file, out_table })
+    }
+
+    /// HIDE / UNHIDE (one arm of `statement`).
+    fn parse_hide(&mut self, cmd: &str) -> Result<Stmt, ParseError> {
+        let hide = cmd.eq_ignore_ascii_case("HIDE");
+        let mut except = false;
+        if self.is_op("*") {
+            self.pos += 1;
+            if self.is_kw("EXCEPT") {
+                self.pos += 1;
+                except = true;
+            } else {
+                except = true; // * alone: all (except nothing)
+            }
+        }
+        let mut vars = Vec::new();
+        while !self.at_eol() {
+            vars.push(self.ident("a variable")?);
+        }
+        self.skip_newlines();
+        Ok(Stmt::Hide { vars, except, hide })
+    }
+
+    /// MAP POINTS lat lon … or MAP COUNT(x) key :: {file} : attr …, then options.
+    fn parse_map(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let stmt = if self.is_kw("POINTS") {
+            self.pos += 1;
+            let (lat, lon, group) =
+                self.map_lat_lon("the latitude variable, e.g. MAP POINTS LATITUDE LONGITUDE")?;
+            let mut shapes = None;
+            if self.is_op(":") {
+                self.double_colon()?;
+                shapes = Some(self.map_file(line)?);
+            }
+            Stmt::MapPoints {
+                lat,
+                lon,
+                group,
+                shapes,
+                title: None,
+                background: false,
+                cluster: false,
+            }
+        } else {
+            self.map_areas(line)?
+        };
+        let opts = self.map_options(line)?;
+        self.skip_newlines();
+        Ok(match stmt {
+            Stmt::MapAreas { agg, var, key, shapes, feature_key, points, .. } => {
+                if opts.cluster && points.is_none() {
+                    return Err(self.err_at(
+                        line,
+                        "CLUSTER goes with points (MAP POINTS …, or POINTS after a shaded map)"
+                            .into(),
+                    ));
+                }
+                Stmt::MapAreas {
+                    agg,
+                    var,
+                    key,
+                    shapes,
+                    feature_key,
+                    denominator: opts.denominator,
+                    title: opts.title,
+                    background: opts.background,
+                    points,
+                }
+            }
+            Stmt::MapPoints { lat, lon, group, shapes, .. } => {
+                if opts.denominator.is_some() {
+                    return Err(
+                        self.err_at(line, "DENOMINATOR goes with shaded areas, not points".into())
+                    );
+                }
+                Stmt::MapPoints {
+                    lat,
+                    lon,
+                    group,
+                    shapes,
+                    title: opts.title,
+                    background: opts.background,
+                    cluster: opts.cluster,
+                }
+            }
+            other => other,
+        })
+    }
+
+    /// The map file in braces or quotes.
+    fn map_file(&mut self, line: usize) -> Result<String, ParseError> {
+        match self.next() {
+            Some(Tok::Brace(f)) | Some(Tok::Str(f)) => Ok(f),
+            _ => Err(self
+                .err_at(line, "MAP needs the map file in braces, e.g. :: {counties.kml}".into())),
+        }
+    }
+
+    /// `lat lon [* group]`; `lat_hint` names the latitude in the error.
+    fn map_lat_lon(
+        &mut self,
+        lat_hint: &str,
+    ) -> Result<(String, String, Option<String>), ParseError> {
+        let lat = self.ident(lat_hint)?;
+        let lon = self.ident("the longitude variable after the latitude")?;
+        let mut group = None;
+        if self.is_op("*") {
+            self.pos += 1;
+            group = Some(self.ident("a variable to colour the points by")?);
+        }
+        Ok((lat, lon, group))
+    }
+
+    /// `AGG(var) key :: {file} : attr [POINTS lat lon [* group]]`: shaded areas.
+    fn map_areas(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let agg = self.ident(
+            "COUNT, SUM, AVG, MIN or MAX, e.g. MAP COUNT(ID) COUNTY :: {counties.kml} : NAME",
+        )?;
+        if crate::map::Agg::parse(&agg).is_none() {
+            return Err(
+                self.err_at(line, format!("MAP {agg}: use COUNT, SUM, AVG, MIN, MAX, or POINTS"))
+            );
+        }
+        self.expect_op("(")?;
+        let var = if self.is_op("*") {
+            self.pos += 1;
+            "*".to_string()
+        } else {
+            self.ident("the variable inside the brackets")?
+        };
+        self.expect_op(")")?;
+        let key = self.ident("the variable naming each area, e.g. COUNTY")?;
+        self.double_colon()?;
+        let shapes = self.map_file(line)?;
+        self.expect_op(":")?;
+        let feature_key =
+            match self.next() {
+                Some(Tok::Ident(k)) | Some(Tok::Str(k)) => k,
+                _ => return Err(self.err_at(
+                    line,
+                    "after the map file: the areas' attribute that matches the key, e.g. : NAME"
+                        .into(),
+                )),
+            };
+        let var = if var == "*" { key.clone() } else { var };
+        // the records on top: POINTS lat lon [* group]
+        let mut points = None;
+        if self.is_kw("POINTS") {
+            self.pos += 1;
+            points = Some(self.map_lat_lon("the latitude variable after POINTS")?);
+        }
+        Ok(Stmt::MapAreas {
+            agg: agg.to_ascii_uppercase(),
+            var,
+            key,
+            shapes,
+            feature_key,
+            denominator: None,
+            title: None,
+            background: false,
+            points,
+        })
+    }
+
+    /// MAP options to the end of the line.
+    fn map_options(&mut self, line: usize) -> Result<MapOptions, ParseError> {
+        let mut o = MapOptions::default();
+        while !self.at_eol() {
+            let k = self.ident("an option (DENOMINATOR = var, TITLETEXT = \"...\", BACKGROUND = STREETS, CLUSTER)")?.to_ascii_uppercase();
+            if k == "RUNSILENT" {
+                continue;
+            }
+            if k == "CLUSTER" {
+                o.cluster = true;
+                continue;
+            }
+            self.expect_op("=")?;
+            match (k.as_str(), self.next()) {
+                ("DENOMINATOR", Some(Tok::Ident(v))) => o.denominator = Some(v),
+                ("TITLETEXT", Some(Tok::Str(t))) => o.title = Some(t),
+                ("BACKGROUND", Some(Tok::Ident(v) | Tok::Str(v))) => {
+                    o.background = self.map_background(line, &v)?;
+                }
+                ("OUTTABLE" | "TEMPLATE", Some(_)) => {}
+                (k, _) => {
+                    return Err(self.err_at(
+                        line,
+                        format!(
+                        "MAP: {k} is not an option here (DENOMINATOR = var, TITLETEXT = \"...\")"
+                    ),
+                    ))
+                }
+            }
+        }
+        Ok(o)
+    }
+
+    /// BACKGROUND = STREETS (OpenStreetMap) or NONE.
+    fn map_background(&self, line: usize, v: &str) -> Result<bool, ParseError> {
+        match v.to_ascii_uppercase().as_str() {
+            "STREETS" | "OPENSTREETMAP" | "OSM" | "ON" | "YES" => Ok(true),
+            "NONE" | "OFF" | "NO" => Ok(false),
+            _ => Err(self.err_at(line, "BACKGROUND is STREETS (OpenStreetMap) or NONE".into())),
+        }
+    }
+
+    /// MATCH (one arm of `statement`).
+    fn parse_match(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let exposure = self.ident("an exposure, e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
+        let outcome =
+            self.ident("an outcome (cases = Yes), e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
+        let mut match_vars = Vec::new();
+        while !self.at_eol() {
+            if self.is_kw("MATCHVAR") {
+                self.pos += 1;
+                if self.is_op("=") {
+                    self.pos += 1;
+                }
+                while !self.at_eol() && !self.is_kw("WEIGHTVAR") {
+                    match_vars.push(self.ident("a matching variable")?);
+                }
+            } else if self.is_kw("WEIGHTVAR") {
+                return Err(self.err_at(
+                    line,
+                    "MATCH does not take WEIGHTVAR (each record is one person)".into(),
+                ));
+            } else {
+                return Err(self.err_at(
+                    line,
+                    "MATCH: after the outcome comes MATCHVAR = the set variable".into(),
+                ));
+            }
+        }
+        self.skip_newlines();
+        if match_vars.is_empty() {
+            return Err(self.err_at(
+                line,
+                "MATCH needs MATCHVAR = the variable naming each matched set".into(),
+            ));
+        }
+        Ok(Stmt::Match { exposure, outcome, match_vars })
+    }
+
+    /// DIALOG (one arm of `statement`).
+    fn parse_dialog(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let prompt = match self.next() {
+            Some(Tok::Str(t)) => t,
+            _ => {
+                return Err(self.err_at(
+                    line,
+                    "DIALOG needs a message in quotes, e.g. DIALOG \"Year?\" YEAR NUMERIC".into(),
+                ))
+            }
+        };
+        let mut title = None;
+        let mut var = None;
+        let mut kind = DialogKind::Message;
+        if let Some(Token { tok: Tok::Ident(v), .. }) = self.peek() {
+            if !v.eq_ignore_ascii_case("TITLETEXT") {
+                var = Some(v.clone());
+                self.pos += 1;
+                kind = DialogKind::Number; // a variable alone: a number, as in Epi Info
+                let word = match self.peek() {
+                    Some(Token { tok: Tok::Ident(w), .. })
+                        if !w.eq_ignore_ascii_case("TITLETEXT") =>
+                    {
+                        Some(w.to_ascii_uppercase())
+                    }
+                    _ => None,
+                };
+                if let Some(w) = word {
+                    self.pos += 1;
+                    let word = w.to_ascii_uppercase();
+                    kind = match word.as_str() {
+                        "NUMERIC" => DialogKind::Number,
+                        "TEXTINPUT" => DialogKind::Text,
+                        "YN" => DialogKind::YesNo,
+                        "DATEFORMAT" => DialogKind::Date,
+                        "DATETIMEFORMAT" => DialogKind::DateTime,
+                        "TIMEFORMAT" => DialogKind::Time,
+                        "DBVARIABLES" => DialogKind::Variables,
+                        "DBVIEWS" => DialogKind::Forms,
+                        "DATABASES" | "READ" => DialogKind::File { write: false, extensions: Vec::new() },
+                        "WRITE" => DialogKind::File { write: true, extensions: Vec::new() },
+                        "DBVALUES" => {
+                            // DBVALUES table variable: the variable's values
+                            let a = self.ident("a table and a variable after DBVALUES")?;
+                            let b = match self.peek() {
+                                Some(Token { tok: Tok::Ident(b), .. }) if !b.eq_ignore_ascii_case("TITLETEXT") => {
+                                    let b = b.clone();
+                                    self.pos += 1;
+                                    b
+                                }
+                                _ => a.clone(),
+                            };
+                            DialogKind::Values { table: a, variable: b }
+                        }
+                        _ => return Err(self.err_at(line, format!("DIALOG: unknown kind {word} (NUMERIC, TEXTINPUT, YN, DATEFORMAT, DBVALUES, DBVARIABLES, READ, WRITE or a list of \"choices\")"))),
+                    };
+                    // a mask or file filter in quotes
+                    let filter = match self.peek() {
+                        Some(Token { tok: Tok::Str(f), .. }) => {
+                            let f = f.clone();
+                            self.pos += 1;
+                            f
+                        }
+                        _ => String::new(),
+                    };
+                    if let DialogKind::File { write, .. } = &kind {
+                        let extensions = if word == "DATABASES" {
+                            ["db", "sqlite", "mdb", "accdb", "prj"]
+                                .into_iter()
+                                .map(str::to_string)
+                                .collect()
+                        } else {
+                            file_extensions(&filter)
+                        };
+                        kind = DialogKind::File { write: *write, extensions };
+                    }
+                } else if let Some(Token { tok: Tok::Str(_), .. }) = self.peek() {
+                    let mut choices = Vec::new();
+                    while let Some(Token { tok: Tok::Str(c), .. }) = self.peek() {
+                        choices.push(c.clone());
+                        self.pos += 1;
+                        if self.is_op(",") {
+                            self.pos += 1;
+                        }
+                    }
+                    kind = DialogKind::Choice(choices);
+                }
+            }
+        }
+        if self.is_kw("TITLETEXT") {
+            self.pos += 1;
+            if self.is_op("=") {
+                self.pos += 1;
+            }
+            match self.next() {
+                Some(Tok::Str(t)) => title = Some(t),
+                _ => return Err(self.err_at(line, "TITLETEXT needs a title in quotes".into())),
+            }
+        }
+        self.skip_newlines();
+        Ok(Stmt::Dialog { prompt, var, kind, title })
+    }
+
+    /// SET (one arm of `statement`).
+    fn parse_set(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let mut opts = Vec::new();
+        while !self.at_eol() {
+            let key = match self.next() {
+                Some(Tok::Ident(k)) => k.to_ascii_uppercase(),
+                Some(Tok::Yes) => "(+)".into(),
+                Some(Tok::No) => "(-)".into(),
+                Some(Tok::Missing) => "(.)".into(),
+                _ => {
+                    return Err(
+                        self.err_at(line, "SET needs option = value, e.g. SET MISSING = ON".into())
+                    )
+                }
+            };
+            if !self.is_op("=") {
+                return Err(self
+                    .err_at(line, format!("SET {key} needs = and a value, e.g. SET {key} = ON")));
+            }
+            self.pos += 1;
+            let mut vals = Vec::new();
+            loop {
+                match self.next() {
+                    Some(Tok::Ident(v)) | Some(Tok::Str(v)) => vals.push(v),
+                    Some(Tok::Num(n)) => vals.push(n.to_string()),
+                    _ => return Err(self.err_at(line, format!("SET {key} = needs a value"))),
+                }
+                if self.is_op(",") {
+                    self.pos += 1;
+                } else {
+                    break;
+                }
+            }
+            opts.push((key, vals));
+        }
+        self.skip_newlines();
+        Ok(Stmt::Set(opts))
+    }
+
+    /// ROUTEOUT (one arm of `statement`).
+    fn parse_routeout(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let path = match self.next() {
+            Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
+            _ => {
+                return Err(
+                    self.err_at(line, "ROUTEOUT needs a file, e.g. ROUTEOUT {results.html}".into())
+                )
+            }
+        };
+        let append = self.is_kw("APPEND");
+        self.rest_of_line();
+        Ok(Stmt::RouteOut { path, append })
+    }
+
+    /// HEADER (one arm of `statement`).
+    fn parse_header(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let level = match self.next() {
+            Some(Tok::Num(n)) => n as u32,
+            _ => {
+                return Err(self.err_at(
+                    line,
+                    "HEADER needs a level and text, e.g. HEADER 1 \"Outbreak report\"".into(),
+                ))
+            }
+        };
+        let text = match self.next() {
+            Some(Tok::Str(t)) => t,
+            _ => return Err(self.err_at(line, "HEADER needs \"text\"".into())),
+        };
+        self.rest_of_line();
+        Ok(Stmt::Header { level, text })
+    }
+
+    /// RUNPGM / RUN (one arm of `statement`).
+    fn parse_runpgm(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let first = match self.next() {
+            Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
+            _ => return Err(self.err_at(
+                line,
+                "RUNPGM needs a program file or name, e.g. RUNPGM {clean.pgm} or RUNPGM \"Clean\""
+                    .into(),
+            )),
+        };
+        // RUNPGM {project}:name runs a program saved in a project
+        let which = if self.is_op(":") {
+            self.pos += 1;
+            let name = match self.next() {
+                Some(Tok::Str(n)) | Some(Tok::Ident(n)) | Some(Tok::Brace(n)) => n,
+                _ => return Err(self.err("expected the program name after ':'")),
+            };
+            RunPgm::Project { project: first, name }
+        } else {
+            RunPgm::File(first)
+        };
+        self.rest_of_line();
+        Ok(Stmt::RunPgm(which))
+    }
+
+    /// DELETE TABLES (one arm of `statement`).
+    fn parse_delete_tables(&mut self) -> Result<Stmt, ParseError> {
+        self.pos += 1;
+        let file_or_table = |p: &mut Self| match p.next() {
+            Some(Tok::Ident(v) | Tok::Str(v) | Tok::Brace(v)) => Ok(v),
+            _ => Err(p.err("Expected a file or table name")),
+        };
+        let first = file_or_table(self)?;
+        let (path, name) = if self.is_op(":") {
+            self.pos += 1;
+            (Some(first), file_or_table(self)?)
+        } else {
+            (None, first)
+        };
+        let silent = self.is_kw("RUNSILENT");
+        let keep = self.is_kw("SAVEDATA");
+        if silent || keep {
+            self.pos += 1;
+        }
+        self.end_line()?;
+        Ok(Stmt::DeleteTable { path, name, silent, keep })
+    }
+
+    /// DELETE / UNDELETE (one arm of `statement`).
+    fn parse_delete(&mut self, cmd: &str) -> Result<Stmt, ParseError> {
+        let del = cmd.eq_ignore_ascii_case("DELETE");
+        let cond = if self.is_op("*") {
+            self.pos += 1;
+            None
+        } else {
+            Some(self.expr()?)
+        };
+        let (mut permanent, mut silent, mut savedata) = (false, false, false);
+        while !self.at_eol() {
+            if self.is_kw("PERMANENT") {
+                permanent = true;
+            } else if self.is_kw("RUNSILENT") {
+                silent = true;
+            } else if self.is_kw("SAVEDATA") {
+                savedata = true;
+            }
+            self.pos += 1;
+        }
+        self.skip_newlines();
+        Ok(if del {
+            Stmt::Delete { cond, permanent, silent, savedata }
+        } else {
+            Stmt::Undelete(cond)
+        })
+    }
+
+    /// READ (one arm of `statement`).
+    fn parse_read(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let path = match self.next() {
+            Some(Tok::Brace(s)) | Some(Tok::Str(s)) => s,
+            _ => {
+                return Err(
+                    self.err_at(line, "READ needs a file, e.g. READ {Sample.mdb}:Oswego".into())
+                )
+            }
+        };
+        let what = if self.is_op(":") {
+            self.pos += 1;
+            // a name with spaces: [Pct Uninsured] or "Pct Uninsured"
+            if let Some(Token { tok: Tok::Str(s), .. }) = self.peek() {
+                let s = s.clone();
+                self.pos += 1;
+                Some(s)
+            } else {
+                Some(self.ident("a form or table name after ':'")?)
+            }
+        } else {
+            None
+        };
+        self.rest_of_line(); // e.g. file options
+        Ok(Stmt::Read { path, what, line })
+    }
+
+    /// DEFINE (one arm of `statement`).
+    fn parse_define(&mut self) -> Result<Stmt, ParseError> {
+        let name = self.ident("a variable name")?;
+        if self.is_kw("GROUPVAR") {
+            self.pos += 1;
+            let mut fields = vec![self.ident("a group member")?];
+            while !self.at_eol() {
+                fields.push(self.ident("a group member")?);
+            }
+            self.skip_newlines();
+            return Ok(Stmt::DefineGroup { name, fields });
+        }
+        if self.is_kw("DLLOBJECT") {
+            self.pos += 1;
+            let Some(Tok::Str(class)) = self.next() else {
+                return Err(self.err("Expected a quoted object name"));
+            };
+            self.end_line()?;
+            return Ok(Stmt::DefineObject { name, class });
+        }
+        // optional scope, then type; then either an optional prompt
+        // ("text" or (text)) or an expression after '='.
+        let scope = if self.is_kw("STANDARD") {
+            self.pos += 1;
+            DefineScope::Standard
+        } else if self.is_kw("GLOBAL") {
+            self.pos += 1;
+            DefineScope::Global
+        } else if self.is_kw("PERMANENT") {
+            self.pos += 1;
+            DefineScope::Permanent
+        } else {
+            DefineScope::Standard
+        };
+        let kind = match self.peek() {
+            Some(Token { tok: Tok::Ident(s), .. }) => Some(s.to_ascii_uppercase()),
+            _ => None,
+        };
+        if kind.is_some() {
+            self.pos += 1;
+        }
+        // optional prompt after the type
+        if matches!(self.peek(), Some(Token { tok: Tok::Str(_), .. })) {
+            self.pos += 1;
+        } else if self.is_op("(") {
+            while !self.at_eol() {
+                if matches!(self.next(), Some(Tok::Op(")"))) {
+                    break;
+                }
+            }
+        }
+        if self.is_op("=") {
+            self.pos += 1;
+            let expr = self.expr()?;
+            self.end_line()?;
+            Ok(Stmt::Define { name, kind, scope, expr: Some(expr) })
+        } else {
+            self.rest_of_line();
+            Ok(Stmt::Define { name, kind, scope, expr: None })
+        }
+    }
+
+    /// IF (one arm of `statement`).
+    fn parse_if(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let cond = self.expr()?;
+        if !self.is_kw("THEN") {
+            return Err(self.err("expected THEN"));
+        }
+        self.pos += 1;
+        let then = self.statements(&["ELSE", "END"])?;
+        let otherwise = if self.is_kw("ELSE") {
+            self.pos += 1;
+            self.statements(&["END"])?
+        } else {
+            Vec::new()
+        };
+        if !self.is_kw("END") {
+            return Err(self.err_at(line, "IF ... THEN has no END".into()));
+        }
+        self.pos += 1;
+        if self.is_kw("IF") {
+            self.pos += 1; // tolerate "END IF"
+        }
+        self.end_line()?;
+        Ok(Stmt::If { cond, then, otherwise })
+    }
+
+    /// RECODE (one arm of `statement`).
+    fn parse_recode(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let from = self.ident("the variable to recode")?;
+        if !self.is_kw("TO") {
+            return Err(self.err("expected TO"));
+        }
+        self.pos += 1;
+        let to = self.ident("the new variable")?;
+        self.skip_newlines();
+        let mut rules = Vec::new();
+        while !self.is_kw("END") {
+            if self.peek().is_none() {
+                return Err(self.err_at(line, "RECODE has no END".into()));
+            }
+            let lhs = if self.is_kw("ELSE") {
+                self.pos += 1;
+                RecodeFrom::Else
+            } else {
+                let lo = self.recode_bound("LOVALUE")?;
+                if self.is_op("-") {
+                    self.pos += 1;
+                    let hi = self.recode_bound("HIVALUE")?;
+                    RecodeFrom::Range(lo, hi)
+                } else {
+                    RecodeFrom::Value(
+                        lo.ok_or_else(|| self.err("LOVALUE needs a range, e.g. LOVALUE - 10"))?,
+                    )
+                }
+            };
+            self.expect_op("=")?;
+            rules.push((lhs, self.expr()?));
+            self.end_line()?;
+        }
+        self.pos += 1; // END
+        self.end_line()?;
+        Ok(Stmt::Recode { from, to, rules })
+    }
+
+    /// LIST (one arm of `statement`).
+    fn parse_list(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let (mut vars, _opts) = self.vars_and_options()?;
+        vars.retain(|v| !v.eq_ignore_ascii_case("GRIDTABLE"));
+        let mut except = Vec::new();
+        if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
+            if i != 1 || vars[0] != "*" || vars.len() < 3 {
+                return Err(
+                    self.err_at(line, "use LIST * EXCEPT followed by variable names".into())
+                );
+            }
+            except = vars.split_off(2);
+            vars.pop();
+        }
+        Ok(Stmt::List { vars, except })
+    }
+
+    /// TYPEOUT (one arm of `statement`).
+    fn parse_typeout(&mut self, line: usize) -> Result<Stmt, ParseError> {
+        let stmt = match self.next() {
+            Some(Tok::Brace(p)) => {
+                let style = self.typeout_style();
+                Stmt::TypeoutFile { path: p, style }
+            }
+            Some(Tok::Str(text)) => {
+                let style = self.typeout_style();
+                Stmt::Typeout { text, style }
+            }
+            _ => return Err(self.err_at(line, "TYPEOUT needs \"text\" or {file}".into())),
+        };
+        self.skip_newlines();
+        Ok(stmt)
     }
 
     fn recode_bound(&mut self, open_kw: &str) -> Result<Option<Expr>, ParseError> {
