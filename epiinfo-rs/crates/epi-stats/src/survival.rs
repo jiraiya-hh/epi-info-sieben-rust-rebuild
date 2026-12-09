@@ -176,6 +176,25 @@ pub fn cox_weighted(
     strata: Option<&[usize]>,
     confidence: f64,
 ) -> Result<CoxFit, crate::logistic::FitError> {
+    cox_extended(time, event, x, weights, names, strata, confidence, None)
+}
+
+/// The extended Cox model (time-dependent covariates, as Analysis COXPH's
+/// `term :time function:`). `g(t)` gives one multiplier per column of `x`
+/// at event time `t`: column `a` enters the risk set at `t` as
+/// `x[i][a] * g(t)[a]` (1 for ordinary columns). Same as R
+/// `coxph(..., tt = function(x, t, ...) x * g(t), ties = "breslow")`.
+#[allow(clippy::too_many_arguments)]
+pub fn cox_extended(
+    time: &[f64],
+    event: &[bool],
+    x: &[Vec<f64>],
+    weights: Option<&[f64]>,
+    names: &[String],
+    strata: Option<&[usize]>,
+    confidence: f64,
+    g: Option<&dyn Fn(f64) -> Vec<f64>>,
+) -> Result<CoxFit, crate::logistic::FitError> {
     let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
     use crate::logistic::{invert, newton, solve, FitError, LogisticFit, Term};
     let n = time.len();
@@ -191,7 +210,66 @@ pub fn cox_weighted(
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&a, &b| st(a).cmp(&st(b)).then(time[b].total_cmp(&time[a])));
 
-    let eval = |b: &[f64], derivs: bool| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    // time-dependent: g at each distinct event time, computed once
+    let gtab: Option<Vec<(f64, Vec<f64>)>> = g.map(|g| {
+        let mut ts: Vec<f64> = (0..n).filter(|&i| event[i]).map(|i| time[i]).collect();
+        ts.sort_by(f64::total_cmp);
+        ts.dedup();
+        ts.into_iter().map(|t| (t, g(t))).collect()
+    });
+    let eval_tv = |b: &[f64], derivs: bool, gt: &[(f64, Vec<f64>)]| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+        let (mut ll, mut g, mut h) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
+        for (t, gm) in gt {
+            let mut ss: Vec<usize> = (0..n).filter(|&i| event[i] && time[i] == *t).map(st).collect();
+            ss.sort_unstable();
+            ss.dedup();
+            for s in ss {
+                let risk: Vec<usize> = (0..n).filter(|&i| st(i) == s && time[i] >= *t).collect();
+                let z: Vec<Vec<f64>> = risk.iter().map(|&i| x[i].iter().zip(gm).map(|(a, c)| a * c).collect()).collect();
+                let eta: Vec<f64> = z.iter().map(|zi| zi.iter().zip(b).map(|(a, c)| a * c).sum()).collect();
+                let m = eta.iter().copied().fold(f64::MIN, f64::max);
+                let (mut s0, mut s1, mut s2) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
+                let mut d = 0.0;
+                for (r_i, &i) in risk.iter().enumerate() {
+                    let r = wt(i) * (eta[r_i] - m).exp();
+                    s0 += r;
+                    if derivs {
+                        for a in 0..k {
+                            s1[a] += r * z[r_i][a];
+                            for c in 0..=a {
+                                s2[a][c] += r * z[r_i][a] * z[r_i][c];
+                            }
+                        }
+                    }
+                    if event[i] && time[i] == *t {
+                        d += wt(i);
+                        ll += wt(i) * (eta[r_i] - m);
+                        if derivs {
+                            for a in 0..k {
+                                g[a] += wt(i) * z[r_i][a];
+                            }
+                        }
+                    }
+                }
+                ll -= d * s0.ln();
+                if derivs {
+                    for a in 0..k {
+                        g[a] -= d * s1[a] / s0;
+                        for c in 0..=a {
+                            h[a][c] += d * (s2[a][c] / s0 - s1[a] * s1[c] / (s0 * s0));
+                        }
+                    }
+                }
+            }
+        }
+        for a in 0..k {
+            for c in a + 1..k {
+                h[a][c] = h[c][a];
+            }
+        }
+        (ll, g, h)
+    };
+    let eval_ph = |b: &[f64], derivs: bool| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
         let eta: Vec<f64> = (0..n).map(|i| x[i].iter().zip(b).map(|(a, c)| a * c).sum()).collect();
         let m = eta.iter().copied().fold(f64::MIN, f64::max);
         let (mut ll, mut g, mut h) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
@@ -240,6 +318,10 @@ pub fn cox_weighted(
             }
         }
         (ll, g, h)
+    };
+    let eval = |b: &[f64], derivs: bool| match &gtab {
+        Some(gt) => eval_tv(b, derivs, gt),
+        None => eval_ph(b, derivs),
     };
     let loglik = |b: &[f64]| eval(b, false).0;
     let grad_info = |b: &[f64]| {

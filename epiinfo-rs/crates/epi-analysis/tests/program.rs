@@ -191,10 +191,11 @@ fn kmsurvival_outtable() {
 #[test]
 fn coxph_command() {
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let src = "READ {km_data.csv}\nCOXPH SURVTIME = TREATMENT * CENSORED (0) TIMEUNIT=\"Weeks\" PVALUE=90%\nCOXPH SURVTIME = TREATMENT :LN(SURVTIME): * RELAPSE (+)\n";
+    let src = "READ {km_data.csv}\nCOXPH SURVTIME = TREATMENT * CENSORED (0) TIMEUNIT=\"Weeks\" PVALUE=90%\nCOXPH SURVTIME = TREATMENT TREATMENT :LN(SURVTIME): * CENSORED (0)\nCOXPH SURVTIME = TREATMENT :AGE: * CENSORED (0)\n";
     let mut s = epi_analysis::program::Session::new(dir);
-    s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
-    for want in ["Cox Proportional Hazards: SURVTIME * CENSORED", "TREATMENT (Placebo/6-MP)", "90% C.I.", "COXPH with a time function"] {
+    // the last line fails (a time function may use only the time variable)
+    let _ = s.run(&epi_analysis::program::parse(src).unwrap());
+    for want in ["Cox Proportional Hazards: SURVTIME * CENSORED", "TREATMENT (Placebo/6-MP)", "90% C.I.", "Extended Cox model", "TREATMENT (Placebo/6-MP) × LN(SURVTIME)"] {
         assert!(s.output.contains(want), "missing {want:?} in\n{}", s.output);
     }
 }

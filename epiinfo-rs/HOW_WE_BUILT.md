@@ -159,7 +159,7 @@ Coverage in v0.1.9. ✅ covered · ◐ partial · ✗ not built · — outside t
 | 10 Maps | ◐ | Map points, clusters and shaded areas. Add streets when needed. Dot density, zones, map servers and time series are missing. |
 | 11 Nutritional Anthropometry | ✅ | StatCalc scores one visit using WHO 2006, WHO 2007 or CDC 2000. It shows z-scores, percentiles and plausibility flags. Enter and Analysis run ZSCORE and PFROMZ. NCHS 1977/78 scores historical records without plausibility flags. Dashboard plots a child’s visits against the 5th, 50th and 95th percentiles. |
 | 12 StatCalc | ✅ | All eight calculators work, including sample size, stratified 2×2 tables and matched pairs. The list scrolls at larger text sizes. |
-| 13–14 Commands and functions | ✅ | [Chapter 13 checklist](docs/chapter-13.md) covers Enter and Classic Analysis commands (COXPH time functions still open); [chapter 14 checklist](docs/chapter-14.md) covers every function and operator in the guide. |
+| 13–14 Commands and functions | ✅ | [Chapter 13 checklist](docs/chapter-13.md) covers Enter and Classic Analysis commands; [chapter 14 checklist](docs/chapter-14.md) covers every function and operator in the guide. |
 
 ---
 

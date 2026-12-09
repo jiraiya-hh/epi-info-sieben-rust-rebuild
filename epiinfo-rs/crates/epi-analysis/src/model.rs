@@ -61,12 +61,15 @@ pub enum ModelError {
     Linear(LinearError),
     /// WEIGHTVAR problem.
     Weight(String),
+    /// COXPH time function problem (the message says what).
+    TimeFunction(String),
 }
 
 impl std::fmt::Display for ModelError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ModelError::NoSuchVariable(v) => write!(f, "there is no variable called \"{v}\""),
+            ModelError::TimeFunction(m) => write!(f, "{m}"),
             ModelError::OutcomeNotBinary(v) => {
                 write!(f, "the outcome \"{v}\" must be Yes/No or a number holding only 0 and 1; recode it first")
             }
@@ -97,6 +100,8 @@ pub(crate) struct Design<'a> {
     pub names: Vec<String>,
     /// One row per record, predictors in term order (no intercept).
     pub x: Vec<Vec<f64>>,
+    /// For each column of `x`, the index of the term it came from.
+    pub term_of: Vec<usize>,
     pub missing: u64,
     /// Set when NOINTERCEPT used R's cell-means coding for the first term.
     pub note: Option<String>,
@@ -140,10 +145,11 @@ pub(crate) fn design_full<'a>(data: &'a Dataset, outcome: &str, terms: &[TermSpe
     let rows: Vec<usize> = (0..data.rows()).filter(|&i| used.iter().all(|c| !c.data.is_missing(i))).collect();
     let missing = (data.rows() - rows.len()) as u64;
     let mut names = Vec::new();
+    let mut term_of = Vec::new();
     let mut columns: Vec<Vec<f64>> = Vec::new();
     let mut full_coded = false;
     let mut note = None;
-    for t in terms {
+    for (ti, t) in terms.iter().enumerate() {
         // cartesian product of each variable's columns
         let mut acc: Vec<Coded> = vec![Coded { name: String::new(), values: vec![1.0; rows.len()] }];
         for (v, discrete) in &t.vars {
@@ -166,11 +172,12 @@ pub(crate) fn design_full<'a>(data: &'a Dataset, outcome: &str, terms: &[TermSpe
         }
         for c in acc {
             names.push(c.name);
+            term_of.push(ti);
             columns.push(c.values);
         }
     }
     let x = (0..rows.len()).map(|r| columns.iter().map(|c| c[r]).collect()).collect();
-    Ok(Design { outcome: out, rows, names, x, missing, note })
+    Ok(Design { outcome: out, rows, names, x, term_of, missing, note })
 }
 
 /// Whether [`code`] turns this variable into dummies (Yes/No, two values,

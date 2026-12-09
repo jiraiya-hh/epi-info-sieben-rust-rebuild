@@ -1363,9 +1363,12 @@ impl Session {
                     self.add_graph(gr.chart);
                 }
             }
-            Stmt::CoxPh { time, terms, status, failure, strata, confidence, weight } => {
+            Stmt::CoxPh { time, terms, time_fns, status, failure, strata, confidence, weight } => {
                 let cur = self.current(line)?;
-                let r = crate::coxph_weighted(&cur, time, terms, status, failure, strata, weight.as_deref(), *confidence).map_err(|e| fail(e.to_string()))?;
+                let r = crate::coxph_extended(&cur, time, terms, time_fns, status, failure, strata, weight.as_deref(), *confidence).map_err(|e| fail(e.to_string()))?;
+                if time_fns.iter().any(Option::is_some) {
+                    self.say("\n  (Extended Cox model: a term with a time function is multiplied by it at each failure time.)".to_string());
+                }
                 if let Some(w) = weight {
                     self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
                 }
