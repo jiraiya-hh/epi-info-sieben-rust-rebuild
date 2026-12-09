@@ -452,6 +452,32 @@ impl App {
 		ui.add_space(8.0);
 	}
 
+	/// One card in its frame, `card_w` wide; returns the button clicked.
+	fn card(
+		&mut self,
+		ui: &mut egui::Ui,
+		i: usize,
+		n: usize,
+		card_w: f32,
+		vars: &[String],
+		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
+	) -> Option<(usize, &'static str)> {
+		ui.vertical(|ui| {
+			ui.set_width(card_w);
+			egui::Frame::group(ui.style())
+				.corner_radius(8.0)
+				.inner_margin(12.0)
+				.show(ui, |ui| {
+					ui.vertical(|ui| {
+						self.card_body(ui, i, n, card_w, vars, map_attrs)
+					})
+					.inner
+				})
+				.inner
+		})
+		.inner
+	}
+
 	/// One card: title bar, settings when editing, then its result;
 	/// returns the button clicked, if any.
 	fn card_body(
@@ -621,25 +647,9 @@ impl App {
 		for row in (0..n).collect::<Vec<_>>().chunks(cols) {
 			ui.horizontal_top(|ui| {
 				for &i in row {
-					ui.vertical(|ui| {
-						ui.set_width(card_w);
-						egui::Frame::group(ui.style())
-							.corner_radius(8.0)
-							.inner_margin(12.0)
-							.show(ui, |ui| {
-								ui.vertical(|ui| {
-									if let Some(a) = self
-										.card_body(
-											ui, i, n,
-											card_w,
-											&vars,
-											&map_attrs,
-										) {
-										action = Some(a);
-									}
-								})
-							});
-					});
+					action = self
+						.card(ui, i, n, card_w, &vars, &map_attrs)
+						.or(action);
 					ui.add_space(8.0);
 				}
 			});
