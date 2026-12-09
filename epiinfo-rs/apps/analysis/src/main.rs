@@ -426,16 +426,9 @@ impl App {
 				match &a.ask.kind {
 					AskKind::Message => {}
 					AskKind::YesNo => {
-						ui.horizontal(|ui| {
-							for v in ["Yes", "No"] {
-								if ui.button(v).clicked() {
-									done =
-										Some(Some(v
-											.to_string(
-											)));
-								}
-							}
-						});
+						if let Some(v) = yes_no_buttons(ui) {
+							done = Some(Some(v));
+						}
 					}
 					AskKind::Choice(c) => {
 						egui::ScrollArea::vertical()
@@ -1277,23 +1270,8 @@ impl App {
 					.id_salt("vars-scroll")
 					.max_height(ui.available_height())
 					.show(ui, |ui| {
-						for (name, kind) in vars.iter().filter(|(n, _)| {
-							f.is_empty()
-								|| n.to_lowercase().contains(&f)
-						}) {
-							let r = ui
-								.selectable_label(
-									false,
-									egui::RichText::new(name)
-										.monospace(),
-								)
-								.on_hover_text(format!(
-									"{kind} — click to insert"
-								));
-							if r.clicked() {
-								insert =
-									Some((name.clone(), false));
-							}
+						if let Some(name) = variable_rows(ui, vars, &f) {
+							insert = Some((name, false));
 						}
 					});
 			});
@@ -1594,6 +1572,40 @@ fn command_group(
 			None => *insert = Some((template.to_string(), true)),
 		}
 	}
+}
+
+/// The variables whose names contain `filter` (lower case), one per row;
+/// returns the one clicked.
+fn variable_rows(
+	ui: &mut egui::Ui,
+	vars: &[(String, &'static str)],
+	filter: &str,
+) -> Option<String> {
+	let mut clicked = None;
+	for (name, kind) in
+		vars.iter().filter(|(n, _)| filter.is_empty() || n.to_lowercase().contains(filter))
+	{
+		let r = ui
+			.selectable_label(false, egui::RichText::new(name).monospace())
+			.on_hover_text(format!("{kind} — click to insert"));
+		if r.clicked() {
+			clicked = Some(name.clone());
+		}
+	}
+	clicked
+}
+
+/// The DIALOG box's Yes and No; returns the one clicked.
+fn yes_no_buttons(ui: &mut egui::Ui) -> Option<String> {
+	let mut clicked = None;
+	ui.horizontal(|ui| {
+		for v in ["Yes", "No"] {
+			if ui.button(v).clicked() {
+				clicked = Some(v.to_string());
+			}
+		}
+	});
+	clicked
 }
 
 /// The hint shown in an empty DIALOG answer box.
