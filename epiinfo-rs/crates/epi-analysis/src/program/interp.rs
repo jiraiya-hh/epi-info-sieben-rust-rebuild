@@ -3419,23 +3419,56 @@ fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
     })
 }
 
-/// Epi Info functions.
-fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
-    let argc = |n: usize| {
-        if a.len() == n {
+/// An Epi Info function call: its name and values, for checks and messages.
+struct Call<'a> {
+    f: &'a str,
+    a: &'a [Val],
+}
+
+impl Call<'_> {
+    /// The call must have exactly `n` values.
+    fn argc(&self, n: usize) -> Result<(), String> {
+        if self.a.len() == n {
             Ok(())
         } else {
-            Err(format!("{f}() takes {n} value{}", if n == 1 { "" } else { "s" }))
+            Err(format!("{}() takes {n} value{}", self.f, if n == 1 { "" } else { "s" }))
         }
-    };
+    }
+
+    fn num(&self, v: &Val) -> Result<f64, String> {
+        num(v).ok_or_else(|| format!("{}(): {} is not a number", self.f, show(v)))
+    }
+
+    fn date(&self, v: &Val) -> Result<DateTime, String> {
+        as_datetime(v).ok_or_else(|| format!("{}(): {} is not a date", self.f, show(v)))
+    }
+}
+
+/// Epi Info functions. Each group answers `None` for names it does not know.
+fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
     if a.iter().any(|v| matches!(v, Val::Missing)) && f != "SYSTEMDATE" && f != "SYSTEMTIME" {
         return Ok(Val::Missing);
     }
-    let n = |v: &Val| num(v).ok_or_else(|| format!("{f}(): {} is not a number", show(v)));
-    let dt = |v: &Val| as_datetime(v).ok_or_else(|| format!("{f}(): {} is not a date", show(v)));
-    Ok(match f {
+    let c = Call { f, a };
+    if let Some(v) = call_stats(&c, note)? {
+        return Ok(v);
+    }
+    let groups: [fn(&Call) -> Result<Option<Val>, String>; 4] =
+        [call_math, call_text, call_date, call_system];
+    for group in groups {
+        if let Some(v) = group(&c)? {
+            return Ok(v);
+        }
+    }
+    Err(format!("{f}() is not a function this version knows"))
+}
+
+/// Statistics: z-scores, probabilities, random numbers.
+fn call_stats(c: &Call, note: &mut dyn FnMut(&str)) -> Result<Option<Val>, String> {
+    let (f, a) = (c.f, c.a);
+    Ok(Some(match c.f {
         "ZSCORE" => {
-            argc(5)?;
+            c.argc(5)?;
             use epi_stats::anthstat::{enter, Missing, Sex};
             let number = |v: &Val| match v {
                 Val::Text(t) => t.trim().parse::<f64>().ok(),
@@ -3443,14 +3476,14 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             };
             let (Some(x), Some(key)) = (number(&a[2]), number(&a[3])) else {
                 note("ZSCORE needs numeric measurements.");
-                return Ok(Val::Missing);
+                return Ok(Some(Val::Missing));
             };
             let sex = match number(&a[4]) {
                 Some(1.) => Sex::Boy,
                 Some(2.) => Sex::Girl,
                 _ => {
                     note("ZSCORE needs sex code 1 or 2.");
-                    return Ok(Val::Missing);
+                    return Ok(Some(Val::Missing));
                 }
             };
             let reference = show_text(&a[0]);
@@ -3472,13 +3505,105 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             }
         }
         "PFROMZ" => {
-            argc(1)?;
+            c.argc(1)?;
             let z = match &a[0] {
                 Val::Text(t) => t.trim().parse().ok(),
                 v => num(v),
             };
             z.and_then(epi_stats::anthstat::enter::percentile).map_or(Val::Missing, Val::Num)
         }
+        "RND" => {
+            // CDC Rule_Rnd: Random.Next(max) or Next(min, max) — a whole number, max excluded
+            if !(1..=2).contains(&a.len()) {
+                return Err("RND takes a maximum, or a minimum and a maximum".into());
+            }
+            let (lo, hi) = if a.len() == 2 {
+                (c.num(&a[0])?.trunc(), c.num(&a[1])?.trunc())
+            } else {
+                (0.0, c.num(&a[0])?.trunc())
+            };
+            if hi <= lo {
+                Val::Num(lo)
+            } else {
+                Val::Num(lo + (random_unit() * (hi - lo)).floor())
+            }
+        }
+        "POISSONLCL" | "POISSONUCL" => {
+            // CDC Rule_POISSON?CL_Func: exact limits from chi-square (CDC bisects its own approximation)
+            c.argc(1)?;
+            poisson_limit(c.num(&a[0])?, f == "POISSONUCL").map_or(Val::Missing, Val::Num)
+        }
+        _ => return Ok(None),
+    }))
+}
+
+/// Arithmetic and rounding.
+fn call_math(c: &Call) -> Result<Option<Val>, String> {
+    let (f, a) = (c.f, c.a);
+    Ok(Some(match c.f {
+        "COS" | "SIN" | "TAN" => {
+            c.argc(1)?;
+            let x = c.num(&a[0])?;
+            Val::Num(match f {
+                "COS" => x.cos(),
+                "SIN" => x.sin(),
+                _ => x.tan(),
+            })
+        }
+        "STEP" => {
+            // CDC Rule_Step: 0 if the first is below the second, else 1
+            c.argc(2)?;
+            Val::Num(if c.num(&a[0])? < c.num(&a[1])? { 0.0 } else { 1.0 })
+        }
+        "ROUND" => {
+            // CDC Rule_Round: Math.Round(x, digits, MidpointRounding.AwayFromZero)
+            if !(1..=2).contains(&a.len()) {
+                return Err("ROUND takes a number and an optional number of decimals".into());
+            }
+            let x = c.num(&a[0])?;
+            match a.get(1).map(|v| c.num(v)).transpose()? {
+                Some(d) if d >= 1.0 => {
+                    // as .NET: scale by 10^digits, round half away from zero, scale back
+                    let p = 10f64.powi(d.min(15.0) as i32);
+                    Val::Num((x * p).round() / p)
+                }
+                _ => Val::Num(x.round()),
+            }
+        }
+        "TRUNC" => {
+            c.argc(1)?;
+            Val::Num(c.num(&a[0])?.trunc())
+        }
+        "ABS" => {
+            c.argc(1)?;
+            Val::Num(c.num(&a[0])?.abs())
+        }
+        "EXP" => {
+            c.argc(1)?;
+            Val::Num(c.num(&a[0])?.exp())
+        }
+        "LN" | "LOG" | "SQRT" => {
+            c.argc(1)?;
+            let x = c.num(&a[0])?;
+            let v = match f {
+                "LN" => x.ln(),
+                "LOG" => x.log10(),
+                _ => x.sqrt(),
+            };
+            if v.is_finite() {
+                Val::Num(v)
+            } else {
+                Val::Missing
+            }
+        }
+        _ => return Ok(None),
+    }))
+}
+
+/// Text functions.
+fn call_text(c: &Call) -> Result<Option<Val>, String> {
+    let a = c.a;
+    Ok(Some(match c.f {
         "FORMAT" => {
             // CDC: Microsoft.VisualBasic.Strings.Format; one value = as text
             if !(1..=2).contains(&a.len()) {
@@ -3493,17 +3618,48 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "FINDTEXT" => {
             // CDC Rule_FindText: 1-based position of the first text in the second, ignoring case; 0 if absent
-            argc(2)?;
+            c.argc(2)?;
             let (sought, text) = (show(&a[0]).to_lowercase(), show(&a[1]).to_lowercase());
             Val::Num(text.find(&sought).map_or(0.0, |b| text[..b].chars().count() as f64 + 1.0))
         }
         "STRLEN" => {
-            argc(1)?;
+            c.argc(1)?;
             Val::Num(show(&a[0]).chars().count() as f64)
         }
+        "LINEBREAK" => {
+            c.argc(0)?;
+            Val::Text("\n".into())
+        }
+        "UPPERCASE" => {
+            c.argc(1)?;
+            Val::Text(show(&a[0]).to_uppercase())
+        }
+        "LOWERCASE" => {
+            c.argc(1)?;
+            Val::Text(show(&a[0]).to_lowercase())
+        }
+        "SUBSTRING" => {
+            c.argc(3)?;
+            let s: Vec<char> = show(&a[0]).chars().collect();
+            let start = (c.num(&a[1])? as usize).max(1) - 1;
+            let len = c.num(&a[2])?.max(0.0) as usize;
+            Val::Text(s.iter().skip(start).take(len).collect())
+        }
+        "TXTTONUM" => {
+            c.argc(1)?;
+            show(&a[0]).trim().parse::<f64>().map_or(Val::Missing, Val::Num)
+        }
+        _ => return Ok(None),
+    }))
+}
+
+/// Dates and times.
+fn call_date(c: &Call) -> Result<Option<Val>, String> {
+    let (f, a) = (c.f, c.a);
+    Ok(Some(match c.f {
         "TXTTODATE" => {
             // CDC Rule_TxtToDate: DateTime.TryParse, else the text unchanged
-            argc(1)?;
+            c.argc(1)?;
             let t = show(&a[0]);
             let ymd_slash = || {
                 let mut it = t.trim().split('/');
@@ -3520,8 +3676,8 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "NUMTOTIME" => {
             // CDC Rule_NumToTime: a time of day (here on the first day, shown as a time)
-            argc(3)?;
-            let (h, m, s) = (n(&a[0])?, n(&a[1])?, n(&a[2])?);
+            c.argc(3)?;
+            let (h, m, s) = (c.num(&a[0])?, c.num(&a[1])?, c.num(&a[2])?);
             if [h, m, s].iter().any(|x| x.fract() != 0.0 || *x < 0.0) {
                 Val::Missing
             } else {
@@ -3532,76 +3688,17 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             }
         }
         "HOUR" | "MINUTE" | "SECOND" => {
-            argc(1)?;
-            let (h, m, s) = dt(&a[0])?.time();
+            c.argc(1)?;
+            let (h, m, s) = c.date(&a[0])?.time();
             Val::Num(match f {
                 "HOUR" => h,
                 "MINUTE" => m,
                 _ => s,
             } as f64)
         }
-        "EXISTS" => {
-            argc(1)?;
-            Val::Bool(std::path::Path::new(&show(&a[0])).is_file())
-        }
-        "FILEDATE" => {
-            argc(1)?;
-            std::fs::metadata(show(&a[0]))
-                .and_then(|m| m.modified())
-                .map_or(Val::Missing, |t| Val::DateTime(DateTime::local(t)))
-        }
-        "RND" => {
-            // CDC Rule_Rnd: Random.Next(max) or Next(min, max) — a whole number, max excluded
-            if !(1..=2).contains(&a.len()) {
-                return Err("RND takes a maximum, or a minimum and a maximum".into());
-            }
-            let (lo, hi) = if a.len() == 2 {
-                (n(&a[0])?.trunc(), n(&a[1])?.trunc())
-            } else {
-                (0.0, n(&a[0])?.trunc())
-            };
-            if hi <= lo {
-                Val::Num(lo)
-            } else {
-                Val::Num(lo + (random_unit() * (hi - lo)).floor())
-            }
-        }
-        "POISSONLCL" | "POISSONUCL" => {
-            // CDC Rule_POISSON?CL_Func: exact limits from chi-square (CDC bisects its own approximation)
-            argc(1)?;
-            poisson_limit(n(&a[0])?, f == "POISSONUCL").map_or(Val::Missing, Val::Num)
-        }
-        "COS" | "SIN" | "TAN" => {
-            argc(1)?;
-            let x = n(&a[0])?;
-            Val::Num(match f {
-                "COS" => x.cos(),
-                "SIN" => x.sin(),
-                _ => x.tan(),
-            })
-        }
-        "STEP" => {
-            // CDC Rule_Step: 0 if the first is below the second, else 1
-            argc(2)?;
-            Val::Num(if n(&a[0])? < n(&a[1])? { 0.0 } else { 1.0 })
-        }
-        "LINEBREAK" => {
-            argc(0)?;
-            Val::Text("\n".into())
-        }
-        "CURRENTUSER" => {
-            argc(0)?;
-            Val::Text(
-                std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default(),
-            )
-        }
-        "ENVIRON" => {
-            argc(1)?;
-            std::env::var(show(&a[0])).map_or(Val::Missing, Val::Text)
-        }
         "HOURS" | "MINUTES" | "SECONDS" | "DAYS" => {
-            argc(2)?;
-            let s = (dt(&a[1])?.seconds - dt(&a[0])?.seconds) as f64;
+            c.argc(2)?;
+            let s = (c.date(&a[1])?.seconds - c.date(&a[0])?.seconds) as f64;
             Val::Num(match f {
                 "HOURS" => s / 3600.0,
                 "MINUTES" => s / 60.0,
@@ -3610,8 +3707,8 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             })
         }
         "MONTHS" | "YEARS" => {
-            argc(2)?;
-            let (from, to) = (dt(&a[0])?, dt(&a[1])?);
+            c.argc(2)?;
+            let (from, to) = (c.date(&a[0])?, c.date(&a[1])?);
             let ((y1, m1, d1), (y2, m2, d2)) = (from.date().ymd(), to.date().ymd());
             let mut months = (y2 - y1) * 12 + m2 as i32 - m1 as i32;
             if d2 < d1 {
@@ -3620,89 +3717,25 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             Val::Num(if f == "MONTHS" { months as f64 } else { (months.div_euclid(12)) as f64 })
         }
         "YEAR" | "MONTH" | "DAY" => {
-            argc(1)?;
-            let (y, m, d) = dt(&a[0])?.date().ymd();
+            c.argc(1)?;
+            let (y, m, d) = c.date(&a[0])?.date().ymd();
             Val::Num(match f {
                 "YEAR" => y as f64,
                 "MONTH" => m as f64,
                 _ => d as f64,
             })
         }
-        "ROUND" => {
-            // CDC Rule_Round: Math.Round(x, digits, MidpointRounding.AwayFromZero)
-            if !(1..=2).contains(&a.len()) {
-                return Err("ROUND takes a number and an optional number of decimals".into());
-            }
-            let x = n(&a[0])?;
-            match a.get(1).map(n).transpose()? {
-                Some(d) if d >= 1.0 => {
-                    // as .NET: scale by 10^digits, round half away from zero, scale back
-                    let p = 10f64.powi(d.min(15.0) as i32);
-                    Val::Num((x * p).round() / p)
-                }
-                _ => Val::Num(x.round()),
-            }
-        }
-        "TRUNC" => {
-            argc(1)?;
-            Val::Num(n(&a[0])?.trunc())
-        }
-        "ABS" => {
-            argc(1)?;
-            Val::Num(n(&a[0])?.abs())
-        }
-        "EXP" => {
-            argc(1)?;
-            Val::Num(n(&a[0])?.exp())
-        }
-        "LN" | "LOG" | "SQRT" => {
-            argc(1)?;
-            let x = n(&a[0])?;
-            let v = match f {
-                "LN" => x.ln(),
-                "LOG" => x.log10(),
-                _ => x.sqrt(),
-            };
-            if v.is_finite() {
-                Val::Num(v)
-            } else {
-                Val::Missing
-            }
-        }
-        "UPPERCASE" => {
-            argc(1)?;
-            Val::Text(show(&a[0]).to_uppercase())
-        }
-        "LOWERCASE" => {
-            argc(1)?;
-            Val::Text(show(&a[0]).to_lowercase())
-        }
-        "SUBSTRING" => {
-            argc(3)?;
-            let s: Vec<char> = show(&a[0]).chars().collect();
-            let start = (n(&a[1])? as usize).max(1) - 1;
-            let len = n(&a[2])?.max(0.0) as usize;
-            Val::Text(s.iter().skip(start).take(len).collect())
-        }
-        "TXTTONUM" => {
-            argc(1)?;
-            show(&a[0]).trim().parse::<f64>().map_or(Val::Missing, Val::Num)
-        }
         "NUMTODATE" => {
-            argc(3)?;
-            Date::from_ymd(n(&a[0])? as i32, n(&a[1])? as u32, n(&a[2])? as u32)
+            c.argc(3)?;
+            Date::from_ymd(c.num(&a[0])? as i32, c.num(&a[1])? as u32, c.num(&a[2])? as u32)
                 .map_or(Val::Missing, Val::Date)
-        }
-        "NEWGUID" => {
-            argc(0)?;
-            Val::Text(epi_data::project::new_guid())
         }
         "EPIWEEK" | "EPIYEARWEEK" => {
             if !(1..=2).contains(&a.len()) {
                 return Err(format!("{f} takes a date and an optional first weekday (1–7)."));
             }
-            let date = dt(&a[0])?.date();
-            let first = match a.get(1).map(n).transpose()? {
+            let date = c.date(&a[0])?.date();
+            let first = match a.get(1).map(|v| c.num(v)).transpose()? {
                 Some(day) if (1.0..=7.).contains(&day) && day.fract() == 0. => day as i32 - 1,
                 None => 0,
                 _ => {
@@ -3722,8 +3755,40 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "SYSTEMDATE" => Val::Date(DateTime::local_now().date()),
         "SYSTEMTIME" => Val::DateTime(DateTime::local_now()),
-        other => return Err(format!("{other}() is not a function this version knows")),
-    })
+        _ => return Ok(None),
+    }))
+}
+
+/// Files, the user and the computer.
+fn call_system(c: &Call) -> Result<Option<Val>, String> {
+    let a = c.a;
+    Ok(Some(match c.f {
+        "EXISTS" => {
+            c.argc(1)?;
+            Val::Bool(std::path::Path::new(&show(&a[0])).is_file())
+        }
+        "FILEDATE" => {
+            c.argc(1)?;
+            std::fs::metadata(show(&a[0]))
+                .and_then(|m| m.modified())
+                .map_or(Val::Missing, |t| Val::DateTime(DateTime::local(t)))
+        }
+        "CURRENTUSER" => {
+            c.argc(0)?;
+            Val::Text(
+                std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default(),
+            )
+        }
+        "ENVIRON" => {
+            c.argc(1)?;
+            std::env::var(show(&a[0])).map_or(Val::Missing, Val::Text)
+        }
+        "NEWGUID" => {
+            c.argc(0)?;
+            Val::Text(epi_data::project::new_guid())
+        }
+        _ => return Ok(None),
+    }))
 }
 
 /// LAGVALUE(var) and GROUPROWINDEX(var) inside an ASSIGN: CDC evaluates them
