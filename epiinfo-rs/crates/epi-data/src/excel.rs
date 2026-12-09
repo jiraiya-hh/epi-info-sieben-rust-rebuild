@@ -131,26 +131,12 @@ fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
 			) {
 				return ColumnData::DateTime(
 					col.clone()
-						.map(|c| {
-							if let Data::DateTime(d) = c {
-								Some(excel_datetime(d.as_f64()))
-							} else {
-								None
-							}
-						})
+						.map(|c| serial(c).map(excel_datetime))
 						.collect(),
 				);
 			}
 			return ColumnData::Date(
-				col.clone()
-					.map(|c| {
-						if let Data::DateTime(d) = c {
-							Some(excel_date(d.as_f64()))
-						} else {
-							None
-						}
-					})
-					.collect(),
+				col.clone().map(|c| serial(c).map(excel_date)).collect(),
 			);
 		}
 	}
@@ -159,6 +145,14 @@ fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
 		.map(cell_text)
 		.map(|t| t.filter(|s| !matches!(s.as_str(), "NA" | "." | "(.)")))
 		.collect())
+}
+
+/// A date cell's serial number (days since 1899-12-30, time as fraction).
+fn serial(c: &Data) -> Option<f64> {
+	match c {
+		Data::DateTime(d) => Some(d.as_f64()),
+		_ => None,
+	}
 }
 
 #[cfg(test)]
