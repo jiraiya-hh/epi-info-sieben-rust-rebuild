@@ -393,25 +393,11 @@ impl App {
 			ui.label(egui::RichText::new("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.").small().weak());
 			ui.add_space(6.0);
 			for (k, r) in self.dash.recodes.iter_mut().enumerate() {
-				ui.horizontal(|ui| {
-					ui.label("New variable");
-					changed |= ui.add(egui::TextEdit::singleline(&mut r.name).hint_text("e.g. AgeGroup").desired_width(130.0)).lost_focus();
-					for h in model::How::ALL {
-						if ui.selectable_label(r.how == h, h.label()).clicked() && r.how != h {
-							r.how = h;
-							changed = true;
-						}
-					}
-					if r.how == model::How::Ranges {
-						ui.label("from");
-						let own: Vec<String> = vars.iter().filter(|v| !v.eq_ignore_ascii_case(&r.name)).cloned().collect();
-						changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
-					}
-					changed |= ui.checkbox(&mut r.numeric, "holds numbers").changed();
-					if ui.small_button("Delete").clicked() {
-						remove = Some(k);
-					}
-				});
+				let (edited, delete) = recode_header(ui, k, r, &vars);
+				changed |= edited;
+				if delete {
+					remove = Some(k);
+				}
 				let problem = r.problem().or_else(|| errors.get(k).cloned().flatten());
 				if let Some(p) = problem {
 					ui.label(egui::RichText::new(p).small().color(ui.visuals().warn_fg_color));
@@ -1332,6 +1318,44 @@ fn main() -> eframe::Result {
 			Ok(Box::new(app))
 		}),
 	)
+}
+
+/// A recoded variable's first row: its name, how it is made, its source
+/// and Delete. Returns (changed, Delete clicked).
+fn recode_header(
+	ui: &mut egui::Ui,
+	k: usize,
+	r: &mut model::Recode,
+	vars: &[String],
+) -> (bool, bool) {
+	let mut changed = false;
+	let mut delete = false;
+	ui.horizontal(|ui| {
+		ui.label("New variable");
+		changed |= ui
+			.add(egui::TextEdit::singleline(&mut r.name)
+				.hint_text("e.g. AgeGroup")
+				.desired_width(130.0))
+			.lost_focus();
+		for h in model::How::ALL {
+			if ui.selectable_label(r.how == h, h.label()).clicked() && r.how != h {
+				r.how = h;
+				changed = true;
+			}
+		}
+		if r.how == model::How::Ranges {
+			ui.label("from");
+			let own: Vec<String> = vars
+				.iter()
+				.filter(|v| !v.eq_ignore_ascii_case(&r.name))
+				.cloned()
+				.collect();
+			changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
+		}
+		changed |= ui.checkbox(&mut r.numeric, "holds numbers").changed();
+		delete = ui.small_button("Delete").clicked();
+	});
+	(changed, delete)
 }
 
 /// A conditional recode's rows: the first condition that holds gives the value.
