@@ -208,6 +208,52 @@ impl Card {
 		}
 	}
 
+	/// The MAP command: points, or areas shaded by a value.
+	fn map_command(&self) -> String {
+		let (a, b) = (self.a.trim(), self.b.trim());
+		let (file, c) = (self.file.trim(), self.c.trim());
+		if self.chart == "Points" {
+			let mut m = format!("MAP POINTS {a} {b}");
+			if !c.is_empty() {
+				m.push_str(&format!(" * {c}"));
+			}
+			if !file.is_empty() {
+				m.push_str(&format!(" :: {{{file}}}"));
+			}
+			if self.background {
+				m.push_str(" BACKGROUND=STREETS");
+			}
+			if self.cluster {
+				m.push_str(" CLUSTER");
+			}
+			m
+		} else {
+			let c = if c.chars().all(|ch| ch.is_alphanumeric() || ch == '_') {
+				c.to_string()
+			} else {
+				format!("\"{c}\"")
+			};
+			let layer = match (self.lat.trim(), self.lon.trim()) {
+				(la, lo) if !la.is_empty() && !lo.is_empty() => {
+					let mut layer = format!(" POINTS {la} {lo}");
+					if !self.point_group.trim().is_empty() {
+						layer.push_str(&format!(
+							" * {}",
+							self.point_group.trim()
+						));
+					}
+					layer
+				}
+				_ => String::new(),
+			};
+			format!(
+				"MAP {}({a}) {b} :: {{{file}}} : {c}{layer}{}",
+				self.agg,
+				if self.background { " BACKGROUND=STREETS" } else { "" }
+			)
+		}
+	}
+
 	/// The Analysis command.
 	pub fn command(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
@@ -219,57 +265,7 @@ impl Card {
 			Kind::List => format!("LIST {a}"),
 			Kind::Logistic => format!("LOGISTIC {a} = {b}"),
 			Kind::Linear => format!("REGRESS {a} = {b}"),
-			Kind::Map => {
-				let (file, c) = (self.file.trim(), self.c.trim());
-				if self.chart == "Points" {
-					let mut m = format!("MAP POINTS {a} {b}");
-					if !c.is_empty() {
-						m.push_str(&format!(" * {c}"));
-					}
-					if !file.is_empty() {
-						m.push_str(&format!(" :: {{{file}}}"));
-					}
-					if self.background {
-						m.push_str(" BACKGROUND=STREETS");
-					}
-					if self.cluster {
-						m.push_str(" CLUSTER");
-					}
-					m
-				} else {
-					let c = if c
-						.chars()
-						.all(|ch| ch.is_alphanumeric() || ch == '_')
-					{
-						c.to_string()
-					} else {
-						format!("\"{c}\"")
-					};
-					let layer = match (self.lat.trim(), self.lon.trim()) {
-						(la, lo) if !la.is_empty() && !lo.is_empty() => {
-							let mut layer =
-								format!(" POINTS {la} {lo}");
-							if !self.point_group.trim().is_empty() {
-								layer.push_str(&format!(
-									" * {}",
-									self.point_group.trim()
-								));
-							}
-							layer
-						}
-						_ => String::new(),
-					};
-					format!(
-						"MAP {}({a}) {b} :: {{{file}}} : {c}{layer}{}",
-						self.agg,
-						if self.background {
-							" BACKGROUND=STREETS"
-						} else {
-							""
-						}
-					)
-				}
-			}
+			Kind::Map => self.map_command(),
 			Kind::Chart => {
 				if self.chart == "Growth chart" {
 					let size = if epi_analysis::graph::size_axis(
@@ -559,7 +555,45 @@ const CARD_FILTER_MARK: &str = "* For the next card only:";
 /// The line that keeps a recode's settings in a saved dashboard.
 const RECODE_MARK: &str = "* Recoded variable: ";
 
+/// The parse error of expression `e`, called `what` in the message.
+fn expr_problem(e: &str, what: &str) -> Option<String> {
+	epi_analysis::program::parse_expr(e).err().map(|err| format!("{what} {e}: {}", err.message))
+}
+
 impl Recode {
+	/// What is wrong with an IF-THEN recode's rows.
+	fn conditional_problem(&self) -> Option<String> {
+		let expr_ok = expr_problem;
+		let rows: Vec<_> = self
+			.rows
+			.iter()
+			.filter(|r| !(r.0.trim().is_empty() && r.2.trim().is_empty()))
+			.collect();
+		if rows.is_empty() {
+			return Some("add at least one condition".into());
+		}
+		for (c, _, v) in rows {
+			if c.trim().is_empty() {
+				return Some("each row needs a condition, e.g. AGE < 5".into());
+			}
+			if let Some(p) = expr_ok(c.trim(), "the condition") {
+				return Some(p);
+			}
+			if self.numeric && v.trim().parse::<f64>().is_err() {
+				return Some(format!(
+					"\"{v}\" is not a number (the new variable holds numbers)"
+				));
+			}
+		}
+		if self.numeric
+			&& !self.otherwise.trim().is_empty()
+			&& self.otherwise.trim().parse::<f64>().is_err()
+		{
+			return Some(format!("\"{}\" is not a number", self.otherwise.trim()));
+		}
+		None
+	}
+
 	/// What is missing or wrong before it can run.
 	pub fn problem(&self) -> Option<String> {
 		let ok_name = |n: &str| {
@@ -577,11 +611,7 @@ impl Recode {
 				self.name.trim()
 			));
 		}
-		let expr_ok = |e: &str, what: &str| {
-			epi_analysis::program::parse_expr(e)
-				.err()
-				.map(|err| format!("{what} {e}: {}", err.message))
-		};
+		let expr_ok = expr_problem;
 		match self.how {
 			How::Expression => {
 				if self.expr.trim().is_empty() {
@@ -591,44 +621,7 @@ impl Recode {
 				}
 				return expr_ok(self.expr.trim(), "the expression");
 			}
-			How::Conditional => {
-				let rows: Vec<_> = self
-					.rows
-					.iter()
-					.filter(|r| {
-						!(r.0.trim().is_empty() && r.2.trim().is_empty())
-					})
-					.collect();
-				if rows.is_empty() {
-					return Some("add at least one condition".into());
-				}
-				for (c, _, v) in rows {
-					if c.trim().is_empty() {
-						return Some(
-							"each row needs a condition, e.g. AGE < 5"
-								.into(),
-						);
-					}
-					if let Some(p) = expr_ok(c.trim(), "the condition") {
-						return Some(p);
-					}
-					if self.numeric && v.trim().parse::<f64>().is_err() {
-						return Some(format!(
-							"\"{v}\" is not a number (the new variable holds numbers)"
-						));
-					}
-				}
-				if self.numeric
-					&& !self.otherwise.trim().is_empty()
-					&& self.otherwise.trim().parse::<f64>().is_err()
-				{
-					return Some(format!(
-						"\"{}\" is not a number",
-						self.otherwise.trim()
-					));
-				}
-				return None;
-			}
+			How::Conditional => return self.conditional_problem(),
 			How::Ranges => {}
 		}
 		if parse_expr_name(self.source.trim()).is_err() {
@@ -879,6 +872,22 @@ pub struct Results {
 	pub recode_errors: Vec<Option<String>>,
 }
 
+/// A growth chart's children: each ID among the selected records, sorted.
+fn growth_children(s: &Session, c: &Card) -> Vec<String> {
+	s.data.as_ref()
+		.and_then(|d| {
+			d.column(&c.growth.id_field).map(|col| {
+				(0..d.rows())
+					.filter(|&i| s.selected.as_ref().is_none_or(|mask| mask[i]))
+					.filter_map(|i| col.data.display(i))
+					.collect::<std::collections::BTreeSet<_>>()
+					.into_iter()
+					.collect()
+			})
+		})
+		.unwrap_or_default()
+}
+
 impl Dashboard {
 	fn read_line(&self) -> String {
 		let f = self.form.trim();
@@ -1074,27 +1083,7 @@ impl Dashboard {
 		let mut cards = Vec::new();
 		for c in &self.cards {
 			let children = if c.kind == Kind::Chart && c.chart == "Growth chart" {
-				s.data.as_ref()
-					.and_then(|d| {
-						d.column(&c.growth.id_field).map(|col| {
-							(0..d.rows())
-								.filter(|&i| {
-									s.selected
-										.as_ref()
-										.is_none_or(
-											|mask| {
-												mask[i]
-											},
-										)
-								})
-								.filter_map(|i| col.data.display(i))
-								.collect::<std::collections::BTreeSet<_>>(
-								)
-								.into_iter()
-								.collect()
-						})
-					})
-					.unwrap_or_default()
+				growth_children(&s, c)
 			} else {
 				Vec::new()
 			};
