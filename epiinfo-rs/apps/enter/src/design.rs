@@ -1009,8 +1009,67 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
         }
     }
     let new = d.draft.field_id.is_none();
-    let mut enter_adds = false;
     ui.label(egui::RichText::new(if new { "New field" } else { "Field" }).heading());
+    let enter_adds = draft_grid(ui, e, d, &form, new);
+    if d.draft.kind.has_data() {
+        ui.add_space(8.0);
+        // folded for a new field (fast typing of questions); open when changing one
+        egui::CollapsingHeader::new(
+            egui::RichText::new("Rules (optional): show only if, calculate, check, starts as")
+                .strong(),
+        )
+        .id_salt(("rules", d.draft.field_id))
+        .default_open(!new)
+        .show(ui, |ui| rules_ui(ui, &form, &mut d.draft));
+    }
+    ui.add_space(8.0);
+    let def = d.draft.def().and_then(|f| match d.draft.rules_problem() {
+        Some(p) => Err(p),
+        None => Ok(f),
+    });
+    if let Err(m) = &def {
+        ui.label(egui::RichText::new(format!("To finish: {m}")).weak());
+    }
+    ui.horizontal(|ui| draft_buttons(ui, e, d, &form, new, enter_adds, &def));
+    if !d.message.is_empty() {
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(&d.message).color(ui.visuals().warn_fg_color));
+    }
+    ui.add_space(16.0);
+    ui.separator();
+    ui.horizontal(|ui| form_tools(ui, e, d, &form));
+    // a form made in Epi Info 7: its own check code, kept and run
+    if !e.cc.blocks.is_empty() {
+        let skipped = e.cc.skipped();
+        let mut note = format!("This form has Epi Info check code ({} blocks). It runs in Enter and is kept as written when you add rules here.", e.cc.blocks.len());
+        if !skipped.is_empty() {
+            note.push_str(&format!(" Not run here yet: {}.", skipped.join(", ")));
+        }
+        if !e.cc.problems.is_empty() {
+            note.push_str(&format!(" {} line(s) could not be read.", e.cc.problems.len()));
+        }
+        ui.label(egui::RichText::new(note).small().weak());
+    }
+    ui.add_space(8.0);
+    ui.label(egui::RichText::new("Another form in this project").strong());
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut d.new_form).hint_text("e.g. Contacts").desired_width(160.0));
+        if ui.button("New form").clicked() {
+            d.message = match e.project.add_form(d.new_form.trim()) {
+                Ok(f) => format!("Form {} made; pick it at the top", f.name),
+                Err(err) => err.to_string(),
+            };
+        }
+        if ui.button("From a spreadsheet…").on_hover_text("A questionnaire sheet (Question, Type… one row per question) or a line list (one column per variable)").clicked() {
+            d.want_file = Some("sheet");
+        }
+    });
+}
+
+/// The field's settings: type, question, name and the rows for its type.
+/// True when Enter was pressed in the question box (adds a new field).
+fn draft_grid(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form, new: bool) -> bool {
+    let mut enter_adds = false;
     egui::Grid::new("draft").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         ui.label("Type");
         egui::ComboBox::from_id_salt("kind").width(220.0).selected_text(d.draft.kind.label()).show_ui(ui, |ui| {
@@ -1083,250 +1142,286 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
             }
             ui.end_row();
         }
-        match d.draft.kind {
-            FieldType::Number | FieldType::Date => {
-                let (lo, hi, hint) = if d.draft.kind == FieldType::Number { ("Minimum", "Maximum", "") } else { ("Earliest", "Latest", "YYYY-MM-DD") };
-                ui.label(lo);
-                ui.add(egui::TextEdit::singleline(&mut d.draft.lower).hint_text(hint).desired_width(140.0));
-                ui.end_row();
-                ui.label(hi);
-                ui.add(egui::TextEdit::singleline(&mut d.draft.upper).hint_text(hint).desired_width(140.0));
-                ui.end_row();
+        kind_rows(ui, e, d, form);
+    });
+    enter_adds
+}
+
+/// The rows that depend on the field type (ranges, choices, grid columns…).
+fn kind_rows(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
+    match d.draft.kind {
+        FieldType::Number | FieldType::Date => kind_number(ui, d),
+        FieldType::Text | FieldType::Uppercase | FieldType::Multiline => {
+            ui.label("Max length");
+            ui.add(
+                egui::TextEdit::singleline(&mut d.draft.max_length)
+                    .hint_text("no limit")
+                    .desired_width(80.0),
+            );
+            ui.end_row();
+        }
+        FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal => kind_option(ui, d),
+        FieldType::Grid => {
+            ui.label("Columns");
+            ui.vertical(|ui| {
+                ui.add(egui::TextEdit::multiline(&mut d.draft.choices).hint_text("Medicine\nDose (mg): number\nStarted: date\nSide effects: yes/no\nFrequency: list: daily, weekly").desired_rows(5).desired_width(320.0));
+                ui.label(egui::RichText::new("One column per line: heading, then : type (text, number, date, yes/no, list: choices)").small().weak());
+            });
+            ui.end_row();
+        }
+        FieldType::Mirror => kind_mirror(ui, d, form),
+        FieldType::Codes => kind_codes(ui, d, form),
+        FieldType::Group => kind_group(ui, d, form),
+        FieldType::Related => kind_related(ui, e, d, form),
+        _ => {}
+    }
+}
+
+/// Rows for Number / Date fields.
+fn kind_number(ui: &mut egui::Ui, d: &mut Designer) {
+    let (lo, hi, hint) = if d.draft.kind == FieldType::Number {
+        ("Minimum", "Maximum", "")
+    } else {
+        ("Earliest", "Latest", "YYYY-MM-DD")
+    };
+    ui.label(lo);
+    ui.add(egui::TextEdit::singleline(&mut d.draft.lower).hint_text(hint).desired_width(140.0));
+    ui.end_row();
+    ui.label(hi);
+    ui.add(egui::TextEdit::singleline(&mut d.draft.upper).hint_text(hint).desired_width(140.0));
+    ui.end_row();
+}
+
+/// Rows for Option / LegalValues / CommentLegal fields.
+fn kind_option(ui: &mut egui::Ui, d: &mut Designer) {
+    ui.label("Choices");
+    let hint =
+        if d.draft.kind == FieldType::CommentLegal { "1- Male\n2- Female" } else { "one per line" };
+    ui.add(
+        egui::TextEdit::multiline(&mut d.draft.choices)
+            .hint_text(hint)
+            .desired_rows(5)
+            .desired_width(260.0),
+    );
+    ui.end_row();
+}
+
+/// Rows for Mirror fields.
+fn kind_mirror(ui: &mut egui::Ui, d: &mut Designer, form: &Form) {
+    ui.label("Shows");
+    let opts: Vec<String> =
+        form.fields.iter().filter(|f| f.def.kind.has_data()).map(|f| f.def.name.clone()).collect();
+    let shown = if d.draft.related.is_empty() {
+        "choose a field…".to_string()
+    } else {
+        d.draft.related.clone()
+    };
+    egui::ComboBox::from_id_salt("mirror-src").width(220.0).selected_text(shown).show_ui(
+        ui,
+        |ui| {
+            for o in &opts {
+                let q = form.field(o).map(|f| f.def.prompt.clone()).unwrap_or_default();
+                ui.selectable_value(&mut d.draft.related, o.clone(), format!("{o}  {q}"));
             }
-            FieldType::Text | FieldType::Uppercase | FieldType::Multiline => {
-                ui.label("Max length");
-                ui.add(egui::TextEdit::singleline(&mut d.draft.max_length).hint_text("no limit").desired_width(80.0));
-                ui.end_row();
+        },
+    );
+    ui.end_row();
+}
+
+/// Rows for Codes fields.
+fn kind_codes(ui: &mut egui::Ui, d: &mut Designer, form: &Form) {
+    ui.label("Code table");
+    ui.vertical(|ui| {
+        ui.add(egui::TextEdit::multiline(&mut d.draft.choices).hint_text("Township\tDistrict\tTownshipCode\nLoikaw\tLoikaw\t1101\nDemoso\tLoikaw\t1102").desired_rows(6).desired_width(360.0).font(egui::TextStyle::Monospace));
+        ui.label(egui::RichText::new("First line: this field, then the fields to fill (they must exist). Separate with tabs (paste from Excel), commas or |").small().weak());
+        let t = parse_code_table(&d.draft.choices);
+        if let Some(head) = t.first() {
+            let missing: Vec<&String> = head.iter().skip(1).filter(|h| form.field(h).is_none()).collect();
+            if !missing.is_empty() {
+                ui.label(egui::RichText::new(format!("No field yet called {}: add it first", missing.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(", "))).small().color(ui.visuals().warn_fg_color));
             }
-            FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal => {
-                ui.label("Choices");
-                let hint = if d.draft.kind == FieldType::CommentLegal { "1- Male\n2- Female" } else { "one per line" };
-                ui.add(egui::TextEdit::multiline(&mut d.draft.choices).hint_text(hint).desired_rows(5).desired_width(260.0));
-                ui.end_row();
-            }
-            FieldType::Grid => {
-                ui.label("Columns");
-                ui.vertical(|ui| {
-                    ui.add(egui::TextEdit::multiline(&mut d.draft.choices).hint_text("Medicine\nDose (mg): number\nStarted: date\nSide effects: yes/no\nFrequency: list: daily, weekly").desired_rows(5).desired_width(320.0));
-                    ui.label(egui::RichText::new("One column per line: heading, then : type (text, number, date, yes/no, list: choices)").small().weak());
-                });
-                ui.end_row();
-            }
-            FieldType::Mirror => {
-                ui.label("Shows");
-                let opts: Vec<String> = form.fields.iter().filter(|f| f.def.kind.has_data()).map(|f| f.def.name.clone()).collect();
-                let shown = if d.draft.related.is_empty() { "choose a field…".to_string() } else { d.draft.related.clone() };
-                egui::ComboBox::from_id_salt("mirror-src").width(220.0).selected_text(shown).show_ui(ui, |ui| {
-                    for o in &opts {
-                        let q = form.field(o).map(|f| f.def.prompt.clone()).unwrap_or_default();
-                        ui.selectable_value(&mut d.draft.related, o.clone(), format!("{o}  {q}"));
-                    }
-                });
-                ui.end_row();
-            }
-            FieldType::Codes => {
-                ui.label("Code table");
-                ui.vertical(|ui| {
-                    ui.add(egui::TextEdit::multiline(&mut d.draft.choices).hint_text("Township\tDistrict\tTownshipCode\nLoikaw\tLoikaw\t1101\nDemoso\tLoikaw\t1102").desired_rows(6).desired_width(360.0).font(egui::TextStyle::Monospace));
-                    ui.label(egui::RichText::new("First line: this field, then the fields to fill (they must exist). Separate with tabs (paste from Excel), commas or |").small().weak());
-                    let t = parse_code_table(&d.draft.choices);
-                    if let Some(head) = t.first() {
-                        let missing: Vec<&String> = head.iter().skip(1).filter(|h| form.field(h).is_none()).collect();
-                        if !missing.is_empty() {
-                            ui.label(egui::RichText::new(format!("No field yet called {}: add it first", missing.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(", "))).small().color(ui.visuals().warn_fg_color));
-                        }
-                    }
-                });
-                ui.end_row();
-            }
-            FieldType::Group => {
-                ui.label("Columns");
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut d.draft.group_columns, None, "As arranged");
-                    for n in 1..=3 {
-                        ui.selectable_value(&mut d.draft.group_columns, Some(n), n.to_string());
-                    }
-                });
-                ui.end_row();
-                ui.label("In the box");
-                ui.vertical(|ui| {
-                    let page_id = form.pages.get(d.page).map(|p| p.page_id);
-                    let mut members: Vec<String> = d.draft.choices.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect();
-                    for f in form.fields.iter().filter(|f| Some(f.page_id) == page_id && f.def.kind != FieldType::Group) {
-                        let mut on = members.iter().any(|m| m.eq_ignore_ascii_case(&f.def.name));
-                        let label = if f.def.prompt.is_empty() { f.def.name.clone() } else { format!("{} ({})", f.def.prompt, f.def.name) };
-                        if ui.checkbox(&mut on, label).changed() {
-                            if on {
-                                members.push(f.def.name.clone());
-                            } else {
-                                members.retain(|m| !m.eq_ignore_ascii_case(&f.def.name));
-                            }
-                            // keep the page's order
-                            let order = |n: &String| form.fields.iter().position(|x| x.def.name.eq_ignore_ascii_case(n)).unwrap_or(usize::MAX);
-                            members.sort_by_key(order);
-                            d.draft.choices = members.join("\n");
-                        }
-                    }
-                    ui.label(egui::RichText::new("The question above is the box's title").small().weak());
-                });
-                ui.end_row();
-            }
-            FieldType::Related => {
-                ui.label("Opens form");
-                ui.vertical(|ui| {
-                    let others: Vec<String> = e.project.form_names().unwrap_or_default().into_iter().filter(|f| !f.eq_ignore_ascii_case(&form.name)).collect();
-                    if !others.is_empty() {
-                        ui.horizontal_wrapped(|ui| {
-                            for f in &others {
-                                if ui.selectable_label(d.draft.related.eq_ignore_ascii_case(f), f).clicked() {
-                                    d.draft.related = f.clone();
-                                }
-                            }
-                        });
-                    }
-                    ui.add(egui::TextEdit::singleline(&mut d.draft.related).hint_text("or a new form, e.g. Members").desired_width(220.0));
-                    let t = d.draft.related.trim();
-                    if !t.is_empty() && !others.iter().any(|f| f.eq_ignore_ascii_case(t)) && !t.eq_ignore_ascii_case(&form.name) {
-                        ui.label(egui::RichText::new(format!("{t} will be made as a new form")).small().weak());
-                    }
-                    ui.label(egui::RichText::new("In Enter the button lists that form's records for this record; new ones are linked to it.").small().weak());
-                });
-                ui.end_row();
-            }
-            _ => {}
         }
     });
-    if d.draft.kind.has_data() {
-        ui.add_space(8.0);
-        // folded for a new field (fast typing of questions); open when changing one
-        egui::CollapsingHeader::new(
-            egui::RichText::new("Rules (optional): show only if, calculate, check, starts as")
-                .strong(),
-        )
-        .id_salt(("rules", d.draft.field_id))
-        .default_open(!new)
-        .show(ui, |ui| rules_ui(ui, &form, &mut d.draft));
-    }
-    ui.add_space(8.0);
-    let def = d.draft.def().and_then(|f| match d.draft.rules_problem() {
-        Some(p) => Err(p),
-        None => Ok(f),
-    });
-    if let Err(m) = &def {
-        ui.label(egui::RichText::new(format!("To finish: {m}")).weak());
-    }
+    ui.end_row();
+}
+
+/// Rows for Group fields.
+fn kind_group(ui: &mut egui::Ui, d: &mut Designer, form: &Form) {
+    ui.label("Columns");
     ui.horizontal(|ui| {
+        ui.selectable_value(&mut d.draft.group_columns, None, "As arranged");
+        for n in 1..=3 {
+            ui.selectable_value(&mut d.draft.group_columns, Some(n), n.to_string());
+        }
+    });
+    ui.end_row();
+    ui.label("In the box");
+    ui.vertical(|ui| {
         let page_id = form.pages.get(d.page).map(|p| p.page_id);
-        if new {
-            let ready = def.is_ok() && page_id.is_some();
-            if ui.add_enabled(ready, egui::Button::new("Add to page")).on_hover_text("or press Enter in the question box").clicked() || (enter_adds && ready) {
-                d.message = save_draft(e, d).unwrap_or_else(|m| m);
-            } else if enter_adds {
-                if let Err(m) = &def {
-                    d.message = format!("Not added yet: {m}");
-                }
-                d.draft.focus = true;
-            }
-            if d.changed() && ui.button("Discard").on_hover_text("Clear this question without adding it").clicked() {
-                discard(e, d);
-            }
-        } else {
-            let id = d.draft.field_id.expect("existing field");
-            let changed = d.changed();
-            if ui
-                .add_enabled(def.is_ok() && changed, egui::Button::new("Save changes"))
-                .on_hover_text("Changes are also saved when you move to another field, to Enter data, or close")
-                .clicked()
-            {
-                d.message = save_draft(e, d).unwrap_or_else(|m| m);
-            }
-            if changed && ui.button("Discard changes").clicked() {
-                discard(e, d);
-            }
-            if ui.button("Delete field").clicked() {
-                let used = e.project.values_in(&form, id).unwrap_or(0);
-                if used > 0 {
-                    // it holds data: ask before removing it with its data
-                    d.ask = Some(Ask::DeleteFieldData(id, d.draft.name.clone(), used));
+        let mut members: Vec<String> = d
+            .draft
+            .choices
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_string)
+            .collect();
+        for f in form
+            .fields
+            .iter()
+            .filter(|f| Some(f.page_id) == page_id && f.def.kind != FieldType::Group)
+        {
+            let mut on = members.iter().any(|m| m.eq_ignore_ascii_case(&f.def.name));
+            let label = if f.def.prompt.is_empty() {
+                f.def.name.clone()
+            } else {
+                format!("{} ({})", f.def.prompt, f.def.name)
+            };
+            if ui.checkbox(&mut on, label).changed() {
+                if on {
+                    members.push(f.def.name.clone());
                 } else {
-                    d.message = match e.project.delete_field(&form, id) {
-                        Ok(()) => {
-                            d.open(Draft::new_field());
-                            "Field deleted".into()
-                        }
-                        Err(err) => err.to_string(),
-                    };
-                    let _ = e.reload();
+                    members.retain(|m| !m.eq_ignore_ascii_case(&f.def.name));
                 }
-            }
-            if ui.button("New field").clicked() && leave(e, d) {
-                d.open(Draft::new_field());
+                // keep the page's order
+                let order = |n: &String| {
+                    form.fields
+                        .iter()
+                        .position(|x| x.def.name.eq_ignore_ascii_case(n))
+                        .unwrap_or(usize::MAX)
+                };
+                members.sort_by_key(order);
+                d.draft.choices = members.join("\n");
             }
         }
+        ui.label(egui::RichText::new("The question above is the box's title").small().weak());
     });
-    if !d.message.is_empty() {
-        ui.add_space(6.0);
-        ui.label(egui::RichText::new(&d.message).color(ui.visuals().warn_fg_color));
+    ui.end_row();
+}
+
+/// Rows for Related fields.
+fn kind_related(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
+    ui.label("Opens form");
+    ui.vertical(|ui| {
+        let others: Vec<String> = e.project.form_names().unwrap_or_default().into_iter().filter(|f| !f.eq_ignore_ascii_case(&form.name)).collect();
+        if !others.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                for f in &others {
+                    if ui.selectable_label(d.draft.related.eq_ignore_ascii_case(f), f).clicked() {
+                        d.draft.related = f.clone();
+                    }
+                }
+            });
+        }
+        ui.add(egui::TextEdit::singleline(&mut d.draft.related).hint_text("or a new form, e.g. Members").desired_width(220.0));
+        let t = d.draft.related.trim();
+        if !t.is_empty() && !others.iter().any(|f| f.eq_ignore_ascii_case(t)) && !t.eq_ignore_ascii_case(&form.name) {
+            ui.label(egui::RichText::new(format!("{t} will be made as a new form")).small().weak());
+        }
+        ui.label(egui::RichText::new("In Enter the button lists that form's records for this record; new ones are linked to it.").small().weak());
+    });
+    ui.end_row();
+}
+
+/// Add to page / Save changes / Discard / Delete field / New field.
+fn draft_buttons(
+    ui: &mut egui::Ui,
+    e: &mut Entry,
+    d: &mut Designer,
+    form: &Form,
+    new: bool,
+    enter_adds: bool,
+    def: &Result<FieldDef, String>,
+) {
+    let page_id = form.pages.get(d.page).map(|p| p.page_id);
+    if new {
+        let ready = def.is_ok() && page_id.is_some();
+        if ui
+            .add_enabled(ready, egui::Button::new("Add to page"))
+            .on_hover_text("or press Enter in the question box")
+            .clicked()
+            || (enter_adds && ready)
+        {
+            d.message = save_draft(e, d).unwrap_or_else(|m| m);
+        } else if enter_adds {
+            if let Err(m) = &def {
+                d.message = format!("Not added yet: {m}");
+            }
+            d.draft.focus = true;
+        }
+        if d.changed()
+            && ui.button("Discard").on_hover_text("Clear this question without adding it").clicked()
+        {
+            discard(e, d);
+        }
+    } else {
+        let id = d.draft.field_id.expect("existing field");
+        let changed = d.changed();
+        if ui
+            .add_enabled(def.is_ok() && changed, egui::Button::new("Save changes"))
+            .on_hover_text(
+                "Changes are also saved when you move to another field, to Enter data, or close",
+            )
+            .clicked()
+        {
+            d.message = save_draft(e, d).unwrap_or_else(|m| m);
+        }
+        if changed && ui.button("Discard changes").clicked() {
+            discard(e, d);
+        }
+        if ui.button("Delete field").clicked() {
+            let used = e.project.values_in(&form, id).unwrap_or(0);
+            if used > 0 {
+                // it holds data: ask before removing it with its data
+                d.ask = Some(Ask::DeleteFieldData(id, d.draft.name.clone(), used));
+            } else {
+                d.message = match e.project.delete_field(&form, id) {
+                    Ok(()) => {
+                        d.open(Draft::new_field());
+                        "Field deleted".into()
+                    }
+                    Err(err) => err.to_string(),
+                };
+                let _ = e.reload();
+            }
+        }
+        if ui.button("New field").clicked() && leave(e, d) {
+            d.open(Draft::new_field());
+        }
     }
-    ui.add_space(16.0);
-    ui.separator();
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(format!("Form {}", form.name)).strong());
-        if ui.small_button("Data dictionary").on_hover_text("Every field, its question, type, choices and rules, as a web page to read, print or share").clicked() {
-            let rules = e.project.rules(&form).unwrap_or_default();
-            let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            let html = crate::dictionary::html(&project, &form, &rules);
-            let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-dictionary.html", project, form.name));
-            if let Some(dir) = out.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            d.message = match std::fs::write(&out, html) {
-                Ok(()) => epi_ui::files::open_with_desktop(&out),
-                Err(err) => format!("Could not save the dictionary: {err}"),
-            };
+}
+
+/// The form row: data dictionary, blank form for printing, delete form.
+fn form_tools(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
+    ui.label(egui::RichText::new(format!("Form {}", form.name)).strong());
+    if ui.small_button("Data dictionary").on_hover_text("Every field, its question, type, choices and rules, as a web page to read, print or share").clicked() {
+        let rules = e.project.rules(&form).unwrap_or_default();
+        let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let html = crate::dictionary::html(&project, &form, &rules);
+        let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-dictionary.html", project, form.name));
+        if let Some(dir) = out.parent() {
+            let _ = std::fs::create_dir_all(dir);
         }
-        if ui.small_button("Print blank form").on_hover_text("The form on paper: answer lines, ☐ boxes for choices, skip rules written out; opens in the browser to print").clicked() {
-            let rules = e.project.rules(&form).unwrap_or_default();
-            let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-form.html", project, form.name));
-            if let Some(dir) = out.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            d.message = match std::fs::write(&out, crate::printform::html(&project, &form, &rules)) {
-                Ok(()) => format!("{} (print it from the browser)", epi_ui::files::open_with_desktop(&out)),
-                Err(err) => format!("Could not save the form: {err}"),
-            };
-        }
-        if ui.small_button("Delete this form…").clicked() {
-            d.ask = Some(Ask::DeleteForm(form.name.clone()));
-        }
-    });
-    // a form made in Epi Info 7: its own check code, kept and run
-    if !e.cc.blocks.is_empty() {
-        let skipped = e.cc.skipped();
-        let mut note = format!("This form has Epi Info check code ({} blocks). It runs in Enter and is kept as written when you add rules here.", e.cc.blocks.len());
-        if !skipped.is_empty() {
-            note.push_str(&format!(" Not run here yet: {}.", skipped.join(", ")));
-        }
-        if !e.cc.problems.is_empty() {
-            note.push_str(&format!(" {} line(s) could not be read.", e.cc.problems.len()));
-        }
-        ui.label(egui::RichText::new(note).small().weak());
+        d.message = match std::fs::write(&out, html) {
+            Ok(()) => epi_ui::files::open_with_desktop(&out),
+            Err(err) => format!("Could not save the dictionary: {err}"),
+        };
     }
-    ui.add_space(8.0);
-    ui.label(egui::RichText::new("Another form in this project").strong());
-    ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut d.new_form).hint_text("e.g. Contacts").desired_width(160.0));
-        if ui.button("New form").clicked() {
-            d.message = match e.project.add_form(d.new_form.trim()) {
-                Ok(f) => format!("Form {} made; pick it at the top", f.name),
-                Err(err) => err.to_string(),
-            };
+    if ui.small_button("Print blank form").on_hover_text("The form on paper: answer lines, ☐ boxes for choices, skip rules written out; opens in the browser to print").clicked() {
+        let rules = e.project.rules(&form).unwrap_or_default();
+        let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-form.html", project, form.name));
+        if let Some(dir) = out.parent() {
+            let _ = std::fs::create_dir_all(dir);
         }
-        if ui.button("From a spreadsheet…").on_hover_text("A questionnaire sheet (Question, Type… one row per question) or a line list (one column per variable)").clicked() {
-            d.want_file = Some("sheet");
-        }
-    });
+        d.message = match std::fs::write(&out, crate::printform::html(&project, &form, &rules)) {
+            Ok(()) => format!("{} (print it from the browser)", epi_ui::files::open_with_desktop(&out)),
+            Err(err) => format!("Could not save the form: {err}"),
+        };
+    }
+    if ui.small_button("Delete this form…").clicked() {
+        d.ask = Some(Ask::DeleteForm(form.name.clone()));
+    }
 }
 
 /// Store the draft's rules for the field `name` (the form re-read first).

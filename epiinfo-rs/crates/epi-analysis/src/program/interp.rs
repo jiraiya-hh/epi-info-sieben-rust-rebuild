@@ -1002,6 +1002,9 @@ impl Session {
         }
     }
 
+    // One long but simple case statement: each arm is a few lines or a call
+    // to its cmd_* method (allowed by the kernel coding style, chapter 6).
+    #[allow(clippy::too_many_lines)]
     fn exec(&mut self, s: &Located, mask: &[bool]) -> Result<(), RunError> {
         let line = s.line;
         let fail = |message: String| RunError { line, message };
