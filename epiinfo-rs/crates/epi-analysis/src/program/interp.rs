@@ -2302,6 +2302,8 @@ pub fn eval_with_notes(e: &Expr, d: &Dataset, i: usize, note: &mut dyn FnMut(&st
             // Epi Info writes these without brackets
             None if name.eq_ignore_ascii_case("SYSTEMDATE") => call("SYSTEMDATE", &[], note)?,
             None if name.eq_ignore_ascii_case("SYSTEMTIME") => call("SYSTEMTIME", &[], note)?,
+            // the number of records in the current data (CDC Rule_RecordCount)
+            None if name.eq_ignore_ascii_case("RECORDCOUNT") => Val::Num(d.rows() as f64),
             None => return Err(format!("there is no variable called \"{name}\"")),
         },
         Expr::Neg(x) => match eval_with_notes(x, d, i, note)? {
@@ -2435,9 +2437,88 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             z.and_then(epi_stats::anthstat::enter::percentile).map_or(Val::Missing,Val::Num)
         }
         "FORMAT" => {
+            // CDC: Microsoft.VisualBasic.Strings.Format; one value = as text
+            if !(1..=2).contains(&a.len()) { return Err("FORMAT takes a value and an optional format".into()); }
+            match a.get(1) {
+                None => Val::Text(show(&a[0])),
+                Some(spec) => Val::Text(vb_format(&a[0], &show_text(spec)).ok_or_else(|| format!("FORMAT: \"{}\" is not a format this version knows", show_text(spec)))?),
+            }
+        }
+        "FINDTEXT" => {
+            // CDC Rule_FindText: 1-based position of the first text in the second, ignoring case; 0 if absent
             argc(2)?;
-            if !show_text(&a[1]).eq_ignore_ascii_case("Fixed") {return Err("FORMAT expects Fixed".into());}
-            Val::Text(format!("{:.2}",n(&a[0])?))
+            let (sought, text) = (show(&a[0]).to_lowercase(), show(&a[1]).to_lowercase());
+            Val::Num(text.find(&sought).map_or(0.0, |b| text[..b].chars().count() as f64 + 1.0))
+        }
+        "STRLEN" => {
+            argc(1)?;
+            Val::Num(show(&a[0]).chars().count() as f64)
+        }
+        "TXTTODATE" => {
+            // CDC Rule_TxtToDate: DateTime.TryParse, else the text unchanged
+            argc(1)?;
+            let t = show(&a[0]);
+            let ymd_slash = || {
+                let mut it = t.trim().split('/');
+                let (y, m, d) = (it.next()?, it.next()?, it.next()?);
+                (y.len() == 4 && it.next().is_none()).then_some(())?;
+                Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)
+            };
+            match (DateTime::parse(&t), ymd_slash()) {
+                (Some(x), _) if x.time() == (0, 0, 0) => Val::Date(x.date()),
+                (Some(x), _) => Val::DateTime(x),
+                (None, Some(d)) => Val::Date(d),
+                _ => Val::Missing,
+            }
+        }
+        "NUMTOTIME" => {
+            // CDC Rule_NumToTime: a time of day (here on the first day, shown as a time)
+            argc(3)?;
+            let (h, m, s) = (n(&a[0])?, n(&a[1])?, n(&a[2])?);
+            if [h, m, s].iter().any(|x| x.fract() != 0.0 || *x < 0.0) { Val::Missing } else {
+                DateTime::new(Date { days: 0 }, h as u32, m as u32, s as u32).map_or(Val::Missing, |t| Val::Text(format!("{:02}:{:02}:{:02}", t.time().0, t.time().1, t.time().2)))
+            }
+        }
+        "HOUR" | "MINUTE" | "SECOND" => {
+            argc(1)?;
+            let (h, m, s) = dt(&a[0])?.time();
+            Val::Num(match f { "HOUR" => h, "MINUTE" => m, _ => s } as f64)
+        }
+        "EXISTS" => {
+            argc(1)?;
+            Val::Bool(std::path::Path::new(&show(&a[0])).is_file())
+        }
+        "FILEDATE" => {
+            argc(1)?;
+            std::fs::metadata(show(&a[0])).and_then(|m| m.modified()).map_or(Val::Missing, |t| Val::DateTime(DateTime::local(t)))
+        }
+        "RND" => {
+            // CDC Rule_Rnd: Random.Next(max) or Next(min, max) — a whole number, max excluded
+            if !(1..=2).contains(&a.len()) { return Err("RND takes a maximum, or a minimum and a maximum".into()); }
+            let (lo, hi) = if a.len() == 2 { (n(&a[0])?.trunc(), n(&a[1])?.trunc()) } else { (0.0, n(&a[0])?.trunc()) };
+            if hi <= lo { Val::Num(lo) } else { Val::Num(lo + (random_unit() * (hi - lo)).floor()) }
+        }
+        "COS" | "SIN" | "TAN" => {
+            argc(1)?;
+            let x = n(&a[0])?;
+            Val::Num(match f { "COS" => x.cos(), "SIN" => x.sin(), _ => x.tan() })
+        }
+        "STEP" => {
+            // CDC Rule_Step: 0 if the first is below the second, else 1
+            argc(2)?;
+            Val::Num(if n(&a[0])? < n(&a[1])? { 0.0 } else { 1.0 })
+        }
+        "LINEBREAK" => {
+            argc(0)?;
+            Val::Text("\n".into())
+        }
+        "CURRENTUSER" => {
+            argc(0)?;
+            Val::Text(std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default())
+        }
+        "ENVIRON" => {
+            argc(1)?;
+            std::env::var(show(&a[0])).map_or(Val::Missing, Val::Text)
         }
         "HOURS" | "MINUTES" | "SECONDS" | "DAYS" => {
             argc(2)?;
@@ -2465,8 +2546,17 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             Val::Num(match f { "YEAR" => y as f64, "MONTH" => m as f64, _ => d as f64 })
         }
         "ROUND" => {
-            argc(1)?;
-            Val::Num(n(&a[0])?.round())
+            // CDC Rule_Round: Math.Round(x, digits, MidpointRounding.AwayFromZero)
+            if !(1..=2).contains(&a.len()) { return Err("ROUND takes a number and an optional number of decimals".into()); }
+            let x = n(&a[0])?;
+            match a.get(1).map(n).transpose()? {
+                Some(d) if d >= 1.0 => {
+                    // as .NET: scale by 10^digits, round half away from zero, scale back
+                    let p = 10f64.powi(d.min(15.0) as i32);
+                    Val::Num((x * p).round() / p)
+                }
+                _ => Val::Num(x.round()),
+            }
         }
         "TRUNC" => {
             argc(1)?;
@@ -2531,6 +2621,109 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         "SYSTEMDATE" => Val::Date(DateTime::local_now().date()),
         "SYSTEMTIME" => Val::DateTime(DateTime::local_now()),
         other => return Err(format!("{other}() is not a function this version knows")),
+    })
+}
+
+/// A number in [0, 1) for RND (no seed to set; different on every call).
+fn random_unit() -> f64 {
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
+    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+    (h.finish() >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// FORMAT as Visual Basic's Strings.Format (what CDC calls): the named
+/// formats of the user guide, and simple patterns such as "0.00", "#,##0",
+/// "0%", "yyyy-MM-dd" or "dd/MM/yyyy HH:mm". `None` for anything else.
+fn vb_format(v: &Val, spec: &str) -> Option<String> {
+    let num = num(v);
+    // half away from zero, as ROUND and Visual Basic do (not the binary 3.5649...)
+    let fixed = |x: f64, decimals: usize| {
+        let p = 10f64.powi(decimals as i32);
+        format!("{:.*}", decimals, (x * p).round() / p)
+    };
+    let group = |x: f64, decimals: usize| {
+        let s = fixed(x.abs(), decimals);
+        let (int, frac) = s.split_once('.').map_or((s.as_str(), ""), |(a, b)| (a, b));
+        let mut out = String::new();
+        for (k, ch) in int.chars().enumerate() {
+            if k > 0 && (int.len() - k) % 3 == 0 {
+                out.push(',');
+            }
+            out.push(ch);
+        }
+        let sign = if x < 0.0 && s.chars().any(|c| c.is_ascii_digit() && c != '0') { "-" } else { "" };
+        if frac.is_empty() { format!("{sign}{out}") } else { format!("{sign}{out}.{frac}") }
+    };
+    let dt = as_datetime(v);
+    let date_pat = |p: &str| -> Option<String> {
+        let t = dt?;
+        let (y, mo, d) = t.date().ymd();
+        let (h, mi, s) = t.time();
+        const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        let mut out = String::new();
+        let chars: Vec<char> = p.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            let c = chars[i];
+            let run = chars[i..].iter().take_while(|x| **x == c).count();
+            let piece = match (c, run) {
+                ('y', 4..) => format!("{y:04}"),
+                ('y', _) => format!("{:02}", y.rem_euclid(100)),
+                ('M', 4..) => MONTHS[mo as usize - 1].to_string(),
+                ('M', 3) => MONTHS[mo as usize - 1][..3].to_string(),
+                ('M', 2) => format!("{mo:02}"),
+                ('M', _) => mo.to_string(),
+                ('d', 2) => format!("{d:02}"),
+                ('d', 1) => d.to_string(),
+                ('H' | 'h', 2) => format!("{:02}", if c == 'h' { (h + 11) % 12 + 1 } else { h }),
+                ('H' | 'h', _) => (if c == 'h' { (h + 11) % 12 + 1 } else { h }).to_string(),
+                ('m', 2) | ('n', 2) => format!("{mi:02}"),
+                ('m', _) | ('n', _) => mi.to_string(),
+                ('s', 2) => format!("{s:02}"),
+                ('s', _) => s.to_string(),
+                (other, r) if !other.is_ascii_alphabetic() => std::iter::repeat_n(other, r).collect(),
+                _ => return None,
+            };
+            out.push_str(&piece);
+            i += run;
+        }
+        Some(out)
+    };
+    let s = spec.trim();
+    Some(match s.to_ascii_lowercase().as_str() {
+        "general number" => show(&Val::Num(num?)),
+        "currency" => group(num?, 2),
+        "fixed" => fixed(num?, 2),
+        "standard" => group(num?, 2),
+        "percent" => format!("{}%", fixed(num? * 100.0, 2)),
+        "scientific" => {
+            let x = num?;
+            let e = if x == 0.0 { 0 } else { x.abs().log10().floor() as i32 };
+            format!("{:.2}E{}{:02}", x / 10f64.powi(e), if e < 0 { "-" } else { "+" }, e.abs())
+        }
+        "yes/no" => if num? != 0.0 { "Yes".into() } else { "No".into() },
+        "true/false" => if num? != 0.0 { "True".into() } else { "False".into() },
+        "on/off" => if num? != 0.0 { "On".into() } else { "Off".into() },
+        "general date" => { let t = dt?; if t.time() == (0, 0, 0) { date_pat("M/d/yyyy")? } else { date_pat("M/d/yyyy h:mm:ss")? + if t.time().0 < 12 { " AM" } else { " PM" } } }
+        "long date" => date_pat("MMMM d, yyyy")?,
+        "medium date" => date_pat("dd-MMM-yy")?,
+        "short date" => date_pat("M/d/yyyy")?,
+        "long time" | "medium time" => { let t = dt?; date_pat("h:mm:ss")? + if t.time().0 < 12 { " AM" } else { " PM" } }
+        "short time" => date_pat("HH:mm")?,
+        _ if s.chars().all(|c| "0#,.%".contains(c)) && s.contains(['0', '#']) => {
+            let x = num? * if s.ends_with('%') { 100.0 } else { 1.0 };
+            let body = s.trim_end_matches('%');
+            let decimals = body.split_once('.').map_or(0, |(_, f)| f.chars().filter(|c| *c == '0' || *c == '#').count());
+            let mut t = if body.contains(',') { group(x, decimals) } else { fixed(x, decimals) };
+            if s.ends_with('%') { t.push('%'); }
+            t
+        }
+        _ if dt.is_some() && s.chars().any(|c| "yMdHhmns".contains(c)) => date_pat(s)?,
+        _ => return None,
     })
 }
 

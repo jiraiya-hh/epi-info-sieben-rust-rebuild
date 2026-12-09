@@ -69,7 +69,12 @@ pub struct DateTime {
 impl DateTime {
     /// Local wall time for the form's Today button and SYSTEMDATE/SYSTEMTIME.
     pub fn local_now() -> Self {
-        let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() as i64);
+        Self::local(std::time::SystemTime::now())
+    }
+
+    /// Local wall time of a system time (a file's change time for FILEDATE).
+    pub fn local(at: std::time::SystemTime) -> Self {
+        let seconds = at.duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() as i64);
         #[cfg(any(unix, windows))]
         {
             let timestamp = seconds as libc::time_t;

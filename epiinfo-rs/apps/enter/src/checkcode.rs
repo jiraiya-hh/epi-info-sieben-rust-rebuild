@@ -689,6 +689,8 @@ pub struct Record<'a> {
     pub buf: &'a mut Vec<String>,
     /// DEFINE'd variables and their values (text).
     pub vars: &'a mut Vec<(String, String)>,
+    /// Records saved in the form, for RECORDCOUNT (CDC asks Enter the same).
+    pub record_count: usize,
 }
 
 impl Record<'_> {
@@ -705,6 +707,9 @@ impl Record<'_> {
                 Err(_) => ColumnData::Text(vec![Some(v.clone())]),
             };
             d.columns.push(Column::new(n.clone(), col));
+        }
+        if d.column("RECORDCOUNT").is_none() {
+            d.columns.push(Column::new("RECORDCOUNT", ColumnData::Number(vec![Some(self.record_count as f64)])));
         }
         d
     }
@@ -927,6 +932,18 @@ End-Field
     }
 
     #[test]
+    fn recordcount_is_the_forms_record_count() {
+        // CDC's Rule_RecordCount asks Enter for the form's record count
+        let f = form(&[("Ill", FieldType::YesNo)]);
+        let mut buf = vec![String::new(); f.fields.len()];
+        let mut vars = Vec::new();
+        let rec = Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 7 };
+        let d = rec.dataset();
+        let e = epi_analysis::program::parse_expr("RECORDCOUNT + 1").unwrap();
+        assert_eq!(eval(&e, &d, 0), Ok(Val::Num(8.0)));
+    }
+
+    #[test]
     fn reads_and_runs_epi_info_check_code() {
         let f = form(&[
             ("Sex", FieldType::Text),
@@ -949,33 +966,33 @@ End-Field
         let mut vars = Vec::new();
         let page = Scope::Page("General Demographics".into());
         buf[0] = "1".into();
-        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert_eq!(fx.enabled, [("Pregnant".to_string(), false), ("PregWeeks".to_string(), false)]);
         assert_eq!(fx.hidden, [("CountyFIPS".to_string(), true)]);
         buf[0] = "2".into();
-        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert_eq!(fx.enabled[0], ("Pregnant".to_string(), true));
 
         // ASSIGN with a function, the form's own prefix; a bare old date
         buf[4] = "1990-06-15".into();
         buf[5] = "2026-12-01".into();
         let dob = Scope::Field("dob".into());
-        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert_eq!(buf[6], "36");
         assert!(fx.dialogs.is_empty() && fx.goto.is_none(), "{fx:?}");
         buf[4] = "1890-01-01".into();
-        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert_eq!(fx.dialogs, [("Verify Answer".to_string(), "Date of Birth cannot be before 1898.".to_string())]);
         assert_eq!(fx.goto.as_deref(), Some("DOB"));
 
         // Click with (+) (-)
         buf[7] = "Yes".into();
         buf[8] = "Yes".into();
-        run(&p, &Scope::Field("Ill".into()), When::Click, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        run(&p, &Scope::Field("Ill".into()), When::Click, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert_eq!(buf[8], "No");
 
         // no block: nothing happens
-        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert_eq!(fx, Effects::default());
     }
 
@@ -1007,13 +1024,13 @@ End-Field
         let mut buf = vec!["ဘ".into(), String::new(), String::new()];
         let mut vars = Vec::new();
         let scope = Scope::Field("Village".into());
-        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(buf, ["ဘ", "မြို့", "กรุงเทพ"]);
         assert_eq!(fx.dialogs, [("စစ်ဆေး".to_string(), "ကျေးရွာ ကို စစ်ပါ".to_string())]);
 
         buf = vec!["က".into(), String::new(), String::new()];
-        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(buf, ["က", "", ""]);
     }
@@ -1085,7 +1102,7 @@ End-Field
             assert!(p.problems.is_empty() && p.skipped().is_empty(), "{code}: {:?} {:?}", p.problems, p.skipped());
             let mut buf = vec![a.to_string(), String::new(), String::new(), String::new()];
             let mut vars = Vec::new();
-            run(&p, &Scope::Field("A".into()), When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+            run(&p, &Scope::Field("A".into()), When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
             buf
         };
         let wrap = |body: &str| format!("Field A\nAfter\n{body}\nEnd-After\nEnd-Field");
@@ -1122,7 +1139,7 @@ End-Field
         assert!(p.problems.is_empty(), "{:?}", p.problems);
         let mut buf = Vec::new();
         let mut vars = Vec::new();
-        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(vars.iter().find(|(n, _)| n == "Saved").map(|(_, v)| v.as_str()), Some("99"));
 

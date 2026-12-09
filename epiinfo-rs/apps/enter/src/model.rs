@@ -762,7 +762,7 @@ impl Entry {
         if self.cc_disabled.len() != self.form.fields.len() {
             self.cc_reset();
         }
-        let fx = crate::checkcode::run(&self.cc, scope, when, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars });
+        let fx = crate::checkcode::run(&self.cc, scope, when, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars, record_count: self.records.len() });
         let pos = |n: &str| self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n));
         for (n, on) in &fx.enabled {
             if let Some(i) = pos(n) {
