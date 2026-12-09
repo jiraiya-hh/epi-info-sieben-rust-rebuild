@@ -346,18 +346,7 @@ impl Dialog {
                     opt_strata(group)
                 ))
             }
-            Dialog::Freq(d) => {
-                if d.vars.is_empty() && !d.all_except {
-                    return Err("choose at least one variable".into());
-                }
-                let names = d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ");
-                let fields = match (d.all_except, names.is_empty()) {
-                    (true, true) => "*".into(),
-                    (true, false) => format!("* EXCEPT {names}"),
-                    _ => names,
-                };
-                Ok(format!("FREQ {fields}{}{}", opt_strata(&d.strata), d.survey.options()))
-            }
+            Dialog::Freq(d) => freq_command(d),
             Dialog::Tables(d) => {
                 need(&d.exposure, "the exposure")?;
                 need(&d.outcome, "the outcome")?;
@@ -369,107 +358,14 @@ impl Dialog {
                     d.survey.options()
                 ))
             }
-            Dialog::Means(d) => {
-                need(&d.var, "a numeric variable")?;
-                let base = if d.by.is_empty() {
-                    format!("MEANS {}", q(&d.var))
-                } else {
-                    format!("MEANS {} {}", q(&d.var), q(&d.by))
-                };
-                let strata =
-                    if d.survey.psu.is_empty() { String::new() } else { opt_strata(&d.strata) };
-                Ok(format!("{base}{strata}{}", d.survey.options()))
-            }
-            Dialog::Logistic(d) | Dialog::Regress(d) => {
-                let cmd = if matches!(self, Dialog::Logistic(_)) { "LOGISTIC" } else { "REGRESS" };
-                need(&d.outcome, "the outcome")?;
-                let mut terms: Vec<String> = d
-                    .terms
-                    .iter()
-                    .map(|(v, cat)| if *cat { format!("({})", q(v)) } else { q(v) })
-                    .collect();
-                terms.extend(d.extra.split_whitespace().map(str::to_string));
-                if terms.is_empty() {
-                    return Err("choose at least one term".into());
-                }
-                let mut s = format!("{cmd} {} = {}", q(&d.outcome), terms.join(" "));
-                if cmd == "LOGISTIC" && !d.match_var.is_empty() {
-                    s.push_str(&format!(" MATCHVAR={}", q(&d.match_var)));
-                }
-                if !d.weight.is_empty() {
-                    s.push_str(&format!(" WEIGHTVAR={}", q(&d.weight)));
-                }
-                if d.confidence != 95 && d.confidence > 0 {
-                    s.push_str(&format!(" PVALUE={}%", d.confidence));
-                }
-                Ok(s)
-            }
-            Dialog::Km(d) => {
-                need(&d.time, "the time variable")?;
-                need(&d.group, "the group variable")?;
-                need(&d.status, "the status variable")?;
-                need(&d.failure, "the value that means failure")?;
-                let w = if d.weight.is_empty() {
-                    String::new()
-                } else {
-                    format!(" WEIGHTVAR={}", q(&d.weight))
-                };
-                Ok(format!(
-                    "KMSURVIVAL {} = {} * {} {}{w}",
-                    q(&d.time),
-                    q(&d.group),
-                    q(&d.status),
-                    value_lit(&d.failure)
-                ))
-            }
-            Dialog::Cox(d) => {
-                need(&d.time, "the time variable")?;
-                need(&d.status, "the status variable")?;
-                need(&d.failure, "the value that means failure")?;
-                if d.terms.is_empty() && d.extended.is_empty() {
-                    return Err("choose at least one term".into());
-                }
-                let var = |v: &str, cat: bool| if cat { format!("({})", q(v)) } else { q(v) };
-                let mut terms: Vec<String> = d.terms.iter().map(|(v, cat)| var(v, *cat)).collect();
-                terms
-                    .extend(d.extended.iter().map(|(v, cat, f)| format!("{} :{f}:", var(v, *cat))));
-                let w = if d.weight.is_empty() {
-                    String::new()
-                } else {
-                    format!(" WEIGHTVAR={}", q(&d.weight))
-                };
-                Ok(format!(
-                    "COXPH {} = {} * {} {}{}{w}",
-                    q(&d.time),
-                    terms.join(" "),
-                    q(&d.status),
-                    value_lit(&d.failure),
-                    opt_strata(&d.strata)
-                ))
-            }
-            Dialog::Graph(d) => {
-                need(&d.var, "the variable to graph")?;
-                let mut s = format!("GRAPH {}", q(&d.var));
-                if d.kind == "Scatter" {
-                    need(&d.second, "the variable for the vertical axis")?;
-                    s.push_str(&format!(" {}", q(&d.second)));
-                } else if !d.second.is_empty() && d.kind != "Pie" {
-                    s.push_str(&format!(" * {}", q(&d.second)));
-                }
-                s.push_str(&format!(" GRAPHTYPE=\"{}\"", d.kind));
-                if d.kind == "Epi Curve" {
-                    s.push_str(&format!(
-                        " INTERVAL=\"{} {}\"",
-                        d.interval_n.max(1),
-                        d.interval_unit
-                    ));
-                }
-                s.push_str(&opt_strata(&d.strata));
-                if !d.title.trim().is_empty() {
-                    s.push_str(&format!(" TITLETEXT=\"{}\"", d.title.trim().replace('"', "'")));
-                }
-                Ok(s)
-            }
+            Dialog::Means(d) => means_command(d),
+            Dialog::Logistic(d) | Dialog::Regress(d) => model_command(
+                if matches!(self, Dialog::Logistic(_)) { "LOGISTIC" } else { "REGRESS" },
+                d,
+            ),
+            Dialog::Km(d) => km_command(d),
+            Dialog::Cox(d) => cox_command(d),
+            Dialog::Graph(d) => graph_command(d),
             Dialog::Select(d) => Ok(if d.text.trim().is_empty() {
                 "SELECT".into()
             } else {
@@ -489,27 +385,7 @@ impl Dialog {
                 };
                 Ok(format!("LIST {fields}"))
             }
-            Dialog::Write(d) => {
-                need(&d.path, "the file")?;
-                if d.database {
-                    need(&d.table, "the table name")?;
-                }
-                let mode = if d.mode.is_empty() { String::new() } else { format!("{} ", d.mode) };
-                let target = if d.database {
-                    format!("{{{}}}:{}", d.path.trim(), q(&d.table))
-                } else {
-                    format!("{{{}}}", d.path.trim())
-                };
-                let vars = if d.vars.is_empty() {
-                    "*".to_string()
-                } else {
-                    d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ")
-                };
-                Ok(format!(
-                    "WRITE {mode}\"{}\" {target} {vars}",
-                    if d.database { "Epi7" } else { "Text" }
-                ))
-            }
+            Dialog::Write(d) => write_command(d),
         }
     }
 
@@ -597,6 +473,128 @@ impl Dialog {
             }
         }
     }
+}
+
+fn freq_command(d: &FreqD) -> Result<String, String> {
+    if d.vars.is_empty() && !d.all_except {
+        return Err("choose at least one variable".into());
+    }
+    let names = d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ");
+    let fields = match (d.all_except, names.is_empty()) {
+        (true, true) => "*".into(),
+        (true, false) => format!("* EXCEPT {names}"),
+        _ => names,
+    };
+    Ok(format!("FREQ {fields}{}{}", opt_strata(&d.strata), d.survey.options()))
+}
+
+fn means_command(d: &MeansD) -> Result<String, String> {
+    need(&d.var, "a numeric variable")?;
+    let base = if d.by.is_empty() {
+        format!("MEANS {}", q(&d.var))
+    } else {
+        format!("MEANS {} {}", q(&d.var), q(&d.by))
+    };
+    let strata = if d.survey.psu.is_empty() { String::new() } else { opt_strata(&d.strata) };
+    Ok(format!("{base}{strata}{}", d.survey.options()))
+}
+
+fn model_command(cmd: &str, d: &ModelD) -> Result<String, String> {
+    need(&d.outcome, "the outcome")?;
+    let mut terms: Vec<String> =
+        d.terms.iter().map(|(v, cat)| if *cat { format!("({})", q(v)) } else { q(v) }).collect();
+    terms.extend(d.extra.split_whitespace().map(str::to_string));
+    if terms.is_empty() {
+        return Err("choose at least one term".into());
+    }
+    let mut s = format!("{cmd} {} = {}", q(&d.outcome), terms.join(" "));
+    if cmd == "LOGISTIC" && !d.match_var.is_empty() {
+        s.push_str(&format!(" MATCHVAR={}", q(&d.match_var)));
+    }
+    if !d.weight.is_empty() {
+        s.push_str(&format!(" WEIGHTVAR={}", q(&d.weight)));
+    }
+    if d.confidence != 95 && d.confidence > 0 {
+        s.push_str(&format!(" PVALUE={}%", d.confidence));
+    }
+    Ok(s)
+}
+
+fn km_command(d: &SurvD) -> Result<String, String> {
+    need(&d.time, "the time variable")?;
+    need(&d.group, "the group variable")?;
+    need(&d.status, "the status variable")?;
+    need(&d.failure, "the value that means failure")?;
+    let w =
+        if d.weight.is_empty() { String::new() } else { format!(" WEIGHTVAR={}", q(&d.weight)) };
+    Ok(format!(
+        "KMSURVIVAL {} = {} * {} {}{w}",
+        q(&d.time),
+        q(&d.group),
+        q(&d.status),
+        value_lit(&d.failure)
+    ))
+}
+
+fn cox_command(d: &SurvD) -> Result<String, String> {
+    need(&d.time, "the time variable")?;
+    need(&d.status, "the status variable")?;
+    need(&d.failure, "the value that means failure")?;
+    if d.terms.is_empty() && d.extended.is_empty() {
+        return Err("choose at least one term".into());
+    }
+    let var = |v: &str, cat: bool| if cat { format!("({})", q(v)) } else { q(v) };
+    let mut terms: Vec<String> = d.terms.iter().map(|(v, cat)| var(v, *cat)).collect();
+    terms.extend(d.extended.iter().map(|(v, cat, f)| format!("{} :{f}:", var(v, *cat))));
+    let w =
+        if d.weight.is_empty() { String::new() } else { format!(" WEIGHTVAR={}", q(&d.weight)) };
+    Ok(format!(
+        "COXPH {} = {} * {} {}{}{w}",
+        q(&d.time),
+        terms.join(" "),
+        q(&d.status),
+        value_lit(&d.failure),
+        opt_strata(&d.strata)
+    ))
+}
+
+fn graph_command(d: &GraphD) -> Result<String, String> {
+    need(&d.var, "the variable to graph")?;
+    let mut s = format!("GRAPH {}", q(&d.var));
+    if d.kind == "Scatter" {
+        need(&d.second, "the variable for the vertical axis")?;
+        s.push_str(&format!(" {}", q(&d.second)));
+    } else if !d.second.is_empty() && d.kind != "Pie" {
+        s.push_str(&format!(" * {}", q(&d.second)));
+    }
+    s.push_str(&format!(" GRAPHTYPE=\"{}\"", d.kind));
+    if d.kind == "Epi Curve" {
+        s.push_str(&format!(" INTERVAL=\"{} {}\"", d.interval_n.max(1), d.interval_unit));
+    }
+    s.push_str(&opt_strata(&d.strata));
+    if !d.title.trim().is_empty() {
+        s.push_str(&format!(" TITLETEXT=\"{}\"", d.title.trim().replace('"', "'")));
+    }
+    Ok(s)
+}
+
+fn write_command(d: &WriteD) -> Result<String, String> {
+    need(&d.path, "the file")?;
+    if d.database {
+        need(&d.table, "the table name")?;
+    }
+    let mode = if d.mode.is_empty() { String::new() } else { format!("{} ", d.mode) };
+    let target = if d.database {
+        format!("{{{}}}:{}", d.path.trim(), q(&d.table))
+    } else {
+        format!("{{{}}}", d.path.trim())
+    };
+    let vars = if d.vars.is_empty() {
+        "*".to_string()
+    } else {
+        d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ")
+    };
+    Ok(format!("WRITE {mode}\"{}\" {target} {vars}", if d.database { "Epi7" } else { "Text" }))
 }
 
 /// Read dialog: its rows.
@@ -979,17 +977,29 @@ fn checklist(ui: &mut egui::Ui, id: &str, chosen: &mut Vec<String>, names: &[Str
                 for n in names {
                     let mut on = chosen.contains(n);
                     if ui.checkbox(&mut on, n).changed() {
-                        if on {
-                            chosen.push(n.clone());
-                            chosen.sort_by_key(|c| names.iter().position(|x| x == c));
-                        } else {
-                            chosen.retain(|c| c != n);
-                        }
+                        toggle(chosen, on, n, names, || n.clone(), |c| c.as_str());
                     }
                 }
             });
         },
     );
+}
+
+/// Add or remove variable `n`, keeping the dataset's order.
+fn toggle<T>(
+    chosen: &mut Vec<T>,
+    on: bool,
+    n: &str,
+    names: &[String],
+    new: impl FnOnce() -> T,
+    name: impl Fn(&T) -> &str,
+) {
+    if on {
+        chosen.push(new());
+        chosen.sort_by_key(|c| names.iter().position(|x| x.as_str() == name(c)));
+    } else {
+        chosen.retain(|c| name(c) != n);
+    }
 }
 
 /// Model terms: tick a variable to include it; "categories" writes (VAR).
@@ -1022,12 +1032,7 @@ fn terms(
                     let pos = chosen.iter().position(|(c, _)| c == n);
                     let mut on = pos.is_some();
                     if ui.checkbox(&mut on, n).changed() {
-                        if on {
-                            chosen.push((n.clone(), false));
-                            chosen.sort_by_key(|(c, _)| names.iter().position(|x| x == c));
-                        } else {
-                            chosen.retain(|(c, _)| c != n);
-                        }
+                        toggle(chosen, on, n, names, || (n.clone(), false), |(c, _)| c.as_str());
                     }
                     if let Some(i) = chosen.iter().position(|(c, _)| c == n) {
                         ui.checkbox(&mut chosen[i].1, "categories")
