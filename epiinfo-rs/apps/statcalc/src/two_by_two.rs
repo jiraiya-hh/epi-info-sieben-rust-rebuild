@@ -86,21 +86,9 @@ impl TwoByTwoPanel {
 		let mut remove = None;
 		ui.horizontal_wrapped(|ui| {
 			for (k, cells) in self.strata.iter_mut().enumerate() {
-				ui.vertical(|ui| {
-					if multi {
-						ui.horizontal(|ui| {
-							ui.label(RichText::new(format!(
-								"Stratum {}",
-								k + 1
-							))
-							.strong());
-							if ui.small_button("Remove").clicked() {
-								remove = Some(k);
-							}
-						});
-					}
-					input_grid(ui, k, cells, parsed[k].as_ref().ok());
-				});
+				if stratum_input(ui, k, cells, parsed[k].as_ref().ok(), multi) {
+					remove = Some(k);
+				}
 				ui.add_space(24.0);
 			}
 		});
@@ -449,4 +437,30 @@ fn p(v: f64) -> String {
 	} else {
 		format!("{v:.4}")
 	}
+}
+
+/// "Stratum N" over a stratum's table; true when its Remove is clicked.
+fn stratum_header(ui: &mut egui::Ui, k: usize) -> bool {
+	ui.horizontal(|ui| {
+		ui.label(RichText::new(format!("Stratum {}", k + 1)).strong());
+		ui.small_button("Remove").clicked()
+	})
+	.inner
+}
+
+/// One stratum's table, with its "Stratum N" header when there are several;
+/// true when its Remove is clicked.
+fn stratum_input(
+	ui: &mut egui::Ui,
+	k: usize,
+	cells: &mut [String; 4],
+	parsed: Option<&[f64; 4]>,
+	multi: bool,
+) -> bool {
+	ui.vertical(|ui| {
+		let remove = multi && stratum_header(ui, k);
+		input_grid(ui, k, cells, parsed);
+		remove
+	})
+	.inner
 }
