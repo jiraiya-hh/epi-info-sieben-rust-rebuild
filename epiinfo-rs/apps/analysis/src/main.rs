@@ -1139,34 +1139,7 @@ impl App {
 					insert = self.variables_list(ui);
 				});
 			egui::ScrollArea::vertical().id_salt("commands-scroll").show(ui, |ui| {
-				for (group, cmds) in COMMANDS {
-					ui.add_space(6.0);
-					egui::CollapsingHeader::new(
-						egui::RichText::new(*group).strong(),
-					)
-					.id_salt(*group)
-					.default_open(true)
-					.show(ui, |ui| {
-						for (label, template) in *cmds {
-							if ui.selectable_label(false, *label)
-								.on_hover_text(*template)
-								.clicked()
-							{
-								match Dialog::for_command(label) {
-									Some(d) => {
-										self.dialog =
-											Some(d)
-									}
-									None => insert = Some((
-										template.to_string(
-										),
-										true,
-									)),
-								}
-							}
-						}
-					});
-				}
+				command_tree(ui, &mut self.dialog, &mut insert);
 				if let Some((t, own_line)) = insert {
 					self.insert(ctx, &t, own_line);
 				}
@@ -1587,6 +1560,40 @@ fn main() -> eframe::Result {
 			Ok(Box::new(app))
 		}),
 	)
+}
+
+/// The command tree, one collapsible group per kind of command.
+fn command_tree(
+	ui: &mut egui::Ui,
+	dialog: &mut Option<Dialog>,
+	insert: &mut Option<(String, bool)>,
+) {
+	for (group, cmds) in COMMANDS {
+		ui.add_space(6.0);
+		egui::CollapsingHeader::new(egui::RichText::new(*group).strong())
+			.id_salt(*group)
+			.default_open(true)
+			.show(ui, |ui| command_group(ui, cmds, dialog, insert));
+	}
+}
+
+/// One group of the command tree: a click opens the command's dialog, or
+/// inserts its template when it has none.
+fn command_group(
+	ui: &mut egui::Ui,
+	cmds: &[(&str, &str)],
+	dialog: &mut Option<Dialog>,
+	insert: &mut Option<(String, bool)>,
+) {
+	for (label, template) in cmds {
+		if !ui.selectable_label(false, *label).on_hover_text(*template).clicked() {
+			continue;
+		}
+		match Dialog::for_command(label) {
+			Some(d) => *dialog = Some(d),
+			None => *insert = Some((template.to_string(), true)),
+		}
+	}
 }
 
 /// The hint shown in an empty DIALOG answer box.
