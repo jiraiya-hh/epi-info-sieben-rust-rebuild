@@ -237,6 +237,22 @@ impl FieldDef {
 	}
 }
 
+/// A Codes field stores its columns as field ids ("#12"): put the field
+/// names in their place.
+fn name_code_columns(fields: &mut [StoredField]) {
+	let names: Vec<(i64, String)> =
+		fields.iter().map(|f| (f.field_id, f.def.name.clone())).collect();
+	for f in fields.iter_mut().filter(|f| f.def.kind == FieldType::Codes) {
+		let Some(head) = f.def.code_table.first_mut() else { continue };
+		for h in head.iter_mut().skip(1) {
+			let id = h.strip_prefix('#').and_then(|x| x.parse::<i64>().ok());
+			if let Some((_, n)) = names.iter().find(|(fid, _)| Some(*fid) == id) {
+				*h = n.clone();
+			}
+		}
+	}
+}
+
 #[cfg(test)]
 mod time_tests {
 	#[test]
@@ -1345,25 +1361,7 @@ impl Project {
 				fields.push(f);
 			}
 		}
-		// Codes: column → field ids resolved to field names
-		let names: Vec<(i64, String)> =
-			fields.iter().map(|f| (f.field_id, f.def.name.clone())).collect();
-		for f in fields.iter_mut().filter(|f| f.def.kind == FieldType::Codes) {
-			if let Some(head) = f.def.code_table.first_mut() {
-				for h in head.iter_mut().skip(1) {
-					if let Some(id) = h
-						.strip_prefix('#')
-						.and_then(|x| x.parse::<i64>().ok())
-					{
-						if let Some((_, n)) =
-							names.iter().find(|(fid, _)| *fid == id)
-						{
-							*h = n.clone();
-						}
-					}
-				}
-			}
-		}
+		name_code_columns(&mut fields);
 		let form = Form { view_id, name: fname, pages, fields };
 		self.ensure_data_tables(&form)?;
 		Ok(form)
