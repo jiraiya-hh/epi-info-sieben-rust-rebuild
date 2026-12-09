@@ -260,6 +260,16 @@ fn grid_table(form: &Form, page_id: i64, grid: &str) -> String {
 	format!("{}{page_id}{grid}", form.name)
 }
 
+/// Option, legal-values and comment-legal fields need their choices.
+fn check_choices(def: &FieldDef) -> Result<(), DataError> {
+	if matches!(def.kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal)
+		&& def.choices.is_empty()
+	{
+		return Err(DataError::Format(format!("{} needs its list of choices", def.name)));
+	}
+	Ok(())
+}
+
 /// Before anything is saved: a Mirror's field and a Codes table's fields
 /// must be on the form.
 fn check_links(form: &Form, def: &FieldDef) -> Result<(), DataError> {
@@ -1056,6 +1066,42 @@ impl Project {
 		})
 	}
 
+	/// The data column after an edit: dropped and re-added when the type
+	/// changed, renamed when only the name did.
+	fn change_data_column(
+		&self,
+		table: &str,
+		old: &FieldDef,
+		def: &FieldDef,
+		(renamed, retyped): (bool, bool),
+	) -> Result<(), DataError> {
+		if retyped {
+			if old.kind.has_data() {
+				self.db.batch(&format!(
+					"ALTER TABLE {} DROP COLUMN {};",
+					q(table),
+					q(&old.name)
+				))?;
+			}
+			if def.kind.has_data() {
+				self.db.batch(&format!(
+					"ALTER TABLE {} ADD COLUMN {} {};",
+					q(table),
+					q(&def.name),
+					def.kind.sql_type()
+				))?;
+			}
+		} else if renamed && def.kind.has_data() {
+			self.db.batch(&format!(
+				"ALTER TABLE {} RENAME COLUMN {} TO {};",
+				q(table),
+				q(&old.name),
+				q(&def.name)
+			))?;
+		}
+		Ok(())
+	}
+
 	/// Add a field to a page (at the end of the tab order).
 	pub fn add_field(
 		&mut self,
@@ -1077,16 +1123,7 @@ impl Project {
 				f.name
 			)));
 		}
-		if matches!(
-			def.kind,
-			FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal
-		) && def.choices.is_empty()
-		{
-			return Err(DataError::Format(format!(
-				"{} needs its list of choices",
-				def.name
-			)));
-		}
+		check_choices(def)?;
 		let related_id = self.related_view(&f, def)?;
 		check_links(&f, def)?;
 		let tab: i64 =
@@ -2142,16 +2179,7 @@ impl Project {
 				form.name, old.def.name
 			)));
 		}
-		if matches!(
-			def.kind,
-			FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal
-		) && def.choices.is_empty()
-		{
-			return Err(DataError::Format(format!(
-				"{} needs its list of choices",
-				def.name
-			)));
-		}
+		check_choices(def)?;
 		let table = form.page_table(old.page_id);
 		let related_id = self.related_view(form, def)?;
 		check_links(form, def)?;
@@ -2159,30 +2187,7 @@ impl Project {
 		if old.def.unique && (!def.unique || retyped) {
 			self.db.batch(&format!("DROP INDEX epi_unique_{field_id}"))?;
 		}
-		if retyped {
-			if old.def.kind.has_data() {
-				self.db.batch(&format!(
-					"ALTER TABLE {} DROP COLUMN {};",
-					q(&table),
-					q(&old.def.name)
-				))?;
-			}
-			if def.kind.has_data() {
-				self.db.batch(&format!(
-					"ALTER TABLE {} ADD COLUMN {} {};",
-					q(&table),
-					q(&def.name),
-					def.kind.sql_type()
-				))?;
-			}
-		} else if renamed && def.kind.has_data() {
-			self.db.batch(&format!(
-				"ALTER TABLE {} RENAME COLUMN {} TO {};",
-				q(&table),
-				q(&old.def.name),
-				q(&def.name)
-			))?;
-		}
+		self.change_data_column(&table, &old.def, def, (renamed, retyped))?;
 		if def.unique && (!old.def.unique || retyped) {
 			self.unique_index(&table, field_id, &def.name)?;
 		}
