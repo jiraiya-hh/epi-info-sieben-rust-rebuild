@@ -17,7 +17,8 @@ own code, R and CDC's sample projects.
 - **Download:** the [Releases](../../releases) page.
 - **How to use it:** the short guide behind Help in the start window
   ([guide.html](apps/launcher/src/guide.html); download it to read).
-- **Work on it:** [DEVELOPING.md](DEVELOPING.md), and
+- **Work on it:** [DEVELOPING.md](DEVELOPING.md) (build, tests and the
+  [coding style](DEVELOPING.md#coding-style)), and
   [HOW_WE_BUILT.md](HOW_WE_BUILT.md) for how it was made, measured against
   the Epi Info 7 user guide, and what to build next.
 

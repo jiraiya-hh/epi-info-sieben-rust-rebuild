@@ -172,8 +172,9 @@ cargo clippy --workspace --all-targets
 cargo test
 ```
 
-The limits are warnings, not errors: older long functions are being split
-one at a time. New code should not add to the warnings. Ubuntu packages:
+The limits are warnings, not errors. Since December 2026 no function is
+over 100 lines; keep it that way. Some deep-nesting warnings remain in
+older code. New code should not add to the warnings. Ubuntu packages:
 `rustfmt-1.97` and `rust-1.97-clippy`. Run `clippy` with the full path,
 `RUSTC=/usr/lib/rust-1.97/bin/rustc`, because `clippy-driver` does not
 accept a bare `rustc-1.97`.
