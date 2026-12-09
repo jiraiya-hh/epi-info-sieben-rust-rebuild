@@ -1,4 +1,7 @@
 //! Historical month and half-centimetre lookups for saved Epi Info programs.
+// generated tables: values such as -0.5236 are data, not rounded π, and
+// the table functions are long by nature
+#![allow(clippy::approx_constant, clippy::too_many_lines)]
 use super::{zscore, Sex};
 include!(concat!(env!("OUT_DIR"), "/enter_tables.rs"));
 

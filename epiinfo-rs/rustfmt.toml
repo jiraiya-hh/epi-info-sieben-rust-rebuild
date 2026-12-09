@@ -1,0 +1,4 @@
+# Same settings as the Linux kernel's own .rustfmt.toml for its Rust code.
+edition = "2021"
+newline_style = "Unix"
+use_small_heuristics = "Max"

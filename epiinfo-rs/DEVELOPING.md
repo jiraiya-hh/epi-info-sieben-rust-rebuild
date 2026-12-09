@@ -142,6 +142,40 @@ The CDC and R results are saved in the repository, so tests need neither.
 6. Look at it with `--screenshot`.
 7. Update the README.
 
+## Coding style
+
+We follow the spirit of the Linux kernel coding style
+(`Documentation/process/coding-style.rst`). As the kernel does for its own
+Rust code, `rustfmt` handles the layout (`rustfmt.toml` uses the kernel's
+settings).
+
+- **Short functions that do one thing.** Aim for about 50 lines (one or two
+  screens). `clippy` warns at 100 lines (`clippy.toml`). A long `match` over
+  commands becomes one small function per command.
+- **Shallow nesting.** More than three or four levels of indentation means
+  the function should be split. `clippy` warns at 5. Return early with `?`,
+  `let … else` and guard `if`s instead of nesting `if`/`else`.
+- **Comments say what and why, not how.** Put them above the function, not
+  scattered through its body.
+- **Names:** descriptive for public items, short for locals (`i`, `n`,
+  `row`). No clever macros. Use type aliases only rarely.
+- **Not taken from the C guide:** 8-wide tabs, 80 columns, brace placement
+  (`rustfmt` decides these) and `goto` cleanup (`?` and `Drop` do it).
+
+Before committing:
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets
+cargo test
+```
+
+The limits are warnings, not errors: older long functions are being split
+one at a time. New code should not add to the warnings. Ubuntu packages:
+`rustfmt-1.97` and `rust-1.97-clippy`. Run `clippy` with the full path,
+`RUSTC=/usr/lib/rust-1.97/bin/rustc`, because `clippy-driver` does not
+accept a bare `rustc-1.97`.
+
 ## Windows speed test
 
 Use the same Windows PC, local drive, power mode and copy of CDC's

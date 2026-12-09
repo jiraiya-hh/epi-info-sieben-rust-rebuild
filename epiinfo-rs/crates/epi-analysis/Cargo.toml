@@ -16,3 +16,6 @@ serde_json.workspace = true
 
 [dev-dependencies]
 epi-graph.workspace = true
+
+[lints]
+workspace = true

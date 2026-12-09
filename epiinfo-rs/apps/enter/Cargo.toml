@@ -20,3 +20,6 @@ image = { workspace = true, features = ["jpeg", "webp"] }
 serde_json.workspace = true
 epi-map.workspace = true
 epi-graph.workspace = true
+
+[lints]
+workspace = true

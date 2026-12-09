@@ -22,3 +22,6 @@ egui_extras = { workspace = true, features = ["svg", "svg_text", "svg_images"] }
 image.workspace = true
 serde_json.workspace = true
 tempfile = "3"
+
+[lints]
+workspace = true

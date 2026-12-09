@@ -36,3 +36,9 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 lto = "thin"
 codegen-units = 4
 strip = true
+
+# Coding style limits (see DEVELOPING.md "Coding style"). Warnings, not
+# errors: existing long functions are split a step at a time.
+[workspace.lints.clippy]
+too_many_lines = "warn"
+excessive_nesting = "warn"

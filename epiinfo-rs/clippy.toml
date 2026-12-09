@@ -1,0 +1,5 @@
+# Kernel coding-style spirit: a function fits a screen or two and does one
+# thing; deep nesting means it should be split. Thresholds are the ceiling,
+# not the goal (aim for about 50 lines and 3-4 levels).
+too-many-lines-threshold = 100
+excessive-nesting-threshold = 5

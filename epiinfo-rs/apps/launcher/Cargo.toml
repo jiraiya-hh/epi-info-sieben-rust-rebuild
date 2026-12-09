@@ -15,3 +15,6 @@ path = "src/main.rs"
 epi-ui.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 image.workspace = true
+
+[lints]
+workspace = true
