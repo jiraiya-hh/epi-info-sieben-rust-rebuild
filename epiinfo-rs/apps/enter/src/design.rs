@@ -6,7 +6,7 @@
 
 use crate::model::Entry;
 use eframe::egui;
-use epi_data::project::{comment_code, FieldDef, FieldType, Form, RuleKind};
+use epi_data::project::{comment_code, FieldDef, FieldType, Form, RuleKind, StoredField};
 
 /// The field being edited, as typed.
 #[derive(Debug, Clone, PartialEq)]
@@ -235,30 +235,8 @@ impl Draft {
 		}
 	}
 
-	/// The field definition, or what is wrong with the draft.
-	pub fn def(&self) -> Result<FieldDef, String> {
-		let name = self.name.trim();
-		if name.is_empty() {
-			return Err(if self.prompt.trim().is_empty() {
-				"type the question".into()
-			} else {
-				"give the field a name (letters, digits, _; e.g. Age)".into()
-			});
-		}
-		epi_data::project::check_name(name)?;
-		let mut d = FieldDef::new(
-			name,
-			if self.prompt.trim().is_empty() { name } else { self.prompt.trim() },
-			self.kind,
-		);
-		d.unique =
-			self.unique && matches!(self.kind, FieldType::Text | FieldType::Uppercase);
-		d.required = self.required && self.kind.has_data();
-		d.read_only = self.read_only || self.kind == FieldType::AutoId;
-		(d.top, d.left) = (self.top, self.left);
-		d.repeat_last = self.repeat_last
-			&& self.kind.has_data()
-			&& !matches!(self.kind, FieldType::Image | FieldType::AutoId);
+	/// Limits of number, date and text fields.
+	fn limits(&self, d: &mut FieldDef) -> Result<(), String> {
 		let opt = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_string());
 		match self.kind {
 			FieldType::Number => {
@@ -294,6 +272,14 @@ impl Draft {
 						)?);
 				}
 			}
+			_ => {}
+		}
+		Ok(())
+	}
+
+	/// Choices, grid columns, mirror, codes, group and related-form settings.
+	fn lists(&self, d: &mut FieldDef) -> Result<(), String> {
+		match self.kind {
 			FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal => {
 				d.choices = self
 					.choices
@@ -363,6 +349,35 @@ impl Draft {
 			}
 			_ => {}
 		}
+		Ok(())
+	}
+
+	/// The field definition, or what is wrong with the draft.
+	pub fn def(&self) -> Result<FieldDef, String> {
+		let name = self.name.trim();
+		if name.is_empty() {
+			return Err(if self.prompt.trim().is_empty() {
+				"type the question".into()
+			} else {
+				"give the field a name (letters, digits, _; e.g. Age)".into()
+			});
+		}
+		epi_data::project::check_name(name)?;
+		let mut d = FieldDef::new(
+			name,
+			if self.prompt.trim().is_empty() { name } else { self.prompt.trim() },
+			self.kind,
+		);
+		d.unique =
+			self.unique && matches!(self.kind, FieldType::Text | FieldType::Uppercase);
+		d.required = self.required && self.kind.has_data();
+		d.read_only = self.read_only || self.kind == FieldType::AutoId;
+		(d.top, d.left) = (self.top, self.left);
+		d.repeat_last = self.repeat_last
+			&& self.kind.has_data()
+			&& !matches!(self.kind, FieldType::Image | FieldType::AutoId);
+		self.limits(&mut d)?;
+		self.lists(&mut d)?;
 		Ok(d)
 	}
 }
@@ -600,6 +615,46 @@ pub enum Action {
 	ChooseNew,
 }
 
+/// One field in the outline: select it to edit, or move it up or down.
+fn field_row(
+	ui: &mut egui::Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	(form, fields): (&Form, &[StoredField]),
+	k: usize,
+	f: &StoredField,
+) {
+	let selected = d.draft.field_id == Some(f.field_id);
+	let r = ui
+		.selectable_label(
+			selected,
+			egui::RichText::new(format!("{}  ·  {}", f.def.name, short(f.def.kind))),
+		)
+		.on_hover_text(f.def.kind.label());
+	if r.clicked() && !selected && leave(e, d) {
+		// read again: leaving may just have saved a change
+		let form = e.form.clone();
+		let rules = e.project.rules(&form).unwrap_or_default();
+		if let Some(idx) = form.fields.iter().position(|x| x.field_id == f.field_id) {
+			let mut dr =
+				Draft::of(f.field_id, &form.fields[idx].def).with_rules(&rules);
+			dr.beside = epi_data::project::beside_previous(&form, idx);
+			d.open(dr);
+		}
+	}
+	ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+		for (up, sym) in [(false, "↓"), (true, "↑")] {
+			let can = if up { k > 0 } else { k + 1 < fields.len() };
+			if ui.add_enabled(can, egui::Button::new(sym).small()).clicked() {
+				if let Err(err) = e.project.move_field(form, f.field_id, up) {
+					d.message = err.to_string();
+				}
+				let _ = e.reload();
+			}
+		}
+	});
+}
+
 /// The left column: pages and their fields.
 pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	let form = e.form.clone();
@@ -662,47 +717,7 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 		ui.label(egui::RichText::new("none yet").weak());
 	}
 	for (k, f) in fields.iter().enumerate() {
-		ui.horizontal(|ui| {
-			let selected = d.draft.field_id == Some(f.field_id);
-			let r = ui
-				.selectable_label(
-					selected,
-					egui::RichText::new(format!(
-						"{}  ·  {}",
-						f.def.name,
-						short(f.def.kind)
-					)),
-				)
-				.on_hover_text(f.def.kind.label());
-			if r.clicked() && !selected && leave(e, d) {
-				// read again: leaving may just have saved a change
-				let form = e.form.clone();
-				let rules = e.project.rules(&form).unwrap_or_default();
-				if let Some(idx) =
-					form.fields.iter().position(|x| x.field_id == f.field_id)
-				{
-					let mut dr = Draft::of(f.field_id, &form.fields[idx].def)
-						.with_rules(&rules);
-					dr.beside = epi_data::project::beside_previous(&form, idx);
-					d.open(dr);
-				}
-			}
-			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-				for (up, sym) in [(false, "↓"), (true, "↑")] {
-					let can = if up { k > 0 } else { k + 1 < fields.len() };
-					if ui.add_enabled(can, egui::Button::new(sym).small())
-						.clicked()
-					{
-						if let Err(err) =
-							e.project.move_field(&form, f.field_id, up)
-						{
-							d.message = err.to_string();
-						}
-						let _ = e.reload();
-					}
-				}
-			});
-		});
+		ui.horizontal(|ui| field_row(ui, e, d, (&form, &fields), k, f));
 	}
 	ui.add_space(6.0);
 	ui.horizontal(|ui| {
