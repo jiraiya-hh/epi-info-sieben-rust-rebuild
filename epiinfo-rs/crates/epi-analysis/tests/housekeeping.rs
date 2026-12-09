@@ -342,6 +342,20 @@ fn delete_tables_project_form_runsilent_logs() {
     assert!(!db.has_table("Cases").unwrap());
 }
 
+/// After DELETE TABLES drops a form's data table, READ of the form puts the
+/// table back empty (as Enter does) and gives 0 records instead of an error.
+#[test]
+fn read_after_delete_tables_gives_an_empty_form() {
+    let dir = tmp().join("delete-tables-then-read");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = project_with_records(&dir, "cases.db", "Cases", 3);
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    run(&mut s, &format!("DELETE TABLES {{{0}}}:Cases RUNSILENT\nREAD {{{0}}}:Cases\n", path.display())).unwrap();
+    assert!(s.output.contains("0 records"), "{}", s.output);
+    let db = epi_data::db::Db::sqlite(&path).unwrap();
+    assert!(db.has_table("Cases").unwrap());
+}
+
 #[test]
 fn delete_tables_open_source_follows_cdc() {
     let dir = tmp().join("delete-tables-open-source");

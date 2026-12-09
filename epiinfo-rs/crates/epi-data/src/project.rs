@@ -1029,7 +1029,41 @@ impl Project {
                 }
             }
         }
-        Ok(Form { view_id, name: fname, pages, fields })
+        let form = Form { view_id, name: fname, pages, fields };
+        self.ensure_data_tables(&form)?;
+        Ok(form)
+    }
+
+    /// Recreate a form's data tables, empty, when they are missing (DELETE
+    /// TABLES drops a data table and keeps the form's design). Epi Info 7's
+    /// Enter does the same on opening such a form (EnterMainForm.cs,
+    /// CreateDataTableForView); it asks for a table name and starting ID, here
+    /// the stored name is kept and numbering starts at 1.
+    fn ensure_data_tables(&self, form: &Form) -> Result<(), DataError> {
+        if !self.db.has_table(&form.name)? {
+            self.db.batch(&format!(
+                "CREATE TABLE {} (UniqueKey INTEGER PRIMARY KEY AUTOINCREMENT, RECSTATUS INTEGER NOT NULL DEFAULT 1, GlobalRecordId TEXT NOT NULL UNIQUE,
+                  FKEY TEXT, FirstSaveLogonName TEXT, FirstSaveTime TEXT, LastSaveLogonName TEXT, LastSaveTime TEXT);",
+                q(&form.name)
+            ))?;
+        }
+        for page in &form.pages {
+            let table = form.page_table(page.page_id);
+            if self.db.has_table(&table)? {
+                continue;
+            }
+            let mut cols = vec!["GlobalRecordId TEXT PRIMARY KEY".to_string()];
+            for f in form.fields.iter().filter(|f| f.page_id == page.page_id && f.def.kind.has_data()) {
+                cols.push(format!("{} {}", q(&f.def.name), f.def.kind.sql_type()));
+            }
+            self.db.batch(&format!("CREATE TABLE {} ({});", q(&table), cols.join(", ")))?;
+            // a page table holds one row per record, as add_page makes it
+            self.db.exec(&format!("INSERT INTO {} (GlobalRecordId) SELECT GlobalRecordId FROM {}", q(&table), q(&form.name)), &[])?;
+            for f in form.fields.iter().filter(|f| f.page_id == page.page_id && f.def.unique) {
+                self.unique_index(&table, f.field_id, &f.def.name)?;
+            }
+        }
+        Ok(())
     }
 
     /// A grid's columns from metaGridColumns (system columns left out).
