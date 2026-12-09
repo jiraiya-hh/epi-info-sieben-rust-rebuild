@@ -2,7 +2,7 @@
 //! boxes, turned into values and checked on save; moving between records;
 //! a demo project. Tested on its own.
 
-use epi_analysis::program::{eval, parse_expr, Expr, Val};
+use epi_analysis::program::{eval, parse_expr, DefineScope, Expr, Val};
 use epi_data::project::{comment_code, parse_entry, validate, FieldDef, FieldType, FieldValue, Form, Project, RecordId, RuleKind};
 use epi_data::{Column, ColumnData, Dataset};
 use epi_data::DataError;
@@ -666,10 +666,11 @@ impl Entry {
         let code = self.project.foreign_check_code(&self.form)?;
         self.cc = crate::checkcode::parse(&code, &self.form.name);
         for d in &self.cc.defines {
-            if !self.cc_vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(d)) {
-                self.cc_vars.push((d.clone(), String::new()));
+            if !self.cc_vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
+                self.cc_vars.push((d.name.clone(), String::new()));
             }
         }
+        self.load_permanent_values();
         self.cc_reset();
         self.rules.clear();
         self.rule_texts.clear();
@@ -683,6 +684,48 @@ impl Entry {
             }
         }
         Ok(())
+    }
+
+    /// PERMANENT variables shared with Analysis: reload their values from
+    /// the shared file into this form's slots (a define in the form declares
+    /// which ones this form uses).
+    fn load_permanent_values(&mut self) {
+        let map = epi_analysis::program::load_permanents();
+        for (name, (_, value)) in map {
+            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+                slot.1 = val_text(FieldType::Text, &value);
+            }
+        }
+    }
+
+    /// STANDARD defines belong to the record being entered: opening another
+    /// record starts them empty again (GLOBAL and PERMANENT keep theirs).
+    fn reset_standard_defines(&mut self) {
+        for d in self.cc.defines.iter().filter(|d| d.scope == DefineScope::Standard) {
+            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
+                slot.1.clear();
+            }
+        }
+    }
+
+    /// This form's GLOBAL defines and their values, to carry into a related form.
+    pub fn globals(&self) -> Vec<(String, String)> {
+        self.cc_vars
+            .iter()
+            .filter(|(n, _)| self.cc.defines.iter().any(|d| d.name.eq_ignore_ascii_case(n) && d.scope == DefineScope::Global))
+            .cloned()
+            .collect()
+    }
+
+    /// Take GLOBAL values from the form that opened this related form.
+    pub fn adopt_globals(&mut self, globals: &[(String, String)]) {
+        for (name, value) in globals {
+            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                slot.1 = value.clone();
+            } else {
+                self.cc_vars.push((name.clone(), value.clone()));
+            }
+        }
     }
 
     /// Which fields show now (the "show only if" rules on what is typed).
@@ -950,6 +993,7 @@ impl Entry {
         // a record just shown: its Codes values are as stored, not choices
         self.codes_seen = self.buf.clone();
         self.page = 0;
+        self.reset_standard_defines();
         if to == Position::New {
             self.apply_defaults();
         }
@@ -1102,6 +1146,36 @@ mod tests {
         );
         e.cc_run(&Scope::Record, When::After);
         assert_eq!(get(&e, "Age").parse::<f64>().unwrap(), 50.);
+    }
+
+    #[test]
+    fn define_standard_resets_and_global_survives_a_new_record() {
+        use crate::checkcode::{Scope, When};
+        let mut e = demo("define-scope.db");
+        e.cc = crate::checkcode::parse(
+            "Record\nBefore\nDEFINE G GLOBAL NUMERIC\nASSIGN G = 5\nDEFINE S STANDARD NUMERIC\nASSIGN S = 10\nEnd-Before\nEnd-Record",
+            "Outbreak",
+        );
+        for d in &e.cc.defines {
+            if !e.cc_vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
+                e.cc_vars.push((d.name.clone(), String::new()));
+            }
+        }
+        let var = |e: &Entry, name: &str| {
+            e.cc_vars.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone()).unwrap_or_default()
+        };
+
+        assert!(e.go(Position::New).unwrap());
+        e.cc_run(&Scope::Record, When::Before);
+        assert_eq!(var(&e, "G"), "5");
+        assert_eq!(var(&e, "S"), "10");
+
+        // Opening the next record resets the STANDARD define; GLOBAL keeps its value.
+        assert!(e.go(Position::New).unwrap());
+        assert_eq!(var(&e, "G"), "5");
+        assert_eq!(var(&e, "S"), "");
+        e.cc_run(&Scope::Record, When::Before);
+        assert_eq!(var(&e, "S"), "10");
     }
 
     #[test]

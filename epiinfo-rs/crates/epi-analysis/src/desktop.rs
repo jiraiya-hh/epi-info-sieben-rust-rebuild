@@ -21,23 +21,99 @@ pub fn beep() -> io::Result<()> {
     }
 }
 
-/// Submit a report to the default printer. Current output is plain UTF-8 text.
+/// Open the current output (as a web page) or a named report in the default
+/// browser. The user prints with the browser's Print (Ctrl+P); Epi Info 7
+/// prints directly on Windows, while here every system uses the browser.
 pub fn print_report(file: Option<&std::path::Path>, text: &str) -> io::Result<()> {
-    use std::io::Write;
-    use std::process::Stdio;
-    let mut command = Command::new("lp");
-    if let Some(path) = file {
-        if !path.is_file() { return Err(io::Error::new(io::ErrorKind::NotFound, path.display().to_string())); }
-        command.arg(path.canonicalize()?);
+    let windows = cfg!(target_os = "windows");
+    let path = match file {
+        Some(path) => {
+            if !path.is_file() { return Err(io::Error::new(io::ErrorKind::NotFound, path.display().to_string())); }
+            path.to_path_buf()
+        }
+        None => {
+            let dir = epi_data::temp_dir();
+            std::fs::create_dir_all(&dir)?;
+            let page = dir.join("epiinfo-output.html");
+            std::fs::write(&page, output_page(text))?;
+            page
+        }
+    };
+    Command::new(opener(windows)).arg(&path).spawn().map(|_| ())
+        .map_err(|err| io::Error::new(err.kind(), format!("Could not open {} in your browser: {err}", path.display())))
+}
+
+/// The current output wrapped as a standalone page, like the Analysis window's
+/// "Save as web page".
+fn output_page(text: &str) -> String {
+    let esc = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    format!(
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Analysis output</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\n</style></head><body>\n<h1>Analysis output</h1>\n<pre>{esc}</pre>\n</body></html>\n"
+    )
+}
+
+/// What kind of thing EXECUTE should open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetKind {
+    /// A web or mail address: the platform opener shows it.
+    Url,
+    /// A file shown by the platform opener.
+    Document,
+    /// A program run directly (or through `cmd /C` on Windows for .bat/.cmd).
+    Program,
+}
+
+/// Decide what kind of EXECUTE target `word` is.
+///
+/// `is_file` reports whether the resolved name exists as a file, and
+/// `executable` whether this platform marks it runnable (the executable bit
+/// on Unix). On Windows, `.exe`, `.bat` and `.cmd` names are programs even
+/// though `.bat` and `.cmd` are scripts, matching CDC's Enter rule.
+pub fn target_kind(word: &str, is_file: bool, executable: bool, windows: bool) -> TargetKind {
+    let lower = word.trim().trim_matches(|c| c == '"' || c == '\'').to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:") {
+        return TargetKind::Url;
     }
-    let mut job = command.stdin(if file.is_some() { Stdio::null() } else { Stdio::piped() })
-        .stdout(Stdio::null()).stderr(Stdio::piped()).spawn()
-        .map_err(|err| io::Error::new(err.kind(), format!("Could not start the CUPS lp print client: {err}")))?;
-    let written = job.stdin.take().map(|mut stdin| stdin.write_all(text.as_bytes())).transpose();
-    let result = job.wait_with_output()?;
-    if !result.status.success() { return Err(io::Error::other(String::from_utf8_lossy(&result.stderr).trim().to_owned())); }
-    written?;
-    Ok(())
+    if !is_file {
+        return TargetKind::Program;
+    }
+    if windows {
+        let ext = std::path::Path::new(&lower).extension().and_then(|s| s.to_str());
+        return if matches!(ext, Some(e) if e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd")) {
+            TargetKind::Program
+        } else {
+            TargetKind::Document
+        };
+    }
+    if executable { TargetKind::Program } else { TargetKind::Document }
+}
+
+/// Whether the resolved file is runnable on this platform. Windows is handled
+/// by `target_kind`; here only the Unix executable bit needs checking.
+fn is_executable_file(file: &std::path::Path) -> io::Result<bool> {
+    if !file.is_file() {
+        return Ok(false);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        Ok(file.metadata()?.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(false)
+    }
+}
+
+fn opener(windows: bool) -> &'static str {
+    if cfg!(target_os = "macos") { "open" } else if windows { "explorer" } else { "xdg-open" }
+}
+
+fn is_batch(word: &str) -> bool {
+    std::path::Path::new(word)
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("bat") || ext.eq_ignore_ascii_case("cmd"))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -56,27 +132,34 @@ impl Launch {
         let mut missing = None;
         for words in &self.targets {
             let (first,args) = words.split_first().ok_or_else(|| io::Error::other("EXECUTE needs a file or program"))?;
+            let windows = cfg!(target_os = "windows");
             let file = epi_data::resolve(base, first);
-            let mut command;
-            if file.is_file() {
-                #[cfg(unix)]
-                let executable = {
-                    use std::os::unix::fs::PermissionsExt;
-                    file.metadata()?.permissions().mode() & 0o111 != 0
-                };
-                #[cfg(not(unix))]
-                let executable = file.extension().and_then(|s| s.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("exe"));
-                if executable {
-                    command = Command::new(file.canonicalize()?);
-                } else {
-                    if !args.is_empty() { return Err(io::Error::other("A document takes no program arguments")); }
-                    let opener = if cfg!(target_os="macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
-                    command = Command::new(opener);
-                    command.arg(file.canonicalize()?);
+            let kind = target_kind(first, file.is_file(), is_executable_file(&file)?, windows);
+            let mut command = match kind {
+                TargetKind::Url => {
+                    if !args.is_empty() { return Err(io::Error::other("A web or mail address takes no program arguments")); }
+                    let mut c = Command::new(opener(windows));
+                    c.arg(first);
+                    c
                 }
-            } else {
-                command = Command::new(first);
-            }
+                TargetKind::Document => {
+                    if !args.is_empty() { return Err(io::Error::other("A document takes no program arguments")); }
+                    let mut c = Command::new(opener(windows));
+                    c.arg(file.canonicalize()?);
+                    c
+                }
+                TargetKind::Program => {
+                    if file.is_file() && windows && is_batch(first) {
+                        let mut c = Command::new("cmd");
+                        c.arg("/C").arg(file.canonicalize()?);
+                        c
+                    } else if file.is_file() {
+                        Command::new(file.canonicalize()?)
+                    } else {
+                        Command::new(first)
+                    }
+                }
+            };
             match command.args(args).current_dir(base).spawn() {
                 Ok(child) => return Ok(child),
                 Err(err) if err.kind() == io::ErrorKind::NotFound => missing = Some(err),
@@ -95,5 +178,39 @@ impl Launch {
             std::thread::spawn(move || { let _ = child.wait(); });
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{target_kind, TargetKind};
+
+    #[test]
+    fn classify_urls() {
+        for url in [
+            "https://example.com",
+            "http://example.com/report.pdf",
+            "mailto:name@example.com",
+            "HTTP://EXAMPLE.COM",
+        ] {
+            assert_eq!(target_kind(url, false, false, false), TargetKind::Url, "{url}");
+            assert_eq!(target_kind(url, false, false, true), TargetKind::Url, "{url}");
+        }
+    }
+
+    #[test]
+    fn classify_documents_and_programs() {
+        assert_eq!(target_kind("report.pdf", true, false, false), TargetKind::Document);
+        assert_eq!(target_kind("report.pdf", true, false, true), TargetKind::Document);
+        // Windows rules: .exe, .bat and .cmd are programs, even as scripts.
+        assert_eq!(target_kind("tool.exe", true, false, true), TargetKind::Program);
+        assert_eq!(target_kind("run.bat", true, false, true), TargetKind::Program);
+        assert_eq!(target_kind("run.cmd", true, false, true), TargetKind::Program);
+        // Away from Windows a .bat is just a document unless the executable bit is set.
+        assert_eq!(target_kind("run.bat", true, false, false), TargetKind::Document);
+        assert_eq!(target_kind("run.bat", true, true, false), TargetKind::Program);
+        // An executable file runs directly; a name with no file is found on PATH.
+        assert_eq!(target_kind("tool", true, true, false), TargetKind::Program);
+        assert_eq!(target_kind("notepad", false, false, false), TargetKind::Program);
     }
 }

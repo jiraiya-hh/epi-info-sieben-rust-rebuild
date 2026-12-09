@@ -17,7 +17,7 @@
 //! (`Project::write_check_code`), but Enter runs them from `metaRules`;
 //! this module runs only code that is not ours.
 
-use epi_analysis::program::{eval, parse_expr, Expr, Val};
+use epi_analysis::program::{eval, parse_expr, DefineScope, Expr, Val};
 use epi_data::{Column, ColumnData, Dataset};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,9 +40,18 @@ pub enum Scope {
 }
 
 #[derive(Debug, Clone)]
+pub struct Define {
+    pub name: String,
+    pub scope: DefineScope,
+    pub kind: Option<String>,
+    pub expr: Option<Expr>,
+}
+
+#[derive(Debug, Clone)]
 pub enum Stmt {
     If { cond: Expr, then: Vec<Stmt>, otherwise: Vec<Stmt> },
     Assign { field: String, expr: Expr },
+    Define(Define),
     Execute(epi_analysis::desktop::Launch),
     Beep,
     AutoSearch(Vec<String>),
@@ -75,7 +84,7 @@ pub struct Program {
     pub objects: epi_analysis::program::portable::Objects,
     pub blocks: Vec<Block>,
     /// Variables made by DEFINE (they hold values, not stored).
-    pub defines: Vec<String>,
+    pub defines: Vec<Define>,
     /// Lines that could not be read (line, why).
     pub problems: Vec<String>,
 }
@@ -325,10 +334,16 @@ pub fn parse(code: &str, form: &str) -> Program {
                         .and_then(|class| p.objects.define(&declaration[0], class)) { p.problems.push(err); }
                     continue;
                 }
-                if let Some(n) = declaration.first() {
-                    if !p.defines.iter().any(|d| d.eq_ignore_ascii_case(n)) {
-                        p.defines.push(n.clone());
+                match parse_define(rest, form) {
+                    Ok(d) => {
+                        if !p.defines.iter().any(|x| x.name.eq_ignore_ascii_case(&d.name)) {
+                            p.defines.push(d.clone());
+                        }
+                        if when.is_some() {
+                            push(&mut stack, &mut body, Stmt::Define(d));
+                        }
                     }
+                    Err(err) => p.problems.push(format!("{line}: {err}")),
                 }
             }
             _ if when.is_none() => {
@@ -554,6 +569,96 @@ fn dialog(rest: &str) -> Option<(String, String)> {
     Some((text, title))
 }
 
+/// A DEFINE's name: a plain identifier or `[Name With Spaces]`.
+fn define_name(s: &str) -> Option<(String, &str)> {
+    let s = s.trim_start();
+    if let Some(rest) = s.strip_prefix('[') {
+        let end = rest.find(']')?;
+        return Some((rest[..end].trim().to_string(), rest[end + 1..].trim_start()));
+    }
+    let end = s.find(|c: char| c.is_whitespace() || c == '=').unwrap_or(s.len());
+    if end == 0 { return None; }
+    let name = &s[..end];
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') { return None; }
+    Some((name.to_string(), s[end..].trim_start()))
+}
+
+/// The optional STANDARD / GLOBAL / PERMANENT word, and the text after it.
+fn take_scope(s: &str) -> (Option<DefineScope>, &str) {
+    for (kw, sc) in [
+        ("STANDARD", DefineScope::Standard),
+        ("GLOBAL", DefineScope::Global),
+        ("PERMANENT", DefineScope::Permanent),
+    ] {
+        if word_at(s, 0, kw) {
+            return (Some(sc), s[kw.len()..].trim_start());
+        }
+    }
+    (None, s)
+}
+
+/// A plain type word (NUMERIC, TEXTINPUT, …), and the text after it.
+fn take_plain_word(s: &str) -> (String, &str) {
+    let s = s.trim_start();
+    let end = s.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).unwrap_or(s.len());
+    (s[..end].to_string(), s[end..].trim_start())
+}
+
+fn skip_quoted_prompt(s: &str) -> &str {
+    let s = s.trim_start();
+    if let Some(rest) = s.strip_prefix('"') {
+        if let Some(end) = rest.find('"') {
+            return rest[end + 1..].trim_start();
+        }
+    }
+    s
+}
+
+fn skip_paren_prompt(s: &str) -> &str {
+    let s = s.trim_start();
+    if let Some(rest) = s.strip_prefix('(') {
+        if let Some(end) = rest.find(')') {
+            return rest[end + 1..].trim_start();
+        }
+    }
+    s
+}
+
+/// `DEFINE name [SCOPE] [TYPE] [prompt] [= expression]` (Epi Info 7's two
+/// DEFINE forms put together: the declaration form, or the value form with
+/// an expression where the type may be left out).
+fn parse_define(rest: &str, form: &str) -> Result<Define, String> {
+    let s = rest.trim();
+    let (name, mut tail) = define_name(s).ok_or_else(|| "DEFINE needs a variable name".to_string())?;
+    let (scope, after_scope) = take_scope(tail);
+    tail = after_scope;
+    let scope = scope.unwrap_or(DefineScope::Standard);
+    let kind = if tail.is_empty() || tail.starts_with('=') || tail.starts_with('"') || tail.starts_with('(') {
+        None
+    } else {
+        let (word, after_type) = take_plain_word(tail);
+        tail = after_type;
+        Some(word.to_ascii_uppercase())
+    };
+    if tail.starts_with('"') {
+        tail = skip_quoted_prompt(tail);
+    } else if tail.starts_with('(') {
+        tail = skip_paren_prompt(tail);
+    }
+    let expr = if tail.starts_with('=') {
+        let e = tail[1..].trim();
+        if e.is_empty() {
+            return Err(format!("DEFINE {name}: expected an expression after '='"));
+        }
+        Some(parse_expr(&tidy_expr(&own_all(e, form))).map_err(|err| err.message)?)
+    } else if tail.is_empty() {
+        None
+    } else {
+        return Err(format!("DEFINE {name}: expected '=' or end of line after {tail}"));
+    };
+    Ok(Define { name, scope, kind, expr })
+}
+
 /// What running a block changed, for Enter to show.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Effects {
@@ -614,6 +719,40 @@ pub fn run(p: &Program, scope: &Scope, when: When, rec: &mut Record) -> Effects 
     fx
 }
 
+fn set_cc_var(rec: &mut Record, name: &str, value: String) {
+    if let Some(slot) = rec.vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+        slot.1 = value;
+    } else {
+        rec.vars.push((name.to_string(), value));
+    }
+}
+
+fn define_scope_of(p: &Program, name: &str) -> Option<DefineScope> {
+    p.defines.iter().find(|d| d.name.eq_ignore_ascii_case(name)).map(|d| d.scope)
+}
+
+fn define_kind_of(p: &Program, name: &str) -> Option<String> {
+    p.defines.iter().find(|d| d.name.eq_ignore_ascii_case(name)).and_then(|d| d.kind.clone())
+}
+
+/// Put one PERMANENT value into the shared file (the other permanents stay).
+fn save_permanent_value(p: &Program, name: &str, value: &Val) -> Result<(), String> {
+    let mut map = epi_analysis::program::load_permanents();
+    map.retain(|n, _| !n.eq_ignore_ascii_case(name));
+    map.insert(name.to_string(), (define_kind_of(p, name), value.clone()));
+    epi_analysis::program::save_permanent_file(&map)
+}
+
+/// Declare a missing PERMANENT variable, unless it is already on disk.
+fn ensure_permanent_value(name: &str, kind: Option<&str>) -> Result<(), String> {
+    let mut map = epi_analysis::program::load_permanents();
+    if map.keys().any(|n| n.eq_ignore_ascii_case(name)) {
+        return Ok(());
+    }
+    map.insert(name.to_string(), (kind.map(str::to_string), Val::Missing));
+    epi_analysis::program::save_permanent_file(&map)
+}
+
 fn set(list: &mut Vec<(String, bool)>, names: &[String], on: bool) {
     for n in names {
         list.retain(|(x, _)| !x.eq_ignore_ascii_case(n));
@@ -648,8 +787,15 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
                         if let Some(i) = rec.field(field) {
                             let kind = rec.form.fields[i].def.kind;
                             rec.buf[i] = crate::model::val_text(kind, &v);
-                        } else if let Some(slot) = rec.vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(field)) {
-                            slot.1 = crate::model::val_text(epi_data::project::FieldType::Text, &v);
+                        } else if rec.vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(field)) {
+                            if let Some(slot) = rec.vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(field)) {
+                                slot.1 = crate::model::val_text(epi_data::project::FieldType::Text, &v);
+                            }
+                            if define_scope_of(p, field) == Some(DefineScope::Permanent) {
+                                if let Err(e) = save_permanent_value(p, field, &v) {
+                                    fx.problems.push(format!("ASSIGN {field}: {e}"));
+                                }
+                            }
                         } else {
                             fx.problems.push(format!("ASSIGN {field}: no such field on this form"));
                         }
@@ -657,6 +803,36 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
                     Err(e) => fx.problems.push(format!("ASSIGN {field}: {e}")),
                 }
             }
+            Stmt::Define(d) => match &d.expr {
+                Some(e) => {
+                    let mut expr = e.clone();
+                    match p.objects.bind(&mut expr).and_then(|()| epi_analysis::program::eval_with_notes(&expr, &rec.dataset(), 0, &mut |s| fx.notes.push(format!("{}: {s}", d.name)))) {
+                        Ok(v) => {
+                            set_cc_var(rec, &d.name, crate::model::val_text(epi_data::project::FieldType::Text, &v));
+                            if d.scope == DefineScope::Permanent {
+                                if let Err(e) = save_permanent_value(p, &d.name, &v) {
+                                    fx.problems.push(format!("DEFINE {}: {e}", d.name));
+                                }
+                            }
+                        }
+                        Err(e) => fx.problems.push(format!("DEFINE {}: {e}", d.name)),
+                    }
+                }
+                None => match d.scope {
+                    DefineScope::Standard => set_cc_var(rec, &d.name, String::new()),
+                    DefineScope::Global => {
+                        if !rec.vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
+                            rec.vars.push((d.name.clone(), String::new()));
+                        }
+                    }
+                    DefineScope::Permanent => {
+                        set_cc_var(rec, &d.name, String::new());
+                        if let Err(e) = ensure_permanent_value(&d.name, d.kind.as_deref()) {
+                            fx.problems.push(format!("DEFINE {}: {e}", d.name));
+                        }
+                    }
+                },
+            },
             Stmt::Clear(ns) => {
                 for n in ns {
                     if let Some(i) = rec.field(n) {
@@ -926,6 +1102,40 @@ End-Field
         assert_eq!(run_a(&wrap("IF A = 1 THEN ASSIGN Note = \"IF THEN ELSE END\" END"), "1")[3], "IF THEN ELSE END");
         // nested, one line each
         assert_eq!(run_a(&wrap("IF A > 0 THEN IF A > 5 THEN ASSIGN B = 2 ELSE ASSIGN B = 1 END END"), "3")[1], "1");
+    }
+
+    #[test]
+    fn permanent_written_by_enter_is_read_by_an_analysis_session() {
+        let lock = std::sync::Mutex::new(());
+        let _guard = lock.lock().unwrap();
+        let home = std::env::temp_dir().join(format!("epi-enter-perm-home-{}", std::process::id()));
+        let data = std::env::temp_dir().join(format!("epi-enter-perm-data-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("a.csv"), "ID\n1\n2\n").unwrap();
+        let old = std::env::var("EPIINFO_HOME").ok();
+        std::env::set_var("EPIINFO_HOME", &home);
+
+        let f = form(&[]);
+        let p = parse("Record\nBefore\nDEFINE Saved PERMANENT NUMERIC = 99\nEnd-Before\nEnd-Record", "Case");
+        assert!(p.problems.is_empty(), "{:?}", p.problems);
+        let mut buf = Vec::new();
+        let mut vars = Vec::new();
+        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars });
+        assert!(fx.problems.is_empty(), "{:?}", fx.problems);
+        assert_eq!(vars.iter().find(|(n, _)| n == "Saved").map(|(_, v)| v.as_str()), Some("99"));
+
+        let mut s = epi_analysis::program::Session::new(&data);
+        s.run(&epi_analysis::program::parse("READ {a.csv}\n").unwrap()).unwrap();
+        let saved = s.data.as_ref().unwrap().column("Saved").unwrap();
+        assert_eq!(saved.data.display(0).as_deref(), Some("99"));
+        assert_eq!(saved.data.display(1).as_deref(), Some("99"));
+
+        match old {
+            Some(v) => std::env::set_var("EPIINFO_HOME", v),
+            None => std::env::remove_var("EPIINFO_HOME"),
+        }
     }
 
     #[test]

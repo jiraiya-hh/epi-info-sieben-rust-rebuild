@@ -408,3 +408,33 @@ fn unmarked_rules_are_still_ours_after_a_move() {
     assert_eq!(now.matches("IF NOT").count(), 2, "{now}"); // Age and Name, once each
     assert!(now.starts_with(RULES_MARK) && now.contains("Age < 120"), "{now}");
 }
+
+/// DELETE TABLES drops a form's data table and keeps its design; opening the
+/// form puts the tables back empty (as Epi Info 7's Enter does) and new
+/// records save. Works on PostgreSQL too (EPI_PG).
+#[test]
+fn missing_data_tables_come_back_empty() {
+    let path = tmp("missing-tables.db");
+    let (mut p, f) = outbreak(&path);
+    p.save(&f, None, &[v("Name", FieldValue::Text("Ann".into())), v("Age", FieldValue::Number(30.0))]).unwrap();
+    let page_tables: Vec<String> = f.pages.iter().map(|pg| format!("{}{}", f.name, pg.page_id)).collect();
+    drop(p);
+    let raw = if path.to_string_lossy().starts_with("postgresql:") {
+        epi_data::db::Db::postgres(&path.to_string_lossy()).unwrap()
+    } else {
+        epi_data::db::Db::sqlite(&path).unwrap()
+    };
+    raw.batch("DROP TABLE \"Cases\"").unwrap();
+    raw.batch(&format!("DROP TABLE \"{}\"", page_tables[0])).unwrap();
+    drop(raw);
+
+    let mut p = Project::open(&path).unwrap();
+    let f = p.form("Cases").unwrap();
+    assert!(p.records(&f).unwrap().is_empty());
+    let id = p.save(&f, None, &[v("Name", FieldValue::Text("Ben".into())), v("Age", FieldValue::Number(41.0))]).unwrap();
+    let back = p.load(&f, &id).unwrap();
+    assert!(back.iter().any(|(n, val)| n == "Name" && *val == FieldValue::Text("Ben".into())), "{back:?}");
+    // Analysis READ of the form works too
+    let d = epi_data::open(&path, Some("Cases")).unwrap();
+    assert_eq!(d.rows(), 1);
+}

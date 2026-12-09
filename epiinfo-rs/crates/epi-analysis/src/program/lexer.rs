@@ -7,6 +7,8 @@ pub enum Tok {
     Num(f64),
     /// "text" (a doubled "" is a quote)
     Str(String),
+    /// http://… , https://… or mailto:… (an unquoted web or mail address)
+    Url(String),
     /// {C:\path\file.mdb} — Epi Info's file names
     Brace(String),
     /// #RRGGBB — a colour in TYPEOUT / HEADER TEXTFONT
@@ -33,6 +35,26 @@ pub struct LexError {
 }
 
 const OPS: [&str; 17] = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", ",", ":", ";", "%", "!"];
+
+/// The length of an unquoted URL scheme at `chars[i..]`, if one starts there.
+fn url_scheme_len(chars: &[char], i: usize) -> Option<usize> {
+    for scheme in ["http://", "https://", "mailto:"] {
+        if scheme.len() > chars.len().saturating_sub(i) {
+            continue;
+        }
+        let mut ok = true;
+        for (k, c) in scheme.chars().enumerate() {
+            if !chars[i + k].eq_ignore_ascii_case(&c) {
+                ok = false;
+                break;
+            }
+        }
+        if ok {
+            return Some(scheme.len());
+        }
+    }
+    None
+}
 
 pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
     let chars: Vec<char> = src.chars().collect();
@@ -146,6 +168,12 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             let n = text.parse().map_err(|_| err(start_line, &format!("\"{text}\" is not a number")))?;
             push(&mut out, Tok::Num(n));
             i = j;
+            continue;
+        }
+        if url_scheme_len(&chars, i).is_some() {
+            let end = chars[i..].iter().position(|ch| ch.is_whitespace()).map_or(chars.len(), |k| i + k);
+            push(&mut out, Tok::Url(chars[i..end].iter().collect()));
+            i = end;
             continue;
         }
         if c.is_alphabetic() || c == '_' || c == '[' {

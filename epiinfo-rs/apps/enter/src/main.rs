@@ -326,11 +326,13 @@ impl App {
         };
         let back = Back { form: e.form.name.clone(), parent: e.parent.clone(), record: gid.clone(), title: format!("{} {}", e.form.name, e.position_text().to_lowercase()) };
         let e = self.entry.take().unwrap();
+        let globals = e.globals();
         let parent_values=e.parent_values();
         let project = e.project;
         match Entry::open_with(project, &target, Some(gid)) {
             Ok(mut child) => {
                 child.inherit_parent(parent_values);
+                child.adopt_globals(&globals);
                 self.status = format!("{title}: {} record(s) for this {}", child.records.len(), back.form);
                 self.trail.push(back);
                 self.entry = Some(child);
@@ -341,6 +343,9 @@ impl App {
                 // reopen the parent so nothing is lost
                 if let Ok(p) = Project::open(&self.resolved()) {
                     self.open_form_in(p, &back.form);
+                    if let Some(pe) = &mut self.entry {
+                        pe.adopt_globals(&globals);
+                    }
                 }
             }
         }
@@ -352,9 +357,11 @@ impl App {
             return;
         }
         let (Some(b), Some(e)) = (self.trail.pop(), self.entry.take()) else { return };
+        let globals = e.globals();
         match Entry::open_with(e.project, &b.form, b.parent) {
             Ok(mut p) => {
                 let _ = p.go_to_id(&b.record);
+                p.adopt_globals(&globals);
                 self.status = format!("Back to {}. {}", p.form.name, p.position_text());
                 self.entry = Some(p);
             }

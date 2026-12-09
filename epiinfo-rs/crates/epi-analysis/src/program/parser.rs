@@ -65,14 +65,15 @@ pub enum DialogKind {
     Time,
     /// One of these.
     Choice(Vec<String>),
-    /// One of a variable's values in the current data (DBVALUES).
-    Values(String),
+    /// One of a variable's values in a table or form (DBVALUES table variable).
+    Values { table: String, variable: String },
     /// A variable's name (DBVARIABLES).
     Variables,
     /// A form of the project read (DBVIEWS).
     Forms,
-    /// A file to read (READ, DATABASES) or write (WRITE).
-    File { write: bool },
+    /// A file to read (READ, DATABASES) or write (WRITE), with the file
+    /// picker's extensions (DATABASES defaults to data/project files).
+    File { write: bool, extensions: Vec<String> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -103,6 +104,19 @@ pub struct TypeoutStyle {
     pub notes: Vec<String>,
 }
 
+/// Which variables `DISPLAY DBVARIABLES` lists.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DisplayFilter {
+    /// Everything the current data has: fields plus variables made here.
+    All,
+    /// DEFINEd, GLOBAL and PERMANENT variables only.
+    Define,
+    /// The source's data fields only.
+    FieldVar,
+    /// The named variables (`LIST ids` or bare ids).
+    List(Vec<String>),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     /// READ {file}:form   (`what` = form, table or sheet)
@@ -116,7 +130,7 @@ pub enum Stmt {
     Beep,
     DefineGroup { name: String, fields: Vec<String> },
     DefineObject { name: String, class: String },
-    Define { name: String, kind: Option<String>, scope: DefineScope },
+    Define { name: String, kind: Option<String>, scope: DefineScope, expr: Option<Expr> },
     Assign { name: String, expr: Expr },
     If { cond: Expr, then: Vec<Located>, otherwise: Vec<Located> },
     Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
@@ -139,8 +153,9 @@ pub enum Stmt {
     KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String>, out: Option<String> },
     /// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
     Graph(GraphSpec),
-    /// DISPLAY DBVARIABLES [vars] | DISPLAY TABLES | DISPLAY DBVIEWS
-    Display { what: String, vars: Vec<String> },
+    /// DISPLAY DBVARIABLES [DEFINE | FIELDVAR | LIST ids | ids]
+    /// | DISPLAY DBVIEWS [file] | DISPLAY TABLES [file]   [OUTTABLE=name]
+    Display { what: String, filter: DisplayFilter, file: Option<String>, out_table: Option<String> },
     /// UNDEFINE name | UNDEFINE *
     Undefine(Vec<String>),
     /// HIDE / UNHIDE vars, or * EXCEPT vars
@@ -170,8 +185,8 @@ pub enum Stmt {
     RunPgm(RunPgm),
     Quit,
     CancelSort,
-    /// DELETE * | DELETE condition [PERMANENT]
-    Delete { cond: Option<Expr>, permanent: bool },
+    /// DELETE * | DELETE condition [PERMANENT] [RUNSILENT] [SAVEDATA]
+    Delete { cond: Option<Expr>, permanent: bool, silent: bool, savedata: bool },
     /// UNDELETE * | UNDELETE condition
     Undelete(Option<Expr>),
     /// READ TableName: a table made in this session (SUMMARIZE ... TO)
@@ -294,6 +309,7 @@ fn describe(t: &Tok) -> String {
         Tok::Ident(s) => format!("\"{s}\""),
         Tok::Num(n) => n.to_string(),
         Tok::Str(s) => format!("\"{s}\""),
+        Tok::Url(s) => s.clone(),
         Tok::Brace(s) => format!("{{{s}}}"),
         Tok::Hex(s) => s.clone(),
         Tok::Missing => "(.)".into(),
@@ -302,6 +318,33 @@ fn describe(t: &Tok) -> String {
         Tok::Op(o) => format!("'{o}'"),
         Tok::Newline => "end of line".into(),
     }
+}
+
+/// The extensions a DIALOG READ / WRITE filter names: `*.csv`, `*.csv;*.txt`
+/// or a Windows filter such as `CSV files (*.csv)|*.csv`. The result is
+/// lower-cased and deduplicated.
+fn file_extensions(filter: &str) -> Vec<String> {
+    let mut exts: Vec<String> = Vec::new();
+    let mut add = |e: &str| {
+        let e = e.trim().trim_start_matches('.').to_ascii_lowercase();
+        if !e.is_empty() && !e.contains(|c: char| !(c.is_ascii_alphanumeric())) && !exts.iter().any(|x| x == &e) {
+            exts.push(e);
+        }
+    };
+    for part in filter.split(|c: char| matches!(c, ';' | '|' | ',')) {
+        for word in part.split_whitespace() {
+            let word = word.trim_matches(|c: char| c == '(' || c == ')' || c == '"');
+            if let Some(rest) = word.strip_prefix("*.") {
+                add(rest);
+            } else if let Some(dot) = word.rfind('.') {
+                let (head, tail) = word.split_at(dot);
+                if head.is_empty() || head == "*" {
+                    add(&tail[1..]);
+                }
+            }
+        }
+    }
+    exts
 }
 
 struct Parser {
@@ -865,7 +908,7 @@ impl Parser {
                 let mut args = Vec::new();
                 while !self.at_eol() {
                     match self.next() {
-                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v)) => args.push(v),
+                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v) | Tok::Url(v)) => args.push(v),
                         Some(Tok::Num(v)) => args.push(v.to_string()),
                         Some(Tok::Op(";")) if !args.is_empty() => targets.push(std::mem::take(&mut args)),
                         _ => return Err(self.err("Quote each path or program argument")),
@@ -893,15 +936,54 @@ impl Parser {
                 if !matches!(what.as_str(), "DBVARIABLES" | "TABLES" | "DBVIEWS") {
                     return Err(self.err_at(line, "DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into()));
                 }
-                let mut vars = Vec::new();
-                while !self.at_eol() {
+                let is_outtable = |p: &Parser| p.is_kw("OUTTABLE") && matches!(p.toks.get(p.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")));
+                let mut filter = DisplayFilter::All;
+                let mut file = None;
+                if what == "DBVARIABLES" {
+                    if self.is_kw("DEFINE") {
+                        self.pos += 1;
+                        filter = DisplayFilter::Define;
+                    } else if self.is_kw("FIELDVAR") {
+                        self.pos += 1;
+                        filter = DisplayFilter::FieldVar;
+                    } else if self.is_kw("LIST") {
+                        self.pos += 1;
+                        let mut vars = Vec::new();
+                        while !self.at_eol() && !is_outtable(self) {
+                            match self.next() {
+                                Some(Tok::Ident(v)) => vars.push(v),
+                                Some(t) => return Err(self.err_at(line, format!("unexpected {} after LIST", describe(&t)))),
+                                None => break,
+                            }
+                        }
+                        filter = DisplayFilter::List(vars);
+                    } else {
+                        let mut vars = Vec::new();
+                        while !self.at_eol() && !is_outtable(self) {
+                            match self.next() {
+                                Some(Tok::Ident(v)) => vars.push(v),
+                                Some(t) => return Err(self.err_at(line, format!("unexpected {} in DISPLAY DBVARIABLES", describe(&t)))),
+                                None => break,
+                            }
+                        }
+                        if !vars.is_empty() {
+                            filter = DisplayFilter::List(vars);
+                        }
+                    }
+                } else if !self.at_eol() && !is_outtable(self) {
                     match self.next() {
-                        Some(Tok::Ident(v)) if !matches!(v.to_ascii_uppercase().as_str(), "LIST" | "DEFINE" | "FIELDVAR") => vars.push(v),
-                        _ => {}
+                        Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => file = Some(p),
+                        Some(t) => return Err(self.err_at(line, format!("unexpected {} in DISPLAY {what}", describe(&t)))),
+                        None => {}
                     }
                 }
-                self.skip_newlines();
-                Ok(Stmt::Display { what, vars })
+                let mut out_table = None;
+                if is_outtable(self) {
+                    self.pos += 2;
+                    out_table = Some(self.ident("the output table name")?);
+                }
+                self.end_line()?;
+                Ok(Stmt::Display { what, filter, file, out_table })
             }
             "UNDEFINE" => {
                 let names = if self.is_op("*") {
@@ -1077,7 +1159,8 @@ impl Parser {
                         };
                         if let Some(w) = word {
                             self.pos += 1;
-                            kind = match w.as_str() {
+                            let word = w.to_ascii_uppercase();
+                            kind = match word.as_str() {
                                 "NUMERIC" => DialogKind::Number,
                                 "TEXTINPUT" => DialogKind::Text,
                                 "YN" => DialogKind::YesNo,
@@ -1086,8 +1169,8 @@ impl Parser {
                                 "TIMEFORMAT" => DialogKind::Time,
                                 "DBVARIABLES" => DialogKind::Variables,
                                 "DBVIEWS" => DialogKind::Forms,
-                                "DATABASES" | "READ" => DialogKind::File { write: false },
-                                "WRITE" => DialogKind::File { write: true },
+                                "DATABASES" | "READ" => DialogKind::File { write: false, extensions: Vec::new() },
+                                "WRITE" => DialogKind::File { write: true, extensions: Vec::new() },
                                 "DBVALUES" => {
                                     // DBVALUES table variable: the variable's values
                                     let a = self.ident("a table and a variable after DBVALUES")?;
@@ -1097,15 +1180,28 @@ impl Parser {
                                             self.pos += 1;
                                             b
                                         }
-                                        _ => a,
+                                        _ => a.clone(),
                                     };
-                                    DialogKind::Values(b)
+                                    DialogKind::Values { table: a, variable: b }
                                 }
-                                _ => return Err(self.err_at(line, format!("DIALOG: unknown kind {w} (NUMERIC, TEXTINPUT, YN, DATEFORMAT, DBVALUES, DBVARIABLES, READ, WRITE or a list of \"choices\")"))),
+                                _ => return Err(self.err_at(line, format!("DIALOG: unknown kind {word} (NUMERIC, TEXTINPUT, YN, DATEFORMAT, DBVALUES, DBVARIABLES, READ, WRITE or a list of \"choices\")"))),
                             };
-                            // a mask or file filter in quotes: not needed here
-                            if let Some(Token { tok: Tok::Str(_), .. }) = self.peek() {
-                                self.pos += 1;
+                            // a mask or file filter in quotes
+                            let filter = match self.peek() {
+                                Some(Token { tok: Tok::Str(f), .. }) => {
+                                    let f = f.clone();
+                                    self.pos += 1;
+                                    f
+                                }
+                                _ => String::new(),
+                            };
+                            if let DialogKind::File { write, .. } = &kind {
+                                let extensions = if word == "DATABASES" {
+                                    ["db", "sqlite", "mdb", "accdb", "prj"].into_iter().map(str::to_string).collect()
+                                } else {
+                                    file_extensions(&filter)
+                                };
+                                kind = DialogKind::File { write: *write, extensions };
                             }
                         } else if let Some(Token { tok: Tok::Str(_), .. }) = self.peek() {
                             let mut choices = Vec::new();
@@ -1253,15 +1349,19 @@ impl Parser {
                 } else {
                     Some(self.expr()?)
                 };
-                let mut permanent = false;
+                let (mut permanent, mut silent, mut savedata) = (false, false, false);
                 while !self.at_eol() {
                     if self.is_kw("PERMANENT") {
                         permanent = true;
+                    } else if self.is_kw("RUNSILENT") {
+                        silent = true;
+                    } else if self.is_kw("SAVEDATA") {
+                        savedata = true;
                     }
                     self.pos += 1;
                 }
                 self.skip_newlines();
-                Ok(if del { Stmt::Delete { cond, permanent } } else { Stmt::Undelete(cond) })
+                Ok(if del { Stmt::Delete { cond, permanent, silent, savedata } } else { Stmt::Undelete(cond) })
             }
             "MERGE" | "RELATE" => self.merge_relate(line, cmd.eq_ignore_ascii_case("MERGE")),
             "READ" => {
@@ -1310,7 +1410,8 @@ impl Parser {
                     self.end_line()?;
                     return Ok(Stmt::DefineObject { name, class });
                 }
-                // optional scope, then type
+                // optional scope, then type; then either an optional prompt
+                // ("text" or (text)) or an expression after '='.
                 let scope = if self.is_kw("STANDARD") {
                     self.pos += 1;
                     DefineScope::Standard
@@ -1327,8 +1428,28 @@ impl Parser {
                     Some(Token { tok: Tok::Ident(s), .. }) => Some(s.to_ascii_uppercase()),
                     _ => None,
                 };
-                self.rest_of_line();
-                Ok(Stmt::Define { name, kind, scope })
+                if kind.is_some() {
+                    self.pos += 1;
+                }
+                // optional prompt after the type
+                if matches!(self.peek(), Some(Token { tok: Tok::Str(_), .. })) {
+                    self.pos += 1;
+                } else if self.is_op("(") {
+                    while !self.at_eol() {
+                        if matches!(self.next(), Some(Tok::Op(")"))) {
+                            break;
+                        }
+                    }
+                }
+                if self.is_op("=") {
+                    self.pos += 1;
+                    let expr = self.expr()?;
+                    self.end_line()?;
+                    Ok(Stmt::Define { name, kind, scope, expr: Some(expr) })
+                } else {
+                    self.rest_of_line();
+                    Ok(Stmt::Define { name, kind, scope, expr: None })
+                }
             }
             "ASSIGN" | "LET" => {
                 let name = self.ident("a variable name")?;
@@ -1735,10 +1856,10 @@ TYPEOUT "Done"
     #[test]
     fn parses_define_scopes() {
         let p = parse("DEFINE X GLOBAL NUMERIC\nDEFINE Y PERMANENT TEXTINPUT\nDEFINE Z STANDARD NUMERIC\nDEFINE W NUMERIC\n").unwrap();
-        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global } if name == "X" && k == "NUMERIC"));
-        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent } if name == "Y" && k == "TEXTINPUT"));
-        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "Z" && k == "NUMERIC"));
-        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "W" && k == "NUMERIC"));
+        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global, .. } if name == "X" && k == "NUMERIC"));
+        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent, .. } if name == "Y" && k == "TEXTINPUT"));
+        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "Z" && k == "NUMERIC"));
+        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "W" && k == "NUMERIC"));
     }
 
     #[test]

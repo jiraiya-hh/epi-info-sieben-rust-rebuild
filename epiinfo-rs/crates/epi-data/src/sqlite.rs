@@ -173,6 +173,20 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
         fields.push(Field { name, kind, table: format!("{base}{page}"), labels });
     }
 
+    // A data table dropped by DELETE TABLES (the form's design stays): put
+    // it back empty, as Enter does on opening the form, and read 0 records.
+    let mut needed: Vec<&str> = vec![base.as_str()];
+    needed.extend(fields.iter().map(|f| f.table.as_str()));
+    let mut missing = false;
+    for t in needed {
+        if !conn.has_table(t)? {
+            missing = true;
+            break;
+        }
+    }
+    if missing {
+        crate::project::Project::open(path)?.form(form)?;
+    }
     // Forms in a parent-child link show their keys (so RELATE can join
     // them): a parent its GlobalRecordId, a child its FKEY.
     let count = |q: &str| conn.value(q, &vals![view_id]).ok().and_then(|v| v.int()).unwrap_or(0);

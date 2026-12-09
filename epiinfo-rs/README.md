@@ -25,7 +25,7 @@ own code, R and CDC's sample projects.
 
 - Dashboard can plot growth across visits. Nutrition adds the historical NCHS growth reference.
 - Analysis handles large datasets more efficiently. SELECT lets you pick a variable by name.
-- Enter can search for duplicate records with AUTOSEARCH. Analysis adds field groups, printing through CUPS, and commands for deleting files and tables.
+- Enter can search for duplicate records with AUTOSEARCH. Analysis adds field groups, printing through the browser's Print dialog, and commands for deleting files and tables.
 
 ## Release notes for 0.1.7
 

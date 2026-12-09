@@ -7,10 +7,12 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Stmt, TypeoutStyle};
+use super::parser::{BinOp, DefineScope, DisplayFilter, Expr, Located, RecodeFrom, RunPgm, Source, Stmt, TypeoutStyle};
+use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
+use epi_data::db::{Db, Val as DbVal};
 use std::path::{Path, PathBuf};
 
 /// A value during evaluation.
@@ -34,6 +36,13 @@ impl std::fmt::Display for RunError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "line {}: {}", self.line, self.message)
     }
+}
+
+/// A source the current READ can write back to. Everything else (Access,
+/// project .prj files, CSV and Excel) stays read-only here.
+enum WriteTarget {
+    Project { file: PathBuf, form: String },
+    Table { file: PathBuf, table: String },
 }
 
 /// The state of an Analysis session.
@@ -113,8 +122,9 @@ pub enum AskKind {
     DateTime,
     Time,
     Choice(Vec<String>),
-    /// A file path (to save to, if `write`).
-    File { write: bool },
+    /// A file path (to save to, if `write`), with the extensions the file
+    /// window offers (empty: the window's usual data/output files).
+    File { write: bool, extensions: Vec<String> },
 }
 
 /// What answers DIALOG: given the question, the answer as typed, or None
@@ -401,6 +411,119 @@ impl Session {
         }
     }
 
+    /// Where DELETE / UNDELETE may write: a SQLite or PostgreSQL Epi Info
+    /// project form, or a plain SQLite table. `None` keeps the session-only
+    /// behaviour (read-only sources).
+    fn write_target(&self) -> Option<WriteTarget> {
+        let file = self.source_file.clone()?;
+        let loc = file.to_string_lossy().to_string();
+        let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        let is_sqlite = matches!(ext.as_str(), "db" | "sqlite" | "sqlite3");
+        if !is_sqlite && !epi_data::db::is_url(&loc) {
+            return None;
+        }
+        let what = self.last_read.as_ref().and_then(|(_, w)| w.clone());
+        let forms = epi_data::sqlite::list_forms(&file).ok()?;
+        let is_form = what.as_ref().is_some_and(|w| forms.iter().any(|f| f.eq_ignore_ascii_case(w)))
+            || (what.is_none() && forms.len() == 1);
+        if is_form {
+            let form = what.or_else(|| forms.first().cloned())?;
+            return Some(WriteTarget::Project { file, form });
+        }
+        // Plain tables are written only for SQLite files; a PostgreSQL
+        // database without an Epi Info project stays read-only here.
+        if !is_sqlite {
+            return None;
+        }
+        let tables = epi_data::sqlite::list_tables(&file).ok()?;
+        let is_table = what.as_ref().is_some_and(|w| tables.iter().any(|t| t.eq_ignore_ascii_case(w)))
+            || (what.is_none() && tables.len() == 1);
+        if is_table {
+            let table = what.or_else(|| tables.first().cloned())?;
+            return Some(WriteTarget::Table { file, table });
+        }
+        None
+    }
+
+    /// The `UniqueKey` of each record `hit` selects (project forms only).
+    fn project_keys(&self, d: &Dataset, hit: &[bool]) -> Result<Vec<i64>, String> {
+        let Some(col) = d.column("UniqueKey") else { return Err("the open data has no UniqueKey column to match records by".into()) };
+        let ColumnData::Number(v) = &col.data else { return Err("the UniqueKey column is not numeric".into()) };
+        let mut out = Vec::new();
+        for (i, keep) in hit.iter().enumerate() {
+            if *keep {
+                out.push(v[i].map(|x| x as i64).ok_or_else(|| "a record is missing its UniqueKey".to_string())?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// `(row, UniqueKey)` for every record `cond` matches (UNDELETE).
+    fn row_keys_matching(&self, d: &Dataset, cond: &Option<Expr>) -> Result<Vec<(usize, i64)>, String> {
+        let Some(col) = d.column("UniqueKey") else { return Err("the open data has no UniqueKey column to match records by".into()) };
+        let ColumnData::Number(v) = &col.data else { return Err("the UniqueKey column is not numeric".into()) };
+        let mut out = Vec::new();
+        for i in 0..d.rows() {
+            let ok = match cond {
+                None => true,
+                Some(e) => truthy(&eval(e, d, i)?),
+            };
+            if ok {
+                out.push((i, v[i].map(|x| x as i64).ok_or_else(|| "a record is missing its UniqueKey".to_string())?));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The SQLite `rowid` of each record `hit` selects, in the same full-table
+    /// scan order `epi_data::sqlite::read_table` used.
+    fn table_rowids(&self, file: &Path, table: &str, d: &Dataset, hit: &[bool]) -> Result<Vec<i64>, String> {
+        let db = Db::sqlite(file).map_err(|e| e.to_string())?;
+        let actual = db.table(table).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
+        let rows = db.rows(&format!("SELECT rowid FROM {}", super::delete::quote(&actual)), &[]).map_err(|e| e.to_string())?;
+        if rows.len() != d.rows() {
+            return Err("the table changed since READ; READ it again before DELETE".into());
+        }
+        let mut out = Vec::new();
+        for (i, keep) in hit.iter().enumerate() {
+            if *keep {
+                out.push(rows[i][0].int().ok_or_else(|| "a row is missing its rowid".to_string())?);
+            }
+        }
+        Ok(out)
+    }
+
+    fn mark_session(&mut self, hit: &[bool]) {
+        let n = self.data.as_ref().map_or(0, |d| d.rows());
+        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+        for (x, keep) in del.iter_mut().zip(hit) {
+            *x |= *keep;
+        }
+        self.deleted = Some(del);
+    }
+
+    /// Keep every record `hit` did not remove, as the current data.
+    fn apply_permanent(&mut self, d: &Dataset, hit: &[bool]) {
+        let keep: Vec<usize> = (0..d.rows()).filter(|&i| !hit[i]).collect();
+        let kept = d.take_rows(&keep);
+        let names = self.read_names.clone();
+        self.new_data(kept);
+        self.read_names = names;
+    }
+
+    /// Back up before a permanent project delete: the whole SQLite file, or
+    /// the rows about to go as CSVs under the settings folder for PostgreSQL.
+    fn backup_before_delete(&self, file: &Path, proj: &epi_data::project::Project, plan: &epi_data::project::CascadePlan) -> Result<String, String> {
+        if proj.is_shared() {
+            let dir = super::permanent::settings_dir().map(|d| d.join("backups")).ok_or_else(|| "no settings folder to write the backup into".to_string())?;
+            let rows = proj.cascade_backup_rows(plan).map_err(|e| e.to_string())?;
+            let files = super::delete::backup_csvs(&dir, &rows)?;
+            Ok(files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "))
+        } else {
+            Ok(super::delete::backup_sqlite(file)?.display().to_string())
+        }
+    }
+
     /// A new dataset is in use: reset what referred to the old records.
     fn new_data(&mut self, d: Dataset) {
         self.groups.clear();
@@ -420,7 +543,6 @@ impl Session {
     /// DIALOG: ask (or show), and put the answer in the variable.
     fn dialog(&mut self, prompt: &str, var: Option<&str>, kind: &super::parser::DialogKind, title: Option<&str>) -> Result<(), String> {
         use super::parser::DialogKind as D;
-        let names = || self.data.as_ref().map(|d| d.names().iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap_or_default();
         let ask_kind = match kind {
             D::Message => AskKind::Message,
             D::Number => AskKind::Number,
@@ -430,10 +552,10 @@ impl Session {
             D::DateTime => AskKind::DateTime,
             D::Time => AskKind::Time,
             D::Choice(c) => AskKind::Choice(c.clone()),
-            D::Variables => AskKind::Choice(names()),
-            D::Values(v) => {
-                let d = self.data.as_ref().ok_or("DIALOG DBVALUES needs data: READ first")?;
-                let c = d.column(v).ok_or_else(|| format!("there is no variable called \"{v}\""))?;
+            D::Variables => AskKind::Choice(self.variable_names()),
+            D::Values { table, variable } => {
+                let d = self.source(&Source { path: table.clone(), what: None, file: false })?;
+                let c = d.column(variable).ok_or_else(|| format!("there is no variable called \"{variable}\""))?;
                 let mut vals: Vec<String> = (0..d.rows()).filter_map(|i| c.data.display(i)).collect();
                 vals.sort();
                 vals.dedup();
@@ -443,7 +565,7 @@ impl Session {
                 let f = self.source_file.as_ref().ok_or("DIALOG DBVIEWS needs a project: READ one first")?;
                 AskKind::Choice(epi_data::sqlite::list_forms(f).map_err(|e| e.to_string())?)
             }
-            D::File { write } => AskKind::File { write: *write },
+            D::File { write, extensions } => AskKind::File { write: *write, extensions: extensions.clone() },
         };
         let ask = Ask { title: title.unwrap_or("Epi Info").to_string(), prompt: prompt.to_string(), kind: ask_kind.clone() };
         let answer = match &mut self.asker {
@@ -479,6 +601,154 @@ impl Session {
             self.store(var, vec![Some(v); n])?;
         }
         Ok(())
+    }
+
+    /// The variables DBVARIABLES offers: the current data's fields, the
+    /// STANDARD variables DEFINE made, and GLOBAL / PERMANENT values.
+    fn variable_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        let mut add = |n: &str| {
+            if !names.iter().any(|x| x.eq_ignore_ascii_case(n)) {
+                names.push(n.to_string());
+            }
+        };
+        if let Some(d) = &self.data {
+            for n in d.names() {
+                add(n);
+            }
+        }
+        for (n, _) in &self.defined {
+            add(n);
+        }
+        for (n, _) in &self.globals {
+            add(n);
+        }
+        for (n, _) in &self.global_kinds {
+            add(n);
+        }
+        for n in &self.permanent {
+            add(n);
+        }
+        names
+    }
+
+    /// The text and tidy session-table listing for a DISPLAY command.
+    fn display_listing(&self, what: &str, filter: &DisplayFilter, file: Option<&str>) -> Result<(String, Dataset), String> {
+        match what {
+            "DBVARIABLES" => self.display_variables(filter),
+            _ => Ok(self.display_tables(file)),
+        }
+    }
+
+    /// DISPLAY DBVARIABLES: variable details, and the same rows as a table.
+    fn display_variables(&self, filter: &DisplayFilter) -> Result<(String, Dataset), String> {
+        let d = self.data.as_ref().ok_or_else(|| "no data: use READ first".to_string())?;
+        let names: Vec<String> = match filter {
+            DisplayFilter::All => d.names().iter().map(|s| s.to_string()).collect(),
+            DisplayFilter::Define => {
+                let mut names: Vec<String> = Vec::new();
+                for (n, _) in &self.defined {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                for (n, _) in &self.globals {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                for (n, _) in &self.global_kinds {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                for n in &self.permanent {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                names
+            }
+            DisplayFilter::FieldVar => self.read_names.clone(),
+            DisplayFilter::List(vars) => vars.clone(),
+        };
+        let mut rows: Vec<(String, String, String, String, String)> = Vec::new();
+        for name in names {
+            if let Some(c) = d.column(&name) {
+                let missing = (0..d.rows()).filter(|&i| c.data.is_missing(i)).count();
+                let mut notes = Vec::new();
+                if c.labels.is_some() {
+                    notes.push("value labels");
+                }
+                if !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(&c.name)) {
+                    notes.push("made here");
+                }
+                if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
+                    notes.push("hidden");
+                }
+                rows.push((name, column_kind(&c.data).to_string(), format!("{}", d.rows() - missing), format!("{missing}"), notes.join(", ")));
+            } else if matches!(filter, DisplayFilter::Define) {
+                let kind = self.global_kind(&name).and_then(|k| kind_from_define(&k)).map(kind_label).unwrap_or("Text").to_string();
+                let note = if self.is_permanent(&name) { "permanent" } else { "global" }.to_string();
+                rows.push((name, kind, "-".to_string(), "-".to_string(), note));
+            } else {
+                return Err(format!("there is no variable called \"{name}\""));
+            }
+        }
+        let mut text = format!("\n  {:<24}{:<11}{:>8}{:>9}\n", "Variable", "Type", "Values", "Missing");
+        for (n, k, v, m, note) in &rows {
+            text.push_str(&format!("  {:<24}{:<11}{:>8}{:>9}  {}\n", n, k, v, m, note));
+        }
+        let table = Dataset {
+            columns: vec![
+                Column::new("Variable", ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect())),
+                Column::new("Type", ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect())),
+                Column::new("Values", ColumnData::Text(rows.iter().map(|r| Some(r.2.clone())).collect())),
+                Column::new("Missing", ColumnData::Text(rows.iter().map(|r| Some(r.3.clone())).collect())),
+                Column::new("Note", ColumnData::Text(rows.iter().map(|r| Some(r.4.clone())).collect())),
+            ],
+        };
+        Ok((text, table))
+    }
+
+    /// DISPLAY DBVIEWS / DISPLAY TABLES: the forms/tables of one file (or the
+    /// source READ), with CDC's cheap columns: name, type, field count.
+    fn display_tables(&self, file: Option<&str>) -> (String, Dataset) {
+        let path = file.map(|f| epi_data::resolve(&self.base_dir, f)).or_else(|| self.source_file.clone());
+        let mut lines = Vec::new();
+        let mut rows: Vec<(String, String, f64)> = Vec::new();
+        if let Some(f) = path {
+            match epi_data::parts(&f) {
+                Ok(parts) if !parts.is_empty() => {
+                    lines.push(format!("  {:<24}{:<9}{:>6}", "Table", "Type", "Fields"));
+                    for name in &parts {
+                        let count = epi_data::open(&f, Some(name)).map(|d| d.columns.len()).unwrap_or(0);
+                        lines.push(format!("  {:<24}{:<9}{:>6}", name, table_type(name), count));
+                        rows.push((name.clone(), table_type(name).to_string(), count as f64));
+                    }
+                }
+                Ok(_) => {
+                    lines.push(format!("  {} is one table", f.display()));
+                    let count = epi_data::open(&f, None).map(|d| d.columns.len()).unwrap_or(0);
+                    rows.push((f.display().to_string(), "Data".to_string(), count as f64));
+                }
+                Err(e) => lines.push(format!("  {}: {e}", f.display())),
+            }
+        }
+        if !self.tables.is_empty() {
+            lines.push(format!("  Made in this session: {}", self.tables.iter().map(|(n, d)| format!("{n} ({} rows)", d.rows())).collect::<Vec<_>>().join(", ")));
+        }
+        if lines.is_empty() {
+            lines.push("  No file read and no tables made yet".into());
+        }
+        let table = Dataset {
+            columns: vec![
+                Column::new("Table", ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect())),
+                Column::new("Type", ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect())),
+                Column::new("Fields", ColumnData::Number(rows.iter().map(|r| Some(r.2)).collect())),
+            ],
+        };
+        (format!("\n{}\n", lines.join("\n")), table)
     }
 
     /// Selected records in output order, as a dataset of their own.
@@ -585,7 +855,7 @@ impl Session {
             Stmt::PrintOut(path) => {
                 let file = path.as_ref().map(|p| epi_data::resolve(&self.base_dir, p));
                 crate::desktop::print_report(file.as_deref(), &self.output).map_err(|err| fail(format!("PRINTOUT: {err}")))?;
-                self.say("Report sent to printer.\n");
+                self.say("Opened in your browser - use Print (Ctrl+P) there.\n");
             }
             Stmt::Beep => { if let Err(err) = crate::desktop::beep() { self.say(format!("BEEP: {err}\n")); } }
             Stmt::DefineGroup { name, fields } => {
@@ -601,7 +871,7 @@ impl Session {
                 self.groups.insert(name.to_ascii_uppercase(), members);
             }
             Stmt::DefineObject { name, class } => self.objects.define(name, class).map_err(fail)?,
-            Stmt::Define { name, kind, scope } => {
+            Stmt::Define { name, kind, scope, expr } => {
                 // STANDARD works on the current data; GLOBAL / PERMANENT live in
                 // the memory region and need no record.
                 if *scope == DefineScope::Standard {
@@ -610,8 +880,28 @@ impl Session {
                 if self.groups.contains_key(&name.to_ascii_uppercase()) || self.data.as_ref().is_some_and(|d| d.column(name).is_some()) {
                     return Err(fail(format!("\"{name}\" already exists")));
                 }
-                match scope {
-                    DefineScope::Standard => {
+                match (scope, expr) {
+                    (DefineScope::Standard, Some(e)) => {
+                        self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.defined.push((name.clone(), kind.clone()));
+                        let mut e = e.clone();
+                        self.objects.bind(&mut e).map_err(fail)?;
+                        let (vals, notes) = {
+                            let d = self.data(line)?;
+                            let sel = self.selection();
+                            let mut notes = std::collections::BTreeSet::new();
+                            let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
+                            for i in 0..d.rows() {
+                                if sel[i] && mask[i] {
+                                    vals[i] = Some(eval_with_notes(&e, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|m| fail(m))?);
+                                }
+                            }
+                            (vals, notes)
+                        };
+                        self.store(name, vals).map_err(fail)?;
+                        for message in notes { self.say(format!("{name}: {message}\n")); }
+                    }
+                    (DefineScope::Standard, None) => {
                         self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
                         self.defined.push((name.clone(), kind.clone()));
                         // an empty column of the declared kind
@@ -619,7 +909,18 @@ impl Session {
                         let data = empty_column(kind.as_deref(), n);
                         self.data.as_mut().expect("checked").set_column(Column::new(name.clone(), data));
                     }
-                    DefineScope::Global | DefineScope::Permanent => {
+                    (DefineScope::Global | DefineScope::Permanent, Some(e)) => {
+                        self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.global_kinds.push((name.clone(), kind.clone()));
+                        self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.globals.push((name.clone(), Val::Missing));
+                        if *scope == DefineScope::Permanent {
+                            self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
+                            self.permanent.push(name.clone());
+                        }
+                        self.assign_global(name, e, mask).map_err(fail)?;
+                    }
+                    (DefineScope::Global | DefineScope::Permanent, None) => {
                         self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
                         self.global_kinds.push((name.clone(), kind.clone()));
                         self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
@@ -1204,55 +1505,142 @@ impl Session {
                     if *keep { return Err(fail("SAVEDATA needs a stored table.".into())); }
                     self.confirm_delete(name.clone(), *silent).map_err(fail)?;
                     self.tables.retain(|(t,_)| !t.eq_ignore_ascii_case(name));
+                    self.say(format!("DELETE TABLES {name} completed.\n"));
                 } else {
                     let db = path.as_ref().map(|p| epi_data::resolve(&self.base_dir,p)).or_else(|| self.source_file.clone()).ok_or_else(|| fail("Choose a database file.".into()))?;
-                    if self.source_file.as_ref().is_some_and(|p| p.canonicalize().ok() == db.canonicalize().ok())
-                        && self.last_read.as_ref().is_none_or(|(_,t)| t.as_ref().is_none_or(|t| t.eq_ignore_ascii_case(name))) {
-                        return Err(fail("The open data table is in use.".into()));
+                    // CDC's DELETE TABLES drops the named table with no guard
+                    // against it being the source currently open in Analysis
+                    // (Rule_Delete_Table_Long), so follow it here.
+                    if *keep {
+                        self.confirm_delete(format!("{}: {name} (keep rows, remove RECSTATUS)",db.display()), *silent).map_err(fail)?;
+                        let out = super::delete::table(&db,name,*keep).map_err(fail)?;
+                        self.say(format!("DELETE TABLES {} completed.\n", out.name));
+                    } else {
+                        let info = super::delete::table_info(&db,name).map_err(fail)?;
+                        self.confirm_delete(format!("DELETE TABLES will permanently remove {} ({} records) from {}. A backup is saved first. Delete?", info.name, info.records, db.display()), *silent).map_err(fail)?;
+                        let out = super::delete::table(&db,name,*keep).map_err(fail)?;
+                        self.say(format!("DELETE TABLES removed {} ({} records) from {}. Backup: {}\n", out.name, out.records, db.display(), out.backup));
                     }
-                    self.confirm_delete(format!("{}: {name}{}",db.display(),if *keep { " (keep rows, remove RECSTATUS)" } else { "" }), *silent).map_err(fail)?;
-                    super::delete::table(&db,name,*keep).map_err(fail)?;
                 }
-                self.say(format!("DELETE TABLES {name} completed.\n"));
             }
-            Stmt::Delete { cond, permanent } => {
-                let d = self.data(line)?;
+            Stmt::Delete { cond, permanent, silent, savedata: _ } => {
+                let d = self.data(line)?.clone();
                 let n = d.rows();
                 let sel = self.selection();
                 let hit: Vec<bool> = match cond {
                     None => sel.clone(),
-                    Some(e) => (0..n).map(|i| Ok(sel[i] && truthy(&eval(e, d, i)?))).collect::<Result<_, String>>().map_err(|m| fail(m))?,
+                    Some(e) => (0..n).map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?))).collect::<Result<_, String>>().map_err(|m| fail(m))?,
                 };
                 let count = hit.iter().filter(|x| **x).count();
-                if *permanent {
-                    let keep: Vec<usize> = (0..n).filter(|&i| !hit[i]).collect();
-                    let kept = d.take_rows(&keep);
-                    let names = self.read_names.clone();
-                    self.new_data(kept);
-                    self.read_names = names;
-                    self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left); the file is unchanged until WRITE\n", n - count));
-                } else {
-                    let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
-                    for (x, h) in del.iter_mut().zip(&hit) {
-                        *x |= h;
+                match self.write_target() {
+                    Some(WriteTarget::Project { file, form }) => {
+                        let keys = self.project_keys(&d, &hit).map_err(fail)?;
+                        let mut proj = epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                        let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
+                        let display = self.data_name.clone().unwrap_or_else(|| form.clone());
+                        if *permanent {
+                            let plan = proj.cascade_plan(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                            let (nrec, nrel) = (plan.records, plan.related);
+                            if nrec > 0 {
+                                self.confirm_delete(format!("DELETE will permanently remove {nrec} record(s) from {display} (and {nrel} related record(s)). A backup is saved first. Delete?"), *silent).map_err(fail)?;
+                                let backup = self.backup_before_delete(&file, &proj, &plan).map_err(fail)?;
+                                proj.cascade_execute(&plan).map_err(|e| fail(e.to_string()))?;
+                                self.apply_permanent(&d, &hit);
+                                self.say(format!("\n  DELETE PERMANENT: removed {nrec} record(s) from {display} (and {nrel} related record(s)). Backup: {backup}\n"));
+                            } else {
+                                self.say(format!("\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"));
+                            }
+                        } else {
+                            if keys.is_empty() {
+                                self.say(format!("\n  DELETE: 0 record(s) marked deleted in {form} (UNDELETE restores them)\n"));
+                            } else {
+                                self.confirm_delete(format!("mark {count} record(s) as deleted in {form}? UNDELETE restores them"), *silent).map_err(fail)?;
+                                proj.set_deleted_keys(&f, &keys, true).map_err(|e| fail(e.to_string()))?;
+                                self.mark_session(&hit);
+                                self.say(format!("\n  DELETE: {count} record(s) marked deleted in {form} (UNDELETE restores them)\n"));
+                            }
+                        }
                     }
-                    self.deleted = Some(del);
-                    self.say(format!("\n  DELETE: {count} record(s) marked deleted (left out from now on; UNDELETE brings them back)\n"));
+                    Some(WriteTarget::Table { file, table }) => {
+                        let display = self.data_name.clone().unwrap_or_else(|| format!("{}:{table}", file.display()));
+                        if *permanent {
+                            let rowids = self.table_rowids(&file, &table, &d, &hit).map_err(fail)?;
+                            if rowids.is_empty() {
+                                self.say(format!("\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"));
+                            } else {
+                                self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
+                                let backup = super::delete::backup_sqlite(&file).map_err(fail)?;
+                                let db = Db::sqlite(&file).map_err(|e| fail(e.to_string()))?;
+                                let actual = db.table(&table).map_err(|e| fail(e.to_string()))?.ok_or_else(|| fail("Unknown table.".into()))?;
+                                let tx = db.begin().map_err(|e| fail(e.to_string()))?;
+                                for chunk in rowids.chunks(500) {
+                                    let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
+                                    let params: Vec<DbVal> = chunk.iter().map(|r| DbVal::Int(*r)).collect();
+                                    db.exec(&format!("DELETE FROM {} WHERE rowid IN ({})", super::delete::quote(&actual), marks.join(", ")), &params).map_err(|e| fail(e.to_string()))?;
+                                }
+                                tx.commit().map_err(|e| fail(e.to_string()))?;
+                                self.apply_permanent(&d, &hit);
+                                self.say(format!("\n  DELETE PERMANENT: removed {} record(s) from {display}. Backup: {}\n", rowids.len(), backup.display()));
+                            }
+                        } else {
+                            self.mark_session(&hit);
+                            self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session (the table has no RECSTATUS column); use PERMANENT to remove them from the file\n"));
+                        }
+                    }
+                    None => {
+                        if *permanent {
+                            let keep: Vec<usize> = (0..n).filter(|&i| !hit[i]).collect();
+                            let kept = d.take_rows(&keep);
+                            let names = self.read_names.clone();
+                            self.new_data(kept);
+                            self.read_names = names;
+                            self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left)\n  this file type is read-only here; use WRITE to save the change\n", n - count));
+                        } else {
+                            self.mark_session(&hit);
+                            self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session\n  this file type is read-only here; use WRITE to save the change\n"));
+                        }
+                    }
                 }
             }
             Stmt::Undelete(cond) => {
-                let d = self.data(line)?;
+                let d = self.data(line)?.clone();
                 let n = d.rows();
-                let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
-                let mut count = 0;
-                for i in 0..n {
-                    if del[i] && cond.as_ref().map_or(Ok(true), |e| eval(e, d, i).map(|v| truthy(&v))).map_err(|m| fail(m))? {
-                        del[i] = false;
-                        count += 1;
+                match self.write_target() {
+                    Some(WriteTarget::Project { file, form }) => {
+                        let pairs = self.row_keys_matching(&d, cond).map_err(fail)?;
+                        let mut proj = epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                        let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
+                        let keys: Vec<i64> = pairs.iter().map(|(_, k)| *k).collect();
+                        let marked = proj.marked_deleted_keys(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                        if !marked.is_empty() {
+                            proj.set_deleted_keys(&f, &marked, false).map_err(|e| fail(e.to_string()))?;
+                        }
+                        let marked: std::collections::HashSet<i64> = marked.into_iter().collect();
+                        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+                        for (i, k) in &pairs {
+                            if marked.contains(k) {
+                                del[*i] = false;
+                            }
+                        }
+                        self.deleted = Some(del);
+                        self.say(format!("\n  UNDELETE: {} record(s) back\n", marked.len()));
+                    }
+                    target => {
+                        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+                        let mut count = 0;
+                        for i in 0..n {
+                            if del[i] && cond.as_ref().map_or(Ok(true), |e| eval(e, &d, i).map(|v| truthy(&v))).map_err(|m| fail(m))? {
+                                del[i] = false;
+                                count += 1;
+                            }
+                        }
+                        self.deleted = Some(del);
+                        self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
+                        if target.is_none() {
+                            self.say("\n  this file type is read-only here; use WRITE to save the change\n");
+                        }
                     }
                 }
-                self.deleted = Some(del);
-                self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
             }
             Stmt::MapAreas { agg, var, key, shapes, feature_key, denominator, title, background, points } => {
                 let cur = self.current(line)?;
@@ -1426,55 +1814,15 @@ impl Session {
                 }
                 self.say(format!("\n  UNDEFINE: {}\n", if targets.is_empty() { "nothing to remove".to_string() } else { targets.join(", ") }));
             }
-            Stmt::Display { what, vars } => {
-                let out = match what.as_str() {
-                    "DBVARIABLES" => {
-                        let d = self.data(line)?;
-                        let names: Vec<String> = if vars.is_empty() { d.names().iter().map(|s| s.to_string()).collect() } else { vars.clone() };
-                        let mut rows = Vec::new();
-                        for n in &names {
-                            let c = d.column(n).ok_or_else(|| fail(format!("there is no variable called \"{n}\"")))?;
-                            let missing = (0..d.rows()).filter(|&i| c.data.is_missing(i)).count();
-                            let kind = match c.data {
-                                ColumnData::Number(_) => "Number",
-                                ColumnData::Text(_) => "Text",
-                                ColumnData::YesNo(_) => "Yes/No",
-                                ColumnData::Date(_) => "Date",
-                                ColumnData::DateTime(_) => "Date-time",
-                            };
-                            let mut notes = Vec::new();
-                            if c.labels.is_some() {
-                                notes.push("value labels");
-                            }
-                            if !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(&c.name)) {
-                                notes.push("made here");
-                            }
-                            if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
-                                notes.push("hidden");
-                            }
-                            rows.push(format!("  {:<24}{:<11}{:>8}{:>9}  {}", c.name, kind, d.rows() - missing, missing, notes.join(", ")));
-                        }
-                        format!("\n  {:<24}{:<11}{:>8}{:>9}\n{}\n", "Variable", "Type", "Values", "Missing", rows.join("\n"))
-                    }
-                    _ => {
-                        let mut lines = Vec::new();
-                        if let Some(f) = &self.source_file {
-                            match epi_data::parts(f) {
-                                Ok(p) if !p.is_empty() => lines.push(format!("  In {}: {}", f.display(), p.join(", "))),
-                                Ok(_) => lines.push(format!("  {} is one table", f.display())),
-                                Err(e) => lines.push(format!("  {}: {e}", f.display())),
-                            }
-                        }
-                        if !self.tables.is_empty() {
-                            lines.push(format!("  Made in this session: {}", self.tables.iter().map(|(n, d)| format!("{n} ({} rows)", d.rows())).collect::<Vec<_>>().join(", ")));
-                        }
-                        if lines.is_empty() {
-                            lines.push("  No file read and no tables made yet".into());
-                        }
-                        format!("\n{}\n", lines.join("\n"))
-                    }
-                };
+            Stmt::Display { what, filter, file, out_table } => {
+                let (out, listing) = self.display_listing(what, filter, file.as_deref()).map_err(|m| fail(m))?;
                 self.say(out);
+                if let Some(to) = out_table {
+                    let rows = listing.rows();
+                    self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+                    self.tables.push((to.clone(), listing));
+                    self.say(format!("\n  OUTTABLE: {rows} row(s) to {to} (READ {to} to use it)\n"));
+                }
             }
             Stmt::Unsupported { command, .. } => {
                 self.say(format!("\n  ({command} is not supported yet; skipped)\n"));
@@ -1656,77 +2004,6 @@ fn typeout_html(text: &str, style: &TypeoutStyle) -> String {
     format!("{}{}", inner.replacen("{0}", &esc(text), 1), "<BR/>")
 }
 
-/// The folder small per-user files live in: the portable app's Data/settings,
-/// else the system settings folder (the same logic as epi-ui's settings).
-fn settings_dir() -> Option<PathBuf> {
-    Some(if let Some(h) = std::env::var_os("EPIINFO_HOME").filter(|x| !x.is_empty()) {
-        PathBuf::from(h).join("settings")
-    } else if cfg!(windows) {
-        PathBuf::from(std::env::var_os("APPDATA")?).join("EpiInfo-rs")
-    } else if cfg!(target_os = "macos") {
-        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support/EpiInfo-rs")
-    } else {
-        match std::env::var_os("XDG_CONFIG_HOME").filter(|x| !x.is_empty()) {
-            Some(c) => PathBuf::from(c).join("epiinfo-rs"),
-            None => PathBuf::from(std::env::var_os("HOME")?).join(".config/epiinfo-rs"),
-        }
-    })
-}
-
-fn permanent_file() -> Option<PathBuf> {
-    settings_dir().map(|d| d.join("permanent-variables.json"))
-}
-
-fn val_to_json(v: &Val) -> serde_json::Value {
-    match v {
-        Val::Num(x) => serde_json::json!({"t": "number", "v": x}),
-        Val::Text(s) => serde_json::json!({"t": "text", "v": s}),
-        Val::Bool(b) => serde_json::json!({"t": "yesno", "v": b}),
-        Val::Date(d) => serde_json::json!({"t": "date", "v": d.days}),
-        Val::DateTime(t) => serde_json::json!({"t": "datetime", "v": t.seconds}),
-        Val::Missing => serde_json::json!({"t": "missing"}),
-    }
-}
-
-fn val_from_json(v: &serde_json::Value) -> Option<Val> {
-    match v.get("t")?.as_str()? {
-        "number" => v.get("v")?.as_f64().map(Val::Num),
-        "text" => v.get("v")?.as_str().map(|s| Val::Text(s.to_string())),
-        "yesno" => v.get("v")?.as_bool().map(Val::Bool),
-        "date" => v.get("v")?.as_i64().map(|d| Val::Date(Date { days: d as i32 })),
-        "datetime" => v.get("v")?.as_i64().map(|s| Val::DateTime(DateTime { seconds: s })),
-        "missing" => Some(Val::Missing),
-        _ => None,
-    }
-}
-
-fn load_permanents() -> std::collections::BTreeMap<String, (Option<String>, Val)> {
-    let Some(path) = permanent_file() else { return Default::default(); };
-    let Ok(text) = std::fs::read_to_string(&path) else { return Default::default(); };
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { return Default::default(); };
-    let Some(obj) = json.as_object() else { return Default::default(); };
-    obj.iter().filter_map(|(name, entry)| {
-        let kind = entry.get("kind").and_then(|k| k.as_str().map(str::to_string));
-        let value = entry.get("value").and_then(val_from_json)?;
-        Some((name.clone(), (kind, value)))
-    }).collect()
-}
-
-fn save_permanent_file(map: &std::collections::BTreeMap<String, (Option<String>, Val)>) -> Result<(), String> {
-    let Some(path) = permanent_file() else { return Ok(()); };
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    let entries: serde_json::Map<String, serde_json::Value> = map.iter().map(|(name, (kind, value))| {
-        (name.clone(), serde_json::json!({"kind": kind, "value": val_to_json(value)}))
-    }).collect();
-    let text = serde_json::to_string_pretty(&serde_json::Value::Object(entries)).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, &text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(())
-}
-
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.
 fn table_text(d: &Dataset, cols: &[&Column]) -> String {
     let text: Vec<Vec<String>> = (0..d.rows()).map(|i| cols.iter().map(|c| c.label(i).unwrap_or_else(|| "(.)".into())).collect()).collect();
@@ -1801,6 +2078,38 @@ fn kind_from_define(k: &str) -> Option<epi_data::Kind> {
         "DATEFORMAT" | "DATE" => Some(Kind::Date),
         "DATETIMEFORMAT" | "DATETIME" | "TIMEFORMAT" => Some(Kind::DateTime),
         _ => None,
+    }
+}
+
+/// A data column's kind as DISPLAY DBVARIABLES prints it.
+fn column_kind(data: &ColumnData) -> &'static str {
+    match data {
+        ColumnData::Number(_) => "Number",
+        ColumnData::Text(_) => "Text",
+        ColumnData::YesNo(_) => "Yes/No",
+        ColumnData::Date(_) => "Date",
+        ColumnData::DateTime(_) => "Date-time",
+    }
+}
+
+/// A [`epi_data::Kind`] as DISPLAY DBVARIABLES prints it.
+fn kind_label(kind: epi_data::Kind) -> &'static str {
+    match kind {
+        epi_data::Kind::Number => "Number",
+        epi_data::Kind::Text => "Text",
+        epi_data::Kind::YesNo => "Yes/No",
+        epi_data::Kind::Date => "Date",
+        epi_data::Kind::DateTime => "Date-time",
+    }
+}
+
+/// CDC's GetTableTypeName: the first four characters decide the table's type.
+fn table_type(name: &str) -> &'static str {
+    match name.get(..4).map(|p| p.to_ascii_lowercase()).as_deref() {
+        Some("view") => "View",
+        Some("code") => "Code",
+        Some("meta") => "Meta",
+        _ => "Data",
     }
 }
 

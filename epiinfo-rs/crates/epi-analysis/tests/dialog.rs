@@ -75,3 +75,51 @@ fn without_a_window() {
     let e = s.run(&parse("DIALOG \"Year\" YR NUMERIC\n").unwrap()).unwrap_err();
     assert!(e.to_string().contains("Analysis window"));
 }
+
+#[test]
+fn dbvalues_reads_the_named_table_not_the_current_column() {
+    let (r, _, _, asked) = run(
+        "READ {cases.csv}\nSUMMARIZE AGE::FIRST(NAME) TO T STRATAVAR=VILLAGE\nDIALOG \"Oldest name?\" M DBVALUES T AGE\n",
+        &[Some("Ma Hla")],
+    );
+    r.unwrap();
+    assert_eq!(asked[0].kind, AskKind::Choice(vec!["Ko Aung".into(), "Ma Hla".into()]));
+}
+
+#[test]
+fn file_asks_carry_the_filter() {
+    let (r, _, _, asked) = run(
+        "DIALOG \"Data\" D READ \"*.csv\"\nDIALOG \"Out\" O WRITE \"*.csv;*.txt\"\nDIALOG \"DB\" B DATABASES\n",
+        &[Some("in.csv"), Some("out.txt"), Some("p.db")],
+    );
+    r.unwrap();
+    assert_eq!(asked[0].kind, AskKind::File { write: false, extensions: vec!["csv".into()] });
+    assert_eq!(asked[1].kind, AskKind::File { write: true, extensions: vec!["csv".into(), "txt".into()] });
+    assert_eq!(asked[2].kind, AskKind::File { write: false, extensions: vec!["db".into(), "sqlite".into(), "mdb".into(), "accdb".into(), "prj".into()] });
+}
+
+#[test]
+fn dbvariables_offers_defined_global_and_permanent() {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LOCK.lock().unwrap();
+    let home = std::env::temp_dir().join(format!("epi-dialog-perm-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::env::set_var("EPIINFO_HOME", &home);
+    let (r, _, _, asked) = run(
+        "DEFINE P PERMANENT NUMERIC\nDEFINE G GLOBAL NUMERIC\nDIALOG \"Var?\" W DBVARIABLES\nREAD {cases.csv}\nDEFINE D NUMERIC\nDIALOG \"Var?\" X DBVARIABLES\n",
+        &[Some("G"), Some("D")],
+    );
+    r.unwrap();
+    let first = match &asked[0].kind {
+        AskKind::Choice(v) => v.clone(),
+        k => panic!("{k:?}"),
+    };
+    assert!(first.iter().any(|n| n == "P"), "{first:?}");
+    assert!(first.iter().any(|n| n == "G"), "{first:?}");
+    let second = match &asked[1].kind {
+        AskKind::Choice(v) => v.clone(),
+        k => panic!("{k:?}"),
+    };
+    assert!(second.iter().any(|n| n == "D"), "{second:?}");
+    let _ = std::fs::remove_dir_all(&home);
+}
