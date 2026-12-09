@@ -1479,47 +1479,43 @@ impl App {
 		}
 	}
 
+	/// An open project without forms: make the first one here.
+	fn first_form_box(&mut self, ui: &mut egui::Ui) {
+		if !self.forms.is_empty() {
+			return;
+		}
+		let Some(mut pr) = self.pending.take() else { return };
+		ui.label(format!("{} has no forms. Make one:", self.path.trim()));
+		ui.horizontal(|ui| {
+			ui.add(egui::TextEdit::singleline(&mut self.first_form)
+				.desired_width(160.0));
+			if ui.button("New form").clicked() {
+				self.make_first_form(&mut pr);
+			}
+		});
+		ui.add_space(16.0);
+		if self.pending.is_none() && self.entry.is_none() && self.forms.is_empty() {
+			self.pending = Some(pr);
+		}
+	}
+
+	/// Add the form named in the box and open it in Design.
+	fn make_first_form(&mut self, pr: &mut Project) {
+		match pr.add_form(self.first_form.trim()) {
+			Ok(f) => {
+				let name = f.name.clone();
+				self.open_project(Some(&name));
+				self.mode = Mode::Design;
+			}
+			Err(e) => self.status = e.to_string(),
+		}
+	}
+
 	/// Nothing open: open, demo, or start a new project.
 	fn welcome(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(30.0);
 		ui.label(egui::RichText::new("No form open").heading());
-		// an open project without forms: make one here
-		if self.forms.is_empty() && self.pending.is_some() {
-			if let Some(mut pr) = self.pending.take() {
-				{
-					ui.label(format!(
-						"{} has no forms. Make one:",
-						self.path.trim()
-					));
-					ui.horizontal(|ui| {
-						ui.add(egui::TextEdit::singleline(
-							&mut self.first_form,
-						)
-						.desired_width(160.0));
-						if ui.button("New form").clicked() {
-							match pr.add_form(self.first_form.trim()) {
-								Ok(f) => {
-									let name = f.name.clone();
-									self.open_project(Some(
-										&name,
-									));
-									self.mode = Mode::Design;
-								}
-								Err(e) => {
-									self.status = e.to_string()
-								}
-							}
-						}
-					});
-					ui.add_space(16.0);
-				}
-				if self.pending.is_none()
-					&& self.entry.is_none() && self.forms.is_empty()
-				{
-					self.pending = Some(pr);
-				}
-			}
-		}
+		self.first_form_box(ui);
 		ui.label("Press Open… at the top to choose a project, press Demo project to try one, or start a new project:");
 		ui.add_space(12.0);
 		ui.add_space(18.0);
