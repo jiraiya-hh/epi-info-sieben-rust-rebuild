@@ -1651,6 +1651,35 @@ mod tests {
 		assert_eq!(var(&e, "S"), "10");
 	}
 
+	/// An invalid value is not saved: the stored record and the recovery
+	/// copy stay as they were; the corrected value then saves.
+	fn invalid_save_keeps_recovery(child: &mut Entry, dest: &std::path::Path) {
+		let record = child.current_id().unwrap();
+		let prior = child.project.load(&child.form, &record).unwrap();
+		set(child, "WeightPounds", "invalid");
+		let pending = crate::recovery::Pending {
+			project: dest.display().to_string(),
+			form: "PatientVisits".into(),
+			record: Some(record.clone()),
+			values: child
+				.form
+				.fields
+				.iter()
+				.zip(&child.buf)
+				.map(|(f, v)| (f.def.name.clone(), v.clone()))
+				.collect(),
+		};
+		let recovery = dest.with_extension("json");
+		crate::recovery::keep_in(&recovery, &pending);
+		assert!(!child.save().unwrap());
+		assert_eq!(get(&child, "WeightPounds"), "invalid");
+		assert_eq!(child.project.load(&child.form, &record).unwrap(), prior);
+		assert_eq!(crate::recovery::read_in(&recovery), Some(pending));
+		std::fs::remove_file(recovery).unwrap();
+		set(child, "WeightPounds", "47.9");
+		assert!(child.save().unwrap());
+	}
+
 	#[test]
 	fn nutrition_visits_recalculate_on_a_copy() {
 		use crate::checkcode::{Scope, When};
@@ -1718,39 +1747,7 @@ mod tests {
 						get(&child, "BMIP").parse::<f64>().unwrap(),
 						63.31
 					);
-					let record = child.current_id().unwrap();
-					let prior =
-						child.project.load(&child.form, &record).unwrap();
-					set(&mut child, "WeightPounds", "invalid");
-					let pending = crate::recovery::Pending {
-						project: dest.display().to_string(),
-						form: "PatientVisits".into(),
-						record: Some(record.clone()),
-						values: child
-							.form
-							.fields
-							.iter()
-							.zip(&child.buf)
-							.map(|(f, v)| {
-								(f.def.name.clone(), v.clone())
-							})
-							.collect(),
-					};
-					let recovery = dest.with_extension("json");
-					crate::recovery::keep_in(&recovery, &pending);
-					assert!(!child.save().unwrap());
-					assert_eq!(get(&child, "WeightPounds"), "invalid");
-					assert_eq!(
-						child.project.load(&child.form, &record).unwrap(),
-						prior
-					);
-					assert_eq!(
-						crate::recovery::read_in(&recovery),
-						Some(pending)
-					);
-					std::fs::remove_file(recovery).unwrap();
-					set(&mut child, "WeightPounds", "47.9");
-					assert!(child.save().unwrap());
+					invalid_save_keeps_recovery(&mut child, &dest);
 					example = true;
 				}
 				count += 1;

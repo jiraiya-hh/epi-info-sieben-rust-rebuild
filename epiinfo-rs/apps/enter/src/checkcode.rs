@@ -1347,6 +1347,23 @@ End-Field
 		assert_eq!(eval(&e, &d, 0), Ok(Val::Num(8.0)));
 	}
 
+	/// [`run`] on a record of `f` with no saved records.
+	fn run_on(
+		p: &Program,
+		scope: &Scope,
+		when: When,
+		f: &epi_data::project::Form,
+		buf: &mut Vec<String>,
+		vars: &mut Vec<(String, String)>,
+	) -> Effects {
+		run(
+			p,
+			scope,
+			when,
+			&mut Record { form: f, buf, vars, record_count: 0, is_unique: None },
+		)
+	}
+
 	#[test]
 	fn reads_and_runs_epi_info_check_code() {
 		let f = form(&[
@@ -1370,69 +1387,25 @@ End-Field
 		let mut vars = Vec::new();
 		let page = Scope::Page("General Demographics".into());
 		buf[0] = "1".into();
-		let fx = run(
-			&p,
-			&page,
-			When::Before,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
+		let fx = run_on(&p, &page, When::Before, &f, &mut buf, &mut vars);
 		assert_eq!(
 			fx.enabled,
 			[("Pregnant".to_string(), false), ("PregWeeks".to_string(), false)]
 		);
 		assert_eq!(fx.hidden, [("CountyFIPS".to_string(), true)]);
 		buf[0] = "2".into();
-		let fx = run(
-			&p,
-			&page,
-			When::Before,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
+		let fx = run_on(&p, &page, When::Before, &f, &mut buf, &mut vars);
 		assert_eq!(fx.enabled[0], ("Pregnant".to_string(), true));
 
 		// ASSIGN with a function, the form's own prefix; a bare old date
 		buf[4] = "1990-06-15".into();
 		buf[5] = "2026-12-01".into();
 		let dob = Scope::Field("dob".into());
-		let fx = run(
-			&p,
-			&dob,
-			When::After,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
+		let fx = run_on(&p, &dob, When::After, &f, &mut buf, &mut vars);
 		assert_eq!(buf[6], "36");
 		assert!(fx.dialogs.is_empty() && fx.goto.is_none(), "{fx:?}");
 		buf[4] = "1890-01-01".into();
-		let fx = run(
-			&p,
-			&dob,
-			When::After,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
+		let fx = run_on(&p, &dob, When::After, &f, &mut buf, &mut vars);
 		assert_eq!(
 			fx.dialogs,
 			[(
@@ -1445,33 +1418,11 @@ End-Field
 		// Click with (+) (-)
 		buf[7] = "Yes".into();
 		buf[8] = "Yes".into();
-		run(
-			&p,
-			&Scope::Field("Ill".into()),
-			When::Click,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
+		run_on(&p, &Scope::Field("Ill".into()), When::Click, &f, &mut buf, &mut vars);
 		assert_eq!(buf[8], "No");
 
 		// no block: nothing happens
-		let fx = run(
-			&p,
-			&Scope::Record,
-			When::Before,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
+		let fx = run_on(&p, &Scope::Record, When::Before, &f, &mut buf, &mut vars);
 		assert_eq!(fx, Effects::default());
 	}
 
