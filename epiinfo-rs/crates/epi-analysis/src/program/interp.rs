@@ -816,6 +816,47 @@ impl Session {
 		}
 	}
 
+	/// One DISPLAY DBVARIABLES row: name, type, values, missing, notes.
+	fn variable_row(
+		&self,
+		d: &Dataset,
+		name: String,
+		filter: &DisplayFilter,
+	) -> Result<VarRow, String> {
+		if let Some(c) = d.column(&name) {
+			let missing = (0..d.rows()).filter(|&i| c.data.is_missing(i)).count();
+			let mut notes = Vec::new();
+			if c.labels.is_some() {
+				notes.push("value labels");
+			}
+			if !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(&c.name)) {
+				notes.push("made here");
+			}
+			if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
+				notes.push("hidden");
+			}
+			Ok((
+				name,
+				column_kind(&c.data).to_string(),
+				format!("{}", d.rows() - missing),
+				format!("{missing}"),
+				notes.join(", "),
+			))
+		} else if matches!(filter, DisplayFilter::Define) {
+			let kind = self
+				.global_kind(&name)
+				.and_then(|k| kind_from_define(&k))
+				.map(kind_label)
+				.unwrap_or("Text")
+				.to_string();
+			let note = if self.is_permanent(&name) { "permanent" } else { "global" }
+				.to_string();
+			Ok((name, kind, "-".to_string(), "-".to_string(), note))
+		} else {
+			Err(format!("there is no variable called \"{name}\""))
+		}
+	}
+
 	/// DISPLAY DBVARIABLES: variable details, and the same rows as a table.
 	fn display_variables(&self, filter: &DisplayFilter) -> Result<(String, Dataset), String> {
 		let d = self.data.as_ref().ok_or_else(|| "no data: use READ first".to_string())?;
@@ -852,47 +893,10 @@ impl Session {
 			DisplayFilter::FieldVar => self.read_names.clone(),
 			DisplayFilter::List(vars) => vars.clone(),
 		};
-		let mut rows: Vec<(String, String, String, String, String)> = Vec::new();
-		for name in names {
-			if let Some(c) = d.column(&name) {
-				let missing =
-					(0..d.rows()).filter(|&i| c.data.is_missing(i)).count();
-				let mut notes = Vec::new();
-				if c.labels.is_some() {
-					notes.push("value labels");
-				}
-				if !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(&c.name))
-				{
-					notes.push("made here");
-				}
-				if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
-					notes.push("hidden");
-				}
-				rows.push((
-					name,
-					column_kind(&c.data).to_string(),
-					format!("{}", d.rows() - missing),
-					format!("{missing}"),
-					notes.join(", "),
-				));
-			} else if matches!(filter, DisplayFilter::Define) {
-				let kind = self
-					.global_kind(&name)
-					.and_then(|k| kind_from_define(&k))
-					.map(kind_label)
-					.unwrap_or("Text")
-					.to_string();
-				let note = if self.is_permanent(&name) {
-					"permanent"
-				} else {
-					"global"
-				}
-				.to_string();
-				rows.push((name, kind, "-".to_string(), "-".to_string(), note));
-			} else {
-				return Err(format!("there is no variable called \"{name}\""));
-			}
-		}
+		let rows = names
+			.into_iter()
+			.map(|name| self.variable_row(d, name, filter))
+			.collect::<Result<Vec<_>, _>>()?;
 		let mut text = format!(
 			"\n  {:<24}{:<11}{:>8}{:>9}\n",
 			"Variable", "Type", "Values", "Missing"
@@ -2661,36 +2665,8 @@ impl Session {
 						self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
 						let backup = super::delete::backup_sqlite(&file)
 							.map_err(fail)?;
-						let db = Db::sqlite(&file)
-							.map_err(|e| fail(e.to_string()))?;
-						let actual = db
-							.table(&table)
-							.map_err(|e| fail(e.to_string()))?
-							.ok_or_else(|| {
-								fail("Unknown table.".into())
-							})?;
-						let tx = db
-							.begin()
-							.map_err(|e| fail(e.to_string()))?;
-						for chunk in rowids.chunks(500) {
-							let marks: Vec<String> = (1..=chunk.len())
-								.map(|k| format!("?{k}"))
-								.collect();
-							let params: Vec<DbVal> = chunk
-								.iter()
-								.map(|r| DbVal::Int(*r))
-								.collect();
-							db.exec(
-								&format!(
-									"DELETE FROM {} WHERE rowid IN ({})",
-									super::delete::quote(&actual),
-									marks.join(", ")
-								),
-								&params,
-							)
-							.map_err(|e| fail(e.to_string()))?;
-						}
-						tx.commit().map_err(|e| fail(e.to_string()))?;
+						delete_rowids(&file, &table, &rowids)
+							.map_err(fail)?;
 						self.apply_permanent(&d, &hit);
 						self.say(format!("\n  DELETE PERMANENT: removed {} record(s) from {display}. Backup: {}\n", rowids.len(), backup.display()));
 					}
@@ -3374,6 +3350,35 @@ fn table_text(d: &Dataset, cols: &[&Column]) -> String {
 	}
 	out
 }
+
+/// DELETE PERMANENT on a plain SQLite table: removes these rowids in one
+/// transaction, 500 at a time.
+fn delete_rowids(file: &std::path::Path, table: &str, rowids: &[i64]) -> Result<(), String> {
+	let db = Db::sqlite(file).map_err(|e| e.to_string())?;
+	let actual = db
+		.table(table)
+		.map_err(|e| e.to_string())?
+		.ok_or_else(|| "Unknown table.".to_string())?;
+	let tx = db.begin().map_err(|e| e.to_string())?;
+	for chunk in rowids.chunks(500) {
+		let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
+		let params: Vec<DbVal> = chunk.iter().map(|r| DbVal::Int(*r)).collect();
+		db.exec(
+			&format!(
+				"DELETE FROM {} WHERE rowid IN ({})",
+				super::delete::quote(&actual),
+				marks.join(", ")
+			),
+			&params,
+		)
+		.map_err(|e| e.to_string())?;
+	}
+	tx.commit().map_err(|e| e.to_string())?;
+	Ok(())
+}
+
+/// A DISPLAY DBVARIABLES row: name, type, values, missing, notes.
+type VarRow = (String, String, String, String, String);
 
 /// GRAPH STRATAVAR: one dataset per value of `sv`, named "SV = value".
 fn graph_strata(line: usize, cur: &Dataset, sv: &str) -> Result<Vec<(String, Dataset)>, RunError> {
