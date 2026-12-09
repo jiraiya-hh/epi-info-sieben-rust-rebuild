@@ -1257,10 +1257,9 @@ mod tests {
 		assert!(Dialog::Freq(FreqD::default()).command().is_err());
 	}
 
-	/// Every command a dialog writes must parse.
-	#[test]
-	fn written_commands_parse() {
-		let all = [
+	/// Statistics dialogs with strata and survey designs.
+	fn design_dialogs() -> Vec<Dialog> {
+		vec![
 			Dialog::Tables(TablesD {
 				exposure: "A".into(),
 				outcome: "B".into(),
@@ -1307,6 +1306,12 @@ mod tests {
 				weight: "N".into(),
 				..Default::default()
 			}),
+		]
+	}
+
+	/// Weighted and matched models, graphs and data commands.
+	fn other_dialogs() -> Vec<Dialog> {
+		vec![
 			Dialog::Freq(FreqD {
 				vars: vec!["ILL".into()],
 				survey: SurveyD { psu: String::new(), weight: "COUNT".into() },
@@ -1364,7 +1369,13 @@ mod tests {
 				vars: vec!["AGE".into(), "Onset date".into()],
 				browse: false,
 			}),
-		];
+		]
+	}
+
+	/// Every command a dialog writes must parse.
+	#[test]
+	fn written_commands_parse() {
+		let all = design_dialogs().into_iter().chain(other_dialogs());
 		for d in all {
 			let c = d.command().unwrap();
 			epi_analysis::program::parse(&c).unwrap_or_else(|e| panic!("{c}: {e}"));
