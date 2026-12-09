@@ -178,17 +178,20 @@ pub fn display_menu(ui: &mut egui::Ui) {
 				.clicked()
 			{
 				ui.ctx().set_zoom_factor(scale);
-				if let Some(dir) = crate::settings::dir() {
-					if let Err(err) =
-						std::fs::create_dir_all(&dir).and_then(|_| {
-							std::fs::write(dir.join("text-size"), name)
-						}) {
-						eprintln!("Could not remember text size: {err}");
-					}
-				}
+				remember_text_size(name);
 			}
 		}
 	});
+}
+
+/// Keep the chosen text size for next time (settings/text-size).
+fn remember_text_size(name: &str) {
+	let Some(dir) = crate::settings::dir() else { return };
+	let saved = std::fs::create_dir_all(&dir)
+		.and_then(|_| std::fs::write(dir.join("text-size"), name));
+	if let Err(err) = saved {
+		eprintln!("Could not remember text size: {err}");
+	}
 }
 
 /// `--font-sample`: titles, body text in several scripts, and a column of
@@ -239,31 +242,33 @@ mod tests {
 		0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
 	}
 
+	/// Every text colour on every background reaches WCAG AA (4.5:1).
+	fn assert_contrast(theme: egui::Theme, v: &egui::Visuals) {
+		let inks = [
+			v.text_color(),
+			v.weak_text_color(),
+			v.hyperlink_color,
+			v.error_fg_color,
+			v.warn_fg_color,
+		];
+		for ink in inks {
+			for bg in [v.panel_fill, v.window_fill, v.extreme_bg_color] {
+				let (a, b) = (luminance(ink), luminance(bg));
+				assert!(
+					(a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5,
+					"{theme:?} {ink:?} on {bg:?}"
+				);
+			}
+		}
+	}
+
 	#[test]
 	fn text_meets_aa_on_both_themes() {
 		let ctx = egui::Context::default();
 		for high in [false, true] {
 			apply_contrast(&ctx, high);
 			for theme in [egui::Theme::Light, egui::Theme::Dark] {
-				let style = ctx.style_of(theme);
-				let v = &style.visuals;
-				for ink in [
-					v.text_color(),
-					v.weak_text_color(),
-					v.hyperlink_color,
-					v.error_fg_color,
-					v.warn_fg_color,
-				] {
-					for bg in [v.panel_fill, v.window_fill, v.extreme_bg_color]
-					{
-						let (a, b) = (luminance(ink), luminance(bg));
-						assert!(
-							(a.max(b) + 0.05) / (a.min(b) + 0.05)
-								>= 4.5,
-							"{theme:?} {ink:?} on {bg:?}"
-						);
-					}
-				}
+				assert_contrast(theme, &ctx.style_of(theme).visuals);
 			}
 		}
 	}
