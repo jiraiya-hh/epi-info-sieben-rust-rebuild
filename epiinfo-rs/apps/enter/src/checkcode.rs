@@ -1058,6 +1058,108 @@ fn set(list: &mut Vec<(String, bool)>, names: &[String], on: bool) {
 	}
 }
 
+/// ASSIGN while running: a field, or a defined variable (saving permanent ones).
+fn run_assign(p: &Program, rec: &mut Record, fx: &mut Effects, field: &str, expr: &Expr) {
+	let d = rec.dataset();
+	let mut expr = match rec.resolve_unique(expr) {
+		Ok(e) => e,
+		Err(e) => {
+			fx.problems.push(format!("ASSIGN {field}: {e}"));
+			return;
+		}
+	};
+	match p.objects.bind(&mut expr).and_then(|()| {
+		epi_analysis::program::eval_with_notes(&expr, &d, 0, &mut |s| {
+			fx.notes.push(format!("{field}: {s}"))
+		})
+	}) {
+		Ok(v) => {
+			if let Some(i) = rec.field(field) {
+				let kind = rec.form.fields[i].def.kind;
+				rec.buf[i] = crate::model::val_text(kind, &v);
+			} else if rec.vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(field)) {
+				if let Some(slot) =
+					rec.vars.iter_mut()
+						.find(|(n, _)| n.eq_ignore_ascii_case(field))
+				{
+					slot.1 = crate::model::val_text(
+						epi_data::project::FieldType::Text,
+						&v,
+					);
+				}
+				if define_scope_of(p, field) == Some(DefineScope::Permanent) {
+					if let Err(e) = save_permanent_value(p, field, &v) {
+						fx.problems.push(format!("ASSIGN {field}: {e}"));
+					}
+				}
+			} else {
+				fx.problems.push(format!(
+					"ASSIGN {field}: no such field on this form"
+				));
+			}
+		}
+		Err(e) => fx.problems.push(format!("ASSIGN {field}: {e}")),
+	}
+}
+
+/// DEFINE while running: set the variable, saving permanent ones.
+fn run_define(p: &Program, rec: &mut Record, fx: &mut Effects, d: &Define) {
+	match &d.expr {
+		Some(e) => {
+			let mut expr = match rec.resolve_unique(e) {
+				Ok(e) => e,
+				Err(e) => {
+					fx.problems.push(format!("DEFINE {}: {e}", d.name));
+					return;
+				}
+			};
+			match p.objects.bind(&mut expr).and_then(|()| {
+				epi_analysis::program::eval_with_notes(
+					&expr,
+					&rec.dataset(),
+					0,
+					&mut |s| fx.notes.push(format!("{}: {s}", d.name)),
+				)
+			}) {
+				Ok(v) => {
+					set_cc_var(
+						rec,
+						&d.name,
+						crate::model::val_text(
+							epi_data::project::FieldType::Text,
+							&v,
+						),
+					);
+					if d.scope == DefineScope::Permanent {
+						if let Err(e) = save_permanent_value(p, &d.name, &v)
+						{
+							fx.problems.push(format!(
+								"DEFINE {}: {e}",
+								d.name
+							));
+						}
+					}
+				}
+				Err(e) => fx.problems.push(format!("DEFINE {}: {e}", d.name)),
+			}
+		}
+		None => match d.scope {
+			DefineScope::Standard => set_cc_var(rec, &d.name, String::new()),
+			DefineScope::Global => {
+				if !rec.vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
+					rec.vars.push((d.name.clone(), String::new()));
+				}
+			}
+			DefineScope::Permanent => {
+				set_cc_var(rec, &d.name, String::new());
+				if let Err(e) = ensure_permanent_value(&d.name, d.kind.as_deref()) {
+					fx.problems.push(format!("DEFINE {}: {e}", d.name));
+				}
+			}
+		},
+	}
+}
+
 /// Run statements. A DIALOG question stops here: the result is what is left
 /// to run after the answer (this body's remaining statements after those of
 /// the IF or Sub it is inside).
@@ -1102,133 +1204,8 @@ fn exec(
 					return Some(rest);
 				}
 			}
-			Stmt::Assign { field, expr } => {
-				let d = rec.dataset();
-				let mut expr = match rec.resolve_unique(expr) {
-					Ok(e) => e,
-					Err(e) => {
-						fx.problems.push(format!("ASSIGN {field}: {e}"));
-						continue;
-					}
-				};
-				match p.objects.bind(&mut expr).and_then(|()| {
-					epi_analysis::program::eval_with_notes(
-						&expr,
-						&d,
-						0,
-						&mut |s| fx.notes.push(format!("{field}: {s}")),
-					)
-				}) {
-					Ok(v) => {
-						if let Some(i) = rec.field(field) {
-							let kind = rec.form.fields[i].def.kind;
-							rec.buf[i] =
-								crate::model::val_text(kind, &v);
-						} else if rec
-							.vars
-							.iter()
-							.any(|(n, _)| n.eq_ignore_ascii_case(field))
-						{
-							if let Some(slot) =
-								rec.vars.iter_mut().find(
-									|(n, _)| {
-										n.eq_ignore_ascii_case(field)
-									},
-								) {
-								slot.1 =
-									crate::model::val_text(epi_data::project::FieldType::Text, &v);
-							}
-							if define_scope_of(p, field)
-								== Some(DefineScope::Permanent)
-							{
-								if let Err(e) = save_permanent_value(
-									p, field, &v,
-								) {
-									fx.problems.push(format!("ASSIGN {field}: {e}"));
-								}
-							}
-						} else {
-							fx.problems.push(format!("ASSIGN {field}: no such field on this form"));
-						}
-					}
-					Err(e) => fx.problems.push(format!("ASSIGN {field}: {e}")),
-				}
-			}
-			Stmt::Define(d) => match &d.expr {
-				Some(e) => {
-					let mut expr = match rec.resolve_unique(e) {
-						Ok(e) => e,
-						Err(e) => {
-							fx.problems.push(format!(
-								"DEFINE {}: {e}",
-								d.name
-							));
-							continue;
-						}
-					};
-					match p.objects.bind(&mut expr).and_then(|()| {
-						epi_analysis::program::eval_with_notes(
-							&expr,
-							&rec.dataset(),
-							0,
-							&mut |s| {
-								fx.notes.push(format!(
-									"{}: {s}",
-									d.name
-								))
-							},
-						)
-					}) {
-						Ok(v) => {
-							set_cc_var(
-								rec,
-								&d.name,
-								crate::model::val_text(epi_data::project::FieldType::Text, &v),
-							);
-							if d.scope == DefineScope::Permanent {
-								if let Err(e) = save_permanent_value(
-									p, &d.name, &v,
-								) {
-									fx.problems.push(format!(
-										"DEFINE {}: {e}",
-										d.name
-									));
-								}
-							}
-						}
-						Err(e) => fx
-							.problems
-							.push(format!("DEFINE {}: {e}", d.name)),
-					}
-				}
-				None => match d.scope {
-					DefineScope::Standard => {
-						set_cc_var(rec, &d.name, String::new())
-					}
-					DefineScope::Global => {
-						if !rec.vars.iter().any(|(n, _)| {
-							n.eq_ignore_ascii_case(&d.name)
-						}) {
-							rec.vars.push((
-								d.name.clone(),
-								String::new(),
-							));
-						}
-					}
-					DefineScope::Permanent => {
-						set_cc_var(rec, &d.name, String::new());
-						if let Err(e) = ensure_permanent_value(
-							&d.name,
-							d.kind.as_deref(),
-						) {
-							fx.problems.push(format!(
-								"DEFINE {}: {e}",
-								d.name
-							));
-						}
-					}
-				},
-			},
+			Stmt::Assign { field, expr } => run_assign(p, rec, fx, field, expr),
+			Stmt::Define(d) => run_define(p, rec, fx, d),
 			Stmt::Clear(ns) => {
 				for n in ns {
 					if let Some(i) = rec.field(n) {
