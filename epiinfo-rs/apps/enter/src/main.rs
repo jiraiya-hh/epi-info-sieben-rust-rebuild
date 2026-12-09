@@ -1745,38 +1745,43 @@ impl App {
 		}
 	}
 
+	/// The file dialog the designer asked for: choices, a template or a sheet.
+	fn design_file_dialog(&mut self, ui: &mut egui::Ui, w: &str) {
+		let ctx = ui.ctx().clone();
+		match w {
+			"choices" => self.files.show(
+				&ctx,
+				"choices",
+				"Load choices from a file",
+				epi_ui::files::start_dir(""),
+				("Choice lists", &["csv", "xlsx", "ods"]),
+				None,
+			),
+			"template" => self.files.show(
+				&ctx,
+				"template",
+				"Add a template",
+				templates::folder(),
+				("Epi Info template (.json)", &["json"]),
+				None,
+			),
+			_ => self.files.show(
+				&ctx,
+				"sheet",
+				"Make a form from a spreadsheet",
+				epi_ui::files::start_dir(""),
+				(
+					"Spreadsheet (Excel, CSV)",
+					&["xlsx", "xls", "xlsm", "ods", "csv"],
+				),
+				None,
+			),
+		}
+	}
+
 	fn design_view(&mut self, ui: &mut egui::Ui) {
 		if let Some(w) = self.designer.want_file.take() {
-			let ctx = ui.ctx().clone();
-			match w {
-				"choices" => self.files.show(
-					&ctx,
-					"choices",
-					"Load choices from a file",
-					epi_ui::files::start_dir(""),
-					("Choice lists", &["csv", "xlsx", "ods"]),
-					None,
-				),
-				"template" => self.files.show(
-					&ctx,
-					"template",
-					"Add a template",
-					templates::folder(),
-					("Epi Info template (.json)", &["json"]),
-					None,
-				),
-				_ => self.files.show(
-					&ctx,
-					"sheet",
-					"Make a form from a spreadsheet",
-					epi_ui::files::start_dir(""),
-					(
-						"Spreadsheet (Excel, CSV)",
-						&["xlsx", "xls", "xlsm", "ods", "csv"],
-					),
-					None,
-				),
-			}
+			self.design_file_dialog(ui, w);
 		}
 		if let Some(name) = self.designer.switch_to.take() {
 			self.open_project(Some(&name));
@@ -1950,6 +1955,39 @@ fn fields_grid(
 	clicked
 }
 
+/// A mirror field: another field's answer, shown again.
+fn mirror_cell(
+	ui: &mut egui::Ui,
+	form: &epi_data::project::Form,
+	buf: &[String],
+	d: &epi_data::project::FieldDef,
+) {
+	// another field's answer, shown again (not typed, not stored)
+	ui.label(if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() });
+	let src = d
+		.mirror_of
+		.as_deref()
+		.and_then(|n| form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n)));
+	let v = src.and_then(|k| buf.get(k)).cloned().unwrap_or_default();
+	ui.label(egui::RichText::new(if v.is_empty() { "—".into() } else { v }).strong());
+}
+
+/// A related-form button with its record count; true when pressed.
+fn related_button(
+	ui: &mut egui::Ui,
+	d: &epi_data::project::FieldDef,
+	extra: &Extra,
+	i: usize,
+) -> bool {
+	let title = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
+	ui.label("");
+	let n = extra.counts.get(i).copied().unwrap_or(0);
+	let target = d.related.clone().unwrap_or_default();
+	ui.button(egui::RichText::new(format!("{title} ({n}) →")).strong())
+		.on_hover_text(format!("Open the {target} records of this record (saves it first)"))
+		.clicked()
+}
+
 /// One field in the grid: its prompt and its input (two cells). True if
 /// a related-form button or a choice was pressed.
 #[allow(clippy::too_many_arguments)]
@@ -1972,26 +2010,11 @@ fn cell(
 		return false;
 	}
 	if d.kind == FieldType::Mirror {
-		// another field's answer, shown again (not typed, not stored)
-		ui.label(if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() });
-		let src = d.mirror_of.as_deref().and_then(|n| {
-			form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n))
-		});
-		let v = src.and_then(|k| buf.get(k)).cloned().unwrap_or_default();
-		ui.label(egui::RichText::new(if v.is_empty() { "—".into() } else { v }).strong());
+		mirror_cell(ui, form, buf, d);
 		return false;
 	}
 	if d.kind == FieldType::Related {
-		let title = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
-		ui.label("");
-		let n = extra.counts.get(i).copied().unwrap_or(0);
-		let target = d.related.clone().unwrap_or_default();
-		return ui
-			.button(egui::RichText::new(format!("{title} ({n}) →")).strong())
-			.on_hover_text(format!(
-				"Open the {target} records of this record (saves it first)"
-			))
-			.clicked();
+		return related_button(ui, d, extra, i);
 	}
 	let prompt = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
 	let prompt = if d.required { format!("{prompt} *") } else { prompt };
