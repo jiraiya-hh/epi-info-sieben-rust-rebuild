@@ -1108,28 +1108,30 @@ impl Entry {
 		changed
 	}
 
-	/// Fill a new record's defaults (they do not count as typing).
-	fn apply_defaults(&mut self) {
-		// "Repeat last value": the last record's value (same village, interviewer…)
-		if self.form.fields.iter().any(|f| f.def.repeat_last) {
-			if let Some(last) = self.records.iter().rev().find(|r| !r.deleted) {
-				if let Ok(vals) = self.project.load(&self.form, &last.global_id) {
-					for (i, f) in self.form.fields.iter().enumerate() {
-						if f.def.repeat_last
-							&& f.def.kind != FieldType::Image && self.buf[i]
-							.is_empty()
-						{
-							if let Some((_, v)) = vals
-								.iter()
-								.find(|(n, _)| *n == f.def.name)
-							{
-								self.buf[i] = to_text(&f.def, v);
-							}
-						}
-					}
-				}
+	/// "Repeat last value": the last record's value (same village,
+	/// interviewer…) for empty fields that ask for it.
+	fn repeat_last_values(&mut self) {
+		if !self.form.fields.iter().any(|f| f.def.repeat_last) {
+			return;
+		}
+		let Some(last) = self.records.iter().rev().find(|r| !r.deleted) else { return };
+		let Ok(vals) = self.project.load(&self.form, &last.global_id) else { return };
+		for (i, f) in self.form.fields.iter().enumerate() {
+			if !f.def.repeat_last
+				|| f.def.kind == FieldType::Image
+				|| !self.buf[i].is_empty()
+			{
+				continue;
+			}
+			if let Some((_, v)) = vals.iter().find(|(n, _)| *n == f.def.name) {
+				self.buf[i] = to_text(&f.def, v);
 			}
 		}
+	}
+
+	/// Fill a new record's defaults (they do not count as typing).
+	fn apply_defaults(&mut self) {
+		self.repeat_last_values();
 		// automatic IDs: made for each new record
 		for (i, f) in self.form.fields.iter().enumerate() {
 			if f.def.kind == FieldType::AutoId && self.buf[i].is_empty() {
