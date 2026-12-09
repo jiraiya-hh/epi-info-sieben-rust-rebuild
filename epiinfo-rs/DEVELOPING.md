@@ -146,8 +146,10 @@ The CDC and R results are saved in the repository, so tests need neither.
 
 We follow the spirit of the Linux kernel coding style
 (`Documentation/process/coding-style.rst`). As the kernel does for its own
-Rust code, `rustfmt` handles the layout (`rustfmt.toml` uses the kernel's
-settings).
+Rust code, `rustfmt` handles the layout (`rustfmt.toml`). One rule we take
+from the C guide on purpose: **tabs, 8 wide**. Deep code then runs off the
+right edge and is visibly hard to read — the sign to split it. Lines stay at
+100 columns.
 
 - **Short functions that do one thing.** Aim for about 50 lines (one or two
   screens). `clippy` warns at 100 lines (`clippy.toml`). A long `match` over
@@ -159,8 +161,8 @@ settings).
   scattered through its body.
 - **Names:** descriptive for public items, short for locals (`i`, `n`,
   `row`). No clever macros. Use type aliases only rarely.
-- **Not taken from the C guide:** 8-wide tabs, 80 columns, brace placement
-  (`rustfmt` decides these) and `goto` cleanup (`?` and `Drop` do it).
+- **Not taken from the C guide:** 80 columns, brace placement (`rustfmt`
+  decides these) and `goto` cleanup (`?` and `Drop` do it).
 
 Before committing:
 

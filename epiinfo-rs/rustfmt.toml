@@ -1,4 +1,8 @@
-# Same settings as the Linux kernel's own .rustfmt.toml for its Rust code.
+# The Linux kernel's .rustfmt.toml settings, plus the C coding style's
+# 8-wide tabs (our choice; kernel Rust keeps 4 spaces). Lines stay at 100
+# columns, the limit checkpatch has used since 2020.
 edition = "2021"
 newline_style = "Unix"
 use_small_heuristics = "Max"
+hard_tabs = true
+tab_spaces = 8

@@ -1,0 +1,6 @@
+# Show the Rust rebuild's tabs 8 wide (GitHub and most editors read this).
+[epiinfo-rs/**.rs]
+indent_style = tab
+indent_size = 8
+tab_width = 8
+max_line_length = 100
