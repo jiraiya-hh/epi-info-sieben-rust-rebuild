@@ -97,6 +97,49 @@ impl Panel {
 		}
 	}
 
+	/// NCHS 1977/78: weight for age, and length or height for age and size.
+	fn nchs_rows(&self, v: &Visit, sex: Sex) -> Vec<Row> {
+		let age = v.age_days.map(|d| d / 30.4375);
+		let mut rows = Vec::new();
+		let mut add = |name,
+		               metric,
+		               measurement: Option<f64>,
+		               key: Option<f64>,
+		               missing_key,
+		               weight_based| {
+			use epi_stats::anthstat::enter;
+			let result = (|| {
+				if weight_based && v.oedema {
+					return Err(Missing::Oedema);
+				}
+				let x = measurement.ok_or(Missing::Measurement)?;
+				let key = key.ok_or(missing_key)?;
+				let z = enter::score("NCHS 1977", metric, x, key, sex)
+					.map_err(|_| Missing::Table)?
+					.ok_or(Missing::OutsideReference)?;
+				Ok(Score {
+					z,
+					percentile: enter::percentile(z)
+						.ok_or(Missing::OutsideReference)?,
+					flagged: false,
+					adjusted_cm: None,
+				})
+			})();
+			rows.push((name, result));
+		};
+		add("Weight for age", "WtAge", v.kg, age, Missing::Age, true);
+		if let Some(standing) = self.position {
+			let (age_name, age_metric, size_name, size_metric) = if standing {
+				("Height for age", "HtAge", "Weight for height", "WtHt")
+			} else {
+				("Length for age", "LgthAge", "Weight for length", "WtLgth")
+			};
+			add(age_name, age_metric, v.cm, age, Missing::Age, false);
+			add(size_name, size_metric, v.kg, v.cm, Missing::Measurement, true);
+		}
+		rows
+	}
+
 	fn results(&self) -> Vec<Row> {
 		use Indicator::*;
 		let v = self.visit();
@@ -119,45 +162,7 @@ impl Panel {
 			return vec![("Visit", Err(Missing::Sex))];
 		};
 		if self.reference == Reference::Nchs1977 {
-			let age = v.age_days.map(|d| d / 30.4375);
-			let mut rows = Vec::new();
-			let mut add = |name,
-			               metric,
-			               measurement: Option<f64>,
-			               key: Option<f64>,
-			               missing_key,
-			               weight_based| {
-				use epi_stats::anthstat::enter;
-				let result = (|| {
-					if weight_based && v.oedema {
-						return Err(Missing::Oedema);
-					}
-					let x = measurement.ok_or(Missing::Measurement)?;
-					let key = key.ok_or(missing_key)?;
-					let z = enter::score("NCHS 1977", metric, x, key, sex)
-						.map_err(|_| Missing::Table)?
-						.ok_or(Missing::OutsideReference)?;
-					Ok(Score {
-						z,
-						percentile: enter::percentile(z)
-							.ok_or(Missing::OutsideReference)?,
-						flagged: false,
-						adjusted_cm: None,
-					})
-				})();
-				rows.push((name, result));
-			};
-			add("Weight for age", "WtAge", v.kg, age, Missing::Age, true);
-			if let Some(standing) = self.position {
-				let (age_name, age_metric, size_name, size_metric) = if standing {
-					("Height for age", "HtAge", "Weight for height", "WtHt")
-				} else {
-					("Length for age", "LgthAge", "Weight for length", "WtLgth")
-				};
-				add(age_name, age_metric, v.cm, age, Missing::Age, false);
-				add(size_name, size_metric, v.kg, v.cm, Missing::Measurement, true);
-			}
-			return rows;
+			return self.nchs_rows(&v, sex);
 		}
 		let Some(age) = v.age_days.map(|d| d / 30.4375) else {
 			return vec![("Visit", Err(Missing::Age))];

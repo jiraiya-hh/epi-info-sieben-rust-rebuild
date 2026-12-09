@@ -127,6 +127,11 @@ impl TwoByTwoPanel {
 			.filter_map(|p| p.as_ref().ok())
 			.map(|c| TwoByTwo::new(c[0], c[1], c[2], c[3]))
 			.collect();
+		self.results_ui(ui, &tables, multi);
+	}
+
+	/// Results for one table, or the summary and each stratum for several.
+	fn results_ui(&self, ui: &mut egui::Ui, tables: &[TwoByTwo], multi: bool) {
 		match tables.len() {
 			0 => {
 				ui.label(RichText::new("Enter all four cells to see results.")
@@ -140,7 +145,7 @@ impl TwoByTwoPanel {
 				.weak());
 			}
 			_ => {
-				let r = analyze(&tables, self.confidence);
+				let r = analyze(tables, self.confidence);
 				summary(ui, &r);
 				for (k, s) in r.strata.iter().enumerate() {
 					egui::CollapsingHeader::new(format!(

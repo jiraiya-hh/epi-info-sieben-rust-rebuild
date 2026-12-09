@@ -51,63 +51,68 @@ impl PopulationSurveyPanel {
 		Ok(s)
 	}
 
+	/// The inputs: population, expected frequency, margin, design effect ...
+	fn inputs(&mut self, ui: &mut egui::Ui) {
+		let field = |ui: &mut egui::Ui,
+		             label: &str,
+		             help: &str,
+		             value: &mut String,
+		             unit: &str| {
+			ui.label(label).on_hover_text(help);
+			ui.horizontal(|ui| {
+				ui.add(egui::TextEdit::singleline(value)
+					.desired_width(100.0)
+					.align(egui::Align2::RIGHT_CENTER));
+				ui.label(RichText::new(unit).weak());
+			});
+			ui.end_row();
+		};
+		field(
+			ui,
+			"Population size",
+			"Number of people the sample is drawn from.",
+			&mut self.population,
+			"",
+		);
+		field(
+			ui,
+			"Expected frequency",
+			"Your best guess of the proportion. 50% gives the largest, safest sample.",
+			&mut self.expected,
+			"%",
+		);
+		field(
+			ui,
+			"Margin of error",
+			"Acceptable distance from the true value: 5 means ±5 percentage points.",
+			&mut self.margin,
+			"± %",
+		);
+		field(
+			ui,
+			"Design effect",
+			"1.0 for simple random sampling; often 1.5–2 for cluster surveys.",
+			&mut self.design_effect,
+			"",
+		);
+		field(
+			ui,
+			"Number of clusters",
+			"1 if the sample is not clustered.",
+			&mut self.clusters,
+			"",
+		);
+	}
+
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading("Population survey");
 		ui.label("Sample size for estimating a proportion, e.g. the prevalence of a condition.");
 		ui.add_space(12.0);
 
-		egui::Grid::new("survey_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
-			let field = |ui: &mut egui::Ui,
-			             label: &str,
-			             help: &str,
-			             value: &mut String,
-			             unit: &str| {
-				ui.label(label).on_hover_text(help);
-				ui.horizontal(|ui| {
-					ui.add(egui::TextEdit::singleline(value)
-						.desired_width(100.0)
-						.align(egui::Align2::RIGHT_CENTER));
-					ui.label(RichText::new(unit).weak());
-				});
-				ui.end_row();
-			};
-			field(
-				ui,
-				"Population size",
-				"Number of people the sample is drawn from.",
-				&mut self.population,
-				"",
-			);
-			field(
-				ui,
-				"Expected frequency",
-				"Your best guess of the proportion. 50% gives the largest, safest sample.",
-				&mut self.expected,
-				"%",
-			);
-			field(
-				ui,
-				"Margin of error",
-				"Acceptable distance from the true value: 5 means ±5 percentage points.",
-				&mut self.margin,
-				"± %",
-			);
-			field(
-				ui,
-				"Design effect",
-				"1.0 for simple random sampling; often 1.5–2 for cluster surveys.",
-				&mut self.design_effect,
-				"",
-			);
-			field(
-				ui,
-				"Number of clusters",
-				"1 if the sample is not clustered.",
-				&mut self.clusters,
-				"",
-			);
-		});
+		egui::Grid::new("survey_inputs")
+			.spacing([16.0, 8.0])
+			.show(ui, |ui| self.inputs(ui));
 
 		ui.add_space(8.0);
 		if ui.button("Reset to defaults").clicked() {
