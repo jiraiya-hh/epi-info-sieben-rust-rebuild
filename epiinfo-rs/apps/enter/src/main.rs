@@ -1281,13 +1281,10 @@ impl App {
 			ui.add_space(4.0);
 			// OK and Cancel side by side, OK first
 			ui.horizontal(|ui| {
-				if let Some(enter) = typed {
-					let ok = ui.button("OK").clicked() || enter;
-					if ok {
-						if let Some(t) = answer.take() {
-							done = Some(Some(t));
-						}
-					}
+				let ok = typed
+					.is_some_and(|enter| ui.button("OK").clicked() || enter);
+				if ok && answer.is_some() {
+					done = Some(answer.take());
 				}
 				if ui.button("Cancel").clicked() {
 					done = Some(None);
@@ -1905,20 +1902,13 @@ fn fields_grid(
 				.show(ui, |ui| {
 					for row in rows {
 						for &i in row {
-							if cell(
-								ui,
-								id,
-								form,
-								i,
-								buf,
-								errors,
-								calc,
-								extra,
-								&gps,
-								row.len() > 1,
-							) {
-								*clicked = Some(i);
-							}
+							let multi = row.len() > 1;
+							*clicked = cell(
+								ui, id, form, i, buf, errors, calc,
+								extra, &gps, multi,
+							)
+							.then_some(i)
+							.or(*clicked);
 						}
 						ui.end_row();
 					}
@@ -1949,6 +1939,19 @@ fn fields_grid(
 		}
 	}
 	clicked
+}
+
+/// One possible duplicate: Open record N, then its values. True when
+/// Open is clicked.
+fn duplicate_row(ui: &mut egui::Ui, hit: &find::Hit) -> bool {
+	ui.horizontal(|ui| {
+		let open = ui.button(format!("Open record {}", hit.number)).clicked();
+		for cell in &hit.cells {
+			ui.label(cell);
+		}
+		open
+	})
+	.inner
 }
 
 /// A mirror field: another field's answer, shown again.
@@ -2749,16 +2752,9 @@ impl App {
 			ui.label("Opening a match discards unsaved changes to this record.");
 			egui::ScrollArea::both().show(ui, |ui| {
 				for hit in &self.duplicates {
-					ui.horizontal(|ui| {
-						if ui.button(format!("Open record {}", hit.number))
-							.clicked()
-						{
-							selected = Some(hit.number - 1);
-						}
-						for cell in &hit.cells {
-							ui.label(cell);
-						}
-					});
+					if duplicate_row(ui, hit) {
+						selected = Some(hit.number - 1);
+					}
 				}
 			});
 		});

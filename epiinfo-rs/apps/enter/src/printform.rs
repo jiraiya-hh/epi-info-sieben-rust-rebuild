@@ -184,6 +184,12 @@ pub fn html_records(
 	page(project, form, rules, records)
 }
 
+/// Field `i`'s question, with its value from `vals` when filling records.
+fn filled_question(form: &Form, rules: &[Rule], i: usize, vals: Option<&Vec<String>>) -> String {
+	let v = vals.map(|vals| vals.get(i).map(String::as_str).unwrap_or(""));
+	question(&form.fields[i].def, rules, v)
+}
+
 fn page(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<String>)]) -> String {
 	let blank = [(String::new(), Vec::new())];
 	let list: &[(String, Vec<String>)] = if records.is_empty() { &blank } else { records };
@@ -213,15 +219,11 @@ fn page(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<Stri
 						row.len()
 					));
 					for i in row {
-						let v = fill.then(|| {
-							vals.get(i)
-								.map(String::as_str)
-								.unwrap_or("")
-						});
-						inner.push_str(&question(
-							&form.fields[i].def,
+						inner.push_str(&filled_question(
+							form,
 							rules,
-							v,
+							i,
+							fill.then_some(vals),
 						));
 					}
 					inner.push_str("</div>");
