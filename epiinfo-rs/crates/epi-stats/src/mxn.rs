@@ -132,15 +132,11 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 				key.sort_unstable();
 				let bucket = next.entry(key).or_default();
 				for &(past, w) in &expand {
-					let p = past + step;
-					let q = (p * 1e9).round() as i64;
-					match bucket.get_mut(&q) {
-						Some(e) => e.1 = log_add(e.1, w + step),
-						None => {
-							bucket.insert(q, (p, w + step));
-							stored += 1;
-						}
-					}
+					stored += usize::from(add_to_bucket(
+						bucket,
+						past + step,
+						w + step,
+					));
 				}
 			});
 			if work > max_work || stored > MAX_STORED {
@@ -321,6 +317,22 @@ fn transpose(t: &[Vec<u64>]) -> Vec<Vec<u64>> {
 	(0..t[0].len()).map(|j| t.iter().map(|row| row[j]).collect()).collect()
 }
 
+/// Add weight `w` (log) to the bucket entry of probability `p` (log),
+/// keyed by `p` rounded to 1e-9; true when the entry is new.
+fn add_to_bucket(bucket: &mut HashMap<i64, (f64, f64)>, p: f64, w: f64) -> bool {
+	let q = (p * 1e9).round() as i64;
+	match bucket.get_mut(&q) {
+		Some(e) => {
+			e.1 = log_add(e.1, w);
+			false
+		}
+		None => {
+			bucket.insert(q, (p, w));
+			true
+		}
+	}
+}
+
 fn log_add(x: f64, y: f64) -> f64 {
 	if x == f64::NEG_INFINITY {
 		return y;
@@ -396,11 +408,12 @@ mod tests {
 				}
 				rec(i + 1, 0, t, rows, cols, out);
 			} else {
-				for v in 0..=row_left.min(col_left) {
+				// in the last row a cell must take the rest of its column
+				let last_row = i == r - 1;
+				for v in (0..=row_left.min(col_left))
+					.filter(|&v| !last_row || v == col_left)
+				{
 					t[i][j] = v;
-					if i == r - 1 && v != col_left {
-						continue;
-					}
 					rec(i, j + 1, t, rows, cols, out);
 				}
 			}
