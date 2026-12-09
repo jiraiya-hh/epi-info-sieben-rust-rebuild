@@ -2534,290 +2534,264 @@ fn thumbnail(ctx: &egui::Context, bytes: &[u8]) -> Result<egui::TextureHandle, S
 	r
 }
 
-impl eframe::App for App {
-	fn persist_egui_memory(&self) -> bool {
-		self.shot.is_none()
-	}
-
-	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		self.files.set_parent(frame);
-		let ctx = ui.ctx().clone();
-		// closing: save the field being designed, as moving on does; if it
-		// cannot be saved, ask before losing it
-		if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() {
+/// The Enter window, one screen part at a time.
+impl App {
+	/// The map pin picker fills the window while open.
+	fn pin_screen(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> bool {
+		let Some(picker) = &mut self.pin else {
+			return false;
+		};
+		if let Some((tag, path)) = self.files.take() {
+			if tag == "pin" {
+				match pin::Picker::open(&path, picker.pair, picker.location) {
+					Ok(next) => *picker = next,
+					Err(err) => self.status = err,
+				}
+			}
+		}
+		let mut close = false;
+		egui::CentralPanel::default().show(ui, |ui| {
+			ui.heading("Place a pin");
+			if ui.button("Choose boundary file…").clicked() {
+				self.files.show(
+					ctx,
+					"pin",
+					"Choose boundaries",
+					epi_ui::files::start_dir(&self.path),
+					epi_ui::files::MAPS,
+					None,
+				);
+			}
+			picker.map(ui);
+			ui.horizontal(|ui| {
+				if ui.add_enabled(
+					picker.location.is_some(),
+					egui::Button::new("Accept"),
+				)
+				.clicked()
+				{
+					if let (Some(entry), Some(location)) =
+						(&mut self.entry, picker.location)
+					{
+						entry.place_pin(picker.pair, location);
+					}
+					close = true;
+				}
+				close |= ui.button("Cancel").clicked();
+			});
+			ui.label(&self.status);
+		});
+		if close {
 			self.pin = None;
 		}
-		if let Some(picker) = &mut self.pin {
-			if let Some((tag, path)) = self.files.take() {
-				if tag == "pin" {
-					match pin::Picker::open(&path, picker.pair, picker.location)
-					{
-						Ok(next) => *picker = next,
-						Err(err) => self.status = err,
-					}
-				}
+		self.track_recovery();
+		true
+	}
+
+	/// While an external program runs, wait for it.
+	fn running_screen(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> bool {
+		let Some(child) = &mut self.running else {
+			return false;
+		};
+		match child.try_wait() {
+			Ok(Some(status)) => {
+				self.status = format!("Program exited with {status}");
+				self.running = None;
 			}
-			let mut close = false;
-			egui::CentralPanel::default().show(ui, |ui| {
-				ui.heading("Place a pin");
-				if ui.button("Choose boundary file…").clicked() {
-					self.files.show(
-						&ctx,
-						"pin",
-						"Choose boundaries",
-						epi_ui::files::start_dir(&self.path),
-						epi_ui::files::MAPS,
-						None,
-					);
-				}
-				picker.map(ui);
-				ui.horizontal(|ui| {
-					if ui.add_enabled(
-						picker.location.is_some(),
-						egui::Button::new("Accept"),
-					)
-					.clicked()
-					{
-						if let (Some(entry), Some(location)) =
-							(&mut self.entry, picker.location)
-						{
-							entry.place_pin(picker.pair, location);
-						}
-						close = true;
-					}
-					close |= ui.button("Cancel").clicked();
+			Err(err) => {
+				self.status = err.to_string();
+				self.running = None;
+			}
+			Ok(None) => {
+				egui::CentralPanel::default().show(ui, |ui| {
+					ui.label("Waiting for the external program to close.");
 				});
-				ui.label(&self.status);
-			});
-			if close {
-				self.pin = None;
-			}
-			self.track_recovery();
-			return;
-		}
-		if let Some(child) = &mut self.running {
-			match child.try_wait() {
-				Ok(Some(status)) => {
-					self.status = format!("Program exited with {status}");
-					self.running = None;
-				}
-				Err(err) => {
-					self.status = err.to_string();
-					self.running = None;
-				}
-				Ok(None) => {
-					egui::CentralPanel::default().show(ui, |ui| {
-						ui.label("Waiting for the external program to close.");
-					});
-					ctx.request_repaint_after(
-						std::time::Duration::from_millis(250),
-					);
-					ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-					self.track_recovery();
-					return;
-				}
-			}
-		}
-		if let Some(launch) =
-			self.entry.as_ref().and_then(|e| e.cc_out.launches.first()).cloned()
-		{
-			let mut run = false;
-			let mut skip = false;
-			egui::CentralPanel::default().show(ui, |ui| {
-				ui.heading("Run external program?");
-				ui.label(launch.description());
-				skip = ui.button("Skip").clicked()
-					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-				run = ui.button("Run").clicked();
-			});
-			if run {
-				let path = self.resolved();
-				let base = path
-					.parent()
-					.filter(|p| p.is_dir())
-					.unwrap_or(std::path::Path::new("."));
-				match launch.spawn(base) {
-					Ok(child) if launch.wait => self.running = Some(child),
-					Ok(mut child) => {
-						std::thread::spawn(move || {
-							let _ = child.wait();
-						});
-					}
-					Err(err) => self.status = format!("EXECUTE: {err}"),
-				}
-			}
-			if run || skip {
-				self.entry.as_mut().unwrap().cc_out.launches.remove(0);
-			}
-			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-			self.track_recovery();
-			return;
-		}
-		if !self.duplicates.is_empty() {
-			if ctx.input(|i| i.viewport().close_requested()) {
+				ctx.request_repaint_after(std::time::Duration::from_millis(250));
 				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+				self.track_recovery();
+				return true;
 			}
-			let mut selected = None;
-			let mut close = false;
-			egui::CentralPanel::default().show(ui, |ui| {
-				ui.heading("Possible duplicate");
-				close = ui.button("Keep entering this record").clicked()
-					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-				ui.label(
-					"Opening a match discards unsaved changes to this record.",
-				);
-				egui::ScrollArea::both().show(ui, |ui| {
-					for hit in &self.duplicates {
-						ui.horizontal(|ui| {
-							if ui.button(format!(
-								"Open record {}",
-								hit.number
-							))
-							.clicked()
-							{
-								selected = Some(hit.number - 1);
-							}
-							for cell in &hit.cells {
-								ui.label(cell);
-							}
-						});
-					}
-				});
-			});
-			if let (Some(i), Some(e)) = (selected, self.entry.as_mut()) {
-				match e.show_record(Position::Record(i)) {
-					Ok(_) => {
-						e.cc_out = Default::default();
-						close = true;
-					}
-					Err(err) => self.status = err.to_string(),
-				}
-			}
-			if close {
-				self.duplicates.clear();
-			}
-			self.track_recovery();
-			return;
 		}
-		let message_open = !self.cc_dialogs.is_empty();
-		if message_open {
-			ui.disable();
+		false
+	}
+
+	/// Check code asked to run a program: ask first.
+	fn launch_screen(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> bool {
+		let Some(launch) =
+			self.entry.as_ref().and_then(|e| e.cc_out.launches.first()).cloned()
+		else {
+			return false;
+		};
+		let mut run = false;
+		let mut skip = false;
+		egui::CentralPanel::default().show(ui, |ui| {
+			ui.heading("Run external program?");
+			ui.label(launch.description());
+			skip = ui.button("Skip").clicked()
+				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
+			run = ui.button("Run").clicked();
+		});
+		if run {
+			let path = self.resolved();
+			let base = path
+				.parent()
+				.filter(|p| p.is_dir())
+				.unwrap_or(std::path::Path::new("."));
+			match launch.spawn(base) {
+				Ok(child) if launch.wait => self.running = Some(child),
+				Ok(mut child) => {
+					std::thread::spawn(move || {
+						let _ = child.wait();
+					});
+				}
+				Err(err) => self.status = format!("EXECUTE: {err}"),
+			}
+		}
+		if run || skip {
+			self.entry.as_mut().unwrap().cc_out.launches.remove(0);
+		}
+		ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+		self.track_recovery();
+		true
+	}
+
+	/// Possible duplicate records: show them before going on.
+	fn duplicates_screen(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> bool {
+		if self.duplicates.is_empty() {
+			return false;
 		}
 		if ctx.input(|i| i.viewport().close_requested()) {
-			if self.confirm.is_some() || !self.save_current() {
-				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-			} else if !self.leave_design() {
-				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-				let why = self
-					.designer
-					.message
-					.trim_start_matches("Not saved yet: ")
-					.split(". Finish it")
-					.next()
-					.unwrap_or_default()
-					.to_string();
-				self.confirm = Some(Confirm::Unsaved(why));
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+		}
+		let mut selected = None;
+		let mut close = false;
+		egui::CentralPanel::default().show(ui, |ui| {
+			ui.heading("Possible duplicate");
+			close = ui.button("Keep entering this record").clicked()
+				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
+			ui.label("Opening a match discards unsaved changes to this record.");
+			egui::ScrollArea::both().show(ui, |ui| {
+				for hit in &self.duplicates {
+					ui.horizontal(|ui| {
+						if ui.button(format!("Open record {}", hit.number))
+							.clicked()
+						{
+							selected = Some(hit.number - 1);
+						}
+						for cell in &hit.cells {
+							ui.label(cell);
+						}
+					});
+				}
+			});
+		});
+		if let (Some(i), Some(e)) = (selected, self.entry.as_mut()) {
+			match e.show_record(Position::Record(i)) {
+				Ok(_) => {
+					e.cc_out = Default::default();
+					close = true;
+				}
+				Err(err) => self.status = err.to_string(),
 			}
 		}
-		self.screenshot_step(&ctx);
-		if let Some((tag, p)) = self.files.take() {
-			let path = p.display().to_string();
-			match tag.as_str() {
-				"open" => {
-					self.path = path;
-					self.open_project(None);
-				}
-				"import" => {
-					self.import_from = path;
-					self.import_project();
-				}
-				"new" => {
-					self.designer.new_project = path;
-					self.designer.existing = None;
-					self.designer.create_error = None;
-				}
-				"template" => {
-					if let Some(e) = &mut self.entry {
-						let page_id =
-							e.form.pages
-								.get(self.designer.page)
-								.map(|p| p.page_id);
-						self.designer.message = match (
-							std::fs::read_to_string(&p)
-								.map_err(|x| x.to_string())
-								.and_then(|t| {
-									templates::Template::from_json(&t)
-								}),
-							page_id,
-						) {
-							(Ok(t), Some(pg)) => {
-								let form = e.form.name.clone();
-								design::add_template(
-									e, &form, pg, &t,
-								)
-							}
-							(Err(err), _) => err,
-							(_, None) => "Add a page first".into(),
-						};
-					}
-				}
-				"choices" => {
-					if self.designer.import_draft.take().as_ref()
-						== Some(&self.designer.draft)
-					{
-						match list_import::Import::open(
-							&p,
-							&self.designer.draft,
-						) {
-							Ok(import) => {
-								self.designer.list_import =
-									Some(import)
-							}
-							Err(err) => self.designer.message = err,
+		if close {
+			self.duplicates.clear();
+		}
+		self.track_recovery();
+		true
+	}
+
+	/// A file was chosen in the file window; `tag` says what for.
+	fn file_chosen(&mut self, tag: String, p: PathBuf) {
+		let path = p.display().to_string();
+		match tag.as_str() {
+			"open" => {
+				self.path = path;
+				self.open_project(None);
+			}
+			"import" => {
+				self.import_from = path;
+				self.import_project();
+			}
+			"new" => {
+				self.designer.new_project = path;
+				self.designer.existing = None;
+				self.designer.create_error = None;
+			}
+			"template" => {
+				if let Some(e) = &mut self.entry {
+					let page_id =
+						e.form.pages
+							.get(self.designer.page)
+							.map(|p| p.page_id);
+					self.designer.message = match (
+						std::fs::read_to_string(&p)
+							.map_err(|x| x.to_string())
+							.and_then(|t| {
+								templates::Template::from_json(&t)
+							}),
+						page_id,
+					) {
+						(Ok(t), Some(pg)) => {
+							let form = e.form.name.clone();
+							design::add_template(e, &form, pg, &t)
 						}
-					} else {
-						self.designer.message =
-							"The field changed. Choose the file again."
-								.into();
-					}
-				}
-				"sheet" => {
-					let name = p
-						.file_stem()
-						.map(|s| s.to_string_lossy().to_string())
-						.unwrap_or_else(|| "Form".into());
-					let taken = self.forms.clone();
-					let form_name = design::name_from_question(&name, &taken);
-					self.designer.message = match epi_data::open(&p, None)
-						.map_err(|x| x.to_string())
-						.and_then(|data| {
-							templates::from_sheet(&data, &form_name)
-								.map(|(t, design)| {
-									(t, design, data)
-								})
-						}) {
-						Ok((template, design, data)) => {
-							self.designer.sheet =
-								Some(design::SheetPlan {
-									file: p.clone(),
-									form_name,
-									template,
-									design,
-									data,
-									bring_rows: true,
-								});
-							"Check the new form below, then press Make the form".into()
-						}
-						Err(err) => format!(
-							"Could not read {}: {err}",
-							p.display()
-						),
+						(Err(err), _) => err,
+						(_, None) => "Add a page first".into(),
 					};
 				}
-				_ => {}
 			}
+			"choices" => {
+				if self.designer.import_draft.take().as_ref()
+					== Some(&self.designer.draft)
+				{
+					match list_import::Import::open(&p, &self.designer.draft) {
+						Ok(import) => {
+							self.designer.list_import = Some(import)
+						}
+						Err(err) => self.designer.message = err,
+					}
+				} else {
+					self.designer.message =
+						"The field changed. Choose the file again.".into();
+				}
+			}
+			"sheet" => {
+				let name = p
+					.file_stem()
+					.map(|s| s.to_string_lossy().to_string())
+					.unwrap_or_else(|| "Form".into());
+				let taken = self.forms.clone();
+				let form_name = design::name_from_question(&name, &taken);
+				self.designer.message = match epi_data::open(&p, None)
+					.map_err(|x| x.to_string())
+					.and_then(|data| {
+						templates::from_sheet(&data, &form_name)
+							.map(|(t, design)| (t, design, data))
+					}) {
+					Ok((template, design, data)) => {
+						self.designer.sheet = Some(design::SheetPlan {
+							file: p.clone(),
+							form_name,
+							template,
+							design,
+							data,
+							bring_rows: true,
+						});
+						"Check the new form below, then press Make the form"
+							.into()
+					}
+					Err(err) => {
+						format!("Could not read {}: {err}", p.display())
+					}
+				};
+			}
+			_ => {}
 		}
-		// keys
+	}
+
+	/// Keyboard shortcuts: save, new, next, previous, find.
+	fn keys(&mut self, ctx: &egui::Context, message_open: bool) {
 		let (save, new, next, prev, find) = ctx.input_mut(|i| {
 			(
 				i.consume_key(egui::Modifiers::COMMAND, egui::Key::S),
@@ -2842,7 +2816,10 @@ impl eframe::App for App {
 		if !message_open && prev {
 			self.act("Previous record", Entry::previous);
 		}
-		// a picture dropped on the window goes into this page's image field
+	}
+
+	/// A picture dropped on the window goes into this page's image field.
+	fn dropped_picture(&mut self, ctx: &egui::Context, message_open: bool) {
 		let dropped: Vec<PathBuf> = ctx.input(|i| {
 			i.raw.dropped_files
 				.iter()
@@ -2878,6 +2855,55 @@ impl eframe::App for App {
 						.into(),
 			}
 		}
+	}
+}
+
+impl eframe::App for App {
+	fn persist_egui_memory(&self) -> bool {
+		self.shot.is_none()
+	}
+
+	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		self.files.set_parent(frame);
+		let ctx = ui.ctx().clone();
+		// closing: save the field being designed, as moving on does; if it
+		// cannot be saved, ask before losing it
+		if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() {
+			self.pin = None;
+		}
+		if self.pin_screen(ui, &ctx)
+			|| self.running_screen(ui, &ctx)
+			|| self.launch_screen(ui, &ctx)
+			|| self.duplicates_screen(ui, &ctx)
+		{
+			return;
+		}
+		let message_open = !self.cc_dialogs.is_empty();
+		if message_open {
+			ui.disable();
+		}
+		if ctx.input(|i| i.viewport().close_requested()) {
+			if self.confirm.is_some() || !self.save_current() {
+				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			} else if !self.leave_design() {
+				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+				let why = self
+					.designer
+					.message
+					.trim_start_matches("Not saved yet: ")
+					.split(". Finish it")
+					.next()
+					.unwrap_or_default()
+					.to_string();
+				self.confirm = Some(Confirm::Unsaved(why));
+			}
+		}
+		self.screenshot_step(&ctx);
+		if let Some((tag, p)) = self.files.take() {
+			self.file_chosen(tag, p);
+		}
+		self.keys(&ctx, message_open);
+		self.dropped_picture(&ctx, message_open);
 
 		egui::Panel::top("top").show(ui, |ui| {
 			ui.add_space(6.0);
