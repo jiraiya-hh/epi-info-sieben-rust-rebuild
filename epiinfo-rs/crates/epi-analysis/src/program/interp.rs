@@ -1006,27 +1006,7 @@ impl Session {
         let line = s.line;
         let fail = |message: String| RunError { line, message };
         match &s.stmt {
-            Stmt::Read { path, what, .. } => {
-                let p = self.read_path(path);
-                let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
-                    .map_err(|e| fail(e.to_string()))?;
-                self.say(format!(
-                    "\n  READ {}{}: {} records, {} variables\n",
-                    path,
-                    what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(),
-                    d.rows(),
-                    d.columns.len()
-                ));
-                self.last_read = Some((path.clone(), what.clone()));
-                self.new_data(d);
-                let file = p.file_name().unwrap_or(p.as_os_str()).to_string_lossy();
-                self.data_name = Some(match what {
-                    Some(part) => format!("{file} › {part}"),
-                    None => file.into_owned(),
-                });
-                self.source_file = Some(p);
-                self.defined.clear();
-            }
+            Stmt::Read { path, what, .. } => self.cmd_read(s.line, path, what)?,
             Stmt::Select(None) => {
                 self.selected = None;
                 self.say(format!("\n  SELECT cancelled: {} records\n", self.rows()));
@@ -1043,22 +1023,7 @@ impl Session {
                 self.selected = Some(sel);
                 self.say(format!("\n  SELECT: {n} of {} records\n", self.rows()));
             }
-            Stmt::Execute(launch) => {
-                let question = Ask {
-                    title: "Run external program?".into(),
-                    prompt: launch.description(),
-                    kind: AskKind::YesNo,
-                };
-                let yes = self.asker.as_mut().and_then(|ask| (ask.0)(&question)).is_some_and(|s| {
-                    matches!(s.to_ascii_lowercase().as_str(), "yes" | "y" | "1" | "(+)" | "true")
-                });
-                if !yes {
-                    return Err(fail(
-                        "EXECUTE cancelled. Run in Analysis to approve the program.".into(),
-                    ));
-                }
-                launch.run(&self.base_dir).map_err(|err| fail(format!("EXECUTE: {err}")))?;
-            }
+            Stmt::Execute(launch) => self.cmd_execute(s.line, launch)?,
             Stmt::PrintOut(path) => {
                 let file = path.as_ref().map(|p| epi_data::resolve(&self.base_dir, p));
                 crate::desktop::print_report(file.as_deref(), &self.output)
@@ -1070,326 +1035,21 @@ impl Session {
                     self.say(format!("BEEP: {err}\n"));
                 }
             }
-            Stmt::DefineGroup { name, fields } => {
-                if self.data(line)?.column(name).is_some() {
-                    return Err(fail(format!("{name} already names a field or variable.")));
-                }
-                let members = self.group_members(fields);
-                for member in &members {
-                    if !self.read_names.iter().any(|f| f.eq_ignore_ascii_case(member)) {
-                        return Err(fail(format!(
-                            "{member} must be a source field or an existing group."
-                        )));
-                    }
-                }
-                self.groups.insert(name.to_ascii_uppercase(), members);
-            }
+            Stmt::DefineGroup { name, fields } => self.cmd_define_group(s.line, name, fields)?,
             Stmt::DefineObject { name, class } => self.objects.define(name, class).map_err(fail)?,
             Stmt::Define { name, kind, scope, expr } => {
-                // STANDARD works on the current data; GLOBAL / PERMANENT live in
-                // the memory region and need no record.
-                if *scope == DefineScope::Standard {
-                    self.data(line)?;
-                }
-                if self.groups.contains_key(&name.to_ascii_uppercase())
-                    || self.data.as_ref().is_some_and(|d| d.column(name).is_some())
-                {
-                    return Err(fail(format!("\"{name}\" already exists")));
-                }
-                match (scope, expr) {
-                    (DefineScope::Standard, Some(e)) => {
-                        self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                        self.defined.push((name.clone(), kind.clone()));
-                        let mut e = e.clone();
-                        self.objects.bind(&mut e).map_err(fail)?;
-                        let (vals, notes) = {
-                            let d = self.data(line)?;
-                            let sel = self.selection();
-                            let mut notes = std::collections::BTreeSet::new();
-                            let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
-                            for i in 0..d.rows() {
-                                if sel[i] && mask[i] {
-                                    vals[i] = Some(
-                                        eval_with_notes(&e, d, i, &mut |s| {
-                                            notes.insert(s.to_owned());
-                                        })
-                                        .map_err(|m| fail(m))?,
-                                    );
-                                }
-                            }
-                            (vals, notes)
-                        };
-                        self.store(name, vals).map_err(fail)?;
-                        for message in notes {
-                            self.say(format!("{name}: {message}\n"));
-                        }
-                    }
-                    (DefineScope::Standard, None) => {
-                        self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                        self.defined.push((name.clone(), kind.clone()));
-                        // an empty column of the declared kind
-                        let n = self.rows();
-                        let data = empty_column(kind.as_deref(), n);
-                        self.data
-                            .as_mut()
-                            .expect("checked")
-                            .set_column(Column::new(name.clone(), data));
-                    }
-                    (DefineScope::Global | DefineScope::Permanent, Some(e)) => {
-                        self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                        self.global_kinds.push((name.clone(), kind.clone()));
-                        self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                        self.globals.push((name.clone(), Val::Missing));
-                        if *scope == DefineScope::Permanent {
-                            self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
-                            self.permanent.push(name.clone());
-                        }
-                        self.assign_global(name, e, mask).map_err(fail)?;
-                    }
-                    (DefineScope::Global | DefineScope::Permanent, None) => {
-                        self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                        self.global_kinds.push((name.clone(), kind.clone()));
-                        self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-                        self.globals.push((name.clone(), Val::Missing));
-                        if *scope == DefineScope::Permanent {
-                            self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
-                            self.permanent.push(name.clone());
-                            self.save_permanents().map_err(fail)?;
-                        }
-                        self.store_global(name).map_err(fail)?;
-                    }
-                }
+                self.cmd_define(s.line, mask, name, kind, scope, expr)?
             }
-            Stmt::Assign { name, expr } => {
-                if self.groups.contains_key(&name.to_ascii_uppercase()) {
-                    return Err(fail(format!("{name} is a field group.")));
-                }
-                if self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
-                    self.assign_global(name, expr, mask).map_err(fail)?;
-                    return Ok(());
-                }
-                let mut expr = expr.clone();
-                self.objects.bind(&mut expr).map_err(fail)?;
-                let d = self.data(line)?;
-                let sel = self.selection();
-                // in SORT order when sorted, so "previous record" is the one listed before
-                let order: Vec<usize> = match &self.order {
-                    Some(o) if o.len() == d.rows() => o.clone(),
-                    _ => (0..d.rows()).collect(),
-                };
-                let rows: Vec<usize> = order.into_iter().filter(|&i| sel[i] && mask[i]).collect();
-                // LAGVALUE / GROUPROWINDEX look at the previous record ASSIGN
-                // processes (CDC's PreceedingDataRow): worked out in one pass
-                let with_previous = previous_row_columns(&mut expr, d, &rows).map_err(fail)?;
-                let d = with_previous.as_ref().unwrap_or(d);
-                let mut notes = std::collections::BTreeSet::new();
-                let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
-                for &i in &rows {
-                    vals[i] = Some(
-                        eval_with_notes(&expr, d, i, &mut |s| {
-                            notes.insert(s.to_owned());
-                        })
-                        .map_err(|m| fail(m))?,
-                    );
-                }
-                self.store(name, vals).map_err(|m| fail(m))?;
-                for message in notes {
-                    self.say(format!("{name}: {message}\n"));
-                }
-            }
+            Stmt::Assign { name, expr } => self.cmd_assign(s.line, mask, name, expr)?,
             Stmt::If { cond, then, otherwise } => {
-                if self.uses_data_field(cond) {
-                    // The condition varies by record: split the current mask
-                    // and run each branch only on its own records.
-                    let d = self.data(line)?;
-                    let mut t_mask = vec![false; d.rows()];
-                    let mut f_mask = vec![false; d.rows()];
-                    for i in 0..d.rows() {
-                        if mask[i] {
-                            if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
-                                t_mask[i] = true;
-                            } else {
-                                f_mask[i] = true;
-                            }
-                        }
-                    }
-                    for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
-                        for st in block {
-                            if !matches!(
-                                st.stmt,
-                                Stmt::Assign { .. }
-                                    | Stmt::If { .. }
-                                    | Stmt::Recode { .. }
-                                    | Stmt::Define { .. }
-                            ) {
-                                return Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) });
-                            }
-                            self.exec(st, m)?;
-                        }
-                    }
-                } else {
-                    // The condition has no data field, so it is the same for
-                    // every record: run the chosen branch once and allow any
-                    // command, as Epi Info does for a constant condition.
-                    if self.data.is_none() || mask.iter().any(|&m| m) {
-                        let v = self.eval_once(cond, line)?;
-                        let block = if truthy(&v) { then } else { otherwise };
-                        for st in block {
-                            self.exec(st, mask)?;
-                        }
-                    }
-                }
+                self.cmd_if(s.line, mask, cond, then, otherwise)?
             }
-            Stmt::Recode { from, to, rules } => {
-                let d = self.data(line)?;
-                let col = d
-                    .column(from)
-                    .ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
-                let sel = self.selection();
-                let same = from.eq_ignore_ascii_case(to);
-                let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
-                for i in 0..d.rows() {
-                    if !(sel[i] && mask[i]) {
-                        continue;
-                    }
-                    let v = value_of(&col.data, i);
-                    let mut out = None;
-                    for (lhs, rhs) in rules {
-                        let hit = match lhs {
-                            RecodeFrom::Else => !matches!(v, Val::Missing),
-                            RecodeFrom::Value(e) => {
-                                equal(&v, &eval(e, d, i).map_err(|m| fail(m))?).unwrap_or(false)
-                            }
-                            RecodeFrom::Range(lo, hi) => {
-                                let ge = match lo {
-                                    Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?)
-                                        .is_some_and(|o| o.is_ge()),
-                                    None => !matches!(v, Val::Missing),
-                                };
-                                let le = match hi {
-                                    Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?)
-                                        .is_some_and(|o| o.is_le()),
-                                    None => !matches!(v, Val::Missing),
-                                };
-                                ge && le
-                            }
-                        };
-                        if hit {
-                            out = Some(eval(rhs, d, i).map_err(|m| fail(m))?);
-                            break;
-                        }
-                    }
-                    // Unmatched values stay as they were when recoding in place.
-                    vals[i] = Some(out.unwrap_or(if same { v } else { Val::Missing }));
-                }
-                self.store(to, vals).map_err(|m| fail(m))?;
-            }
+            Stmt::Recode { from, to, rules } => self.cmd_recode(s.line, mask, from, to, rules)?,
             Stmt::Freq { vars, except, strata, weight } => {
-                let names = self.freq_names(self.data(line)?, vars, except);
-                let opts = FreqOptions {
-                    include_missing: self.settings.include_missing,
-                    ..FreqOptions::default()
-                };
-                if weight.is_none() && strata.is_none() {
-                    for v in names {
-                        let table = crate::freq::freq_rows(
-                            self.data(line)?,
-                            &v,
-                            &opts,
-                            self.current_rows(),
-                        )
-                        .map_err(|e| fail(e.to_string()))?;
-                        self.print_frequency(table);
-                    }
-                    return Ok(());
-                }
-                let cur = self.current(line)?;
-                let before = cur.rows();
-                let cur = weighted(cur, weight).map_err(|m| fail(m))?;
-                if let Some(n) = weight_note(before, weight, cur.rows()) {
-                    self.say(n);
-                }
-                let groups = strata_groups(cur, strata.as_deref()).map_err(|m| fail(m))?;
-                for (label, part) in groups {
-                    if let Some(l) = label {
-                        self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
-                    }
-                    for v in &names {
-                        let t = freq(&part, v, &opts).map_err(|e| fail(e.to_string()))?;
-                        self.print_frequency(t);
-                    }
-                }
+                self.cmd_freq(s.line, vars, except, strata, weight)?
             }
             Stmt::Tables { exposure, outcome, strata, weight, more } => {
-                if !more.is_empty() {
-                    for e in std::iter::once(exposure).chain(more) {
-                        self.exec(
-                            &Located {
-                                line,
-                                stmt: Stmt::Tables {
-                                    exposure: e.clone(),
-                                    outcome: outcome.clone(),
-                                    strata: strata.clone(),
-                                    weight: weight.clone(),
-                                    more: Vec::new(),
-                                },
-                            },
-                            mask,
-                        )?;
-                    }
-                    return Ok(());
-                }
-                if self.groups.contains_key(&exposure.to_ascii_uppercase())
-                    || self.groups.contains_key(&outcome.to_ascii_uppercase())
-                {
-                    for e in self.group_members(std::slice::from_ref(exposure)) {
-                        for o in self.group_members(std::slice::from_ref(outcome)) {
-                            self.exec(
-                                &Located {
-                                    line,
-                                    stmt: Stmt::Tables {
-                                        exposure: e.clone(),
-                                        outcome: o,
-                                        strata: strata.clone(),
-                                        weight: weight.clone(),
-                                        more: Vec::new(),
-                                    },
-                                },
-                                mask,
-                            )?;
-                        }
-                    }
-                    return Ok(());
-                }
-                let cur = self.current(line)?;
-                let before = cur.rows();
-                let cur = weighted(cur, weight).map_err(|m| fail(m))?;
-                if let Some(n) = weight_note(before, weight, cur.rows()) {
-                    self.say(n);
-                }
-                match strata {
-                    Some(sv) => {
-                        let mut st = crosstab_strata(&cur, exposure, outcome, sv)
-                            .map_err(|e| fail(e.to_string()))?;
-                        for (l, t) in &mut st.strata {
-                            self.settings.yn(l);
-                            t.row_labels
-                                .iter_mut()
-                                .chain(t.col_labels.iter_mut())
-                                .for_each(|x| self.settings.yn(x));
-                        }
-                        self.say(report::strata_with(&st, self.settings.show()));
-                    }
-                    None => {
-                        let mut t = crosstab(&cur, exposure, outcome, None)
-                            .map_err(|e| fail(e.to_string()))?;
-                        t.row_labels
-                            .iter_mut()
-                            .chain(t.col_labels.iter_mut())
-                            .for_each(|x| self.settings.yn(x));
-                        self.say(report::crosstab_with(&t, self.settings.show()));
-                    }
-                }
+                self.cmd_tables(s.line, mask, exposure, outcome, strata, weight, more)?
             }
             Stmt::CsFreq { vars, except, design } => {
                 let cur = self.current(line)?;
@@ -1412,384 +1072,32 @@ impl Session {
                     .map_err(|e| fail(e.to_string()))?;
                 self.say(report::cs_means(&r, 0.95));
             }
-            Stmt::ReadTable(name) => {
-                let d = self
-                    .tables
-                    .iter()
-                    .find(|(n, _)| n.eq_ignore_ascii_case(name))
-                    .map(|(_, d)| d.clone())
-                    .ok_or_else(|| fail(format!("there is no table called \"{name}\" in this session (make one with SUMMARIZE ... TO {name}, or READ a file in braces)")))?;
-                self.say(format!(
-                    "\n  READ {name}: {} records, {} variables\n",
-                    d.rows(),
-                    d.columns.len()
-                ));
-                self.new_data(d);
-                self.data_name = Some(name.clone());
-            }
+            Stmt::ReadTable(name) => self.cmd_read_table(s.line, name)?,
             Stmt::Summarize { aggs, to, strata, weight } => {
-                let cur = weighted(self.current(line)?, weight).map_err(|m| fail(m))?;
-                let t = crate::combine::summarize(&cur, aggs, strata).map_err(|m| fail(m))?;
-                let note = if strata.is_empty() {
-                    String::new()
-                } else {
-                    format!(" by {}", strata.join(", "))
-                };
-                self.say(format!(
-                    "\n  SUMMARIZE{note}: {} row(s) to {to} (READ {to} to use it)\n{}",
-                    t.rows(),
-                    table_text(&t, &t.columns.iter().collect::<Vec<_>>())
-                ));
-                self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
-                self.tables.push((to.clone(), t));
+                self.cmd_summarize(s.line, aggs, to, strata, weight)?
             }
-            Stmt::Merge { source, keys, mode } => {
-                let other = self.source(source).map_err(|m| fail(m))?;
-                let cur = self.data(line)?.clone();
-                let (d, r) =
-                    crate::combine::merge(&cur, &other, keys, *mode).map_err(|m| fail(m))?;
-                let mut note = format!(
-                    "\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
-                    r.updated,
-                    r.appended,
-                    d.rows(),
-                    d.columns.len()
-                );
-                for (f, n) in &r.not_converted {
-                    note += &format!("  ({n} value(s) of {f} did not fit the field's kind and were left as they were)\n");
-                }
-                self.say(note);
-                let keep = self.read_names.clone();
-                self.new_data(d);
-                self.read_names.extend(keep);
-            }
-            Stmt::Relate { source, keys, all } => {
-                let other = self.source(source).map_err(|m| fail(m))?;
-                let prefix = std::path::Path::new(&source.path)
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_else(|| "related".into());
-                let prefix = source.what.clone().unwrap_or(prefix);
-                let cur = self.data(line)?.clone();
-                let (d, r) = crate::combine::relate(&cur, &other, keys, *all, &prefix)
-                    .map_err(|m| fail(m))?;
-                self.say(format!(
-                    "\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
-                    r.matched,
-                    r.unmatched,
-                    if *all { " (kept)" } else { " (left out: MATCHING)" },
-                    r.rows,
-                    d.columns.len()
-                ));
-                let keep = self.read_names.clone();
-                self.new_data(d);
-                self.read_names.extend(keep);
-            }
+            Stmt::Merge { source, keys, mode } => self.cmd_merge(s.line, source, keys, mode)?,
+            Stmt::Relate { source, keys, all } => self.cmd_relate(s.line, source, keys, all)?,
             Stmt::Write { mode, format, path, table, vars, except } => {
-                let cur = self.current(line)?;
-                let except = self.group_members(except);
-                // which columns: *, a list, * EXCEPT a list
-                let mut cols: Vec<String> = if vars.iter().any(|v| v == "*") {
-                    self.star_names(&cur)
-                } else {
-                    self.group_members(vars)
-                };
-                for v in cols.iter().chain(except.iter()) {
-                    if cur.column(v).is_none() {
-                        return Err(fail(format!("there is no variable called \"{v}\"")));
-                    }
-                }
-                cols.retain(|c| !except.iter().any(|e| e.eq_ignore_ascii_case(c)));
-                let out = Dataset {
-                    columns: cols.iter().filter_map(|c| cur.column(c).cloned()).collect(),
-                };
-                let mode = match mode.as_deref() {
-                    Some("REPLACE") => epi_data::write::WriteMode::Replace,
-                    Some("APPEND") => epi_data::write::WriteMode::Append,
-                    _ => epi_data::write::WriteMode::New,
-                };
-                let mut file = epi_data::resolve(&self.base_dir, path);
-                let fmt = format.to_ascii_lowercase().replace(' ', "");
-                let written = if fmt == "text" {
-                    if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("csv" | "txt")) {
-                        file.set_extension("csv");
-                    }
-                    epi_data::write::write_csv(&file, &out, mode)
-                } else if fmt.starts_with("epi7") || fmt.starts_with("sqlite") {
-                    let t = table.clone().ok_or_else(|| fail("WRITE to a database needs a table: {file.db}:TableName".into()))?;
-                    if file.extension().is_none() {
-                        file.set_extension("db");
-                    }
-                    epi_data::write::write_sqlite(&file, &t, &out, mode)
-                } else if fmt.starts_with("excel") || fmt == "xlsx" {
-                    if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("xlsx")) {
-                        file.set_extension("xlsx");
-                    }
-                    epi_data::write::write_xlsx(&file, table.as_deref(), &out, mode)
-                } else {
-                    return Err(fail(format!("WRITE in format \"{format}\" is not supported yet; use \"Text\" (CSV), \"Excel\" (.xlsx) or \"Epi7\" (a .db database)")));
-                }
-                .map_err(|e| fail(e.to_string()))?;
-                let target = match table {
-                    Some(t) if fmt != "text" && !fmt.starts_with("excel") && fmt != "xlsx" => {
-                        format!("{}:{t}", file.display())
-                    }
-                    _ => file.display().to_string(),
-                };
-                self.say(format!(
-                    "\n  WRITE: {written} records, {} variables to {target}\n",
-                    out.columns.len()
-                ));
+                self.cmd_write(s.line, mode, format, path, table, vars, except)?
             }
             Stmt::Means { var, by, weight, strata, out } => {
-                // a GROUP name runs MEANS for each member (one OUTTABLE for all)
-                let fields = self
-                    .groups
-                    .get(&var.to_ascii_uppercase())
-                    .cloned()
-                    .unwrap_or_else(|| vec![var.clone()]);
-                let cur = self.current(line)?;
-                let before = cur.rows();
-                let cur = weighted(cur, weight).map_err(|m| fail(m))?;
-                if let Some(n) = weight_note(before, weight, cur.rows()) {
-                    self.say(n);
-                }
-                let mut results = Vec::new();
-                for field in &fields {
-                    // STRATAVAR: one report per stratum, as FREQ does
-                    for (label, part) in
-                        strata_groups(cur.clone(), strata.as_deref()).map_err(|m| fail(m))?
-                    {
-                        if let Some(l) = &label {
-                            self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
-                        }
-                        let m =
-                            means(&part, field, by.as_deref()).map_err(|e| fail(e.to_string()))?;
-                        self.say(report::means(&m));
-                        results.push((m, label));
-                    }
-                }
-                if let Some(to) = out {
-                    let parts: Vec<_> = results.iter().map(|(m, l)| (m, l.clone())).collect();
-                    let t = crate::means::means_table(&parts, strata.as_deref());
-                    self.say(format!(
-                        "\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n",
-                        t.rows()
-                    ));
-                    self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
-                    self.tables.push((to.clone(), t));
-                }
+                self.cmd_means(s.line, var, by, weight, strata, out)?
             }
             Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } => {
-                let cur = self.current(line)?;
-                let r = match (match_var, weight) {
-                    (Some(_), Some(_)) => {
-                        return Err(fail(
-                            "MATCHVAR with WEIGHTVAR is not supported; use one or the other".into(),
-                        ))
-                    }
-                    // a matched (conditional) model has no constant anyway
-                    (Some(m), None) => {
-                        crate::logistic_matched(&cur, outcome, terms, m, *confidence)
-                    }
-                    (None, w) if !*intercept => crate::logistic_no_intercept(
-                        &cur,
-                        outcome,
-                        terms,
-                        w.as_deref(),
-                        *confidence,
-                    ),
-                    (None, w) => {
-                        crate::logistic_weighted(&cur, outcome, terms, w.as_deref(), *confidence)
-                    }
-                }
-                .map_err(|e| fail(e.to_string()))?;
-                if let Some(w) = weight {
-                    self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
-                }
-                self.say(report::logistic(&r, *confidence));
+                self.cmd_logistic(s.line, outcome, terms, confidence, match_var, weight, intercept)?
             }
             Stmt::KmSurvival { time, group, status, failure, weight, out } => {
-                let cur = self.current(line)?;
-                let before = cur.rows();
-                let cur = weighted(cur, weight).map_err(|m| fail(m))?;
-                if let Some(n) = weight_note(before, weight, cur.rows()) {
-                    self.say(n);
-                }
-                let r = crate::kmsurvival(&cur, time, Some(group), status, failure, 0.95)
-                    .map_err(|e| fail(e.to_string()))?;
-                self.say(report::kmsurvival(&r, 0.95));
-                self.add_graph(crate::graph::km_chart(&r));
-                if let Some(to) = out {
-                    let t = crate::kmsurvival::km_table(&r);
-                    self.say(format!(
-                        "\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n",
-                        t.rows()
-                    ));
-                    self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
-                    self.tables.push((to.clone(), t));
-                }
+                self.cmd_km_survival(s.line, time, group, status, failure, weight, out)?
             }
-            Stmt::Graph(g) => {
-                let cur = self.current(line)?;
-                // WEIGHTVAR: frequency weights, as for FREQ and TABLES
-                let cur = weighted(cur, &g.weight).map_err(|m| fail(m))?;
-                use crate::graph::CountChart;
-                let kind = g.kind.to_ascii_lowercase().replace([' ', '-'], "");
-                let count_chart = match kind.as_str() {
-                    "column" => Some(CountChart::Column),
-                    "stackedcolumn" => Some(CountChart::StackedColumn),
-                    "bar" => Some(CountChart::Bar),
-                    "line" => Some(CountChart::Line),
-                    "area" => Some(CountChart::Area),
-                    "pie" => Some(CountChart::Pie),
-                    _ => None,
-                };
-                if kind == "growthchart" {
-                    let (chart, note) = crate::graph::growth_chart(&cur, g).map_err(fail)?;
-                    self.say(format!("\n  {}\n  {note}\n", chart.title));
-                    self.add_graph(chart);
-                    return Ok(());
-                }
-                if kind == "scatter" {
-                    let y = g.more.first().or(g.by.as_ref()).ok_or_else(|| fail("a scatter needs two variables, e.g. GRAPH AGE WEIGHT GRAPHTYPE=\"Scatter\"".into()))?;
-                    let (mut chart, missing) =
-                        crate::graph::scatter(&cur, &g.var, y).map_err(|e| fail(e.to_string()))?;
-                    if let Some(t) = &g.title {
-                        chart.title = t.clone();
-                    }
-                    if let Some(t) = &g.x_title {
-                        chart.x_title = t.clone();
-                    }
-                    if let Some(t) = &g.y_title {
-                        chart.y_title = t.clone();
-                    }
-                    let n = match &chart.kind {
-                        epi_graph::Kind::Scatter { points } => points.len(),
-                        _ => 0,
-                    };
-                    let note = if missing > 0 {
-                        format!(" ({missing} with a missing value left out)")
-                    } else {
-                        String::new()
-                    };
-                    self.say(format!("\n  {}\n  {n} records plotted{note}\n", chart.title));
-                    self.add_graph(chart);
-                    return Ok(());
-                }
-                if count_chart.is_none()
-                    && !matches!(kind.as_str(), "epicurve" | "histogram" | "boxplot")
-                {
-                    self.say(format!(
-                        "\n  (GRAPH type \"{}\" is not drawn yet; skipped)\n",
-                        g.kind
-                    ));
-                    return Ok(());
-                }
-                let interval = match &g.interval {
-                    Some(i) => Some(crate::graph::Interval::parse(i).ok_or_else(|| {
-                        fail(format!("INTERVAL=\"{i}\" needs a count and unit, e.g. \"6 Hours\""))
-                    })?),
-                    None => None,
-                };
-                // one graph per stratum
-                let parts: Vec<(String, Dataset)> = match &g.strata {
-                    None => vec![(String::new(), cur)],
-                    Some(sv) => {
-                        let c = cur
-                            .column(sv)
-                            .ok_or_else(|| fail(format!("there is no variable called \"{sv}\"")))?;
-                        let mut values: Vec<String> =
-                            (0..cur.rows()).filter_map(|i| c.label(i)).collect();
-                        values.sort();
-                        values.dedup();
-                        values
-                            .into_iter()
-                            .map(|v| {
-                                let rows: Vec<usize> = (0..cur.rows())
-                                    .filter(|&i| c.label(i).as_deref() == Some(v.as_str()))
-                                    .collect();
-                                (format!("{} = {v}", c.name), subset(&cur, &rows))
-                            })
-                            .collect()
-                    }
-                };
-                for (stratum, d) in parts {
-                    let made = if kind == "boxplot" {
-                        crate::graph::box_plot(&d, &g.var, g.by.as_deref())
-                    } else if matches!(kind.as_str(), "epicurve" | "histogram") {
-                        crate::graph::epi_curve(
-                            &d,
-                            &g.var,
-                            g.by.as_deref(),
-                            interval,
-                            g.start.as_deref(),
-                        )
-                    } else {
-                        crate::graph::counts(
-                            &d,
-                            &g.var,
-                            g.by.as_deref(),
-                            count_chart.expect("checked"),
-                        )
-                    };
-                    let mut gr = made.map_err(|e| fail(e.to_string()))?;
-                    if let Some(t) = &g.title {
-                        gr.chart.title = t.clone();
-                    }
-                    if !stratum.is_empty() {
-                        gr.chart.title = format!("{} ({stratum})", gr.chart.title);
-                    }
-                    if let Some(t) = &g.x_title {
-                        gr.chart.x_title = t.clone();
-                    }
-                    if let Some(t) = &g.y_title {
-                        gr.chart.y_title = t.clone();
-                    }
-                    self.say(format!("\n  {}\n{}", gr.chart.title, crate::graph::table(&gr)));
-                    self.add_graph(gr.chart);
-                }
-            }
+            Stmt::Graph(g) => self.cmd_graph(s.line, g)?,
             Stmt::CoxPh { time, terms, time_fns, status, failure, strata, confidence, weight } => {
-                let cur = self.current(line)?;
-                let r = crate::coxph_extended(
-                    &cur,
-                    time,
-                    terms,
-                    time_fns,
-                    status,
-                    failure,
-                    strata,
-                    weight.as_deref(),
-                    *confidence,
-                )
-                .map_err(|e| fail(e.to_string()))?;
-                if time_fns.iter().any(Option::is_some) {
-                    self.say("\n  (Extended Cox model: a term with a time function is multiplied by it at each failure time.)".to_string());
-                }
-                if let Some(w) = weight {
-                    self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
-                }
-                self.say(report::coxph(&r, *confidence));
+                self.cmd_cox_ph(
+                    s.line, time, terms, time_fns, status, failure, strata, confidence, weight,
+                )?
             }
             Stmt::Regress { outcome, terms, confidence, weight, intercept } => {
-                let cur = self.current(line)?;
-                let r = if *intercept {
-                    crate::regress_weighted(&cur, outcome, terms, weight.as_deref(), *confidence)
-                } else {
-                    crate::regress_no_intercept(
-                        &cur,
-                        outcome,
-                        terms,
-                        weight.as_deref(),
-                        *confidence,
-                    )
-                }
-                .map_err(|e| fail(e.to_string()))?;
-                if let Some(w) = weight {
-                    self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
-                }
-                self.say(report::regress(&r, *confidence));
+                self.cmd_regress(s.line, outcome, terms, confidence, weight, intercept)?
             }
             Stmt::List { vars, except } => {
                 let cur = self.current(line)?;
@@ -1807,29 +1115,7 @@ impl Session {
                 self.order = None;
                 self.say("\n  SORT cancelled: records in their original order\n");
             }
-            Stmt::Sort { keys } => {
-                let d = self.data(line)?;
-                let cols: Vec<(&Column, bool)> = keys
-                    .iter()
-                    .map(|(k, desc)| {
-                        d.column(k)
-                            .map(|c| (c, *desc))
-                            .ok_or_else(|| fail(format!("there is no variable called \"{k}\"")))
-                    })
-                    .collect::<Result<_, _>>()?;
-                let mut order: Vec<usize> = (0..d.rows()).collect();
-                order.sort_by(|&a, &b| {
-                    for (c, desc) in &cols {
-                        let o = order_key(&c.data, a, b);
-                        let o = if *desc { o.reverse() } else { o };
-                        if o.is_ne() {
-                            return o;
-                        }
-                    }
-                    std::cmp::Ordering::Equal
-                });
-                self.order = Some(order);
-            }
+            Stmt::Sort { keys } => self.cmd_sort(s.line, keys)?,
             Stmt::Typeout { text, style } => {
                 for note in &style.notes {
                     self.say(format!("\n  (TYPEOUT: {note})\n"));
@@ -1858,22 +1144,7 @@ impl Session {
                     rule.to_string().repeat(text.chars().count())
                 ));
             }
-            Stmt::TypeoutFile { path, style } => {
-                let p = epi_data::resolve(&self.base_dir, path);
-                let t = std::fs::read_to_string(&p)
-                    .map_err(|e| fail(format!("{}: {e}", p.display())))?;
-                for note in &style.notes {
-                    self.say(format!("\n  (TYPEOUT: {note})\n"));
-                }
-                let start = self.output.len();
-                self.say(format!("\n{t}\n"));
-                if let Some(out) = &mut self.typeout_output {
-                    out.push(TypeoutOutput {
-                        range: start..self.output.len(),
-                        html: typeout_html(&t, style),
-                    });
-                }
-            }
+            Stmt::TypeoutFile { path, style } => self.cmd_typeout_file(s.line, path, style)?,
             Stmt::RouteOut { path, append } => {
                 let p = epi_data::resolve(&self.base_dir, path);
                 if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -1890,259 +1161,15 @@ impl Session {
                     self.say(format!("\n  CLOSEOUT: {} closed\n", p.display()));
                 }
             }
-            Stmt::RunPgm(which) => {
-                match which {
-                    RunPgm::File(path) => {
-                        let p = epi_data::resolve(&self.base_dir, path);
-                        match std::fs::read_to_string(&p) {
-                            Ok(src) => {
-                                self.run_program_src(&src, &p.display().to_string(), line)?
-                            }
-                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                                // Epi Info: RUNPGM "Name" runs a program saved
-                                // in the project READ.
-                                let Some(proj) = self.source_file.clone() else {
-                                    return Err(fail(format!("{}: {e}", p.display())));
-                                };
-                                match Self::project_program(&proj, path) {
-                                    Ok(Some(src)) => self.run_program_src(
-                                        &src,
-                                        &format!("{path} in {}", proj.display()),
-                                        line,
-                                    )?,
-                                    Ok(None) => return Err(fail(format!("{}: {e}", p.display()))),
-                                    Err(msg) => return Err(fail(msg)),
-                                }
-                            }
-                            Err(e) => return Err(fail(format!("{}: {e}", p.display()))),
-                        }
-                    }
-                    RunPgm::Project { project, name } => {
-                        let p = epi_data::resolve(&self.base_dir, project);
-                        let src =
-                            Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| {
-                                fail(format!("{}: no program called \"{name}\"", p.display()))
-                            })?;
-                        let prev = self.runpgm_project.replace(p.clone());
-                        let r =
-                            self.run_program_src(&src, &format!("{name} in {}", p.display()), line);
-                        self.runpgm_project = prev;
-                        r?;
-                    }
-                }
-            }
-            Stmt::DeleteFile(pattern, silent) => {
-                let paths =
-                    super::delete::files(&self.base_dir, pattern, self.source_file.as_deref())
-                        .map_err(fail)?;
-                self.confirm_delete(
-                    paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n"),
-                    *silent,
-                )
-                .map_err(fail)?;
-                for path in paths {
-                    std::fs::remove_file(&path)
-                        .map_err(|err| fail(format!("{}: {err}", path.display())))?;
-                    self.say(format!("Deleted {}\n", path.display()));
-                }
-            }
+            Stmt::RunPgm(which) => self.cmd_run_pgm(s.line, which)?,
+            Stmt::DeleteFile(pattern, silent) => self.cmd_delete_file(s.line, pattern, silent)?,
             Stmt::DeleteTable { path, name, silent, keep } => {
-                if path.is_none() && self.tables.iter().any(|(t, _)| t.eq_ignore_ascii_case(name)) {
-                    if self.data_name.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(name)) {
-                        return Err(fail("Table is in use.".into()));
-                    }
-                    if *keep {
-                        return Err(fail("SAVEDATA needs a stored table.".into()));
-                    }
-                    self.confirm_delete(name.clone(), *silent).map_err(fail)?;
-                    self.tables.retain(|(t, _)| !t.eq_ignore_ascii_case(name));
-                    self.say(format!("DELETE TABLES {name} completed.\n"));
-                } else {
-                    let db = path
-                        .as_ref()
-                        .map(|p| epi_data::resolve(&self.base_dir, p))
-                        .or_else(|| self.source_file.clone())
-                        .ok_or_else(|| fail("Choose a database file.".into()))?;
-                    // CDC's DELETE TABLES drops the named table with no guard
-                    // against it being the source currently open in Analysis
-                    // (Rule_Delete_Table_Long), so follow it here.
-                    if *keep {
-                        self.confirm_delete(
-                            format!("{}: {name} (keep rows, remove RECSTATUS)", db.display()),
-                            *silent,
-                        )
-                        .map_err(fail)?;
-                        let out = super::delete::table(&db, name, *keep).map_err(fail)?;
-                        self.say(format!("DELETE TABLES {} completed.\n", out.name));
-                    } else {
-                        let info = super::delete::table_info(&db, name).map_err(fail)?;
-                        self.confirm_delete(format!("DELETE TABLES will permanently remove {} ({} records) from {}. A backup is saved first. Delete?", info.name, info.records, db.display()), *silent).map_err(fail)?;
-                        let out = super::delete::table(&db, name, *keep).map_err(fail)?;
-                        self.say(format!(
-                            "DELETE TABLES removed {} ({} records) from {}. Backup: {}\n",
-                            out.name,
-                            out.records,
-                            db.display(),
-                            out.backup
-                        ));
-                    }
-                }
+                self.cmd_delete_table(s.line, path, name, silent, keep)?
             }
             Stmt::Delete { cond, permanent, silent, savedata: _ } => {
-                let d = self.data(line)?.clone();
-                let n = d.rows();
-                let sel = self.selection();
-                let hit: Vec<bool> = match cond {
-                    None => sel.clone(),
-                    Some(e) => (0..n)
-                        .map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?)))
-                        .collect::<Result<_, String>>()
-                        .map_err(|m| fail(m))?,
-                };
-                let count = hit.iter().filter(|x| **x).count();
-                match self.write_target() {
-                    Some(WriteTarget::Project { file, form }) => {
-                        let keys = self.project_keys(&d, &hit).map_err(fail)?;
-                        let mut proj = epi_data::project::Project::open(&file)
-                            .map_err(|e| fail(e.to_string()))?;
-                        let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
-                        let display = self.data_name.clone().unwrap_or_else(|| form.clone());
-                        if *permanent {
-                            let plan =
-                                proj.cascade_plan(&f, &keys).map_err(|e| fail(e.to_string()))?;
-                            let (nrec, nrel) = (plan.records, plan.related);
-                            if nrec > 0 {
-                                self.confirm_delete(format!("DELETE will permanently remove {nrec} record(s) from {display} (and {nrel} related record(s)). A backup is saved first. Delete?"), *silent).map_err(fail)?;
-                                let backup =
-                                    self.backup_before_delete(&file, &proj, &plan).map_err(fail)?;
-                                proj.cascade_execute(&plan).map_err(|e| fail(e.to_string()))?;
-                                self.apply_permanent(&d, &hit);
-                                self.say(format!("\n  DELETE PERMANENT: removed {nrec} record(s) from {display} (and {nrel} related record(s)). Backup: {backup}\n"));
-                            } else {
-                                self.say(format!(
-                                    "\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"
-                                ));
-                            }
-                        } else {
-                            if keys.is_empty() {
-                                self.say(format!("\n  DELETE: 0 record(s) marked deleted in {form} (UNDELETE restores them)\n"));
-                            } else {
-                                self.confirm_delete(format!("mark {count} record(s) as deleted in {form}? UNDELETE restores them"), *silent).map_err(fail)?;
-                                proj.set_deleted_keys(&f, &keys, true)
-                                    .map_err(|e| fail(e.to_string()))?;
-                                self.mark_session(&hit);
-                                self.say(format!("\n  DELETE: {count} record(s) marked deleted in {form} (UNDELETE restores them)\n"));
-                            }
-                        }
-                    }
-                    Some(WriteTarget::Table { file, table }) => {
-                        let display = self
-                            .data_name
-                            .clone()
-                            .unwrap_or_else(|| format!("{}:{table}", file.display()));
-                        if *permanent {
-                            let rowids =
-                                self.table_rowids(&file, &table, &d, &hit).map_err(fail)?;
-                            if rowids.is_empty() {
-                                self.say(format!(
-                                    "\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"
-                                ));
-                            } else {
-                                self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
-                                let backup = super::delete::backup_sqlite(&file).map_err(fail)?;
-                                let db = Db::sqlite(&file).map_err(|e| fail(e.to_string()))?;
-                                let actual = db
-                                    .table(&table)
-                                    .map_err(|e| fail(e.to_string()))?
-                                    .ok_or_else(|| fail("Unknown table.".into()))?;
-                                let tx = db.begin().map_err(|e| fail(e.to_string()))?;
-                                for chunk in rowids.chunks(500) {
-                                    let marks: Vec<String> =
-                                        (1..=chunk.len()).map(|k| format!("?{k}")).collect();
-                                    let params: Vec<DbVal> =
-                                        chunk.iter().map(|r| DbVal::Int(*r)).collect();
-                                    db.exec(
-                                        &format!(
-                                            "DELETE FROM {} WHERE rowid IN ({})",
-                                            super::delete::quote(&actual),
-                                            marks.join(", ")
-                                        ),
-                                        &params,
-                                    )
-                                    .map_err(|e| fail(e.to_string()))?;
-                                }
-                                tx.commit().map_err(|e| fail(e.to_string()))?;
-                                self.apply_permanent(&d, &hit);
-                                self.say(format!("\n  DELETE PERMANENT: removed {} record(s) from {display}. Backup: {}\n", rowids.len(), backup.display()));
-                            }
-                        } else {
-                            self.mark_session(&hit);
-                            self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session (the table has no RECSTATUS column); use PERMANENT to remove them from the file\n"));
-                        }
-                    }
-                    None => {
-                        if *permanent {
-                            let keep: Vec<usize> = (0..n).filter(|&i| !hit[i]).collect();
-                            let kept = d.take_rows(&keep);
-                            let names = self.read_names.clone();
-                            self.new_data(kept);
-                            self.read_names = names;
-                            self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left)\n  this file type is read-only here; use WRITE to save the change\n", n - count));
-                        } else {
-                            self.mark_session(&hit);
-                            self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session\n  this file type is read-only here; use WRITE to save the change\n"));
-                        }
-                    }
-                }
+                self.cmd_delete(s.line, cond, permanent, silent)?
             }
-            Stmt::Undelete(cond) => {
-                let d = self.data(line)?.clone();
-                let n = d.rows();
-                match self.write_target() {
-                    Some(WriteTarget::Project { file, form }) => {
-                        let pairs = self.row_keys_matching(&d, cond).map_err(fail)?;
-                        let mut proj = epi_data::project::Project::open(&file)
-                            .map_err(|e| fail(e.to_string()))?;
-                        let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
-                        let keys: Vec<i64> = pairs.iter().map(|(_, k)| *k).collect();
-                        let marked =
-                            proj.marked_deleted_keys(&f, &keys).map_err(|e| fail(e.to_string()))?;
-                        if !marked.is_empty() {
-                            proj.set_deleted_keys(&f, &marked, false)
-                                .map_err(|e| fail(e.to_string()))?;
-                        }
-                        let marked: std::collections::HashSet<i64> = marked.into_iter().collect();
-                        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
-                        for (i, k) in &pairs {
-                            if marked.contains(k) {
-                                del[*i] = false;
-                            }
-                        }
-                        self.deleted = Some(del);
-                        self.say(format!("\n  UNDELETE: {} record(s) back\n", marked.len()));
-                    }
-                    target => {
-                        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
-                        let mut count = 0;
-                        for i in 0..n {
-                            if del[i]
-                                && cond
-                                    .as_ref()
-                                    .map_or(Ok(true), |e| eval(e, &d, i).map(|v| truthy(&v)))
-                                    .map_err(|m| fail(m))?
-                            {
-                                del[i] = false;
-                                count += 1;
-                            }
-                        }
-                        self.deleted = Some(del);
-                        self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
-                        if target.is_none() {
-                            self.say("\n  this file type is read-only here; use WRITE to save the change\n");
-                        }
-                    }
-                }
-            }
+            Stmt::Undelete(cond) => self.cmd_undelete(s.line, cond)?,
             Stmt::MapAreas {
                 agg,
                 var,
@@ -2153,104 +1180,20 @@ impl Session {
                 title,
                 background,
                 points,
-            } => {
-                let cur = self.current(line)?;
-                let path = if shapes == epi_map::COUNTRIES {
-                    shapes.into()
-                } else {
-                    epi_data::resolve(&self.base_dir, shapes)
-                };
-                let a = crate::map::Agg::parse(agg).expect("checked by the parser");
-                let (mut chart, sum) = crate::map::area_map(
-                    &cur,
-                    a,
-                    var,
-                    key,
-                    &path,
-                    feature_key,
-                    denominator.as_deref(),
-                    title.as_deref(),
-                    *background,
-                )
-                .map_err(|m| fail(m))?;
-                // a second layer: the records as points on top
-                if let Some((la, lo, g)) = points {
-                    let (top, _) =
-                        crate::map::point_map(&cur, la, lo, g.as_deref(), None, None, false, false)
-                            .map_err(|m| fail(m))?;
-                    crate::map::add_points(&mut chart, top);
-                }
-                let mut t = format!(
-                    "\n  {}\n  {} of {} areas have data",
-                    chart.title,
-                    sum.values.len(),
-                    sum.areas
-                );
-                if sum.missing > 0 {
-                    t.push_str(&format!(
-                        "; {} records with a missing key or value left out",
-                        sum.missing
-                    ));
-                }
-                t.push('\n');
-                if let Some([matched, unmatched, ambiguous]) = sum.country_counts {
-                    t.push_str(&format!("  Country records: {matched} matched, {unmatched} unmatched, {ambiguous} ambiguous\n"));
-                }
-                if !sum.unmatched.is_empty() {
-                    let shown: Vec<&str> =
-                        sum.unmatched.iter().take(10).map(String::as_str).collect();
-                    t.push_str(&format!(
-                        "  {} {} match no area: {}{}\n",
-                        sum.unmatched.len(),
-                        key,
-                        shown.join(", "),
-                        if sum.unmatched.len() > 10 { ", …" } else { "" }
-                    ));
-                }
-                let w = sum.values.iter().map(|v| v.0.chars().count()).max().unwrap_or(4).max(4);
-                for (name, v) in &sum.values {
-                    t.push_str(&format!(
-                        "  {name:<w$}  {:>12}\n",
-                        report::num(*v).trim_end_matches('0').trim_end_matches('.')
-                    ));
-                }
-                self.say(t);
-                self.add_graph(chart);
-            }
+            } => self.cmd_map_areas(
+                s.line,
+                agg,
+                var,
+                key,
+                shapes,
+                feature_key,
+                denominator,
+                title,
+                background,
+                points,
+            )?,
             Stmt::MapPoints { lat, lon, group, shapes, title, background, cluster } => {
-                let cur = self.current(line)?;
-                let path = shapes.as_ref().map(|s| {
-                    if s == epi_map::COUNTRIES {
-                        s.into()
-                    } else {
-                        epi_data::resolve(&self.base_dir, s)
-                    }
-                });
-                let (chart, sum) = crate::map::point_map(
-                    &cur,
-                    lat,
-                    lon,
-                    group.as_deref(),
-                    path.as_deref(),
-                    title.as_deref(),
-                    *background,
-                    *cluster,
-                )
-                .map_err(|m| fail(m))?;
-                let (n, k) = match &chart.kind {
-                    epi_graph::Kind::Map(m) => {
-                        (m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
-                    }
-                    _ => (0, 0),
-                };
-                let note = if sum.missing > 0 {
-                    format!(" ({} without a location left out)", sum.missing)
-                } else {
-                    String::new()
-                };
-                let groups = if *cluster { format!(", in {k} clusters") } else { String::new() };
-                self.say(format!("\n  {}\n  {n} records mapped{groups}{note}\n", chart.title));
-                self.add_graph(chart);
+                self.cmd_map_points(s.line, lat, lon, group, shapes, title, background, cluster)?
             }
             Stmt::Match { exposure, outcome, match_vars } => {
                 let cur = self.current(line)?;
@@ -2261,161 +1204,9 @@ impl Session {
             Stmt::Dialog { prompt, var, kind, title } => {
                 self.dialog(prompt, var.as_deref(), kind, title.as_deref()).map_err(|m| fail(m))?;
             }
-            Stmt::Set(opts) => {
-                let before = self.settings.process;
-                let mut notes = Vec::new();
-                for (key, vals) in opts {
-                    let v = vals.first().map(|v| v.to_ascii_uppercase()).unwrap_or_default();
-                    let onoff = |what: &str| match v.as_str() {
-                        "ON" | "YES" | "TRUE" => Ok(true),
-                        "OFF" | "NO" | "FALSE" => Ok(false),
-                        _ => Err(fail(format!("SET {what} is ON or OFF"))),
-                    };
-                    use epi_data::sqlite::Scope;
-                    match key.as_str() {
-                        "PROCESS" => {
-                            self.settings.process = match v.as_str() {
-                                "UNDELETED" => Scope::Undeleted,
-                                "DELETED" => Scope::Deleted,
-                                "BOTH" => Scope::Both,
-                                _ => return Err(fail("SET PROCESS is UNDELETED, DELETED or BOTH".into())),
-                            }
-                        }
-                        "DELETED" => {
-                            self.settings.process = match v.as_str() {
-                                "NO" | "OFF" => Scope::Undeleted,
-                                "ONLY" => Scope::Deleted,
-                                "YES" | "ON" => Scope::Both,
-                                _ => return Err(fail("SET DELETED is YES, NO or ONLY".into())),
-                            }
-                        }
-                        "MISSING" => self.settings.include_missing = onoff("MISSING")?,
-                        "PERCENTS" => self.settings.percents = onoff("PERCENTS")?,
-                        "STATISTICS" => {
-                            self.settings.statistics = match v.as_str() {
-                                "NONE" => report::StatisticsLevel::None,
-                                "MINIMAL" => report::StatisticsLevel::Minimal,
-                                "INTERMEDIATE" => report::StatisticsLevel::Intermediate,
-                                "COMPLETE" => report::StatisticsLevel::Complete,
-                                _ => return Err(fail("SET STATISTICS is NONE, MINIMAL, INTERMEDIATE or COMPLETE".into())),
-                            }
-                        }
-                        "YN" => {
-                            for (slot, val) in [&mut self.settings.yes, &mut self.settings.no, &mut self.settings.missing].into_iter().zip(vals) {
-                                *slot = val.clone();
-                            }
-                        }
-                        "(+)" => self.settings.yes = vals[0].clone(),
-                        "(-)" => self.settings.no = vals[0].clone(),
-                        "(.)" => self.settings.missing = vals[0].clone(),
-                        "IGNORE" | "SELECT" | "FREQGRAPH" | "HYPERLINKS" | "SHOWPROMPTS" | "TABLES" | "USEBROWSER" => {
-                            onoff(&key)?;
-                            notes.push(key.clone());
-                        }
-                        _ => return Err(fail(format!("SET has no option {key} (PROCESS, DELETED, MISSING, PERCENTS, STATISTICS, YN, (+), (-), (.))"))),
-                    }
-                }
-                self.say(self.settings.text());
-                if !notes.is_empty() {
-                    self.say(format!("  ({} changes nothing in this version)\n", notes.join(", ")));
-                }
-                // a project form is read again with the records now asked for
-                if self.settings.process != before {
-                    if let Some((path, what)) = self.last_read.clone() {
-                        let p = self.read_path(&path);
-                        let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
-                            .map_err(|e| fail(e.to_string()))?;
-                        self.data_name = Some(
-                            what.map_or_else(|| path.clone(), |part| format!("{path} › {part}")),
-                        );
-                        self.say(format!("  READ again: {} records\n", d.rows()));
-                        self.new_data(d);
-                        self.defined.clear();
-                    }
-                }
-            }
-            Stmt::Hide { vars, except, hide } => {
-                let d = self.data(line)?;
-                for v in vars {
-                    if d.column(v).is_none() {
-                        return Err(fail(format!("there is no variable called \"{v}\"")));
-                    }
-                }
-                let all: Vec<String> = d.names().iter().map(|s| s.to_string()).collect();
-                let targets: Vec<String> = if *except {
-                    all.into_iter()
-                        .filter(|n| !vars.iter().any(|v| v.eq_ignore_ascii_case(n)))
-                        .collect()
-                } else {
-                    vars.clone()
-                };
-                if *hide {
-                    for t in targets {
-                        if !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&t)) {
-                            self.hidden.push(t);
-                        }
-                    }
-                } else {
-                    self.hidden.retain(|h| !targets.iter().any(|t| t.eq_ignore_ascii_case(h)));
-                }
-                self.say(format!(
-                    "\n  {} hidden from * lists\n",
-                    if self.hidden.is_empty() {
-                        "No variables".to_string()
-                    } else {
-                        self.hidden.join(", ")
-                    }
-                ));
-            }
-            Stmt::Undefine(names) => {
-                let targets = {
-                    let d =
-                        self.data.as_mut().ok_or_else(|| fail("no data: use READ first".into()))?;
-                    let made: Vec<String> = d
-                        .names()
-                        .iter()
-                        .filter(|n| !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(n)))
-                        .map(|s| s.to_string())
-                        .collect();
-                    let targets: Vec<String> =
-                        if names.iter().any(|n| n == "*") { made.clone() } else { names.clone() };
-                    for t in &targets {
-                        if self.read_names.iter().any(|r| r.eq_ignore_ascii_case(t)) {
-                            return Err(fail(format!("{t} is a field of the data, not a variable made here; use HIDE {t} to keep it out of lists")));
-                        }
-                        let is_global = self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(t));
-                        if d.column(t).is_none()
-                            && !self.defined.iter().any(|(n, _)| n.eq_ignore_ascii_case(t))
-                            && !is_global
-                        {
-                            return Err(fail(format!("there is no variable called \"{t}\"")));
-                        }
-                    }
-                    d.columns.retain(|c| !targets.iter().any(|t| t.eq_ignore_ascii_case(&c.name)));
-                    targets
-                };
-                self.defined.retain(|(n, _)| !targets.iter().any(|t| t.eq_ignore_ascii_case(n)));
-                let mut removed_permanent = false;
-                for t in &targets {
-                    self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(t));
-                    self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(t));
-                    if self.permanent.iter().any(|n| n.eq_ignore_ascii_case(t)) {
-                        removed_permanent = true;
-                    }
-                    self.permanent.retain(|n| !n.eq_ignore_ascii_case(t));
-                }
-                if removed_permanent {
-                    self.save_permanents().map_err(fail)?;
-                }
-                self.say(format!(
-                    "\n  UNDEFINE: {}\n",
-                    if targets.is_empty() {
-                        "nothing to remove".to_string()
-                    } else {
-                        targets.join(", ")
-                    }
-                ));
-            }
+            Stmt::Set(opts) => self.cmd_set(s.line, opts)?,
+            Stmt::Hide { vars, except, hide } => self.cmd_hide(s.line, vars, except, hide)?,
+            Stmt::Undefine(names) => self.cmd_undefine(s.line, names)?,
             Stmt::Display { what, filter, file, out_table } => {
                 let (out, listing) =
                     self.display_listing(what, filter, file.as_deref()).map_err(|m| fail(m))?;
@@ -2433,6 +1224,1514 @@ impl Session {
                 self.say(format!("\n  ({command} is not supported yet; skipped)\n"));
             }
         }
+        Ok(())
+    }
+
+    /// Read command (one arm of `exec`).
+    fn cmd_read(&mut self, line: usize, path: &str, what: &Option<String>) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let p = self.read_path(path);
+        let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
+            .map_err(|e| fail(e.to_string()))?;
+        self.say(format!(
+            "\n  READ {}{}: {} records, {} variables\n",
+            path,
+            what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(),
+            d.rows(),
+            d.columns.len()
+        ));
+        self.last_read = Some((path.to_string(), what.clone()));
+        self.new_data(d);
+        let file = p.file_name().unwrap_or(p.as_os_str()).to_string_lossy();
+        self.data_name = Some(match what {
+            Some(part) => format!("{file} › {part}"),
+            None => file.into_owned(),
+        });
+        self.source_file = Some(p);
+        self.defined.clear();
+        Ok(())
+    }
+
+    /// Execute command (one arm of `exec`).
+    fn cmd_execute(
+        &mut self,
+        line: usize,
+        launch: &crate::desktop::Launch,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let question = Ask {
+            title: "Run external program?".into(),
+            prompt: launch.description(),
+            kind: AskKind::YesNo,
+        };
+        let yes = self.asker.as_mut().and_then(|ask| (ask.0)(&question)).is_some_and(|s| {
+            matches!(s.to_ascii_lowercase().as_str(), "yes" | "y" | "1" | "(+)" | "true")
+        });
+        if !yes {
+            return Err(fail("EXECUTE cancelled. Run in Analysis to approve the program.".into()));
+        }
+        launch.run(&self.base_dir).map_err(|err| fail(format!("EXECUTE: {err}")))?;
+        Ok(())
+    }
+
+    /// DefineGroup command (one arm of `exec`).
+    fn cmd_define_group(
+        &mut self,
+        line: usize,
+        name: &str,
+        fields: &[String],
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        if self.data(line)?.column(name).is_some() {
+            return Err(fail(format!("{name} already names a field or variable.")));
+        }
+        let members = self.group_members(fields);
+        for member in &members {
+            if !self.read_names.iter().any(|f| f.eq_ignore_ascii_case(member)) {
+                return Err(fail(format!("{member} must be a source field or an existing group.")));
+            }
+        }
+        self.groups.insert(name.to_ascii_uppercase(), members);
+        Ok(())
+    }
+
+    /// Define command (one arm of `exec`).
+    fn cmd_define(
+        &mut self,
+        line: usize,
+        mask: &[bool],
+        name: &str,
+        kind: &Option<String>,
+        scope: &DefineScope,
+        expr: &Option<Expr>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        // STANDARD works on the current data; GLOBAL / PERMANENT live in
+        // the memory region and need no record.
+        if *scope == DefineScope::Standard {
+            self.data(line)?;
+        }
+        if self.groups.contains_key(&name.to_ascii_uppercase())
+            || self.data.as_ref().is_some_and(|d| d.column(name).is_some())
+        {
+            return Err(fail(format!("\"{name}\" already exists")));
+        }
+        match (scope, expr) {
+            (DefineScope::Standard, Some(e)) => {
+                self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                self.defined.push((name.to_string(), kind.clone()));
+                let mut e = e.clone();
+                self.objects.bind(&mut e).map_err(fail)?;
+                let (vals, notes) = {
+                    let d = self.data(line)?;
+                    let sel = self.selection();
+                    let mut notes = std::collections::BTreeSet::new();
+                    let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
+                    for i in 0..d.rows() {
+                        if sel[i] && mask[i] {
+                            vals[i] = Some(
+                                eval_with_notes(&e, d, i, &mut |s| {
+                                    notes.insert(s.to_owned());
+                                })
+                                .map_err(|m| fail(m))?,
+                            );
+                        }
+                    }
+                    (vals, notes)
+                };
+                self.store(name, vals).map_err(fail)?;
+                for message in notes {
+                    self.say(format!("{name}: {message}\n"));
+                }
+            }
+            (DefineScope::Standard, None) => {
+                self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                self.defined.push((name.to_string(), kind.clone()));
+                // an empty column of the declared kind
+                let n = self.rows();
+                let data = empty_column(kind.as_deref(), n);
+                self.data.as_mut().expect("checked").set_column(Column::new(name.to_string(), data));
+            }
+            (DefineScope::Global | DefineScope::Permanent, Some(e)) => {
+                self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                self.global_kinds.push((name.to_string(), kind.clone()));
+                self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                self.globals.push((name.to_string(), Val::Missing));
+                if *scope == DefineScope::Permanent {
+                    self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
+                    self.permanent.push(name.to_string());
+                }
+                self.assign_global(name, e, mask).map_err(fail)?;
+            }
+            (DefineScope::Global | DefineScope::Permanent, None) => {
+                self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                self.global_kinds.push((name.to_string(), kind.clone()));
+                self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                self.globals.push((name.to_string(), Val::Missing));
+                if *scope == DefineScope::Permanent {
+                    self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
+                    self.permanent.push(name.to_string());
+                    self.save_permanents().map_err(fail)?;
+                }
+                self.store_global(name).map_err(fail)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Assign command (one arm of `exec`).
+    fn cmd_assign(
+        &mut self,
+        line: usize,
+        mask: &[bool],
+        name: &str,
+        expr: &Expr,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        if self.groups.contains_key(&name.to_ascii_uppercase()) {
+            return Err(fail(format!("{name} is a field group.")));
+        }
+        if self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+            self.assign_global(name, expr, mask).map_err(fail)?;
+            return Ok(());
+        }
+        let mut expr = expr.clone();
+        self.objects.bind(&mut expr).map_err(fail)?;
+        let d = self.data(line)?;
+        let sel = self.selection();
+        // in SORT order when sorted, so "previous record" is the one listed before
+        let order: Vec<usize> = match &self.order {
+            Some(o) if o.len() == d.rows() => o.clone(),
+            _ => (0..d.rows()).collect(),
+        };
+        let rows: Vec<usize> = order.into_iter().filter(|&i| sel[i] && mask[i]).collect();
+        // LAGVALUE / GROUPROWINDEX look at the previous record ASSIGN
+        // processes (CDC's PreceedingDataRow): worked out in one pass
+        let with_previous = previous_row_columns(&mut expr, d, &rows).map_err(fail)?;
+        let d = with_previous.as_ref().unwrap_or(d);
+        let mut notes = std::collections::BTreeSet::new();
+        let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
+        for &i in &rows {
+            vals[i] = Some(
+                eval_with_notes(&expr, d, i, &mut |s| {
+                    notes.insert(s.to_owned());
+                })
+                .map_err(|m| fail(m))?,
+            );
+        }
+        self.store(name, vals).map_err(|m| fail(m))?;
+        for message in notes {
+            self.say(format!("{name}: {message}\n"));
+        }
+        Ok(())
+    }
+
+    /// If command (one arm of `exec`).
+    fn cmd_if(
+        &mut self,
+        line: usize,
+        mask: &[bool],
+        cond: &Expr,
+        then: &[Located],
+        otherwise: &[Located],
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        if self.uses_data_field(cond) {
+            // The condition varies by record: split the current mask
+            // and run each branch only on its own records.
+            let d = self.data(line)?;
+            let mut t_mask = vec![false; d.rows()];
+            let mut f_mask = vec![false; d.rows()];
+            for i in 0..d.rows() {
+                if mask[i] {
+                    if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
+                        t_mask[i] = true;
+                    } else {
+                        f_mask[i] = true;
+                    }
+                }
+            }
+            for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
+                for st in block {
+                    if !matches!(
+                        st.stmt,
+                        Stmt::Assign { .. }
+                            | Stmt::If { .. }
+                            | Stmt::Recode { .. }
+                            | Stmt::Define { .. }
+                    ) {
+                        return Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) });
+                    }
+                    self.exec(st, m)?;
+                }
+            }
+        } else {
+            // The condition has no data field, so it is the same for
+            // every record: run the chosen branch once and allow any
+            // command, as Epi Info does for a constant condition.
+            if self.data.is_none() || mask.iter().any(|&m| m) {
+                let v = self.eval_once(cond, line)?;
+                let block = if truthy(&v) { then } else { otherwise };
+                for st in block {
+                    self.exec(st, mask)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Recode command (one arm of `exec`).
+    fn cmd_recode(
+        &mut self,
+        line: usize,
+        mask: &[bool],
+        from: &str,
+        to: &str,
+        rules: &[(RecodeFrom, Expr)],
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let d = self.data(line)?;
+        let col = d
+            .column(from)
+            .ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
+        let sel = self.selection();
+        let same = from.eq_ignore_ascii_case(to);
+        let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
+        for i in 0..d.rows() {
+            if !(sel[i] && mask[i]) {
+                continue;
+            }
+            let v = value_of(&col.data, i);
+            let mut out = None;
+            for (lhs, rhs) in rules {
+                let hit = match lhs {
+                    RecodeFrom::Else => !matches!(v, Val::Missing),
+                    RecodeFrom::Value(e) => {
+                        equal(&v, &eval(e, d, i).map_err(|m| fail(m))?).unwrap_or(false)
+                    }
+                    RecodeFrom::Range(lo, hi) => {
+                        let ge = match lo {
+                            Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?)
+                                .is_some_and(|o| o.is_ge()),
+                            None => !matches!(v, Val::Missing),
+                        };
+                        let le = match hi {
+                            Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?)
+                                .is_some_and(|o| o.is_le()),
+                            None => !matches!(v, Val::Missing),
+                        };
+                        ge && le
+                    }
+                };
+                if hit {
+                    out = Some(eval(rhs, d, i).map_err(|m| fail(m))?);
+                    break;
+                }
+            }
+            // Unmatched values stay as they were when recoding in place.
+            vals[i] = Some(out.unwrap_or(if same { v } else { Val::Missing }));
+        }
+        self.store(to, vals).map_err(|m| fail(m))?;
+        Ok(())
+    }
+
+    /// Freq command (one arm of `exec`).
+    fn cmd_freq(
+        &mut self,
+        line: usize,
+        vars: &[String],
+        except: &[String],
+        strata: &Option<String>,
+        weight: &Option<String>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let names = self.freq_names(self.data(line)?, vars, except);
+        let opts = FreqOptions {
+            include_missing: self.settings.include_missing,
+            ..FreqOptions::default()
+        };
+        if weight.is_none() && strata.is_none() {
+            for v in names {
+                let table =
+                    crate::freq::freq_rows(self.data(line)?, &v, &opts, self.current_rows())
+                        .map_err(|e| fail(e.to_string()))?;
+                self.print_frequency(table);
+            }
+            return Ok(());
+        }
+        let cur = self.current(line)?;
+        let before = cur.rows();
+        let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+        if let Some(n) = weight_note(before, weight, cur.rows()) {
+            self.say(n);
+        }
+        let groups = strata_groups(cur, strata.as_deref()).map_err(|m| fail(m))?;
+        for (label, part) in groups {
+            if let Some(l) = label {
+                self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
+            }
+            for v in &names {
+                let t = freq(&part, v, &opts).map_err(|e| fail(e.to_string()))?;
+                self.print_frequency(t);
+            }
+        }
+        Ok(())
+    }
+
+    /// Tables command (one arm of `exec`).
+    fn cmd_tables(
+        &mut self,
+        line: usize,
+        mask: &[bool],
+        exposure: &str,
+        outcome: &str,
+        strata: &Option<String>,
+        weight: &Option<String>,
+        more: &[String],
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        if !more.is_empty() {
+            for e in std::iter::once(exposure).chain(more.iter().map(String::as_str)) {
+                self.exec(
+                    &Located {
+                        line,
+                        stmt: Stmt::Tables {
+                            exposure: e.to_string(),
+                            outcome: outcome.to_string(),
+                            strata: strata.clone(),
+                            weight: weight.clone(),
+                            more: Vec::new(),
+                        },
+                    },
+                    mask,
+                )?;
+            }
+            return Ok(());
+        }
+        if self.groups.contains_key(&exposure.to_ascii_uppercase())
+            || self.groups.contains_key(&outcome.to_ascii_uppercase())
+        {
+            for e in self.group_members(&[exposure.to_string()]) {
+                for o in self.group_members(&[outcome.to_string()]) {
+                    self.exec(
+                        &Located {
+                            line,
+                            stmt: Stmt::Tables {
+                                exposure: e.clone(),
+                                outcome: o,
+                                strata: strata.clone(),
+                                weight: weight.clone(),
+                                more: Vec::new(),
+                            },
+                        },
+                        mask,
+                    )?;
+                }
+            }
+            return Ok(());
+        }
+        let cur = self.current(line)?;
+        let before = cur.rows();
+        let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+        if let Some(n) = weight_note(before, weight, cur.rows()) {
+            self.say(n);
+        }
+        match strata {
+            Some(sv) => {
+                let mut st = crosstab_strata(&cur, exposure, outcome, sv)
+                    .map_err(|e| fail(e.to_string()))?;
+                for (l, t) in &mut st.strata {
+                    self.settings.yn(l);
+                    t.row_labels
+                        .iter_mut()
+                        .chain(t.col_labels.iter_mut())
+                        .for_each(|x| self.settings.yn(x));
+                }
+                self.say(report::strata_with(&st, self.settings.show()));
+            }
+            None => {
+                let mut t =
+                    crosstab(&cur, exposure, outcome, None).map_err(|e| fail(e.to_string()))?;
+                t.row_labels
+                    .iter_mut()
+                    .chain(t.col_labels.iter_mut())
+                    .for_each(|x| self.settings.yn(x));
+                self.say(report::crosstab_with(&t, self.settings.show()));
+            }
+        }
+        Ok(())
+    }
+
+    /// ReadTable command (one arm of `exec`).
+    fn cmd_read_table(&mut self, line: usize, name: &str) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let d = self
+            .tables
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, d)| d.clone())
+            .ok_or_else(|| fail(format!("there is no table called \"{name}\" in this session (make one with SUMMARIZE ... TO {name}, or READ a file in braces)")))?;
+        self.say(format!("\n  READ {name}: {} records, {} variables\n", d.rows(), d.columns.len()));
+        self.new_data(d);
+        self.data_name = Some(name.to_string());
+        Ok(())
+    }
+
+    /// Summarize command (one arm of `exec`).
+    fn cmd_summarize(
+        &mut self,
+        line: usize,
+        aggs: &[crate::combine::Aggregate],
+        to: &str,
+        strata: &[String],
+        weight: &Option<String>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = weighted(self.current(line)?, weight).map_err(|m| fail(m))?;
+        let t = crate::combine::summarize(&cur, aggs, strata).map_err(|m| fail(m))?;
+        let note =
+            if strata.is_empty() { String::new() } else { format!(" by {}", strata.join(", ")) };
+        self.say(format!(
+            "\n  SUMMARIZE{note}: {} row(s) to {to} (READ {to} to use it)\n{}",
+            t.rows(),
+            table_text(&t, &t.columns.iter().collect::<Vec<_>>())
+        ));
+        self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+        self.tables.push((to.to_string(), t));
+        Ok(())
+    }
+
+    /// Merge command (one arm of `exec`).
+    fn cmd_merge(
+        &mut self,
+        line: usize,
+        source: &Source,
+        keys: &[(String, String)],
+        mode: &crate::combine::MergeMode,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let other = self.source(source).map_err(|m| fail(m))?;
+        let cur = self.data(line)?.clone();
+        let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(|m| fail(m))?;
+        let mut note = format!(
+            "\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
+            r.updated,
+            r.appended,
+            d.rows(),
+            d.columns.len()
+        );
+        for (f, n) in &r.not_converted {
+            note += &format!(
+                "  ({n} value(s) of {f} did not fit the field's kind and were left as they were)\n"
+            );
+        }
+        self.say(note);
+        let keep = self.read_names.clone();
+        self.new_data(d);
+        self.read_names.extend(keep);
+        Ok(())
+    }
+
+    /// Relate command (one arm of `exec`).
+    fn cmd_relate(
+        &mut self,
+        line: usize,
+        source: &Source,
+        keys: &[(String, String)],
+        all: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let other = self.source(source).map_err(|m| fail(m))?;
+        let prefix = std::path::Path::new(&source.path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "related".into());
+        let prefix = source.what.clone().unwrap_or(prefix);
+        let cur = self.data(line)?.clone();
+        let (d, r) =
+            crate::combine::relate(&cur, &other, keys, *all, &prefix).map_err(|m| fail(m))?;
+        self.say(format!(
+            "\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
+            r.matched,
+            r.unmatched,
+            if *all { " (kept)" } else { " (left out: MATCHING)" },
+            r.rows,
+            d.columns.len()
+        ));
+        let keep = self.read_names.clone();
+        self.new_data(d);
+        self.read_names.extend(keep);
+        Ok(())
+    }
+
+    /// Write command (one arm of `exec`).
+    fn cmd_write(
+        &mut self,
+        line: usize,
+        mode: &Option<String>,
+        format: &str,
+        path: &str,
+        table: &Option<String>,
+        vars: &[String],
+        except: &[String],
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let except = self.group_members(except);
+        // which columns: *, a list, * EXCEPT a list
+        let mut cols: Vec<String> = if vars.iter().any(|v| v == "*") {
+            self.star_names(&cur)
+        } else {
+            self.group_members(vars)
+        };
+        for v in cols.iter().chain(except.iter()) {
+            if cur.column(v).is_none() {
+                return Err(fail(format!("there is no variable called \"{v}\"")));
+            }
+        }
+        cols.retain(|c| !except.iter().any(|e| e.eq_ignore_ascii_case(c)));
+        let out = Dataset { columns: cols.iter().filter_map(|c| cur.column(c).cloned()).collect() };
+        let mode = match mode.as_deref() {
+            Some("REPLACE") => epi_data::write::WriteMode::Replace,
+            Some("APPEND") => epi_data::write::WriteMode::Append,
+            _ => epi_data::write::WriteMode::New,
+        };
+        let mut file = epi_data::resolve(&self.base_dir, path);
+        let fmt = format.to_ascii_lowercase().replace(' ', "");
+        let written = if fmt == "text" {
+            if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("csv" | "txt")) {
+                file.set_extension("csv");
+            }
+            epi_data::write::write_csv(&file, &out, mode)
+        } else if fmt.starts_with("epi7") || fmt.starts_with("sqlite") {
+            let t = table.clone().ok_or_else(|| fail("WRITE to a database needs a table: {file.db}:TableName".into()))?;
+            if file.extension().is_none() {
+                file.set_extension("db");
+            }
+            epi_data::write::write_sqlite(&file, &t, &out, mode)
+        } else if fmt.starts_with("excel") || fmt == "xlsx" {
+            if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("xlsx")) {
+                file.set_extension("xlsx");
+            }
+            epi_data::write::write_xlsx(&file, table.as_deref(), &out, mode)
+        } else {
+            return Err(fail(format!("WRITE in format \"{format}\" is not supported yet; use \"Text\" (CSV), \"Excel\" (.xlsx) or \"Epi7\" (a .db database)")));
+        }
+        .map_err(|e| fail(e.to_string()))?;
+        let target = match table {
+            Some(t) if fmt != "text" && !fmt.starts_with("excel") && fmt != "xlsx" => {
+                format!("{}:{t}", file.display())
+            }
+            _ => file.display().to_string(),
+        };
+        self.say(format!(
+            "\n  WRITE: {written} records, {} variables to {target}\n",
+            out.columns.len()
+        ));
+        Ok(())
+    }
+
+    /// Means command (one arm of `exec`).
+    fn cmd_means(
+        &mut self,
+        line: usize,
+        var: &str,
+        by: &Option<String>,
+        weight: &Option<String>,
+        strata: &Option<String>,
+        out: &Option<String>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        // a GROUP name runs MEANS for each member (one OUTTABLE for all)
+        let fields = self
+            .groups
+            .get(&var.to_ascii_uppercase())
+            .cloned()
+            .unwrap_or_else(|| vec![var.to_string()]);
+        let cur = self.current(line)?;
+        let before = cur.rows();
+        let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+        if let Some(n) = weight_note(before, weight, cur.rows()) {
+            self.say(n);
+        }
+        let mut results = Vec::new();
+        for field in &fields {
+            // STRATAVAR: one report per stratum, as FREQ does
+            for (label, part) in
+                strata_groups(cur.clone(), strata.as_deref()).map_err(|m| fail(m))?
+            {
+                if let Some(l) = &label {
+                    self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
+                }
+                let m = means(&part, field, by.as_deref()).map_err(|e| fail(e.to_string()))?;
+                self.say(report::means(&m));
+                results.push((m, label));
+            }
+        }
+        if let Some(to) = out {
+            let parts: Vec<_> = results.iter().map(|(m, l)| (m, l.clone())).collect();
+            let t = crate::means::means_table(&parts, strata.as_deref());
+            self.say(format!("\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n", t.rows()));
+            self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+            self.tables.push((to.clone(), t));
+        }
+        Ok(())
+    }
+
+    /// Logistic command (one arm of `exec`).
+    fn cmd_logistic(
+        &mut self,
+        line: usize,
+        outcome: &str,
+        terms: &[crate::TermSpec],
+        confidence: &f64,
+        match_var: &Option<String>,
+        weight: &Option<String>,
+        intercept: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let r = match (match_var, weight) {
+            (Some(_), Some(_)) => {
+                return Err(fail(
+                    "MATCHVAR with WEIGHTVAR is not supported; use one or the other".into(),
+                ))
+            }
+            // a matched (conditional) model has no constant anyway
+            (Some(m), None) => crate::logistic_matched(&cur, outcome, terms, m, *confidence),
+            (None, w) if !*intercept => {
+                crate::logistic_no_intercept(&cur, outcome, terms, w.as_deref(), *confidence)
+            }
+            (None, w) => crate::logistic_weighted(&cur, outcome, terms, w.as_deref(), *confidence),
+        }
+        .map_err(|e| fail(e.to_string()))?;
+        if let Some(w) = weight {
+            self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
+        }
+        self.say(report::logistic(&r, *confidence));
+        Ok(())
+    }
+
+    /// KmSurvival command (one arm of `exec`).
+    fn cmd_km_survival(
+        &mut self,
+        line: usize,
+        time: &str,
+        group: &str,
+        status: &str,
+        failure: &str,
+        weight: &Option<String>,
+        out: &Option<String>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let before = cur.rows();
+        let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+        if let Some(n) = weight_note(before, weight, cur.rows()) {
+            self.say(n);
+        }
+        let r = crate::kmsurvival(&cur, time, Some(group), status, failure, 0.95)
+            .map_err(|e| fail(e.to_string()))?;
+        self.say(report::kmsurvival(&r, 0.95));
+        self.add_graph(crate::graph::km_chart(&r));
+        if let Some(to) = out {
+            let t = crate::kmsurvival::km_table(&r);
+            self.say(format!("\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n", t.rows()));
+            self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+            self.tables.push((to.clone(), t));
+        }
+        Ok(())
+    }
+
+    /// Graph command (one arm of `exec`).
+    fn cmd_graph(&mut self, line: usize, g: &super::parser::GraphSpec) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        // WEIGHTVAR: frequency weights, as for FREQ and TABLES
+        let cur = weighted(cur, &g.weight).map_err(|m| fail(m))?;
+        use crate::graph::CountChart;
+        let kind = g.kind.to_ascii_lowercase().replace([' ', '-'], "");
+        let count_chart = match kind.as_str() {
+            "column" => Some(CountChart::Column),
+            "stackedcolumn" => Some(CountChart::StackedColumn),
+            "bar" => Some(CountChart::Bar),
+            "line" => Some(CountChart::Line),
+            "area" => Some(CountChart::Area),
+            "pie" => Some(CountChart::Pie),
+            _ => None,
+        };
+        if kind == "growthchart" {
+            let (chart, note) = crate::graph::growth_chart(&cur, g).map_err(fail)?;
+            self.say(format!("\n  {}\n  {note}\n", chart.title));
+            self.add_graph(chart);
+            return Ok(());
+        }
+        if kind == "scatter" {
+            let y = g.more.first().or(g.by.as_ref()).ok_or_else(|| {
+                fail(
+                    "a scatter needs two variables, e.g. GRAPH AGE WEIGHT GRAPHTYPE=\"Scatter\""
+                        .into(),
+                )
+            })?;
+            let (mut chart, missing) =
+                crate::graph::scatter(&cur, &g.var, y).map_err(|e| fail(e.to_string()))?;
+            if let Some(t) = &g.title {
+                chart.title = t.clone();
+            }
+            if let Some(t) = &g.x_title {
+                chart.x_title = t.clone();
+            }
+            if let Some(t) = &g.y_title {
+                chart.y_title = t.clone();
+            }
+            let n = match &chart.kind {
+                epi_graph::Kind::Scatter { points } => points.len(),
+                _ => 0,
+            };
+            let note = if missing > 0 {
+                format!(" ({missing} with a missing value left out)")
+            } else {
+                String::new()
+            };
+            self.say(format!("\n  {}\n  {n} records plotted{note}\n", chart.title));
+            self.add_graph(chart);
+            return Ok(());
+        }
+        if count_chart.is_none() && !matches!(kind.as_str(), "epicurve" | "histogram" | "boxplot") {
+            self.say(format!("\n  (GRAPH type \"{}\" is not drawn yet; skipped)\n", g.kind));
+            return Ok(());
+        }
+        let interval = match &g.interval {
+            Some(i) => Some(crate::graph::Interval::parse(i).ok_or_else(|| {
+                fail(format!("INTERVAL=\"{i}\" needs a count and unit, e.g. \"6 Hours\""))
+            })?),
+            None => None,
+        };
+        // one graph per stratum
+        let parts: Vec<(String, Dataset)> = match &g.strata {
+            None => vec![(String::new(), cur)],
+            Some(sv) => {
+                let c = cur
+                    .column(sv)
+                    .ok_or_else(|| fail(format!("there is no variable called \"{sv}\"")))?;
+                let mut values: Vec<String> = (0..cur.rows()).filter_map(|i| c.label(i)).collect();
+                values.sort();
+                values.dedup();
+                values
+                    .into_iter()
+                    .map(|v| {
+                        let rows: Vec<usize> = (0..cur.rows())
+                            .filter(|&i| c.label(i).as_deref() == Some(v.as_str()))
+                            .collect();
+                        (format!("{} = {v}", c.name), subset(&cur, &rows))
+                    })
+                    .collect()
+            }
+        };
+        for (stratum, d) in parts {
+            let made = if kind == "boxplot" {
+                crate::graph::box_plot(&d, &g.var, g.by.as_deref())
+            } else if matches!(kind.as_str(), "epicurve" | "histogram") {
+                crate::graph::epi_curve(&d, &g.var, g.by.as_deref(), interval, g.start.as_deref())
+            } else {
+                crate::graph::counts(&d, &g.var, g.by.as_deref(), count_chart.expect("checked"))
+            };
+            let mut gr = made.map_err(|e| fail(e.to_string()))?;
+            if let Some(t) = &g.title {
+                gr.chart.title = t.clone();
+            }
+            if !stratum.is_empty() {
+                gr.chart.title = format!("{} ({stratum})", gr.chart.title);
+            }
+            if let Some(t) = &g.x_title {
+                gr.chart.x_title = t.clone();
+            }
+            if let Some(t) = &g.y_title {
+                gr.chart.y_title = t.clone();
+            }
+            self.say(format!("\n  {}\n{}", gr.chart.title, crate::graph::table(&gr)));
+            self.add_graph(gr.chart);
+        }
+        Ok(())
+    }
+
+    /// CoxPh command (one arm of `exec`).
+    fn cmd_cox_ph(
+        &mut self,
+        line: usize,
+        time: &str,
+        terms: &[crate::TermSpec],
+        time_fns: &[Option<crate::TimeFunction>],
+        status: &str,
+        failure: &str,
+        strata: &[String],
+        confidence: &f64,
+        weight: &Option<String>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let r = crate::coxph_extended(
+            &cur,
+            time,
+            terms,
+            time_fns,
+            status,
+            failure,
+            strata,
+            weight.as_deref(),
+            *confidence,
+        )
+        .map_err(|e| fail(e.to_string()))?;
+        if time_fns.iter().any(Option::is_some) {
+            self.say("\n  (Extended Cox model: a term with a time function is multiplied by it at each failure time.)".to_string());
+        }
+        if let Some(w) = weight {
+            self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
+        }
+        self.say(report::coxph(&r, *confidence));
+        Ok(())
+    }
+
+    /// Regress command (one arm of `exec`).
+    fn cmd_regress(
+        &mut self,
+        line: usize,
+        outcome: &str,
+        terms: &[crate::TermSpec],
+        confidence: &f64,
+        weight: &Option<String>,
+        intercept: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let r = if *intercept {
+            crate::regress_weighted(&cur, outcome, terms, weight.as_deref(), *confidence)
+        } else {
+            crate::regress_no_intercept(&cur, outcome, terms, weight.as_deref(), *confidence)
+        }
+        .map_err(|e| fail(e.to_string()))?;
+        if let Some(w) = weight {
+            self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
+        }
+        self.say(report::regress(&r, *confidence));
+        Ok(())
+    }
+
+    /// Sort command (one arm of `exec`).
+    fn cmd_sort(&mut self, line: usize, keys: &[(String, bool)]) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let d = self.data(line)?;
+        let cols: Vec<(&Column, bool)> = keys
+            .iter()
+            .map(|(k, desc)| {
+                d.column(k)
+                    .map(|c| (c, *desc))
+                    .ok_or_else(|| fail(format!("there is no variable called \"{k}\"")))
+            })
+            .collect::<Result<_, _>>()?;
+        let mut order: Vec<usize> = (0..d.rows()).collect();
+        order.sort_by(|&a, &b| {
+            for (c, desc) in &cols {
+                let o = order_key(&c.data, a, b);
+                let o = if *desc { o.reverse() } else { o };
+                if o.is_ne() {
+                    return o;
+                }
+            }
+            std::cmp::Ordering::Equal
+        });
+        self.order = Some(order);
+        Ok(())
+    }
+
+    /// TypeoutFile command (one arm of `exec`).
+    fn cmd_typeout_file(
+        &mut self,
+        line: usize,
+        path: &str,
+        style: &TypeoutStyle,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let p = epi_data::resolve(&self.base_dir, path);
+        let t = std::fs::read_to_string(&p).map_err(|e| fail(format!("{}: {e}", p.display())))?;
+        for note in &style.notes {
+            self.say(format!("\n  (TYPEOUT: {note})\n"));
+        }
+        let start = self.output.len();
+        self.say(format!("\n{t}\n"));
+        if let Some(out) = &mut self.typeout_output {
+            out.push(TypeoutOutput {
+                range: start..self.output.len(),
+                html: typeout_html(&t, style),
+            });
+        }
+        Ok(())
+    }
+
+    /// RunPgm command (one arm of `exec`).
+    fn cmd_run_pgm(&mut self, line: usize, which: &RunPgm) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        match which {
+            RunPgm::File(path) => {
+                let p = epi_data::resolve(&self.base_dir, path);
+                match std::fs::read_to_string(&p) {
+                    Ok(src) => self.run_program_src(&src, &p.display().to_string(), line)?,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        // Epi Info: RUNPGM "Name" runs a program saved
+                        // in the project READ.
+                        let Some(proj) = self.source_file.clone() else {
+                            return Err(fail(format!("{}: {e}", p.display())));
+                        };
+                        match Self::project_program(&proj, path) {
+                            Ok(Some(src)) => self.run_program_src(
+                                &src,
+                                &format!("{path} in {}", proj.display()),
+                                line,
+                            )?,
+                            Ok(None) => return Err(fail(format!("{}: {e}", p.display()))),
+                            Err(msg) => return Err(fail(msg)),
+                        }
+                    }
+                    Err(e) => return Err(fail(format!("{}: {e}", p.display()))),
+                }
+            }
+            RunPgm::Project { project, name } => {
+                let p = epi_data::resolve(&self.base_dir, project);
+                let src = Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| {
+                    fail(format!("{}: no program called \"{name}\"", p.display()))
+                })?;
+                let prev = self.runpgm_project.replace(p.clone());
+                let r = self.run_program_src(&src, &format!("{name} in {}", p.display()), line);
+                self.runpgm_project = prev;
+                r?;
+            }
+        }
+        Ok(())
+    }
+
+    /// DeleteFile command (one arm of `exec`).
+    fn cmd_delete_file(
+        &mut self,
+        line: usize,
+        pattern: &str,
+        silent: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let paths = super::delete::files(&self.base_dir, pattern, self.source_file.as_deref())
+            .map_err(fail)?;
+        self.confirm_delete(
+            paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n"),
+            *silent,
+        )
+        .map_err(fail)?;
+        for path in paths {
+            std::fs::remove_file(&path)
+                .map_err(|err| fail(format!("{}: {err}", path.display())))?;
+            self.say(format!("Deleted {}\n", path.display()));
+        }
+        Ok(())
+    }
+
+    /// DeleteTable command (one arm of `exec`).
+    fn cmd_delete_table(
+        &mut self,
+        line: usize,
+        path: &Option<String>,
+        name: &str,
+        silent: &bool,
+        keep: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        if path.is_none() && self.tables.iter().any(|(t, _)| t.eq_ignore_ascii_case(name)) {
+            if self.data_name.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(name)) {
+                return Err(fail("Table is in use.".into()));
+            }
+            if *keep {
+                return Err(fail("SAVEDATA needs a stored table.".into()));
+            }
+            self.confirm_delete(name.to_string(), *silent).map_err(fail)?;
+            self.tables.retain(|(t, _)| !t.eq_ignore_ascii_case(name));
+            self.say(format!("DELETE TABLES {name} completed.\n"));
+        } else {
+            let db = path
+                .as_ref()
+                .map(|p| epi_data::resolve(&self.base_dir, p))
+                .or_else(|| self.source_file.clone())
+                .ok_or_else(|| fail("Choose a database file.".into()))?;
+            // CDC's DELETE TABLES drops the named table with no guard
+            // against it being the source currently open in Analysis
+            // (Rule_Delete_Table_Long), so follow it here.
+            if *keep {
+                self.confirm_delete(
+                    format!("{}: {name} (keep rows, remove RECSTATUS)", db.display()),
+                    *silent,
+                )
+                .map_err(fail)?;
+                let out = super::delete::table(&db, name, *keep).map_err(fail)?;
+                self.say(format!("DELETE TABLES {} completed.\n", out.name));
+            } else {
+                let info = super::delete::table_info(&db, name).map_err(fail)?;
+                self.confirm_delete(format!("DELETE TABLES will permanently remove {} ({} records) from {}. A backup is saved first. Delete?", info.name, info.records, db.display()), *silent).map_err(fail)?;
+                let out = super::delete::table(&db, name, *keep).map_err(fail)?;
+                self.say(format!(
+                    "DELETE TABLES removed {} ({} records) from {}. Backup: {}\n",
+                    out.name,
+                    out.records,
+                    db.display(),
+                    out.backup
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Delete command (one arm of `exec`).
+    fn cmd_delete(
+        &mut self,
+        line: usize,
+        cond: &Option<Expr>,
+        permanent: &bool,
+        silent: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let d = self.data(line)?.clone();
+        let n = d.rows();
+        let sel = self.selection();
+        let hit: Vec<bool> = match cond {
+            None => sel.clone(),
+            Some(e) => (0..n)
+                .map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?)))
+                .collect::<Result<_, String>>()
+                .map_err(|m| fail(m))?,
+        };
+        let count = hit.iter().filter(|x| **x).count();
+        match self.write_target() {
+            Some(WriteTarget::Project { file, form }) => {
+                let keys = self.project_keys(&d, &hit).map_err(fail)?;
+                let mut proj =
+                    epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
+                let display = self.data_name.clone().unwrap_or_else(|| form.clone());
+                if *permanent {
+                    let plan = proj.cascade_plan(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                    let (nrec, nrel) = (plan.records, plan.related);
+                    if nrec > 0 {
+                        self.confirm_delete(format!("DELETE will permanently remove {nrec} record(s) from {display} (and {nrel} related record(s)). A backup is saved first. Delete?"), *silent).map_err(fail)?;
+                        let backup =
+                            self.backup_before_delete(&file, &proj, &plan).map_err(fail)?;
+                        proj.cascade_execute(&plan).map_err(|e| fail(e.to_string()))?;
+                        self.apply_permanent(&d, &hit);
+                        self.say(format!("\n  DELETE PERMANENT: removed {nrec} record(s) from {display} (and {nrel} related record(s)). Backup: {backup}\n"));
+                    } else {
+                        self.say(format!(
+                            "\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"
+                        ));
+                    }
+                } else {
+                    if keys.is_empty() {
+                        self.say(format!("\n  DELETE: 0 record(s) marked deleted in {form} (UNDELETE restores them)\n"));
+                    } else {
+                        self.confirm_delete(format!("mark {count} record(s) as deleted in {form}? UNDELETE restores them"), *silent).map_err(fail)?;
+                        proj.set_deleted_keys(&f, &keys, true).map_err(|e| fail(e.to_string()))?;
+                        self.mark_session(&hit);
+                        self.say(format!("\n  DELETE: {count} record(s) marked deleted in {form} (UNDELETE restores them)\n"));
+                    }
+                }
+            }
+            Some(WriteTarget::Table { file, table }) => {
+                let display =
+                    self.data_name.clone().unwrap_or_else(|| format!("{}:{table}", file.display()));
+                if *permanent {
+                    let rowids = self.table_rowids(&file, &table, &d, &hit).map_err(fail)?;
+                    if rowids.is_empty() {
+                        self.say(format!(
+                            "\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"
+                        ));
+                    } else {
+                        self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
+                        let backup = super::delete::backup_sqlite(&file).map_err(fail)?;
+                        let db = Db::sqlite(&file).map_err(|e| fail(e.to_string()))?;
+                        let actual = db
+                            .table(&table)
+                            .map_err(|e| fail(e.to_string()))?
+                            .ok_or_else(|| fail("Unknown table.".into()))?;
+                        let tx = db.begin().map_err(|e| fail(e.to_string()))?;
+                        for chunk in rowids.chunks(500) {
+                            let marks: Vec<String> =
+                                (1..=chunk.len()).map(|k| format!("?{k}")).collect();
+                            let params: Vec<DbVal> = chunk.iter().map(|r| DbVal::Int(*r)).collect();
+                            db.exec(
+                                &format!(
+                                    "DELETE FROM {} WHERE rowid IN ({})",
+                                    super::delete::quote(&actual),
+                                    marks.join(", ")
+                                ),
+                                &params,
+                            )
+                            .map_err(|e| fail(e.to_string()))?;
+                        }
+                        tx.commit().map_err(|e| fail(e.to_string()))?;
+                        self.apply_permanent(&d, &hit);
+                        self.say(format!("\n  DELETE PERMANENT: removed {} record(s) from {display}. Backup: {}\n", rowids.len(), backup.display()));
+                    }
+                } else {
+                    self.mark_session(&hit);
+                    self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session (the table has no RECSTATUS column); use PERMANENT to remove them from the file\n"));
+                }
+            }
+            None => {
+                if *permanent {
+                    let keep: Vec<usize> = (0..n).filter(|&i| !hit[i]).collect();
+                    let kept = d.take_rows(&keep);
+                    let names = self.read_names.clone();
+                    self.new_data(kept);
+                    self.read_names = names;
+                    self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left)\n  this file type is read-only here; use WRITE to save the change\n", n - count));
+                } else {
+                    self.mark_session(&hit);
+                    self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session\n  this file type is read-only here; use WRITE to save the change\n"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Undelete command (one arm of `exec`).
+    fn cmd_undelete(&mut self, line: usize, cond: &Option<Expr>) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let d = self.data(line)?.clone();
+        let n = d.rows();
+        match self.write_target() {
+            Some(WriteTarget::Project { file, form }) => {
+                let pairs = self.row_keys_matching(&d, cond).map_err(fail)?;
+                let mut proj =
+                    epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
+                let keys: Vec<i64> = pairs.iter().map(|(_, k)| *k).collect();
+                let marked =
+                    proj.marked_deleted_keys(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                if !marked.is_empty() {
+                    proj.set_deleted_keys(&f, &marked, false).map_err(|e| fail(e.to_string()))?;
+                }
+                let marked: std::collections::HashSet<i64> = marked.into_iter().collect();
+                let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+                for (i, k) in &pairs {
+                    if marked.contains(k) {
+                        del[*i] = false;
+                    }
+                }
+                self.deleted = Some(del);
+                self.say(format!("\n  UNDELETE: {} record(s) back\n", marked.len()));
+            }
+            target => {
+                let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+                let mut count = 0;
+                for i in 0..n {
+                    if del[i]
+                        && cond
+                            .as_ref()
+                            .map_or(Ok(true), |e| eval(e, &d, i).map(|v| truthy(&v)))
+                            .map_err(|m| fail(m))?
+                    {
+                        del[i] = false;
+                        count += 1;
+                    }
+                }
+                self.deleted = Some(del);
+                self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
+                if target.is_none() {
+                    self.say(
+                        "\n  this file type is read-only here; use WRITE to save the change\n",
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// MapAreas command (one arm of `exec`).
+    fn cmd_map_areas(
+        &mut self,
+        line: usize,
+        agg: &str,
+        var: &str,
+        key: &str,
+        shapes: &str,
+        feature_key: &str,
+        denominator: &Option<String>,
+        title: &Option<String>,
+        background: &bool,
+        points: &Option<(String, String, Option<String>)>,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let path = if shapes == epi_map::COUNTRIES {
+            shapes.into()
+        } else {
+            epi_data::resolve(&self.base_dir, shapes)
+        };
+        let a = crate::map::Agg::parse(agg).expect("checked by the parser");
+        let (mut chart, sum) = crate::map::area_map(
+            &cur,
+            a,
+            var,
+            key,
+            &path,
+            feature_key,
+            denominator.as_deref(),
+            title.as_deref(),
+            *background,
+        )
+        .map_err(|m| fail(m))?;
+        // a second layer: the records as points on top
+        if let Some((la, lo, g)) = points {
+            let (top, _) =
+                crate::map::point_map(&cur, la, lo, g.as_deref(), None, None, false, false)
+                    .map_err(|m| fail(m))?;
+            crate::map::add_points(&mut chart, top);
+        }
+        let mut t =
+            format!("\n  {}\n  {} of {} areas have data", chart.title, sum.values.len(), sum.areas);
+        if sum.missing > 0 {
+            t.push_str(&format!("; {} records with a missing key or value left out", sum.missing));
+        }
+        t.push('\n');
+        if let Some([matched, unmatched, ambiguous]) = sum.country_counts {
+            t.push_str(&format!("  Country records: {matched} matched, {unmatched} unmatched, {ambiguous} ambiguous\n"));
+        }
+        if !sum.unmatched.is_empty() {
+            let shown: Vec<&str> = sum.unmatched.iter().take(10).map(String::as_str).collect();
+            t.push_str(&format!(
+                "  {} {} match no area: {}{}\n",
+                sum.unmatched.len(),
+                key,
+                shown.join(", "),
+                if sum.unmatched.len() > 10 { ", …" } else { "" }
+            ));
+        }
+        let w = sum.values.iter().map(|v| v.0.chars().count()).max().unwrap_or(4).max(4);
+        for (name, v) in &sum.values {
+            t.push_str(&format!(
+                "  {name:<w$}  {:>12}\n",
+                report::num(*v).trim_end_matches('0').trim_end_matches('.')
+            ));
+        }
+        self.say(t);
+        self.add_graph(chart);
+        Ok(())
+    }
+
+    /// MapPoints command (one arm of `exec`).
+    fn cmd_map_points(
+        &mut self,
+        line: usize,
+        lat: &str,
+        lon: &str,
+        group: &Option<String>,
+        shapes: &Option<String>,
+        title: &Option<String>,
+        background: &bool,
+        cluster: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let cur = self.current(line)?;
+        let path = shapes.as_ref().map(|s| {
+            if s == epi_map::COUNTRIES {
+                s.into()
+            } else {
+                epi_data::resolve(&self.base_dir, s)
+            }
+        });
+        let (chart, sum) = crate::map::point_map(
+            &cur,
+            lat,
+            lon,
+            group.as_deref(),
+            path.as_deref(),
+            title.as_deref(),
+            *background,
+            *cluster,
+        )
+        .map_err(|m| fail(m))?;
+        let (n, k) = match &chart.kind {
+            epi_graph::Kind::Map(m) => {
+                (m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
+            }
+            _ => (0, 0),
+        };
+        let note = if sum.missing > 0 {
+            format!(" ({} without a location left out)", sum.missing)
+        } else {
+            String::new()
+        };
+        let groups = if *cluster { format!(", in {k} clusters") } else { String::new() };
+        self.say(format!("\n  {}\n  {n} records mapped{groups}{note}\n", chart.title));
+        self.add_graph(chart);
+        Ok(())
+    }
+
+    /// Set command (one arm of `exec`).
+    fn cmd_set(&mut self, line: usize, opts: &[(String, Vec<String>)]) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let before = self.settings.process;
+        let mut notes = Vec::new();
+        for (key, vals) in opts {
+            let v = vals.first().map(|v| v.to_ascii_uppercase()).unwrap_or_default();
+            let onoff = |what: &str| match v.as_str() {
+                "ON" | "YES" | "TRUE" => Ok(true),
+                "OFF" | "NO" | "FALSE" => Ok(false),
+                _ => Err(fail(format!("SET {what} is ON or OFF"))),
+            };
+            use epi_data::sqlite::Scope;
+            match key.as_str() {
+                "PROCESS" => {
+                    self.settings.process = match v.as_str() {
+                        "UNDELETED" => Scope::Undeleted,
+                        "DELETED" => Scope::Deleted,
+                        "BOTH" => Scope::Both,
+                        _ => return Err(fail("SET PROCESS is UNDELETED, DELETED or BOTH".into())),
+                    }
+                }
+                "DELETED" => {
+                    self.settings.process = match v.as_str() {
+                        "NO" | "OFF" => Scope::Undeleted,
+                        "ONLY" => Scope::Deleted,
+                        "YES" | "ON" => Scope::Both,
+                        _ => return Err(fail("SET DELETED is YES, NO or ONLY".into())),
+                    }
+                }
+                "MISSING" => self.settings.include_missing = onoff("MISSING")?,
+                "PERCENTS" => self.settings.percents = onoff("PERCENTS")?,
+                "STATISTICS" => {
+                    self.settings.statistics = match v.as_str() {
+                        "NONE" => report::StatisticsLevel::None,
+                        "MINIMAL" => report::StatisticsLevel::Minimal,
+                        "INTERMEDIATE" => report::StatisticsLevel::Intermediate,
+                        "COMPLETE" => report::StatisticsLevel::Complete,
+                        _ => return Err(fail("SET STATISTICS is NONE, MINIMAL, INTERMEDIATE or COMPLETE".into())),
+                    }
+                }
+                "YN" => {
+                    for (slot, val) in [&mut self.settings.yes, &mut self.settings.no, &mut self.settings.missing].into_iter().zip(vals) {
+                        *slot = val.clone();
+                    }
+                }
+                "(+)" => self.settings.yes = vals[0].clone(),
+                "(-)" => self.settings.no = vals[0].clone(),
+                "(.)" => self.settings.missing = vals[0].clone(),
+                "IGNORE" | "SELECT" | "FREQGRAPH" | "HYPERLINKS" | "SHOWPROMPTS" | "TABLES" | "USEBROWSER" => {
+                    onoff(&key)?;
+                    notes.push(key.clone());
+                }
+                _ => return Err(fail(format!("SET has no option {key} (PROCESS, DELETED, MISSING, PERCENTS, STATISTICS, YN, (+), (-), (.))"))),
+            }
+        }
+        self.say(self.settings.text());
+        if !notes.is_empty() {
+            self.say(format!("  ({} changes nothing in this version)\n", notes.join(", ")));
+        }
+        // a project form is read again with the records now asked for
+        if self.settings.process != before {
+            if let Some((path, what)) = self.last_read.clone() {
+                let p = self.read_path(&path);
+                let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
+                    .map_err(|e| fail(e.to_string()))?;
+                self.data_name =
+                    Some(what.map_or_else(|| path.clone(), |part| format!("{path} › {part}")));
+                self.say(format!("  READ again: {} records\n", d.rows()));
+                self.new_data(d);
+                self.defined.clear();
+            }
+        }
+        Ok(())
+    }
+
+    /// Hide command (one arm of `exec`).
+    fn cmd_hide(
+        &mut self,
+        line: usize,
+        vars: &[String],
+        except: &bool,
+        hide: &bool,
+    ) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let d = self.data(line)?;
+        for v in vars {
+            if d.column(v).is_none() {
+                return Err(fail(format!("there is no variable called \"{v}\"")));
+            }
+        }
+        let all: Vec<String> = d.names().iter().map(|s| s.to_string()).collect();
+        let targets: Vec<String> = if *except {
+            all.into_iter().filter(|n| !vars.iter().any(|v| v.eq_ignore_ascii_case(n))).collect()
+        } else {
+            vars.to_vec()
+        };
+        if *hide {
+            for t in targets {
+                if !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&t)) {
+                    self.hidden.push(t);
+                }
+            }
+        } else {
+            self.hidden.retain(|h| !targets.iter().any(|t| t.eq_ignore_ascii_case(h)));
+        }
+        self.say(format!(
+            "\n  {} hidden from * lists\n",
+            if self.hidden.is_empty() {
+                "No variables".to_string()
+            } else {
+                self.hidden.join(", ")
+            }
+        ));
+        Ok(())
+    }
+
+    /// Undefine command (one arm of `exec`).
+    fn cmd_undefine(&mut self, line: usize, names: &[String]) -> Result<(), RunError> {
+        let fail = |message: String| RunError { line, message };
+        let targets = {
+            let d = self.data.as_mut().ok_or_else(|| fail("no data: use READ first".into()))?;
+            let made: Vec<String> = d
+                .names()
+                .iter()
+                .filter(|n| !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(n)))
+                .map(|s| s.to_string())
+                .collect();
+            let targets: Vec<String> =
+                if names.iter().any(|n| n == "*") { made.clone() } else { names.to_vec() };
+            for t in &targets {
+                if self.read_names.iter().any(|r| r.eq_ignore_ascii_case(t)) {
+                    return Err(fail(format!("{t} is a field of the data, not a variable made here; use HIDE {t} to keep it out of lists")));
+                }
+                let is_global = self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(t));
+                if d.column(t).is_none()
+                    && !self.defined.iter().any(|(n, _)| n.eq_ignore_ascii_case(t))
+                    && !is_global
+                {
+                    return Err(fail(format!("there is no variable called \"{t}\"")));
+                }
+            }
+            d.columns.retain(|c| !targets.iter().any(|t| t.eq_ignore_ascii_case(&c.name)));
+            targets
+        };
+        self.defined.retain(|(n, _)| !targets.iter().any(|t| t.eq_ignore_ascii_case(n)));
+        let mut removed_permanent = false;
+        for t in &targets {
+            self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(t));
+            self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(t));
+            if self.permanent.iter().any(|n| n.eq_ignore_ascii_case(t)) {
+                removed_permanent = true;
+            }
+            self.permanent.retain(|n| !n.eq_ignore_ascii_case(t));
+        }
+        if removed_permanent {
+            self.save_permanents().map_err(fail)?;
+        }
+        self.say(format!(
+            "\n  UNDEFINE: {}\n",
+            if targets.is_empty() { "nothing to remove".to_string() } else { targets.join(", ") }
+        ));
         Ok(())
     }
 
