@@ -1001,7 +1001,6 @@ impl App {
 	/// last frame (a form, record or page opened; the cursor left a field;
 	/// a box or list was chosen), then do what they asked.
 	fn cc_events(&mut self, ctx: &egui::Context) {
-		use checkcode::{Scope, When};
 		// Find, a confirmation or the designer only cover the record for a
 		// while: coming back is not a new record, so nothing re-runs
 		let entering = self.mode == Mode::Enter
@@ -1021,9 +1020,6 @@ impl App {
 		if let Some(t) = self.cc_goto.take() {
 			e.cc_out.goto = Some(t);
 		}
-		let page_name = |e: &Entry, k: usize| {
-			e.form.pages.get(k).map(|p| p.name.clone()).unwrap_or_default()
-		};
 		let prev = self.cc_key;
 		// a form opened since: its Form Before runs (each Entry starts with
 		// a fresh number, so any change of form or project shows here)
@@ -1031,54 +1027,19 @@ impl App {
 		let form_changed = opened;
 		let record_changed = prev.is_none_or(|k| k.0 != e.shown);
 		let n = e.form.fields.len();
-		let fid = |i: usize| egui::Id::unique(("field", "fields", i));
 		let focused = ctx.memory(|m| m.focused());
-		let now = focused.and_then(|f| (0..n).find(|&i| fid(i) == f));
+		let now = focused.and_then(|f| (0..n).find(|&i| field_id(i) == f));
 		if record_changed {
 			self.cc_focus = None;
 			self.cc_wait = None;
-			e.cc_reset();
-			if form_changed {
-				e.cc_run(&Scope::Form, When::Before);
-				let skipped = e.cc.skipped();
-				if !skipped.is_empty() {
-					self.status = format!(
-						"This form's check code runs here, except: {}.",
-						skipped.join(", ")
-					);
-				}
-			}
-			let fresh = e.at == Position::New && !e.changed();
-			e.cc_run(&Scope::Record, When::Before);
-			e.cc_run(&Scope::Page(page_name(e, e.page)), When::Before);
-			if fresh {
-				// starting values, as defaults: not typing
-				e.saved = e.buf.clone();
+			if let Some(note) = cc_new_record(e, form_changed) {
+				self.status = note;
 			}
 		} else {
-			if let Some(k) = prev.map(|k| k.1).filter(|&k| k != e.page) {
-				e.cc_run(&Scope::Page(page_name(e, k)), When::After);
-				e.cc_run(&Scope::Page(page_name(e, e.page)), When::Before);
-			}
-			// the cursor left a field
-			if let Some(a) = self.cc_focus.filter(|&a| Some(a) != now && a < n) {
-				e.cc_run(
-					&Scope::Field(e.form.fields[a].def.name.clone()),
-					When::After,
-				);
-			}
-			// a box, option or list chosen
-			if let Some(i) = self.cc_choice.take().filter(|&i| i < n) {
-				let field = Scope::Field(e.form.fields[i].def.name.clone());
-				e.cc_run(&field, When::Click);
-				e.cc_run(&field, When::After);
-			}
-			if let Some(b) = now.filter(|&b| Some(b) != self.cc_focus) {
-				e.cc_run(
-					&Scope::Field(e.form.fields[b].def.name.clone()),
-					When::Before,
-				);
-			}
+			let left = self.cc_focus.filter(|&a| Some(a) != now && a < n);
+			let chosen = self.cc_choice.take().filter(|&i| i < n);
+			let entered = now.filter(|&b| Some(b) != self.cc_focus);
+			cc_moved(e, prev.map(|k| k.1), left, chosen, entered);
 		}
 		// after a GOTO, the field counts only once the cursor is really in it
 		match self.cc_wait {
@@ -1092,6 +1053,14 @@ impl App {
 		// Remember the event before pausing for a match or external program.
 		self.cc_key = Some((e.shown, e.page));
 		self.cc_form_seen = Some(e.opened);
+		self.cc_apply(ctx);
+	}
+
+	/// Do what the check code asked for: messages, sounds, searches,
+	/// GOTO, saving, a new record or another form.
+	fn cc_apply(&mut self, ctx: &egui::Context) {
+		use checkcode::{Scope, When};
+		let Some(e) = self.entry.as_mut() else { return };
 		// what the blocks asked for
 		if !e.cc_out.launches.is_empty() {
 			self.cc_focus = None;
@@ -1139,35 +1108,7 @@ impl App {
 			self.status = format!("Check code: {p}");
 		}
 		if let Some(t) = goto {
-			let field =
-				e.form.fields
-					.iter()
-					.position(|f| f.def.name.eq_ignore_ascii_case(&t));
-			let target_page = match field {
-				Some(i) => {
-					e.form.pages
-						.iter()
-						.position(|p| p.page_id == e.form.fields[i].page_id)
-				}
-				None => e
-					.form
-					.pages
-					.iter()
-					.position(|p| p.name.eq_ignore_ascii_case(&t))
-					.or_else(|| {
-						goto_relative_page(e.form.pages.len(), e.page, &t)
-					})
-					.or_else(|| {
-						// a signed offset that lands outside the form stays put
-						if t.starts_with('+') || t.starts_with('-') {
-							return None;
-						}
-						t.parse::<usize>()
-							.ok()
-							.and_then(|k| k.checked_sub(1))
-							.filter(|&k| k < e.form.pages.len())
-					}),
-			};
+			let (field, target_page) = goto_target(e, &t);
 			// another page: leave this one and enter that one, as moving does
 			if let Some(pg) = target_page.filter(|&pg| pg != e.page) {
 				e.cc_run(&Scope::Page(page_name(e, e.page)), When::After);
@@ -1180,7 +1121,7 @@ impl App {
 				ctx.request_repaint();
 			}
 			if let Some(i) = field {
-				ctx.memory_mut(|m| m.request_focus(fid(i)));
+				ctx.memory_mut(|m| m.request_focus(field_id(i)));
 				self.cc_focus = None;
 				self.cc_wait = Some(i);
 			}
@@ -2131,6 +2072,216 @@ fn cell(
 	choice
 }
 
+/// The id of field `i`'s box on the form, to see or move the cursor.
+fn field_id(i: usize) -> egui::Id {
+	egui::Id::unique(("field", "fields", i))
+}
+
+/// The name of page `k` ("" if there is none).
+fn page_name(e: &Entry, k: usize) -> String {
+	e.form.pages.get(k).map(|p| p.name.clone()).unwrap_or_default()
+}
+
+/// Check code for a record just shown: Form Before (a newly opened form),
+/// Record Before, Page Before. Returns a note when some code is skipped.
+fn cc_new_record(e: &mut Entry, form_changed: bool) -> Option<String> {
+	use checkcode::{Scope, When};
+	e.cc_reset();
+	let mut note = None;
+	if form_changed {
+		e.cc_run(&Scope::Form, When::Before);
+		let skipped = e.cc.skipped();
+		if !skipped.is_empty() {
+			note = Some(format!(
+				"This form's check code runs here, except: {}.",
+				skipped.join(", ")
+			));
+		}
+	}
+	let fresh = e.at == Position::New && !e.changed();
+	e.cc_run(&Scope::Record, When::Before);
+	e.cc_run(&Scope::Page(page_name(e, e.page)), When::Before);
+	if fresh {
+		// starting values, as defaults: not typing
+		e.saved = e.buf.clone();
+	}
+	note
+}
+
+/// Check code while moving within a record, in Epi Info's order: page
+/// changed, field left, box/option/list chosen, field entered.
+fn cc_moved(
+	e: &mut Entry,
+	prev_page: Option<usize>,
+	left: Option<usize>,
+	chosen: Option<usize>,
+	entered: Option<usize>,
+) {
+	use checkcode::{Scope, When};
+	if let Some(k) = prev_page.filter(|&k| k != e.page) {
+		e.cc_run(&Scope::Page(page_name(e, k)), When::After);
+		e.cc_run(&Scope::Page(page_name(e, e.page)), When::Before);
+	}
+	// the cursor left a field
+	if let Some(a) = left {
+		e.cc_run(&Scope::Field(e.form.fields[a].def.name.clone()), When::After);
+	}
+	// a box, option or list chosen
+	if let Some(i) = chosen {
+		let field = Scope::Field(e.form.fields[i].def.name.clone());
+		e.cc_run(&field, When::Click);
+		e.cc_run(&field, When::After);
+	}
+	if let Some(b) = entered {
+		e.cc_run(&Scope::Field(e.form.fields[b].def.name.clone()), When::Before);
+	}
+}
+
+/// Where a GOTO points: (field, page). A field name, a page name, a
+/// relative page (+1, -1) or a page number.
+fn goto_target(e: &Entry, t: &str) -> (Option<usize>, Option<usize>) {
+	let field = e.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(&t));
+	let target_page = match field {
+		Some(i) => e.form.pages.iter().position(|p| p.page_id == e.form.fields[i].page_id),
+		None => {
+			e.form.pages
+				.iter()
+				.position(|p| p.name.eq_ignore_ascii_case(&t))
+				.or_else(|| goto_relative_page(e.form.pages.len(), e.page, &t))
+				.or_else(|| {
+					// a signed offset that lands outside the form stays put
+					if t.starts_with('+') || t.starts_with('-') {
+						return None;
+					}
+					t.parse::<usize>()
+						.ok()
+						.and_then(|k| k.checked_sub(1))
+						.filter(|&k| k < e.form.pages.len())
+				})
+		}
+	};
+	(field, target_page)
+}
+
+/// A Date or Date-time field.
+fn date_widget(
+	ui: &mut egui::Ui,
+	id: egui::Id,
+	d: &epi_data::project::FieldDef,
+	text: &mut String,
+) {
+	ui.horizontal(|ui| {
+		let hint =
+			if d.kind == FieldType::Date { "YYYY-MM-DD" } else { "YYYY-MM-DD HH:MM" };
+		ui.add(egui::TextEdit::singleline(text)
+			.id(id)
+			.desired_width(160.0)
+			.hint_text(hint));
+		if ui.small_button("Today").clicked() {
+			let now = epi_data::DateTime::local_now();
+			*text = if d.kind == FieldType::Date {
+				now.date().to_string()
+			} else {
+				now.to_string()
+			};
+		}
+	});
+}
+
+/// A list of choices (legal values or comment legal). True when chosen.
+fn legal_widget(
+	ui: &mut egui::Ui,
+	i: (&str, usize),
+	d: &epi_data::project::FieldDef,
+	text: &mut String,
+) -> bool {
+	let mut choice = false;
+	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
+	egui::ComboBox::from_id_salt(("combo", i.0, i.1))
+		.width(240.0)
+		.selected_text(shown)
+		.show_ui(ui, |ui| {
+			choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
+			for c in &d.choices {
+				choice |= ui
+					.selectable_value(text, c.clone(), c)
+					.on_hover_text(if d.kind == FieldType::CommentLegal {
+						format!("stored as {}", comment_code(c))
+					} else {
+						String::new()
+					})
+					.clicked();
+			}
+		});
+	choice
+}
+
+/// A Time field.
+fn time_widget(ui: &mut egui::Ui, id: egui::Id, text: &mut String) {
+	ui.horizontal(|ui| {
+		ui.add(egui::TextEdit::singleline(text)
+			.id(id)
+			.desired_width(90.0)
+			.hint_text("HH:MM"));
+		if ui.small_button("Now").clicked() {
+			let secs = std::time::SystemTime::now()
+				.duration_since(std::time::UNIX_EPOCH)
+				.map_or(0, |x| x.as_secs() as i64);
+			let t = epi_data::DateTime { seconds: secs }.to_string();
+			*text = t
+				.split(' ')
+				.nth(1)
+				.map(|x| x.chars().take(5).collect())
+				.unwrap_or_default();
+		}
+	});
+}
+
+/// A Codes field: pick a code; the linked fields fill in. True when picked.
+fn codes_widget(
+	ui: &mut egui::Ui,
+	i: (&str, usize),
+	d: &epi_data::project::FieldDef,
+	text: &mut String,
+	narrow: bool,
+	only: Option<&[String]>,
+) -> bool {
+	let mut choice = false;
+	let w = |x: f32| if narrow { x * 0.6 } else { x };
+	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
+	egui::ComboBox::from_id_salt(("codes", i.0, i.1))
+		.width(w(240.0))
+		.selected_text(shown)
+		.show_ui(ui, |ui| {
+			choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
+			let head = d.code_table.first().cloned().unwrap_or_default();
+			// each choice once (a state has a row per county), and only
+			// those allowed by the field that narrows it
+			let mut seen = std::collections::HashSet::new();
+			for row in d.code_table.iter().skip(1) {
+				let v = row.first().cloned().unwrap_or_default();
+				if v.trim().is_empty()
+					|| !seen.insert(v.clone()) || only
+					.is_some_and(|o| !o.contains(&v))
+				{
+					continue;
+				}
+				// what else this choice fills, as a hint
+				let fills: Vec<String> = head
+					.iter()
+					.zip(row)
+					.skip(1)
+					.map(|(h, c)| format!("{h}: {c}"))
+					.collect();
+				choice |= ui
+					.selectable_value(text, v.clone(), &v)
+					.on_hover_text(fills.join(", "))
+					.clicked();
+			}
+		});
+	choice
+}
+
 /// The input for one field; edits `text` (see model::Buffer).
 fn field_widget(
 	ui: &mut egui::Ui,
@@ -2171,27 +2322,7 @@ fn field_widget(
 				.desired_width(w(360.0))
 				.desired_rows(3));
 		}
-		FieldType::Date | FieldType::DateTime => {
-			ui.horizontal(|ui| {
-				let hint = if d.kind == FieldType::Date {
-					"YYYY-MM-DD"
-				} else {
-					"YYYY-MM-DD HH:MM"
-				};
-				ui.add(egui::TextEdit::singleline(text)
-					.id(id)
-					.desired_width(160.0)
-					.hint_text(hint));
-				if ui.small_button("Today").clicked() {
-					let now = epi_data::DateTime::local_now();
-					*text = if d.kind == FieldType::Date {
-						now.date().to_string()
-					} else {
-						now.to_string()
-					};
-				}
-			});
-		}
+		FieldType::Date | FieldType::DateTime => date_widget(ui, id, d, text),
 		FieldType::YesNo => {
 			ui.horizontal(|ui| {
 				for v in ["Yes", "No"] {
@@ -2229,55 +2360,9 @@ fn field_widget(
 			});
 		}
 		FieldType::LegalValues | FieldType::CommentLegal => {
-			let shown = if text.is_empty() {
-				"choose…".to_string()
-			} else {
-				text.clone()
-			};
-			egui::ComboBox::from_id_salt(("combo", i.0, i.1))
-				.width(240.0)
-				.selected_text(shown)
-				.show_ui(ui, |ui| {
-					choice |= ui
-						.selectable_value(text, String::new(), "(blank)")
-						.clicked();
-					for c in &d.choices {
-						choice |= ui
-							.selectable_value(text, c.clone(), c)
-							.on_hover_text(
-								if d.kind == FieldType::CommentLegal
-								{
-									format!(
-										"stored as {}",
-										comment_code(c)
-									)
-								} else {
-									String::new()
-								},
-							)
-							.clicked();
-					}
-				});
+			choice |= legal_widget(ui, i, d, text)
 		}
-		FieldType::Time => {
-			ui.horizontal(|ui| {
-				ui.add(egui::TextEdit::singleline(text)
-					.id(id)
-					.desired_width(90.0)
-					.hint_text("HH:MM"));
-				if ui.small_button("Now").clicked() {
-					let secs = std::time::SystemTime::now()
-						.duration_since(std::time::UNIX_EPOCH)
-						.map_or(0, |x| x.as_secs() as i64);
-					let t = epi_data::DateTime { seconds: secs }.to_string();
-					*text = t
-						.split(' ')
-						.nth(1)
-						.map(|x| x.chars().take(5).collect())
-						.unwrap_or_default();
-				}
-			});
-		}
+		FieldType::Time => time_widget(ui, id, text),
 		FieldType::Phone => {
 			ui.add(egui::TextEdit::singleline(text)
 				.id(id)
@@ -2293,46 +2378,7 @@ fn field_widget(
 			.monospace()
 			.weak());
 		}
-		FieldType::Codes => {
-			let shown = if text.is_empty() {
-				"choose…".to_string()
-			} else {
-				text.clone()
-			};
-			egui::ComboBox::from_id_salt(("codes", i.0, i.1))
-				.width(w(240.0))
-				.selected_text(shown)
-				.show_ui(ui, |ui| {
-					choice |= ui
-						.selectable_value(text, String::new(), "(blank)")
-						.clicked();
-					let head =
-						d.code_table.first().cloned().unwrap_or_default();
-					// each choice once (a state has a row per county), and only
-					// those allowed by the field that narrows it
-					let mut seen = std::collections::HashSet::new();
-					for row in d.code_table.iter().skip(1) {
-						let v = row.first().cloned().unwrap_or_default();
-						if v.trim().is_empty()
-							|| !seen.insert(v.clone()) || only
-							.is_some_and(|o| !o.contains(&v))
-						{
-							continue;
-						}
-						// what else this choice fills, as a hint
-						let fills: Vec<String> = head
-							.iter()
-							.zip(row)
-							.skip(1)
-							.map(|(h, c)| format!("{h}: {c}"))
-							.collect();
-						choice |= ui
-							.selectable_value(text, v.clone(), &v)
-							.on_hover_text(fills.join(", "))
-							.clicked();
-					}
-				});
-		}
+		FieldType::Codes => choice |= codes_widget(ui, i, d, text, narrow, only),
 		FieldType::Grid => grid_widget(ui, i, d, text),
 		FieldType::Label
 		| FieldType::Related
