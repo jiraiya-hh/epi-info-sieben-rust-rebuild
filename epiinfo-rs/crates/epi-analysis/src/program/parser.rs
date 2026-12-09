@@ -1797,6 +1797,55 @@ impl Parser {
 		})
 	}
 
+	/// What a DIALOG with a variable asks for: a kind word (with its mask or
+	/// file filter), a list of "choices", or a number when nothing follows.
+	fn dialog_var_kind(&mut self, line: usize) -> Result<DialogKind, ParseError> {
+		let word = match self.peek() {
+			Some(Token { tok: Tok::Ident(w), .. })
+				if !w.eq_ignore_ascii_case("TITLETEXT") =>
+			{
+				Some(w.to_ascii_uppercase())
+			}
+			_ => None,
+		};
+		if let Some(w) = word {
+			self.pos += 1;
+			let word = w.to_ascii_uppercase();
+			let kind = self.dialog_kind(line, &word)?;
+			// a mask or file filter in quotes
+			let filter = match self.peek() {
+				Some(Token { tok: Tok::Str(f), .. }) => {
+					let f = f.clone();
+					self.pos += 1;
+					f
+				}
+				_ => String::new(),
+			};
+			let DialogKind::File { write, .. } = kind else { return Ok(kind) };
+			let extensions = if word == "DATABASES" {
+				["db", "sqlite", "mdb", "accdb", "prj"]
+					.into_iter()
+					.map(str::to_string)
+					.collect()
+			} else {
+				file_extensions(&filter)
+			};
+			return Ok(DialogKind::File { write, extensions });
+		}
+		if !matches!(self.peek(), Some(Token { tok: Tok::Str(_), .. })) {
+			return Ok(DialogKind::Number); // a variable alone: a number, as in Epi Info
+		}
+		let mut choices = Vec::new();
+		while let Some(Token { tok: Tok::Str(c), .. }) = self.peek() {
+			choices.push(c.clone());
+			self.pos += 1;
+			if self.is_op(",") {
+				self.pos += 1;
+			}
+		}
+		Ok(DialogKind::Choice(choices))
+	}
+
 	/// DIALOG (one arm of `statement`).
 	fn parse_dialog(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let prompt = match self.next() {
@@ -1815,54 +1864,7 @@ impl Parser {
 			if !v.eq_ignore_ascii_case("TITLETEXT") {
 				var = Some(v.clone());
 				self.pos += 1;
-				kind = DialogKind::Number; // a variable alone: a number, as in Epi Info
-				let word = match self.peek() {
-					Some(Token { tok: Tok::Ident(w), .. })
-						if !w.eq_ignore_ascii_case("TITLETEXT") =>
-					{
-						Some(w.to_ascii_uppercase())
-					}
-					_ => None,
-				};
-				if let Some(w) = word {
-					self.pos += 1;
-					let word = w.to_ascii_uppercase();
-					kind = self.dialog_kind(line, &word)?;
-					// a mask or file filter in quotes
-					let filter = match self.peek() {
-						Some(Token { tok: Tok::Str(f), .. }) => {
-							let f = f.clone();
-							self.pos += 1;
-							f
-						}
-						_ => String::new(),
-					};
-					if let DialogKind::File { write, .. } = &kind {
-						let extensions = if word == "DATABASES" {
-							["db", "sqlite", "mdb", "accdb", "prj"]
-								.into_iter()
-								.map(str::to_string)
-								.collect()
-						} else {
-							file_extensions(&filter)
-						};
-						kind = DialogKind::File {
-							write: *write,
-							extensions,
-						};
-					}
-				} else if let Some(Token { tok: Tok::Str(_), .. }) = self.peek() {
-					let mut choices = Vec::new();
-					while let Some(Token { tok: Tok::Str(c), .. }) = self.peek()
-					{
-						choices.push(c.clone());
-						self.pos += 1;
-						if self.is_op(",") {
-							self.pos += 1;
-						}
-					}
-					kind = DialogKind::Choice(choices);
-				}
+				kind = self.dialog_var_kind(line)?;
 			}
 		}
 		if self.is_kw("TITLETEXT") {
@@ -2455,6 +2457,23 @@ impl Parser {
 		}
 		self.atom()
 	}
+
+	/// A function's arguments after its "(", up to and including ")".
+	fn call_args(&mut self) -> Result<Vec<Expr>, ParseError> {
+		let mut args = Vec::new();
+		if !self.is_op(")") {
+			loop {
+				args.push(self.expr()?);
+				if !self.is_op(",") {
+					break;
+				}
+				self.pos += 1;
+			}
+		}
+		self.expect_op(")")?;
+		Ok(args)
+	}
+
 	fn atom(&mut self) -> Result<Expr, ParseError> {
 		match self.next() {
 			Some(Tok::Num(n)) => Ok(Expr::Num(n)),
@@ -2483,18 +2502,7 @@ impl Parser {
 				}
 				if self.is_op("(") {
 					self.pos += 1;
-					let mut args = Vec::new();
-					if !self.is_op(")") {
-						loop {
-							args.push(self.expr()?);
-							if self.is_op(",") {
-								self.pos += 1;
-							} else {
-								break;
-							}
-						}
-					}
-					self.expect_op(")")?;
+					let args = self.call_args()?;
 					Ok(Expr::Call(name.to_ascii_uppercase(), args))
 				} else {
 					Ok(Expr::Var(name))
