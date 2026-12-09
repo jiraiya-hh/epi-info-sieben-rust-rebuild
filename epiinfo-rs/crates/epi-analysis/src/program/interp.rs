@@ -4379,92 +4379,98 @@ fn random_unit() -> f64 {
 	(h.finish() >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// `x` with `decimals` places, rounded half away from zero (as ROUND and
+/// Visual Basic do, not the binary 3.5649...).
+fn vb_fixed(x: f64, decimals: usize) -> String {
+	let p = 10f64.powi(decimals as i32);
+	format!("{:.*}", decimals, (x * p).round() / p)
+}
+
+/// `x` with thousands separators and `decimals` places.
+fn vb_group(x: f64, decimals: usize) -> String {
+	let s = vb_fixed(x.abs(), decimals);
+	let (int, frac) = s.split_once('.').map_or((s.as_str(), ""), |(a, b)| (a, b));
+	let mut out = String::new();
+	for (k, ch) in int.chars().enumerate() {
+		if k > 0 && (int.len() - k) % 3 == 0 {
+			out.push(',');
+		}
+		out.push(ch);
+	}
+	let sign =
+		if x < 0.0 && s.chars().any(|c| c.is_ascii_digit() && c != '0') { "-" } else { "" };
+	if frac.is_empty() {
+		format!("{sign}{out}")
+	} else {
+		format!("{sign}{out}.{frac}")
+	}
+}
+
+/// A date-time pattern such as "dd/MM/yyyy HH:mm" applied to `dt`;
+/// `None` for no date or a letter the pattern language lacks.
+fn vb_date_pat(dt: Option<DateTime>, p: &str) -> Option<String> {
+	let t = dt?;
+	let (y, mo, d) = t.date().ymd();
+	let (h, mi, s) = t.time();
+	const MONTHS: [&str; 12] = [
+		"January",
+		"February",
+		"March",
+		"April",
+		"May",
+		"June",
+		"July",
+		"August",
+		"September",
+		"October",
+		"November",
+		"December",
+	];
+	let mut out = String::new();
+	let chars: Vec<char> = p.chars().collect();
+	let mut i = 0;
+	while i < chars.len() {
+		let c = chars[i];
+		let run = chars[i..].iter().take_while(|x| **x == c).count();
+		let piece = match (c, run) {
+			('y', 4..) => format!("{y:04}"),
+			('y', _) => format!("{:02}", y.rem_euclid(100)),
+			('M', 4..) => MONTHS[mo as usize - 1].to_string(),
+			('M', 3) => MONTHS[mo as usize - 1][..3].to_string(),
+			('M', 2) => format!("{mo:02}"),
+			('M', _) => mo.to_string(),
+			('d', 2) => format!("{d:02}"),
+			('d', 1) => d.to_string(),
+			('H' | 'h', 2) => {
+				format!("{:02}", if c == 'h' { (h + 11) % 12 + 1 } else { h })
+			}
+			('H' | 'h', _) => {
+				(if c == 'h' { (h + 11) % 12 + 1 } else { h }).to_string()
+			}
+			('m', 2) | ('n', 2) => format!("{mi:02}"),
+			('m', _) | ('n', _) => mi.to_string(),
+			('s', 2) => format!("{s:02}"),
+			('s', _) => s.to_string(),
+			(other, r) if !other.is_ascii_alphabetic() => {
+				std::iter::repeat_n(other, r).collect()
+			}
+			_ => return None,
+		};
+		out.push_str(&piece);
+		i += run;
+	}
+	Some(out)
+}
+
 /// FORMAT as Visual Basic's Strings.Format (what CDC calls): the named
 /// formats of the user guide, and simple patterns such as "0.00", "#,##0",
 /// "0%", "yyyy-MM-dd" or "dd/MM/yyyy HH:mm". `None` for anything else.
 fn vb_format(v: &Val, spec: &str) -> Option<String> {
 	let num = num(v);
-	// half away from zero, as ROUND and Visual Basic do (not the binary 3.5649...)
-	let fixed = |x: f64, decimals: usize| {
-		let p = 10f64.powi(decimals as i32);
-		format!("{:.*}", decimals, (x * p).round() / p)
-	};
-	let group = |x: f64, decimals: usize| {
-		let s = fixed(x.abs(), decimals);
-		let (int, frac) = s.split_once('.').map_or((s.as_str(), ""), |(a, b)| (a, b));
-		let mut out = String::new();
-		for (k, ch) in int.chars().enumerate() {
-			if k > 0 && (int.len() - k) % 3 == 0 {
-				out.push(',');
-			}
-			out.push(ch);
-		}
-		let sign = if x < 0.0 && s.chars().any(|c| c.is_ascii_digit() && c != '0') {
-			"-"
-		} else {
-			""
-		};
-		if frac.is_empty() {
-			format!("{sign}{out}")
-		} else {
-			format!("{sign}{out}.{frac}")
-		}
-	};
+	let fixed = vb_fixed;
+	let group = vb_group;
 	let dt = as_datetime(v);
-	let date_pat = |p: &str| -> Option<String> {
-		let t = dt?;
-		let (y, mo, d) = t.date().ymd();
-		let (h, mi, s) = t.time();
-		const MONTHS: [&str; 12] = [
-			"January",
-			"February",
-			"March",
-			"April",
-			"May",
-			"June",
-			"July",
-			"August",
-			"September",
-			"October",
-			"November",
-			"December",
-		];
-		let mut out = String::new();
-		let chars: Vec<char> = p.chars().collect();
-		let mut i = 0;
-		while i < chars.len() {
-			let c = chars[i];
-			let run = chars[i..].iter().take_while(|x| **x == c).count();
-			let piece = match (c, run) {
-				('y', 4..) => format!("{y:04}"),
-				('y', _) => format!("{:02}", y.rem_euclid(100)),
-				('M', 4..) => MONTHS[mo as usize - 1].to_string(),
-				('M', 3) => MONTHS[mo as usize - 1][..3].to_string(),
-				('M', 2) => format!("{mo:02}"),
-				('M', _) => mo.to_string(),
-				('d', 2) => format!("{d:02}"),
-				('d', 1) => d.to_string(),
-				('H' | 'h', 2) => format!(
-					"{:02}",
-					if c == 'h' { (h + 11) % 12 + 1 } else { h }
-				),
-				('H' | 'h', _) => {
-					(if c == 'h' { (h + 11) % 12 + 1 } else { h }).to_string()
-				}
-				('m', 2) | ('n', 2) => format!("{mi:02}"),
-				('m', _) | ('n', _) => mi.to_string(),
-				('s', 2) => format!("{s:02}"),
-				('s', _) => s.to_string(),
-				(other, r) if !other.is_ascii_alphabetic() => {
-					std::iter::repeat_n(other, r).collect()
-				}
-				_ => return None,
-			};
-			out.push_str(&piece);
-			i += run;
-		}
-		Some(out)
-	};
+	let date_pat = |p: &str| vb_date_pat(dt, p);
 	let s = spec.trim();
 	Some(match s.to_ascii_lowercase().as_str() {
 		"general number" => show(&Val::Num(num?)),
