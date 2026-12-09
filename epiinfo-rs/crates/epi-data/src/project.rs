@@ -1169,6 +1169,98 @@ impl Project {
 		Ok(StoredField { field_id, page_id, tab_index: tab, def: def.clone() })
 	}
 
+	/// One metaFields row (as `form` selects it) as a field; `None` for a
+	/// field type this program does not know.
+	fn stored_field(
+		&self,
+		r: &[Val],
+		unique: &std::collections::HashSet<i64>,
+	) -> Result<Option<StoredField>, DataError> {
+		let Some(kind) = FieldType::from_id(r[5].int().unwrap_or(0)) else {
+			return Ok(None);
+		};
+		let opt = |v: &Val| v.text();
+		let (list, src, col) = (opt(&r[11]), opt(&r[12]), opt(&r[13]));
+		let choices = match kind {
+			FieldType::Option | FieldType::Group => list
+				.as_deref()
+				.map(|l| {
+					l.split("||")
+						.next()
+						.unwrap_or("")
+						.split(',')
+						.map(|s| s.trim().to_string())
+						.filter(|s| !s.is_empty())
+						.collect()
+				})
+				.unwrap_or_default(),
+			FieldType::LegalValues | FieldType::CommentLegal => {
+				match (src, col.clone()) {
+					(Some(t), Some(c)) => {
+						self.db.rows(
+							&format!("SELECT {} FROM {}", q(&c), q(&t)),
+							&[],
+						)?
+						.iter()
+						.filter_map(|x| x[0].text())
+						.collect()
+					}
+					_ => Vec::new(),
+				}
+			}
+			_ => Vec::new(),
+		};
+		Ok(Some(StoredField {
+			field_id: r[0].int().unwrap_or(0),
+			page_id: r[1].int().unwrap_or(0),
+			tab_index: r[2].int().unwrap_or(0),
+			def: FieldDef {
+				name: txt(&r[3]),
+				prompt: txt(&r[4]),
+				kind,
+				unique: unique.contains(&r[0].int().unwrap_or(0)),
+				required: r[6].int().unwrap_or(0) != 0,
+				read_only: r[7].int().unwrap_or(0) != 0,
+				lower: opt(&r[8]),
+				upper: opt(&r[9]),
+				max_length: r[10]
+					.int()
+					.filter(|x| *x > 0)
+					.and_then(|x| u32::try_from(x).ok()),
+				group_columns: list
+					.as_deref()
+					.and_then(|v| v.split_once("||columns="))
+					.and_then(|(_, n)| n.parse().ok())
+					.filter(|n| (1..=3).contains(n)),
+				choices,
+				repeat_last: r[19].int().unwrap_or(0) != 0,
+				mirror_of: if kind == FieldType::Mirror {
+					r[21].text()
+				} else {
+					None
+				},
+				grid: if kind == FieldType::Grid {
+					self.grid_columns(r[0].int().unwrap_or(0))?
+				} else {
+					Vec::new()
+				},
+				code_table: match (kind, &r[12].text(), &r[20].text()) {
+					(FieldType::Codes, Some(t), cond) => self.code_table(
+						t,
+						col.as_deref(),
+						cond.as_deref().unwrap_or(""),
+					)?,
+					_ => Vec::new(),
+				},
+				top: r[14].real().unwrap_or(0.0),
+				left: r[15].real().unwrap_or(0.0),
+				width: r[16].real().unwrap_or(0.3),
+				height: r[17].real().unwrap_or(0.04),
+				related: opt(&r[18]),
+			},
+		}))
+	}
+
 	/// A form's pages and fields.
 	pub fn form(&self, name: &str) -> Result<Form, DataError> {
 		let view_id = self.view_id(name)?;
@@ -1212,94 +1304,9 @@ impl Project {
 			.collect();
 		let mut fields = Vec::new();
 		for r in rows {
-			let Some(kind) = FieldType::from_id(r[5].int().unwrap_or(0)) else {
-				continue;
-			};
-			let opt = |v: &Val| v.text();
-			let (list, src, col) = (opt(&r[11]), opt(&r[12]), opt(&r[13]));
-			let choices = match kind {
-				FieldType::Option | FieldType::Group => list
-					.as_deref()
-					.map(|l| {
-						l.split("||")
-							.next()
-							.unwrap_or("")
-							.split(',')
-							.map(|s| s.trim().to_string())
-							.filter(|s| !s.is_empty())
-							.collect()
-					})
-					.unwrap_or_default(),
-				FieldType::LegalValues | FieldType::CommentLegal => {
-					match (src, col.clone()) {
-						(Some(t), Some(c)) => {
-							self.db.rows(
-								&format!(
-									"SELECT {} FROM {}",
-									q(&c),
-									q(&t)
-								),
-								&[],
-							)?
-							.iter()
-							.filter_map(|x| x[0].text())
-							.collect()
-						}
-						_ => Vec::new(),
-					}
-				}
-				_ => Vec::new(),
-			};
-			fields.push(StoredField {
-				field_id: r[0].int().unwrap_or(0),
-				page_id: r[1].int().unwrap_or(0),
-				tab_index: r[2].int().unwrap_or(0),
-				def: FieldDef {
-					name: txt(&r[3]),
-					prompt: txt(&r[4]),
-					kind,
-					unique: unique.contains(&r[0].int().unwrap_or(0)),
-					required: r[6].int().unwrap_or(0) != 0,
-					read_only: r[7].int().unwrap_or(0) != 0,
-					lower: opt(&r[8]),
-					upper: opt(&r[9]),
-					max_length: r[10]
-						.int()
-						.filter(|x| *x > 0)
-						.and_then(|x| u32::try_from(x).ok()),
-					group_columns: list
-						.as_deref()
-						.and_then(|v| v.split_once("||columns="))
-						.and_then(|(_, n)| n.parse().ok())
-						.filter(|n| (1..=3).contains(n)),
-					choices,
-					repeat_last: r[19].int().unwrap_or(0) != 0,
-					mirror_of: if kind == FieldType::Mirror {
-						r[21].text()
-					} else {
-						None
-					},
-					grid: if kind == FieldType::Grid {
-						self.grid_columns(r[0].int().unwrap_or(0))?
-					} else {
-						Vec::new()
-					},
-					code_table: match (kind, &r[12].text(), &r[20].text()) {
-						(FieldType::Codes, Some(t), cond) => self
-							.code_table(
-								t,
-								col.as_deref(),
-								cond.as_deref().unwrap_or(""),
-							)?,
-						_ => Vec::new(),
-					},
-					top: r[14].real().unwrap_or(0.0),
-					left: r[15].real().unwrap_or(0.0),
-					width: r[16].real().unwrap_or(0.3),
-					height: r[17].real().unwrap_or(0.04),
-					related: opt(&r[18]),
-				},
-			});
+			if let Some(f) = self.stored_field(&r, &unique)? {
+				fields.push(f);
+			}
 		}
 		// Codes: column → field ids resolved to field names
 		let names: Vec<(i64, String)> =
