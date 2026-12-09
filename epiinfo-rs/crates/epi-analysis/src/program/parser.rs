@@ -104,6 +104,19 @@ pub struct TypeoutStyle {
     pub notes: Vec<String>,
 }
 
+/// Which variables `DISPLAY DBVARIABLES` lists.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DisplayFilter {
+    /// Everything the current data has: fields plus variables made here.
+    All,
+    /// DEFINEd, GLOBAL and PERMANENT variables only.
+    Define,
+    /// The source's data fields only.
+    FieldVar,
+    /// The named variables (`LIST ids` or bare ids).
+    List(Vec<String>),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     /// READ {file}:form   (`what` = form, table or sheet)
@@ -140,8 +153,9 @@ pub enum Stmt {
     KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String>, out: Option<String> },
     /// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
     Graph(GraphSpec),
-    /// DISPLAY DBVARIABLES [vars] | DISPLAY TABLES | DISPLAY DBVIEWS
-    Display { what: String, vars: Vec<String> },
+    /// DISPLAY DBVARIABLES [DEFINE | FIELDVAR | LIST ids | ids]
+    /// | DISPLAY DBVIEWS [file] | DISPLAY TABLES [file]   [OUTTABLE=name]
+    Display { what: String, filter: DisplayFilter, file: Option<String>, out_table: Option<String> },
     /// UNDEFINE name | UNDEFINE *
     Undefine(Vec<String>),
     /// HIDE / UNHIDE vars, or * EXCEPT vars
@@ -922,15 +936,54 @@ impl Parser {
                 if !matches!(what.as_str(), "DBVARIABLES" | "TABLES" | "DBVIEWS") {
                     return Err(self.err_at(line, "DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into()));
                 }
-                let mut vars = Vec::new();
-                while !self.at_eol() {
+                let is_outtable = |p: &Parser| p.is_kw("OUTTABLE") && matches!(p.toks.get(p.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")));
+                let mut filter = DisplayFilter::All;
+                let mut file = None;
+                if what == "DBVARIABLES" {
+                    if self.is_kw("DEFINE") {
+                        self.pos += 1;
+                        filter = DisplayFilter::Define;
+                    } else if self.is_kw("FIELDVAR") {
+                        self.pos += 1;
+                        filter = DisplayFilter::FieldVar;
+                    } else if self.is_kw("LIST") {
+                        self.pos += 1;
+                        let mut vars = Vec::new();
+                        while !self.at_eol() && !is_outtable(self) {
+                            match self.next() {
+                                Some(Tok::Ident(v)) => vars.push(v),
+                                Some(t) => return Err(self.err_at(line, format!("unexpected {} after LIST", describe(&t)))),
+                                None => break,
+                            }
+                        }
+                        filter = DisplayFilter::List(vars);
+                    } else {
+                        let mut vars = Vec::new();
+                        while !self.at_eol() && !is_outtable(self) {
+                            match self.next() {
+                                Some(Tok::Ident(v)) => vars.push(v),
+                                Some(t) => return Err(self.err_at(line, format!("unexpected {} in DISPLAY DBVARIABLES", describe(&t)))),
+                                None => break,
+                            }
+                        }
+                        if !vars.is_empty() {
+                            filter = DisplayFilter::List(vars);
+                        }
+                    }
+                } else if !self.at_eol() && !is_outtable(self) {
                     match self.next() {
-                        Some(Tok::Ident(v)) if !matches!(v.to_ascii_uppercase().as_str(), "LIST" | "DEFINE" | "FIELDVAR") => vars.push(v),
-                        _ => {}
+                        Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => file = Some(p),
+                        Some(t) => return Err(self.err_at(line, format!("unexpected {} in DISPLAY {what}", describe(&t)))),
+                        None => {}
                     }
                 }
-                self.skip_newlines();
-                Ok(Stmt::Display { what, vars })
+                let mut out_table = None;
+                if is_outtable(self) {
+                    self.pos += 2;
+                    out_table = Some(self.ident("the output table name")?);
+                }
+                self.end_line()?;
+                Ok(Stmt::Display { what, filter, file, out_table })
             }
             "UNDEFINE" => {
                 let names = if self.is_op("*") {

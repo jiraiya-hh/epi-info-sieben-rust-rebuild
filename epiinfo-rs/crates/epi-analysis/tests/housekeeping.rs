@@ -38,6 +38,87 @@ fn display_hide_undefine() {
 }
 
 #[test]
+fn display_outtable_writes_a_session_table_not_the_source() {
+    let mut s = session();
+    run(&mut s, "READ {cases.csv}\nDISPLAY DBVARIABLES OUTTABLE=Vars\n").unwrap();
+    assert!(s.output.contains("OUTTABLE:"), "{}", s.output);
+    // The open data is still the source; Vars is a session table, not a file.
+    assert!(s.data.as_ref().unwrap().column("ID").is_some(), "{}", s.output);
+    assert!(s.tables.iter().any(|(n, _)| n == "Vars"), "{}", s.output);
+    run(&mut s, "READ Vars\n").unwrap();
+    let d = s.data.clone().unwrap();
+    let names: Vec<&str> = d.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Variable", "Type", "Values", "Missing", "Note"], "{}", s.output);
+    assert_eq!(d.rows(), 6, "{}", s.output); // the six cases.csv fields
+}
+
+#[test]
+fn display_dbvariables_defines_and_fields() {
+    let mut s = session();
+    run(&mut s, "DEFINE Site GLOBAL = 5\nREAD {cases.csv}\nDEFINE OLD\nASSIGN OLD = AGE >= 60\n").unwrap();
+
+    let before = s.output.len();
+    run(&mut s, "DISPLAY DBVARIABLES DEFINE\n").unwrap();
+    let out = &s.output[before..];
+    assert!(out.contains("OLD") && out.contains("Site"), "{out}");
+    assert!(!out.contains("ID") && !out.contains("AGE") && !out.contains("VILLAGE"), "{out}");
+
+    let before = s.output.len();
+    run(&mut s, "DISPLAY DBVARIABLES FIELDVAR\n").unwrap();
+    let out = &s.output[before..];
+    assert!(out.contains("ID") && out.contains("AGE") && out.contains("VILLAGE"), "{out}");
+    assert!(!out.contains("OLD") && !out.contains("Site"), "{out}");
+
+    let before = s.output.len();
+    run(&mut s, "DISPLAY DBVARIABLES LIST ID AGE\n").unwrap();
+    let out = &s.output[before..];
+    assert!(out.contains("ID") && out.contains("AGE"), "{out}");
+    assert!(!out.contains("NAME") && !out.contains("VILLAGE"), "{out}");
+
+    let before = s.output.len();
+    run(&mut s, "DISPLAY DBVARIABLES ILL\n").unwrap();
+    let out = &s.output[before..];
+    assert!(out.contains("ILL") && !out.contains("ID"), "{out}");
+}
+
+#[test]
+fn display_tables_and_dbviews_list_the_file() {
+    let dir = tmp().join("display");
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = epi_data::db::Db::sqlite(&dir.join("sample.db")).unwrap();
+    db.batch(
+        "DROP TABLE IF EXISTS metaInfo;\
+         DROP TABLE IF EXISTS viewThing;\
+         DROP TABLE IF EXISTS plain;\
+         CREATE TABLE metaInfo (ID INTEGER, Name TEXT);\
+         CREATE TABLE viewThing (ID INTEGER);\
+         CREATE TABLE plain (A INTEGER, B INTEGER, C INTEGER)",
+    )
+    .unwrap();
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    run(&mut s, "DISPLAY TABLES {sample.db} OUTTABLE=T\n").unwrap();
+    assert!(s.output.contains("Table") && s.output.contains("Type") && s.output.contains("Fields"), "{}", s.output);
+    assert!(s.output.contains("metaInfo") && s.output.contains("Meta"), "{}", s.output);
+    assert!(s.output.contains("viewThing") && s.output.contains("View"), "{}", s.output);
+    assert!(s.output.contains("plain") && s.output.contains("Data"), "{}", s.output);
+    assert!(s.output.contains("OUTTABLE: 3 row(s) to T"), "{}", s.output);
+    run(&mut s, "READ T\n").unwrap();
+    let d = s.data.clone().unwrap();
+    let names: Vec<&str> = d.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Table", "Type", "Fields"], "{}", s.output);
+    assert_eq!(d.rows(), 3, "{}", s.output);
+    let plain = (0..d.rows())
+        .find(|&i| d.columns[0].data.display(i).as_deref() == Some("plain"))
+        .unwrap();
+    assert_eq!(d.columns[2].data.display(plain).as_deref(), Some("3"), "{}", s.output);
+
+    let mut s = epi_analysis::program::Session::new(dir);
+    run(&mut s, "DISPLAY DBVIEWS {sample.db}\n").unwrap();
+    assert!(s.output.contains("metaInfo") && s.output.contains("Fields"), "{}", s.output);
+}
+
+#[test]
 fn delete_undelete_sort() {
     let mut s = session();
     run(&mut s, "READ {cases.csv}\nDELETE AGE < 20\nFREQ VILLAGE\n").unwrap();

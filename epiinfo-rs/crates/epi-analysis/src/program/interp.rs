@@ -7,7 +7,7 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Source, Stmt, TypeoutStyle};
+use super::parser::{BinOp, DefineScope, DisplayFilter, Expr, Located, RecodeFrom, RunPgm, Source, Stmt, TypeoutStyle};
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
@@ -509,6 +509,125 @@ impl Session {
             add(n);
         }
         names
+    }
+
+    /// The text and tidy session-table listing for a DISPLAY command.
+    fn display_listing(&self, what: &str, filter: &DisplayFilter, file: Option<&str>) -> Result<(String, Dataset), String> {
+        match what {
+            "DBVARIABLES" => self.display_variables(filter),
+            _ => Ok(self.display_tables(file)),
+        }
+    }
+
+    /// DISPLAY DBVARIABLES: variable details, and the same rows as a table.
+    fn display_variables(&self, filter: &DisplayFilter) -> Result<(String, Dataset), String> {
+        let d = self.data.as_ref().ok_or_else(|| "no data: use READ first".to_string())?;
+        let names: Vec<String> = match filter {
+            DisplayFilter::All => d.names().iter().map(|s| s.to_string()).collect(),
+            DisplayFilter::Define => {
+                let mut names: Vec<String> = Vec::new();
+                for (n, _) in &self.defined {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                for (n, _) in &self.globals {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                for (n, _) in &self.global_kinds {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                for n in &self.permanent {
+                    if !names.iter().any(|x| x.eq_ignore_ascii_case(n.as_str())) {
+                        names.push(n.clone());
+                    }
+                }
+                names
+            }
+            DisplayFilter::FieldVar => self.read_names.clone(),
+            DisplayFilter::List(vars) => vars.clone(),
+        };
+        let mut rows: Vec<(String, String, String, String, String)> = Vec::new();
+        for name in names {
+            if let Some(c) = d.column(&name) {
+                let missing = (0..d.rows()).filter(|&i| c.data.is_missing(i)).count();
+                let mut notes = Vec::new();
+                if c.labels.is_some() {
+                    notes.push("value labels");
+                }
+                if !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(&c.name)) {
+                    notes.push("made here");
+                }
+                if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
+                    notes.push("hidden");
+                }
+                rows.push((name, column_kind(&c.data).to_string(), format!("{}", d.rows() - missing), format!("{missing}"), notes.join(", ")));
+            } else if matches!(filter, DisplayFilter::Define) {
+                let kind = self.global_kind(&name).and_then(|k| kind_from_define(&k)).map(kind_label).unwrap_or("Text").to_string();
+                let note = if self.is_permanent(&name) { "permanent" } else { "global" }.to_string();
+                rows.push((name, kind, "-".to_string(), "-".to_string(), note));
+            } else {
+                return Err(format!("there is no variable called \"{name}\""));
+            }
+        }
+        let mut text = format!("\n  {:<24}{:<11}{:>8}{:>9}\n", "Variable", "Type", "Values", "Missing");
+        for (n, k, v, m, note) in &rows {
+            text.push_str(&format!("  {:<24}{:<11}{:>8}{:>9}  {}\n", n, k, v, m, note));
+        }
+        let table = Dataset {
+            columns: vec![
+                Column::new("Variable", ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect())),
+                Column::new("Type", ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect())),
+                Column::new("Values", ColumnData::Text(rows.iter().map(|r| Some(r.2.clone())).collect())),
+                Column::new("Missing", ColumnData::Text(rows.iter().map(|r| Some(r.3.clone())).collect())),
+                Column::new("Note", ColumnData::Text(rows.iter().map(|r| Some(r.4.clone())).collect())),
+            ],
+        };
+        Ok((text, table))
+    }
+
+    /// DISPLAY DBVIEWS / DISPLAY TABLES: the forms/tables of one file (or the
+    /// source READ), with CDC's cheap columns: name, type, field count.
+    fn display_tables(&self, file: Option<&str>) -> (String, Dataset) {
+        let path = file.map(|f| epi_data::resolve(&self.base_dir, f)).or_else(|| self.source_file.clone());
+        let mut lines = Vec::new();
+        let mut rows: Vec<(String, String, f64)> = Vec::new();
+        if let Some(f) = path {
+            match epi_data::parts(&f) {
+                Ok(parts) if !parts.is_empty() => {
+                    lines.push(format!("  {:<24}{:<9}{:>6}", "Table", "Type", "Fields"));
+                    for name in &parts {
+                        let count = epi_data::open(&f, Some(name)).map(|d| d.columns.len()).unwrap_or(0);
+                        lines.push(format!("  {:<24}{:<9}{:>6}", name, table_type(name), count));
+                        rows.push((name.clone(), table_type(name).to_string(), count as f64));
+                    }
+                }
+                Ok(_) => {
+                    lines.push(format!("  {} is one table", f.display()));
+                    let count = epi_data::open(&f, None).map(|d| d.columns.len()).unwrap_or(0);
+                    rows.push((f.display().to_string(), "Data".to_string(), count as f64));
+                }
+                Err(e) => lines.push(format!("  {}: {e}", f.display())),
+            }
+        }
+        if !self.tables.is_empty() {
+            lines.push(format!("  Made in this session: {}", self.tables.iter().map(|(n, d)| format!("{n} ({} rows)", d.rows())).collect::<Vec<_>>().join(", ")));
+        }
+        if lines.is_empty() {
+            lines.push("  No file read and no tables made yet".into());
+        }
+        let table = Dataset {
+            columns: vec![
+                Column::new("Table", ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect())),
+                Column::new("Type", ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect())),
+                Column::new("Fields", ColumnData::Number(rows.iter().map(|r| Some(r.2)).collect())),
+            ],
+        };
+        (format!("\n{}\n", lines.join("\n")), table)
     }
 
     /// Selected records in output order, as a dataset of their own.
@@ -1487,55 +1606,15 @@ impl Session {
                 }
                 self.say(format!("\n  UNDEFINE: {}\n", if targets.is_empty() { "nothing to remove".to_string() } else { targets.join(", ") }));
             }
-            Stmt::Display { what, vars } => {
-                let out = match what.as_str() {
-                    "DBVARIABLES" => {
-                        let d = self.data(line)?;
-                        let names: Vec<String> = if vars.is_empty() { d.names().iter().map(|s| s.to_string()).collect() } else { vars.clone() };
-                        let mut rows = Vec::new();
-                        for n in &names {
-                            let c = d.column(n).ok_or_else(|| fail(format!("there is no variable called \"{n}\"")))?;
-                            let missing = (0..d.rows()).filter(|&i| c.data.is_missing(i)).count();
-                            let kind = match c.data {
-                                ColumnData::Number(_) => "Number",
-                                ColumnData::Text(_) => "Text",
-                                ColumnData::YesNo(_) => "Yes/No",
-                                ColumnData::Date(_) => "Date",
-                                ColumnData::DateTime(_) => "Date-time",
-                            };
-                            let mut notes = Vec::new();
-                            if c.labels.is_some() {
-                                notes.push("value labels");
-                            }
-                            if !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(&c.name)) {
-                                notes.push("made here");
-                            }
-                            if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
-                                notes.push("hidden");
-                            }
-                            rows.push(format!("  {:<24}{:<11}{:>8}{:>9}  {}", c.name, kind, d.rows() - missing, missing, notes.join(", ")));
-                        }
-                        format!("\n  {:<24}{:<11}{:>8}{:>9}\n{}\n", "Variable", "Type", "Values", "Missing", rows.join("\n"))
-                    }
-                    _ => {
-                        let mut lines = Vec::new();
-                        if let Some(f) = &self.source_file {
-                            match epi_data::parts(f) {
-                                Ok(p) if !p.is_empty() => lines.push(format!("  In {}: {}", f.display(), p.join(", "))),
-                                Ok(_) => lines.push(format!("  {} is one table", f.display())),
-                                Err(e) => lines.push(format!("  {}: {e}", f.display())),
-                            }
-                        }
-                        if !self.tables.is_empty() {
-                            lines.push(format!("  Made in this session: {}", self.tables.iter().map(|(n, d)| format!("{n} ({} rows)", d.rows())).collect::<Vec<_>>().join(", ")));
-                        }
-                        if lines.is_empty() {
-                            lines.push("  No file read and no tables made yet".into());
-                        }
-                        format!("\n{}\n", lines.join("\n"))
-                    }
-                };
+            Stmt::Display { what, filter, file, out_table } => {
+                let (out, listing) = self.display_listing(what, filter, file.as_deref()).map_err(|m| fail(m))?;
                 self.say(out);
+                if let Some(to) = out_table {
+                    let rows = listing.rows();
+                    self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+                    self.tables.push((to.clone(), listing));
+                    self.say(format!("\n  OUTTABLE: {rows} row(s) to {to} (READ {to} to use it)\n"));
+                }
             }
             Stmt::Unsupported { command, .. } => {
                 self.say(format!("\n  ({command} is not supported yet; skipped)\n"));
@@ -1791,6 +1870,38 @@ fn kind_from_define(k: &str) -> Option<epi_data::Kind> {
         "DATEFORMAT" | "DATE" => Some(Kind::Date),
         "DATETIMEFORMAT" | "DATETIME" | "TIMEFORMAT" => Some(Kind::DateTime),
         _ => None,
+    }
+}
+
+/// A data column's kind as DISPLAY DBVARIABLES prints it.
+fn column_kind(data: &ColumnData) -> &'static str {
+    match data {
+        ColumnData::Number(_) => "Number",
+        ColumnData::Text(_) => "Text",
+        ColumnData::YesNo(_) => "Yes/No",
+        ColumnData::Date(_) => "Date",
+        ColumnData::DateTime(_) => "Date-time",
+    }
+}
+
+/// A [`epi_data::Kind`] as DISPLAY DBVARIABLES prints it.
+fn kind_label(kind: epi_data::Kind) -> &'static str {
+    match kind {
+        epi_data::Kind::Number => "Number",
+        epi_data::Kind::Text => "Text",
+        epi_data::Kind::YesNo => "Yes/No",
+        epi_data::Kind::Date => "Date",
+        epi_data::Kind::DateTime => "Date-time",
+    }
+}
+
+/// CDC's GetTableTypeName: the first four characters decide the table's type.
+fn table_type(name: &str) -> &'static str {
+    match name.get(..4).map(|p| p.to_ascii_lowercase()).as_deref() {
+        Some("view") => "View",
+        Some("code") => "Code",
+        Some("meta") => "Meta",
+        _ => "Data",
     }
 }
 
