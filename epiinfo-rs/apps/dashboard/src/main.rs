@@ -523,6 +523,141 @@ impl App {
 		ui.add_space(8.0);
 	}
 
+	/// One card: title bar, settings when editing, then its result;
+	/// returns the button clicked, if any.
+	fn card_body(
+		&mut self,
+		ui: &mut egui::Ui,
+		i: usize,
+		n: usize,
+		card_w: f32,
+		vars: &[String],
+		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
+	) -> Option<(usize, &'static str)> {
+		let mut action = None;
+		ui.set_width(card_w - 26.0);
+		let card = &mut self.dash.cards[i];
+		if let Some(a) = card_header(ui, card, i, n) {
+			action = Some(a);
+		}
+		if card.kind == Kind::Map {
+			if ui.checkbox(
+				&mut card.background,
+				"Show street background (OpenStreetMap, uses internet)",
+			)
+			.on_hover_text(
+				"Downloads tiles for this map area. Tiles stay cached for 30 days.",
+			)
+			.changed()
+			{
+				self.dirty = true;
+			}
+		}
+		if self.editing == Some(i) {
+			let attrs = if card.kind == Kind::Map
+				&& card.chart != "Points" && !card.file.trim().is_empty()
+			{
+				Some(map_attrs.get(&i).cloned().unwrap_or(Ok(Vec::new())))
+			} else {
+				None
+			};
+			let children = self
+				.results
+				.as_ref()
+				.and_then(|r| r.cards.get(i))
+				.map_or(&[][..], |o| o.children.as_slice());
+			let (changed, browse) =
+				edit_card(ui, i, card, vars, children, attrs.as_ref());
+			if changed {
+				self.dirty = true;
+			}
+			if browse {
+				action = Some((i, "map-file"));
+			}
+		}
+		ui.separator();
+		self.card_output(ui, i, card_w);
+		action
+	}
+
+	/// A card's result: its graphs, or its tables and text.
+	fn card_output(&self, ui: &mut egui::Ui, i: usize, card_w: f32) {
+		let out = self.results.as_ref().and_then(|r| r.cards.get(i));
+		match out {
+			Some(o) => {
+				if let Some(e) = &o.error {
+					ui.label(egui::RichText::new(e)
+						.color(ui.visuals().warn_fg_color));
+				}
+				let dark = ui.visuals().dark_mode;
+				for (g, chart) in o.graphs.iter().enumerate() {
+					let theme = if dark {
+						epi_graph::Theme::Dark
+					} else {
+						epi_graph::Theme::Light
+					};
+					let uri = format!(
+						"bytes://dash-{}-{i}-{g}-{}.svg",
+						self.run_id,
+						if dark { "d" } else { "l" }
+					);
+					// built once per run: a map with its street tiles is large
+					let img = if ui.ctx().try_load_bytes(&uri).is_ok() {
+						egui::Image::new(uri)
+					} else {
+						egui::Image::from_bytes(
+							uri,
+							epi_graph::svg(chart, theme, 900.0, 480.0)
+								.into_bytes(),
+						)
+					};
+					ui.add(img.max_width(card_w - 26.0));
+				}
+				if o.graphs.is_empty() && !o.text.is_empty() {
+					card_text(ui, i, o);
+				}
+			}
+			None => {
+				ui.label(egui::RichText::new("Open data to see this card.").weak());
+			}
+		}
+	}
+
+	/// Do what a card's button asked: remove, move, edit or choose a map file.
+	fn card_action(&mut self, ui: &mut egui::Ui, i: usize, what: &str) {
+		match what {
+			"remove" => {
+				self.dash.cards.remove(i);
+				self.editing = None;
+			}
+			"map-file" => {
+				let start = epi_ui::files::start_dir(
+					&epi_data::resolve(
+						&self.base(),
+						self.dash.cards[i].file.trim(),
+					)
+					.display()
+					.to_string(),
+				);
+				let ctx = ui.ctx().clone();
+				self.files.show(
+					&ctx,
+					&format!("map:{i}"),
+					"Choose the map (boundaries)",
+					start,
+					epi_ui::files::MAPS,
+					None,
+				);
+			}
+			"up" => self.dash.cards.swap(i, i - 1),
+			"down" => self.dash.cards.swap(i, i + 1),
+			_ => self.editing = if self.editing == Some(i) { None } else { Some(i) },
+		}
+		if what != "edit" && what != "map-file" {
+			self.dirty = true;
+		}
+	}
+
 	fn cards(&mut self, ui: &mut egui::Ui) {
 		if let Some(e) = &self.error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
@@ -559,84 +694,22 @@ impl App {
 				for &i in row {
 					ui.vertical(|ui| {
 						ui.set_width(card_w);
-						egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| ui.vertical(|ui| {
-							ui.set_width(card_w - 26.0);
-							let card = &mut self.dash.cards[i];
-							ui.horizontal(|ui| {
-								ui.label(egui::RichText::new(card.title()).strong().size(15.0));
-								if !card.filter.trim().is_empty() {
-									ui.label(egui::RichText::new(format!("where {}", card.filter.trim())).small().weak());
-								}
-								ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-									if ui.small_button("✕").on_hover_text("Remove the card").clicked() {
-										action = Some((i, "remove"));
+						egui::Frame::group(ui.style())
+							.corner_radius(8.0)
+							.inner_margin(12.0)
+							.show(ui, |ui| {
+								ui.vertical(|ui| {
+									if let Some(a) = self
+										.card_body(
+											ui, i, n,
+											card_w,
+											&vars,
+											&map_attrs,
+										) {
+										action = Some(a);
 									}
-									if i + 1 < n && ui.small_button("→").on_hover_text("Move later").clicked() {
-										action = Some((i, "down"));
-									}
-									if i > 0 && ui.small_button("←").on_hover_text("Move earlier").clicked() {
-										action = Some((i, "up"));
-									}
-									if ui.small_button("✎").on_hover_text("Change the card").clicked() {
-										action = Some((i, "edit"));
-									}
-								});
+								})
 							});
-							if card.kind == Kind::Map {
-								if ui.checkbox(&mut card.background, "Show street background (OpenStreetMap, uses internet)")
-									.on_hover_text("Downloads tiles for this map area. Tiles stay cached for 30 days.").changed() {
-									self.dirty = true;
-								}
-							}
-							if self.editing == Some(i) {
-								let attrs = if card.kind == Kind::Map && card.chart != "Points" && !card.file.trim().is_empty() { Some(map_attrs.get(&i).cloned().unwrap_or(Ok(Vec::new()))) } else { None };
-								let children = self.results.as_ref().and_then(|r| r.cards.get(i)).map_or(&[][..], |o| o.children.as_slice());
-								let (changed, browse) = edit_card(ui, i, card, &vars, children, attrs.as_ref());
-								if changed {
-									self.dirty = true;
-								}
-								if browse {
-									action = Some((i, "map-file"));
-								}
-							}
-							ui.separator();
-							let out = self.results.as_ref().and_then(|r| r.cards.get(i));
-							match out {
-								Some(o) => {
-									if let Some(e) = &o.error {
-										ui.label(egui::RichText::new(e).color(ui.visuals().warn_fg_color));
-									}
-									let dark = ui.visuals().dark_mode;
-									for (g, chart) in o.graphs.iter().enumerate() {
-										let theme = if dark { epi_graph::Theme::Dark } else { epi_graph::Theme::Light };
-										let uri = format!("bytes://dash-{}-{i}-{g}-{}.svg", self.run_id, if dark { "d" } else { "l" });
-										// built once per run: a map with its street tiles is large
-										let img = if ui.ctx().try_load_bytes(&uri).is_ok() {
-											egui::Image::new(uri)
-										} else {
-											egui::Image::from_bytes(uri, epi_graph::svg(chart, theme, 900.0, 480.0).into_bytes())
-										};
-										ui.add(img.max_width(card_w - 26.0));
-									}
-									if o.graphs.is_empty() && !o.text.is_empty() {
-										egui::ScrollArea::both().id_salt(("card", i)).max_height(380.0).show(ui, |ui| {
-											let mut start = 0;
-											for table in &o.frequencies {
-												let prefix = o.text[start..table.range.start].trim();
-												if !prefix.is_empty() { ui.monospace(prefix); }
-												ui.push_id(table.range.start, |ui| epi_ui::report(ui, &table.rows, table.missing, &o.text[table.range.clone()]));
-												start = table.range.end;
-											}
-											let tail = o.text[start..].trim();
-											if !tail.is_empty() { ui.add(egui::Label::new(egui::RichText::new(tail).monospace()).extend()); }
-										});
-									}
-								}
-								None => {
-									ui.label(egui::RichText::new("Open data to see this card.").weak());
-								}
-							}
-						}));
 					});
 					ui.add_space(8.0);
 				}
@@ -644,40 +717,7 @@ impl App {
 			ui.add_space(12.0);
 		}
 		if let Some((i, what)) = action {
-			match what {
-				"remove" => {
-					self.dash.cards.remove(i);
-					self.editing = None;
-				}
-				"map-file" => {
-					let start = epi_ui::files::start_dir(
-						&epi_data::resolve(
-							&self.base(),
-							self.dash.cards[i].file.trim(),
-						)
-						.display()
-						.to_string(),
-					);
-					let ctx = ui.ctx().clone();
-					self.files.show(
-						&ctx,
-						&format!("map:{i}"),
-						"Choose the map (boundaries)",
-						start,
-						epi_ui::files::MAPS,
-						None,
-					);
-				}
-				"up" => self.dash.cards.swap(i, i - 1),
-				"down" => self.dash.cards.swap(i, i + 1),
-				_ => {
-					self.editing =
-						if self.editing == Some(i) { None } else { Some(i) }
-				}
-			}
-			if what != "edit" && what != "map-file" {
-				self.dirty = true;
-			}
+			self.card_action(ui, i, what);
 		}
 	}
 
@@ -739,6 +779,66 @@ fn pick(
 		}
 	});
 	*value != before
+}
+
+/// A card's text result, with its frequency tables drawn as tables.
+fn card_text(ui: &mut egui::Ui, i: usize, o: &model::CardOut) {
+	egui::ScrollArea::both().id_salt(("card", i)).max_height(380.0).show(ui, |ui| {
+		let mut start = 0;
+		for table in &o.frequencies {
+			let prefix = o.text[start..table.range.start].trim();
+			if !prefix.is_empty() {
+				ui.monospace(prefix);
+			}
+			ui.push_id(table.range.start, |ui| {
+				epi_ui::report(
+					ui,
+					&table.rows,
+					table.missing,
+					&o.text[table.range.clone()],
+				)
+			});
+			start = table.range.end;
+		}
+		let tail = o.text[start..].trim();
+		if !tail.is_empty() {
+			ui.add(egui::Label::new(egui::RichText::new(tail).monospace()).extend());
+		}
+	});
+}
+
+/// A card's title bar; returns the button clicked: remove, down, up or edit.
+fn card_header(
+	ui: &mut egui::Ui,
+	card: &Card,
+	i: usize,
+	n: usize,
+) -> Option<(usize, &'static str)> {
+	let mut action = None;
+	ui.horizontal(|ui| {
+		ui.label(egui::RichText::new(card.title()).strong().size(15.0));
+		if !card.filter.trim().is_empty() {
+			ui.label(egui::RichText::new(format!("where {}", card.filter.trim()))
+				.small()
+				.weak());
+		}
+		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+			if ui.small_button("✕").on_hover_text("Remove the card").clicked() {
+				action = Some((i, "remove"));
+			}
+			if i + 1 < n && ui.small_button("→").on_hover_text("Move later").clicked()
+			{
+				action = Some((i, "down"));
+			}
+			if i > 0 && ui.small_button("←").on_hover_text("Move earlier").clicked() {
+				action = Some((i, "up"));
+			}
+			if ui.small_button("✎").on_hover_text("Change the card").clicked() {
+				action = Some((i, "edit"));
+			}
+		});
+	});
+	action
 }
 
 /// Map card: latitude, longitude, colour and clusters.
