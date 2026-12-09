@@ -2184,6 +2184,45 @@ impl Session {
 		Ok(())
 	}
 
+	/// GRAPH ... GRAPHTYPE="Scatter": X against Y.
+	fn graph_scatter(
+		&mut self,
+		line: usize,
+		g: &super::parser::GraphSpec,
+		cur: &Dataset,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let y = g.more.first().or(g.by.as_ref()).ok_or_else(|| {
+			fail(
+				"a scatter needs two variables, e.g. GRAPH AGE WEIGHT GRAPHTYPE=\"Scatter\""
+					.into(),
+			)
+		})?;
+		let (mut chart, missing) =
+			crate::graph::scatter(cur, &g.var, y).map_err(|e| fail(e.to_string()))?;
+		if let Some(t) = &g.title {
+			chart.title = t.clone();
+		}
+		if let Some(t) = &g.x_title {
+			chart.x_title = t.clone();
+		}
+		if let Some(t) = &g.y_title {
+			chart.y_title = t.clone();
+		}
+		let n = match &chart.kind {
+			epi_graph::Kind::Scatter { points } => points.len(),
+			_ => 0,
+		};
+		let note = if missing > 0 {
+			format!(" ({missing} with a missing value left out)")
+		} else {
+			String::new()
+		};
+		self.say(format!("\n  {}\n  {n} records plotted{note}\n", chart.title));
+		self.add_graph(chart);
+		Ok(())
+	}
+
 	/// Graph command (one arm of `exec`).
 	fn cmd_graph(&mut self, line: usize, g: &super::parser::GraphSpec) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
@@ -2208,35 +2247,7 @@ impl Session {
 			return Ok(());
 		}
 		if kind == "scatter" {
-			let y = g.more.first().or(g.by.as_ref()).ok_or_else(|| {
-				fail(
-					"a scatter needs two variables, e.g. GRAPH AGE WEIGHT GRAPHTYPE=\"Scatter\""
-						.into(),
-				)
-			})?;
-			let (mut chart, missing) = crate::graph::scatter(&cur, &g.var, y)
-				.map_err(|e| fail(e.to_string()))?;
-			if let Some(t) = &g.title {
-				chart.title = t.clone();
-			}
-			if let Some(t) = &g.x_title {
-				chart.x_title = t.clone();
-			}
-			if let Some(t) = &g.y_title {
-				chart.y_title = t.clone();
-			}
-			let n = match &chart.kind {
-				epi_graph::Kind::Scatter { points } => points.len(),
-				_ => 0,
-			};
-			let note = if missing > 0 {
-				format!(" ({missing} with a missing value left out)")
-			} else {
-				String::new()
-			};
-			self.say(format!("\n  {}\n  {n} records plotted{note}\n", chart.title));
-			self.add_graph(chart);
-			return Ok(());
+			return self.graph_scatter(line, g, &cur);
 		}
 		if count_chart.is_none()
 			&& !matches!(kind.as_str(), "epicurve" | "histogram" | "boxplot")
@@ -2258,26 +2269,7 @@ impl Session {
 		// one graph per stratum
 		let parts: Vec<(String, Dataset)> = match &g.strata {
 			None => vec![(String::new(), cur)],
-			Some(sv) => {
-				let c = cur.column(sv).ok_or_else(|| {
-					fail(format!("there is no variable called \"{sv}\""))
-				})?;
-				let mut values: Vec<String> =
-					(0..cur.rows()).filter_map(|i| c.label(i)).collect();
-				values.sort();
-				values.dedup();
-				values.into_iter()
-					.map(|v| {
-						let rows: Vec<usize> = (0..cur.rows())
-							.filter(|&i| {
-								c.label(i).as_deref()
-									== Some(v.as_str())
-							})
-							.collect();
-						(format!("{} = {v}", c.name), subset(&cur, &rows))
-					})
-					.collect()
-			}
+			Some(sv) => graph_strata(line, &cur, sv)?,
 		};
 		for (stratum, d) in parts {
 			let made = if kind == "boxplot" {
@@ -3381,6 +3373,26 @@ fn table_text(d: &Dataset, cols: &[&Column]) -> String {
 		out = out.trim_end().to_string() + "\n";
 	}
 	out
+}
+
+/// GRAPH STRATAVAR: one dataset per value of `sv`, named "SV = value".
+fn graph_strata(line: usize, cur: &Dataset, sv: &str) -> Result<Vec<(String, Dataset)>, RunError> {
+	let fail = |message: String| RunError { line, message };
+	let c = cur
+		.column(sv)
+		.ok_or_else(|| fail(format!("there is no variable called \"{sv}\"")))?;
+	let mut values: Vec<String> = (0..cur.rows()).filter_map(|i| c.label(i)).collect();
+	values.sort();
+	values.dedup();
+	Ok(values
+		.into_iter()
+		.map(|v| {
+			let rows: Vec<usize> = (0..cur.rows())
+				.filter(|&i| c.label(i).as_deref() == Some(v.as_str()))
+				.collect();
+			(format!("{} = {v}", c.name), subset(cur, &rows))
+		})
+		.collect())
 }
 
 /// With WEIGHTVAR: each record repeated by its weight (frequency weights).
