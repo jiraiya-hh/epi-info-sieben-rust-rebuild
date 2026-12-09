@@ -762,7 +762,25 @@ impl Entry {
         if self.cc_disabled.len() != self.form.fields.len() {
             self.cc_reset();
         }
-        let fx = crate::checkcode::run(&self.cc, scope, when, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars, record_count: self.records.len() });
+        let current = self.current_id();
+        let (project, form, records) = (&self.project, &self.form, &self.records);
+        // ISUNIQUE: no other saved (not deleted) record has the same values,
+        // compared as AUTOSEARCH compares them
+        let is_unique = |keys: &[(usize, String)]| -> Result<bool, String> {
+            let all = project.load_all(form).map_err(|e| e.to_string())?;
+            for r in records.iter().filter(|r| !r.deleted && Some(&r.global_id) != current.as_ref()) {
+                let Some(values) = all.get(&r.global_id) else { continue };
+                let same = keys.iter().all(|(k, v)| {
+                    let f = &form.fields[*k].def;
+                    values.iter().find(|(n, _)| n == &f.name).map(|(_, x)| to_text(f, x)).unwrap_or_default().trim().eq_ignore_ascii_case(v.trim())
+                });
+                if same {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        };
+        let fx = crate::checkcode::run(&self.cc, scope, when, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars, record_count: self.records.len(), is_unique: Some(&is_unique) });
         let pos = |n: &str| self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n));
         for (n, on) in &fx.enabled {
             if let Some(i) = pos(n) {
@@ -1134,6 +1152,31 @@ mod tests {
         assert_eq!(get(&e, "Name"), "a*test");
         set(&mut e, "Name", "*");
         assert!(crate::find::duplicates(&e, &keys).unwrap().is_empty());
+    }
+
+    #[test]
+    fn isunique_checks_the_other_saved_records() {
+        use crate::checkcode::{Scope, When};
+        let mut e = demo("cc-isunique.db");
+        e.cc = crate::checkcode::parse(
+            "Record\nAfter\nIF ISUNIQUE(CaseID) = (-) THEN\nASSIGN Age = 1\nELSE\nASSIGN Age = 2\nEND-IF\nEnd-After\nEnd-Record",
+            "Outbreak",
+        );
+        e.go(Position::New).unwrap();
+        set(&mut e, "Name", "First");
+        set(&mut e, "CaseID", "C1");
+        assert!(e.save().unwrap());
+        // the saved record does not count against itself
+        e.cc_run(&Scope::Record, When::After);
+        assert_eq!(get(&e, "Age"), "2");
+        // a new record with the same ID (any case) is not unique
+        e.go(Position::New).unwrap();
+        set(&mut e, "CaseID", "c1");
+        e.cc_run(&Scope::Record, When::After);
+        assert_eq!(get(&e, "Age"), "1");
+        set(&mut e, "CaseID", "C2");
+        e.cc_run(&Scope::Record, When::After);
+        assert_eq!(get(&e, "Age"), "2");
     }
 
     #[test]

@@ -691,11 +691,35 @@ pub struct Record<'a> {
     pub vars: &'a mut Vec<(String, String)>,
     /// Records saved in the form, for RECORDCOUNT (CDC asks Enter the same).
     pub record_count: usize,
+    /// ISUNIQUE: whether no other saved record has these (field, value)s.
+    pub is_unique: Option<&'a dyn Fn(&[(usize, String)]) -> Result<bool, String>>,
 }
 
 impl Record<'_> {
     fn field(&self, name: &str) -> Option<usize> {
         self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(name))
+    }
+
+    /// Replace each ISUNIQUE(field, ...) with Yes or No for the values on
+    /// screen (CDC's GuiMediator.IsUnique searches the form's records).
+    fn resolve_unique(&self, e: &Expr) -> Result<Expr, String> {
+        Ok(match e {
+            Expr::Call(f, args) if f.eq_ignore_ascii_case("ISUNIQUE") => {
+                let mut keys = Vec::new();
+                for a in args {
+                    let Expr::Var(name) = a else { return Err("ISUNIQUE takes field names".into()) };
+                    let k = self.field(name).ok_or_else(|| format!("ISUNIQUE: no field called {name} on this form"))?;
+                    keys.push((k, self.buf[k].clone()));
+                }
+                let check = self.is_unique.ok_or("ISUNIQUE needs the form's saved records")?;
+                if check(&keys)? { Expr::Yes } else { Expr::No }
+            }
+            Expr::Call(f, args) => Expr::Call(f.clone(), args.iter().map(|a| self.resolve_unique(a)).collect::<Result<_, _>>()?),
+            Expr::Neg(x) => Expr::Neg(Box::new(self.resolve_unique(x)?)),
+            Expr::Not(x) => Expr::Not(Box::new(self.resolve_unique(x)?)),
+            Expr::Bin(op, a, b) => Expr::Bin(*op, Box::new(self.resolve_unique(a)?), Box::new(self.resolve_unique(b)?)),
+            other => other.clone(),
+        })
     }
 
     fn dataset(&self) -> Dataset {
@@ -773,7 +797,7 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
         match s {
             Stmt::If { cond, then, otherwise } => {
                 let d = rec.dataset();
-                let yes = match eval(cond, &d, 0) {
+                let yes = match rec.resolve_unique(cond).and_then(|c| eval(&c, &d, 0)) {
                     Ok(Val::Bool(b)) => b,
                     Ok(Val::Num(x)) => x != 0.0,
                     Ok(_) => false,
@@ -786,7 +810,7 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
             }
             Stmt::Assign { field, expr } => {
                 let d = rec.dataset();
-                let mut expr = expr.clone();
+                let mut expr = match rec.resolve_unique(expr) { Ok(e) => e, Err(e) => { fx.problems.push(format!("ASSIGN {field}: {e}")); continue; } };
                 match p.objects.bind(&mut expr).and_then(|()| epi_analysis::program::eval_with_notes(&expr, &d, 0, &mut |s| fx.notes.push(format!("{field}: {s}")))) {
                     Ok(v) => {
                         if let Some(i) = rec.field(field) {
@@ -810,7 +834,7 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
             }
             Stmt::Define(d) => match &d.expr {
                 Some(e) => {
-                    let mut expr = e.clone();
+                    let mut expr = match rec.resolve_unique(e) { Ok(e) => e, Err(e) => { fx.problems.push(format!("DEFINE {}: {e}", d.name)); continue; } };
                     match p.objects.bind(&mut expr).and_then(|()| epi_analysis::program::eval_with_notes(&expr, &rec.dataset(), 0, &mut |s| fx.notes.push(format!("{}: {s}", d.name)))) {
                         Ok(v) => {
                             set_cc_var(rec, &d.name, crate::model::val_text(epi_data::project::FieldType::Text, &v));
@@ -937,7 +961,7 @@ End-Field
         let f = form(&[("Ill", FieldType::YesNo)]);
         let mut buf = vec![String::new(); f.fields.len()];
         let mut vars = Vec::new();
-        let rec = Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 7 };
+        let rec = Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 7, is_unique: None };
         let d = rec.dataset();
         let e = epi_analysis::program::parse_expr("RECORDCOUNT + 1").unwrap();
         assert_eq!(eval(&e, &d, 0), Ok(Val::Num(8.0)));
@@ -966,33 +990,33 @@ End-Field
         let mut vars = Vec::new();
         let page = Scope::Page("General Demographics".into());
         buf[0] = "1".into();
-        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert_eq!(fx.enabled, [("Pregnant".to_string(), false), ("PregWeeks".to_string(), false)]);
         assert_eq!(fx.hidden, [("CountyFIPS".to_string(), true)]);
         buf[0] = "2".into();
-        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert_eq!(fx.enabled[0], ("Pregnant".to_string(), true));
 
         // ASSIGN with a function, the form's own prefix; a bare old date
         buf[4] = "1990-06-15".into();
         buf[5] = "2026-12-01".into();
         let dob = Scope::Field("dob".into());
-        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert_eq!(buf[6], "36");
         assert!(fx.dialogs.is_empty() && fx.goto.is_none(), "{fx:?}");
         buf[4] = "1890-01-01".into();
-        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert_eq!(fx.dialogs, [("Verify Answer".to_string(), "Date of Birth cannot be before 1898.".to_string())]);
         assert_eq!(fx.goto.as_deref(), Some("DOB"));
 
         // Click with (+) (-)
         buf[7] = "Yes".into();
         buf[8] = "Yes".into();
-        run(&p, &Scope::Field("Ill".into()), When::Click, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        run(&p, &Scope::Field("Ill".into()), When::Click, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert_eq!(buf[8], "No");
 
         // no block: nothing happens
-        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert_eq!(fx, Effects::default());
     }
 
@@ -1024,13 +1048,13 @@ End-Field
         let mut buf = vec!["ဘ".into(), String::new(), String::new()];
         let mut vars = Vec::new();
         let scope = Scope::Field("Village".into());
-        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(buf, ["ဘ", "မြို့", "กรุงเทพ"]);
         assert_eq!(fx.dialogs, [("စစ်ဆေး".to_string(), "ကျေးရွာ ကို စစ်ပါ".to_string())]);
 
         buf = vec!["က".into(), String::new(), String::new()];
-        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(buf, ["က", "", ""]);
     }
@@ -1102,7 +1126,7 @@ End-Field
             assert!(p.problems.is_empty() && p.skipped().is_empty(), "{code}: {:?} {:?}", p.problems, p.skipped());
             let mut buf = vec![a.to_string(), String::new(), String::new(), String::new()];
             let mut vars = Vec::new();
-            run(&p, &Scope::Field("A".into()), When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+            run(&p, &Scope::Field("A".into()), When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
             buf
         };
         let wrap = |body: &str| format!("Field A\nAfter\n{body}\nEnd-After\nEnd-Field");
@@ -1139,7 +1163,7 @@ End-Field
         assert!(p.problems.is_empty(), "{:?}", p.problems);
         let mut buf = Vec::new();
         let mut vars = Vec::new();
-        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0 });
+        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(vars.iter().find(|(n, _)| n == "Saved").map(|(_, v)| v.as_str()), Some("99"));
 

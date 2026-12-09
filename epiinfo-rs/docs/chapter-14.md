@@ -45,5 +45,9 @@ This checklist follows chapter 14 of the Epi Info 7 user guide (Functions and Op
 |---|---|---|
 | COS, SIN, TAN, STEP, STRLEN, LINEBREAK, ENVIRON, CURRENTUSER | Works | CURRENTUSER is the login name (Epi Info 7 on Windows shows DOMAIN\user). |
 | EPIWEEK, ZSCORE, PFROMZ, SQRT | Works | See chapter 13 for EPIWEEK and the AnthStat functions. |
-| DATEPART, DATEDIFF, ISUNIQUE | Missing | Enter-only in CDC; not used by the guide's examples. |
+| LAGVALUE, GROUPROWINDEX | Works | Analysis. The value in the previous record, and a count 1, 2, 3… that starts again when the value changes (e.g. visit number per patient after SORT). As CDC, ASSIGN walks the records forward in SORT order. LAGVALUE keeps the value's type; Epi Info 7 gives it as text. |
+| POISSONLCL, POISSONUCL | Works | Analysis. Exact 95% limits for a count, as R's `poisson.test`; Epi Info 7 uses an approximate chi-square, so its last digits can differ. |
+| ISUNIQUE | Works | Enter check code: Yes if no other saved record has the same values in the named fields (compared as AUTOSEARCH does). |
 | SYSTEMLATITUDE, SYSTEMLONGITUDE, SYSTEMALTITUDE, SYSTEMBARCODE, GETCOORDINATES, SENDSMS | Left out on purpose | Phone features of the Android companion, which this desktop tool does not include. |
+
+**Date differences and date parts.** CDC's code has DateDiff and DatePart, but only as the shared engine behind other functions; Epi Info 7 does not accept `DATEDIFF(...)` or `DATEPART(...)` in a program. Use `YEARS`, `MONTHS`, `DAYS`, `HOURS`, `MINUTES` or `SECONDS(date1, date2)` for a difference, and `YEAR`, `MONTH`, `DAY`, `HOUR`, `MINUTE` or `SECOND(date)` for a part. Programs written this way also run in Epi Info 7.
