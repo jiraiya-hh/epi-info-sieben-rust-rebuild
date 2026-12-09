@@ -52,7 +52,10 @@ fn number_in_parentheses_is_categorical() {
     assert_eq!(r.fit.terms.len(), 9); // 8 dummies + constant
     check(
         &epi_stats::logistic::LogisticFit { terms: r.fit.terms[..2].to_vec(), ..r.fit.clone() },
-        &[("DOSE (2/1)", 1.070441411701, 0.962387903182), ("DOSE (3/1)", -0.287682072452, 0.991631652043)],
+        &[
+            ("DOSE (2/1)", 1.070441411701, 0.962387903182),
+            ("DOSE (3/1)", -0.287682072452, 0.991631652043),
+        ],
     );
     close(r.fit.terms[8].coef, -0.223143551314, "constant");
 }
@@ -92,7 +95,9 @@ fn oswego_models() {
     close(-2.0 * r.fit.log_likelihood, 66.4312270839, "-2LL");
     close(r.fit.likelihood_ratio.0, 32.6676244918, "LR");
 
-    let r = logistic(&d, "ILL", &[TermSpec::parse("VANILLA"), TermSpec::parse("VANILLA * SEX")], 0.95).unwrap();
+    let r =
+        logistic(&d, "ILL", &[TermSpec::parse("VANILLA"), TermSpec::parse("VANILLA * SEX")], 0.95)
+            .unwrap();
     assert_eq!(r.fit.n, 75);
     check(
         &r.fit,
@@ -164,22 +169,41 @@ fn no_intercept_categorical_matches_r() {
             Column::new(
                 "ILL",
                 ColumnData::YesNo(vec![
-                    Some(true), Some(false), Some(false), Some(false),
-                    Some(true), Some(true), Some(false), Some(false),
-                    Some(true), Some(true), Some(true), Some(false),
+                    Some(true),
+                    Some(false),
+                    Some(false),
+                    Some(false),
+                    Some(true),
+                    Some(true),
+                    Some(false),
+                    Some(false),
+                    Some(true),
+                    Some(true),
+                    Some(true),
+                    Some(false),
                 ]),
             ),
             Column::new(
                 "G",
                 ColumnData::Text(vec![
-                    Some("a".into()), Some("a".into()), Some("a".into()), Some("a".into()),
-                    Some("b".into()), Some("b".into()), Some("b".into()), Some("b".into()),
-                    Some("c".into()), Some("c".into()), Some("c".into()), Some("c".into()),
+                    Some("a".into()),
+                    Some("a".into()),
+                    Some("a".into()),
+                    Some("a".into()),
+                    Some("b".into()),
+                    Some("b".into()),
+                    Some("b".into()),
+                    Some("b".into()),
+                    Some("c".into()),
+                    Some("c".into()),
+                    Some("c".into()),
+                    Some("c".into()),
                 ]),
             ),
         ],
     };
-    let r = epi_analysis::logistic_no_intercept(&d, "ILL", &[TermSpec::parse("G")], None, 0.95).unwrap();
+    let r = epi_analysis::logistic_no_intercept(&d, "ILL", &[TermSpec::parse("G")], None, 0.95)
+        .unwrap();
     let got: Vec<&str> = r.fit.terms.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(got, vec!["G (a)", "G (b)", "G (c)"]);
     let want = [-1.0986122887, 0.0, 1.0986122887];

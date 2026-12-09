@@ -38,7 +38,10 @@ fn write_to(path: &std::path::Path, program: &str, what: &str) -> std::io::Resul
 
 /// "2026-12-01 07:58:31 UTC", without a date library.
 fn now_utc() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // civil from days (Howard Hinnant's algorithm)
     let z = days + 719_468;

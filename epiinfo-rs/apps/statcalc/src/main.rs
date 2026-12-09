@@ -9,8 +9,8 @@ mod anthstat;
 mod binomial;
 mod case_control;
 mod cohort;
-mod poisson;
 mod matched_pair;
+mod poisson;
 mod population_survey;
 mod trend;
 mod two_by_two;
@@ -63,9 +63,9 @@ impl Calculator {
 
     fn group(self) -> &'static str {
         match self {
-            Calculator::PopulationSurvey | Calculator::Cohort | Calculator::UnmatchedCaseControl => {
-                "Sample size and power"
-            }
+            Calculator::PopulationSurvey
+            | Calculator::Cohort
+            | Calculator::UnmatchedCaseControl => "Sample size and power",
             Calculator::AnthStat => "Child growth",
             _ => "Analysis of summary data",
         }
@@ -142,7 +142,8 @@ impl StatCalcApp {
             ctx.request_screenshot(move |img| {
                 let [w, h] = img.size;
                 let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8) {
+                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8)
+                {
                     Ok(()) => eprintln!("saved {}", path.display()),
                     Err(e) => eprintln!("could not save {}: {e}", path.display()),
                 }

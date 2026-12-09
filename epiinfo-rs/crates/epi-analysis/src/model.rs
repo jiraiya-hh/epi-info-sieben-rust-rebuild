@@ -35,7 +35,10 @@ impl TermSpec {
             .map(|p| {
                 let p = p.trim();
                 let discrete = p.starts_with('(') && p.ends_with(')');
-                let name = p.trim_matches(|c| c == '(' || c == ')').trim().trim_matches(|c| c == '[' || c == ']');
+                let name = p
+                    .trim_matches(|c| c == '(' || c == ')')
+                    .trim()
+                    .trim_matches(|c| c == '[' || c == ']');
                 (name.to_string(), discrete)
             })
             .collect();
@@ -109,7 +112,11 @@ pub(crate) struct Design<'a> {
 
 /// Frequency weights for the design's rows (WEIGHTVAR); a record missing its
 /// weight was already left out (the weight is one of the design's extras).
-pub(crate) fn row_weights(data: &Dataset, d: &Design, weight: Option<&str>) -> Result<Option<Vec<f64>>, ModelError> {
+pub(crate) fn row_weights(
+    data: &Dataset,
+    d: &Design,
+    weight: Option<&str>,
+) -> Result<Option<Vec<f64>>, ModelError> {
     let Some(w) = weight else { return Ok(None) };
     let all = crate::weights::weights(data, w).map_err(|e| ModelError::Weight(e.to_string()))?;
     Ok(Some(d.rows.iter().map(|&i| all[i].unwrap_or(0.0)).collect()))
@@ -117,14 +124,25 @@ pub(crate) fn row_weights(data: &Dataset, d: &Design, weight: Option<&str>) -> R
 
 /// Records missing any of `extra` (MATCHVAR) are left out too; the constant
 /// is kept (intercept = true).
-pub(crate) fn design_with<'a>(data: &'a Dataset, outcome: &str, terms: &[TermSpec], extra: &[&str]) -> Result<Design<'a>, ModelError> {
+pub(crate) fn design_with<'a>(
+    data: &'a Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    extra: &[&str],
+) -> Result<Design<'a>, ModelError> {
     design_full(data, outcome, terms, extra, true)
 }
 
 /// As [`design_with`]; `intercept = false` applies R's `y ~ x - 1` coding to
 /// the first single-variable categorical term (one column per level, no
 /// reference). Later categorical terms keep reference coding as usual.
-pub(crate) fn design_full<'a>(data: &'a Dataset, outcome: &str, terms: &[TermSpec], extra: &[&str], intercept: bool) -> Result<Design<'a>, ModelError> {
+pub(crate) fn design_full<'a>(
+    data: &'a Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    extra: &[&str],
+    intercept: bool,
+) -> Result<Design<'a>, ModelError> {
     if terms.is_empty() {
         return Err(ModelError::NoTerms);
     }
@@ -142,7 +160,8 @@ pub(crate) fn design_full<'a>(data: &'a Dataset, outcome: &str, terms: &[TermSpe
             }
         }
     }
-    let rows: Vec<usize> = (0..data.rows()).filter(|&i| used.iter().all(|c| !c.data.is_missing(i))).collect();
+    let rows: Vec<usize> =
+        (0..data.rows()).filter(|&i| used.iter().all(|c| !c.data.is_missing(i))).collect();
     let missing = (data.rows() - rows.len()) as u64;
     let mut names = Vec::new();
     let mut term_of = Vec::new();
@@ -151,20 +170,30 @@ pub(crate) fn design_full<'a>(data: &'a Dataset, outcome: &str, terms: &[TermSpe
     let mut note = None;
     for (ti, t) in terms.iter().enumerate() {
         // cartesian product of each variable's columns
-        let mut acc: Vec<Coded> = vec![Coded { name: String::new(), values: vec![1.0; rows.len()] }];
+        let mut acc: Vec<Coded> =
+            vec![Coded { name: String::new(), values: vec![1.0; rows.len()] }];
         for (v, discrete) in &t.vars {
             let c = data.column(v).expect("checked above");
-            let all_levels = !intercept && !full_coded && t.vars.len() == 1 && is_categorical(c, &rows, *discrete);
+            let all_levels = !intercept
+                && !full_coded
+                && t.vars.len() == 1
+                && is_categorical(c, &rows, *discrete);
             if all_levels {
                 full_coded = true;
-                note = Some(format!("No constant: {v} has one row per value, as R's lm/glm(y ~ {v} - 1) codes it."));
+                note = Some(format!(
+                    "No constant: {v} has one row per value, as R's lm/glm(y ~ {v} - 1) codes it."
+                ));
             }
             let coded = code(c, &rows, *discrete, all_levels)?;
             acc = acc
                 .iter()
                 .flat_map(|a| {
                     coded.iter().map(move |b| Coded {
-                        name: if a.name.is_empty() { b.name.clone() } else { format!("{} * {}", a.name, b.name) },
+                        name: if a.name.is_empty() {
+                            b.name.clone()
+                        } else {
+                            format!("{} * {}", a.name, b.name)
+                        },
                         values: a.values.iter().zip(&b.values).map(|(p, q)| p * q).collect(),
                     })
                 })
@@ -201,7 +230,12 @@ fn is_categorical(c: &epi_data::Column, rows: &[usize], discrete: bool) -> bool 
 /// The model columns for one variable over the used rows. With `all_levels`
 /// (the first categorical term under NOINTERCEPT) every level becomes a 0/1
 /// column named "VAR (value)"; otherwise reference coding is kept.
-fn code(c: &epi_data::Column, rows: &[usize], discrete: bool, all_levels: bool) -> Result<Vec<Coded>, ModelError> {
+fn code(
+    c: &epi_data::Column,
+    rows: &[usize],
+    discrete: bool,
+    all_levels: bool,
+) -> Result<Vec<Coded>, ModelError> {
     if let ColumnData::YesNo(v) = &c.data {
         if all_levels {
             let no = Coded {
@@ -235,20 +269,27 @@ fn code(c: &epi_data::Column, rows: &[usize], discrete: bool, all_levels: bool) 
             .iter()
             .map(|(k, r)| Coded {
                 name: format!("{} ({})", c.name, shown(*r)),
-                values: rows.iter().map(|&i| if key(&c.data, i) == *k { 1.0 } else { 0.0 }).collect(),
+                values: rows
+                    .iter()
+                    .map(|&i| if key(&c.data, i) == *k { 1.0 } else { 0.0 })
+                    .collect(),
             })
             .collect());
     }
     let is_text = matches!(c.data, ColumnData::Text(_));
     if !is_text && !discrete && levels.len() > 2 {
-        let values = rows.iter().map(|&i| if let Key::Num(v) = key(&c.data, i) { v } else { f64::NAN }).collect();
+        let values = rows
+            .iter()
+            .map(|&i| if let Key::Num(v) = key(&c.data, i) { v } else { f64::NAN })
+            .collect();
         return Ok(vec![Coded { name: c.name.clone(), values }]);
     }
     let base = &levels[0];
     if levels.len() == 2 {
         let hi = &levels[1];
         let name = format!("{} ({}/{})", c.name, shown(hi.1), shown(base.1));
-        let values = rows.iter().map(|&i| if key(&c.data, i) == hi.0 { 1.0 } else { 0.0 }).collect();
+        let values =
+            rows.iter().map(|&i| if key(&c.data, i) == hi.0 { 1.0 } else { 0.0 }).collect();
         return Ok(vec![Coded { name, values }]);
     }
     Ok(levels[1..]

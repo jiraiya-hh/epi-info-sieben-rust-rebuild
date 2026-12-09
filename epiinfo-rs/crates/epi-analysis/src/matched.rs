@@ -66,8 +66,14 @@ fn binary(c: &ColumnData, i: usize, name: &str) -> Result<Option<bool>, String> 
     })
 }
 
-pub fn match_analysis(data: &Dataset, exposure: &str, outcome: &str, match_vars: &[String]) -> Result<MatchResult, String> {
-    let col = |n: &str| data.column(n).ok_or_else(|| format!("there is no variable called \"{n}\""));
+pub fn match_analysis(
+    data: &Dataset,
+    exposure: &str,
+    outcome: &str,
+    match_vars: &[String],
+) -> Result<MatchResult, String> {
+    let col =
+        |n: &str| data.column(n).ok_or_else(|| format!("there is no variable called \"{n}\""));
     let (e, o) = (col(exposure)?, col(outcome)?);
     let m: Vec<_> = match_vars.iter().map(|v| col(v)).collect::<Result<_, _>>()?;
     if m.is_empty() {
@@ -78,7 +84,9 @@ pub fn match_analysis(data: &Dataset, exposure: &str, outcome: &str, match_vars:
     let mut missing = 0;
     for i in 0..data.rows() {
         let key: Option<Vec<String>> = m.iter().map(|c| c.data.display(i)).collect();
-        let (Some(key), Some(ex), Some(case)) = (key, binary(&e.data, i, &e.name)?, binary(&o.data, i, &o.name)?) else {
+        let (Some(key), Some(ex), Some(case)) =
+            (key, binary(&e.data, i, &e.name)?, binary(&o.data, i, &o.name)?)
+        else {
             missing += 1;
             continue;
         };

@@ -7,17 +7,29 @@ pub fn beep() -> io::Result<()> {
     #[cfg(target_os = "windows")]
     {
         #[link(name = "user32")]
-        unsafe extern "system" { fn MessageBeep(kind: u32) -> i32; }
-        return if unsafe { MessageBeep(0) } != 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
+        unsafe extern "system" {
+            fn MessageBeep(kind: u32) -> i32;
+        }
+        return if unsafe { MessageBeep(0) } != 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        };
     }
     #[cfg(not(target_os = "windows"))]
     {
         #[cfg(target_os = "macos")]
         let status = Command::new("afplay").arg("/System/Library/Sounds/Ping.aiff").status()?;
         #[cfg(not(target_os = "macos"))]
-        let status = Command::new("canberra-gtk-play").args(["-i", "bell"]).status()
-            .or_else(|_| Command::new("paplay").arg("/usr/share/sounds/freedesktop/stereo/bell.oga").status())?;
-        if status.success() { Ok(()) } else { Err(io::Error::other("Desktop alert sound unavailable")) }
+        let status =
+            Command::new("canberra-gtk-play").args(["-i", "bell"]).status().or_else(|_| {
+                Command::new("paplay").arg("/usr/share/sounds/freedesktop/stereo/bell.oga").status()
+            })?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other("Desktop alert sound unavailable"))
+        }
     }
 }
 
@@ -28,7 +40,9 @@ pub fn print_report(file: Option<&std::path::Path>, text: &str) -> io::Result<()
     let windows = cfg!(target_os = "windows");
     let path = match file {
         Some(path) => {
-            if !path.is_file() { return Err(io::Error::new(io::ErrorKind::NotFound, path.display().to_string())); }
+            if !path.is_file() {
+                return Err(io::Error::new(io::ErrorKind::NotFound, path.display().to_string()));
+            }
             path.to_path_buf()
         }
         None => {
@@ -39,8 +53,12 @@ pub fn print_report(file: Option<&std::path::Path>, text: &str) -> io::Result<()
             page
         }
     };
-    Command::new(opener(windows)).arg(&path).spawn().map(|_| ())
-        .map_err(|err| io::Error::new(err.kind(), format!("Could not open {} in your browser: {err}", path.display())))
+    Command::new(opener(windows)).arg(&path).spawn().map(|_| ()).map_err(|err| {
+        io::Error::new(
+            err.kind(),
+            format!("Could not open {} in your browser: {err}", path.display()),
+        )
+    })
 }
 
 /// The current output wrapped as a standalone page, like the Analysis window's
@@ -71,7 +89,8 @@ pub enum TargetKind {
 /// though `.bat` and `.cmd` are scripts, matching CDC's Enter rule.
 pub fn target_kind(word: &str, is_file: bool, executable: bool, windows: bool) -> TargetKind {
     let lower = word.trim().trim_matches(|c| c == '"' || c == '\'').to_ascii_lowercase();
-    if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:") {
+    if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")
+    {
         return TargetKind::Url;
     }
     if !is_file {
@@ -79,13 +98,18 @@ pub fn target_kind(word: &str, is_file: bool, executable: bool, windows: bool) -
     }
     if windows {
         let ext = std::path::Path::new(&lower).extension().and_then(|s| s.to_str());
-        return if matches!(ext, Some(e) if e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd")) {
+        return if matches!(ext, Some(e) if e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd"))
+        {
             TargetKind::Program
         } else {
             TargetKind::Document
         };
     }
-    if executable { TargetKind::Program } else { TargetKind::Document }
+    if executable {
+        TargetKind::Program
+    } else {
+        TargetKind::Document
+    }
 }
 
 /// Whether the resolved file is runnable on this platform. Windows is handled
@@ -106,7 +130,13 @@ fn is_executable_file(file: &std::path::Path) -> io::Result<bool> {
 }
 
 fn opener(windows: bool) -> &'static str {
-    if cfg!(target_os = "macos") { "open" } else if windows { "explorer" } else { "xdg-open" }
+    if cfg!(target_os = "macos") {
+        "open"
+    } else if windows {
+        "explorer"
+    } else {
+        "xdg-open"
+    }
 }
 
 fn is_batch(word: &str) -> bool {
@@ -124,26 +154,37 @@ pub struct Launch {
 
 impl Launch {
     pub fn description(&self) -> String {
-        self.targets.iter().map(|words| words.iter().map(|word| format!("{word:?}")).collect::<Vec<_>>().join(" "))
-            .collect::<Vec<_>>().join(" or ")
+        self.targets
+            .iter()
+            .map(|words| words.iter().map(|word| format!("{word:?}")).collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>()
+            .join(" or ")
     }
 
     pub fn spawn(&self, base: &std::path::Path) -> io::Result<std::process::Child> {
         let mut missing = None;
         for words in &self.targets {
-            let (first,args) = words.split_first().ok_or_else(|| io::Error::other("EXECUTE needs a file or program"))?;
+            let (first, args) = words
+                .split_first()
+                .ok_or_else(|| io::Error::other("EXECUTE needs a file or program"))?;
             let windows = cfg!(target_os = "windows");
             let file = epi_data::resolve(base, first);
             let kind = target_kind(first, file.is_file(), is_executable_file(&file)?, windows);
             let mut command = match kind {
                 TargetKind::Url => {
-                    if !args.is_empty() { return Err(io::Error::other("A web or mail address takes no program arguments")); }
+                    if !args.is_empty() {
+                        return Err(io::Error::other(
+                            "A web or mail address takes no program arguments",
+                        ));
+                    }
                     let mut c = Command::new(opener(windows));
                     c.arg(first);
                     c
                 }
                 TargetKind::Document => {
-                    if !args.is_empty() { return Err(io::Error::other("A document takes no program arguments")); }
+                    if !args.is_empty() {
+                        return Err(io::Error::other("A document takes no program arguments"));
+                    }
                     let mut c = Command::new(opener(windows));
                     c.arg(file.canonicalize()?);
                     c
@@ -173,9 +214,13 @@ impl Launch {
         let mut child = self.spawn(base)?;
         if self.wait {
             let status = child.wait()?;
-            if !status.success() { return Err(io::Error::other(format!("Program exited with {status}"))); }
+            if !status.success() {
+                return Err(io::Error::other(format!("Program exited with {status}")));
+            }
         } else {
-            std::thread::spawn(move || { let _ = child.wait(); });
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
         }
         Ok(())
     }

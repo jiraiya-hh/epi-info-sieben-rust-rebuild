@@ -3,9 +3,12 @@
 //! a demo project. Tested on its own.
 
 use epi_analysis::program::{eval, parse_expr, DefineScope, Expr, Val};
-use epi_data::project::{comment_code, parse_entry, validate, FieldDef, FieldType, FieldValue, Form, Project, RecordId, RuleKind};
-use epi_data::{Column, ColumnData, Dataset};
+use epi_data::project::{
+    comment_code, parse_entry, validate, FieldDef, FieldType, FieldValue, Form, Project, RecordId,
+    RuleKind,
+};
 use epi_data::DataError;
+use epi_data::{Column, ColumnData, Dataset};
 use std::path::Path;
 
 /// What is typed in each field of the form (same order as `form.fields`):
@@ -19,11 +22,19 @@ pub fn to_text(def: &FieldDef, v: &FieldValue) -> String {
         FieldValue::Missing => String::new(),
         FieldValue::Text(t) if def.kind == FieldType::CommentLegal => {
             // stored as the code; shown as the whole "code- meaning"
-            def.choices.iter().find(|c| comment_code(c) == t.trim()).cloned().unwrap_or_else(|| t.clone())
+            def.choices
+                .iter()
+                .find(|c| comment_code(c) == t.trim())
+                .cloned()
+                .unwrap_or_else(|| t.clone())
         }
         FieldValue::Text(t) => t.clone(),
         FieldValue::Number(x) => {
-            if x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", *x as i64) } else { format!("{x}") }
+            if x.fract() == 0.0 && x.abs() < 1e15 {
+                format!("{}", *x as i64)
+            } else {
+                format!("{x}")
+            }
         }
         FieldValue::Date(d) => d.to_string(),
         FieldValue::DateTime(d) => d.to_string(),
@@ -45,7 +56,10 @@ pub fn read_picture(path: &str) -> Result<Vec<u8>, String> {
     let p = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), path.trim());
     let meta = std::fs::metadata(&p).map_err(|_| format!("there is no file {}", p.display()))?;
     if meta.len() as usize > epi_data::project::MAX_IMAGE {
-        return Err(format!("the picture is {} MB; at most 10 MB (make it smaller first)", meta.len() / 1_000_000));
+        return Err(format!(
+            "the picture is {} MB; at most 10 MB (make it smaller first)",
+            meta.len() / 1_000_000
+        ));
     }
     let b = std::fs::read(&p).map_err(|e| e.to_string())?;
     match image::guess_format(&b) {
@@ -68,14 +82,21 @@ pub fn load(project: &Project, form: &Form, global_id: &str) -> Result<Buffer, D
             if f.def.kind == FieldType::Grid {
                 return project.grid_rows(form, &f.def.name, global_id).map(|r| grid_text(&r));
             }
-            Ok(vals.iter().find(|(n, _)| *n == f.def.name).map(|(_, v)| to_text(&f.def, v)).unwrap_or_default())
+            Ok(vals
+                .iter()
+                .find(|(n, _)| *n == f.def.name)
+                .map(|(_, v)| to_text(&f.def, v))
+                .unwrap_or_default())
         })
         .collect()
 }
 
 /// A grid's rows as its buffer text: rows on lines, cells split by tabs.
 pub fn grid_text(rows: &[Vec<String>]) -> String {
-    rows.iter().map(|r| r.iter().map(|c| c.replace(['\t', '\n'], " ")).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>().join("\n")
+    rows.iter()
+        .map(|r| r.iter().map(|c| c.replace(['\t', '\n'], " ")).collect::<Vec<_>>().join("\t"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A grid buffer back into rows of `n` cells.
@@ -106,7 +127,9 @@ pub fn grid_problem(def: &epi_data::project::FieldDef, text: &str) -> Option<Str
             let ok = match c.kind {
                 FieldType::Number => t.parse::<f64>().is_ok(),
                 FieldType::Date => epi_data::Date::parse(t).is_some(),
-                FieldType::YesNo => matches!(t.to_lowercase().as_str(), "yes" | "no" | "y" | "n" | "1" | "0"),
+                FieldType::YesNo => {
+                    matches!(t.to_lowercase().as_str(), "yes" | "no" | "y" | "n" | "1" | "0")
+                }
                 FieldType::LegalValues => c.choices.is_empty() || c.choices.iter().any(|x| x == t),
                 _ => true,
             };
@@ -123,7 +146,11 @@ pub fn grid_problem(def: &epi_data::project::FieldDef, text: &str) -> Option<Str
 /// Turn the buffer into values, checking each field (errors per field:
 /// index into `form.fields`, message). Hidden fields are saved empty and
 /// not checked.
-pub fn values_shown(form: &Form, buf: &Buffer, shown: &[bool]) -> Result<Vec<(String, FieldValue)>, Vec<(usize, String)>> {
+pub fn values_shown(
+    form: &Form,
+    buf: &Buffer,
+    shown: &[bool],
+) -> Result<Vec<(String, FieldValue)>, Vec<(usize, String)>> {
     let (mut out, mut errs) = (Vec::new(), Vec::new());
     for (i, f) in form.fields.iter().enumerate() {
         if !f.def.kind.has_data() {
@@ -138,7 +165,13 @@ pub fn values_shown(form: &Form, buf: &Buffer, shown: &[bool]) -> Result<Vec<(St
             if t.starts_with(STORED) {
                 continue; // the picture already in the record stays
             }
-            match if t.is_empty() { Ok(FieldValue::Missing) } else { read_picture(t).map(FieldValue::Image) }.and_then(|v| validate(&f.def, &v).map(|_| v)) {
+            match if t.is_empty() {
+                Ok(FieldValue::Missing)
+            } else {
+                read_picture(t).map(FieldValue::Image)
+            }
+            .and_then(|v| validate(&f.def, &v).map(|_| v))
+            {
                 Ok(v) => out.push((f.def.name.clone(), v)),
                 Err(e) => errs.push((i, e)),
             }
@@ -149,7 +182,11 @@ pub fn values_shown(form: &Form, buf: &Buffer, shown: &[bool]) -> Result<Vec<(St
             Err(e) => errs.push((i, e)),
         }
     }
-    if errs.is_empty() { Ok(out) } else { Err(errs) }
+    if errs.is_empty() {
+        Ok(out)
+    } else {
+        Err(errs)
+    }
 }
 
 /// Where the editor is: a saved record (its position in `records`) or a
@@ -250,21 +287,30 @@ pub fn fill_codes(form: &Form, buf: &mut [String], before: &[String]) -> bool {
     for _ in 0..4 {
         let start = buf.to_vec();
         let mut round = false;
-        for (i, f) in form.fields.iter().enumerate().filter(|(_, f)| f.def.kind == FieldType::Codes) {
+        for (i, f) in form.fields.iter().enumerate().filter(|(_, f)| f.def.kind == FieldType::Codes)
+        {
             let now = buf.get(i).map(|t| t.trim().to_string()).unwrap_or_default();
             if prev.get(i).map(|t| t.trim()) == Some(now.as_str()) {
                 continue;
             }
             let Some(head) = f.def.code_table.first() else { continue };
             for (k, target) in head.iter().enumerate().skip(1) {
-                let Some(j) = form.fields.iter().position(|x| x.def.name.eq_ignore_ascii_case(target)) else { continue };
+                let Some(j) =
+                    form.fields.iter().position(|x| x.def.name.eq_ignore_ascii_case(target))
+                else {
+                    continue;
+                };
                 if j >= buf.len() {
                     continue;
                 }
                 let v = if is_list(form.fields[j].def.kind) {
                     // keep the child's choice only if the new parent allows it
                     let allowed = matching(&f.def.code_table, &now, k);
-                    if now.is_empty() || !allowed.iter().any(|a| a == buf[j].trim()) { String::new() } else { buf[j].clone() }
+                    if now.is_empty() || !allowed.iter().any(|a| a == buf[j].trim()) {
+                        String::new()
+                    } else {
+                        buf[j].clone()
+                    }
                 } else if now.is_empty() {
                     String::new()
                 } else {
@@ -292,8 +338,17 @@ pub fn fill_codes(form: &Form, buf: &mut [String], before: &[String]) -> bool {
 /// choices allowed now, or None when not narrowed.
 pub fn narrowed(form: &Form, buf: &[String], i: usize) -> Option<Vec<String>> {
     let name = &form.fields.get(i)?.def.name;
-    for (p, f) in form.fields.iter().enumerate().filter(|(p, f)| *p != i && f.def.kind == FieldType::Codes) {
-        let Some(k) = f.def.code_table.first().and_then(|h| h.iter().skip(1).position(|t| t.eq_ignore_ascii_case(name))) else { continue };
+    for (p, f) in
+        form.fields.iter().enumerate().filter(|(p, f)| *p != i && f.def.kind == FieldType::Codes)
+    {
+        let Some(k) = f
+            .def
+            .code_table
+            .first()
+            .and_then(|h| h.iter().skip(1).position(|t| t.eq_ignore_ascii_case(name)))
+        else {
+            continue;
+        };
         let chosen = buf.get(p).map(|t| t.trim()).unwrap_or("");
         if !chosen.is_empty() {
             return Some(matching(&f.def.code_table, chosen, k + 1));
@@ -308,7 +363,11 @@ pub fn filled_by(form: &Form) -> Vec<Option<usize>> {
     for (i, f) in form.fields.iter().enumerate().filter(|(_, f)| f.def.kind == FieldType::Codes) {
         for target in f.def.code_table.first().into_iter().flatten().skip(1) {
             // a list it narrows is still chosen by hand
-            if let Some(j) = form.fields.iter().position(|x| x.def.name.eq_ignore_ascii_case(target) && !is_list(x.def.kind)) {
+            if let Some(j) = form
+                .fields
+                .iter()
+                .position(|x| x.def.name.eq_ignore_ascii_case(target) && !is_list(x.def.kind))
+            {
                 by[j] = Some(i);
             }
         }
@@ -320,13 +379,21 @@ pub fn filled_by(form: &Form) -> Vec<Option<usize>> {
 /// Group box (the group field's index); a row is one field or several side
 /// by side. Only fields `visible` says are shown; group fields themselves
 /// are titles, not rows.
-pub fn page_blocks(form: &Form, page_id: Option<i64>, visible: impl Fn(usize) -> bool) -> Vec<(Option<usize>, Vec<Vec<usize>>)> {
-    let vis: Vec<usize> = (0..form.fields.len()).filter(|&i| Some(form.fields[i].page_id) == page_id && visible(i)).collect();
+pub fn page_blocks(
+    form: &Form,
+    page_id: Option<i64>,
+    visible: impl Fn(usize) -> bool,
+) -> Vec<(Option<usize>, Vec<Vec<usize>>)> {
+    let vis: Vec<usize> = (0..form.fields.len())
+        .filter(|&i| Some(form.fields[i].page_id) == page_id && visible(i))
+        .collect();
     // which group box each field is in (Epi Info's Group lists its fields)
     let mut group_of: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
     for &g in vis.iter().filter(|&&g| form.fields[g].def.kind == FieldType::Group) {
         for name in &form.fields[g].def.choices {
-            if let Some(j) = vis.iter().copied().find(|&j| form.fields[j].def.name.eq_ignore_ascii_case(name)) {
+            if let Some(j) =
+                vis.iter().copied().find(|&j| form.fields[j].def.name.eq_ignore_ascii_case(name))
+            {
                 group_of.insert(j, g);
             }
         }
@@ -340,7 +407,14 @@ pub fn page_blocks(form: &Form, page_id: Option<i64>, visible: impl Fn(usize) ->
         let rows = &mut blocks.last_mut().expect("pushed").1;
         let columns = g.and_then(|g| form.fields[g].def.group_columns);
         match rows.last_mut() {
-            Some(row) if columns.map_or_else(|| epi_data::project::beside_previous(form, i), |n| row.len() < n) => row.push(i),
+            Some(row)
+                if columns.map_or_else(
+                    || epi_data::project::beside_previous(form, i),
+                    |n| row.len() < n,
+                ) =>
+            {
+                row.push(i)
+            }
             _ => rows.push(vec![i]),
         }
     }
@@ -360,7 +434,11 @@ pub fn gps_pairs(form: &Form) -> Vec<(usize, usize)> {
             continue;
         }
         let Some(s) = stem(&f.def.name, &["latitude", "lat"]) else { continue };
-        let long = form.fields.iter().position(|g| g.def.kind == FieldType::Number && stem(&g.def.name, &["longitude", "long", "lon", "lng"]).as_deref() == Some(s.as_str()));
+        let long = form.fields.iter().position(|g| {
+            g.def.kind == FieldType::Number
+                && stem(&g.def.name, &["longitude", "long", "lon", "lng"]).as_deref()
+                    == Some(s.as_str())
+        });
         if let Some(j) = long {
             out.push((i, j));
         }
@@ -374,7 +452,10 @@ pub fn gps_pairs(form: &Form) -> Vec<(usize, usize)> {
 pub fn parse_location(text: &str) -> Option<(f64, f64)> {
     let t = text.trim();
     let t = if let Some(i) = t.find('@') { &t[i + 1..] } else { t };
-    let t = ["q=", "query=", "ll=", "geo:", "mlat="].iter().find_map(|k| t.find(k).map(|i| &t[i + k.len()..])).unwrap_or(t);
+    let t = ["q=", "query=", "ll=", "geo:", "mlat="]
+        .iter()
+        .find_map(|k| t.find(k).map(|i| &t[i + k.len()..]))
+        .unwrap_or(t);
     let t = t.replace("&mlon=", ",");
     // numbers, each with an optional hemisphere letter after it
     let mut nums: Vec<f64> = Vec::new();
@@ -382,7 +463,9 @@ pub fn parse_location(text: &str) -> Option<(f64, f64)> {
     let mut i = 0;
     while i < chars.len() && nums.len() < 2 {
         let c = chars[i];
-        if c.is_ascii_digit() || ((c == '-' || c == '+') && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
+        if c.is_ascii_digit()
+            || ((c == '-' || c == '+') && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
+        {
             let start = i;
             i += 1;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
@@ -407,7 +490,9 @@ pub fn parse_location(text: &str) -> Option<(f64, f64)> {
         }
     }
     match nums[..] {
-        [lat, long] if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&long) => Some((lat, long)),
+        [lat, long] if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&long) => {
+            Some((lat, long))
+        }
         _ => None,
     }
 }
@@ -430,18 +515,39 @@ pub fn record_dataset(form: &Form, buf: &Buffer) -> Dataset {
         .enumerate()
         .filter(|(_, f)| f.def.kind.has_data())
         .map(|(i, f)| {
-            let v = parse_entry(f.def.kind, buf.get(i).map(String::as_str).unwrap_or("")).unwrap_or(FieldValue::Missing);
+            let v = parse_entry(f.def.kind, buf.get(i).map(String::as_str).unwrap_or(""))
+                .unwrap_or(FieldValue::Missing);
             let data = match f.def.kind {
                 FieldType::Number | FieldType::Option => ColumnData::Number(vec![match v {
                     FieldValue::Number(x) => Some(x),
                     FieldValue::Choice(c) => Some(c as f64),
                     _ => None,
                 }]),
-                FieldType::YesNo | FieldType::Checkbox => ColumnData::YesNo(vec![if let FieldValue::Bool(b) = v { Some(b) } else { None }]),
-                FieldType::Date => ColumnData::Date(vec![if let FieldValue::Date(d) = v { Some(d) } else { None }]),
-                FieldType::DateTime => ColumnData::DateTime(vec![if let FieldValue::DateTime(d) = v { Some(d) } else { None }]),
-                FieldType::CommentLegal => ColumnData::Text(vec![if let FieldValue::Text(t) = v { Some(comment_code(&t).to_string()) } else { None }]),
-                _ => ColumnData::Text(vec![if let FieldValue::Text(t) = v { Some(t) } else { None }]),
+                FieldType::YesNo | FieldType::Checkbox => {
+                    ColumnData::YesNo(vec![if let FieldValue::Bool(b) = v {
+                        Some(b)
+                    } else {
+                        None
+                    }])
+                }
+                FieldType::Date => {
+                    ColumnData::Date(vec![if let FieldValue::Date(d) = v { Some(d) } else { None }])
+                }
+                FieldType::DateTime => {
+                    ColumnData::DateTime(vec![if let FieldValue::DateTime(d) = v {
+                        Some(d)
+                    } else {
+                        None
+                    }])
+                }
+                FieldType::CommentLegal => ColumnData::Text(vec![if let FieldValue::Text(t) = v {
+                    Some(comment_code(&t).to_string())
+                } else {
+                    None
+                }]),
+                _ => {
+                    ColumnData::Text(vec![if let FieldValue::Text(t) = v { Some(t) } else { None }])
+                }
             };
             Column::new(f.def.name.clone(), data)
         })
@@ -455,14 +561,26 @@ pub fn val_text(kind: FieldType, v: &Val) -> String {
         Val::Missing => String::new(),
         Val::Num(x) if kind == FieldType::Number => {
             let r = (x * 1e6).round() / 1e6;
-            if r.fract() == 0.0 { format!("{}", r as i64) } else { format!("{r}") }
+            if r.fract() == 0.0 {
+                format!("{}", r as i64)
+            } else {
+                format!("{r}")
+            }
         }
-        Val::Num(x) if matches!(kind, FieldType::YesNo | FieldType::Checkbox) => if *x != 0.0 { "Yes" } else { "No" }.into(),
+        Val::Num(x) if matches!(kind, FieldType::YesNo | FieldType::Checkbox) => {
+            if *x != 0.0 { "Yes" } else { "No" }.into()
+        }
         Val::Num(x) => format!("{x}"),
         Val::Bool(b) => if *b { "Yes" } else { "No" }.into(),
         Val::Text(t) => t.clone(),
         Val::Date(d) => d.to_string(),
-        Val::DateTime(d) => if kind == FieldType::Date { d.date().to_string() } else { d.to_string() },
+        Val::DateTime(d) => {
+            if kind == FieldType::Date {
+                d.date().to_string()
+            } else {
+                d.to_string()
+            }
+        }
     }
 }
 
@@ -472,7 +590,11 @@ impl Entry {
     }
 
     /// Open a form; with `parent`, only the records linked to that record.
-    pub fn open_with(project: Project, form_name: &str, parent: Option<String>) -> Result<Entry, DataError> {
+    pub fn open_with(
+        project: Project,
+        form_name: &str,
+        parent: Option<String>,
+    ) -> Result<Entry, DataError> {
         let form = project.form(form_name)?;
         let records = fetch(&project, &form, parent.as_deref())?;
         let mut e = Entry {
@@ -531,15 +653,8 @@ impl Entry {
 
     pub fn inherit_parent(&mut self, values: Vec<(String, String)>) {
         for (name, value) in values {
-            if !self
-                .form
-                .fields
-                .iter()
-                .any(|f| f.def.name.eq_ignore_ascii_case(&name))
-                && !self
-                    .cc_vars
-                    .iter()
-                    .any(|(n, _)| n.eq_ignore_ascii_case(&name))
+            if !self.form.fields.iter().any(|f| f.def.name.eq_ignore_ascii_case(&name))
+                && !self.cc_vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name))
             {
                 self.cc_vars.push((name, value));
             }
@@ -577,25 +692,43 @@ impl Entry {
                 }
             };
             let grids = self.grid_values();
-            let (gid, records) = self.project.save_with_details(&self.form, None, &vals, &grids, self.parent.as_deref())?;
+            let (gid, records) = self.project.save_with_details(
+                &self.form,
+                None,
+                &vals,
+                &grids,
+                self.parent.as_deref(),
+            )?;
             self.records = records;
-            self.at = Position::Record(self.records.iter().position(|r| r.global_id == gid).expect("record returned by save"));
+            self.at = Position::Record(
+                self.records
+                    .iter()
+                    .position(|r| r.global_id == gid)
+                    .expect("record returned by save"),
+            );
             self.saved = self.buf.clone();
         }
         Ok(self.current_id())
     }
 
-    pub fn can_place_pin(&self, pair: (usize,usize)) -> bool {
-        let calculated = super::calculated(&self.form,&self.rules);
+    pub fn can_place_pin(&self, pair: (usize, usize)) -> bool {
+        let calculated = super::calculated(&self.form, &self.rules);
         let visible = self.visible();
-        gps_pairs(&self.form).contains(&pair) && [pair.0,pair.1].into_iter().all(|i|
-            visible[i] && !self.form.fields[i].def.read_only && !calculated[i] &&
-            !self.cc_disabled.get(i).copied().unwrap_or(false))
+        gps_pairs(&self.form).contains(&pair)
+            && [pair.0, pair.1].into_iter().all(|i| {
+                visible[i]
+                    && !self.form.fields[i].def.read_only
+                    && !calculated[i]
+                    && !self.cc_disabled.get(i).copied().unwrap_or(false)
+            })
     }
 
-    pub fn place_pin(&mut self, pair: (usize,usize), (lat,lon): (f64,f64)) {
-        if self.can_place_pin(pair) && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) {
-            (self.buf[pair.0],self.buf[pair.1]) = (format!("{lat:.6}"),format!("{lon:.6}"));
+    pub fn place_pin(&mut self, pair: (usize, usize), (lat, lon): (f64, f64)) {
+        if self.can_place_pin(pair)
+            && (-90.0..=90.0).contains(&lat)
+            && (-180.0..=180.0).contains(&lon)
+        {
+            (self.buf[pair.0], self.buf[pair.1]) = (format!("{lat:.6}"), format!("{lon:.6}"));
         }
     }
 
@@ -622,8 +755,7 @@ impl Entry {
 
     /// The grids' rows for this record (blank rows left out).
     fn grid_values(&self) -> Vec<(String, Vec<Vec<String>>)> {
-        self
-            .form
+        self.form
             .fields
             .iter()
             .enumerate()
@@ -641,7 +773,9 @@ impl Entry {
             if self.form.fields.iter().any(|f| f.def.kind == FieldType::Image) {
                 if let Ok(vals) = self.project.load(&self.form, g) {
                     for (i, f) in self.form.fields.iter().enumerate() {
-                        if let Some((_, FieldValue::Image(b))) = vals.iter().find(|(n, _)| *n == f.def.name) {
+                        if let Some((_, FieldValue::Image(b))) =
+                            vals.iter().find(|(n, _)| *n == f.def.name)
+                        {
                             self.photos.insert(i, b.clone());
                         }
                     }
@@ -653,7 +787,9 @@ impl Entry {
             .fields
             .iter()
             .map(|f| match (&f.def.related, &gid) {
-                (Some(t), Some(g)) if f.def.kind == FieldType::Related => self.project.children(t, g).unwrap_or(0),
+                (Some(t), Some(g)) if f.def.kind == FieldType::Related => {
+                    self.project.children(t, g).unwrap_or(0)
+                }
                 _ => 0,
             })
             .collect();
@@ -661,7 +797,11 @@ impl Entry {
 
     /// The expression text of field `i`'s rule of `kind` (empty if none).
     fn project_rule_text(&self, i: usize, kind: RuleKind) -> String {
-        self.rule_texts.iter().find(|(j, k, _)| *j == i && *k == kind).map(|(_, _, t)| t.clone()).unwrap_or_default()
+        self.rule_texts
+            .iter()
+            .find(|(j, k, _)| *j == i && *k == kind)
+            .map(|(_, _, t)| t.clone())
+            .unwrap_or_default()
     }
 
     fn load_rules(&mut self) -> Result<(), DataError> {
@@ -679,11 +819,17 @@ impl Entry {
         self.rule_texts.clear();
         self.rule_problems.clear();
         for r in self.project.rules(&self.form)? {
-            let Some(i) = self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(&r.field)) else { continue };
+            let Some(i) =
+                self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(&r.field))
+            else {
+                continue;
+            };
             self.rule_texts.push((i, r.kind, r.expression.clone()));
             match parse_expr(&r.expression) {
                 Ok(e) => self.rules.push((i, r.kind, e, r.message)),
-                Err(err) => self.rule_problems.push((r.field, format!("{}: {}", r.expression, err.message))),
+                Err(err) => {
+                    self.rule_problems.push((r.field, format!("{}: {}", r.expression, err.message)))
+                }
             }
         }
         Ok(())
@@ -695,7 +841,8 @@ impl Entry {
     fn load_permanent_values(&mut self) {
         let map = epi_analysis::program::load_permanents();
         for (name, (_, value)) in map {
-            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(&name))
+            {
                 slot.1 = val_text(FieldType::Text, &value);
             }
         }
@@ -705,7 +852,9 @@ impl Entry {
     /// record starts them empty again (GLOBAL and PERMANENT keep theirs).
     fn reset_standard_defines(&mut self) {
         for d in self.cc.defines.iter().filter(|d| d.scope == DefineScope::Standard) {
-            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
+            if let Some(slot) =
+                self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(&d.name))
+            {
                 slot.1.clear();
             }
         }
@@ -715,7 +864,12 @@ impl Entry {
     pub fn globals(&self) -> Vec<(String, String)> {
         self.cc_vars
             .iter()
-            .filter(|(n, _)| self.cc.defines.iter().any(|d| d.name.eq_ignore_ascii_case(n) && d.scope == DefineScope::Global))
+            .filter(|(n, _)| {
+                self.cc
+                    .defines
+                    .iter()
+                    .any(|d| d.name.eq_ignore_ascii_case(n) && d.scope == DefineScope::Global)
+            })
             .cloned()
             .collect()
     }
@@ -723,7 +877,8 @@ impl Entry {
     /// Take GLOBAL values from the form that opened this related form.
     pub fn adopt_globals(&mut self, globals: &[(String, String)]) {
         for (name, value) in globals {
-            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+            if let Some(slot) = self.cc_vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(name))
+            {
                 slot.1 = value.clone();
             } else {
                 self.cc_vars.push((name.clone(), value.clone()));
@@ -770,18 +925,28 @@ impl Entry {
     }
 
     /// The record as check code sees it (with ISUNIQUE's search), for `f`.
-    fn with_record<R>(&mut self, f: impl FnOnce(&crate::checkcode::Program, &mut crate::checkcode::Record) -> R) -> R {
+    fn with_record<R>(
+        &mut self,
+        f: impl FnOnce(&crate::checkcode::Program, &mut crate::checkcode::Record) -> R,
+    ) -> R {
         let current = self.current_id();
         let (project, form, records) = (&self.project, &self.form, &self.records);
         // ISUNIQUE: no other saved (not deleted) record has the same values,
         // compared as AUTOSEARCH compares them
         let is_unique = |keys: &[(usize, String)]| -> Result<bool, String> {
             let all = project.load_all(form).map_err(|e| e.to_string())?;
-            for r in records.iter().filter(|r| !r.deleted && Some(&r.global_id) != current.as_ref()) {
+            for r in records.iter().filter(|r| !r.deleted && Some(&r.global_id) != current.as_ref())
+            {
                 let Some(values) = all.get(&r.global_id) else { continue };
                 let same = keys.iter().all(|(k, v)| {
                     let f = &form.fields[*k].def;
-                    values.iter().find(|(n, _)| n == &f.name).map(|(_, x)| to_text(f, x)).unwrap_or_default().trim().eq_ignore_ascii_case(v.trim())
+                    values
+                        .iter()
+                        .find(|(n, _)| n == &f.name)
+                        .map(|(_, x)| to_text(f, x))
+                        .unwrap_or_default()
+                        .trim()
+                        .eq_ignore_ascii_case(v.trim())
                 });
                 if same {
                     return Ok(false);
@@ -789,7 +954,16 @@ impl Entry {
             }
             Ok(true)
         };
-        f(&self.cc, &mut crate::checkcode::Record { form: &self.form, buf: &mut self.buf, vars: &mut self.cc_vars, record_count: self.records.len(), is_unique: Some(&is_unique) })
+        f(
+            &self.cc,
+            &mut crate::checkcode::Record {
+                form: &self.form,
+                buf: &mut self.buf,
+                vars: &mut self.cc_vars,
+                record_count: self.records.len(),
+                is_unique: Some(&is_unique),
+            },
+        )
     }
 
     /// A DIALOG question was answered (None = Cancel): put the answer in and
@@ -804,7 +978,8 @@ impl Entry {
     /// Show what a block changed: enabled, hidden, highlighted fields and the
     /// things Enter does after it.
     fn cc_apply(&mut self, fx: crate::checkcode::Effects, scope: &crate::checkcode::Scope) {
-        let pos = |n: &str| self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n));
+        let pos =
+            |n: &str| self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n));
         for (n, on) in &fx.enabled {
             if let Some(i) = pos(n) {
                 self.cc_disabled[i] = !on;
@@ -829,7 +1004,9 @@ impl Entry {
         }
         out.launches.extend(fx.launches);
         out.beep |= fx.beep;
-        if fx.auto_search.is_some() { out.auto_search = fx.auto_search; }
+        if fx.auto_search.is_some() {
+            out.auto_search = fx.auto_search;
+        }
         out.new_record |= fx.new_record;
         out.save_record |= fx.save_record;
         if fx.goto_form.is_some() {
@@ -854,7 +1031,9 @@ impl Entry {
                 continue;
             }
             let d = record_dataset(&self.form, &self.buf);
-            let t = eval(e, &d, 0).map(|v| val_text(self.form.fields[*i].def.kind, &v)).unwrap_or_default();
+            let t = eval(e, &d, 0)
+                .map(|v| val_text(self.form.fields[*i].def.kind, &v))
+                .unwrap_or_default();
             if self.buf[*i] != t {
                 self.buf[*i] = t;
                 changed = true;
@@ -870,7 +1049,10 @@ impl Entry {
             if let Some(last) = self.records.iter().rev().find(|r| !r.deleted) {
                 if let Ok(vals) = self.project.load(&self.form, &last.global_id) {
                     for (i, f) in self.form.fields.iter().enumerate() {
-                        if f.def.repeat_last && f.def.kind != FieldType::Image && self.buf[i].is_empty() {
+                        if f.def.repeat_last
+                            && f.def.kind != FieldType::Image
+                            && self.buf[i].is_empty()
+                        {
                             if let Some((_, v)) = vals.iter().find(|(n, _)| *n == f.def.name) {
                                 self.buf[i] = to_text(&f.def, v);
                             }
@@ -908,7 +1090,9 @@ impl Entry {
             .fields
             .iter()
             .enumerate()
-            .filter(|(i, f)| f.def.kind == FieldType::Grid && shown.get(*i).copied().unwrap_or(true))
+            .filter(|(i, f)| {
+                f.def.kind == FieldType::Grid && shown.get(*i).copied().unwrap_or(true)
+            })
             .filter_map(|(i, f)| grid_problem(&f.def, &self.buf[i]).map(|m| (i, m)))
             .collect();
         let vals = match values_shown(&self.form, &self.buf, &shown) {
@@ -929,7 +1113,9 @@ impl Entry {
         // a check waits until every field it mentions has a value
         let complete = |i: usize| {
             let r = self.project_rule_text(i, RuleKind::Check);
-            self.form.fields.iter().enumerate().all(|(j, f)| !epi_data::project::mentions(&r, &f.def.name) || !cleared[j].trim().is_empty())
+            self.form.fields.iter().enumerate().all(|(j, f)| {
+                !epi_data::project::mentions(&r, &f.def.name) || !cleared[j].trim().is_empty()
+            })
         };
         let errs: Vec<(usize, String)> = self
             .rules
@@ -940,10 +1126,21 @@ impl Entry {
                 Ok(Val::Missing) | Err(_) => None,
                 Ok(Val::Bool(true)) => None,
                 Ok(Val::Num(x)) if x != 0.0 => None,
-                _ => Some((*i, if m.is_empty() { "this does not pass its check".to_string() } else { m.clone() })),
+                _ => Some((
+                    *i,
+                    if m.is_empty() {
+                        "this does not pass its check".to_string()
+                    } else {
+                        m.clone()
+                    },
+                )),
             })
             .collect();
-        if errs.is_empty() { Ok(vals) } else { Err(errs) }
+        if errs.is_empty() {
+            Ok(vals)
+        } else {
+            Err(errs)
+        }
     }
 
     /// Re-read the form after its design changed; stays on the same record.
@@ -955,7 +1152,9 @@ impl Entry {
         self.page = self.page.min(self.form.pages.len().saturating_sub(1));
         let at = match self.at {
             Position::Record(i) if i < self.records.len() => Position::Record(i),
-            Position::Record(_) if !self.records.is_empty() => Position::Record(self.records.len() - 1),
+            Position::Record(_) if !self.records.is_empty() => {
+                Position::Record(self.records.len() - 1)
+            }
             _ => Position::New,
         };
         self.at = at;
@@ -983,14 +1182,29 @@ impl Entry {
         // stand only if the save does: a failed save (fields in red, or a
         // write error) puts the values back, so a retry runs it once again,
         // not twice over (a counter goes up by one)
-        let before = (self.buf.clone(), self.cc_vars.clone(), self.cc_disabled.clone(),
-            self.cc_hidden.clone(), self.cc_high.clone(), self.cc_out.clone(), self.codes_seen.clone());
+        let before = (
+            self.buf.clone(),
+            self.cc_vars.clone(),
+            self.cc_disabled.clone(),
+            self.cc_hidden.clone(),
+            self.cc_high.clone(),
+            self.cc_out.clone(),
+            self.codes_seen.clone(),
+        );
         self.cc_run(&crate::checkcode::Scope::Record, crate::checkcode::When::After);
         let vals = match self.checked_values() {
             Ok(v) => v,
             Err(errs) => {
                 self.errors = errs;
-                (self.buf, self.cc_vars, self.cc_disabled, self.cc_hidden, self.cc_high, self.cc_out, self.codes_seen) = before;
+                (
+                    self.buf,
+                    self.cc_vars,
+                    self.cc_disabled,
+                    self.cc_hidden,
+                    self.cc_high,
+                    self.cc_out,
+                    self.codes_seen,
+                ) = before;
                 return Ok(false);
             }
         };
@@ -999,16 +1213,38 @@ impl Entry {
             Position::New => None,
         };
         let grids = self.grid_values();
-        let (gid, records) = match self.project.save_with_details(&self.form, gid.as_deref(), &vals, &grids, self.parent.as_deref()) {
+        let (gid, records) = match self.project.save_with_details(
+            &self.form,
+            gid.as_deref(),
+            &vals,
+            &grids,
+            self.parent.as_deref(),
+        ) {
             Ok(r) => r,
             Err(err) => {
-                (self.buf, self.cc_vars, self.cc_disabled, self.cc_hidden, self.cc_high, self.cc_out, self.codes_seen) = before;
+                (
+                    self.buf,
+                    self.cc_vars,
+                    self.cc_disabled,
+                    self.cc_hidden,
+                    self.cc_high,
+                    self.cc_out,
+                    self.codes_seen,
+                ) = before;
                 return Err(err);
             }
         };
         self.records = records;
-        self.at = Position::Record(self.records.iter().position(|r| r.global_id == gid).expect("record returned by save"));
-        if vals.iter().any(|(_, v)| matches!(v, FieldValue::Image(_))) || self.form.fields.iter().enumerate().any(|(i, f)| f.def.kind == FieldType::Image && self.buf[i].is_empty() && self.photos.contains_key(&i)) {
+        self.at = Position::Record(
+            self.records.iter().position(|r| r.global_id == gid).expect("record returned by save"),
+        );
+        if vals.iter().any(|(_, v)| matches!(v, FieldValue::Image(_)))
+            || self.form.fields.iter().enumerate().any(|(i, f)| {
+                f.def.kind == FieldType::Image
+                    && self.buf[i].is_empty()
+                    && self.photos.contains_key(&i)
+            })
+        {
             // pictures just attached or removed: show them as stored
             self.buf = load(&self.project, &self.form, &gid)?;
             self.count_children();
@@ -1061,7 +1297,9 @@ impl Entry {
     pub fn previous(&mut self) -> Result<bool, DataError> {
         match self.at {
             Position::Record(i) if i > 0 => self.go(Position::Record(i - 1)),
-            Position::New if !self.records.is_empty() => self.go(Position::Record(self.records.len() - 1)),
+            Position::New if !self.records.is_empty() => {
+                self.go(Position::Record(self.records.len() - 1))
+            }
             _ => Ok(true),
         }
     }
@@ -1090,13 +1328,18 @@ impl Entry {
 }
 
 /// Which fields of a record show, given the rules.
-pub fn shown_for(form: &Form, rules: &[(usize, RuleKind, Expr, String)], buf: &Buffer) -> Vec<bool> {
+pub fn shown_for(
+    form: &Form,
+    rules: &[(usize, RuleKind, Expr, String)],
+    buf: &Buffer,
+) -> Vec<bool> {
     let mut shown = vec![true; form.fields.len()];
     if rules.iter().any(|r| r.1 == RuleKind::ShowIf) {
         let d = record_dataset(form, buf);
         for (i, k, e, _) in rules {
             if *k == RuleKind::ShowIf {
-                shown[*i] = matches!(eval(e, &d, 0), Ok(Val::Bool(true))) || matches!(eval(e, &d, 0), Ok(Val::Num(x)) if x != 0.0);
+                shown[*i] = matches!(eval(e, &d, 0), Ok(Val::Bool(true)))
+                    || matches!(eval(e, &d, 0), Ok(Val::Num(x)) if x != 0.0);
             }
         }
     }
@@ -1122,7 +1365,9 @@ pub fn create_demo(path: &Path) -> Result<(), DataError> {
         d.lower = Some("0".into());
         d.upper = Some("120".into())
     })?;
-    add(p1, FieldDef::new("Sex", "Sex", FieldType::CommentLegal), &|d| d.choices = vec!["1- Male".into(), "2- Female".into()])?;
+    add(p1, FieldDef::new("Sex", "Sex", FieldType::CommentLegal), &|d| {
+        d.choices = vec!["1- Male".into(), "2- Female".into()]
+    })?;
     add(p1, FieldDef::new("Village", "Village", FieldType::LegalValues), &|d| {
         d.choices = vec!["Loikaw".into(), "Demoso".into(), "Hpruso".into(), "Shadaw".into()]
     })?;
@@ -1194,7 +1439,10 @@ mod tests {
         e.go(Position::New).unwrap();
         e.cc_run(&Scope::Record, When::After);
         let ask = e.cc_out.pending.as_ref().expect("the question waits").ask.clone();
-        assert_eq!((ask.var.as_str(), ask.prompt.as_str(), ask.title.as_str(), ask.kind), ("Age", "Age in years?", "Check", AskKind::Number));
+        assert_eq!(
+            (ask.var.as_str(), ask.prompt.as_str(), ask.title.as_str(), ask.kind),
+            ("Age", "Age in years?", "Check", AskKind::Number)
+        );
         // nothing after the question has run yet
         assert_eq!(get(&e, "Name"), "");
         e.cc_answer(Some("42".into()));
@@ -1219,12 +1467,28 @@ mod tests {
             "Record\nAfter\nDIALOG \"Name?\" Name TEXTINPUT\nDIALOG \"Sick?\" Ill YN\nDIALOG \"Pick\" Name \"North\",\"South\"\nDIALOG \"When?\" D DATEFORMAT\nDIALOG \"How many?\" N\nQUIT\nEnd-After\nEnd-Record",
             "Outbreak",
         );
-        let kinds: Vec<AskKind> = p.blocks[0].body.iter().filter_map(|s| if let Stmt::Ask(a) = s { Some(a.kind.clone()) } else { None }).collect();
-        assert_eq!(kinds, [AskKind::Text, AskKind::YesNo, AskKind::Choice(vec!["North".into(), "South".into()]), AskKind::Date, AskKind::Number]);
+        let kinds: Vec<AskKind> = p.blocks[0]
+            .body
+            .iter()
+            .filter_map(|s| if let Stmt::Ask(a) = s { Some(a.kind.clone()) } else { None })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                AskKind::Text,
+                AskKind::YesNo,
+                AskKind::Choice(vec!["North".into(), "South".into()]),
+                AskKind::Date,
+                AskKind::Number
+            ]
+        );
         assert!(matches!(p.blocks[0].body.last(), Some(Stmt::Quit)));
 
         let mut e = demo("cc-quit.db");
-        e.cc = crate::checkcode::parse("Record\nAfter\nQUIT\nASSIGN Name = \"not reached\"\nEnd-After\nEnd-Record", "Outbreak");
+        e.cc = crate::checkcode::parse(
+            "Record\nAfter\nQUIT\nASSIGN Name = \"not reached\"\nEnd-After\nEnd-Record",
+            "Outbreak",
+        );
         e.go(Position::New).unwrap();
         e.cc_run(&crate::checkcode::Scope::Record, crate::checkcode::When::After);
         assert!(e.cc_out.quit);
@@ -1282,7 +1546,11 @@ mod tests {
             }
         }
         let var = |e: &Entry, name: &str| {
-            e.cc_vars.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone()).unwrap_or_default()
+            e.cc_vars
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
         };
 
         assert!(e.go(Position::New).unwrap());
@@ -1332,17 +1600,14 @@ mod tests {
                 }
                 child.cc_run(&Scope::Sub("LoadVariables".into()), When::Before);
                 child.cc_run(&Scope::Field("AgeMonths".into()), When::After);
-                assert!(
-                    child.cc_out.problems.is_empty(),
-                    "{:?}",
-                    child.cc_out.problems
-                );
+                assert!(child.cc_out.problems.is_empty(), "{:?}", child.cc_out.problems);
                 let new = get(&child, "BMIZ");
                 if original.is_empty() {
                     assert!(new.is_empty());
                 } else {
                     assert!(
-                        (new.parse::<f64>().unwrap() - original.parse::<f64>().unwrap()).abs() < 0.011,
+                        (new.parse::<f64>().unwrap() - original.parse::<f64>().unwrap()).abs()
+                            < 0.011,
                         "age {age}: {new} vs {original}"
                     );
                 }
@@ -1412,7 +1677,9 @@ mod tests {
         set(&mut p, "RegistrationDate", "2025-03-01");
         set(&mut p, "HeadVillage", "Other / new village");
         p.calculate();
-        assert!(p.visible()[p.form.fields.iter().position(|f| f.def.name == "NewVillage").unwrap()]);
+        assert!(
+            p.visible()[p.form.fields.iter().position(|f| f.def.name == "NewVillage").unwrap()]
+        );
         assert_eq!(get(&p, "VillageID"), "Other");
         set(&mut p, "HeadVillage", "North");
         set(&mut p, "SubVillage", "Hill");
@@ -1436,9 +1703,16 @@ mod tests {
         assert_eq!(get(&v, "DiagnosisName"), "Common cold");
         drop(v);
         let mut session = Session::new(path.parent().unwrap());
-        for (form, field, value) in [("Patients", "VillageID", "V001"), ("Visits", "DiagnosisCode", "J00")] {
-            session.run(&parse(&format!("READ {{{}}}:{form}\nFREQ {field}", path.display())).unwrap()).unwrap();
-            assert!(session.output.lines().any(|l| { let mut cells = l.split_whitespace(); cells.next() == Some(value) && cells.next() == Some("1") }));
+        for (form, field, value) in
+            [("Patients", "VillageID", "V001"), ("Visits", "DiagnosisCode", "J00")]
+        {
+            session
+                .run(&parse(&format!("READ {{{}}}:{form}\nFREQ {field}", path.display())).unwrap())
+                .unwrap();
+            assert!(session.output.lines().any(|l| {
+                let mut cells = l.split_whitespace();
+                cells.next() == Some(value) && cells.next() == Some("1")
+            }));
         }
         if let Some(connection) = admin {
             connection.batch(&format!("DROP DATABASE {database}")).unwrap();
@@ -1469,13 +1743,32 @@ mod tests {
             vec!["AK".into(), "02".into(), "Aleutians".into()],
         ];
         let mut county = FieldDef::new("County", "County", FieldType::Codes);
-        county.code_table = vec![vec!["County".into(), "CountyFIPS".into()], vec!["Autauga".into(), "001".into()], vec!["Baldwin".into(), "003".into()], vec!["Aleutians".into(), "013".into()]];
-        let defs = [state, FieldDef::new("StateFIPS", "", FieldType::Text), county, FieldDef::new("CountyFIPS", "", FieldType::Text)];
+        county.code_table = vec![
+            vec!["County".into(), "CountyFIPS".into()],
+            vec!["Autauga".into(), "001".into()],
+            vec!["Baldwin".into(), "003".into()],
+            vec!["Aleutians".into(), "013".into()],
+        ];
+        let defs = [
+            state,
+            FieldDef::new("StateFIPS", "", FieldType::Text),
+            county,
+            FieldDef::new("CountyFIPS", "", FieldType::Text),
+        ];
         let form = Form {
             view_id: 1,
             name: "F".into(),
             pages: vec![Page { page_id: 1, name: "P".into(), position: 0 }],
-            fields: defs.into_iter().enumerate().map(|(k, d)| StoredField { field_id: k as i64, page_id: 1, tab_index: k as i64, def: d }).collect(),
+            fields: defs
+                .into_iter()
+                .enumerate()
+                .map(|(k, d)| StoredField {
+                    field_id: k as i64,
+                    page_id: 1,
+                    tab_index: k as i64,
+                    def: d,
+                })
+                .collect(),
         };
         let mut buf = vec![String::new(); 4];
         // each step: what was there before, then the change
@@ -1487,7 +1780,10 @@ mod tests {
         assert_eq!(narrowed(&form, &buf, 2), None);
         assert!(step(&mut buf, 0, "AL"));
         assert_eq!(buf, ["AL", "01", "", ""]);
-        assert_eq!(narrowed(&form, &buf, 2), Some(vec!["Autauga".to_string(), "Baldwin".to_string()]));
+        assert_eq!(
+            narrowed(&form, &buf, 2),
+            Some(vec!["Autauga".to_string(), "Baldwin".to_string()])
+        );
         step(&mut buf, 2, "Baldwin");
         assert_eq!(buf, ["AL", "01", "Baldwin", "003"]);
         // the county is chosen by hand, not filled
@@ -1519,7 +1815,11 @@ mod tests {
         create_demo(&p).unwrap();
         let code = "Page [Page 1]\n\tBefore\n\t\tIF Age < 15 THEN\n\t\t\tDISABLE Village\n\t\tELSE\n\t\t\tENABLE Village\n\t\tEND\n\t\tHIDE Name\n\tEnd-Before\nEnd-Page\nField Sex\n\tClick\n\t\tIF Sex = \"2\" THEN\n\t\t\tASSIGN Name = \"(female)\"\n\t\tEND\n\tEnd-Click\nEnd-Field\nRecord\n\tAfter\n\t\tIF Age > 100 THEN\n\t\t\tDIALOG \"Over 100: check\"\n\t\tEND\n\tEnd-After\nEnd-Record";
         let db = epi_data::db::Db::open(&p.display().to_string()).unwrap();
-        db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'", &[epi_data::db::Val::Text(code.into())]).unwrap();
+        db.exec(
+            "UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'",
+            &[epi_data::db::Val::Text(code.into())],
+        )
+        .unwrap();
         drop(db);
         let mut e = Entry::open(Project::open(&p).unwrap(), "Outbreak").unwrap();
         assert_eq!(e.cc.blocks.len(), 3);
@@ -1598,7 +1898,14 @@ mod tests {
             ("A3", "Cho Cho", "15", "2- Female", "Loikaw", "2026-04-01"),
         ] {
             e.go(Position::New).unwrap();
-            for (f, v) in [("CaseID", id), ("Name", name), ("Age", age), ("Sex", sex), ("Village", village), ("Onset", onset)] {
+            for (f, v) in [
+                ("CaseID", id),
+                ("Name", name),
+                ("Age", age),
+                ("Sex", sex),
+                ("Village", village),
+                ("Onset", onset),
+            ] {
                 set(&mut e, f, v);
             }
             assert!(e.save().unwrap(), "{:?}", e.errors);
@@ -1635,7 +1942,8 @@ mod tests {
         set(&mut e, "Age", "150");
         set(&mut e, "Name", "Ma Hla");
         assert!(!e.next().unwrap());
-        let marked: Vec<&str> = e.errors.iter().map(|(i, _)| e.form.fields[*i].def.name.as_str()).collect();
+        let marked: Vec<&str> =
+            e.errors.iter().map(|(i, _)| e.form.fields[*i].def.name.as_str()).collect();
         assert_eq!(marked, ["CaseID", "Age"]);
         assert!(e.records.is_empty());
         // fix them; the rest of the record too
@@ -1702,7 +2010,10 @@ mod tests {
             ("https://www.google.com/maps/@16.6741,97.2096,15z", Some((16.6741, 97.2096))),
             ("https://maps.google.com/?q=16.6741,97.2096", Some((16.6741, 97.2096))),
             ("geo:16.6741,97.2096", Some((16.6741, 97.2096))),
-            ("https://www.openstreetmap.org/?mlat=16.6741&mlon=97.2096#map=16/16.6741/97.2096", Some((16.6741, 97.2096))),
+            (
+                "https://www.openstreetmap.org/?mlat=16.6741&mlon=97.2096#map=16/16.6741/97.2096",
+                Some((16.6741, 97.2096)),
+            ),
             ("97.2, 16.6", None), // latitude out of range
             ("16.67", None),
             ("", None),
@@ -1723,19 +2034,29 @@ mod tests {
         assert_eq!((get(&e, "HomeLat"), get(&e, "HomeLong")), ("16.6741".into(), "97.2096".into()));
         let pair = gps_pairs(&e.form)[0];
         let before = e.buf.clone();
-        let mut picker = super::super::pin::Picker::open(std::path::Path::new(epi_map::COUNTRIES),pair,None).unwrap();
-        picker.location = Some((19.5,97.2));
+        let mut picker =
+            super::super::pin::Picker::open(std::path::Path::new(epi_map::COUNTRIES), pair, None)
+                .unwrap();
+        picker.location = Some((19.5, 97.2));
         drop(picker);
-        assert_eq!(e.buf,before);
-        e.place_pin(pair,(19.5,97.2));
+        assert_eq!(e.buf, before);
+        e.place_pin(pair, (19.5, 97.2));
         set(&mut e, "CaseID", "");
         assert!(!e.save().unwrap());
-        assert_eq!((&e.buf[pair.0][..],&e.buf[pair.1][..]),("19.500000","97.200000"));
+        assert_eq!((&e.buf[pair.0][..], &e.buf[pair.1][..]), ("19.500000", "97.200000"));
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
         let recovery = dir.join("gps-recovery.json");
         let snapshot = crate::recovery::Pending {
-            project: dir.join("gps.db").display().to_string(), form: e.form.name.clone(),
-            record: e.current_id(), values: e.form.fields.iter().zip(&e.buf).map(|(f,v)| (f.def.name.clone(),v.clone())).collect(),
+            project: dir.join("gps.db").display().to_string(),
+            form: e.form.name.clone(),
+            record: e.current_id(),
+            values: e
+                .form
+                .fields
+                .iter()
+                .zip(&e.buf)
+                .map(|(f, v)| (f.def.name.clone(), v.clone()))
+                .collect(),
         };
         crate::recovery::keep_in(&recovery, &snapshot);
         assert_eq!(crate::recovery::read_in(&recovery).unwrap(), snapshot);
@@ -1750,7 +2071,13 @@ mod tests {
     fn photos_are_kept_in_the_record() {
         let mut e = demo("photo.db");
         let page = e.form.pages[0].page_id;
-        e.project.add_field("Outbreak", page, &FieldDef::new("Photo", "Photo of the rash", FieldType::Image)).unwrap();
+        e.project
+            .add_field(
+                "Outbreak",
+                page,
+                &FieldDef::new("Photo", "Photo of the rash", FieldType::Image),
+            )
+            .unwrap();
         e.reload().unwrap();
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
         let png = dir.join("rash.png");
@@ -1773,7 +2100,9 @@ mod tests {
         set(&mut e, "Name", "Ma Hla");
         assert!(e.save().unwrap());
         let gid = e.current_id().unwrap();
-        assert!(matches!(e.project.load(&e.form, &gid).unwrap().iter().find(|(n, _)| n == "Photo"), Some((_, FieldValue::Image(b))) if *b == bytes));
+        assert!(
+            matches!(e.project.load(&e.form, &gid).unwrap().iter().find(|(n, _)| n == "Photo"), Some((_, FieldValue::Image(b))) if *b == bytes)
+        );
         // Analysis reads the form without the picture
         let d = epi_data::open(&dir.join("photo.db"), Some("Outbreak")).unwrap();
         assert!(d.column("Photo").is_none() && d.column("Name").is_some());
@@ -1781,7 +2110,12 @@ mod tests {
         set(&mut e, "Photo", "");
         assert!(e.save().unwrap());
         assert!(e.photos.is_empty());
-        assert!(!e.project.load(&e.form, &gid).unwrap().iter().any(|(_, v)| matches!(v, FieldValue::Image(_))));
+        assert!(!e
+            .project
+            .load(&e.form, &gid)
+            .unwrap()
+            .iter()
+            .any(|(_, v)| matches!(v, FieldValue::Image(_))));
     }
 
     #[test]
@@ -1791,9 +2125,19 @@ mod tests {
         let mut village = e.form.fields.iter().find(|f| f.def.name == "Village").unwrap().clone();
         village.def.repeat_last = true;
         e.project.update_field(&e.form.clone(), village.field_id, &village.def).unwrap();
-        e.project.add_field("Outbreak", page, &FieldDef::new("CaseUID", "Case ID (automatic)", FieldType::AutoId)).unwrap();
-        e.project.add_field("Outbreak", page, &FieldDef::new("Seen", "Time seen", FieldType::Time)).unwrap();
-        e.project.add_field("Outbreak", page, &FieldDef::new("Phone", "Phone", FieldType::Phone)).unwrap();
+        e.project
+            .add_field(
+                "Outbreak",
+                page,
+                &FieldDef::new("CaseUID", "Case ID (automatic)", FieldType::AutoId),
+            )
+            .unwrap();
+        e.project
+            .add_field("Outbreak", page, &FieldDef::new("Seen", "Time seen", FieldType::Time))
+            .unwrap();
+        e.project
+            .add_field("Outbreak", page, &FieldDef::new("Phone", "Phone", FieldType::Phone))
+            .unwrap();
         e.reload().unwrap();
         e.go(Position::New).unwrap();
         let id1 = get(&e, "CaseUID");
@@ -1809,7 +2153,10 @@ mod tests {
         assert_ne!(get(&e, "CaseUID"), id1);
         assert_eq!(get(&e, "Name"), "");
         e.go(Position::Record(e.records.len() - 1)).unwrap();
-        assert_eq!((get(&e, "Seen"), get(&e, "Phone"), get(&e, "CaseUID")), ("21:05".into(), "+95 9 123 456".into(), id1));
+        assert_eq!(
+            (get(&e, "Seen"), get(&e, "Phone"), get(&e, "CaseUID")),
+            ("21:05".into(), "+95 9 123 456".into(), id1)
+        );
         e.go(Position::New).unwrap();
         set(&mut e, "CaseID", "R2");
         set(&mut e, "Phone", "call me");
@@ -1821,8 +2168,12 @@ mod tests {
     fn codes_fill_other_fields() {
         let mut e = demo("codes.db");
         let page = e.form.pages[0].page_id;
-        e.project.add_field("Outbreak", page, &FieldDef::new("District", "District", FieldType::Text)).unwrap();
-        e.project.add_field("Outbreak", page, &FieldDef::new("TsCode", "Township code", FieldType::Text)).unwrap();
+        e.project
+            .add_field("Outbreak", page, &FieldDef::new("District", "District", FieldType::Text))
+            .unwrap();
+        e.project
+            .add_field("Outbreak", page, &FieldDef::new("TsCode", "Township code", FieldType::Text))
+            .unwrap();
         let mut ts = FieldDef::new("Township", "Township", FieldType::Codes);
         ts.code_table = crate::design::parse_code_table("Township\tDistrict\tTsCode\nLoikaw\tLoikaw\t1101\nDemoso\tLoikaw\t1102\nHpasawng\tBawlakhe\t1201\n");
         e.project.add_field("Outbreak", page, &ts).unwrap();
@@ -1851,7 +2202,10 @@ mod tests {
         // a template keeps the table
         let t = crate::templates::Template::of_form(&e.project, &e.form, Some(page));
         let back = crate::templates::Template::from_json(&t.to_json()).unwrap();
-        assert_eq!(back.pages[0].1.iter().find(|f| f.name == "Township").unwrap().code_table.len(), 4);
+        assert_eq!(
+            back.pages[0].1.iter().find(|f| f.name == "Township").unwrap().code_table.len(),
+            4
+        );
     }
 
     #[test]
@@ -1879,12 +2233,19 @@ mod tests {
         g.grid = crate::design::parse_grid_columns("Medicine\nDose (mg): number\nStarted: date\nSide effects: yes/no\nFrequency: list: daily, weekly").unwrap();
         e.project.add_field("Outbreak", page, &g).unwrap();
         e.reload().unwrap();
-        let cols: Vec<&str> = e.form.field("Meds").unwrap().def.grid.iter().map(|c| c.name.as_str()).collect();
+        let cols: Vec<&str> =
+            e.form.field("Meds").unwrap().def.grid.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(cols, ["Medicine", "DoseMg", "Started", "SideEffects", "Frequency"]);
         e.go(Position::New).unwrap();
         set(&mut e, "CaseID", "G1");
         let rows = vec![
-            vec!["Paracetamol".into(), "500".into(), "2026-11-20".into(), "No".into(), "daily".into()],
+            vec![
+                "Paracetamol".into(),
+                "500".into(),
+                "2026-11-20".into(),
+                "No".into(),
+                "daily".into(),
+            ],
             vec!["ORS".into(), "".into(), "".into(), "".into(), "".into()],
             vec!["".into(); 5],
         ];
@@ -1899,7 +2260,11 @@ mod tests {
         e.go(Position::Record(0)).unwrap();
         assert_eq!(grid_rows(&get(&e, "Meds"), 5).len(), 2);
         // a bad cell is explained and nothing is saved
-        set(&mut e, "Meds", &grid_text(&[vec!["X".into(), "lots".into(), "".into(), "".into(), "".into()]]));
+        set(
+            &mut e,
+            "Meds",
+            &grid_text(&[vec!["X".into(), "lots".into(), "".into(), "".into(), "".into()]]),
+        );
         assert!(!e.save().unwrap());
         assert!(e.errors.iter().any(|(_, m)| m.contains("Dose (mg)")), "{:?}", e.errors);
         // Analysis reads the grid's table and relates it to the form
@@ -1921,7 +2286,13 @@ mod tests {
         let page = e.form.pages[0].page_id;
         e.project.add_form("Contacts").unwrap();
         let c = e.project.form("Contacts").unwrap();
-        e.project.add_field("Contacts", c.pages[0].page_id, &FieldDef::new("Contact", "Contact name", FieldType::Text)).unwrap();
+        e.project
+            .add_field(
+                "Contacts",
+                c.pages[0].page_id,
+                &FieldDef::new("Contact", "Contact name", FieldType::Text),
+            )
+            .unwrap();
         let mut b = FieldDef::new("ContactList", "Contacts", FieldType::Related);
         b.related = Some("Contacts".into());
         e.project.add_field("Outbreak", page, &b).unwrap();
@@ -1954,7 +2325,6 @@ mod tests {
         let child = Entry::open_with(e.project, "Contacts", Some(case2)).unwrap();
         assert!(child.records.is_empty());
     }
-
 }
 
 #[cfg(test)]
@@ -1975,13 +2345,29 @@ mod rule_tests {
         let mut pr = Project::open(&p).unwrap();
         let f = pr.form("Outbreak").unwrap();
         let page2 = f.pages[1].page_id;
-        pr.add_field("Outbreak", page2, &FieldDef::new("Interview", "Interview date", FieldType::Date)).unwrap();
-        pr.add_field("Outbreak", f.pages[0].page_id, &FieldDef::new("AgeMonths", "Age in months", FieldType::Number)).unwrap();
+        pr.add_field(
+            "Outbreak",
+            page2,
+            &FieldDef::new("Interview", "Interview date", FieldType::Date),
+        )
+        .unwrap();
+        pr.add_field(
+            "Outbreak",
+            f.pages[0].page_id,
+            &FieldDef::new("AgeMonths", "Age in months", FieldType::Number),
+        )
+        .unwrap();
         let f = pr.form("Outbreak").unwrap();
         pr.set_rule(&f, "Onset", RuleKind::ShowIf, Some(("Ill = (+)", ""))).unwrap();
         pr.set_rule(&f, "Fever", RuleKind::ShowIf, Some(("Ill = (+)", ""))).unwrap();
         pr.set_rule(&f, "Interview", RuleKind::Default, Some(("SYSTEMDATE", ""))).unwrap();
-        pr.set_rule(&f, "Onset", RuleKind::Check, Some(("Onset <= Interview", "Onset cannot be after the interview"))).unwrap();
+        pr.set_rule(
+            &f,
+            "Onset",
+            RuleKind::Check,
+            Some(("Onset <= Interview", "Onset cannot be after the interview")),
+        )
+        .unwrap();
         pr.set_rule(&f, "AgeMonths", RuleKind::Calculate, Some(("Age * 12", ""))).unwrap();
         Entry::open(pr, "Outbreak").unwrap()
     }

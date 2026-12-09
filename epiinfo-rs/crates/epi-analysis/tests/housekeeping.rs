@@ -55,7 +55,8 @@ fn display_outtable_writes_a_session_table_not_the_source() {
 #[test]
 fn display_dbvariables_defines_and_fields() {
     let mut s = session();
-    run(&mut s, "DEFINE Site GLOBAL = 5\nREAD {cases.csv}\nDEFINE OLD\nASSIGN OLD = AGE >= 60\n").unwrap();
+    run(&mut s, "DEFINE Site GLOBAL = 5\nREAD {cases.csv}\nDEFINE OLD\nASSIGN OLD = AGE >= 60\n")
+        .unwrap();
 
     let before = s.output.len();
     run(&mut s, "DISPLAY DBVARIABLES DEFINE\n").unwrap();
@@ -98,7 +99,11 @@ fn display_tables_and_dbviews_list_the_file() {
 
     let mut s = epi_analysis::program::Session::new(dir.clone());
     run(&mut s, "DISPLAY TABLES {sample.db} OUTTABLE=T\n").unwrap();
-    assert!(s.output.contains("Table") && s.output.contains("Type") && s.output.contains("Fields"), "{}", s.output);
+    assert!(
+        s.output.contains("Table") && s.output.contains("Type") && s.output.contains("Fields"),
+        "{}",
+        s.output
+    );
     assert!(s.output.contains("metaInfo") && s.output.contains("Meta"), "{}", s.output);
     assert!(s.output.contains("viewThing") && s.output.contains("View"), "{}", s.output);
     assert!(s.output.contains("plain") && s.output.contains("Data"), "{}", s.output);
@@ -108,9 +113,8 @@ fn display_tables_and_dbviews_list_the_file() {
     let names: Vec<&str> = d.columns.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Table", "Type", "Fields"], "{}", s.output);
     assert_eq!(d.rows(), 3, "{}", s.output);
-    let plain = (0..d.rows())
-        .find(|&i| d.columns[0].data.display(i).as_deref() == Some("plain"))
-        .unwrap();
+    let plain =
+        (0..d.rows()).find(|&i| d.columns[0].data.display(i).as_deref() == Some("plain")).unwrap();
     assert_eq!(d.columns[2].data.display(plain).as_deref(), Some("3"), "{}", s.output);
 
     let mut s = epi_analysis::program::Session::new(dir);
@@ -139,10 +143,20 @@ fn typeout_formatting_styles_html_and_keeps_plain_text() {
     assert!(s.output.contains("\n  Hello & goodbye\n"), "{}", s.output);
     assert!(s.output.contains("\n  Plain\n"), "{}", s.output);
     assert!(!s.output.contains("<B>"), "{}", s.output);
-    assert!(s.output.contains("(TYPEOUT: STRIKEOUT is not a TYPEOUT effect; ignored)"), "{}", s.output);
+    assert!(
+        s.output.contains("(TYPEOUT: STRIKEOUT is not a TYPEOUT effect; ignored)"),
+        "{}",
+        s.output
+    );
     let out = s.typeout_output.as_ref().unwrap();
     assert_eq!(out.len(), 2);
-    assert!(out[0].html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B><I>Hello &amp; goodbye</I></B></FONT><BR/>"), "{}", out[0].html);
+    assert!(
+        out[0].html.contains(
+            "<FONT SIZE=\"12\" COLOR=\"RED\"><B><I>Hello &amp; goodbye</I></B></FONT><BR/>"
+        ),
+        "{}",
+        out[0].html
+    );
     assert_eq!(out[1].html, "Plain<BR/>");
 }
 
@@ -162,17 +176,33 @@ fn routeout_header_typeout_runpgm_quit() {
     );
     run(&mut s, &src).unwrap();
     let written = std::fs::read_to_string(&out).unwrap();
-    assert!(written.contains("Outbreak report\n  ===============") && written.contains("Prepared for the district team."), "{written}");
+    assert!(
+        written.contains("Outbreak report\n  ===============")
+            && written.contains("Prepared for the district team."),
+        "{written}"
+    );
     assert!(written.contains("Loikaw"), "{written}"); // FREQ VILLAGE from part2
     assert!(!s.output.contains("after QUIT")); // QUIT stops everything
-    // an HTML route, then CLOSEOUT: later output is not written
+                                               // an HTML route, then CLOSEOUT: later output is not written
     let mut s = session();
-    run(&mut s, &format!("READ {{cases.csv}}\nROUTEOUT {{{}}}\nFREQ ILL\nCLOSEOUT\nFREQ VILLAGE\n", html.display())).unwrap();
+    run(
+        &mut s,
+        &format!(
+            "READ {{cases.csv}}\nROUTEOUT {{{}}}\nFREQ ILL\nCLOSEOUT\nFREQ VILLAGE\n",
+            html.display()
+        ),
+    )
+    .unwrap();
     let h = std::fs::read_to_string(&html).unwrap();
     assert!(h.contains("<pre>") && h.contains("ILL") && !h.contains("Demoso"), "{h}");
     // a program running itself stops
-    std::fs::write(dir.join("loop.pgm"), format!("RUNPGM {{{}}}\n", dir.join("loop.pgm").display())).unwrap();
-    let e = run(&mut session(), &format!("RUNPGM {{{}}}\n", dir.join("loop.pgm").display())).unwrap_err();
+    std::fs::write(
+        dir.join("loop.pgm"),
+        format!("RUNPGM {{{}}}\n", dir.join("loop.pgm").display()),
+    )
+    .unwrap();
+    let e = run(&mut session(), &format!("RUNPGM {{{}}}\n", dir.join("loop.pgm").display()))
+        .unwrap_err();
     assert!(e.contains("more than 10"), "{e}");
 }
 
@@ -184,20 +214,25 @@ fn printout_opens_current_output_and_named_files_in_browser() {
     if let Some(dir) = std::env::var_os("EPI_TEST_PRINT_DIR") {
         let dir = PathBuf::from(dir);
         let mut s = epi_analysis::program::Session::new(dir);
-        run(&mut s,"TYPEOUT \"Test report\"\nPRINTOUT\nPRINTOUT 'sample.txt'").unwrap();
+        run(&mut s, "TYPEOUT \"Test report\"\nPRINTOUT\nPRINTOUT 'sample.txt'").unwrap();
         return;
     }
     let dir = tmp().join("printout");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("sample.txt"),"Named report").unwrap();
+    std::fs::write(dir.join("sample.txt"), "Named report").unwrap();
     // the fake opener appends: start from an empty log on every run
     let _ = std::fs::remove_file(dir.join("opened"));
     let opener = dir.join("xdg-open");
-    std::fs::write(&opener,"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_PRINT_DIR/opened\"\n").unwrap();
-    std::fs::set_permissions(&opener,std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(&opener, "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_PRINT_DIR/opened\"\n")
+        .unwrap();
+    std::fs::set_permissions(&opener, std::fs::Permissions::from_mode(0o755)).unwrap();
     let result = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact","printout_opens_current_output_and_named_files_in_browser"])
-        .env("PATH",&dir).env("EPI_TEST_PRINT_DIR",&dir).env("EPIINFO_TEMP",&dir).output().unwrap();
+        .args(["--exact", "printout_opens_current_output_and_named_files_in_browser"])
+        .env("PATH", &dir)
+        .env("EPI_TEST_PRINT_DIR", &dir)
+        .env("EPIINFO_TEMP", &dir)
+        .output()
+        .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stdout));
     // the opener is started without waiting (a real browser keeps running):
     // wait for both lines, in whichever order they arrive
@@ -211,8 +246,17 @@ fn printout_opens_current_output_and_named_files_in_browser() {
     }
     let mut lines: Vec<&str> = opened.lines().collect();
     lines.sort();
-    assert_eq!(lines.len(), 2, "PRINTOUT should open the current output and the named report:\n{opened}");
-    let page = PathBuf::from(lines.iter().find(|l| l.ends_with("epiinfo-output.html")).expect("current output not opened"));
+    assert_eq!(
+        lines.len(),
+        2,
+        "PRINTOUT should open the current output and the named report:\n{opened}"
+    );
+    let page = PathBuf::from(
+        lines
+            .iter()
+            .find(|l| l.ends_with("epiinfo-output.html"))
+            .expect("current output not opened"),
+    );
     let html = std::fs::read_to_string(&page).unwrap();
     assert!(html.starts_with("<!doctype html>"), "{html}");
     assert!(html.contains("Test report"), "{html}");
@@ -222,26 +266,26 @@ fn printout_opens_current_output_and_named_files_in_browser() {
 #[cfg(unix)]
 #[test]
 fn execute_runs_only_the_approved_target() {
-    use std::os::unix::fs::PermissionsExt;
     use epi_analysis::program::Asker;
+    use std::os::unix::fs::PermissionsExt;
     let dir = tmp().join("launch");
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("test helper");
-    std::fs::write(&p,"#!/bin/sh\nprintf '%s' \"$1\" > \"$2\"\n").unwrap();
-    std::fs::set_permissions(&p,std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(&p, "#!/bin/sh\nprintf '%s' \"$1\" > \"$2\"\n").unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut s = epi_analysis::program::Session::new(&dir);
     let command = "EXECUTE WAITFOREXIT {test helper} \"two words\" {sent}";
-    assert!(run(&mut s,command).is_err());
+    assert!(run(&mut s, command).is_err());
     s.asker = Some(Asker(Box::new(|_| Some("Yes".into()))));
-    run(&mut s,command).unwrap();
-    assert_eq!(std::fs::read_to_string(dir.join("sent")).unwrap(),"two words");
+    run(&mut s, command).unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join("sent")).unwrap(), "two words");
 }
 
 #[cfg(unix)]
 #[test]
 fn execute_opens_urls_with_the_desktop_opener() {
-    use std::os::unix::fs::PermissionsExt;
     use epi_analysis::program::Asker;
+    use std::os::unix::fs::PermissionsExt;
     // A child test process gets a fake xdg-open. No browser or mail client runs.
     if let Some(dir) = std::env::var_os("EPI_TEST_OPENER_DIR") {
         let dir = PathBuf::from(dir);
@@ -253,11 +297,18 @@ fn execute_opens_urls_with_the_desktop_opener() {
     let dir = tmp().join("open-url");
     std::fs::create_dir_all(&dir).unwrap();
     let opener = dir.join("xdg-open");
-    std::fs::write(&opener, "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_OPENER_DIR/opened\"\n").unwrap();
+    std::fs::write(
+        &opener,
+        "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_OPENER_DIR/opened\"\n",
+    )
+    .unwrap();
     std::fs::set_permissions(&opener, std::fs::Permissions::from_mode(0o755)).unwrap();
     let result = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "execute_opens_urls_with_the_desktop_opener"])
-        .env("PATH", &dir).env("EPI_TEST_OPENER_DIR", &dir).output().unwrap();
+        .env("PATH", &dir)
+        .env("EPI_TEST_OPENER_DIR", &dir)
+        .output()
+        .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stdout));
     let opened = std::fs::read_to_string(dir.join("opened")).unwrap();
     assert!(opened.lines().any(|l| l == "https://example.com"), "{opened}");
@@ -270,17 +321,17 @@ fn delete_files_and_tables_protects_the_open_source() {
     let dir = tmp().join("delete");
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = epi_analysis::program::Session::new(&dir);
-    std::fs::write(dir.join("live.csv"),"ID\n1\n").unwrap();
-    std::fs::write(dir.join("old.csv"),"ID\n2\n").unwrap();
-    run(&mut s,"READ {live.csv}").unwrap();
-    assert!(run(&mut s,"DELETE {*.csv} RUNSILENT").is_err());
+    std::fs::write(dir.join("live.csv"), "ID\n1\n").unwrap();
+    std::fs::write(dir.join("old.csv"), "ID\n2\n").unwrap();
+    run(&mut s, "READ {live.csv}").unwrap();
+    assert!(run(&mut s, "DELETE {*.csv} RUNSILENT").is_err());
     assert!(dir.join("old.csv").is_file());
-    assert!(run(&mut s,"DELETE {old.csv}").is_err());
-    run(&mut s,"DELETE {old.csv} RUNSILENT").unwrap();
+    assert!(run(&mut s, "DELETE {old.csv}").is_err());
+    run(&mut s, "DELETE {old.csv} RUNSILENT").unwrap();
     assert!(!dir.join("old.csv").exists());
     let db = epi_data::db::Db::sqlite(&dir.join("sample.db")).unwrap();
     db.batch("DROP TABLE IF EXISTS Test; CREATE TABLE Test (ID INTEGER)").unwrap();
-    run(&mut s,"DELETE TABLES {sample.db}:Test RUNSILENT").unwrap();
+    run(&mut s, "DELETE TABLES {sample.db}:Test RUNSILENT").unwrap();
     assert!(!db.has_table("Test").unwrap());
 }
 
@@ -288,7 +339,10 @@ fn project_field(name: &str, kind: epi_data::project::FieldType) -> epi_data::pr
     epi_data::project::FieldDef::new(name, name, kind)
 }
 
-fn project_value(name: &str, value: epi_data::project::FieldValue) -> (String, epi_data::project::FieldValue) {
+fn project_value(
+    name: &str,
+    value: epi_data::project::FieldValue,
+) -> (String, epi_data::project::FieldValue) {
     (name.to_string(), value)
 }
 
@@ -318,12 +372,18 @@ fn delete_tables_project_form_warns_backs_up_and_drops_data_only() {
     let mut s = epi_analysis::program::Session::new(dir.clone());
     let prompts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let keep = prompts.clone();
-    s.asker = Some(Asker(Box::new(move |ask| { keep.lock().unwrap().push(ask.prompt.clone()); Some("Yes".into()) })));
+    s.asker = Some(Asker(Box::new(move |ask| {
+        keep.lock().unwrap().push(ask.prompt.clone());
+        Some("Yes".into())
+    })));
     run(&mut s, &format!("DELETE TABLES {{{}}}:Cases\n", path.display())).unwrap();
 
     let asked = prompts.lock().unwrap();
     assert_eq!(asked.len(), 1, "{asked:?}");
-    assert!(asked[0].contains("DELETE TABLES will permanently remove Cases (2 records) from"), "{asked:?}");
+    assert!(
+        asked[0].contains("DELETE TABLES will permanently remove Cases (2 records) from"),
+        "{asked:?}"
+    );
     assert!(asked[0].contains("A backup is saved first. Delete?"), "{asked:?}");
     assert!(s.output.contains("removed Cases (2 records) from"), "{}", s.output);
     assert!(s.output.contains("Backup:"), "{}", s.output);
@@ -332,7 +392,10 @@ fn delete_tables_project_form_warns_backs_up_and_drops_data_only() {
     let db = epi_data::db::Db::sqlite(&path).unwrap();
     assert!(!db.has_table("Cases").unwrap());
     assert!(db.has_table("metaViews").unwrap());
-    let backed = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("cases.backup-"));
+    let backed = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name().to_string_lossy().contains("cases.backup-"));
     assert!(backed, "no backup file in {}", dir.display());
 }
 
@@ -358,7 +421,11 @@ fn read_after_delete_tables_gives_an_empty_form() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = project_with_records(&dir, "cases.db", "Cases", 3);
     let mut s = epi_analysis::program::Session::new(dir.clone());
-    run(&mut s, &format!("DELETE TABLES {{{0}}}:Cases RUNSILENT\nREAD {{{0}}}:Cases\n", path.display())).unwrap();
+    run(
+        &mut s,
+        &format!("DELETE TABLES {{{0}}}:Cases RUNSILENT\nREAD {{{0}}}:Cases\n", path.display()),
+    )
+    .unwrap();
     assert!(s.output.contains("0 records"), "{}", s.output);
     let db = epi_data::db::Db::sqlite(&path).unwrap();
     assert!(db.has_table("Cases").unwrap());
@@ -371,7 +438,15 @@ fn delete_tables_open_source_follows_cdc() {
     let path = project_with_records(&dir, "cases.db", "Cases", 2);
 
     let mut s = epi_analysis::program::Session::new(dir.clone());
-    run(&mut s, &format!("READ {{{}}}:Cases\nDELETE TABLES {{{}}}:Cases RUNSILENT\n", path.display(), path.display())).unwrap();
+    run(
+        &mut s,
+        &format!(
+            "READ {{{}}}:Cases\nDELETE TABLES {{{}}}:Cases RUNSILENT\n",
+            path.display(),
+            path.display()
+        ),
+    )
+    .unwrap();
     assert!(s.output.contains("removed Cases (2 records) from"), "{}", s.output);
     let db = epi_data::db::Db::sqlite(&path).unwrap();
     assert!(!db.has_table("Cases").unwrap());
@@ -379,8 +454,8 @@ fn delete_tables_open_source_follows_cdc() {
 
 #[test]
 fn delete_records_project_marks_and_undeletes() {
-    use epi_data::project::{FieldType, FieldValue, Project};
     use epi_analysis::program::Asker;
+    use epi_data::project::{FieldType, FieldValue, Project};
     let dir = tmp().join("delete-records");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("cases.db");
@@ -391,17 +466,41 @@ fn delete_records_project_marks_and_undeletes() {
     p.add_field("Cases", page, &project_field("Name", FieldType::Text)).unwrap();
     p.add_field("Cases", page, &project_field("Age", FieldType::Number)).unwrap();
     let f = p.form("Cases").unwrap();
-    p.save(&f, None, &[project_value("Name", FieldValue::Text("A".into())), project_value("Age", FieldValue::Number(10.0))]).unwrap();
-    p.save(&f, None, &[project_value("Name", FieldValue::Text("B".into())), project_value("Age", FieldValue::Number(30.0))]).unwrap();
+    p.save(
+        &f,
+        None,
+        &[
+            project_value("Name", FieldValue::Text("A".into())),
+            project_value("Age", FieldValue::Number(10.0)),
+        ],
+    )
+    .unwrap();
+    p.save(
+        &f,
+        None,
+        &[
+            project_value("Name", FieldValue::Text("B".into())),
+            project_value("Age", FieldValue::Number(30.0)),
+        ],
+    )
+    .unwrap();
     drop(p);
 
     let mut s = epi_analysis::program::Session::new(dir.clone());
     let prompts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let keep = prompts.clone();
-    s.asker = Some(Asker(Box::new(move |ask| { keep.lock().unwrap().push(ask.prompt.clone()); Some("Yes".into()) })));
+    s.asker = Some(Asker(Box::new(move |ask| {
+        keep.lock().unwrap().push(ask.prompt.clone());
+        Some("Yes".into())
+    })));
     run(&mut s, &format!("READ {{{}}}:Cases\nDELETE AGE >= 20\n", path.display())).unwrap();
     assert!(s.output.contains("1 record(s) marked deleted in Cases"), "{}", s.output);
-    assert!(prompts.lock().unwrap()[0].contains("mark 1 record(s) as deleted in Cases? UNDELETE restores them"), "{:?}", prompts.lock().unwrap());
+    assert!(
+        prompts.lock().unwrap()[0]
+            .contains("mark 1 record(s) as deleted in Cases? UNDELETE restores them"),
+        "{:?}",
+        prompts.lock().unwrap()
+    );
 
     let p = Project::open(&path).unwrap();
     let f = p.form("Cases").unwrap();
@@ -425,15 +524,18 @@ fn delete_records_project_permanent_cascades_and_backs_up() {
     let mut p = Project::create(&path, "Survey").unwrap();
     let h = p.add_form("Household").unwrap();
     let m = p.add_form("Members").unwrap();
-    p.add_field("Household", h.pages[0].page_id, &project_field("Village", FieldType::Text)).unwrap();
+    p.add_field("Household", h.pages[0].page_id, &project_field("Village", FieldType::Text))
+        .unwrap();
     p.add_field("Members", m.pages[0].page_id, &project_field("Name", FieldType::Text)).unwrap();
     let mut people = project_field("People", FieldType::Related);
     people.related = Some("Members".into());
     p.add_field("Household", h.pages[0].page_id, &people).unwrap();
     let h = p.form("Household").unwrap();
     let m = p.form("Members").unwrap();
-    let a = p.save(&h, None, &[project_value("Village", FieldValue::Text("Loikaw".into()))]).unwrap();
-    let b = p.save(&h, None, &[project_value("Village", FieldValue::Text("Demoso".into()))]).unwrap();
+    let a =
+        p.save(&h, None, &[project_value("Village", FieldValue::Text("Loikaw".into()))]).unwrap();
+    let b =
+        p.save(&h, None, &[project_value("Village", FieldValue::Text("Demoso".into()))]).unwrap();
     for (name, parent) in [("Mya", &a), ("Hla", &a), ("Aung", &b)] {
         let id = p.save(&m, None, &[project_value("Name", FieldValue::Text(name.into()))]).unwrap();
         p.set_parent(&m, &id, parent).unwrap();
@@ -441,11 +543,21 @@ fn delete_records_project_permanent_cascades_and_backs_up() {
     drop(p);
 
     let mut s = epi_analysis::program::Session::new(dir.clone());
-    run(&mut s, &format!("READ {{{}}}:Household\nDELETE Village = \"Loikaw\" PERMANENT RUNSILENT\n", path.display())).unwrap();
+    run(
+        &mut s,
+        &format!(
+            "READ {{{}}}:Household\nDELETE Village = \"Loikaw\" PERMANENT RUNSILENT\n",
+            path.display()
+        ),
+    )
+    .unwrap();
     assert!(s.output.contains("removed 1 record(s)"), "{}", s.output);
     assert!(s.output.contains("(and 2 related record(s))"), "{}", s.output);
     assert!(s.output.contains("Backup:"), "{}", s.output);
-    let backed = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("household.backup-"));
+    let backed = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name().to_string_lossy().contains("household.backup-"));
     assert!(backed, "no backup file in {}", dir.display());
 
     let p = Project::open(&path).unwrap();
@@ -469,11 +581,15 @@ fn delete_records_plain_table_permanent_backs_up() {
     drop(db);
 
     let mut s = epi_analysis::program::Session::new(dir.clone());
-    run(&mut s, &format!("READ {{{}}}:T\nDELETE A = 1 PERMANENT RUNSILENT\n", path.display())).unwrap();
+    run(&mut s, &format!("READ {{{}}}:T\nDELETE A = 1 PERMANENT RUNSILENT\n", path.display()))
+        .unwrap();
     assert!(s.output.contains("removed 1 record(s)"), "{}", s.output);
     assert!(s.output.contains("Backup:"), "{}", s.output);
     let db = epi_data::db::Db::sqlite(&path).unwrap();
     assert_eq!(db.value("SELECT COUNT(*) FROM T", &[]).unwrap().int(), Some(1));
-    let backed = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("plain.backup-"));
+    let backed = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name().to_string_lossy().contains("plain.backup-"));
     assert!(backed, "no backup file in {}", dir.display());
 }

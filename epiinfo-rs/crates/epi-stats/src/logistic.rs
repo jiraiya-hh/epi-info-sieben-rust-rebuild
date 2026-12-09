@@ -52,8 +52,12 @@ impl std::fmt::Display for FitError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FitError::NoData => write!(f, "no complete records to fit"),
-            FitError::OutcomeConstant => write!(f, "the outcome has only one value, so there is nothing to model"),
-            FitError::Singular => write!(f, "the terms are collinear (one is a combination of others); remove one"),
+            FitError::OutcomeConstant => {
+                write!(f, "the outcome has only one value, so there is nothing to model")
+            }
+            FitError::Singular => {
+                write!(f, "the terms are collinear (one is a combination of others); remove one")
+            }
         }
     }
 }
@@ -62,27 +66,46 @@ impl std::error::Error for FitError {}
 
 /// Fit `y` (0/1) on the predictors `x[i]` (one row per record, without the
 /// intercept). `names` names the predictor columns.
-pub fn logistic(y: &[f64], x: &[Vec<f64>], names: &[String], confidence: f64) -> Result<LogisticFit, FitError> {
+pub fn logistic(
+    y: &[f64],
+    x: &[Vec<f64>],
+    names: &[String],
+    confidence: f64,
+) -> Result<LogisticFit, FitError> {
     logistic_weighted(y, x, None, names, confidence)
 }
 
 /// As [`logistic`], with frequency weights (a record of weight 3 counts as
 /// three; any positive weight, as R's `glm(weights = )`).
-pub fn logistic_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64) -> Result<LogisticFit, FitError> {
+pub fn logistic_weighted(
+    y: &[f64],
+    x: &[Vec<f64>],
+    weights: Option<&[f64]>,
+    names: &[String],
+    confidence: f64,
+) -> Result<LogisticFit, FitError> {
     logistic_fit(y, x, weights, names, confidence, true)
 }
 
 /// As [`logistic_weighted`]; `intercept: false` fits without a constant
 /// (LOGISTIC … NOINTERCEPT, R's `glm(y ~ x - 1)`). The null model is then
 /// every probability 0.5, and the tests have one more degree of freedom.
-pub fn logistic_fit(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64, intercept: bool) -> Result<LogisticFit, FitError> {
+pub fn logistic_fit(
+    y: &[f64],
+    x: &[Vec<f64>],
+    weights: Option<&[f64]>,
+    names: &[String],
+    confidence: f64,
+    intercept: bool,
+) -> Result<LogisticFit, FitError> {
     let n = y.len();
     if n == 0 {
         return Err(FitError::NoData);
     }
     let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
     let k = names.len() + intercept as usize; // + intercept (last)
-    let row = |i: usize| -> Vec<f64> { x[i].iter().copied().chain(intercept.then_some(1.0)).collect() };
+    let row =
+        |i: usize| -> Vec<f64> { x[i].iter().copied().chain(intercept.then_some(1.0)).collect() };
     let ybar = (0..n).map(|i| wt(i) * y[i]).sum::<f64>() / (0..n).map(wt).sum::<f64>();
     if ybar <= 0.0 || ybar >= 1.0 {
         return Err(FitError::OutcomeConstant);
@@ -232,7 +255,13 @@ pub(crate) fn newton(
 ///
 /// Epi Info's `Conditional` (EILogisticRegression.vb) divides by the sum
 /// over single records, which is right only for one case per set.
-pub fn conditional_logistic(y: &[f64], x: &[Vec<f64>], set: &[usize], names: &[String], confidence: f64) -> Result<LogisticFit, FitError> {
+pub fn conditional_logistic(
+    y: &[f64],
+    x: &[Vec<f64>],
+    set: &[usize],
+    names: &[String],
+    confidence: f64,
+) -> Result<LogisticFit, FitError> {
     let k = names.len();
     // informative sets: (records, cases)
     let mut order: Vec<usize> = (0..y.len()).collect();
@@ -260,7 +289,8 @@ pub fn conditional_logistic(y: &[f64], x: &[Vec<f64>], set: &[usize], names: &[S
         let mut h = vec![vec![0.0; k]; k];
         for (recs, m) in &sets {
             let m = *m;
-            let eta: Vec<f64> = recs.iter().map(|&i| x[i].iter().zip(b).map(|(a, c)| a * c).sum()).collect();
+            let eta: Vec<f64> =
+                recs.iter().map(|&i| x[i].iter().zip(b).map(|(a, c)| a * c).sum()).collect();
             // shift for stability: every subset has m members
             let shift = eta.iter().copied().fold(f64::MIN, f64::max);
             let r: Vec<f64> = eta.iter().map(|e| (e - shift).exp()).collect();
@@ -278,7 +308,11 @@ pub fn conditional_logistic(y: &[f64], x: &[Vec<f64>], set: &[usize], names: &[S
                     if want_derivs {
                         for a in 0..k {
                             for c in 0..=a {
-                                let v = r[idx] * (ek[j - 1][a][c] + xi[a] * dk[j - 1][c] + xi[c] * dk[j - 1][a] + xi[a] * xi[c] * bk[j - 1]);
+                                let v = r[idx]
+                                    * (ek[j - 1][a][c]
+                                        + xi[a] * dk[j - 1][c]
+                                        + xi[c] * dk[j - 1][a]
+                                        + xi[a] * xi[c] * bk[j - 1]);
                                 ek[j][a][c] += v;
                             }
                         }
@@ -289,7 +323,8 @@ pub fn conditional_logistic(y: &[f64], x: &[Vec<f64>], set: &[usize], names: &[S
                     bk[j] += rb;
                 }
             }
-            let case_eta: f64 = recs.iter().zip(&eta).filter(|(i, _)| y[**i] > 0.5).map(|(_, e)| e - shift).sum();
+            let case_eta: f64 =
+                recs.iter().zip(&eta).filter(|(i, _)| y[**i] > 0.5).map(|(_, e)| e - shift).sum();
             ll += case_eta - bk[m].ln();
             if want_derivs {
                 for a in 0..k {
@@ -360,7 +395,8 @@ pub fn conditional_logistic(y: &[f64], x: &[Vec<f64>], set: &[usize], names: &[S
 /// with partial pivoting; `None` if singular.
 pub fn solve(a: &[Vec<f64>], b: &[f64]) -> Option<Vec<f64>> {
     let k = b.len();
-    let mut m: Vec<Vec<f64>> = a.iter().zip(b).map(|(r, v)| r.iter().copied().chain([*v]).collect()).collect();
+    let mut m: Vec<Vec<f64>> =
+        a.iter().zip(b).map(|(r, v)| r.iter().copied().chain([*v]).collect()).collect();
     let scale = a.iter().flatten().fold(0.0_f64, |s, v| s.max(v.abs())).max(1e-300);
     for c in 0..k {
         let p = (c..k).max_by(|&i, &j| m[i][c].abs().total_cmp(&m[j][c].abs()))?;

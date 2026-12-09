@@ -91,20 +91,12 @@ fn lms(rows: &Table, key: f64) -> Option<[f64; 3]> {
     }
     let prev = rows.get(i.checked_sub(1)?)?;
     let f = (key - prev[0]) / (x - prev[0]);
-    Some([
-        prev[1] + f * (l - prev[1]),
-        prev[2] + f * (m - prev[2]),
-        prev[3] + f * (s - prev[3]),
-    ])
+    Some([prev[1] + f * (l - prev[1]), prev[2] + f * (m - prev[2]), prev[3] + f * (s - prev[3])])
 }
 
 fn zscore(x: f64, [l, m, s]: [f64; 3], restricted: bool) -> f64 {
     let log_ratio = (x / m).ln();
-    let z = if l == 0. {
-        log_ratio / s
-    } else {
-        (l * log_ratio).exp_m1() / (l * s)
-    };
+    let z = if l == 0. { log_ratio / s } else { (l * log_ratio).exp_m1() / (l * s) };
     if !restricted || z.abs() <= 3. {
         return z;
     }
@@ -139,13 +131,11 @@ pub fn who2006_published(v: Visit, indicator: Indicator) -> Result<Score, Missin
         return Err(Missing::OutsideReference);
     }
     let day = age.round();
-    let adjusted_cm =
-        v.cm.filter(|x| x.is_finite() && *x > 0.)
-            .map(|x| match v.position {
-                Some(Position::Standing) if age >= 9. * 30.4375 && day < 731. => x + 0.7,
-                Some(Position::Recumbent) if day >= 731. => x - 0.7,
-                _ => x,
-            });
+    let adjusted_cm = v.cm.filter(|x| x.is_finite() && *x > 0.).map(|x| match v.position {
+        Some(Position::Standing) if age >= 9. * 30.4375 && day < 731. => x + 0.7,
+        Some(Position::Recumbent) if day >= 731. => x - 0.7,
+        _ => x,
+    });
     if v.oedema
         && matches!(
             indicator,
@@ -158,8 +148,7 @@ pub fn who2006_published(v: Visit, indicator: Indicator) -> Result<Score, Missin
         Indicator::BmiForAge => (
             "bfa",
             day,
-            v.kg.zip(adjusted_cm)
-                .map(|(kg, cm)| kg / (cm / 100.).powi(2)),
+            v.kg.zip(adjusted_cm).map(|(kg, cm)| kg / (cm / 100.).powi(2)),
             -5.,
             5.,
             true,
@@ -179,17 +168,9 @@ pub fn who2006_published(v: Visit, indicator: Indicator) -> Result<Score, Missin
             true,
         ),
     };
-    let x = x
-        .filter(|x| x.is_finite() && *x > 0.)
-        .ok_or(Missing::Measurement)?;
-    let rows = tables
-        .get(format!("{series}-{sex}").as_str())
-        .ok_or(Missing::Table)?;
-    let z = zscore(
-        x,
-        lms(rows, key).ok_or(Missing::OutsideReference)?,
-        restricted,
-    );
+    let x = x.filter(|x| x.is_finite() && *x > 0.).ok_or(Missing::Measurement)?;
+    let rows = tables.get(format!("{series}-{sex}").as_str()).ok_or(Missing::Table)?;
+    let z = zscore(x, lms(rows, key).ok_or(Missing::OutsideReference)?, restricted);
     let rounded = (z * 100.).round_ties_even() / 100.;
     Ok(Score {
         z,
@@ -245,15 +226,10 @@ pub fn who2007(
         Sex::Boy => "boys",
         Sex::Girl => "girls",
     };
-    let rows = tables
-        .get(format!("{series}-{sex}").as_str())
-        .ok_or(Missing::Table)?;
+    let rows = tables.get(format!("{series}-{sex}").as_str()).ok_or(Missing::Table)?;
     // The final completed month has constant LMS in the WHO software reference.
-    let z = zscore(
-        value,
-        lms(rows, months.min(last)).ok_or(Missing::OutsideReference)?,
-        restricted,
-    );
+    let z =
+        zscore(value, lms(rows, months.min(last)).ok_or(Missing::OutsideReference)?, restricted);
     let rounded = (z * 100.).round_ties_even() / 100.;
     Ok(Score {
         z,
@@ -267,17 +243,11 @@ pub mod curves;
 
 fn who2006_tables() -> Result<&'static Tables, Missing> {
     static TABLES: OnceLock<Option<Tables>> = OnceLock::new();
-    TABLES
-        .get_or_init(|| load(FILES))
-        .as_ref()
-        .ok_or(Missing::Table)
+    TABLES.get_or_init(|| load(FILES)).as_ref().ok_or(Missing::Table)
 }
 
 fn who2007_tables() -> Result<&'static Tables, Missing> {
     const FILES: &[(&str, &str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/who2007.rs"));
     static TABLES: OnceLock<Option<Tables>> = OnceLock::new();
-    TABLES
-        .get_or_init(|| load(FILES))
-        .as_ref()
-        .ok_or(Missing::Table)
+    TABLES.get_or_init(|| load(FILES)).as_ref().ok_or(Missing::Table)
 }

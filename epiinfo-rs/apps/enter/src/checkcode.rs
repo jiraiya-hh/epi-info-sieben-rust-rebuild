@@ -49,8 +49,15 @@ pub struct Define {
 
 #[derive(Debug, Clone)]
 pub enum Stmt {
-    If { cond: Expr, then: Vec<Stmt>, otherwise: Vec<Stmt> },
-    Assign { field: String, expr: Expr },
+    If {
+        cond: Expr,
+        then: Vec<Stmt>,
+        otherwise: Vec<Stmt>,
+    },
+    Assign {
+        field: String,
+        expr: Expr,
+    },
     Define(Define),
     Execute(epi_analysis::desktop::Launch),
     Beep,
@@ -61,7 +68,10 @@ pub enum Stmt {
     Highlight(Vec<String>, bool),
     /// A field, or a page (`[Page name]` or its number).
     Goto(String),
-    Dialog { text: String, title: String },
+    Dialog {
+        text: String,
+        title: String,
+    },
     /// DIALOG asking for a value: the block waits for the answer.
     Ask(Ask),
     /// QUIT: close the form the way closing the window does.
@@ -156,7 +166,9 @@ impl Program {
 fn same_scope(a: &Scope, b: &Scope) -> bool {
     match (a, b) {
         (Scope::Record, Scope::Record) | (Scope::Form, Scope::Form) => true,
-        (Scope::Page(x), Scope::Page(y)) | (Scope::Field(x), Scope::Field(y)) | (Scope::Sub(x), Scope::Sub(y)) => x.eq_ignore_ascii_case(y),
+        (Scope::Page(x), Scope::Page(y))
+        | (Scope::Field(x), Scope::Field(y))
+        | (Scope::Sub(x), Scope::Sub(y)) => x.eq_ignore_ascii_case(y),
         _ => false,
     }
 }
@@ -169,7 +181,9 @@ fn strip_comment(line: &str) -> &str {
         match b[k] {
             b'"' => quoted = !quoted,
             // `//` starts a comment, except in an unquoted web address (http://…)
-            b'/' if !quoted && b.get(k + 1) == Some(&b'/') && !(k > 0 && b[k - 1] == b':') => return &line[..k],
+            b'/' if !quoted && b.get(k + 1) == Some(&b'/') && !(k > 0 && b[k - 1] == b':') => {
+                return &line[..k]
+            }
             _ => {}
         }
     }
@@ -220,13 +234,22 @@ fn tidy_expr(src: &str) -> String {
             k += 1;
             continue;
         }
-        if !quoted && c.is_ascii_digit() && (k == 0 || !(chars[k - 1].is_alphanumeric() || chars[k - 1] == '_' || chars[k - 1] == '.')) {
+        if !quoted
+            && c.is_ascii_digit()
+            && (k == 0
+                || !(chars[k - 1].is_alphanumeric() || chars[k - 1] == '_' || chars[k - 1] == '.'))
+        {
             // d{1,2}/d{1,2}/d{4}
             let rest: String = chars[k..].iter().take(10).collect();
             let parts: Vec<&str> = rest.splitn(3, '/').collect();
             if parts.len() == 3 {
                 let y: String = parts[2].chars().take_while(|c| c.is_ascii_digit()).collect();
-                if (1..=2).contains(&parts[0].len()) && (1..=2).contains(&parts[1].len()) && parts[0].chars().all(|c| c.is_ascii_digit()) && parts[1].chars().all(|c| c.is_ascii_digit()) && y.len() == 4 {
+                if (1..=2).contains(&parts[0].len())
+                    && (1..=2).contains(&parts[1].len())
+                    && parts[0].chars().all(|c| c.is_ascii_digit())
+                    && parts[1].chars().all(|c| c.is_ascii_digit())
+                    && y.len() == 4
+                {
                     let lit = format!("{}/{}/{}", parts[0], parts[1], y);
                     out.push_str(&format!("\"{lit}\""));
                     k += lit.chars().count();
@@ -280,7 +303,8 @@ pub fn parse(code: &str, form: &str) -> Program {
         }
     }
 
-    let raw: Vec<String> = drop_block_comments(code).lines().map(|l| strip_comment(l).trim().to_string()).collect();
+    let raw: Vec<String> =
+        drop_block_comments(code).lines().map(|l| strip_comment(l).trim().to_string()).collect();
     let lines = one_per_line(&raw);
 
     for line in lines.iter().filter(|l| !l.is_empty()) {
@@ -307,11 +331,21 @@ pub fn parse(code: &str, form: &str) -> Program {
                     body = vec![Stmt::Skipped(format!("{} block: {problem}", describe(&scope)))];
                 }
                 if let Some(s) = scope.take() {
-                    p.blocks.push(Block { scope: s, when: When::Before, body: std::mem::take(&mut body) });
+                    p.blocks.push(Block {
+                        scope: s,
+                        when: When::Before,
+                        body: std::mem::take(&mut body),
+                    });
                 }
                 when = None;
             }
-            "DEFINEVARIABLES" | "END-DEFINEVARIABLES" | "END-DEFINITIONS" | "DEFINITIONS" | "END-VIEW" | "END-FORM" if when.is_none() => {}
+            "DEFINEVARIABLES"
+            | "END-DEFINEVARIABLES"
+            | "END-DEFINITIONS"
+            | "DEFINITIONS"
+            | "END-VIEW"
+            | "END-FORM"
+                if when.is_none() => {}
             "END-FIELD" | "END-PAGE" | "END-RECORD" => scope = None,
             "BEFORE" if scope.is_some() && when.is_none() => {
                 problem_start = p.problems.len();
@@ -367,9 +401,13 @@ pub fn parse(code: &str, form: &str) -> Program {
             "DEFINE" => {
                 let declaration = names(rest);
                 if declaration.get(1).is_some_and(|kind| kind.eq_ignore_ascii_case("DLLOBJECT")) {
-                    let class = rest.split_once('"').and_then(|(_,tail)| tail.strip_suffix('"'));
-                    if let Err(err) = class.ok_or_else(|| "Expected a quoted object name".to_string())
-                        .and_then(|class| p.objects.define(&declaration[0], class)) { p.problems.push(err); }
+                    let class = rest.split_once('"').and_then(|(_, tail)| tail.strip_suffix('"'));
+                    if let Err(err) = class
+                        .ok_or_else(|| "Expected a quoted object name".to_string())
+                        .and_then(|class| p.objects.define(&declaration[0], class))
+                    {
+                        p.problems.push(err);
+                    }
                     continue;
                 }
                 match parse_define(rest, form) {
@@ -391,29 +429,62 @@ pub fn parse(code: &str, form: &str) -> Program {
             }
             "ASSIGN" | "LET" => match rest.split_once('=') {
                 Some((f, e)) => match parse_expr(&tidy_expr(&own_all(e.trim(), form))) {
-                    Ok(x) => push(&mut stack, &mut body, Stmt::Assign { field: own(&unbracket(f), form), expr: x }),
+                    Ok(x) => push(
+                        &mut stack,
+                        &mut body,
+                        Stmt::Assign { field: own(&unbracket(f), form), expr: x },
+                    ),
                     Err(err) => p.problems.push(format!("{line}: {}", err.message)),
                 },
                 None => p.problems.push(format!("{line}: no '='")),
             },
             "EXECUTE" => match epi_analysis::program::parse(line) {
-                Ok(v) => if let [epi_analysis::program::parser::Located {stmt:epi_analysis::program::Stmt::Execute(launch),..}] = v.as_slice() {
-                    push(&mut stack,&mut body,Stmt::Execute(launch.clone()));
-                },
+                Ok(v) => {
+                    if let [epi_analysis::program::parser::Located {
+                        stmt: epi_analysis::program::Stmt::Execute(launch),
+                        ..
+                    }] = v.as_slice()
+                    {
+                        push(&mut stack, &mut body, Stmt::Execute(launch.clone()));
+                    }
+                }
                 Err(err) => p.problems.push(err.to_string()),
             },
             "BEEP" => push(&mut stack, &mut body, Stmt::Beep),
             "AUTOSEARCH" => push(&mut stack, &mut body, Stmt::AutoSearch(names(rest))),
-            "CLEAR" => push(&mut stack, &mut body, Stmt::Clear(names(rest).iter().map(|n| own(n, form)).collect())),
-            "ENABLE" | "DISABLE" => push(&mut stack, &mut body, Stmt::Enable(names(rest).iter().map(|n| own(n, form)).collect(), word == "ENABLE")),
-            "HIDE" | "UNHIDE" => push(&mut stack, &mut body, Stmt::Hide(names(rest).iter().map(|n| own(n, form)).collect(), word == "HIDE")),
-            "HIGHLIGHT" | "UNHIGHLIGHT" => push(&mut stack, &mut body, Stmt::Highlight(names(rest).iter().map(|n| own(n, form)).collect(), word == "HIGHLIGHT")),
+            "CLEAR" => push(
+                &mut stack,
+                &mut body,
+                Stmt::Clear(names(rest).iter().map(|n| own(n, form)).collect()),
+            ),
+            "ENABLE" | "DISABLE" => push(
+                &mut stack,
+                &mut body,
+                Stmt::Enable(names(rest).iter().map(|n| own(n, form)).collect(), word == "ENABLE"),
+            ),
+            "HIDE" | "UNHIDE" => push(
+                &mut stack,
+                &mut body,
+                Stmt::Hide(names(rest).iter().map(|n| own(n, form)).collect(), word == "HIDE"),
+            ),
+            "HIGHLIGHT" | "UNHIGHLIGHT" => push(
+                &mut stack,
+                &mut body,
+                Stmt::Highlight(
+                    names(rest).iter().map(|n| own(n, form)).collect(),
+                    word == "HIGHLIGHT",
+                ),
+            ),
             "GOTO" => push(&mut stack, &mut body, Stmt::Goto(own(&unbracket(rest), form))),
             "DIALOG" => match dialog(rest) {
                 Some((text, title)) => push(&mut stack, &mut body, Stmt::Dialog { text, title }),
                 None => match dialog_ask(rest) {
                     Some(ask) => push(&mut stack, &mut body, Stmt::Ask(ask)),
-                    None => push(&mut stack, &mut body, Stmt::Skipped("DIALOG (this form of it)".into())),
+                    None => push(
+                        &mut stack,
+                        &mut body,
+                        Stmt::Skipped("DIALOG (this form of it)".into()),
+                    ),
                 },
             },
             "CALL" => push(&mut stack, &mut body, Stmt::Call(rest.trim().to_string())),
@@ -425,7 +496,11 @@ pub fn parse(code: &str, form: &str) -> Program {
             _ if implicit_assign(line) => {
                 let (f, e) = line.split_once('=').expect("checked");
                 match parse_expr(&tidy_expr(&own_all(e.trim(), form))) {
-                    Ok(x) => push(&mut stack, &mut body, Stmt::Assign { field: own(&unbracket(f), form), expr: x }),
+                    Ok(x) => push(
+                        &mut stack,
+                        &mut body,
+                        Stmt::Assign { field: own(&unbracket(f), form), expr: x },
+                    ),
                     Err(err) => p.problems.push(format!("{line}: {}", err.message)),
                 }
             }
@@ -446,7 +521,8 @@ fn one_per_line(raw: &[String]) -> Vec<String> {
         // THEN alone (or starting a line) belongs to the IF above
         if word_at(&rest, 0, "THEN") {
             let after = rest[4..].trim().to_string();
-            if let Some(last) = out.last_mut().filter(|l| l.to_ascii_uppercase().starts_with("IF ")) {
+            if let Some(last) = out.last_mut().filter(|l| l.to_ascii_uppercase().starts_with("IF "))
+            {
                 last.push_str(" THEN");
                 rest = after;
             }
@@ -469,8 +545,24 @@ fn one_per_line(raw: &[String]) -> Vec<String> {
                 }
             }
             // a statement followed by ELSE / END / END-IF on the same line
-            let cut = ["END-IF", "ENDIF", "ELSE", "END"].iter().filter_map(|w| find_word(&rest, w, 1).map(|at| (at, *w))).min();
-            let is_block_end = ["END-FIELD", "END-PAGE", "END-RECORD", "END-BEFORE", "END-AFTER", "END-CLICK", "END-SUB", "END-VIEW", "END-FORM", "END-DEFINEVARIABLES"].iter().any(|w| up.starts_with(w));
+            let cut = ["END-IF", "ENDIF", "ELSE", "END"]
+                .iter()
+                .filter_map(|w| find_word(&rest, w, 1).map(|at| (at, *w)))
+                .min();
+            let is_block_end = [
+                "END-FIELD",
+                "END-PAGE",
+                "END-RECORD",
+                "END-BEFORE",
+                "END-AFTER",
+                "END-CLICK",
+                "END-SUB",
+                "END-VIEW",
+                "END-FORM",
+                "END-DEFINEVARIABLES",
+            ]
+            .iter()
+            .any(|w| up.starts_with(w));
             match cut {
                 Some((at, _)) if !is_block_end => {
                     out.push(rest[..at].trim().to_string());
@@ -499,7 +591,9 @@ fn find_word(s: &str, word: &str, from: usize) -> Option<usize> {
     let mut closing = None;
     for (at, c) in s.char_indices() {
         if let Some(end) = closing {
-            if c == end { closing = None; }
+            if c == end {
+                closing = None;
+            }
             continue;
         }
         if matches!(c, '"' | '[') {
@@ -530,7 +624,13 @@ fn then_at(up: &str) -> Option<usize> {
 fn implicit_assign(line: &str) -> bool {
     let Some((f, _)) = line.split_once('=') else { return false };
     let f = f.trim();
-    !f.is_empty() && !f.ends_with(['<', '>', '!']) && f.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == '[' || c == ']' || c == ' ') && !f.contains(' ') || (f.starts_with('[') && f.ends_with(']'))
+    !f.is_empty()
+        && !f.ends_with(['<', '>', '!'])
+        && f.chars().all(|c| {
+            c.is_alphanumeric() || c == '_' || c == '.' || c == '[' || c == ']' || c == ' '
+        })
+        && !f.contains(' ')
+        || (f.starts_with('[') && f.ends_with(']'))
 }
 
 /// Drop `/* … */` comments (not inside quotes), keeping line breaks.
@@ -636,7 +736,13 @@ fn dialog_ask(rest: &str) -> Option<Ask> {
         "TEXTINPUT" => AskKind::Text,
         "YN" => AskKind::YesNo,
         "DATEFORMAT" | "DATETIMEFORMAT" => AskKind::Date,
-        _ if kind_text.starts_with('"') => AskKind::Choice(kind_text.split(',').map(|c| c.trim().trim_matches('"').to_string()).filter(|c| !c.is_empty()).collect()),
+        _ if kind_text.starts_with('"') => AskKind::Choice(
+            kind_text
+                .split(',')
+                .map(|c| c.trim().trim_matches('"').to_string())
+                .filter(|c| !c.is_empty())
+                .collect(),
+        ),
         _ => return None,
     };
     Some(Ask { var, prompt, title, kind })
@@ -650,9 +756,13 @@ fn define_name(s: &str) -> Option<(String, &str)> {
         return Some((rest[..end].trim().to_string(), rest[end + 1..].trim_start()));
     }
     let end = s.find(|c: char| c.is_whitespace() || c == '=').unwrap_or(s.len());
-    if end == 0 { return None; }
+    if end == 0 {
+        return None;
+    }
     let name = &s[..end];
-    if !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') { return None; }
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+        return None;
+    }
     Some((name.to_string(), s[end..].trim_start()))
 }
 
@@ -702,11 +812,16 @@ fn skip_paren_prompt(s: &str) -> &str {
 /// an expression where the type may be left out).
 fn parse_define(rest: &str, form: &str) -> Result<Define, String> {
     let s = rest.trim();
-    let (name, mut tail) = define_name(s).ok_or_else(|| "DEFINE needs a variable name".to_string())?;
+    let (name, mut tail) =
+        define_name(s).ok_or_else(|| "DEFINE needs a variable name".to_string())?;
     let (scope, after_scope) = take_scope(tail);
     tail = after_scope;
     let scope = scope.unwrap_or(DefineScope::Standard);
-    let kind = if tail.is_empty() || tail.starts_with('=') || tail.starts_with('"') || tail.starts_with('(') {
+    let kind = if tail.is_empty()
+        || tail.starts_with('=')
+        || tail.starts_with('"')
+        || tail.starts_with('(')
+    {
         None
     } else {
         let (word, after_type) = take_plain_word(tail);
@@ -784,17 +899,30 @@ impl Record<'_> {
             Expr::Call(f, args) if f.eq_ignore_ascii_case("ISUNIQUE") => {
                 let mut keys = Vec::new();
                 for a in args {
-                    let Expr::Var(name) = a else { return Err("ISUNIQUE takes field names".into()) };
-                    let k = self.field(name).ok_or_else(|| format!("ISUNIQUE: no field called {name} on this form"))?;
+                    let Expr::Var(name) = a else {
+                        return Err("ISUNIQUE takes field names".into());
+                    };
+                    let k = self
+                        .field(name)
+                        .ok_or_else(|| format!("ISUNIQUE: no field called {name} on this form"))?;
                     keys.push((k, self.buf[k].clone()));
                 }
                 let check = self.is_unique.ok_or("ISUNIQUE needs the form's saved records")?;
-                if check(&keys)? { Expr::Yes } else { Expr::No }
+                if check(&keys)? {
+                    Expr::Yes
+                } else {
+                    Expr::No
+                }
             }
-            Expr::Call(f, args) => Expr::Call(f.clone(), args.iter().map(|a| self.resolve_unique(a)).collect::<Result<_, _>>()?),
+            Expr::Call(f, args) => Expr::Call(
+                f.clone(),
+                args.iter().map(|a| self.resolve_unique(a)).collect::<Result<_, _>>()?,
+            ),
             Expr::Neg(x) => Expr::Neg(Box::new(self.resolve_unique(x)?)),
             Expr::Not(x) => Expr::Not(Box::new(self.resolve_unique(x)?)),
-            Expr::Bin(op, a, b) => Expr::Bin(*op, Box::new(self.resolve_unique(a)?), Box::new(self.resolve_unique(b)?)),
+            Expr::Bin(op, a, b) => {
+                Expr::Bin(*op, Box::new(self.resolve_unique(a)?), Box::new(self.resolve_unique(b)?))
+            }
             other => other.clone(),
         })
     }
@@ -810,7 +938,10 @@ impl Record<'_> {
             d.columns.push(Column::new(n.clone(), col));
         }
         if d.column("RECORDCOUNT").is_none() {
-            d.columns.push(Column::new("RECORDCOUNT", ColumnData::Number(vec![Some(self.record_count as f64)])));
+            d.columns.push(Column::new(
+                "RECORDCOUNT",
+                ColumnData::Number(vec![Some(self.record_count as f64)]),
+            ));
         }
         d
     }
@@ -891,7 +1022,13 @@ fn set(list: &mut Vec<(String, bool)>, names: &[String], on: bool) {
 /// Run statements. A DIALOG question stops here: the result is what is left
 /// to run after the answer (this body's remaining statements after those of
 /// the IF or Sub it is inside).
-fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: usize) -> Option<Vec<Stmt>> {
+fn exec(
+    p: &Program,
+    body: &[Stmt],
+    rec: &mut Record,
+    fx: &mut Effects,
+    depth: usize,
+) -> Option<Vec<Stmt>> {
     if depth > 32 {
         return None;
     }
@@ -912,22 +1049,37 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
                         false
                     }
                 };
-                if let Some(mut rest) = exec(p, if yes { then } else { otherwise }, rec, fx, depth + 1) {
+                if let Some(mut rest) =
+                    exec(p, if yes { then } else { otherwise }, rec, fx, depth + 1)
+                {
                     rest.extend(after());
                     return Some(rest);
                 }
             }
             Stmt::Assign { field, expr } => {
                 let d = rec.dataset();
-                let mut expr = match rec.resolve_unique(expr) { Ok(e) => e, Err(e) => { fx.problems.push(format!("ASSIGN {field}: {e}")); continue; } };
-                match p.objects.bind(&mut expr).and_then(|()| epi_analysis::program::eval_with_notes(&expr, &d, 0, &mut |s| fx.notes.push(format!("{field}: {s}")))) {
+                let mut expr = match rec.resolve_unique(expr) {
+                    Ok(e) => e,
+                    Err(e) => {
+                        fx.problems.push(format!("ASSIGN {field}: {e}"));
+                        continue;
+                    }
+                };
+                match p.objects.bind(&mut expr).and_then(|()| {
+                    epi_analysis::program::eval_with_notes(&expr, &d, 0, &mut |s| {
+                        fx.notes.push(format!("{field}: {s}"))
+                    })
+                }) {
                     Ok(v) => {
                         if let Some(i) = rec.field(field) {
                             let kind = rec.form.fields[i].def.kind;
                             rec.buf[i] = crate::model::val_text(kind, &v);
                         } else if rec.vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(field)) {
-                            if let Some(slot) = rec.vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(field)) {
-                                slot.1 = crate::model::val_text(epi_data::project::FieldType::Text, &v);
+                            if let Some(slot) =
+                                rec.vars.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(field))
+                            {
+                                slot.1 =
+                                    crate::model::val_text(epi_data::project::FieldType::Text, &v);
                             }
                             if define_scope_of(p, field) == Some(DefineScope::Permanent) {
                                 if let Err(e) = save_permanent_value(p, field, &v) {
@@ -943,10 +1095,24 @@ fn exec(p: &Program, body: &[Stmt], rec: &mut Record, fx: &mut Effects, depth: u
             }
             Stmt::Define(d) => match &d.expr {
                 Some(e) => {
-                    let mut expr = match rec.resolve_unique(e) { Ok(e) => e, Err(e) => { fx.problems.push(format!("DEFINE {}: {e}", d.name)); continue; } };
-                    match p.objects.bind(&mut expr).and_then(|()| epi_analysis::program::eval_with_notes(&expr, &rec.dataset(), 0, &mut |s| fx.notes.push(format!("{}: {s}", d.name)))) {
+                    let mut expr = match rec.resolve_unique(e) {
+                        Ok(e) => e,
+                        Err(e) => {
+                            fx.problems.push(format!("DEFINE {}: {e}", d.name));
+                            continue;
+                        }
+                    };
+                    match p.objects.bind(&mut expr).and_then(|()| {
+                        epi_analysis::program::eval_with_notes(&expr, &rec.dataset(), 0, &mut |s| {
+                            fx.notes.push(format!("{}: {s}", d.name))
+                        })
+                    }) {
                         Ok(v) => {
-                            set_cc_var(rec, &d.name, crate::model::val_text(epi_data::project::FieldType::Text, &v));
+                            set_cc_var(
+                                rec,
+                                &d.name,
+                                crate::model::val_text(epi_data::project::FieldType::Text, &v),
+                            );
                             if d.scope == DefineScope::Permanent {
                                 if let Err(e) = save_permanent_value(p, &d.name, &v) {
                                     fx.problems.push(format!("DEFINE {}: {e}", d.name));
@@ -1025,7 +1191,12 @@ mod tests {
             fields: fields
                 .iter()
                 .enumerate()
-                .map(|(k, (n, t))| StoredField { field_id: k as i64 + 1, page_id: 1, tab_index: k as i64, def: FieldDef::new(n, n, *t) })
+                .map(|(k, (n, t))| StoredField {
+                    field_id: k as i64 + 1,
+                    page_id: 1,
+                    tab_index: k as i64,
+                    def: FieldDef::new(n, n, *t),
+                })
                 .collect(),
         }
     }
@@ -1084,7 +1255,8 @@ End-Field
         let f = form(&[("Ill", FieldType::YesNo)]);
         let mut buf = vec![String::new(); f.fields.len()];
         let mut vars = Vec::new();
-        let rec = Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 7, is_unique: None };
+        let rec =
+            Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 7, is_unique: None };
         let d = rec.dataset();
         let e = epi_analysis::program::parse_expr("RECORDCOUNT + 1").unwrap();
         assert_eq!(eval(&e, &d, 0), Ok(Val::Num(8.0)));
@@ -1113,33 +1285,102 @@ End-Field
         let mut vars = Vec::new();
         let page = Scope::Page("General Demographics".into());
         buf[0] = "1".into();
-        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &page,
+            When::Before,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert_eq!(fx.enabled, [("Pregnant".to_string(), false), ("PregWeeks".to_string(), false)]);
         assert_eq!(fx.hidden, [("CountyFIPS".to_string(), true)]);
         buf[0] = "2".into();
-        let fx = run(&p, &page, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &page,
+            When::Before,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert_eq!(fx.enabled[0], ("Pregnant".to_string(), true));
 
         // ASSIGN with a function, the form's own prefix; a bare old date
         buf[4] = "1990-06-15".into();
         buf[5] = "2026-12-01".into();
         let dob = Scope::Field("dob".into());
-        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &dob,
+            When::After,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert_eq!(buf[6], "36");
         assert!(fx.dialogs.is_empty() && fx.goto.is_none(), "{fx:?}");
         buf[4] = "1890-01-01".into();
-        let fx = run(&p, &dob, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
-        assert_eq!(fx.dialogs, [("Verify Answer".to_string(), "Date of Birth cannot be before 1898.".to_string())]);
+        let fx = run(
+            &p,
+            &dob,
+            When::After,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
+        assert_eq!(
+            fx.dialogs,
+            [("Verify Answer".to_string(), "Date of Birth cannot be before 1898.".to_string())]
+        );
         assert_eq!(fx.goto.as_deref(), Some("DOB"));
 
         // Click with (+) (-)
         buf[7] = "Yes".into();
         buf[8] = "Yes".into();
-        run(&p, &Scope::Field("Ill".into()), When::Click, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        run(
+            &p,
+            &Scope::Field("Ill".into()),
+            When::Click,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert_eq!(buf[8], "No");
 
         // no block: nothing happens
-        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &Scope::Record,
+            When::Before,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert_eq!(fx, Effects::default());
     }
 
@@ -1150,7 +1391,8 @@ End-Field
             ("Note", FieldType::Text),
             ("เมือง", FieldType::Text),
         ]);
-        let p = parse(r#"
+        let p = parse(
+            r#"
 Field Village
     After
         // စစ်ဆေး
@@ -1164,20 +1406,44 @@ Field Village
         END
     End-After
 End-Field
-"#, &f.name);
+"#,
+            &f.name,
+        );
         assert!(p.problems.is_empty(), "{:?}", p.problems);
         assert!(p.skipped().is_empty(), "{:?}", p.skipped());
 
         let mut buf = vec!["ဘ".into(), String::new(), String::new()];
         let mut vars = Vec::new();
         let scope = Scope::Field("Village".into());
-        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &scope,
+            When::After,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(buf, ["ဘ", "မြို့", "กรุงเทพ"]);
         assert_eq!(fx.dialogs, [("စစ်ဆေး".to_string(), "ကျေးရွာ ကို စစ်ပါ".to_string())]);
 
         buf = vec!["က".into(), String::new(), String::new()];
-        let fx = run(&p, &scope, When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &scope,
+            When::After,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(buf, ["က", "", ""]);
     }
@@ -1205,12 +1471,21 @@ End-Field
     /// reads, and each statement either runs here or is listed as not run.
     #[test]
     fn cdc_samples_check_code() {
-        let Some(dir) = std::env::var_os("EPI_SAMPLES").map(std::path::PathBuf::from) else { return };
-        let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests/cc");
+        let Some(dir) = std::env::var_os("EPI_SAMPLES").map(std::path::PathBuf::from) else {
+            return;
+        };
+        let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp-enter-tests/cc");
         std::fs::create_dir_all(&out).unwrap();
         let (mut forms, mut blocks, mut problems) = (0, 0, Vec::new());
         let mut skipped: Vec<String> = Vec::new();
-        let mut mdbs: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb"))).collect();
+        let mut mdbs: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten())
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb")))
+            .collect();
         mdbs.sort();
         for m in mdbs {
             let db = out.join(format!("{}.db", m.file_stem().unwrap().to_string_lossy()));
@@ -1233,7 +1508,10 @@ End-Field
                 }
             }
         }
-        eprintln!("{forms} forms, {blocks} blocks; not run: {skipped:?}; unreadable: {}", problems.len());
+        eprintln!(
+            "{forms} forms, {blocks} blocks; not run: {skipped:?}; unreadable: {}",
+            problems.len()
+        );
         for x in &problems {
             eprintln!("  {x}");
         }
@@ -1243,19 +1521,43 @@ End-Field
     /// IF, THEN, ELSE and END need no line breaks between them.
     #[test]
     fn if_parts_on_any_line() {
-        let f = form(&[("A", FieldType::Number), ("B", FieldType::Number), ("C", FieldType::Number), ("Note", FieldType::Text)]);
+        let f = form(&[
+            ("A", FieldType::Number),
+            ("B", FieldType::Number),
+            ("C", FieldType::Number),
+            ("Note", FieldType::Text),
+        ]);
         let run_a = |code: &str, a: &str| {
             let p = parse(code, "Case");
-            assert!(p.problems.is_empty() && p.skipped().is_empty(), "{code}: {:?} {:?}", p.problems, p.skipped());
+            assert!(
+                p.problems.is_empty() && p.skipped().is_empty(),
+                "{code}: {:?} {:?}",
+                p.problems,
+                p.skipped()
+            );
             let mut buf = vec![a.to_string(), String::new(), String::new(), String::new()];
             let mut vars = Vec::new();
-            run(&p, &Scope::Field("A".into()), When::After, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+            run(
+                &p,
+                &Scope::Field("A".into()),
+                When::After,
+                &mut Record {
+                    form: &f,
+                    buf: &mut buf,
+                    vars: &mut vars,
+                    record_count: 0,
+                    is_unique: None,
+                },
+            );
             buf
         };
         let wrap = |body: &str| format!("Field A\nAfter\n{body}\nEnd-After\nEnd-Field");
         // all on one line
         assert_eq!(run_a(&wrap("IF A = 1 THEN ASSIGN B = 2 END"), "1")[1], "2");
-        assert_eq!(run_a(&wrap("IF A = 1 THEN ASSIGN B = 2 ELSE ASSIGN B = 3 END-IF"), "5")[1], "3");
+        assert_eq!(
+            run_a(&wrap("IF A = 1 THEN ASSIGN B = 2 ELSE ASSIGN B = 3 END-IF"), "5")[1],
+            "3"
+        );
         // ELSE with its statement
         let code = wrap("IF A = 1 THEN\nASSIGN B = 2\nELSE ASSIGN B = 3\nASSIGN C = 4\nEND");
         let b = run_a(&code, "9");
@@ -1263,9 +1565,16 @@ End-Field
         // THEN on its own line
         assert_eq!(run_a(&wrap("IF A = 1\nTHEN\nASSIGN B = 2\nEND"), "1")[1], "2");
         // the words inside quotes stay text
-        assert_eq!(run_a(&wrap("IF A = 1 THEN ASSIGN Note = \"IF THEN ELSE END\" END"), "1")[3], "IF THEN ELSE END");
+        assert_eq!(
+            run_a(&wrap("IF A = 1 THEN ASSIGN Note = \"IF THEN ELSE END\" END"), "1")[3],
+            "IF THEN ELSE END"
+        );
         // nested, one line each
-        assert_eq!(run_a(&wrap("IF A > 0 THEN IF A > 5 THEN ASSIGN B = 2 ELSE ASSIGN B = 1 END END"), "3")[1], "1");
+        assert_eq!(
+            run_a(&wrap("IF A > 0 THEN IF A > 5 THEN ASSIGN B = 2 ELSE ASSIGN B = 1 END END"), "3")
+                [1],
+            "1"
+        );
     }
 
     #[test]
@@ -1282,11 +1591,25 @@ End-Field
         std::env::set_var("EPIINFO_HOME", &home);
 
         let f = form(&[]);
-        let p = parse("Record\nBefore\nDEFINE Saved PERMANENT NUMERIC = 99\nEnd-Before\nEnd-Record", "Case");
+        let p = parse(
+            "Record\nBefore\nDEFINE Saved PERMANENT NUMERIC = 99\nEnd-Before\nEnd-Record",
+            "Case",
+        );
         assert!(p.problems.is_empty(), "{:?}", p.problems);
         let mut buf = Vec::new();
         let mut vars = Vec::new();
-        let fx = run(&p, &Scope::Record, When::Before, &mut Record { form: &f, buf: &mut buf, vars: &mut vars, record_count: 0, is_unique: None });
+        let fx = run(
+            &p,
+            &Scope::Record,
+            When::Before,
+            &mut Record {
+                form: &f,
+                buf: &mut buf,
+                vars: &mut vars,
+                record_count: 0,
+                is_unique: None,
+            },
+        );
         assert!(fx.problems.is_empty(), "{:?}", fx.problems);
         assert_eq!(vars.iter().find(|(n, _)| n == "Saved").map(|(_, v)| v.as_str()), Some("99"));
 
@@ -1304,13 +1627,25 @@ End-Field
 
     #[test]
     fn small_syntax_points() {
-        assert_eq!(tidy_expr("DOB < 01/01/1898 AND X = \"1/2/2000\""), "DOB < \"01/01/1898\" AND X = \"1/2/2000\"");
+        assert_eq!(
+            tidy_expr("DOB < 01/01/1898 AND X = \"1/2/2000\""),
+            "DOB < \"01/01/1898\" AND X = \"1/2/2000\""
+        );
         assert_eq!(tidy_expr("[Date of Onset] > 3"), "Date_of_Onset > 3");
-        assert_eq!(names("Pregnant, PregWeeks  [Other One]"), ["Pregnant", "PregWeeks", "Other One"]);
-        assert_eq!(dialog("\"Check it\"  TITLETEXT=\"Verify\""), Some(("Check it".into(), "Verify".into())));
+        assert_eq!(
+            names("Pregnant, PregWeeks  [Other One]"),
+            ["Pregnant", "PregWeeks", "Other One"]
+        );
+        assert_eq!(
+            dialog("\"Check it\"  TITLETEXT=\"Verify\""),
+            Some(("Check it".into(), "Verify".into()))
+        );
         assert_eq!(dialog("\"Age?\" Age"), None);
         assert_eq!(strip_comment("ASSIGN A = \"http://x\" // note"), "ASSIGN A = \"http://x\" ");
-        assert_eq!(strip_comment("EXECUTE http://www.cdc.gov/flu/ // CDC"), "EXECUTE http://www.cdc.gov/flu/ ");
+        assert_eq!(
+            strip_comment("EXECUTE http://www.cdc.gov/flu/ // CDC"),
+            "EXECUTE http://www.cdc.gov/flu/ "
+        );
         let p = parse("Field A\nAfter\nIF A = 1 THEN ASSIGN B = 2\nEND\nEnd-After\nEnd-Field", "F");
         assert!(p.problems.is_empty(), "{:?}", p.problems);
         assert!(matches!(&p.blocks[0].body[0], Stmt::If { then, .. } if then.len() == 1));

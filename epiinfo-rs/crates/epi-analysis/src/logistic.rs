@@ -21,27 +21,58 @@ pub struct LogisticResult {
     pub note: Option<String>,
 }
 
-pub fn logistic(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], confidence: f64) -> Result<LogisticResult, ModelError> {
+pub fn logistic(
+    data: &epi_data::Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    confidence: f64,
+) -> Result<LogisticResult, ModelError> {
     fit(data, outcome, terms, None, None, confidence, true)
 }
 
 /// LOGISTIC ... WEIGHTVAR=: frequency weights (any positive number).
-pub fn logistic_weighted(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], weight: Option<&str>, confidence: f64) -> Result<LogisticResult, ModelError> {
+pub fn logistic_weighted(
+    data: &epi_data::Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    weight: Option<&str>,
+    confidence: f64,
+) -> Result<LogisticResult, ModelError> {
     fit(data, outcome, terms, None, weight, confidence, true)
 }
 
 /// LOGISTIC … NOINTERCEPT: as [`logistic_weighted`] without the constant.
-pub fn logistic_no_intercept(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], weight: Option<&str>, confidence: f64) -> Result<LogisticResult, ModelError> {
+pub fn logistic_no_intercept(
+    data: &epi_data::Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    weight: Option<&str>,
+    confidence: f64,
+) -> Result<LogisticResult, ModelError> {
     fit(data, outcome, terms, None, weight, confidence, false)
 }
 
 /// Conditional logistic regression for matched data (LOGISTIC ... MATCHVAR=):
 /// `match_var` identifies each record's matched set.
-pub fn logistic_matched(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], match_var: &str, confidence: f64) -> Result<LogisticResult, ModelError> {
+pub fn logistic_matched(
+    data: &epi_data::Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    match_var: &str,
+    confidence: f64,
+) -> Result<LogisticResult, ModelError> {
     fit(data, outcome, terms, Some(match_var), None, confidence, true)
 }
 
-fn fit(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], match_var: Option<&str>, weight: Option<&str>, confidence: f64, intercept: bool) -> Result<LogisticResult, ModelError> {
+fn fit(
+    data: &epi_data::Dataset,
+    outcome: &str,
+    terms: &[TermSpec],
+    match_var: Option<&str>,
+    weight: Option<&str>,
+    confidence: f64,
+    intercept: bool,
+) -> Result<LogisticResult, ModelError> {
     let extra: Vec<&str> = match_var.into_iter().chain(weight).collect();
     let d = match match_var {
         None => design_full(data, outcome, terms, &extra, intercept)?,
@@ -50,7 +81,9 @@ fn fit(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], match_var: O
     let w = row_weights(data, &d, weight)?;
     let out = d.outcome;
     let y: Vec<f64> = match &out.data {
-        ColumnData::YesNo(v) => d.rows.iter().map(|&i| if v[i] == Some(true) { 1.0 } else { 0.0 }).collect(),
+        ColumnData::YesNo(v) => {
+            d.rows.iter().map(|&i| if v[i] == Some(true) { 1.0 } else { 0.0 }).collect()
+        }
         ColumnData::Number(v) => {
             let y: Vec<f64> = d.rows.iter().map(|&i| v[i].unwrap_or(f64::NAN)).collect();
             if y.iter().any(|&a| a != 0.0 && a != 1.0) {
@@ -61,7 +94,18 @@ fn fit(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], match_var: O
         _ => return Err(ModelError::OutcomeNotBinary(out.name.clone())),
     };
     let (fit, matched) = match match_var {
-        None => (epi_stats::logistic::logistic_fit(&y, &d.x, w.as_deref(), &d.names, confidence, intercept).map_err(ModelError::Fit)?, None),
+        None => (
+            epi_stats::logistic::logistic_fit(
+                &y,
+                &d.x,
+                w.as_deref(),
+                &d.names,
+                confidence,
+                intercept,
+            )
+            .map_err(ModelError::Fit)?,
+            None,
+        ),
         Some(mv) => {
             let c = data.column(mv).expect("checked by design");
             // matched-set number from the MATCHVAR value
@@ -77,7 +121,8 @@ fn fit(data: &epi_data::Dataset, outcome: &str, terms: &[TermSpec], match_var: O
                     })
                 })
                 .collect();
-            let f = epi_stats::logistic::conditional_logistic(&y, &d.x, &set, &d.names, confidence).map_err(ModelError::Fit)?;
+            let f = epi_stats::logistic::conditional_logistic(&y, &d.x, &set, &d.names, confidence)
+                .map_err(ModelError::Fit)?;
             (f, Some(c.name.clone()))
         }
     };

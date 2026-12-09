@@ -160,7 +160,8 @@ pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
     let grand = d.iter().map(|x| x.total).sum::<f64>() / n_total;
 
     let ss_between: f64 = d.iter().map(|x| x.obs * (x.mean - grand).powi(2)).sum();
-    let ss_within: f64 = d.iter().map(|x| if x.obs > 1.0 { (x.obs - 1.0) * x.variance } else { 0.0 }).sum();
+    let ss_within: f64 =
+        d.iter().map(|x| if x.obs > 1.0 { (x.obs - 1.0) * x.variance } else { 0.0 }).sum();
     let (df_b, df_w) = (k as f64 - 1.0, n_total - k as f64);
     let (ms_b, ms_w) = (ss_between / df_b, ss_within / df_w);
     let f = ms_b / ms_w;
@@ -217,7 +218,14 @@ pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
         let sp = (((a.obs - 1.0) * a.variance + (b.obs - 1.0) * b.variance) / df).sqrt();
         let se = sp * (1.0 / a.obs + 1.0 / b.obs).sqrt();
         let tq = t_quantile_upper(0.025, df);
-        let pooled = TTest { diff, lower: diff - tq * se, upper: diff + tq * se, t: diff / se, df, p: t_two_sided(diff / se, df) };
+        let pooled = TTest {
+            diff,
+            lower: diff - tq * se,
+            upper: diff + tq * se,
+            t: diff / se,
+            df,
+            p: t_two_sided(diff / se, df),
+        };
         // Welch–Satterthwaite
         let (va, vb) = (a.variance / a.obs, b.variance / b.obs);
         let se_u = (va + vb).sqrt();

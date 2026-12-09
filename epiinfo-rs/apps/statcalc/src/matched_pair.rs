@@ -87,58 +87,67 @@ impl MatchedPairPanel {
 
         ui.label(RichText::new("Odds ratio").heading().size(16.0));
         ui.add_space(4.0);
-        egui::Grid::new("mp_or").striped(true).spacing([32.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-            ui.label("");
-            right(ui, RichText::new("Estimate").strong());
-            right(ui, RichText::new("Lower 95%").strong());
-            right(ui, RichText::new("Upper 95%").strong());
-            ui.label("");
-            ui.end_row();
-            ui.label("Odds ratio");
-            right(ui, num(r.odds_ratio));
-            let (tl, tu) = r.taylor.map(|(a, b)| (num(a), num(b))).unwrap_or(("Undefined".into(), "Undefined".into()));
-            right(ui, tl);
-            right(ui, tu);
-            ui.label(RichText::new("Taylor series").weak());
-            ui.end_row();
-            ui.label("");
-            ui.label("");
-            right(ui, num(r.exact.0));
-            right(ui, num(r.exact.1));
-            ui.label(RichText::new("Exact").weak());
-            ui.end_row();
-        });
+        egui::Grid::new("mp_or").striped(true).spacing([32.0, 6.0]).min_col_width(80.0).show(
+            ui,
+            |ui| {
+                ui.label("");
+                right(ui, RichText::new("Estimate").strong());
+                right(ui, RichText::new("Lower 95%").strong());
+                right(ui, RichText::new("Upper 95%").strong());
+                ui.label("");
+                ui.end_row();
+                ui.label("Odds ratio");
+                right(ui, num(r.odds_ratio));
+                let (tl, tu) = r
+                    .taylor
+                    .map(|(a, b)| (num(a), num(b)))
+                    .unwrap_or(("Undefined".into(), "Undefined".into()));
+                right(ui, tl);
+                right(ui, tu);
+                ui.label(RichText::new("Taylor series").weak());
+                ui.end_row();
+                ui.label("");
+                ui.label("");
+                right(ui, num(r.exact.0));
+                right(ui, num(r.exact.1));
+                ui.label(RichText::new("Exact").weak());
+                ui.end_row();
+            },
+        );
 
         ui.add_space(16.0);
         ui.label(RichText::new("Statistical tests").heading().size(16.0));
         ui.add_space(4.0);
-        egui::Grid::new("mp_tests").striped(true).spacing([32.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-            ui.label("");
-            right(ui, RichText::new("Chi-square").strong());
-            right(ui, RichText::new("1-tailed p").strong());
-            right(ui, RichText::new("2-tailed p").strong());
-            ui.end_row();
-            ui.label("McNemar, uncorrected");
-            right(ui, format!("{:.4}", r.mcnemar));
-            ui.label("");
-            right(ui, p(r.mcnemar_p));
-            ui.end_row();
-            ui.label("McNemar, corrected");
-            right(ui, format!("{:.4}", r.mcnemar_corrected));
-            ui.label("");
-            right(ui, p(r.mcnemar_corrected_p));
-            ui.end_row();
-            ui.label("Mid-p exact");
-            ui.label("");
-            right(ui, p(r.mid_p_one_tailed));
-            right(ui, p(r.mid_p_two_tailed));
-            ui.end_row();
-            ui.label("Fisher exact");
-            ui.label("");
-            right(ui, p(r.exact_p_one_tailed));
-            right(ui, p(r.exact_p_two_tailed));
-            ui.end_row();
-        });
+        egui::Grid::new("mp_tests").striped(true).spacing([32.0, 6.0]).min_col_width(80.0).show(
+            ui,
+            |ui| {
+                ui.label("");
+                right(ui, RichText::new("Chi-square").strong());
+                right(ui, RichText::new("1-tailed p").strong());
+                right(ui, RichText::new("2-tailed p").strong());
+                ui.end_row();
+                ui.label("McNemar, uncorrected");
+                right(ui, format!("{:.4}", r.mcnemar));
+                ui.label("");
+                right(ui, p(r.mcnemar_p));
+                ui.end_row();
+                ui.label("McNemar, corrected");
+                right(ui, format!("{:.4}", r.mcnemar_corrected));
+                ui.label("");
+                right(ui, p(r.mcnemar_corrected_p));
+                ui.end_row();
+                ui.label("Mid-p exact");
+                ui.label("");
+                right(ui, p(r.mid_p_one_tailed));
+                right(ui, p(r.mid_p_two_tailed));
+                ui.end_row();
+                ui.label("Fisher exact");
+                ui.label("");
+                right(ui, p(r.exact_p_one_tailed));
+                right(ui, p(r.exact_p_two_tailed));
+                ui.end_row();
+            },
+        );
 
         ui.add_space(12.0);
         let d = pairs.discordant();
@@ -161,9 +170,17 @@ impl MatchedPairPanel {
 }
 
 fn num(v: f64) -> String {
-    if v.is_infinite() { "Infinity".into() } else { format!("{v:.4}") }
+    if v.is_infinite() {
+        "Infinity".into()
+    } else {
+        format!("{v:.4}")
+    }
 }
 
 fn p(v: f64) -> String {
-    if v < 1e-4 { format!("{v:.2e}") } else { format!("{v:.4}") }
+    if v < 1e-4 {
+        format!("{v:.2e}")
+    } else {
+        format!("{v:.4}")
+    }
 }

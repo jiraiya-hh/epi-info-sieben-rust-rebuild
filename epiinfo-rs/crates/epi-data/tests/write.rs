@@ -11,10 +11,20 @@ fn sample() -> Dataset {
     Dataset {
         columns: vec![
             Column::new("AGE", ColumnData::Number(vec![Some(34.0), Some(7.25), None])),
-            Column::new("NAME", ColumnData::Text(vec![Some("Smith, \"Jo\"".into()), Some("မောင်မောင်".into()), None])),
+            Column::new(
+                "NAME",
+                ColumnData::Text(vec![Some("Smith, \"Jo\"".into()), Some("မောင်မောင်".into()), None]),
+            ),
             Column::new("ILL", ColumnData::YesNo(vec![Some(true), Some(false), None])),
             Column::new("ONSET", ColumnData::Date(vec![d(1940, 4, 18), None, d(2026, 11, 30)])),
-            Column::new("SUPPER", ColumnData::DateTime(vec![DateTime::new(d(1940, 4, 18).unwrap(), 19, 30, 0), None, DateTime::new(d(1940, 4, 18).unwrap(), 22, 0, 0)])),
+            Column::new(
+                "SUPPER",
+                ColumnData::DateTime(vec![
+                    DateTime::new(d(1940, 4, 18).unwrap(), 19, 30, 0),
+                    None,
+                    DateTime::new(d(1940, 4, 18).unwrap(), 22, 0, 0),
+                ]),
+            ),
         ],
     }
 }
@@ -47,7 +57,13 @@ fn sqlite_round_trip() {
 fn append_replace_and_refuse() {
     for sqlite in [false, true] {
         let p = tmp(if sqlite { "modes.db" } else { "modes.csv" });
-        let w = |mode| if sqlite { write_sqlite(&p, "T", &sample(), mode) } else { write_csv(&p, &sample(), mode) };
+        let w = |mode| {
+            if sqlite {
+                write_sqlite(&p, "T", &sample(), mode)
+            } else {
+                write_csv(&p, &sample(), mode)
+            }
+        };
         let read = || epi_data::open(&p, sqlite.then_some("T")).unwrap();
         w(WriteMode::New).unwrap();
         let e = w(WriteMode::New).unwrap_err().to_string();
@@ -59,11 +75,22 @@ fn append_replace_and_refuse() {
         // APPEND with a column the target lacks: refused, nothing dropped
         let mut more = sample();
         more.columns.push(Column::new("EXTRA", ColumnData::Number(vec![Some(1.0); 3])));
-        let e = if sqlite { write_sqlite(&p, "T", &more, WriteMode::Append) } else { write_csv(&p, &more, WriteMode::Append) }.unwrap_err().to_string();
+        let e = if sqlite {
+            write_sqlite(&p, "T", &more, WriteMode::Append)
+        } else {
+            write_csv(&p, &more, WriteMode::Append)
+        }
+        .unwrap_err()
+        .to_string();
         assert!(e.contains("EXTRA"), "{e}");
         // APPEND with fewer columns: the rest stay empty
         let fewer = Dataset { columns: sample().columns[..1].to_vec() };
-        if sqlite { write_sqlite(&p, "T", &fewer, WriteMode::Append) } else { write_csv(&p, &fewer, WriteMode::Append) }.unwrap();
+        if sqlite {
+            write_sqlite(&p, "T", &fewer, WriteMode::Append)
+        } else {
+            write_csv(&p, &fewer, WriteMode::Append)
+        }
+        .unwrap();
         let back = read();
         assert_eq!(back.rows(), 6);
         assert!(back.column("NAME").unwrap().data.is_missing(4));

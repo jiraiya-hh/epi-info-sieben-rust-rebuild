@@ -54,10 +54,18 @@ fn val_from_json(v: &serde_json::Value) -> Option<Val> {
 
 /// Every PERMANENT variable, by name: (declared kind, value).
 pub fn load_permanents() -> BTreeMap<String, (Option<String>, Val)> {
-    let Some(path) = permanent_file() else { return Default::default(); };
-    let Ok(text) = std::fs::read_to_string(&path) else { return Default::default(); };
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { return Default::default(); };
-    let Some(obj) = json.as_object() else { return Default::default(); };
+    let Some(path) = permanent_file() else {
+        return Default::default();
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Default::default();
+    };
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Default::default();
+    };
+    let Some(obj) = json.as_object() else {
+        return Default::default();
+    };
     obj.iter()
         .filter_map(|(name, entry)| {
             let kind = entry.get("kind").and_then(|k| k.as_str().map(str::to_string));
@@ -69,15 +77,20 @@ pub fn load_permanents() -> BTreeMap<String, (Option<String>, Val)> {
 
 /// Write the PERMANENT variables to their file (atomically).
 pub fn save_permanent_file(map: &BTreeMap<String, (Option<String>, Val)>) -> Result<(), String> {
-    let Some(path) = permanent_file() else { return Ok(()); };
+    let Some(path) = permanent_file() else {
+        return Ok(());
+    };
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let entries: serde_json::Map<String, serde_json::Value> = map
         .iter()
-        .map(|(name, (kind, value))| (name.clone(), serde_json::json!({"kind": kind, "value": val_to_json(value)})))
+        .map(|(name, (kind, value))| {
+            (name.clone(), serde_json::json!({"kind": kind, "value": val_to_json(value)}))
+        })
         .collect();
-    let text = serde_json::to_string_pretty(&serde_json::Value::Object(entries)).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&serde_json::Value::Object(entries))
+        .map_err(|e| e.to_string())?;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, &text).map_err(|e| format!("{}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {e}", path.display()))?;

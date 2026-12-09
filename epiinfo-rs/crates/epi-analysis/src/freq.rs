@@ -68,7 +68,12 @@ pub fn freq(data: &Dataset, variable: &str, opts: &FreqOptions) -> Result<FreqTa
     freq_rows(data, variable, opts, 0..data.rows())
 }
 
-pub(crate) fn freq_rows(data: &Dataset, variable: &str, opts: &FreqOptions, rows: impl Iterator<Item = usize>) -> Result<FreqTable, FreqError> {
+pub(crate) fn freq_rows(
+    data: &Dataset,
+    variable: &str,
+    opts: &FreqOptions,
+    rows: impl Iterator<Item = usize>,
+) -> Result<FreqTable, FreqError> {
     let include_missing = opts.include_missing;
     let col = data.column(variable).ok_or_else(|| FreqError::NoSuchVariable(variable.into()))?;
     let key_of = |i: usize| key(&col.data, i);
@@ -116,5 +121,11 @@ pub(crate) fn freq_rows(data: &Dataset, variable: &str, opts: &FreqOptions, rows
             }
         })
         .collect();
-    Ok(FreqTable { variable: col.name.clone(), rows, total, missing: if include_missing { 0 } else { missing }, method })
+    Ok(FreqTable {
+        variable: col.name.clone(),
+        rows,
+        total,
+        missing: if include_missing { 0 } else { missing },
+        method,
+    })
 }

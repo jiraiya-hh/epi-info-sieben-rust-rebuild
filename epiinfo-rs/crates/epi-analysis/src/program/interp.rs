@@ -7,12 +7,15 @@
 //! (and, inside IF, only the records of that branch). One leniency: ASSIGN to
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
-use super::parser::{BinOp, DefineScope, DisplayFilter, Expr, Located, RecodeFrom, RunPgm, Source, Stmt, TypeoutStyle};
+use super::parser::{
+    BinOp, DefineScope, DisplayFilter, Expr, Located, RecodeFrom, RunPgm, Source, Stmt,
+    TypeoutStyle,
+};
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
-use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
 use epi_data::db::{Db, Val as DbVal};
+use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
 use std::path::{Path, PathBuf};
 
 /// A value during evaluation.
@@ -124,7 +127,10 @@ pub enum AskKind {
     Choice(Vec<String>),
     /// A file path (to save to, if `write`), with the extensions the file
     /// window offers (empty: the window's usual data/output files).
-    File { write: bool, extensions: Vec<String> },
+    File {
+        write: bool,
+        extensions: Vec<String>,
+    },
 }
 
 /// What answers DIALOG: given the question, the answer as typed, or None
@@ -180,7 +186,11 @@ impl Default for Settings {
 
 impl Settings {
     fn show(&self) -> report::Show {
-        report::Show { percents: self.percents, statistics: self.statistics.enabled(), level: self.statistics }
+        report::Show {
+            percents: self.percents,
+            statistics: self.statistics.enabled(),
+            level: self.statistics,
+        }
     }
 
     /// Yes/No/missing labels as SET asked (the defaults stay as they are).
@@ -259,7 +269,8 @@ impl Session {
             .split_once('/')
             .filter(|(first, _)| first.eq_ignore_ascii_case("Projects"))
             .map(|(_, rest)| rest.to_string());
-        for proj in [self.runpgm_project.as_ref(), self.source_file.as_ref()].into_iter().flatten() {
+        for proj in [self.runpgm_project.as_ref(), self.source_file.as_ref()].into_iter().flatten()
+        {
             let mut dir = proj.parent();
             while let Some(d) = dir {
                 for try_path in std::iter::once(path).chain(without_projects.as_deref()) {
@@ -282,9 +293,16 @@ impl Session {
             }
             let all = self.selection();
             if let Err(mut error) = self.exec(s, &all) {
-                if let (Some(data), Some(name)) = (&self.data, error.message.strip_prefix("there is no variable called \"").and_then(|s| s.strip_suffix('"'))) {
+                if let (Some(data), Some(name)) = (
+                    &self.data,
+                    error
+                        .message
+                        .strip_prefix("there is no variable called \"")
+                        .and_then(|s| s.strip_suffix('"')),
+                ) {
                     let prefix = name.to_lowercase();
-                    let mut matches = data.columns.iter().filter(|c| c.name.to_lowercase().starts_with(&prefix));
+                    let mut matches =
+                        data.columns.iter().filter(|c| c.name.to_lowercase().starts_with(&prefix));
                     if let (Some(column), None) = (matches.next(), matches.next()) {
                         error.message.push_str(&format!(". Did you mean {}?", column.name));
                     }
@@ -298,9 +316,14 @@ impl Session {
     /// Parse and run one program's text, with the RUNPGM depth guard.
     fn run_program_src(&mut self, src: &str, label: &str, line: usize) -> Result<(), RunError> {
         if self.depth >= 10 {
-            return Err(RunError { line, message: "RUNPGM goes more than 10 programs deep (does a program run itself?)".into() });
+            return Err(RunError {
+                line,
+                message: "RUNPGM goes more than 10 programs deep (does a program run itself?)"
+                    .into(),
+            });
         }
-        let prog = super::parse(src).map_err(|e| RunError { line, message: format!("{label}: {e}") })?;
+        let prog =
+            super::parse(src).map_err(|e| RunError { line, message: format!("{label}: {e}") })?;
         self.say(format!("\n  RUNPGM {label}\n"));
         self.depth += 1;
         let r = self.run(&prog);
@@ -310,7 +333,8 @@ impl Session {
 
     /// The text of the program `name` saved in `project`, if any.
     fn project_program(project: &std::path::Path, name: &str) -> Result<Option<String>, String> {
-        let programs = epi_data::programs(project).map_err(|e| format!("{}: {e}", project.display()))?;
+        let programs =
+            epi_data::programs(project).map_err(|e| format!("{}: {e}", project.display()))?;
         Ok(programs.into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| c))
     }
 
@@ -368,23 +392,38 @@ impl Session {
     /// a condition before any READ.
     fn constant_record(&self) -> Dataset {
         Dataset {
-            columns: self.globals.iter().map(|(name, v)| {
-                let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(v));
-                let data = build(kind, &[v.clone()]).unwrap_or_else(|_| ColumnData::Text(vec![Some(show(v))]));
-                Column::new(name.clone(), data)
-            }).collect(),
+            columns: self
+                .globals
+                .iter()
+                .map(|(name, v)| {
+                    let kind = self
+                        .global_kind(name)
+                        .and_then(|k| kind_from_define(&k))
+                        .unwrap_or_else(|| val_kind(v));
+                    let data = build(kind, &[v.clone()])
+                        .unwrap_or_else(|_| ColumnData::Text(vec![Some(show(v))]));
+                    Column::new(name.clone(), data)
+                })
+                .collect(),
         }
     }
 
     /// Names for `*` (all variables except hidden ones).
     fn star_names(&self, d: &Dataset) -> Vec<String> {
-        d.names().iter().filter(|n| !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(n))).map(|n| n.to_string()).collect()
+        d.names()
+            .iter()
+            .filter(|n| !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(n)))
+            .map(|n| n.to_string())
+            .collect()
     }
 
     fn freq_names(&self, data: &Dataset, vars: &[String], except: &[String]) -> Vec<String> {
         if vars.is_empty() || vars.iter().any(|v| v == "*") {
             let excluded = self.group_members(except);
-            self.star_names(data).into_iter().filter(|v| !excluded.iter().any(|e| e.eq_ignore_ascii_case(v))).collect()
+            self.star_names(data)
+                .into_iter()
+                .filter(|v| !excluded.iter().any(|e| e.eq_ignore_ascii_case(v)))
+                .collect()
         } else {
             self.group_members(vars)
         }
@@ -393,20 +432,34 @@ impl Session {
     fn group_members(&self, names: &[String]) -> Vec<String> {
         let mut fields: Vec<String> = Vec::new();
         for name in names {
-            let members = self.groups.get(&name.to_ascii_uppercase()).map(Vec::as_slice)
+            let members = self
+                .groups
+                .get(&name.to_ascii_uppercase())
+                .map(Vec::as_slice)
                 .unwrap_or_else(|| std::slice::from_ref(name));
             for member in members {
-                if !fields.iter().any(|f| f.eq_ignore_ascii_case(member)) { fields.push(member.clone()); }
+                if !fields.iter().any(|f| f.eq_ignore_ascii_case(member)) {
+                    fields.push(member.clone());
+                }
             }
         }
         fields
     }
 
     fn confirm_delete(&mut self, target: String, silent: bool) -> Result<(), String> {
-        if silent { return Ok(()); }
+        if silent {
+            return Ok(());
+        }
         let ask = Ask { title: "Confirm deletion".into(), prompt: target, kind: AskKind::YesNo };
         match self.asker.as_mut().and_then(|a| (a.0)(&ask)) {
-            Some(v) if matches!(v.to_ascii_lowercase().as_str(), "yes" | "y" | "1" | "(+)" | "true") => Ok(()),
+            Some(v)
+                if matches!(
+                    v.to_ascii_lowercase().as_str(),
+                    "yes" | "y" | "1" | "(+)" | "true"
+                ) =>
+            {
+                Ok(())
+            }
             _ => Err("Deletion cancelled.".into()),
         }
     }
@@ -424,8 +477,9 @@ impl Session {
         }
         let what = self.last_read.as_ref().and_then(|(_, w)| w.clone());
         let forms = epi_data::sqlite::list_forms(&file).ok()?;
-        let is_form = what.as_ref().is_some_and(|w| forms.iter().any(|f| f.eq_ignore_ascii_case(w)))
-            || (what.is_none() && forms.len() == 1);
+        let is_form =
+            what.as_ref().is_some_and(|w| forms.iter().any(|f| f.eq_ignore_ascii_case(w)))
+                || (what.is_none() && forms.len() == 1);
         if is_form {
             let form = what.or_else(|| forms.first().cloned())?;
             return Some(WriteTarget::Project { file, form });
@@ -436,8 +490,9 @@ impl Session {
             return None;
         }
         let tables = epi_data::sqlite::list_tables(&file).ok()?;
-        let is_table = what.as_ref().is_some_and(|w| tables.iter().any(|t| t.eq_ignore_ascii_case(w)))
-            || (what.is_none() && tables.len() == 1);
+        let is_table =
+            what.as_ref().is_some_and(|w| tables.iter().any(|t| t.eq_ignore_ascii_case(w)))
+                || (what.is_none() && tables.len() == 1);
         if is_table {
             let table = what.or_else(|| tables.first().cloned())?;
             return Some(WriteTarget::Table { file, table });
@@ -447,21 +502,36 @@ impl Session {
 
     /// The `UniqueKey` of each record `hit` selects (project forms only).
     fn project_keys(&self, d: &Dataset, hit: &[bool]) -> Result<Vec<i64>, String> {
-        let Some(col) = d.column("UniqueKey") else { return Err("the open data has no UniqueKey column to match records by".into()) };
-        let ColumnData::Number(v) = &col.data else { return Err("the UniqueKey column is not numeric".into()) };
+        let Some(col) = d.column("UniqueKey") else {
+            return Err("the open data has no UniqueKey column to match records by".into());
+        };
+        let ColumnData::Number(v) = &col.data else {
+            return Err("the UniqueKey column is not numeric".into());
+        };
         let mut out = Vec::new();
         for (i, keep) in hit.iter().enumerate() {
             if *keep {
-                out.push(v[i].map(|x| x as i64).ok_or_else(|| "a record is missing its UniqueKey".to_string())?);
+                out.push(
+                    v[i].map(|x| x as i64)
+                        .ok_or_else(|| "a record is missing its UniqueKey".to_string())?,
+                );
             }
         }
         Ok(out)
     }
 
     /// `(row, UniqueKey)` for every record `cond` matches (UNDELETE).
-    fn row_keys_matching(&self, d: &Dataset, cond: &Option<Expr>) -> Result<Vec<(usize, i64)>, String> {
-        let Some(col) = d.column("UniqueKey") else { return Err("the open data has no UniqueKey column to match records by".into()) };
-        let ColumnData::Number(v) = &col.data else { return Err("the UniqueKey column is not numeric".into()) };
+    fn row_keys_matching(
+        &self,
+        d: &Dataset,
+        cond: &Option<Expr>,
+    ) -> Result<Vec<(usize, i64)>, String> {
+        let Some(col) = d.column("UniqueKey") else {
+            return Err("the open data has no UniqueKey column to match records by".into());
+        };
+        let ColumnData::Number(v) = &col.data else {
+            return Err("the UniqueKey column is not numeric".into());
+        };
         let mut out = Vec::new();
         for i in 0..d.rows() {
             let ok = match cond {
@@ -469,7 +539,11 @@ impl Session {
                 Some(e) => truthy(&eval(e, d, i)?),
             };
             if ok {
-                out.push((i, v[i].map(|x| x as i64).ok_or_else(|| "a record is missing its UniqueKey".to_string())?));
+                out.push((
+                    i,
+                    v[i].map(|x| x as i64)
+                        .ok_or_else(|| "a record is missing its UniqueKey".to_string())?,
+                ));
             }
         }
         Ok(out)
@@ -477,10 +551,18 @@ impl Session {
 
     /// The SQLite `rowid` of each record `hit` selects, in the same full-table
     /// scan order `epi_data::sqlite::read_table` used.
-    fn table_rowids(&self, file: &Path, table: &str, d: &Dataset, hit: &[bool]) -> Result<Vec<i64>, String> {
+    fn table_rowids(
+        &self,
+        file: &Path,
+        table: &str,
+        d: &Dataset,
+        hit: &[bool],
+    ) -> Result<Vec<i64>, String> {
         let db = Db::sqlite(file).map_err(|e| e.to_string())?;
         let actual = db.table(table).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
-        let rows = db.rows(&format!("SELECT rowid FROM {}", super::delete::quote(&actual)), &[]).map_err(|e| e.to_string())?;
+        let rows = db
+            .rows(&format!("SELECT rowid FROM {}", super::delete::quote(&actual)), &[])
+            .map_err(|e| e.to_string())?;
         if rows.len() != d.rows() {
             return Err("the table changed since READ; READ it again before DELETE".into());
         }
@@ -513,9 +595,16 @@ impl Session {
 
     /// Back up before a permanent project delete: the whole SQLite file, or
     /// the rows about to go as CSVs under the settings folder for PostgreSQL.
-    fn backup_before_delete(&self, file: &Path, proj: &epi_data::project::Project, plan: &epi_data::project::CascadePlan) -> Result<String, String> {
+    fn backup_before_delete(
+        &self,
+        file: &Path,
+        proj: &epi_data::project::Project,
+        plan: &epi_data::project::CascadePlan,
+    ) -> Result<String, String> {
         if proj.is_shared() {
-            let dir = super::permanent::settings_dir().map(|d| d.join("backups")).ok_or_else(|| "no settings folder to write the backup into".to_string())?;
+            let dir = super::permanent::settings_dir()
+                .map(|d| d.join("backups"))
+                .ok_or_else(|| "no settings folder to write the backup into".to_string())?;
             let rows = proj.cascade_backup_rows(plan).map_err(|e| e.to_string())?;
             let files = super::delete::backup_csvs(&dir, &rows)?;
             Ok(files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "))
@@ -541,7 +630,13 @@ impl Session {
     }
 
     /// DIALOG: ask (or show), and put the answer in the variable.
-    fn dialog(&mut self, prompt: &str, var: Option<&str>, kind: &super::parser::DialogKind, title: Option<&str>) -> Result<(), String> {
+    fn dialog(
+        &mut self,
+        prompt: &str,
+        var: Option<&str>,
+        kind: &super::parser::DialogKind,
+        title: Option<&str>,
+    ) -> Result<(), String> {
         use super::parser::DialogKind as D;
         let ask_kind = match kind {
             D::Message => AskKind::Message,
@@ -555,26 +650,43 @@ impl Session {
             D::Variables => AskKind::Choice(self.variable_names()),
             D::Values { table, variable } => {
                 let d = self.source(&Source { path: table.clone(), what: None, file: false })?;
-                let c = d.column(variable).ok_or_else(|| format!("there is no variable called \"{variable}\""))?;
-                let mut vals: Vec<String> = (0..d.rows()).filter_map(|i| c.data.display(i)).collect();
+                let c = d
+                    .column(variable)
+                    .ok_or_else(|| format!("there is no variable called \"{variable}\""))?;
+                let mut vals: Vec<String> =
+                    (0..d.rows()).filter_map(|i| c.data.display(i)).collect();
                 vals.sort();
                 vals.dedup();
                 AskKind::Choice(vals)
             }
             D::Forms => {
-                let f = self.source_file.as_ref().ok_or("DIALOG DBVIEWS needs a project: READ one first")?;
+                let f = self
+                    .source_file
+                    .as_ref()
+                    .ok_or("DIALOG DBVIEWS needs a project: READ one first")?;
                 AskKind::Choice(epi_data::sqlite::list_forms(f).map_err(|e| e.to_string())?)
             }
-            D::File { write, extensions } => AskKind::File { write: *write, extensions: extensions.clone() },
+            D::File { write, extensions } => {
+                AskKind::File { write: *write, extensions: extensions.clone() }
+            }
         };
-        let ask = Ask { title: title.unwrap_or("Epi Info").to_string(), prompt: prompt.to_string(), kind: ask_kind.clone() };
+        let ask = Ask {
+            title: title.unwrap_or("Epi Info").to_string(),
+            prompt: prompt.to_string(),
+            kind: ask_kind.clone(),
+        };
         let answer = match &mut self.asker {
             Some(a) => (a.0)(&ask).ok_or("cancelled at the DIALOG box; the program stopped")?,
             None if ask_kind == AskKind::Message => {
                 self.say(format!("\n  {}\n", prompt));
                 return Ok(());
             }
-            None => return Err("DIALOG asks the user a question: run the program in the Analysis window".into()),
+            None => {
+                return Err(
+                    "DIALOG asks the user a question: run the program in the Analysis window"
+                        .into(),
+                )
+            }
         };
         let Some(var) = var else { return Ok(()) };
         let t = answer.trim();
@@ -582,10 +694,19 @@ impl Session {
             Val::Missing
         } else {
             match ask_kind {
-                AskKind::Number => Val::Num(t.parse().map_err(|_| format!("\"{t}\" is not a number"))?),
-                AskKind::YesNo => Val::Bool(matches!(t.to_ascii_lowercase().as_str(), "yes" | "y" | "(+)" | "1" | "true")),
-                AskKind::Date => Val::Date(Date::parse(t).ok_or_else(|| format!("\"{t}\" is not a date (YYYY-MM-DD)"))?),
-                AskKind::DateTime => Val::DateTime(DateTime::parse(t).ok_or_else(|| format!("\"{t}\" is not a date and time"))?),
+                AskKind::Number => {
+                    Val::Num(t.parse().map_err(|_| format!("\"{t}\" is not a number"))?)
+                }
+                AskKind::YesNo => Val::Bool(matches!(
+                    t.to_ascii_lowercase().as_str(),
+                    "yes" | "y" | "(+)" | "1" | "true"
+                )),
+                AskKind::Date => Val::Date(
+                    Date::parse(t).ok_or_else(|| format!("\"{t}\" is not a date (YYYY-MM-DD)"))?,
+                ),
+                AskKind::DateTime => Val::DateTime(
+                    DateTime::parse(t).ok_or_else(|| format!("\"{t}\" is not a date and time"))?,
+                ),
                 _ => Val::Text(t.to_string()),
             }
         };
@@ -633,7 +754,12 @@ impl Session {
     }
 
     /// The text and tidy session-table listing for a DISPLAY command.
-    fn display_listing(&self, what: &str, filter: &DisplayFilter, file: Option<&str>) -> Result<(String, Dataset), String> {
+    fn display_listing(
+        &self,
+        what: &str,
+        filter: &DisplayFilter,
+        file: Option<&str>,
+    ) -> Result<(String, Dataset), String> {
         match what {
             "DBVARIABLES" => self.display_variables(filter),
             _ => Ok(self.display_tables(file)),
@@ -686,26 +812,54 @@ impl Session {
                 if self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
                     notes.push("hidden");
                 }
-                rows.push((name, column_kind(&c.data).to_string(), format!("{}", d.rows() - missing), format!("{missing}"), notes.join(", ")));
+                rows.push((
+                    name,
+                    column_kind(&c.data).to_string(),
+                    format!("{}", d.rows() - missing),
+                    format!("{missing}"),
+                    notes.join(", "),
+                ));
             } else if matches!(filter, DisplayFilter::Define) {
-                let kind = self.global_kind(&name).and_then(|k| kind_from_define(&k)).map(kind_label).unwrap_or("Text").to_string();
-                let note = if self.is_permanent(&name) { "permanent" } else { "global" }.to_string();
+                let kind = self
+                    .global_kind(&name)
+                    .and_then(|k| kind_from_define(&k))
+                    .map(kind_label)
+                    .unwrap_or("Text")
+                    .to_string();
+                let note =
+                    if self.is_permanent(&name) { "permanent" } else { "global" }.to_string();
                 rows.push((name, kind, "-".to_string(), "-".to_string(), note));
             } else {
                 return Err(format!("there is no variable called \"{name}\""));
             }
         }
-        let mut text = format!("\n  {:<24}{:<11}{:>8}{:>9}\n", "Variable", "Type", "Values", "Missing");
+        let mut text =
+            format!("\n  {:<24}{:<11}{:>8}{:>9}\n", "Variable", "Type", "Values", "Missing");
         for (n, k, v, m, note) in &rows {
             text.push_str(&format!("  {:<24}{:<11}{:>8}{:>9}  {}\n", n, k, v, m, note));
         }
         let table = Dataset {
             columns: vec![
-                Column::new("Variable", ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect())),
-                Column::new("Type", ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect())),
-                Column::new("Values", ColumnData::Text(rows.iter().map(|r| Some(r.2.clone())).collect())),
-                Column::new("Missing", ColumnData::Text(rows.iter().map(|r| Some(r.3.clone())).collect())),
-                Column::new("Note", ColumnData::Text(rows.iter().map(|r| Some(r.4.clone())).collect())),
+                Column::new(
+                    "Variable",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect()),
+                ),
+                Column::new(
+                    "Type",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect()),
+                ),
+                Column::new(
+                    "Values",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.2.clone())).collect()),
+                ),
+                Column::new(
+                    "Missing",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.3.clone())).collect()),
+                ),
+                Column::new(
+                    "Note",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.4.clone())).collect()),
+                ),
             ],
         };
         Ok((text, table))
@@ -714,7 +868,8 @@ impl Session {
     /// DISPLAY DBVIEWS / DISPLAY TABLES: the forms/tables of one file (or the
     /// source READ), with CDC's cheap columns: name, type, field count.
     fn display_tables(&self, file: Option<&str>) -> (String, Dataset) {
-        let path = file.map(|f| epi_data::resolve(&self.base_dir, f)).or_else(|| self.source_file.clone());
+        let path =
+            file.map(|f| epi_data::resolve(&self.base_dir, f)).or_else(|| self.source_file.clone());
         let mut lines = Vec::new();
         let mut rows: Vec<(String, String, f64)> = Vec::new();
         if let Some(f) = path {
@@ -722,7 +877,8 @@ impl Session {
                 Ok(parts) if !parts.is_empty() => {
                     lines.push(format!("  {:<24}{:<9}{:>6}", "Table", "Type", "Fields"));
                     for name in &parts {
-                        let count = epi_data::open(&f, Some(name)).map(|d| d.columns.len()).unwrap_or(0);
+                        let count =
+                            epi_data::open(&f, Some(name)).map(|d| d.columns.len()).unwrap_or(0);
                         lines.push(format!("  {:<24}{:<9}{:>6}", name, table_type(name), count));
                         rows.push((name.clone(), table_type(name).to_string(), count as f64));
                     }
@@ -736,15 +892,28 @@ impl Session {
             }
         }
         if !self.tables.is_empty() {
-            lines.push(format!("  Made in this session: {}", self.tables.iter().map(|(n, d)| format!("{n} ({} rows)", d.rows())).collect::<Vec<_>>().join(", ")));
+            lines.push(format!(
+                "  Made in this session: {}",
+                self.tables
+                    .iter()
+                    .map(|(n, d)| format!("{n} ({} rows)", d.rows()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
         }
         if lines.is_empty() {
             lines.push("  No file read and no tables made yet".into());
         }
         let table = Dataset {
             columns: vec![
-                Column::new("Table", ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect())),
-                Column::new("Type", ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect())),
+                Column::new(
+                    "Table",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.0.clone())).collect()),
+                ),
+                Column::new(
+                    "Type",
+                    ColumnData::Text(rows.iter().map(|r| Some(r.1.clone())).collect()),
+                ),
                 Column::new("Fields", ColumnData::Number(rows.iter().map(|r| Some(r.2)).collect())),
             ],
         };
@@ -759,10 +928,10 @@ impl Session {
     }
 
     fn current_rows(&self) -> impl Iterator<Item = usize> + '_ {
-        (0..self.rows())
-            .map(|i| self.order.as_ref().map_or(i, |order| order[i]))
-            .filter(|&i| self.selected.as_ref().is_none_or(|rows| rows[i])
-                && self.deleted.as_ref().is_none_or(|rows| !rows[i]))
+        (0..self.rows()).map(|i| self.order.as_ref().map_or(i, |order| order[i])).filter(|&i| {
+            self.selected.as_ref().is_none_or(|rows| rows[i])
+                && self.deleted.as_ref().is_none_or(|rows| !rows[i])
+        })
     }
 
     /// The records of a MERGE / RELATE source.
@@ -770,13 +939,20 @@ impl Session {
         if src.file {
             let p = epi_data::resolve(&self.base_dir, &src.path);
             epi_data::open(&p, src.what.as_deref()).map_err(|e| e.to_string())
-        } else if let Some((_, d)) = self.tables.iter().find(|(n, _)| n.eq_ignore_ascii_case(&src.path)) {
+        } else if let Some((_, d)) =
+            self.tables.iter().find(|(n, _)| n.eq_ignore_ascii_case(&src.path))
+        {
             Ok(d.clone())
-        } else if let Some(d) = self.source_file.as_ref().and_then(|f| epi_data::open(f, Some(&src.path)).ok()) {
+        } else if let Some(d) =
+            self.source_file.as_ref().and_then(|f| epi_data::open(f, Some(&src.path)).ok())
+        {
             // another form of the project read
             Ok(d)
         } else {
-            Err(format!("there is no table or form called \"{}\"; give a file in braces, e.g. {{lab.csv}}", src.path))
+            Err(format!(
+                "there is no table or form called \"{}\"; give a file in braces, e.g. {{lab.csv}}",
+                src.path
+            ))
         }
     }
 
@@ -791,9 +967,19 @@ impl Session {
         self.output.push_str(text.as_ref());
         if let Some(p) = &self.route {
             use std::io::Write;
-            let html = matches!(p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("html" | "htm"));
+            let html = matches!(
+                p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(),
+                Some("html" | "htm")
+            );
             let t = text.as_ref();
-            let chunk = if html { format!("<pre>{}</pre>\n", t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")) } else { t.to_string() };
+            let chunk = if html {
+                format!(
+                    "<pre>{}</pre>\n",
+                    t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+                )
+            } else {
+                t.to_string()
+            };
             if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
                 let _ = f.write_all(chunk.as_bytes());
             }
@@ -808,7 +994,11 @@ impl Session {
         let show = self.settings.show();
         self.say(report::freq_with(&t, show));
         if let Some(tables) = &mut self.frequency_output {
-            tables.push(report::FrequencyOutput::new(start..self.output.len(), &t, show.statistics));
+            tables.push(report::FrequencyOutput::new(
+                start..self.output.len(),
+                &t,
+                show.statistics,
+            ));
         }
     }
 
@@ -818,8 +1008,15 @@ impl Session {
         match &s.stmt {
             Stmt::Read { path, what, .. } => {
                 let p = self.read_path(path);
-                let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process).map_err(|e| fail(e.to_string()))?;
-                self.say(format!("\n  READ {}{}: {} records, {} variables\n", path, what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(), d.rows(), d.columns.len()));
+                let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
+                    .map_err(|e| fail(e.to_string()))?;
+                self.say(format!(
+                    "\n  READ {}{}: {} records, {} variables\n",
+                    path,
+                    what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(),
+                    d.rows(),
+                    d.columns.len()
+                ));
                 self.last_read = Some((path.clone(), what.clone()));
                 self.new_data(d);
                 let file = p.file_name().unwrap_or(p.as_os_str()).to_string_lossy();
@@ -847,17 +1044,32 @@ impl Session {
                 self.say(format!("\n  SELECT: {n} of {} records\n", self.rows()));
             }
             Stmt::Execute(launch) => {
-                let question = Ask {title:"Run external program?".into(),prompt:launch.description(),kind:AskKind::YesNo};
-                let yes = self.asker.as_mut().and_then(|ask| (ask.0)(&question)).is_some_and(|s| matches!(s.to_ascii_lowercase().as_str(),"yes"|"y"|"1"|"(+)"|"true"));
-                if !yes { return Err(fail("EXECUTE cancelled. Run in Analysis to approve the program.".into())); }
+                let question = Ask {
+                    title: "Run external program?".into(),
+                    prompt: launch.description(),
+                    kind: AskKind::YesNo,
+                };
+                let yes = self.asker.as_mut().and_then(|ask| (ask.0)(&question)).is_some_and(|s| {
+                    matches!(s.to_ascii_lowercase().as_str(), "yes" | "y" | "1" | "(+)" | "true")
+                });
+                if !yes {
+                    return Err(fail(
+                        "EXECUTE cancelled. Run in Analysis to approve the program.".into(),
+                    ));
+                }
                 launch.run(&self.base_dir).map_err(|err| fail(format!("EXECUTE: {err}")))?;
             }
             Stmt::PrintOut(path) => {
                 let file = path.as_ref().map(|p| epi_data::resolve(&self.base_dir, p));
-                crate::desktop::print_report(file.as_deref(), &self.output).map_err(|err| fail(format!("PRINTOUT: {err}")))?;
+                crate::desktop::print_report(file.as_deref(), &self.output)
+                    .map_err(|err| fail(format!("PRINTOUT: {err}")))?;
                 self.say("Opened in your browser - use Print (Ctrl+P) there.\n");
             }
-            Stmt::Beep => { if let Err(err) = crate::desktop::beep() { self.say(format!("BEEP: {err}\n")); } }
+            Stmt::Beep => {
+                if let Err(err) = crate::desktop::beep() {
+                    self.say(format!("BEEP: {err}\n"));
+                }
+            }
             Stmt::DefineGroup { name, fields } => {
                 if self.data(line)?.column(name).is_some() {
                     return Err(fail(format!("{name} already names a field or variable.")));
@@ -865,7 +1077,9 @@ impl Session {
                 let members = self.group_members(fields);
                 for member in &members {
                     if !self.read_names.iter().any(|f| f.eq_ignore_ascii_case(member)) {
-                        return Err(fail(format!("{member} must be a source field or an existing group.")));
+                        return Err(fail(format!(
+                            "{member} must be a source field or an existing group."
+                        )));
                     }
                 }
                 self.groups.insert(name.to_ascii_uppercase(), members);
@@ -877,7 +1091,9 @@ impl Session {
                 if *scope == DefineScope::Standard {
                     self.data(line)?;
                 }
-                if self.groups.contains_key(&name.to_ascii_uppercase()) || self.data.as_ref().is_some_and(|d| d.column(name).is_some()) {
+                if self.groups.contains_key(&name.to_ascii_uppercase())
+                    || self.data.as_ref().is_some_and(|d| d.column(name).is_some())
+                {
                     return Err(fail(format!("\"{name}\" already exists")));
                 }
                 match (scope, expr) {
@@ -893,13 +1109,20 @@ impl Session {
                             let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
                             for i in 0..d.rows() {
                                 if sel[i] && mask[i] {
-                                    vals[i] = Some(eval_with_notes(&e, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|m| fail(m))?);
+                                    vals[i] = Some(
+                                        eval_with_notes(&e, d, i, &mut |s| {
+                                            notes.insert(s.to_owned());
+                                        })
+                                        .map_err(|m| fail(m))?,
+                                    );
                                 }
                             }
                             (vals, notes)
                         };
                         self.store(name, vals).map_err(fail)?;
-                        for message in notes { self.say(format!("{name}: {message}\n")); }
+                        for message in notes {
+                            self.say(format!("{name}: {message}\n"));
+                        }
                     }
                     (DefineScope::Standard, None) => {
                         self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
@@ -907,7 +1130,10 @@ impl Session {
                         // an empty column of the declared kind
                         let n = self.rows();
                         let data = empty_column(kind.as_deref(), n);
-                        self.data.as_mut().expect("checked").set_column(Column::new(name.clone(), data));
+                        self.data
+                            .as_mut()
+                            .expect("checked")
+                            .set_column(Column::new(name.clone(), data));
                     }
                     (DefineScope::Global | DefineScope::Permanent, Some(e)) => {
                         self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
@@ -935,7 +1161,9 @@ impl Session {
                 }
             }
             Stmt::Assign { name, expr } => {
-                if self.groups.contains_key(&name.to_ascii_uppercase()) { return Err(fail(format!("{name} is a field group."))); }
+                if self.groups.contains_key(&name.to_ascii_uppercase()) {
+                    return Err(fail(format!("{name} is a field group.")));
+                }
                 if self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
                     self.assign_global(name, expr, mask).map_err(fail)?;
                     return Ok(());
@@ -945,7 +1173,10 @@ impl Session {
                 let d = self.data(line)?;
                 let sel = self.selection();
                 // in SORT order when sorted, so "previous record" is the one listed before
-                let order: Vec<usize> = match &self.order { Some(o) if o.len() == d.rows() => o.clone(), _ => (0..d.rows()).collect() };
+                let order: Vec<usize> = match &self.order {
+                    Some(o) if o.len() == d.rows() => o.clone(),
+                    _ => (0..d.rows()).collect(),
+                };
                 let rows: Vec<usize> = order.into_iter().filter(|&i| sel[i] && mask[i]).collect();
                 // LAGVALUE / GROUPROWINDEX look at the previous record ASSIGN
                 // processes (CDC's PreceedingDataRow): worked out in one pass
@@ -954,10 +1185,17 @@ impl Session {
                 let mut notes = std::collections::BTreeSet::new();
                 let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
                 for &i in &rows {
-                    vals[i] = Some(eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|m| fail(m))?);
+                    vals[i] = Some(
+                        eval_with_notes(&expr, d, i, &mut |s| {
+                            notes.insert(s.to_owned());
+                        })
+                        .map_err(|m| fail(m))?,
+                    );
                 }
                 self.store(name, vals).map_err(|m| fail(m))?;
-                for message in notes { self.say(format!("{name}: {message}\n")); }
+                for message in notes {
+                    self.say(format!("{name}: {message}\n"));
+                }
             }
             Stmt::If { cond, then, otherwise } => {
                 if self.uses_data_field(cond) {
@@ -977,7 +1215,13 @@ impl Session {
                     }
                     for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
                         for st in block {
-                            if !matches!(st.stmt, Stmt::Assign { .. } | Stmt::If { .. } | Stmt::Recode { .. } | Stmt::Define { .. }) {
+                            if !matches!(
+                                st.stmt,
+                                Stmt::Assign { .. }
+                                    | Stmt::If { .. }
+                                    | Stmt::Recode { .. }
+                                    | Stmt::Define { .. }
+                            ) {
                                 return Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) });
                             }
                             self.exec(st, m)?;
@@ -998,7 +1242,9 @@ impl Session {
             }
             Stmt::Recode { from, to, rules } => {
                 let d = self.data(line)?;
-                let col = d.column(from).ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
+                let col = d
+                    .column(from)
+                    .ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
                 let sel = self.selection();
                 let same = from.eq_ignore_ascii_case(to);
                 let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
@@ -1011,10 +1257,20 @@ impl Session {
                     for (lhs, rhs) in rules {
                         let hit = match lhs {
                             RecodeFrom::Else => !matches!(v, Val::Missing),
-                            RecodeFrom::Value(e) => equal(&v, &eval(e, d, i).map_err(|m| fail(m))?).unwrap_or(false),
+                            RecodeFrom::Value(e) => {
+                                equal(&v, &eval(e, d, i).map_err(|m| fail(m))?).unwrap_or(false)
+                            }
                             RecodeFrom::Range(lo, hi) => {
-                                let ge = match lo { Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?).is_some_and(|o| o.is_ge()), None => !matches!(v, Val::Missing) };
-                                let le = match hi { Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?).is_some_and(|o| o.is_le()), None => !matches!(v, Val::Missing) };
+                                let ge = match lo {
+                                    Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?)
+                                        .is_some_and(|o| o.is_ge()),
+                                    None => !matches!(v, Val::Missing),
+                                };
+                                let le = match hi {
+                                    Some(e) => compare(&v, &eval(e, d, i).map_err(|m| fail(m))?)
+                                        .is_some_and(|o| o.is_le()),
+                                    None => !matches!(v, Val::Missing),
+                                };
                                 ge && le
                             }
                         };
@@ -1030,11 +1286,19 @@ impl Session {
             }
             Stmt::Freq { vars, except, strata, weight } => {
                 let names = self.freq_names(self.data(line)?, vars, except);
-                let opts = FreqOptions { include_missing: self.settings.include_missing, ..FreqOptions::default() };
+                let opts = FreqOptions {
+                    include_missing: self.settings.include_missing,
+                    ..FreqOptions::default()
+                };
                 if weight.is_none() && strata.is_none() {
                     for v in names {
-                        let table = crate::freq::freq_rows(self.data(line)?, &v, &opts, self.current_rows())
-                            .map_err(|e| fail(e.to_string()))?;
+                        let table = crate::freq::freq_rows(
+                            self.data(line)?,
+                            &v,
+                            &opts,
+                            self.current_rows(),
+                        )
+                        .map_err(|e| fail(e.to_string()))?;
                         self.print_frequency(table);
                     }
                     return Ok(());
@@ -1059,14 +1323,40 @@ impl Session {
             Stmt::Tables { exposure, outcome, strata, weight, more } => {
                 if !more.is_empty() {
                     for e in std::iter::once(exposure).chain(more) {
-                        self.exec(&Located { line, stmt: Stmt::Tables { exposure: e.clone(), outcome: outcome.clone(), strata: strata.clone(), weight: weight.clone(), more: Vec::new() } }, mask)?;
+                        self.exec(
+                            &Located {
+                                line,
+                                stmt: Stmt::Tables {
+                                    exposure: e.clone(),
+                                    outcome: outcome.clone(),
+                                    strata: strata.clone(),
+                                    weight: weight.clone(),
+                                    more: Vec::new(),
+                                },
+                            },
+                            mask,
+                        )?;
                     }
                     return Ok(());
                 }
-                if self.groups.contains_key(&exposure.to_ascii_uppercase()) || self.groups.contains_key(&outcome.to_ascii_uppercase()) {
+                if self.groups.contains_key(&exposure.to_ascii_uppercase())
+                    || self.groups.contains_key(&outcome.to_ascii_uppercase())
+                {
                     for e in self.group_members(std::slice::from_ref(exposure)) {
                         for o in self.group_members(std::slice::from_ref(outcome)) {
-                            self.exec(&Located { line, stmt: Stmt::Tables {exposure:e.clone(), outcome:o, strata:strata.clone(), weight:weight.clone(), more: Vec::new()} },mask)?;
+                            self.exec(
+                                &Located {
+                                    line,
+                                    stmt: Stmt::Tables {
+                                        exposure: e.clone(),
+                                        outcome: o,
+                                        strata: strata.clone(),
+                                        weight: weight.clone(),
+                                        more: Vec::new(),
+                                    },
+                                },
+                                mask,
+                            )?;
                         }
                     }
                     return Ok(());
@@ -1079,16 +1369,24 @@ impl Session {
                 }
                 match strata {
                     Some(sv) => {
-                        let mut st = crosstab_strata(&cur, exposure, outcome, sv).map_err(|e| fail(e.to_string()))?;
+                        let mut st = crosstab_strata(&cur, exposure, outcome, sv)
+                            .map_err(|e| fail(e.to_string()))?;
                         for (l, t) in &mut st.strata {
                             self.settings.yn(l);
-                            t.row_labels.iter_mut().chain(t.col_labels.iter_mut()).for_each(|x| self.settings.yn(x));
+                            t.row_labels
+                                .iter_mut()
+                                .chain(t.col_labels.iter_mut())
+                                .for_each(|x| self.settings.yn(x));
                         }
                         self.say(report::strata_with(&st, self.settings.show()));
                     }
                     None => {
-                        let mut t = crosstab(&cur, exposure, outcome, None).map_err(|e| fail(e.to_string()))?;
-                        t.row_labels.iter_mut().chain(t.col_labels.iter_mut()).for_each(|x| self.settings.yn(x));
+                        let mut t = crosstab(&cur, exposure, outcome, None)
+                            .map_err(|e| fail(e.to_string()))?;
+                        t.row_labels
+                            .iter_mut()
+                            .chain(t.col_labels.iter_mut())
+                            .for_each(|x| self.settings.yn(x));
                         self.say(report::crosstab_with(&t, self.settings.show()));
                     }
                 }
@@ -1097,18 +1395,21 @@ impl Session {
                 let cur = self.current(line)?;
                 let names = self.freq_names(&cur, vars, except);
                 for v in &names {
-                    let r = crate::complex::cs_freq(&cur, v, design, 0.95).map_err(|e| fail(e.to_string()))?;
+                    let r = crate::complex::cs_freq(&cur, v, design, 0.95)
+                        .map_err(|e| fail(e.to_string()))?;
                     self.say(report::cs_freq(&r, 0.95));
                 }
             }
             Stmt::CsTables { exposure, outcome, design } => {
                 let cur = self.current(line)?;
-                let r = crate::complex::cs_tables(&cur, exposure, outcome, design, 0.95).map_err(|e| fail(e.to_string()))?;
+                let r = crate::complex::cs_tables(&cur, exposure, outcome, design, 0.95)
+                    .map_err(|e| fail(e.to_string()))?;
                 self.say(report::cs_tables(&r, 0.95));
             }
             Stmt::CsMeans { var, by, design } => {
                 let cur = self.current(line)?;
-                let r = crate::complex::cs_means(&cur, var, by.as_deref(), design, 0.95).map_err(|e| fail(e.to_string()))?;
+                let r = crate::complex::cs_means(&cur, var, by.as_deref(), design, 0.95)
+                    .map_err(|e| fail(e.to_string()))?;
                 self.say(report::cs_means(&r, 0.95));
             }
             Stmt::ReadTable(name) => {
@@ -1118,23 +1419,42 @@ impl Session {
                     .find(|(n, _)| n.eq_ignore_ascii_case(name))
                     .map(|(_, d)| d.clone())
                     .ok_or_else(|| fail(format!("there is no table called \"{name}\" in this session (make one with SUMMARIZE ... TO {name}, or READ a file in braces)")))?;
-                self.say(format!("\n  READ {name}: {} records, {} variables\n", d.rows(), d.columns.len()));
+                self.say(format!(
+                    "\n  READ {name}: {} records, {} variables\n",
+                    d.rows(),
+                    d.columns.len()
+                ));
                 self.new_data(d);
                 self.data_name = Some(name.clone());
             }
             Stmt::Summarize { aggs, to, strata, weight } => {
                 let cur = weighted(self.current(line)?, weight).map_err(|m| fail(m))?;
                 let t = crate::combine::summarize(&cur, aggs, strata).map_err(|m| fail(m))?;
-                let note = if strata.is_empty() { String::new() } else { format!(" by {}", strata.join(", ")) };
-                self.say(format!("\n  SUMMARIZE{note}: {} row(s) to {to} (READ {to} to use it)\n{}", t.rows(), table_text(&t, &t.columns.iter().collect::<Vec<_>>())));
+                let note = if strata.is_empty() {
+                    String::new()
+                } else {
+                    format!(" by {}", strata.join(", "))
+                };
+                self.say(format!(
+                    "\n  SUMMARIZE{note}: {} row(s) to {to} (READ {to} to use it)\n{}",
+                    t.rows(),
+                    table_text(&t, &t.columns.iter().collect::<Vec<_>>())
+                ));
                 self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
                 self.tables.push((to.clone(), t));
             }
             Stmt::Merge { source, keys, mode } => {
                 let other = self.source(source).map_err(|m| fail(m))?;
                 let cur = self.data(line)?.clone();
-                let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(|m| fail(m))?;
-                let mut note = format!("\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n", r.updated, r.appended, d.rows(), d.columns.len());
+                let (d, r) =
+                    crate::combine::merge(&cur, &other, keys, *mode).map_err(|m| fail(m))?;
+                let mut note = format!(
+                    "\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
+                    r.updated,
+                    r.appended,
+                    d.rows(),
+                    d.columns.len()
+                );
                 for (f, n) in &r.not_converted {
                     note += &format!("  ({n} value(s) of {f} did not fit the field's kind and were left as they were)\n");
                 }
@@ -1145,10 +1465,14 @@ impl Session {
             }
             Stmt::Relate { source, keys, all } => {
                 let other = self.source(source).map_err(|m| fail(m))?;
-                let prefix = std::path::Path::new(&source.path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "related".into());
+                let prefix = std::path::Path::new(&source.path)
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "related".into());
                 let prefix = source.what.clone().unwrap_or(prefix);
                 let cur = self.data(line)?.clone();
-                let (d, r) = crate::combine::relate(&cur, &other, keys, *all, &prefix).map_err(|m| fail(m))?;
+                let (d, r) = crate::combine::relate(&cur, &other, keys, *all, &prefix)
+                    .map_err(|m| fail(m))?;
                 self.say(format!(
                     "\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
                     r.matched,
@@ -1176,7 +1500,9 @@ impl Session {
                     }
                 }
                 cols.retain(|c| !except.iter().any(|e| e.eq_ignore_ascii_case(c)));
-                let out = Dataset { columns: cols.iter().filter_map(|c| cur.column(c).cloned()).collect() };
+                let out = Dataset {
+                    columns: cols.iter().filter_map(|c| cur.column(c).cloned()).collect(),
+                };
                 let mode = match mode.as_deref() {
                     Some("REPLACE") => epi_data::write::WriteMode::Replace,
                     Some("APPEND") => epi_data::write::WriteMode::Append,
@@ -1205,14 +1531,23 @@ impl Session {
                 }
                 .map_err(|e| fail(e.to_string()))?;
                 let target = match table {
-                    Some(t) if fmt != "text" && !fmt.starts_with("excel") && fmt != "xlsx" => format!("{}:{t}", file.display()),
+                    Some(t) if fmt != "text" && !fmt.starts_with("excel") && fmt != "xlsx" => {
+                        format!("{}:{t}", file.display())
+                    }
                     _ => file.display().to_string(),
                 };
-                self.say(format!("\n  WRITE: {written} records, {} variables to {target}\n", out.columns.len()));
+                self.say(format!(
+                    "\n  WRITE: {written} records, {} variables to {target}\n",
+                    out.columns.len()
+                ));
             }
             Stmt::Means { var, by, weight, strata, out } => {
                 // a GROUP name runs MEANS for each member (one OUTTABLE for all)
-                let fields = self.groups.get(&var.to_ascii_uppercase()).cloned().unwrap_or_else(|| vec![var.clone()]);
+                let fields = self
+                    .groups
+                    .get(&var.to_ascii_uppercase())
+                    .cloned()
+                    .unwrap_or_else(|| vec![var.clone()]);
                 let cur = self.current(line)?;
                 let before = cur.rows();
                 let cur = weighted(cur, weight).map_err(|m| fail(m))?;
@@ -1222,11 +1557,14 @@ impl Session {
                 let mut results = Vec::new();
                 for field in &fields {
                     // STRATAVAR: one report per stratum, as FREQ does
-                    for (label, part) in strata_groups(cur.clone(), strata.as_deref()).map_err(|m| fail(m))? {
+                    for (label, part) in
+                        strata_groups(cur.clone(), strata.as_deref()).map_err(|m| fail(m))?
+                    {
                         if let Some(l) = &label {
                             self.say(format!("\n  {} = {}\n", strata.as_deref().unwrap_or(""), l));
                         }
-                        let m = means(&part, field, by.as_deref()).map_err(|e| fail(e.to_string()))?;
+                        let m =
+                            means(&part, field, by.as_deref()).map_err(|e| fail(e.to_string()))?;
                         self.say(report::means(&m));
                         results.push((m, label));
                     }
@@ -1234,7 +1572,10 @@ impl Session {
                 if let Some(to) = out {
                     let parts: Vec<_> = results.iter().map(|(m, l)| (m, l.clone())).collect();
                     let t = crate::means::means_table(&parts, strata.as_deref());
-                    self.say(format!("\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n", t.rows()));
+                    self.say(format!(
+                        "\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n",
+                        t.rows()
+                    ));
                     self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
                     self.tables.push((to.clone(), t));
                 }
@@ -1242,11 +1583,25 @@ impl Session {
             Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } => {
                 let cur = self.current(line)?;
                 let r = match (match_var, weight) {
-                    (Some(_), Some(_)) => return Err(fail("MATCHVAR with WEIGHTVAR is not supported; use one or the other".into())),
+                    (Some(_), Some(_)) => {
+                        return Err(fail(
+                            "MATCHVAR with WEIGHTVAR is not supported; use one or the other".into(),
+                        ))
+                    }
                     // a matched (conditional) model has no constant anyway
-                    (Some(m), None) => crate::logistic_matched(&cur, outcome, terms, m, *confidence),
-                    (None, w) if !*intercept => crate::logistic_no_intercept(&cur, outcome, terms, w.as_deref(), *confidence),
-                    (None, w) => crate::logistic_weighted(&cur, outcome, terms, w.as_deref(), *confidence),
+                    (Some(m), None) => {
+                        crate::logistic_matched(&cur, outcome, terms, m, *confidence)
+                    }
+                    (None, w) if !*intercept => crate::logistic_no_intercept(
+                        &cur,
+                        outcome,
+                        terms,
+                        w.as_deref(),
+                        *confidence,
+                    ),
+                    (None, w) => {
+                        crate::logistic_weighted(&cur, outcome, terms, w.as_deref(), *confidence)
+                    }
                 }
                 .map_err(|e| fail(e.to_string()))?;
                 if let Some(w) = weight {
@@ -1261,12 +1616,16 @@ impl Session {
                 if let Some(n) = weight_note(before, weight, cur.rows()) {
                     self.say(n);
                 }
-                let r = crate::kmsurvival(&cur, time, Some(group), status, failure, 0.95).map_err(|e| fail(e.to_string()))?;
+                let r = crate::kmsurvival(&cur, time, Some(group), status, failure, 0.95)
+                    .map_err(|e| fail(e.to_string()))?;
                 self.say(report::kmsurvival(&r, 0.95));
                 self.add_graph(crate::graph::km_chart(&r));
                 if let Some(to) = out {
                     let t = crate::kmsurvival::km_table(&r);
-                    self.say(format!("\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n", t.rows()));
+                    self.say(format!(
+                        "\n  OUTTABLE: {} row(s) to {to} (READ {to} to use it)\n",
+                        t.rows()
+                    ));
                     self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
                     self.tables.push((to.clone(), t));
                 }
@@ -1294,7 +1653,8 @@ impl Session {
                 }
                 if kind == "scatter" {
                     let y = g.more.first().or(g.by.as_ref()).ok_or_else(|| fail("a scatter needs two variables, e.g. GRAPH AGE WEIGHT GRAPHTYPE=\"Scatter\"".into()))?;
-                    let (mut chart, missing) = crate::graph::scatter(&cur, &g.var, y).map_err(|e| fail(e.to_string()))?;
+                    let (mut chart, missing) =
+                        crate::graph::scatter(&cur, &g.var, y).map_err(|e| fail(e.to_string()))?;
                     if let Some(t) = &g.title {
                         chart.title = t.clone();
                     }
@@ -1308,31 +1668,47 @@ impl Session {
                         epi_graph::Kind::Scatter { points } => points.len(),
                         _ => 0,
                     };
-                    let note = if missing > 0 { format!(" ({missing} with a missing value left out)") } else { String::new() };
+                    let note = if missing > 0 {
+                        format!(" ({missing} with a missing value left out)")
+                    } else {
+                        String::new()
+                    };
                     self.say(format!("\n  {}\n  {n} records plotted{note}\n", chart.title));
                     self.add_graph(chart);
                     return Ok(());
                 }
-                if count_chart.is_none() && !matches!(kind.as_str(), "epicurve" | "histogram" | "boxplot") {
-                    self.say(format!("\n  (GRAPH type \"{}\" is not drawn yet; skipped)\n", g.kind));
+                if count_chart.is_none()
+                    && !matches!(kind.as_str(), "epicurve" | "histogram" | "boxplot")
+                {
+                    self.say(format!(
+                        "\n  (GRAPH type \"{}\" is not drawn yet; skipped)\n",
+                        g.kind
+                    ));
                     return Ok(());
                 }
                 let interval = match &g.interval {
-                    Some(i) => Some(crate::graph::Interval::parse(i).ok_or_else(|| fail(format!("INTERVAL=\"{i}\" needs a count and unit, e.g. \"6 Hours\""))) ?),
+                    Some(i) => Some(crate::graph::Interval::parse(i).ok_or_else(|| {
+                        fail(format!("INTERVAL=\"{i}\" needs a count and unit, e.g. \"6 Hours\""))
+                    })?),
                     None => None,
                 };
                 // one graph per stratum
                 let parts: Vec<(String, Dataset)> = match &g.strata {
                     None => vec![(String::new(), cur)],
                     Some(sv) => {
-                        let c = cur.column(sv).ok_or_else(|| fail(format!("there is no variable called \"{sv}\"")))?;
-                        let mut values: Vec<String> = (0..cur.rows()).filter_map(|i| c.label(i)).collect();
+                        let c = cur
+                            .column(sv)
+                            .ok_or_else(|| fail(format!("there is no variable called \"{sv}\"")))?;
+                        let mut values: Vec<String> =
+                            (0..cur.rows()).filter_map(|i| c.label(i)).collect();
                         values.sort();
                         values.dedup();
                         values
                             .into_iter()
                             .map(|v| {
-                                let rows: Vec<usize> = (0..cur.rows()).filter(|&i| c.label(i).as_deref() == Some(v.as_str())).collect();
+                                let rows: Vec<usize> = (0..cur.rows())
+                                    .filter(|&i| c.label(i).as_deref() == Some(v.as_str()))
+                                    .collect();
                                 (format!("{} = {v}", c.name), subset(&cur, &rows))
                             })
                             .collect()
@@ -1342,9 +1718,20 @@ impl Session {
                     let made = if kind == "boxplot" {
                         crate::graph::box_plot(&d, &g.var, g.by.as_deref())
                     } else if matches!(kind.as_str(), "epicurve" | "histogram") {
-                        crate::graph::epi_curve(&d, &g.var, g.by.as_deref(), interval, g.start.as_deref())
+                        crate::graph::epi_curve(
+                            &d,
+                            &g.var,
+                            g.by.as_deref(),
+                            interval,
+                            g.start.as_deref(),
+                        )
                     } else {
-                        crate::graph::counts(&d, &g.var, g.by.as_deref(), count_chart.expect("checked"))
+                        crate::graph::counts(
+                            &d,
+                            &g.var,
+                            g.by.as_deref(),
+                            count_chart.expect("checked"),
+                        )
                     };
                     let mut gr = made.map_err(|e| fail(e.to_string()))?;
                     if let Some(t) = &g.title {
@@ -1365,7 +1752,18 @@ impl Session {
             }
             Stmt::CoxPh { time, terms, time_fns, status, failure, strata, confidence, weight } => {
                 let cur = self.current(line)?;
-                let r = crate::coxph_extended(&cur, time, terms, time_fns, status, failure, strata, weight.as_deref(), *confidence).map_err(|e| fail(e.to_string()))?;
+                let r = crate::coxph_extended(
+                    &cur,
+                    time,
+                    terms,
+                    time_fns,
+                    status,
+                    failure,
+                    strata,
+                    weight.as_deref(),
+                    *confidence,
+                )
+                .map_err(|e| fail(e.to_string()))?;
                 if time_fns.iter().any(Option::is_some) {
                     self.say("\n  (Extended Cox model: a term with a time function is multiplied by it at each failure time.)".to_string());
                 }
@@ -1379,7 +1777,13 @@ impl Session {
                 let r = if *intercept {
                     crate::regress_weighted(&cur, outcome, terms, weight.as_deref(), *confidence)
                 } else {
-                    crate::regress_no_intercept(&cur, outcome, terms, weight.as_deref(), *confidence)
+                    crate::regress_no_intercept(
+                        &cur,
+                        outcome,
+                        terms,
+                        weight.as_deref(),
+                        *confidence,
+                    )
                 }
                 .map_err(|e| fail(e.to_string()))?;
                 if let Some(w) = weight {
@@ -1390,8 +1794,12 @@ impl Session {
             Stmt::List { vars, except } => {
                 let cur = self.current(line)?;
                 let names = self.freq_names(&cur, vars, except);
-                let cols: Vec<&Column> = names.iter()
-                    .map(|v| cur.column(v).ok_or_else(|| fail(format!("there is no variable called \"{v}\""))))
+                let cols: Vec<&Column> = names
+                    .iter()
+                    .map(|v| {
+                        cur.column(v)
+                            .ok_or_else(|| fail(format!("there is no variable called \"{v}\"")))
+                    })
                     .collect::<Result<_, _>>()?;
                 self.say(table_text(&cur, &cols));
             }
@@ -1403,7 +1811,11 @@ impl Session {
                 let d = self.data(line)?;
                 let cols: Vec<(&Column, bool)> = keys
                     .iter()
-                    .map(|(k, desc)| d.column(k).map(|c| (c, *desc)).ok_or_else(|| fail(format!("there is no variable called \"{k}\""))))
+                    .map(|(k, desc)| {
+                        d.column(k)
+                            .map(|c| (c, *desc))
+                            .ok_or_else(|| fail(format!("there is no variable called \"{k}\"")))
+                    })
                     .collect::<Result<_, _>>()?;
                 let mut order: Vec<usize> = (0..d.rows()).collect();
                 order.sort_by(|&a, &b| {
@@ -1425,7 +1837,10 @@ impl Session {
                 let start = self.output.len();
                 self.say(format!("\n  {text}\n"));
                 if let Some(out) = &mut self.typeout_output {
-                    out.push(TypeoutOutput { range: start..self.output.len(), html: typeout_html(text, style) });
+                    out.push(TypeoutOutput {
+                        range: start..self.output.len(),
+                        html: typeout_html(text, style),
+                    });
                 }
             }
             Stmt::CancelSort => {
@@ -1438,18 +1853,25 @@ impl Session {
             }
             Stmt::Header { level, text } => {
                 let rule = if *level <= 1 { '=' } else { '-' };
-                self.say(format!("\n  {text}\n  {}\n", rule.to_string().repeat(text.chars().count())));
+                self.say(format!(
+                    "\n  {text}\n  {}\n",
+                    rule.to_string().repeat(text.chars().count())
+                ));
             }
             Stmt::TypeoutFile { path, style } => {
                 let p = epi_data::resolve(&self.base_dir, path);
-                let t = std::fs::read_to_string(&p).map_err(|e| fail(format!("{}: {e}", p.display())))?;
+                let t = std::fs::read_to_string(&p)
+                    .map_err(|e| fail(format!("{}: {e}", p.display())))?;
                 for note in &style.notes {
                     self.say(format!("\n  (TYPEOUT: {note})\n"));
                 }
                 let start = self.output.len();
                 self.say(format!("\n{t}\n"));
                 if let Some(out) = &mut self.typeout_output {
-                    out.push(TypeoutOutput { range: start..self.output.len(), html: typeout_html(&t, style) });
+                    out.push(TypeoutOutput {
+                        range: start..self.output.len(),
+                        html: typeout_html(&t, style),
+                    });
                 }
             }
             Stmt::RouteOut { path, append } => {
@@ -1473,7 +1895,9 @@ impl Session {
                     RunPgm::File(path) => {
                         let p = epi_data::resolve(&self.base_dir, path);
                         match std::fs::read_to_string(&p) {
-                            Ok(src) => self.run_program_src(&src, &p.display().to_string(), line)?,
+                            Ok(src) => {
+                                self.run_program_src(&src, &p.display().to_string(), line)?
+                            }
                             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                                 // Epi Info: RUNPGM "Name" runs a program saved
                                 // in the project READ.
@@ -1481,7 +1905,11 @@ impl Session {
                                     return Err(fail(format!("{}: {e}", p.display())));
                                 };
                                 match Self::project_program(&proj, path) {
-                                    Ok(Some(src)) => self.run_program_src(&src, &format!("{path} in {}", proj.display()), line)?,
+                                    Ok(Some(src)) => self.run_program_src(
+                                        &src,
+                                        &format!("{path} in {}", proj.display()),
+                                        line,
+                                    )?,
                                     Ok(None) => return Err(fail(format!("{}: {e}", p.display()))),
                                     Err(msg) => return Err(fail(msg)),
                                 }
@@ -1491,43 +1919,72 @@ impl Session {
                     }
                     RunPgm::Project { project, name } => {
                         let p = epi_data::resolve(&self.base_dir, project);
-                        let src = Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| fail(format!("{}: no program called \"{name}\"", p.display())))?;
+                        let src =
+                            Self::project_program(&p, name).map_err(fail)?.ok_or_else(|| {
+                                fail(format!("{}: no program called \"{name}\"", p.display()))
+                            })?;
                         let prev = self.runpgm_project.replace(p.clone());
-                        let r = self.run_program_src(&src, &format!("{name} in {}", p.display()), line);
+                        let r =
+                            self.run_program_src(&src, &format!("{name} in {}", p.display()), line);
                         self.runpgm_project = prev;
                         r?;
                     }
                 }
             }
-            Stmt::DeleteFile(pattern,silent) => {
-                let paths = super::delete::files(&self.base_dir, pattern, self.source_file.as_deref()).map_err(fail)?;
-                self.confirm_delete(paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n"), *silent).map_err(fail)?;
+            Stmt::DeleteFile(pattern, silent) => {
+                let paths =
+                    super::delete::files(&self.base_dir, pattern, self.source_file.as_deref())
+                        .map_err(fail)?;
+                self.confirm_delete(
+                    paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n"),
+                    *silent,
+                )
+                .map_err(fail)?;
                 for path in paths {
-                    std::fs::remove_file(&path).map_err(|err| fail(format!("{}: {err}",path.display())))?;
-                    self.say(format!("Deleted {}\n",path.display()));
+                    std::fs::remove_file(&path)
+                        .map_err(|err| fail(format!("{}: {err}", path.display())))?;
+                    self.say(format!("Deleted {}\n", path.display()));
                 }
             }
             Stmt::DeleteTable { path, name, silent, keep } => {
-                if path.is_none() && self.tables.iter().any(|(t,_)| t.eq_ignore_ascii_case(name)) {
-                    if self.data_name.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(name)) { return Err(fail("Table is in use.".into())); }
-                    if *keep { return Err(fail("SAVEDATA needs a stored table.".into())); }
+                if path.is_none() && self.tables.iter().any(|(t, _)| t.eq_ignore_ascii_case(name)) {
+                    if self.data_name.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(name)) {
+                        return Err(fail("Table is in use.".into()));
+                    }
+                    if *keep {
+                        return Err(fail("SAVEDATA needs a stored table.".into()));
+                    }
                     self.confirm_delete(name.clone(), *silent).map_err(fail)?;
-                    self.tables.retain(|(t,_)| !t.eq_ignore_ascii_case(name));
+                    self.tables.retain(|(t, _)| !t.eq_ignore_ascii_case(name));
                     self.say(format!("DELETE TABLES {name} completed.\n"));
                 } else {
-                    let db = path.as_ref().map(|p| epi_data::resolve(&self.base_dir,p)).or_else(|| self.source_file.clone()).ok_or_else(|| fail("Choose a database file.".into()))?;
+                    let db = path
+                        .as_ref()
+                        .map(|p| epi_data::resolve(&self.base_dir, p))
+                        .or_else(|| self.source_file.clone())
+                        .ok_or_else(|| fail("Choose a database file.".into()))?;
                     // CDC's DELETE TABLES drops the named table with no guard
                     // against it being the source currently open in Analysis
                     // (Rule_Delete_Table_Long), so follow it here.
                     if *keep {
-                        self.confirm_delete(format!("{}: {name} (keep rows, remove RECSTATUS)",db.display()), *silent).map_err(fail)?;
-                        let out = super::delete::table(&db,name,*keep).map_err(fail)?;
+                        self.confirm_delete(
+                            format!("{}: {name} (keep rows, remove RECSTATUS)", db.display()),
+                            *silent,
+                        )
+                        .map_err(fail)?;
+                        let out = super::delete::table(&db, name, *keep).map_err(fail)?;
                         self.say(format!("DELETE TABLES {} completed.\n", out.name));
                     } else {
-                        let info = super::delete::table_info(&db,name).map_err(fail)?;
+                        let info = super::delete::table_info(&db, name).map_err(fail)?;
                         self.confirm_delete(format!("DELETE TABLES will permanently remove {} ({} records) from {}. A backup is saved first. Delete?", info.name, info.records, db.display()), *silent).map_err(fail)?;
-                        let out = super::delete::table(&db,name,*keep).map_err(fail)?;
-                        self.say(format!("DELETE TABLES removed {} ({} records) from {}. Backup: {}\n", out.name, out.records, db.display(), out.backup));
+                        let out = super::delete::table(&db, name, *keep).map_err(fail)?;
+                        self.say(format!(
+                            "DELETE TABLES removed {} ({} records) from {}. Backup: {}\n",
+                            out.name,
+                            out.records,
+                            db.display(),
+                            out.backup
+                        ));
                     }
                 }
             }
@@ -1537,54 +1994,82 @@ impl Session {
                 let sel = self.selection();
                 let hit: Vec<bool> = match cond {
                     None => sel.clone(),
-                    Some(e) => (0..n).map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?))).collect::<Result<_, String>>().map_err(|m| fail(m))?,
+                    Some(e) => (0..n)
+                        .map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?)))
+                        .collect::<Result<_, String>>()
+                        .map_err(|m| fail(m))?,
                 };
                 let count = hit.iter().filter(|x| **x).count();
                 match self.write_target() {
                     Some(WriteTarget::Project { file, form }) => {
                         let keys = self.project_keys(&d, &hit).map_err(fail)?;
-                        let mut proj = epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                        let mut proj = epi_data::project::Project::open(&file)
+                            .map_err(|e| fail(e.to_string()))?;
                         let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
                         let display = self.data_name.clone().unwrap_or_else(|| form.clone());
                         if *permanent {
-                            let plan = proj.cascade_plan(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                            let plan =
+                                proj.cascade_plan(&f, &keys).map_err(|e| fail(e.to_string()))?;
                             let (nrec, nrel) = (plan.records, plan.related);
                             if nrec > 0 {
                                 self.confirm_delete(format!("DELETE will permanently remove {nrec} record(s) from {display} (and {nrel} related record(s)). A backup is saved first. Delete?"), *silent).map_err(fail)?;
-                                let backup = self.backup_before_delete(&file, &proj, &plan).map_err(fail)?;
+                                let backup =
+                                    self.backup_before_delete(&file, &proj, &plan).map_err(fail)?;
                                 proj.cascade_execute(&plan).map_err(|e| fail(e.to_string()))?;
                                 self.apply_permanent(&d, &hit);
                                 self.say(format!("\n  DELETE PERMANENT: removed {nrec} record(s) from {display} (and {nrel} related record(s)). Backup: {backup}\n"));
                             } else {
-                                self.say(format!("\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"));
+                                self.say(format!(
+                                    "\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"
+                                ));
                             }
                         } else {
                             if keys.is_empty() {
                                 self.say(format!("\n  DELETE: 0 record(s) marked deleted in {form} (UNDELETE restores them)\n"));
                             } else {
                                 self.confirm_delete(format!("mark {count} record(s) as deleted in {form}? UNDELETE restores them"), *silent).map_err(fail)?;
-                                proj.set_deleted_keys(&f, &keys, true).map_err(|e| fail(e.to_string()))?;
+                                proj.set_deleted_keys(&f, &keys, true)
+                                    .map_err(|e| fail(e.to_string()))?;
                                 self.mark_session(&hit);
                                 self.say(format!("\n  DELETE: {count} record(s) marked deleted in {form} (UNDELETE restores them)\n"));
                             }
                         }
                     }
                     Some(WriteTarget::Table { file, table }) => {
-                        let display = self.data_name.clone().unwrap_or_else(|| format!("{}:{table}", file.display()));
+                        let display = self
+                            .data_name
+                            .clone()
+                            .unwrap_or_else(|| format!("{}:{table}", file.display()));
                         if *permanent {
-                            let rowids = self.table_rowids(&file, &table, &d, &hit).map_err(fail)?;
+                            let rowids =
+                                self.table_rowids(&file, &table, &d, &hit).map_err(fail)?;
                             if rowids.is_empty() {
-                                self.say(format!("\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"));
+                                self.say(format!(
+                                    "\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"
+                                ));
                             } else {
                                 self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
                                 let backup = super::delete::backup_sqlite(&file).map_err(fail)?;
                                 let db = Db::sqlite(&file).map_err(|e| fail(e.to_string()))?;
-                                let actual = db.table(&table).map_err(|e| fail(e.to_string()))?.ok_or_else(|| fail("Unknown table.".into()))?;
+                                let actual = db
+                                    .table(&table)
+                                    .map_err(|e| fail(e.to_string()))?
+                                    .ok_or_else(|| fail("Unknown table.".into()))?;
                                 let tx = db.begin().map_err(|e| fail(e.to_string()))?;
                                 for chunk in rowids.chunks(500) {
-                                    let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
-                                    let params: Vec<DbVal> = chunk.iter().map(|r| DbVal::Int(*r)).collect();
-                                    db.exec(&format!("DELETE FROM {} WHERE rowid IN ({})", super::delete::quote(&actual), marks.join(", ")), &params).map_err(|e| fail(e.to_string()))?;
+                                    let marks: Vec<String> =
+                                        (1..=chunk.len()).map(|k| format!("?{k}")).collect();
+                                    let params: Vec<DbVal> =
+                                        chunk.iter().map(|r| DbVal::Int(*r)).collect();
+                                    db.exec(
+                                        &format!(
+                                            "DELETE FROM {} WHERE rowid IN ({})",
+                                            super::delete::quote(&actual),
+                                            marks.join(", ")
+                                        ),
+                                        &params,
+                                    )
+                                    .map_err(|e| fail(e.to_string()))?;
                                 }
                                 tx.commit().map_err(|e| fail(e.to_string()))?;
                                 self.apply_permanent(&d, &hit);
@@ -1616,12 +2101,15 @@ impl Session {
                 match self.write_target() {
                     Some(WriteTarget::Project { file, form }) => {
                         let pairs = self.row_keys_matching(&d, cond).map_err(fail)?;
-                        let mut proj = epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                        let mut proj = epi_data::project::Project::open(&file)
+                            .map_err(|e| fail(e.to_string()))?;
                         let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
                         let keys: Vec<i64> = pairs.iter().map(|(_, k)| *k).collect();
-                        let marked = proj.marked_deleted_keys(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                        let marked =
+                            proj.marked_deleted_keys(&f, &keys).map_err(|e| fail(e.to_string()))?;
                         if !marked.is_empty() {
-                            proj.set_deleted_keys(&f, &marked, false).map_err(|e| fail(e.to_string()))?;
+                            proj.set_deleted_keys(&f, &marked, false)
+                                .map_err(|e| fail(e.to_string()))?;
                         }
                         let marked: std::collections::HashSet<i64> = marked.into_iter().collect();
                         let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
@@ -1637,7 +2125,12 @@ impl Session {
                         let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
                         let mut count = 0;
                         for i in 0..n {
-                            if del[i] && cond.as_ref().map_or(Ok(true), |e| eval(e, &d, i).map(|v| truthy(&v))).map_err(|m| fail(m))? {
+                            if del[i]
+                                && cond
+                                    .as_ref()
+                                    .map_or(Ok(true), |e| eval(e, &d, i).map(|v| truthy(&v)))
+                                    .map_err(|m| fail(m))?
+                            {
                                 del[i] = false;
                                 count += 1;
                             }
@@ -1650,51 +2143,119 @@ impl Session {
                     }
                 }
             }
-            Stmt::MapAreas { agg, var, key, shapes, feature_key, denominator, title, background, points } => {
+            Stmt::MapAreas {
+                agg,
+                var,
+                key,
+                shapes,
+                feature_key,
+                denominator,
+                title,
+                background,
+                points,
+            } => {
                 let cur = self.current(line)?;
-                let path = if shapes == epi_map::COUNTRIES { shapes.into() } else { epi_data::resolve(&self.base_dir, shapes) };
+                let path = if shapes == epi_map::COUNTRIES {
+                    shapes.into()
+                } else {
+                    epi_data::resolve(&self.base_dir, shapes)
+                };
                 let a = crate::map::Agg::parse(agg).expect("checked by the parser");
-                let (mut chart, sum) = crate::map::area_map(&cur, a, var, key, &path, feature_key, denominator.as_deref(), title.as_deref(), *background).map_err(|m| fail(m))?;
+                let (mut chart, sum) = crate::map::area_map(
+                    &cur,
+                    a,
+                    var,
+                    key,
+                    &path,
+                    feature_key,
+                    denominator.as_deref(),
+                    title.as_deref(),
+                    *background,
+                )
+                .map_err(|m| fail(m))?;
                 // a second layer: the records as points on top
                 if let Some((la, lo, g)) = points {
-                    let (top, _) = crate::map::point_map(&cur, la, lo, g.as_deref(), None, None, false, false).map_err(|m| fail(m))?;
+                    let (top, _) =
+                        crate::map::point_map(&cur, la, lo, g.as_deref(), None, None, false, false)
+                            .map_err(|m| fail(m))?;
                     crate::map::add_points(&mut chart, top);
                 }
-                let mut t = format!("\n  {}\n  {} of {} areas have data", chart.title, sum.values.len(), sum.areas);
+                let mut t = format!(
+                    "\n  {}\n  {} of {} areas have data",
+                    chart.title,
+                    sum.values.len(),
+                    sum.areas
+                );
                 if sum.missing > 0 {
-                    t.push_str(&format!("; {} records with a missing key or value left out", sum.missing));
+                    t.push_str(&format!(
+                        "; {} records with a missing key or value left out",
+                        sum.missing
+                    ));
                 }
                 t.push('\n');
                 if let Some([matched, unmatched, ambiguous]) = sum.country_counts {
                     t.push_str(&format!("  Country records: {matched} matched, {unmatched} unmatched, {ambiguous} ambiguous\n"));
                 }
                 if !sum.unmatched.is_empty() {
-                    let shown: Vec<&str> = sum.unmatched.iter().take(10).map(String::as_str).collect();
-                    t.push_str(&format!("  {} {} match no area: {}{}\n", sum.unmatched.len(), key, shown.join(", "), if sum.unmatched.len() > 10 { ", …" } else { "" }));
+                    let shown: Vec<&str> =
+                        sum.unmatched.iter().take(10).map(String::as_str).collect();
+                    t.push_str(&format!(
+                        "  {} {} match no area: {}{}\n",
+                        sum.unmatched.len(),
+                        key,
+                        shown.join(", "),
+                        if sum.unmatched.len() > 10 { ", …" } else { "" }
+                    ));
                 }
                 let w = sum.values.iter().map(|v| v.0.chars().count()).max().unwrap_or(4).max(4);
                 for (name, v) in &sum.values {
-                    t.push_str(&format!("  {name:<w$}  {:>12}\n", report::num(*v).trim_end_matches('0').trim_end_matches('.')));
+                    t.push_str(&format!(
+                        "  {name:<w$}  {:>12}\n",
+                        report::num(*v).trim_end_matches('0').trim_end_matches('.')
+                    ));
                 }
                 self.say(t);
                 self.add_graph(chart);
             }
             Stmt::MapPoints { lat, lon, group, shapes, title, background, cluster } => {
                 let cur = self.current(line)?;
-                let path = shapes.as_ref().map(|s| if s == epi_map::COUNTRIES { s.into() } else { epi_data::resolve(&self.base_dir, s) });
-                let (chart, sum) = crate::map::point_map(&cur, lat, lon, group.as_deref(), path.as_deref(), title.as_deref(), *background, *cluster).map_err(|m| fail(m))?;
+                let path = shapes.as_ref().map(|s| {
+                    if s == epi_map::COUNTRIES {
+                        s.into()
+                    } else {
+                        epi_data::resolve(&self.base_dir, s)
+                    }
+                });
+                let (chart, sum) = crate::map::point_map(
+                    &cur,
+                    lat,
+                    lon,
+                    group.as_deref(),
+                    path.as_deref(),
+                    title.as_deref(),
+                    *background,
+                    *cluster,
+                )
+                .map_err(|m| fail(m))?;
                 let (n, k) = match &chart.kind {
-                    epi_graph::Kind::Map(m) => (m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len()),
+                    epi_graph::Kind::Map(m) => {
+                        (m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
+                    }
                     _ => (0, 0),
                 };
-                let note = if sum.missing > 0 { format!(" ({} without a location left out)", sum.missing) } else { String::new() };
+                let note = if sum.missing > 0 {
+                    format!(" ({} without a location left out)", sum.missing)
+                } else {
+                    String::new()
+                };
                 let groups = if *cluster { format!(", in {k} clusters") } else { String::new() };
                 self.say(format!("\n  {}\n  {n} records mapped{groups}{note}\n", chart.title));
                 self.add_graph(chart);
             }
             Stmt::Match { exposure, outcome, match_vars } => {
                 let cur = self.current(line)?;
-                let r = crate::matched::match_analysis(&cur, exposure, outcome, match_vars).map_err(|m| fail(m))?;
+                let r = crate::matched::match_analysis(&cur, exposure, outcome, match_vars)
+                    .map_err(|m| fail(m))?;
                 self.say(report::matched(&r));
             }
             Stmt::Dialog { prompt, var, kind, title } => {
@@ -1762,8 +2323,11 @@ impl Session {
                 if self.settings.process != before {
                     if let Some((path, what)) = self.last_read.clone() {
                         let p = self.read_path(&path);
-                        let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process).map_err(|e| fail(e.to_string()))?;
-                        self.data_name = Some(what.map_or_else(|| path.clone(), |part| format!("{path} › {part}")));
+                        let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
+                            .map_err(|e| fail(e.to_string()))?;
+                        self.data_name = Some(
+                            what.map_or_else(|| path.clone(), |part| format!("{path} › {part}")),
+                        );
                         self.say(format!("  READ again: {} records\n", d.rows()));
                         self.new_data(d);
                         self.defined.clear();
@@ -1778,7 +2342,13 @@ impl Session {
                     }
                 }
                 let all: Vec<String> = d.names().iter().map(|s| s.to_string()).collect();
-                let targets: Vec<String> = if *except { all.into_iter().filter(|n| !vars.iter().any(|v| v.eq_ignore_ascii_case(n))).collect() } else { vars.clone() };
+                let targets: Vec<String> = if *except {
+                    all.into_iter()
+                        .filter(|n| !vars.iter().any(|v| v.eq_ignore_ascii_case(n)))
+                        .collect()
+                } else {
+                    vars.clone()
+                };
                 if *hide {
                     for t in targets {
                         if !self.hidden.iter().any(|h| h.eq_ignore_ascii_case(&t)) {
@@ -1788,19 +2358,36 @@ impl Session {
                 } else {
                     self.hidden.retain(|h| !targets.iter().any(|t| t.eq_ignore_ascii_case(h)));
                 }
-                self.say(format!("\n  {} hidden from * lists\n", if self.hidden.is_empty() { "No variables".to_string() } else { self.hidden.join(", ") }));
+                self.say(format!(
+                    "\n  {} hidden from * lists\n",
+                    if self.hidden.is_empty() {
+                        "No variables".to_string()
+                    } else {
+                        self.hidden.join(", ")
+                    }
+                ));
             }
             Stmt::Undefine(names) => {
                 let targets = {
-                    let d = self.data.as_mut().ok_or_else(|| fail("no data: use READ first".into()))?;
-                    let made: Vec<String> = d.names().iter().filter(|n| !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(n))).map(|s| s.to_string()).collect();
-                    let targets: Vec<String> = if names.iter().any(|n| n == "*") { made.clone() } else { names.clone() };
+                    let d =
+                        self.data.as_mut().ok_or_else(|| fail("no data: use READ first".into()))?;
+                    let made: Vec<String> = d
+                        .names()
+                        .iter()
+                        .filter(|n| !self.read_names.iter().any(|r| r.eq_ignore_ascii_case(n)))
+                        .map(|s| s.to_string())
+                        .collect();
+                    let targets: Vec<String> =
+                        if names.iter().any(|n| n == "*") { made.clone() } else { names.clone() };
                     for t in &targets {
                         if self.read_names.iter().any(|r| r.eq_ignore_ascii_case(t)) {
                             return Err(fail(format!("{t} is a field of the data, not a variable made here; use HIDE {t} to keep it out of lists")));
                         }
                         let is_global = self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(t));
-                        if d.column(t).is_none() && !self.defined.iter().any(|(n, _)| n.eq_ignore_ascii_case(t)) && !is_global {
+                        if d.column(t).is_none()
+                            && !self.defined.iter().any(|(n, _)| n.eq_ignore_ascii_case(t))
+                            && !is_global
+                        {
                             return Err(fail(format!("there is no variable called \"{t}\"")));
                         }
                     }
@@ -1820,16 +2407,26 @@ impl Session {
                 if removed_permanent {
                     self.save_permanents().map_err(fail)?;
                 }
-                self.say(format!("\n  UNDEFINE: {}\n", if targets.is_empty() { "nothing to remove".to_string() } else { targets.join(", ") }));
+                self.say(format!(
+                    "\n  UNDEFINE: {}\n",
+                    if targets.is_empty() {
+                        "nothing to remove".to_string()
+                    } else {
+                        targets.join(", ")
+                    }
+                ));
             }
             Stmt::Display { what, filter, file, out_table } => {
-                let (out, listing) = self.display_listing(what, filter, file.as_deref()).map_err(|m| fail(m))?;
+                let (out, listing) =
+                    self.display_listing(what, filter, file.as_deref()).map_err(|m| fail(m))?;
                 self.say(out);
                 if let Some(to) = out_table {
                     let rows = listing.rows();
                     self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
                     self.tables.push((to.clone(), listing));
-                    self.say(format!("\n  OUTTABLE: {rows} row(s) to {to} (READ {to} to use it)\n"));
+                    self.say(format!(
+                        "\n  OUTTABLE: {rows} row(s) to {to} (READ {to} to use it)\n"
+                    ));
                 }
             }
             Stmt::Unsupported { command, .. } => {
@@ -1844,15 +2441,28 @@ impl Session {
     fn store(&mut self, name: &str, vals: Vec<Option<Val>>) -> Result<(), String> {
         let d = self.data.as_mut().expect("checked by caller");
         let existing = d.column(name).cloned();
-        let declared = self.defined.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).and_then(|(_, k)| k.clone());
+        let declared = self
+            .defined
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .and_then(|(_, k)| k.clone());
         let n = d.rows();
         let current = |i: usize| existing.as_ref().map_or(Val::Missing, |c| value_of(&c.data, i));
-        let merged: Vec<Val> = vals.into_iter().enumerate().map(|(i, v)| v.unwrap_or_else(|| current(i))).collect();
+        let merged: Vec<Val> =
+            vals.into_iter().enumerate().map(|(i, v)| v.unwrap_or_else(|| current(i))).collect();
         // The column's kind: as declared, else as it was, else from the values.
         let kind = match (&existing, declared.as_deref()) {
             (_, Some(k)) if kind_from_define(k).is_some() => kind_from_define(k).unwrap(),
-            (Some(c), _) if !matches!(c.data, ColumnData::Text(_)) || merged.iter().all(|v| matches!(v, Val::Missing | Val::Text(_))) => c.data.kind(),
-            _ => merged.iter().find(|v| !matches!(v, Val::Missing)).map_or(epi_data::Kind::Text, val_kind),
+            (Some(c), _)
+                if !matches!(c.data, ColumnData::Text(_))
+                    || merged.iter().all(|v| matches!(v, Val::Missing | Val::Text(_))) =>
+            {
+                c.data.kind()
+            }
+            _ => merged
+                .iter()
+                .find(|v| !matches!(v, Val::Missing))
+                .map_or(epi_data::Kind::Text, val_kind),
         };
         let data = build(kind, &merged).map_err(|e| format!("\"{name}\": {e}"))?;
         let labels = existing.and_then(|c| c.labels);
@@ -1869,9 +2479,14 @@ impl Session {
         let (v, notes) = match self.data.as_ref() {
             Some(d) => {
                 let sel = self.selection();
-                let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else { return Ok(()); };
+                let Some(i) = (0..d.rows()).find(|&i| sel[i] && mask[i]) else {
+                    return Ok(());
+                };
                 let mut notes = std::collections::BTreeSet::new();
-                let v = eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|e| e)?;
+                let v = eval_with_notes(&expr, d, i, &mut |s| {
+                    notes.insert(s.to_owned());
+                })
+                .map_err(|e| e)?;
                 (v, notes)
             }
             None => {
@@ -1879,15 +2494,25 @@ impl Session {
                 // them) have a value; a field reference still needs READ.
                 let d = Dataset { columns: Vec::new() };
                 let mut notes = std::collections::BTreeSet::new();
-                let v = eval_with_notes(&expr, &d, 0, &mut |s| { notes.insert(s.to_owned()); })
-                    .map_err(|e| if e.starts_with("there is no variable called") { "no data: use READ first".to_string() } else { e })?;
+                let v = eval_with_notes(&expr, &d, 0, &mut |s| {
+                    notes.insert(s.to_owned());
+                })
+                .map_err(|e| {
+                    if e.starts_with("there is no variable called") {
+                        "no data: use READ first".to_string()
+                    } else {
+                        e
+                    }
+                })?;
                 (v, notes)
             }
         };
         self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
         self.globals.push((name.to_string(), v));
         self.store_global(name)?;
-        for message in notes { self.say(format!("{name}: {message}\n")); }
+        for message in notes {
+            self.say(format!("{name}: {message}\n"));
+        }
         if self.is_permanent(name) {
             self.save_permanents()?;
         }
@@ -1899,16 +2524,27 @@ impl Session {
     }
 
     fn global_kind(&self, name: &str) -> Option<String> {
-        self.global_kinds.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).and_then(|(_, k)| k.clone())
+        self.global_kinds
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .and_then(|(_, k)| k.clone())
     }
 
     /// Put a global's single value into the current data as a constant column.
     fn store_global(&mut self, name: &str) -> Result<(), String> {
-        let v = self.globals.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))
+        let v = self
+            .globals
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.clone())
             .unwrap_or(Val::Missing);
-        let kind = self.global_kind(name).and_then(|k| kind_from_define(&k)).unwrap_or_else(|| val_kind(&v));
-        let Some(d) = self.data.as_mut() else { return Ok(()); };
+        let kind = self
+            .global_kind(name)
+            .and_then(|k| kind_from_define(&k))
+            .unwrap_or_else(|| val_kind(&v));
+        let Some(d) = self.data.as_mut() else {
+            return Ok(());
+        };
         let n = d.rows();
         let data = build(kind, &vec![v; n]).map_err(|e| format!("\"{name}\": {e}"))?;
         d.set_column(Column { name: name.to_string(), data, labels: None });
@@ -1917,11 +2553,19 @@ impl Session {
 
     /// Write the PERMANENT variables to their file (atomically).
     fn save_permanents(&self) -> Result<(), String> {
-        let map: std::collections::BTreeMap<String, (Option<String>, Val)> = self.permanent.iter().filter_map(|p| {
-            let value = self.globals.iter().find(|(n, _)| n.eq_ignore_ascii_case(p))?.1.clone();
-            let kind = self.global_kinds.iter().find(|(n, _)| n.eq_ignore_ascii_case(p)).and_then(|(_, k)| k.clone());
-            Some((p.clone(), (kind, value)))
-        }).collect();
+        let map: std::collections::BTreeMap<String, (Option<String>, Val)> = self
+            .permanent
+            .iter()
+            .filter_map(|p| {
+                let value = self.globals.iter().find(|(n, _)| n.eq_ignore_ascii_case(p))?.1.clone();
+                let kind = self
+                    .global_kinds
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(p))
+                    .and_then(|(_, k)| k.clone());
+                Some((p.clone(), (kind, value)))
+            })
+            .collect();
         save_permanent_file(&map)
     }
 }
@@ -2014,11 +2658,15 @@ fn typeout_html(text: &str, style: &TypeoutStyle) -> String {
 
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.
 fn table_text(d: &Dataset, cols: &[&Column]) -> String {
-    let text: Vec<Vec<String>> = (0..d.rows()).map(|i| cols.iter().map(|c| c.label(i).unwrap_or_else(|| "(.)".into())).collect()).collect();
+    let text: Vec<Vec<String>> = (0..d.rows())
+        .map(|i| cols.iter().map(|c| c.label(i).unwrap_or_else(|| "(.)".into())).collect())
+        .collect();
     let w: Vec<usize> = cols
         .iter()
         .enumerate()
-        .map(|(j, c)| text.iter().map(|r| r[j].chars().count()).max().unwrap_or(0).max(c.name.chars().count()))
+        .map(|(j, c)| {
+            text.iter().map(|r| r[j].chars().count()).max().unwrap_or(0).max(c.name.chars().count())
+        })
         .collect();
     let mut out = String::from("\n  ");
     for (c, w) in cols.iter().zip(&w) {
@@ -2045,7 +2693,9 @@ fn weighted(d: Dataset, weight: &Option<String>) -> Result<Dataset, String> {
 
 /// The note shown above weighted results.
 fn weight_note(rows: usize, weight: &Option<String>, counted: usize) -> Option<String> {
-    weight.as_ref().map(|w| format!("\n  (WEIGHTVAR={w}: {rows} rows counted as {counted} records)\n"))
+    weight
+        .as_ref()
+        .map(|w| format!("\n  (WEIGHTVAR={w}: {rows} rows counted as {counted} records)\n"))
 }
 
 fn subset(d: &Dataset, rows: &[usize]) -> Dataset {
@@ -2053,14 +2703,19 @@ fn subset(d: &Dataset, rows: &[usize]) -> Dataset {
 }
 
 /// (stratum label, records) for FREQ ... STRATAVAR=.
-fn strata_groups(d: Dataset, strata: Option<&str>) -> Result<Vec<(Option<String>, Dataset)>, String> {
+fn strata_groups(
+    d: Dataset,
+    strata: Option<&str>,
+) -> Result<Vec<(Option<String>, Dataset)>, String> {
     let Some(sv) = strata else { return Ok(vec![(None, d)]) };
     let col = d.column(sv).ok_or_else(|| format!("there is no variable called \"{sv}\""))?;
     let t = freq(&d, sv, &FreqOptions::default()).map_err(|e| e.to_string())?;
     Ok(t.rows
         .iter()
         .map(|r| {
-            let rows: Vec<usize> = (0..d.rows()).filter(|&i| col.label(i).as_deref() == Some(r.label.as_str())).collect();
+            let rows: Vec<usize> = (0..d.rows())
+                .filter(|&i| col.label(i).as_deref() == Some(r.label.as_str()))
+                .collect();
             (Some(r.label.clone()), subset(&d, &rows))
         })
         .collect())
@@ -2136,34 +2791,54 @@ fn build(kind: epi_data::Kind, vals: &[Val]) -> Result<ColumnData, String> {
     use epi_data::Kind;
     let bad = |v: &Val| format!("cannot store {} in a {kind:?} variable", show(v));
     Ok(match kind {
-        Kind::Number => ColumnData::Number(vals.iter().map(|v| match v {
-            Val::Missing => Ok(None),
-            Val::Num(x) => Ok(Some(*x)),
-            Val::Bool(b) => Ok(Some(if *b { 1.0 } else { 0.0 })),
-            other => Err(bad(other)),
-        }).collect::<Result<_, _>>()?),
-        Kind::YesNo => ColumnData::YesNo(vals.iter().map(|v| match v {
-            Val::Missing => Ok(None),
-            Val::Bool(b) => Ok(Some(*b)),
-            Val::Num(x) => Ok(Some(*x != 0.0)),
-            other => Err(bad(other)),
-        }).collect::<Result<_, _>>()?),
-        Kind::Date => ColumnData::Date(vals.iter().map(|v| match v {
-            Val::Missing => Ok(None),
-            Val::Date(d) => Ok(Some(*d)),
-            Val::DateTime(t) => Ok(Some(t.date())),
-            other => Err(bad(other)),
-        }).collect::<Result<_, _>>()?),
-        Kind::DateTime => ColumnData::DateTime(vals.iter().map(|v| match v {
-            Val::Missing => Ok(None),
-            Val::DateTime(t) => Ok(Some(*t)),
-            Val::Date(d) => Ok(DateTime::new(*d, 0, 0, 0)),
-            other => Err(bad(other)),
-        }).collect::<Result<_, _>>()?),
-        Kind::Text => ColumnData::Text(vals.iter().map(|v| match v {
-            Val::Missing => None,
-            other => Some(show(other)),
-        }).collect()),
+        Kind::Number => ColumnData::Number(
+            vals.iter()
+                .map(|v| match v {
+                    Val::Missing => Ok(None),
+                    Val::Num(x) => Ok(Some(*x)),
+                    Val::Bool(b) => Ok(Some(if *b { 1.0 } else { 0.0 })),
+                    other => Err(bad(other)),
+                })
+                .collect::<Result<_, _>>()?,
+        ),
+        Kind::YesNo => ColumnData::YesNo(
+            vals.iter()
+                .map(|v| match v {
+                    Val::Missing => Ok(None),
+                    Val::Bool(b) => Ok(Some(*b)),
+                    Val::Num(x) => Ok(Some(*x != 0.0)),
+                    other => Err(bad(other)),
+                })
+                .collect::<Result<_, _>>()?,
+        ),
+        Kind::Date => ColumnData::Date(
+            vals.iter()
+                .map(|v| match v {
+                    Val::Missing => Ok(None),
+                    Val::Date(d) => Ok(Some(*d)),
+                    Val::DateTime(t) => Ok(Some(t.date())),
+                    other => Err(bad(other)),
+                })
+                .collect::<Result<_, _>>()?,
+        ),
+        Kind::DateTime => ColumnData::DateTime(
+            vals.iter()
+                .map(|v| match v {
+                    Val::Missing => Ok(None),
+                    Val::DateTime(t) => Ok(Some(*t)),
+                    Val::Date(d) => Ok(DateTime::new(*d, 0, 0, 0)),
+                    other => Err(bad(other)),
+                })
+                .collect::<Result<_, _>>()?,
+        ),
+        Kind::Text => ColumnData::Text(
+            vals.iter()
+                .map(|v| match v {
+                    Val::Missing => None,
+                    other => Some(show(other)),
+                })
+                .collect(),
+        ),
     })
 }
 
@@ -2172,7 +2847,11 @@ pub fn show(v: &Val) -> String {
     match v {
         Val::Missing => "(.)".into(),
         Val::Num(x) => {
-            if x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", *x as i64) } else { format!("{x}") }
+            if x.fract() == 0.0 && x.abs() < 1e15 {
+                format!("{}", *x as i64)
+            } else {
+                format!("{x}")
+            }
         }
         Val::Text(s) => s.clone(),
         Val::Bool(b) => if *b { "Yes" } else { "No" }.into(),
@@ -2298,7 +2977,12 @@ pub fn eval(e: &Expr, d: &Dataset, i: usize) -> Result<Val, String> {
 }
 
 /// Retain missing-value explanations when a caller can show them to the user.
-pub fn eval_with_notes(e: &Expr, d: &Dataset, i: usize, note: &mut dyn FnMut(&str)) -> Result<Val, String> {
+pub fn eval_with_notes(
+    e: &Expr,
+    d: &Dataset,
+    i: usize,
+    note: &mut dyn FnMut(&str),
+) -> Result<Val, String> {
     Ok(match e {
         Expr::Num(x) => Val::Num(*x),
         Expr::Str(s) => Val::Text(s.clone()),
@@ -2327,13 +3011,19 @@ pub fn eval_with_notes(e: &Expr, d: &Dataset, i: usize, note: &mut dyn FnMut(&st
             binary(*op, a, b)?
         }
         Expr::Call(f, args) if f.eq_ignore_ascii_case("IIF") => {
-            let [condition, yes, no] = args.as_slice() else { return Err("IIF takes a condition and two values".into()); };
+            let [condition, yes, no] = args.as_slice() else {
+                return Err("IIF takes a condition and two values".into());
+            };
             let branch = if truthy(&eval_with_notes(condition, d, i, note)?) { yes } else { no };
             eval_with_notes(branch, d, i, note)?
         }
         // outside ASSIGN (which works these out in one pass): the record before
         Expr::Call(f, args) if f.eq_ignore_ascii_case("LAGVALUE") && args.len() == 1 => {
-            if i == 0 { Val::Missing } else { eval_with_notes(&args[0], d, i - 1, note)? }
+            if i == 0 {
+                Val::Missing
+            } else {
+                eval_with_notes(&args[0], d, i - 1, note)?
+            }
         }
         Expr::Call(f, args) if f.eq_ignore_ascii_case("GROUPROWINDEX") && args.len() == 1 => {
             let here = eval_with_notes(&args[0], d, i, note)?;
@@ -2346,7 +3036,8 @@ pub fn eval_with_notes(e: &Expr, d: &Dataset, i: usize, note: &mut dyn FnMut(&st
             Val::Num(k)
         }
         Expr::Call(f, args) => {
-            let vals: Vec<Val> = args.iter().map(|a| eval_with_notes(a, d, i, note)).collect::<Result<_, _>>()?;
+            let vals: Vec<Val> =
+                args.iter().map(|a| eval_with_notes(a, d, i, note)).collect::<Result<_, _>>()?;
             call(f, &vals, note)?
         }
     })
@@ -2365,7 +3056,8 @@ fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
             if matches!(a, Val::Missing) || matches!(b, Val::Missing) {
                 return Ok(Val::Bool(false));
             }
-            let o = compare(&a, &b).ok_or_else(|| format!("cannot compare {} with {}", show(&a), show(&b)))?;
+            let o = compare(&a, &b)
+                .ok_or_else(|| format!("cannot compare {} with {}", show(&a), show(&b)))?;
             Val::Bool(match op {
                 Lt => o.is_lt(),
                 Le => o.is_le(),
@@ -2386,7 +3078,11 @@ fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
         }
         _ if matches!(a, Val::Missing) || matches!(b, Val::Missing) => Val::Missing,
         // date arithmetic: date - date = days; date ± days
-        Sub if matches!((&a, &b), (Val::Date(_) | Val::DateTime(_), Val::Date(_) | Val::DateTime(_))) => {
+        Sub if matches!(
+            (&a, &b),
+            (Val::Date(_) | Val::DateTime(_), Val::Date(_) | Val::DateTime(_))
+        ) =>
+        {
             let (x, y) = (as_datetime(&a).unwrap(), as_datetime(&b).unwrap());
             Val::Num((x.seconds - y.seconds) as f64 / 86_400.0)
         }
@@ -2412,14 +3108,24 @@ fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
                 Mod => x % y,
                 _ => unreachable!(),
             };
-            if v.is_finite() { Val::Num(v) } else { Val::Missing }
+            if v.is_finite() {
+                Val::Num(v)
+            } else {
+                Val::Missing
+            }
         }
     })
 }
 
 /// Epi Info functions.
 fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
-    let argc = |n: usize| if a.len() == n { Ok(()) } else { Err(format!("{f}() takes {n} value{}", if n == 1 { "" } else { "s" })) };
+    let argc = |n: usize| {
+        if a.len() == n {
+            Ok(())
+        } else {
+            Err(format!("{f}() takes {n} value{}", if n == 1 { "" } else { "s" }))
+        }
+    };
     if a.iter().any(|v| matches!(v, Val::Missing)) && f != "SYSTEMDATE" && f != "SYSTEMTIME" {
         return Ok(Val::Missing);
     }
@@ -2429,7 +3135,10 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         "ZSCORE" => {
             argc(5)?;
             use epi_stats::anthstat::{enter, Missing, Sex};
-            let number = |v: &Val| match v { Val::Text(t) => t.trim().parse::<f64>().ok(), _ => num(v) };
+            let number = |v: &Val| match v {
+                Val::Text(t) => t.trim().parse::<f64>().ok(),
+                _ => num(v),
+            };
             let (Some(x), Some(key)) = (number(&a[2]), number(&a[3])) else {
                 note("ZSCORE needs numeric measurements.");
                 return Ok(Val::Missing);
@@ -2437,14 +3146,21 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             let sex = match number(&a[4]) {
                 Some(1.) => Sex::Boy,
                 Some(2.) => Sex::Girl,
-                _ => { note("ZSCORE needs sex code 1 or 2."); return Ok(Val::Missing); }
+                _ => {
+                    note("ZSCORE needs sex code 1 or 2.");
+                    return Ok(Val::Missing);
+                }
             };
             let reference = show_text(&a[0]);
             let metric = show_text(&a[1]);
             match enter::score(&reference, &metric, x, key, sex)? {
                 Some(z) => Val::Num(z),
                 None => {
-                    if ["WHO 2007", "WHO GROWTH REFERENCE"].iter().any(|r| reference.trim().eq_ignore_ascii_case(r)) && (0.0..61.).contains(&key) {
+                    if ["WHO 2007", "WHO GROWTH REFERENCE"]
+                        .iter()
+                        .any(|r| reference.trim().eq_ignore_ascii_case(r))
+                        && (0.0..61.).contains(&key)
+                    {
                         note(Missing::UseWho2006.message());
                     } else {
                         note(&format!("No applicable {reference} row for {metric}. Check the indicator, units and reference range."));
@@ -2455,15 +3171,22 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "PFROMZ" => {
             argc(1)?;
-            let z=match &a[0] {Val::Text(t)=>t.trim().parse().ok(),v=>num(v)};
-            z.and_then(epi_stats::anthstat::enter::percentile).map_or(Val::Missing,Val::Num)
+            let z = match &a[0] {
+                Val::Text(t) => t.trim().parse().ok(),
+                v => num(v),
+            };
+            z.and_then(epi_stats::anthstat::enter::percentile).map_or(Val::Missing, Val::Num)
         }
         "FORMAT" => {
             // CDC: Microsoft.VisualBasic.Strings.Format; one value = as text
-            if !(1..=2).contains(&a.len()) { return Err("FORMAT takes a value and an optional format".into()); }
+            if !(1..=2).contains(&a.len()) {
+                return Err("FORMAT takes a value and an optional format".into());
+            }
             match a.get(1) {
                 None => Val::Text(show(&a[0])),
-                Some(spec) => Val::Text(vb_format(&a[0], &show_text(spec)).ok_or_else(|| format!("FORMAT: \"{}\" is not a format this version knows", show_text(spec)))?),
+                Some(spec) => Val::Text(vb_format(&a[0], &show_text(spec)).ok_or_else(|| {
+                    format!("FORMAT: \"{}\" is not a format this version knows", show_text(spec))
+                })?),
             }
         }
         "FINDTEXT" => {
@@ -2497,14 +3220,23 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             // CDC Rule_NumToTime: a time of day (here on the first day, shown as a time)
             argc(3)?;
             let (h, m, s) = (n(&a[0])?, n(&a[1])?, n(&a[2])?);
-            if [h, m, s].iter().any(|x| x.fract() != 0.0 || *x < 0.0) { Val::Missing } else {
-                DateTime::new(Date { days: 0 }, h as u32, m as u32, s as u32).map_or(Val::Missing, |t| Val::Text(format!("{:02}:{:02}:{:02}", t.time().0, t.time().1, t.time().2)))
+            if [h, m, s].iter().any(|x| x.fract() != 0.0 || *x < 0.0) {
+                Val::Missing
+            } else {
+                DateTime::new(Date { days: 0 }, h as u32, m as u32, s as u32)
+                    .map_or(Val::Missing, |t| {
+                        Val::Text(format!("{:02}:{:02}:{:02}", t.time().0, t.time().1, t.time().2))
+                    })
             }
         }
         "HOUR" | "MINUTE" | "SECOND" => {
             argc(1)?;
             let (h, m, s) = dt(&a[0])?.time();
-            Val::Num(match f { "HOUR" => h, "MINUTE" => m, _ => s } as f64)
+            Val::Num(match f {
+                "HOUR" => h,
+                "MINUTE" => m,
+                _ => s,
+            } as f64)
         }
         "EXISTS" => {
             argc(1)?;
@@ -2512,13 +3244,25 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "FILEDATE" => {
             argc(1)?;
-            std::fs::metadata(show(&a[0])).and_then(|m| m.modified()).map_or(Val::Missing, |t| Val::DateTime(DateTime::local(t)))
+            std::fs::metadata(show(&a[0]))
+                .and_then(|m| m.modified())
+                .map_or(Val::Missing, |t| Val::DateTime(DateTime::local(t)))
         }
         "RND" => {
             // CDC Rule_Rnd: Random.Next(max) or Next(min, max) — a whole number, max excluded
-            if !(1..=2).contains(&a.len()) { return Err("RND takes a maximum, or a minimum and a maximum".into()); }
-            let (lo, hi) = if a.len() == 2 { (n(&a[0])?.trunc(), n(&a[1])?.trunc()) } else { (0.0, n(&a[0])?.trunc()) };
-            if hi <= lo { Val::Num(lo) } else { Val::Num(lo + (random_unit() * (hi - lo)).floor()) }
+            if !(1..=2).contains(&a.len()) {
+                return Err("RND takes a maximum, or a minimum and a maximum".into());
+            }
+            let (lo, hi) = if a.len() == 2 {
+                (n(&a[0])?.trunc(), n(&a[1])?.trunc())
+            } else {
+                (0.0, n(&a[0])?.trunc())
+            };
+            if hi <= lo {
+                Val::Num(lo)
+            } else {
+                Val::Num(lo + (random_unit() * (hi - lo)).floor())
+            }
         }
         "POISSONLCL" | "POISSONUCL" => {
             // CDC Rule_POISSON?CL_Func: exact limits from chi-square (CDC bisects its own approximation)
@@ -2528,7 +3272,11 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         "COS" | "SIN" | "TAN" => {
             argc(1)?;
             let x = n(&a[0])?;
-            Val::Num(match f { "COS" => x.cos(), "SIN" => x.sin(), _ => x.tan() })
+            Val::Num(match f {
+                "COS" => x.cos(),
+                "SIN" => x.sin(),
+                _ => x.tan(),
+            })
         }
         "STEP" => {
             // CDC Rule_Step: 0 if the first is below the second, else 1
@@ -2541,7 +3289,9 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "CURRENTUSER" => {
             argc(0)?;
-            Val::Text(std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default())
+            Val::Text(
+                std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default(),
+            )
         }
         "ENVIRON" => {
             argc(1)?;
@@ -2570,11 +3320,17 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         "YEAR" | "MONTH" | "DAY" => {
             argc(1)?;
             let (y, m, d) = dt(&a[0])?.date().ymd();
-            Val::Num(match f { "YEAR" => y as f64, "MONTH" => m as f64, _ => d as f64 })
+            Val::Num(match f {
+                "YEAR" => y as f64,
+                "MONTH" => m as f64,
+                _ => d as f64,
+            })
         }
         "ROUND" => {
             // CDC Rule_Round: Math.Round(x, digits, MidpointRounding.AwayFromZero)
-            if !(1..=2).contains(&a.len()) { return Err("ROUND takes a number and an optional number of decimals".into()); }
+            if !(1..=2).contains(&a.len()) {
+                return Err("ROUND takes a number and an optional number of decimals".into());
+            }
             let x = n(&a[0])?;
             match a.get(1).map(n).transpose()? {
                 Some(d) if d >= 1.0 => {
@@ -2600,8 +3356,16 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         "LN" | "LOG" | "SQRT" => {
             argc(1)?;
             let x = n(&a[0])?;
-            let v = match f { "LN" => x.ln(), "LOG" => x.log10(), _ => x.sqrt() };
-            if v.is_finite() { Val::Num(v) } else { Val::Missing }
+            let v = match f {
+                "LN" => x.ln(),
+                "LOG" => x.log10(),
+                _ => x.sqrt(),
+            };
+            if v.is_finite() {
+                Val::Num(v)
+            } else {
+                Val::Missing
+            }
         }
         "UPPERCASE" => {
             argc(1)?;
@@ -2624,26 +3388,35 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         }
         "NUMTODATE" => {
             argc(3)?;
-            Date::from_ymd(n(&a[0])? as i32, n(&a[1])? as u32, n(&a[2])? as u32).map_or(Val::Missing, Val::Date)
+            Date::from_ymd(n(&a[0])? as i32, n(&a[1])? as u32, n(&a[2])? as u32)
+                .map_or(Val::Missing, Val::Date)
         }
         "NEWGUID" => {
             argc(0)?;
             Val::Text(epi_data::project::new_guid())
         }
         "EPIWEEK" | "EPIYEARWEEK" => {
-            if !(1..=2).contains(&a.len()) { return Err(format!("{f} takes a date and an optional first weekday (1–7).")); }
+            if !(1..=2).contains(&a.len()) {
+                return Err(format!("{f} takes a date and an optional first weekday (1–7)."));
+            }
             let date = dt(&a[0])?.date();
             let first = match a.get(1).map(n).transpose()? {
                 Some(day) if (1.0..=7.).contains(&day) && day.fract() == 0. => day as i32 - 1,
                 None => 0,
-                _ => return Err("The first weekday must be 1 (Sunday) through 7 (Saturday).".into()),
+                _ => {
+                    return Err("The first weekday must be 1 (Sunday) through 7 (Saturday).".into())
+                }
             };
             // The fourth day of a week determines its epidemiological year.
             let start = date.days - (date.days + 4 - first).rem_euclid(7);
             let year = Date { days: start + 3 }.ymd().0;
             let jan4 = Date::from_ymd(year, 1, 4).unwrap().days;
             let week = 1 + (start - (jan4 - (jan4 + 4 - first).rem_euclid(7))) / 7;
-            if f == "EPIWEEK" { Val::Num(week.into()) } else { Val::Text(format!("{year}:{week:02}")) }
+            if f == "EPIWEEK" {
+                Val::Num(week.into())
+            } else {
+                Val::Text(format!("{year}:{week:02}"))
+            }
         }
         "SYSTEMDATE" => Val::Date(DateTime::local_now().date()),
         "SYSTEMTIME" => Val::DateTime(DateTime::local_now()),
@@ -2656,12 +3429,21 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
 /// with a variable argument becomes a column worked out in one pass over
 /// `rows`; the expression is rewritten to read it. `None` when the expression
 /// has neither function.
-fn previous_row_columns(expr: &mut Expr, d: &Dataset, rows: &[usize]) -> Result<Option<Dataset>, String> {
+fn previous_row_columns(
+    expr: &mut Expr,
+    d: &Dataset,
+    rows: &[usize],
+) -> Result<Option<Dataset>, String> {
     fn walk(e: &mut Expr, found: &mut Vec<(String, String)>) {
         match e {
-            Expr::Call(f, args) if (f.eq_ignore_ascii_case("LAGVALUE") || f.eq_ignore_ascii_case("GROUPROWINDEX")) && args.len() == 1 => {
+            Expr::Call(f, args)
+                if (f.eq_ignore_ascii_case("LAGVALUE")
+                    || f.eq_ignore_ascii_case("GROUPROWINDEX"))
+                    && args.len() == 1 =>
+            {
                 if let Expr::Var(v) = &args[0] {
-                    let col = format!("\u{1}{}\u{1}{}", f.to_ascii_uppercase(), v.to_ascii_uppercase());
+                    let col =
+                        format!("\u{1}{}\u{1}{}", f.to_ascii_uppercase(), v.to_ascii_uppercase());
                     found.push((f.to_ascii_uppercase(), v.clone()));
                     *e = Expr::Var(col);
                 }
@@ -2695,15 +3477,20 @@ fn previous_row_columns(expr: &mut Expr, d: &Dataset, rows: &[usize]) -> Result<
                 ("LAGVALUE", Some(p)) => value_of(&col.data, p),
                 ("LAGVALUE", None) => Val::Missing,
                 // same value as the previous record: one more in the run; else 1
-                (_, Some(p)) if equal(&value_of(&col.data, p), &here) == Some(true) => match &values[p] {
-                    Some(Val::Num(k)) => Val::Num(k + 1.0),
-                    _ => Val::Num(1.0),
-                },
+                (_, Some(p)) if equal(&value_of(&col.data, p), &here) == Some(true) => {
+                    match &values[p] {
+                        Some(Val::Num(k)) => Val::Num(k + 1.0),
+                        _ => Val::Num(1.0),
+                    }
+                }
                 _ => Val::Num(1.0),
             });
             prev = Some(i);
         }
-        let data = build(val_kind_of(&values), &values.into_iter().map(|v| v.unwrap_or(Val::Missing)).collect::<Vec<_>>())?;
+        let data = build(
+            val_kind_of(&values),
+            &values.into_iter().map(|v| v.unwrap_or(Val::Missing)).collect::<Vec<_>>(),
+        )?;
         out.columns.push(Column { name, data, labels: None });
     }
     Ok(Some(out))
@@ -2711,7 +3498,11 @@ fn previous_row_columns(expr: &mut Expr, d: &Dataset, rows: &[usize]) -> Result<
 
 /// The column kind for a set of computed values (the first non-missing one).
 fn val_kind_of(values: &[Option<Val>]) -> epi_data::Kind {
-    values.iter().flatten().find(|v| !matches!(v, Val::Missing)).map_or(epi_data::Kind::Number, val_kind)
+    values
+        .iter()
+        .flatten()
+        .find(|v| !matches!(v, Val::Missing))
+        .map_or(epi_data::Kind::Number, val_kind)
 }
 
 /// Exact 95% Poisson limit for a count (POISSONLCL/POISSONUCL): the
@@ -2728,7 +3519,11 @@ fn poisson_limit(x: f64, upper: bool) -> Option<f64> {
     let (mut lo, mut hi) = (0.0_f64, df.max(1.0) * 4.0 + 50.0);
     for _ in 0..200 {
         let mid = (lo + hi) / 2.0;
-        if epi_stats::dist::chi2_sf(mid, df) > target { lo = mid } else { hi = mid }
+        if epi_stats::dist::chi2_sf(mid, df) > target {
+            lo = mid
+        } else {
+            hi = mid
+        }
     }
     Some((lo + hi) / 4.0)
 }
@@ -2740,7 +3535,11 @@ fn random_unit() -> f64 {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
     h.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
-    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
     (h.finish() >> 11) as f64 / (1u64 << 53) as f64
 }
 
@@ -2764,15 +3563,33 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
             }
             out.push(ch);
         }
-        let sign = if x < 0.0 && s.chars().any(|c| c.is_ascii_digit() && c != '0') { "-" } else { "" };
-        if frac.is_empty() { format!("{sign}{out}") } else { format!("{sign}{out}.{frac}") }
+        let sign =
+            if x < 0.0 && s.chars().any(|c| c.is_ascii_digit() && c != '0') { "-" } else { "" };
+        if frac.is_empty() {
+            format!("{sign}{out}")
+        } else {
+            format!("{sign}{out}.{frac}")
+        }
     };
     let dt = as_datetime(v);
     let date_pat = |p: &str| -> Option<String> {
         let t = dt?;
         let (y, mo, d) = t.date().ymd();
         let (h, mi, s) = t.time();
-        const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const MONTHS: [&str; 12] = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ];
         let mut out = String::new();
         let chars: Vec<char> = p.chars().collect();
         let mut i = 0;
@@ -2794,7 +3611,9 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
                 ('m', _) | ('n', _) => mi.to_string(),
                 ('s', 2) => format!("{s:02}"),
                 ('s', _) => s.to_string(),
-                (other, r) if !other.is_ascii_alphabetic() => std::iter::repeat_n(other, r).collect(),
+                (other, r) if !other.is_ascii_alphabetic() => {
+                    std::iter::repeat_n(other, r).collect()
+                }
                 _ => return None,
             };
             out.push_str(&piece);
@@ -2814,21 +3633,53 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
             let e = if x == 0.0 { 0 } else { x.abs().log10().floor() as i32 };
             format!("{:.2}E{}{:02}", x / 10f64.powi(e), if e < 0 { "-" } else { "+" }, e.abs())
         }
-        "yes/no" => if num? != 0.0 { "Yes".into() } else { "No".into() },
-        "true/false" => if num? != 0.0 { "True".into() } else { "False".into() },
-        "on/off" => if num? != 0.0 { "On".into() } else { "Off".into() },
-        "general date" => { let t = dt?; if t.time() == (0, 0, 0) { date_pat("M/d/yyyy")? } else { date_pat("M/d/yyyy h:mm:ss")? + if t.time().0 < 12 { " AM" } else { " PM" } } }
+        "yes/no" => {
+            if num? != 0.0 {
+                "Yes".into()
+            } else {
+                "No".into()
+            }
+        }
+        "true/false" => {
+            if num? != 0.0 {
+                "True".into()
+            } else {
+                "False".into()
+            }
+        }
+        "on/off" => {
+            if num? != 0.0 {
+                "On".into()
+            } else {
+                "Off".into()
+            }
+        }
+        "general date" => {
+            let t = dt?;
+            if t.time() == (0, 0, 0) {
+                date_pat("M/d/yyyy")?
+            } else {
+                date_pat("M/d/yyyy h:mm:ss")? + if t.time().0 < 12 { " AM" } else { " PM" }
+            }
+        }
         "long date" => date_pat("MMMM d, yyyy")?,
         "medium date" => date_pat("dd-MMM-yy")?,
         "short date" => date_pat("M/d/yyyy")?,
-        "long time" | "medium time" => { let t = dt?; date_pat("h:mm:ss")? + if t.time().0 < 12 { " AM" } else { " PM" } }
+        "long time" | "medium time" => {
+            let t = dt?;
+            date_pat("h:mm:ss")? + if t.time().0 < 12 { " AM" } else { " PM" }
+        }
         "short time" => date_pat("HH:mm")?,
         _ if s.chars().all(|c| "0#,.%".contains(c)) && s.contains(['0', '#']) => {
             let x = num? * if s.ends_with('%') { 100.0 } else { 1.0 };
             let body = s.trim_end_matches('%');
-            let decimals = body.split_once('.').map_or(0, |(_, f)| f.chars().filter(|c| *c == '0' || *c == '#').count());
+            let decimals = body
+                .split_once('.')
+                .map_or(0, |(_, f)| f.chars().filter(|c| *c == '0' || *c == '#').count());
             let mut t = if body.contains(',') { group(x, decimals) } else { fixed(x, decimals) };
-            if s.ends_with('%') { t.push('%'); }
+            if s.ends_with('%') {
+                t.push('%');
+            }
             t
         }
         _ if dt.is_some() && s.chars().any(|c| "yMdHhmns".contains(c)) => date_pat(s)?,
@@ -2849,7 +3700,12 @@ mod like_tests {
         assert!(like("a1", "a?"));
         assert!(!like("a12", "a?"));
         assert!(like("abcbc", "*bc"));
-        let d = Dataset { columns: vec![epi_data::Column::new("Disease", epi_data::ColumnData::Text(vec![Some("Hepatitis B".to_string())]))] };
+        let d = Dataset {
+            columns: vec![epi_data::Column::new(
+                "Disease",
+                epi_data::ColumnData::Text(vec![Some("Hepatitis B".to_string())]),
+            )],
+        };
         let e = crate::program::parse_expr("Disease LIKE \"HEP*\"").unwrap();
         assert_eq!(eval(&e, &d, 0), Ok(Val::Bool(true)));
         let e = crate::program::parse_expr("NOT Disease LIKE \"MEAS*\"").unwrap();

@@ -7,7 +7,8 @@ use std::path::PathBuf;
 const DATA: &str = "ID,Exposed,Ill\n1,Yes,Yes\n2,Yes,Yes\n3,Yes,No\n4,No,Yes\n5,No,No\n6,No,No\n";
 
 fn run(tag: &str, level: &str, statements: &str) -> String {
-    let dir = PathBuf::from(std::env::temp_dir()).join(format!("epi-stats-level-{tag}-{}", std::process::id()));
+    let dir = PathBuf::from(std::env::temp_dir())
+        .join(format!("epi-stats-level-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("data.csv"), DATA).unwrap();

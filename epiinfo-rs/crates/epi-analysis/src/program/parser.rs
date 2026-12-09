@@ -66,14 +66,20 @@ pub enum DialogKind {
     /// One of these.
     Choice(Vec<String>),
     /// One of a variable's values in a table or form (DBVALUES table variable).
-    Values { table: String, variable: String },
+    Values {
+        table: String,
+        variable: String,
+    },
     /// A variable's name (DBVARIABLES).
     Variables,
     /// A form of the project read (DBVIEWS).
     Forms,
     /// A file to read (READ, DATABASES) or write (WRITE), with the file
     /// picker's extensions (DATABASES defaults to data/project files).
-    File { write: bool, extensions: Vec<String> },
+    File {
+        write: bool,
+        extensions: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -120,96 +126,266 @@ pub enum DisplayFilter {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     /// READ {file}:form   (`what` = form, table or sheet)
-    Read { path: String, what: Option<String>, line: usize },
+    Read {
+        path: String,
+        what: Option<String>,
+        line: usize,
+    },
     /// SELECT expr; SELECT alone cancels the selection
     Select(Option<Expr>),
     Execute(crate::desktop::Launch),
     DeleteFile(String, bool),
-    DeleteTable { path: Option<String>, name: String, silent: bool, keep: bool },
+    DeleteTable {
+        path: Option<String>,
+        name: String,
+        silent: bool,
+        keep: bool,
+    },
     PrintOut(Option<String>),
     Beep,
-    DefineGroup { name: String, fields: Vec<String> },
-    DefineObject { name: String, class: String },
-    Define { name: String, kind: Option<String>, scope: DefineScope, expr: Option<Expr> },
-    Assign { name: String, expr: Expr },
-    If { cond: Expr, then: Vec<Located>, otherwise: Vec<Located> },
-    Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
+    DefineGroup {
+        name: String,
+        fields: Vec<String>,
+    },
+    DefineObject {
+        name: String,
+        class: String,
+    },
+    Define {
+        name: String,
+        kind: Option<String>,
+        scope: DefineScope,
+        expr: Option<Expr>,
+    },
+    Assign {
+        name: String,
+        expr: Expr,
+    },
+    If {
+        cond: Expr,
+        then: Vec<Located>,
+        otherwise: Vec<Located>,
+    },
+    Recode {
+        from: String,
+        to: String,
+        rules: Vec<(RecodeFrom, Expr)>,
+    },
     /// `weight`: WEIGHTVAR without PSUVAR (frequency weights)
-    Freq { vars: Vec<String>, except: Vec<String>, strata: Option<String>, weight: Option<String> },
+    Freq {
+        vars: Vec<String>,
+        except: Vec<String>,
+        strata: Option<String>,
+        weight: Option<String>,
+    },
     /// `more`: further exposures (TABLES A B C OUTCOME gives one table each).
-    Tables { exposure: String, outcome: String, strata: Option<String>, weight: Option<String>, more: Vec<String> },
+    Tables {
+        exposure: String,
+        outcome: String,
+        strata: Option<String>,
+        weight: Option<String>,
+        more: Vec<String>,
+    },
     /// `strata`: MEANS … STRATAVAR=, one report per stratum.
-    Means { var: String, by: Option<String>, weight: Option<String>, strata: Option<String>, out: Option<String> },
+    Means {
+        var: String,
+        by: Option<String>,
+        weight: Option<String>,
+        strata: Option<String>,
+        out: Option<String>,
+    },
     /// FREQ with PSUVAR=: complex sample frequencies
-    CsFreq { vars: Vec<String>, except: Vec<String>, design: crate::complex::SurveySpec },
+    CsFreq {
+        vars: Vec<String>,
+        except: Vec<String>,
+        design: crate::complex::SurveySpec,
+    },
     /// TABLES with PSUVAR=
-    CsTables { exposure: String, outcome: String, design: crate::complex::SurveySpec },
+    CsTables {
+        exposure: String,
+        outcome: String,
+        design: crate::complex::SurveySpec,
+    },
     /// MEANS with PSUVAR=
-    CsMeans { var: String, by: Option<String>, design: crate::complex::SurveySpec },
+    CsMeans {
+        var: String,
+        by: Option<String>,
+        design: crate::complex::SurveySpec,
+    },
     /// LOGISTIC outcome = terms [PVALUE=95%] [MATCHVAR=set]
     /// `intercept: false` with NOINTERCEPT.
-    Logistic { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, match_var: Option<String>, weight: Option<String>, intercept: bool },
+    Logistic {
+        outcome: String,
+        terms: Vec<crate::TermSpec>,
+        confidence: f64,
+        match_var: Option<String>,
+        weight: Option<String>,
+        intercept: bool,
+    },
     /// KMSURVIVAL time = group * status (failure value)
-    KmSurvival { time: String, group: String, status: String, failure: String, weight: Option<String>, out: Option<String> },
+    KmSurvival {
+        time: String,
+        group: String,
+        status: String,
+        failure: String,
+        weight: Option<String>,
+        out: Option<String>,
+    },
     /// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
     Graph(GraphSpec),
     /// DISPLAY DBVARIABLES [DEFINE | FIELDVAR | LIST ids | ids]
     /// | DISPLAY DBVIEWS [file] | DISPLAY TABLES [file]   [OUTTABLE=name]
-    Display { what: String, filter: DisplayFilter, file: Option<String>, out_table: Option<String> },
+    Display {
+        what: String,
+        filter: DisplayFilter,
+        file: Option<String>,
+        out_table: Option<String>,
+    },
     /// UNDEFINE name | UNDEFINE *
     Undefine(Vec<String>),
     /// HIDE / UNHIDE vars, or * EXCEPT vars
-    Hide { vars: Vec<String>, except: bool, hide: bool },
+    Hide {
+        vars: Vec<String>,
+        except: bool,
+        hide: bool,
+    },
     /// MAP COUNT(var) KEY :: {areas} : FEATUREKEY [DENOMINATOR = var] [TITLETEXT = ""]
     /// `points`: the records on top, a second layer (lat, lon, colour by).
-    MapAreas { agg: String, var: String, key: String, shapes: String, feature_key: String, denominator: Option<String>, title: Option<String>, background: bool, points: Option<(String, String, Option<String>)> },
+    MapAreas {
+        agg: String,
+        var: String,
+        key: String,
+        shapes: String,
+        feature_key: String,
+        denominator: Option<String>,
+        title: Option<String>,
+        background: bool,
+        points: Option<(String, String, Option<String>)>,
+    },
     /// MAP POINTS LAT LON [* GROUP] [:: {areas}] [TITLETEXT = ""]
     /// `cluster`: nearby records as one circle with their number.
-    MapPoints { lat: String, lon: String, group: Option<String>, shapes: Option<String>, title: Option<String>, background: bool, cluster: bool },
+    MapPoints {
+        lat: String,
+        lon: String,
+        group: Option<String>,
+        shapes: Option<String>,
+        title: Option<String>,
+        background: bool,
+        cluster: bool,
+    },
     /// MATCH exposure outcome MATCHVAR = set variable(s)
-    Match { exposure: String, outcome: String, match_vars: Vec<String> },
+    Match {
+        exposure: String,
+        outcome: String,
+        match_vars: Vec<String>,
+    },
     /// SET option = value [, value...] ...; none: show the settings.
     Set(Vec<(String, Vec<String>)>),
     /// DIALOG "prompt" [variable kind] [TITLETEXT="..."]: a message, or a
     /// question whose answer goes into the variable.
-    Dialog { prompt: String, var: Option<String>, kind: DialogKind, title: Option<String> },
+    Dialog {
+        prompt: String,
+        var: Option<String>,
+        kind: DialogKind,
+        title: Option<String>,
+    },
     /// ROUTEOUT {file} [REPLACE|APPEND]
-    RouteOut { path: String, append: bool },
+    RouteOut {
+        path: String,
+        append: bool,
+    },
     CloseOut,
     /// HEADER n "text"
-    Header { level: u32, text: String },
+    Header {
+        level: u32,
+        text: String,
+    },
     /// TYPEOUT {file} [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
-    TypeoutFile { path: String, style: TypeoutStyle },
+    TypeoutFile {
+        path: String,
+        style: TypeoutStyle,
+    },
     /// RUNPGM {file}; RUNPGM "name" (a program saved in the open project);
     /// RUNPGM {project}:name (a program saved in another project).
     RunPgm(RunPgm),
     Quit,
     CancelSort,
     /// DELETE * | DELETE condition [PERMANENT] [RUNSILENT] [SAVEDATA]
-    Delete { cond: Option<Expr>, permanent: bool, silent: bool, savedata: bool },
+    Delete {
+        cond: Option<Expr>,
+        permanent: bool,
+        silent: bool,
+        savedata: bool,
+    },
     /// UNDELETE * | UNDELETE condition
     Undelete(Option<Expr>),
     /// READ TableName: a table made in this session (SUMMARIZE ... TO)
     ReadTable(String),
     /// SUMMARIZE name::FUNC(var), ... TO table [STRATAVAR=...] [WEIGHTVAR=w]
-    Summarize { aggs: Vec<crate::combine::Aggregate>, to: String, strata: Vec<String>, weight: Option<String> },
+    Summarize {
+        aggs: Vec<crate::combine::Aggregate>,
+        to: String,
+        strata: Vec<String>,
+        weight: Option<String>,
+    },
     /// MERGE source KEY::KEY [AND ...] [APPEND|UPDATE]
-    Merge { source: Source, keys: Vec<(String, String)>, mode: crate::combine::MergeMode },
+    Merge {
+        source: Source,
+        keys: Vec<(String, String)>,
+        mode: crate::combine::MergeMode,
+    },
     /// RELATE source KEY::KEY [AND ...] [ALL|MATCHING]
-    Relate { source: Source, keys: Vec<(String, String)>, all: bool },
+    Relate {
+        source: Source,
+        keys: Vec<(String, String)>,
+        all: bool,
+    },
     /// WRITE [REPLACE|APPEND] "Text"|"Epi7" {file}[:table] * [EXCEPT vars] | vars
-    Write { mode: Option<String>, format: String, path: String, table: Option<String>, vars: Vec<String>, except: Vec<String> },
+    Write {
+        mode: Option<String>,
+        format: String,
+        path: String,
+        table: Option<String>,
+        vars: Vec<String>,
+        except: Vec<String>,
+    },
     /// COXPH time = terms * status (failure value) [STRATAVAR=...]
-    CoxPh { time: String, terms: Vec<crate::TermSpec>, time_fns: Vec<Option<crate::TimeFunction>>, status: String, failure: String, strata: Vec<String>, confidence: f64, weight: Option<String> },
+    CoxPh {
+        time: String,
+        terms: Vec<crate::TermSpec>,
+        time_fns: Vec<Option<crate::TimeFunction>>,
+        status: String,
+        failure: String,
+        strata: Vec<String>,
+        confidence: f64,
+        weight: Option<String>,
+    },
     /// REGRESS outcome = terms [PVALUE=95%]
     /// `intercept: false` with NOINTERCEPT.
-    Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String>, intercept: bool },
-    List { vars: Vec<String>, except: Vec<String> },
-    Sort { keys: Vec<(String, bool)> },
+    Regress {
+        outcome: String,
+        terms: Vec<crate::TermSpec>,
+        confidence: f64,
+        weight: Option<String>,
+        intercept: bool,
+    },
+    List {
+        vars: Vec<String>,
+        except: Vec<String>,
+    },
+    Sort {
+        keys: Vec<(String, bool)>,
+    },
     /// TYPEOUT "text" [(BOLD, ITALIC, UNDERLINE)] [TEXTFONT colour size]
-    Typeout { text: String, style: TypeoutStyle },
+    Typeout {
+        text: String,
+        style: TypeoutStyle,
+    },
     /// A command this rebuild does not run yet (kept so the rest runs).
-    Unsupported { command: String, line: usize },
+    Unsupported {
+        command: String,
+        line: usize,
+    },
 }
 
 /// Where a RUNPGM takes its program from.
@@ -299,7 +475,9 @@ pub fn parse_expr(src: &str) -> Result<Expr, ParseError> {
     let e = p.expr()?;
     p.skip_newlines();
     if let Some(t) = p.peek() {
-        return Err(p.err_at(t.line, format!("unexpected {} after the condition", describe(&t.tok))));
+        return Err(
+            p.err_at(t.line, format!("unexpected {} after the condition", describe(&t.tok)))
+        );
     }
     Ok(e)
 }
@@ -327,7 +505,10 @@ fn file_extensions(filter: &str) -> Vec<String> {
     let mut exts: Vec<String> = Vec::new();
     let mut add = |e: &str| {
         let e = e.trim().trim_start_matches('.').to_ascii_lowercase();
-        if !e.is_empty() && !e.contains(|c: char| !(c.is_ascii_alphanumeric())) && !exts.iter().any(|x| x == &e) {
+        if !e.is_empty()
+            && !e.contains(|c: char| !(c.is_ascii_alphanumeric()))
+            && !exts.iter().any(|x| x == &e)
+        {
             exts.push(e);
         }
     };
@@ -418,11 +599,19 @@ impl Parser {
     fn model(&mut self, line: usize, cmd: &str) -> Result<Stmt, ParseError> {
         let outcome = self.ident("the outcome variable")?;
         self.expect_op("=")?;
-        let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) = (Vec::new(), 0.95, None, None, true);
+        let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) =
+            (Vec::new(), 0.95, None, None, true);
         while !self.at_eol() {
             let opt = ["PVALUE", "NOINTERCEPT", "MATCHVAR", "WEIGHTVAR", "TITLETEXT", "OUTTABLE"]
                 .into_iter()
-                .find(|o| self.is_kw(o) && (*o == "NOINTERCEPT" || matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. }))));
+                .find(|o| {
+                    self.is_kw(o)
+                        && (*o == "NOINTERCEPT"
+                            || matches!(
+                                self.toks.get(self.pos + 1),
+                                Some(Token { tok: Tok::Op("="), .. })
+                            ))
+                });
             match opt {
                 Some("NOINTERCEPT") if matches!(cmd, "LOGISTIC" | "REGRESS") => {
                     self.pos += 1;
@@ -471,9 +660,16 @@ impl Parser {
         }
         self.skip_newlines();
         if terms.is_empty() {
-            return Err(self.err_at(line, format!("{cmd} needs terms after the =, e.g. {cmd} ILL = VANILLA AGE")));
+            return Err(self.err_at(
+                line,
+                format!("{cmd} needs terms after the =, e.g. {cmd} ILL = VANILLA AGE"),
+            ));
         }
-        Ok(if cmd == "REGRESS" { Stmt::Regress { outcome, terms, confidence, weight, intercept } } else { Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept } })
+        Ok(if cmd == "REGRESS" {
+            Stmt::Regress { outcome, terms, confidence, weight, intercept }
+        } else {
+            Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept }
+        })
     }
     /// The failure value after a status variable: (1), ("dead"), (+), (-)
     fn failure_value(&mut self, cmd: &str) -> Result<String, ParseError> {
@@ -548,7 +744,9 @@ impl Parser {
         }
         self.skip_newlines();
         if g.kind.is_empty() {
-            return Err(self.err_at(line, "GRAPH needs GRAPHTYPE, e.g. GRAPHTYPE=\"Epi Curve\"".into()));
+            return Err(
+                self.err_at(line, "GRAPH needs GRAPHTYPE, e.g. GRAPHTYPE=\"Epi Curve\"".into())
+            );
         }
         Ok(Stmt::Graph(g))
     }
@@ -564,7 +762,11 @@ impl Parser {
         let mut aggs = Vec::new();
         while !self.is_kw("TO") {
             if self.at_eol() {
-                return Err(self.err_at(line, "SUMMARIZE needs TO and a table name, e.g. SUMMARIZE N::COUNT() TO Counts".into()));
+                return Err(self.err_at(
+                    line,
+                    "SUMMARIZE needs TO and a table name, e.g. SUMMARIZE N::COUNT() TO Counts"
+                        .into(),
+                ));
             }
             if self.is_op(",") {
                 self.pos += 1;
@@ -572,7 +774,8 @@ impl Parser {
             }
             let name = self.ident("a name for the result, e.g. N::COUNT()")?;
             self.double_colon()?;
-            let func = self.ident("a function: COUNT, SUM, AVG, MIN, MAX, FIRST, LAST, STDEV, VAR")?;
+            let func =
+                self.ident("a function: COUNT, SUM, AVG, MIN, MAX, FIRST, LAST, STDEV, VAR")?;
             self.expect_op("(")?;
             let var = if self.is_op(")") { None } else { Some(self.ident("a variable")?) };
             self.expect_op(")")?;
@@ -585,7 +788,9 @@ impl Parser {
             if self.is_kw("STRATAVAR") {
                 self.pos += 1;
                 self.expect_op("=")?;
-                while matches!(self.peek(), Some(Token { tok: Tok::Ident(_), .. })) && !self.is_kw("WEIGHTVAR") {
+                while matches!(self.peek(), Some(Token { tok: Tok::Ident(_), .. }))
+                    && !self.is_kw("WEIGHTVAR")
+                {
                     strata.push(self.ident("a variable")?);
                 }
             } else if self.is_kw("WEIGHTVAR") {
@@ -598,7 +803,9 @@ impl Parser {
         }
         self.skip_newlines();
         if aggs.is_empty() {
-            return Err(self.err_at(line, "SUMMARIZE needs at least one result, e.g. N::COUNT()".into()));
+            return Err(
+                self.err_at(line, "SUMMARIZE needs at least one result, e.g. N::COUNT()".into())
+            );
         }
         Ok(Stmt::Summarize { aggs, to, strata, weight })
     }
@@ -609,7 +816,9 @@ impl Parser {
         let cmd = if merge { "MERGE" } else { "RELATE" };
         let source = match self.next() {
             Some(Tok::Brace(p)) | Some(Tok::Str(p)) => {
-                let what = if self.is_op(":") && !matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op(":"), .. })) {
+                let what = if self.is_op(":")
+                    && !matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op(":"), .. }))
+                {
                     self.pos += 1;
                     Some(self.ident("a form or table name after ':'")?)
                 } else {
@@ -618,7 +827,11 @@ impl Parser {
                 Source { path: p, what, file: true }
             }
             Some(Tok::Ident(t)) => Source { path: t, what: None, file: false },
-            _ => return Err(self.err_at(line, format!("{cmd} needs a file, e.g. {cmd} {{lab.csv}} ID::ID"))),
+            _ => {
+                return Err(
+                    self.err_at(line, format!("{cmd} needs a file, e.g. {cmd} {{lab.csv}} ID::ID"))
+                )
+            }
         };
         let mut keys = Vec::new();
         let (mut mode, mut all) = (crate::combine::MergeMode::Both, true);
@@ -628,7 +841,11 @@ impl Parser {
                 continue;
             }
             if merge && (self.is_kw("APPEND") || self.is_kw("UPDATE")) {
-                mode = if self.is_kw("APPEND") { crate::combine::MergeMode::Append } else { crate::combine::MergeMode::Update };
+                mode = if self.is_kw("APPEND") {
+                    crate::combine::MergeMode::Append
+                } else {
+                    crate::combine::MergeMode::Update
+                };
                 self.pos += 1;
                 continue;
             }
@@ -649,9 +866,14 @@ impl Parser {
             keys.push(("GlobalRecordId".to_string(), "FKEY".to_string()));
         }
         if keys.is_empty() {
-            return Err(self.err_at(line, format!("{cmd} needs the key that links the records, e.g. ID::ID")));
+            return Err(self
+                .err_at(line, format!("{cmd} needs the key that links the records, e.g. ID::ID")));
         }
-        Ok(if merge { Stmt::Merge { source, keys, mode } } else { Stmt::Relate { source, keys, all } })
+        Ok(if merge {
+            Stmt::Merge { source, keys, mode }
+        } else {
+            Stmt::Relate { source, keys, all }
+        })
     }
 
     /// WRITE REPLACE "Text" {out.csv} *
@@ -668,11 +890,21 @@ impl Parser {
         };
         let format = match self.next() {
             Some(Tok::Str(f)) => f,
-            _ => return Err(self.err_at(line, "WRITE needs the format in quotes, e.g. WRITE REPLACE \"Text\" {out.csv} *".into())),
+            _ => {
+                return Err(self.err_at(
+                    line,
+                    "WRITE needs the format in quotes, e.g. WRITE REPLACE \"Text\" {out.csv} *"
+                        .into(),
+                ))
+            }
         };
         let path = match self.next() {
             Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
-            _ => return Err(self.err_at(line, "WRITE needs the file in braces, e.g. {out.csv}".into())),
+            _ => {
+                return Err(
+                    self.err_at(line, "WRITE needs the file in braces, e.g. {out.csv}".into())
+                )
+            }
         };
         let table = if self.is_op(":") {
             self.pos += 1;
@@ -691,7 +923,11 @@ impl Parser {
                 in_except = true;
             } else {
                 let v = self.ident("a variable to write")?;
-                if in_except { except.push(v) } else { vars.push(v) }
+                if in_except {
+                    except.push(v)
+                } else {
+                    vars.push(v)
+                }
             }
         }
         self.skip_newlines();
@@ -718,7 +954,9 @@ impl Parser {
                 let expr = self.expr()?;
                 let text = tokens_text(&self.toks[start..self.pos]);
                 if !self.is_op(":") {
-                    return Err(self.err("a COXPH time function ends with ':', e.g. AGE :LN(STIME):"));
+                    return Err(
+                        self.err("a COXPH time function ends with ':', e.g. AGE :LN(STIME):")
+                    );
                 }
                 self.pos += 1;
                 Some(crate::TimeFunction { expr, text })
@@ -730,7 +968,17 @@ impl Parser {
         let status = self.ident("the status (censoring) variable")?;
         let failure = self.failure_value("COXPH")?;
         let (mut strata, mut confidence, mut weight) = (Vec::new(), 0.95, None);
-        const OPTS: [&str; 9] = ["STRATAVAR", "PVALUE", "WEIGHTVAR", "TIMEUNIT", "GRAPHTYPE", "OUTTABLE", "GRAPH", "DIALOG", "SHOWOBSERVED"];
+        const OPTS: [&str; 9] = [
+            "STRATAVAR",
+            "PVALUE",
+            "WEIGHTVAR",
+            "TIMEUNIT",
+            "GRAPHTYPE",
+            "OUTTABLE",
+            "GRAPH",
+            "DIALOG",
+            "SHOWOBSERVED",
+        ];
         while !self.at_eol() {
             if self.is_kw("STRATAVAR") {
                 self.pos += 1;
@@ -774,12 +1022,16 @@ impl Parser {
         // options: TIMEUNIT, GRAPHTYPE, TITLETEXT only change the display;
         let (mut weight, mut out) = (None, None);
         while !self.at_eol() {
-            if self.is_kw("OUTTABLE") && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. })) {
+            if self.is_kw("OUTTABLE")
+                && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. }))
+            {
                 self.pos += 2;
                 out = Some(self.ident("the output table name")?);
                 continue;
             }
-            if self.is_kw("WEIGHTVAR") && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. })) {
+            if self.is_kw("WEIGHTVAR")
+                && matches!(self.toks.get(self.pos + 1), Some(Token { tok: Tok::Op("="), .. }))
+            {
                 self.pos += 2;
                 weight = Some(self.ident("the weight variable")?);
                 continue;
@@ -831,10 +1083,14 @@ impl Parser {
                             let upper = word.to_ascii_uppercase();
                             match upper.as_str() {
                                 "BOLD" | "ITALIC" | "UNDERLINE" => style.effects.push(upper),
-                                _ => style.notes.push(format!("{word} is not a TYPEOUT effect; ignored")),
+                                _ => style
+                                    .notes
+                                    .push(format!("{word} is not a TYPEOUT effect; ignored")),
                             }
                         }
-                        Some(t) => style.notes.push(format!("{} is not a TYPEOUT effect; ignored", describe(&t))),
+                        Some(t) => style
+                            .notes
+                            .push(format!("{} is not a TYPEOUT effect; ignored", describe(&t))),
                         None => break,
                     }
                 }
@@ -913,24 +1169,34 @@ impl Parser {
             }
             "EXECUTE" => {
                 let wait = self.is_kw("WAITFOREXIT");
-                if wait || self.is_kw("NOWAITFOREXIT") { self.pos += 1; }
+                if wait || self.is_kw("NOWAITFOREXIT") {
+                    self.pos += 1;
+                }
                 let mut targets = Vec::new();
                 let mut args = Vec::new();
                 while !self.at_eol() {
                     match self.next() {
-                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v) | Tok::Url(v)) => args.push(v),
+                        Some(Tok::Str(v) | Tok::Brace(v) | Tok::Ident(v) | Tok::Url(v)) => {
+                            args.push(v)
+                        }
                         Some(Tok::Num(v)) => args.push(v.to_string()),
-                        Some(Tok::Op(";")) if !args.is_empty() => targets.push(std::mem::take(&mut args)),
+                        Some(Tok::Op(";")) if !args.is_empty() => {
+                            targets.push(std::mem::take(&mut args))
+                        }
                         _ => return Err(self.err("Quote each path or program argument")),
                     }
                 }
-                if args.is_empty() { return Err(self.err("EXECUTE needs a file or program")); }
+                if args.is_empty() {
+                    return Err(self.err("EXECUTE needs a file or program"));
+                }
                 targets.push(args);
                 self.skip_newlines();
                 Ok(Stmt::Execute(crate::desktop::Launch { targets, wait }))
             }
             "PRINTOUT" => {
-                let path = if self.at_eol() { None } else {
+                let path = if self.at_eol() {
+                    None
+                } else {
                     match self.next() {
                         Some(Tok::Str(path) | Tok::Brace(path) | Tok::Ident(path)) => Some(path),
                         _ => return Err(self.err("Expected a report file name")),
@@ -939,14 +1205,22 @@ impl Parser {
                 self.end_line()?;
                 Ok(Stmt::PrintOut(path))
             }
-            "BEEP" => { self.end_line()?; Ok(Stmt::Beep) }
+            "BEEP" => {
+                self.end_line()?;
+                Ok(Stmt::Beep)
+            }
             "SUMMARIZE" => self.summarize(line),
             "DISPLAY" => {
                 let what = self.ident("DBVARIABLES, TABLES or DBVIEWS")?.to_ascii_uppercase();
                 if !matches!(what.as_str(), "DBVARIABLES" | "TABLES" | "DBVIEWS") {
-                    return Err(self.err_at(line, "DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into()));
+                    return Err(
+                        self.err_at(line, "DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into())
+                    );
                 }
-                let is_outtable = |p: &Parser| p.is_kw("OUTTABLE") && matches!(p.toks.get(p.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")));
+                let is_outtable = |p: &Parser| {
+                    p.is_kw("OUTTABLE")
+                        && matches!(p.toks.get(p.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")))
+                };
                 let mut filter = DisplayFilter::All;
                 let mut file = None;
                 if what == "DBVARIABLES" {
@@ -962,7 +1236,12 @@ impl Parser {
                         while !self.at_eol() && !is_outtable(self) {
                             match self.next() {
                                 Some(Tok::Ident(v)) => vars.push(v),
-                                Some(t) => return Err(self.err_at(line, format!("unexpected {} after LIST", describe(&t)))),
+                                Some(t) => {
+                                    return Err(self.err_at(
+                                        line,
+                                        format!("unexpected {} after LIST", describe(&t)),
+                                    ))
+                                }
                                 None => break,
                             }
                         }
@@ -972,7 +1251,15 @@ impl Parser {
                         while !self.at_eol() && !is_outtable(self) {
                             match self.next() {
                                 Some(Tok::Ident(v)) => vars.push(v),
-                                Some(t) => return Err(self.err_at(line, format!("unexpected {} in DISPLAY DBVARIABLES", describe(&t)))),
+                                Some(t) => {
+                                    return Err(self.err_at(
+                                        line,
+                                        format!(
+                                            "unexpected {} in DISPLAY DBVARIABLES",
+                                            describe(&t)
+                                        ),
+                                    ))
+                                }
                                 None => break,
                             }
                         }
@@ -982,8 +1269,15 @@ impl Parser {
                     }
                 } else if !self.at_eol() && !is_outtable(self) {
                     match self.next() {
-                        Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => file = Some(p),
-                        Some(t) => return Err(self.err_at(line, format!("unexpected {} in DISPLAY {what}", describe(&t)))),
+                        Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => {
+                            file = Some(p)
+                        }
+                        Some(t) => {
+                            return Err(self.err_at(
+                                line,
+                                format!("unexpected {} in DISPLAY {what}", describe(&t)),
+                            ))
+                        }
                         None => {}
                     }
                 }
@@ -1028,12 +1322,16 @@ impl Parser {
                 let file = |p: &mut Self| -> Result<String, ParseError> {
                     match p.next() {
                         Some(Tok::Brace(f)) | Some(Tok::Str(f)) => Ok(f),
-                        _ => Err(p.err_at(line, "MAP needs the map file in braces, e.g. :: {counties.kml}".into())),
+                        _ => Err(p.err_at(
+                            line,
+                            "MAP needs the map file in braces, e.g. :: {counties.kml}".into(),
+                        )),
                     }
                 };
                 let stmt = if self.is_kw("POINTS") {
                     self.pos += 1;
-                    let lat = self.ident("the latitude variable, e.g. MAP POINTS LATITUDE LONGITUDE")?;
+                    let lat =
+                        self.ident("the latitude variable, e.g. MAP POINTS LATITUDE LONGITUDE")?;
                     let lon = self.ident("the longitude variable after the latitude")?;
                     let mut group = None;
                     if self.is_op("*") {
@@ -1045,11 +1343,22 @@ impl Parser {
                         self.double_colon()?;
                         shapes = Some(file(self)?);
                     }
-                    Stmt::MapPoints { lat, lon, group, shapes, title: None, background: false, cluster: false }
+                    Stmt::MapPoints {
+                        lat,
+                        lon,
+                        group,
+                        shapes,
+                        title: None,
+                        background: false,
+                        cluster: false,
+                    }
                 } else {
                     let agg = self.ident("COUNT, SUM, AVG, MIN or MAX, e.g. MAP COUNT(ID) COUNTY :: {counties.kml} : NAME")?;
                     if crate::map::Agg::parse(&agg).is_none() {
-                        return Err(self.err_at(line, format!("MAP {agg}: use COUNT, SUM, AVG, MIN, MAX, or POINTS")));
+                        return Err(self.err_at(
+                            line,
+                            format!("MAP {agg}: use COUNT, SUM, AVG, MIN, MAX, or POINTS"),
+                        ));
                     }
                     self.expect_op("(")?;
                     let var = if self.is_op("*") {
@@ -1081,7 +1390,17 @@ impl Parser {
                         }
                         points = Some((lat, lon, g));
                     }
-                    Stmt::MapAreas { agg: agg.to_ascii_uppercase(), var, key, shapes, feature_key, denominator: None, title: None, background: false, points }
+                    Stmt::MapAreas {
+                        agg: agg.to_ascii_uppercase(),
+                        var,
+                        key,
+                        shapes,
+                        feature_key,
+                        denominator: None,
+                        title: None,
+                        background: false,
+                        points,
+                    }
                 };
                 let (mut den, mut ttl, mut bg, mut cl) = (None, None, false, false);
                 while !self.at_eol() {
@@ -1114,20 +1433,43 @@ impl Parser {
                         if cl && points.is_none() {
                             return Err(self.err_at(line, "CLUSTER goes with points (MAP POINTS …, or POINTS after a shaded map)".into()));
                         }
-                        Stmt::MapAreas { agg, var, key, shapes, feature_key, denominator: den, title: ttl, background: bg, points }
+                        Stmt::MapAreas {
+                            agg,
+                            var,
+                            key,
+                            shapes,
+                            feature_key,
+                            denominator: den,
+                            title: ttl,
+                            background: bg,
+                            points,
+                        }
                     }
                     Stmt::MapPoints { lat, lon, group, shapes, .. } => {
                         if den.is_some() {
-                            return Err(self.err_at(line, "DENOMINATOR goes with shaded areas, not points".into()));
+                            return Err(self.err_at(
+                                line,
+                                "DENOMINATOR goes with shaded areas, not points".into(),
+                            ));
                         }
-                        Stmt::MapPoints { lat, lon, group, shapes, title: ttl, background: bg, cluster: cl }
+                        Stmt::MapPoints {
+                            lat,
+                            lon,
+                            group,
+                            shapes,
+                            title: ttl,
+                            background: bg,
+                            cluster: cl,
+                        }
                     }
                     other => other,
                 })
             }
             "MATCH" => {
-                let exposure = self.ident("an exposure, e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
-                let outcome = self.ident("an outcome (cases = Yes), e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
+                let exposure =
+                    self.ident("an exposure, e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
+                let outcome = self
+                    .ident("an outcome (cases = Yes), e.g. MATCH EXPOSED CASE MATCHVAR = SETID")?;
                 let mut match_vars = Vec::new();
                 while !self.at_eol() {
                     if self.is_kw("MATCHVAR") {
@@ -1139,22 +1481,36 @@ impl Parser {
                             match_vars.push(self.ident("a matching variable")?);
                         }
                     } else if self.is_kw("WEIGHTVAR") {
-                        return Err(self.err_at(line, "MATCH does not take WEIGHTVAR (each record is one person)".into()));
+                        return Err(self.err_at(
+                            line,
+                            "MATCH does not take WEIGHTVAR (each record is one person)".into(),
+                        ));
                     } else {
-                        return Err(self.err_at(line, "MATCH: after the outcome comes MATCHVAR = the set variable".into()));
+                        return Err(self.err_at(
+                            line,
+                            "MATCH: after the outcome comes MATCHVAR = the set variable".into(),
+                        ));
                     }
                 }
                 self.skip_newlines();
                 if match_vars.is_empty() {
-                    return Err(self.err_at(line, "MATCH needs MATCHVAR = the variable naming each matched set".into()));
+                    return Err(self.err_at(
+                        line,
+                        "MATCH needs MATCHVAR = the variable naming each matched set".into(),
+                    ));
                 }
                 Ok(Stmt::Match { exposure, outcome, match_vars })
             }
             "DIALOG" => {
-                let prompt = match self.next() {
-                    Some(Tok::Str(t)) => t,
-                    _ => return Err(self.err_at(line, "DIALOG needs a message in quotes, e.g. DIALOG \"Year?\" YEAR NUMERIC".into())),
-                };
+                let prompt =
+                    match self.next() {
+                        Some(Tok::Str(t)) => t,
+                        _ => return Err(self.err_at(
+                            line,
+                            "DIALOG needs a message in quotes, e.g. DIALOG \"Year?\" YEAR NUMERIC"
+                                .into(),
+                        )),
+                    };
                 let mut title = None;
                 let mut var = None;
                 let mut kind = DialogKind::Message;
@@ -1164,7 +1520,11 @@ impl Parser {
                         self.pos += 1;
                         kind = DialogKind::Number; // a variable alone: a number, as in Epi Info
                         let word = match self.peek() {
-                            Some(Token { tok: Tok::Ident(w), .. }) if !w.eq_ignore_ascii_case("TITLETEXT") => Some(w.to_ascii_uppercase()),
+                            Some(Token { tok: Tok::Ident(w), .. })
+                                if !w.eq_ignore_ascii_case("TITLETEXT") =>
+                            {
+                                Some(w.to_ascii_uppercase())
+                            }
                             _ => None,
                         };
                         if let Some(w) = word {
@@ -1207,7 +1567,10 @@ impl Parser {
                             };
                             if let DialogKind::File { write, .. } = &kind {
                                 let extensions = if word == "DATABASES" {
-                                    ["db", "sqlite", "mdb", "accdb", "prj"].into_iter().map(str::to_string).collect()
+                                    ["db", "sqlite", "mdb", "accdb", "prj"]
+                                        .into_iter()
+                                        .map(str::to_string)
+                                        .collect()
                                 } else {
                                     file_extensions(&filter)
                                 };
@@ -1233,7 +1596,11 @@ impl Parser {
                     }
                     match self.next() {
                         Some(Tok::Str(t)) => title = Some(t),
-                        _ => return Err(self.err_at(line, "TITLETEXT needs a title in quotes".into())),
+                        _ => {
+                            return Err(
+                                self.err_at(line, "TITLETEXT needs a title in quotes".into())
+                            )
+                        }
                     }
                 }
                 self.skip_newlines();
@@ -1247,10 +1614,18 @@ impl Parser {
                         Some(Tok::Yes) => "(+)".into(),
                         Some(Tok::No) => "(-)".into(),
                         Some(Tok::Missing) => "(.)".into(),
-                        _ => return Err(self.err_at(line, "SET needs option = value, e.g. SET MISSING = ON".into())),
+                        _ => {
+                            return Err(self.err_at(
+                                line,
+                                "SET needs option = value, e.g. SET MISSING = ON".into(),
+                            ))
+                        }
                     };
                     if !self.is_op("=") {
-                        return Err(self.err_at(line, format!("SET {key} needs = and a value, e.g. SET {key} = ON")));
+                        return Err(self.err_at(
+                            line,
+                            format!("SET {key} needs = and a value, e.g. SET {key} = ON"),
+                        ));
                     }
                     self.pos += 1;
                     let mut vals = Vec::new();
@@ -1258,7 +1633,9 @@ impl Parser {
                         match self.next() {
                             Some(Tok::Ident(v)) | Some(Tok::Str(v)) => vals.push(v),
                             Some(Tok::Num(n)) => vals.push(n.to_string()),
-                            _ => return Err(self.err_at(line, format!("SET {key} = needs a value"))),
+                            _ => {
+                                return Err(self.err_at(line, format!("SET {key} = needs a value")))
+                            }
                         }
                         if self.is_op(",") {
                             self.pos += 1;
@@ -1274,7 +1651,12 @@ impl Parser {
             "ROUTEOUT" => {
                 let path = match self.next() {
                     Some(Tok::Brace(p)) | Some(Tok::Str(p)) => p,
-                    _ => return Err(self.err_at(line, "ROUTEOUT needs a file, e.g. ROUTEOUT {results.html}".into())),
+                    _ => {
+                        return Err(self.err_at(
+                            line,
+                            "ROUTEOUT needs a file, e.g. ROUTEOUT {results.html}".into(),
+                        ))
+                    }
                 };
                 let append = self.is_kw("APPEND");
                 self.rest_of_line();
@@ -1287,7 +1669,13 @@ impl Parser {
             "HEADER" => {
                 let level = match self.next() {
                     Some(Tok::Num(n)) => n as u32,
-                    _ => return Err(self.err_at(line, "HEADER needs a level and text, e.g. HEADER 1 \"Outbreak report\"".into())),
+                    _ => {
+                        return Err(self.err_at(
+                            line,
+                            "HEADER needs a level and text, e.g. HEADER 1 \"Outbreak report\""
+                                .into(),
+                        ))
+                    }
                 };
                 let text = match self.next() {
                     Some(Tok::Str(t)) => t,
@@ -1331,25 +1719,45 @@ impl Parser {
                     _ => Err(p.err("Expected a file or table name")),
                 };
                 let first = file_or_table(self)?;
-                let (path,name) = if self.is_op(":") {
+                let (path, name) = if self.is_op(":") {
                     self.pos += 1;
-                    (Some(first),file_or_table(self)?)
-                } else { (None,first) };
+                    (Some(first), file_or_table(self)?)
+                } else {
+                    (None, first)
+                };
                 let silent = self.is_kw("RUNSILENT");
                 let keep = self.is_kw("SAVEDATA");
-                if silent || keep { self.pos += 1; }
+                if silent || keep {
+                    self.pos += 1;
+                }
                 self.end_line()?;
-                Ok(Stmt::DeleteTable {path,name,silent,keep})
+                Ok(Stmt::DeleteTable { path, name, silent, keep })
             }
-            "DELETE" if matches!(self.peek().map(|t| &t.tok), Some(Tok::Str(_) | Tok::Brace(_))) || (self.is_kw("FILE") && matches!(self.toks.get(self.pos+1).map(|t| &t.tok), Some(Tok::Brace(_) | Tok::Str(_) | Tok::Ident(_))))
-                || (matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(name)) if name.contains('.'))
-                    && matches!(self.toks.get(self.pos+1).map(|t| &t.tok), None | Some(Tok::Newline) | Some(Tok::Ident(_)))) => {
-                if self.is_kw("FILE") { self.pos += 1; }
-                let Some(Tok::Str(file) | Tok::Brace(file) | Tok::Ident(file)) = self.next() else { return Err(self.err("Quote the file name or pattern")); };
+            "DELETE"
+                if matches!(self.peek().map(|t| &t.tok), Some(Tok::Str(_) | Tok::Brace(_)))
+                    || (self.is_kw("FILE")
+                        && matches!(
+                            self.toks.get(self.pos + 1).map(|t| &t.tok),
+                            Some(Tok::Brace(_) | Tok::Str(_) | Tok::Ident(_))
+                        ))
+                    || (matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(name)) if name.contains('.'))
+                        && matches!(
+                            self.toks.get(self.pos + 1).map(|t| &t.tok),
+                            None | Some(Tok::Newline) | Some(Tok::Ident(_))
+                        )) =>
+            {
+                if self.is_kw("FILE") {
+                    self.pos += 1;
+                }
+                let Some(Tok::Str(file) | Tok::Brace(file) | Tok::Ident(file)) = self.next() else {
+                    return Err(self.err("Quote the file name or pattern"));
+                };
                 let silent = self.is_kw("RUNSILENT");
-                if silent { self.pos += 1; }
+                if silent {
+                    self.pos += 1;
+                }
                 self.end_line()?;
-                Ok(Stmt::DeleteFile(file,silent))
+                Ok(Stmt::DeleteFile(file, silent))
             }
             "DELETE" | "UNDELETE" => {
                 let del = cmd.eq_ignore_ascii_case("DELETE");
@@ -1371,13 +1779,22 @@ impl Parser {
                     self.pos += 1;
                 }
                 self.skip_newlines();
-                Ok(if del { Stmt::Delete { cond, permanent, silent, savedata } } else { Stmt::Undelete(cond) })
+                Ok(if del {
+                    Stmt::Delete { cond, permanent, silent, savedata }
+                } else {
+                    Stmt::Undelete(cond)
+                })
             }
             "MERGE" | "RELATE" => self.merge_relate(line, cmd.eq_ignore_ascii_case("MERGE")),
             "READ" => {
                 let path = match self.next() {
                     Some(Tok::Brace(s)) | Some(Tok::Str(s)) => s,
-                    _ => return Err(self.err_at(line, "READ needs a file, e.g. READ {Sample.mdb}:Oswego".into())),
+                    _ => {
+                        return Err(self.err_at(
+                            line,
+                            "READ needs a file, e.g. READ {Sample.mdb}:Oswego".into(),
+                        ))
+                    }
                 };
                 let what = if self.is_op(":") {
                     self.pos += 1;
@@ -1410,13 +1827,17 @@ impl Parser {
                 if self.is_kw("GROUPVAR") {
                     self.pos += 1;
                     let mut fields = vec![self.ident("a group member")?];
-                    while !self.at_eol() { fields.push(self.ident("a group member")?); }
+                    while !self.at_eol() {
+                        fields.push(self.ident("a group member")?);
+                    }
                     self.skip_newlines();
                     return Ok(Stmt::DefineGroup { name, fields });
                 }
                 if self.is_kw("DLLOBJECT") {
                     self.pos += 1;
-                    let Some(Tok::Str(class)) = self.next() else { return Err(self.err("Expected a quoted object name")); };
+                    let Some(Tok::Str(class)) = self.next() else {
+                        return Err(self.err("Expected a quoted object name"));
+                    };
                     self.end_line()?;
                     return Ok(Stmt::DefineObject { name, class });
                 }
@@ -1514,7 +1935,9 @@ impl Parser {
                             let hi = self.recode_bound("HIVALUE")?;
                             RecodeFrom::Range(lo, hi)
                         } else {
-                            RecodeFrom::Value(lo.ok_or_else(|| self.err("LOVALUE needs a range, e.g. LOVALUE - 10"))?)
+                            RecodeFrom::Value(lo.ok_or_else(|| {
+                                self.err("LOVALUE needs a range, e.g. LOVALUE - 10")
+                            })?)
                         }
                     };
                     self.expect_op("=")?;
@@ -1540,7 +1963,8 @@ impl Parser {
                 let mut except = Vec::new();
                 if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
                     if i != 1 || vars[0] != "*" || vars.len() < 3 {
-                        return Err(self.err_at(line, "use LIST * EXCEPT followed by variable names".into()));
+                        return Err(self
+                            .err_at(line, "use LIST * EXCEPT followed by variable names".into()));
                     }
                     except = vars.split_off(2);
                     vars.pop();
@@ -1624,7 +2048,11 @@ impl Parser {
         let (vars, opts) = self.vars_and_options()?;
         let opt = |n: &str| opts.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
         let (strata, weight, psu) = (opt("STRATAVAR"), opt("WEIGHTVAR"), opt("PSUVAR"));
-        let design = psu.map(|psu| crate::complex::SurveySpec { psu, strata: strata.clone(), weight: weight.clone() });
+        let design = psu.map(|psu| crate::complex::SurveySpec {
+            psu,
+            strata: strata.clone(),
+            weight: weight.clone(),
+        });
         // without PSUVAR, WEIGHTVAR counts records (frequency weights)
         let fweight = if design.is_none() { weight.clone() } else { None };
         match cmd {
@@ -1633,7 +2061,8 @@ impl Parser {
                 let mut except = Vec::new();
                 if let Some(i) = vars.iter().position(|v| v.eq_ignore_ascii_case("EXCEPT")) {
                     if i != 1 || vars[0] != "*" || vars.len() < 3 {
-                        return Err(self.err_at(line, "use FREQ * EXCEPT followed by variable names".into()));
+                        return Err(self
+                            .err_at(line, "use FREQ * EXCEPT followed by variable names".into()));
                     }
                     except = vars.split_off(2);
                     vars.pop();
@@ -1644,17 +2073,31 @@ impl Parser {
                 })
             }
             "TABLES" => match (&vars[..], design) {
-                ([e, o], Some(d)) => Ok(Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d }),
-                (_, Some(_)) => Err(self.err_at(line, "TABLES with PSUVAR takes one exposure and one outcome".into())),
+                ([e, o], Some(d)) => {
+                    Ok(Stmt::CsTables { exposure: e.clone(), outcome: o.clone(), design: d })
+                }
+                (_, Some(_)) => Err(self
+                    .err_at(line, "TABLES with PSUVAR takes one exposure and one outcome".into())),
                 // the last variable is the outcome; each one before it is an exposure
-                ([e, rest @ .., o], None) => Ok(Stmt::Tables { exposure: e.clone(), outcome: o.clone(), strata, weight: fweight, more: rest.to_vec() }),
+                ([e, rest @ .., o], None) => Ok(Stmt::Tables {
+                    exposure: e.clone(),
+                    outcome: o.clone(),
+                    strata,
+                    weight: fweight,
+                    more: rest.to_vec(),
+                }),
                 _ => Err(self.err_at(line, "TABLES needs an exposure and an outcome".into())),
             },
             _ => {
                 let (var, by) = match &vars[..] {
                     [v] => (v.clone(), None),
                     [v, b] => (v.clone(), Some(b.clone())),
-                    _ => return Err(self.err_at(line, "MEANS needs a variable and, optionally, a grouping variable".into())),
+                    _ => {
+                        return Err(self.err_at(
+                            line,
+                            "MEANS needs a variable and, optionally, a grouping variable".into(),
+                        ))
+                    }
                 };
                 Ok(match design {
                     Some(d) => Stmt::CsMeans { var, by, design: d },
@@ -1782,7 +2225,9 @@ impl Parser {
                 if self.is_op("!") {
                     self.pos += 1;
                     name = format!("{name}!{}", self.ident("an object method")?);
-                    if !self.is_op("(") { return Ok(Expr::Call(name.to_ascii_uppercase(), Vec::new())); }
+                    if !self.is_op("(") {
+                        return Ok(Expr::Call(name.to_ascii_uppercase(), Vec::new()));
+                    }
                 }
                 if self.is_op("(") {
                     self.pos += 1;
@@ -1844,12 +2289,24 @@ TYPEOUT "Done"
 "#;
         let p = parse(src).unwrap();
         assert_eq!(p.len(), 11);
-        assert!(matches!(&p[0].stmt, Stmt::Read { path, what: Some(w), .. } if path == "Sample.mdb" && w == "Oswego"));
-        assert!(matches!(&p[2].stmt, Stmt::Assign { name, expr: Expr::Call(f, a) } if name == "Incubation" && f == "HOURS" && a.len() == 2));
-        assert!(matches!(&p[3].stmt, Stmt::If { then, otherwise, .. } if then.len() == 1 && otherwise.len() == 1));
-        assert!(matches!(&p[4].stmt, Stmt::Recode { rules, .. } if rules.len() == 3 && rules[0].0 == RecodeFrom::Range(None, Some(Expr::Num(17.0)))));
-        assert!(matches!(&p[6].stmt, Stmt::Freq { vars, strata: Some(s), .. } if vars.len() == 2 && s == "SEX"));
-        assert!(matches!(&p[9].stmt, Stmt::Unsupported { command, line: 20 } if command == "MISSINGCOMMAND"));
+        assert!(
+            matches!(&p[0].stmt, Stmt::Read { path, what: Some(w), .. } if path == "Sample.mdb" && w == "Oswego")
+        );
+        assert!(
+            matches!(&p[2].stmt, Stmt::Assign { name, expr: Expr::Call(f, a) } if name == "Incubation" && f == "HOURS" && a.len() == 2)
+        );
+        assert!(
+            matches!(&p[3].stmt, Stmt::If { then, otherwise, .. } if then.len() == 1 && otherwise.len() == 1)
+        );
+        assert!(
+            matches!(&p[4].stmt, Stmt::Recode { rules, .. } if rules.len() == 3 && rules[0].0 == RecodeFrom::Range(None, Some(Expr::Num(17.0))))
+        );
+        assert!(
+            matches!(&p[6].stmt, Stmt::Freq { vars, strata: Some(s), .. } if vars.len() == 2 && s == "SEX")
+        );
+        assert!(
+            matches!(&p[9].stmt, Stmt::Unsupported { command, line: 20 } if command == "MISSINGCOMMAND")
+        );
     }
 
     #[test]
@@ -1857,19 +2314,32 @@ TYPEOUT "Done"
         let p = parse("ASSIGN x = 1 + 2 * 3 ^ 2\n").unwrap();
         let Stmt::Assign { expr, .. } = &p[0].stmt else { panic!() };
         // 1 + (2 * (3 ^ 2))
-        assert!(matches!(expr, Expr::Bin(BinOp::Add, _, r) if matches!(**r, Expr::Bin(BinOp::Mul, _, _))));
+        assert!(
+            matches!(expr, Expr::Bin(BinOp::Add, _, r) if matches!(**r, Expr::Bin(BinOp::Mul, _, _)))
+        );
         let e = parse("IF x > 1 THEN\n  ASSIGN y = 2\n").unwrap_err();
         assert_eq!((e.line, e.message.as_str()), (1, "IF ... THEN has no END"));
-        assert_eq!(parse("ASSIGN y = (1 + \n").unwrap_err().to_string(), "line 2: expected a value, found end of line");
+        assert_eq!(
+            parse("ASSIGN y = (1 + \n").unwrap_err().to_string(),
+            "line 2: expected a value, found end of line"
+        );
     }
 
     #[test]
     fn parses_define_scopes() {
         let p = parse("DEFINE X GLOBAL NUMERIC\nDEFINE Y PERMANENT TEXTINPUT\nDEFINE Z STANDARD NUMERIC\nDEFINE W NUMERIC\n").unwrap();
-        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global, .. } if name == "X" && k == "NUMERIC"));
-        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent, .. } if name == "Y" && k == "TEXTINPUT"));
-        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "Z" && k == "NUMERIC"));
-        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "W" && k == "NUMERIC"));
+        assert!(
+            matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global, .. } if name == "X" && k == "NUMERIC")
+        );
+        assert!(
+            matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent, .. } if name == "Y" && k == "TEXTINPUT")
+        );
+        assert!(
+            matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "Z" && k == "NUMERIC")
+        );
+        assert!(
+            matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "W" && k == "NUMERIC")
+        );
     }
 
     #[test]
@@ -1881,16 +2351,29 @@ TYPEOUT "Done"
              TYPEOUT \"Hi\" (BOLD) TEXTFONT #FF0000 +2\n\
              TYPEOUT \"Hi\" (STRIKEOUT)\n\
              TYPEOUT {note.txt} (ITALIC) TEXTFONT BLUE -1\n",
-        ).unwrap();
+        )
+        .unwrap();
         fn effects(s: &TypeoutStyle) -> Vec<&str> {
             s.effects.iter().map(String::as_str).collect()
         }
-        assert!(matches!(&p[0].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.color.is_none() && style.size.is_none()));
-        assert!(matches!(&p[1].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD", "ITALIC", "UNDERLINE"]));
-        assert!(matches!(&p[2].stmt, Stmt::Typeout { text, style } if text == "Hi" && style.color.as_deref() == Some("RED") && style.size.as_deref() == Some("12")));
-        assert!(matches!(&p[3].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD"] && style.color.as_deref() == Some("#FF0000") && style.size.as_deref() == Some("+2")));
-        assert!(matches!(&p[4].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.notes == ["STRIKEOUT is not a TYPEOUT effect; ignored".to_string()]));
-        assert!(matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1")));
+        assert!(
+            matches!(&p[0].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.color.is_none() && style.size.is_none())
+        );
+        assert!(
+            matches!(&p[1].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD", "ITALIC", "UNDERLINE"])
+        );
+        assert!(
+            matches!(&p[2].stmt, Stmt::Typeout { text, style } if text == "Hi" && style.color.as_deref() == Some("RED") && style.size.as_deref() == Some("12"))
+        );
+        assert!(
+            matches!(&p[3].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style) == ["BOLD"] && style.color.as_deref() == Some("#FF0000") && style.size.as_deref() == Some("+2"))
+        );
+        assert!(
+            matches!(&p[4].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.notes == ["STRIKEOUT is not a TYPEOUT effect; ignored".to_string()])
+        );
+        assert!(
+            matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1"))
+        );
     }
 }
 

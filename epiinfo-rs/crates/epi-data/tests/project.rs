@@ -63,19 +63,36 @@ fn enter_records_and_read_them_in_analysis() {
     let path = tmp("outbreak.db");
     let (mut p, f) = outbreak(&path);
     assert_eq!(f.pages.len(), 2);
-    assert_eq!(f.fields.iter().map(|x| x.def.name.as_str()).collect::<Vec<_>>(), ["Title", "Name", "Age", "Sex", "Ill", "Onset", "Food", "Site"]);
+    assert_eq!(
+        f.fields.iter().map(|x| x.def.name.as_str()).collect::<Vec<_>>(),
+        ["Title", "Name", "Age", "Sex", "Ill", "Onset", "Food", "Site"]
+    );
     let a = p
-        .save(&f, None, &[
-            v("Name", FieldValue::Text("Ma Hla".into())),
-            v("Age", FieldValue::Number(34.0)),
-            v("Sex", FieldValue::Text("2- Female".into())),
-            v("Ill", FieldValue::Bool(true)),
-            v("Onset", FieldValue::Date(Date::from_ymd(2026, 11, 28).unwrap())),
-            v("Food", FieldValue::Choice(1)),
-            v("Site", FieldValue::Text("Market".into())),
-        ])
+        .save(
+            &f,
+            None,
+            &[
+                v("Name", FieldValue::Text("Ma Hla".into())),
+                v("Age", FieldValue::Number(34.0)),
+                v("Sex", FieldValue::Text("2- Female".into())),
+                v("Ill", FieldValue::Bool(true)),
+                v("Onset", FieldValue::Date(Date::from_ymd(2026, 11, 28).unwrap())),
+                v("Food", FieldValue::Choice(1)),
+                v("Site", FieldValue::Text("Market".into())),
+            ],
+        )
         .unwrap();
-    let b = p.save(&f, None, &[v("Name", FieldValue::Text("Ko Aung".into())), v("Age", FieldValue::Number(7.0)), v("Ill", FieldValue::Bool(false))]).unwrap();
+    let b = p
+        .save(
+            &f,
+            None,
+            &[
+                v("Name", FieldValue::Text("Ko Aung".into())),
+                v("Age", FieldValue::Number(7.0)),
+                v("Ill", FieldValue::Bool(false)),
+            ],
+        )
+        .unwrap();
     // change a field of the first record; others stay
     p.save(&f, Some(&a), &[v("Age", FieldValue::Number(35.0))]).unwrap();
     let back = p.load(&f, &a).unwrap();
@@ -89,8 +106,12 @@ fn enter_records_and_read_them_in_analysis() {
     let col = |n: &str| d.column(n).unwrap();
     assert_eq!(col("Sex").label(0).as_deref(), Some("Female"));
     assert_eq!(col("Food").label(0).as_deref(), Some("Fish"));
-    assert!(matches!(&col("Ill").data, ColumnData::YesNo(x) if x == &vec![Some(true), Some(false)]));
-    assert!(matches!(&col("Onset").data, ColumnData::Date(x) if x[0] == Date::from_ymd(2026, 11, 28)));
+    assert!(
+        matches!(&col("Ill").data, ColumnData::YesNo(x) if x == &vec![Some(true), Some(false)])
+    );
+    assert!(
+        matches!(&col("Onset").data, ColumnData::Date(x) if x[0] == Date::from_ymd(2026, 11, 28))
+    );
     assert!(d.column("Title").is_none()); // labels hold no data
 
     // delete: gone from Analysis, kept in the file, restorable
@@ -122,9 +143,19 @@ fn rules_are_checked() {
     assert!(p.save(&f, None, &[v("Age", FieldValue::Number(-1.0))]).is_err());
     assert!(p.records(&f).unwrap().is_empty());
     // names
-    assert!(p.add_field("Cases", f.pages[0].page_id, &field("Age", FieldType::Text)).unwrap_err().to_string().contains("already"));
-    assert!(p.add_field("Cases", f.pages[0].page_id, &field("first name", FieldType::Text)).unwrap_err().to_string().contains("not a valid name"));
-    assert!(p.add_field("Cases", f.pages[0].page_id, &field("UniqueKey", FieldType::Text)).is_err());
+    assert!(p
+        .add_field("Cases", f.pages[0].page_id, &field("Age", FieldType::Text))
+        .unwrap_err()
+        .to_string()
+        .contains("already"));
+    assert!(p
+        .add_field("Cases", f.pages[0].page_id, &field("first name", FieldType::Text))
+        .unwrap_err()
+        .to_string()
+        .contains("not a valid name"));
+    assert!(p
+        .add_field("Cases", f.pages[0].page_id, &field("UniqueKey", FieldType::Text))
+        .is_err());
     assert!(p.add_form("Cases").is_err());
     assert!(Project::create(&path, "Again").is_err());
 }
@@ -133,13 +164,21 @@ fn rules_are_checked() {
 fn page_added_after_records_exist() {
     let path = tmp("later.db");
     let (mut p, f) = outbreak(&path);
-    let g = p.save(&f, None, &[v("Name", FieldValue::Text("A".into())), v("Age", FieldValue::Number(1.0))]).unwrap();
+    let g = p
+        .save(
+            &f,
+            None,
+            &[v("Name", FieldValue::Text("A".into())), v("Age", FieldValue::Number(1.0))],
+        )
+        .unwrap();
     let page3 = p.add_page("Cases", "Follow-up").unwrap().page_id;
     p.add_field("Cases", page3, &field("Recovered", FieldType::YesNo)).unwrap();
     let f = p.form("Cases").unwrap();
     p.save(&f, Some(&g), &[v("Recovered", FieldValue::Bool(true))]).unwrap();
     let d = epi_data::open(&path, Some("Cases")).unwrap();
-    assert!(matches!(&d.column("Recovered").unwrap().data, ColumnData::YesNo(x) if x == &vec![Some(true)]));
+    assert!(
+        matches!(&d.column("Recovered").unwrap().data, ColumnData::YesNo(x) if x == &vec![Some(true)])
+    );
 }
 
 /// Designing: change, rename, retype, move and delete fields; pages. Name
@@ -165,15 +204,33 @@ fn design_changes() {
     // move Name below AgeYears on page 1
     p.move_field(&f, id(&f, "Name"), false).unwrap();
     let f = p.form("Cases").unwrap();
-    let page1: Vec<&str> = f.fields.iter().filter(|x| x.page_id == f.pages[0].page_id).map(|x| x.def.name.as_str()).collect();
+    let page1: Vec<&str> = f
+        .fields
+        .iter()
+        .filter(|x| x.page_id == f.pages[0].page_id)
+        .map(|x| x.def.name.as_str())
+        .collect();
     assert_eq!(page1, ["Title", "AgeYears", "Name", "Sex"]);
     // a record; now name and type are locked, but prompt and rules can change
-    let g = p.save(&f, None, &[v("AgeYears", FieldValue::Number(40.0)), v("Site", FieldValue::Text("Market".into()))]).unwrap();
+    let g = p
+        .save(
+            &f,
+            None,
+            &[
+                v("AgeYears", FieldValue::Number(40.0)),
+                v("Site", FieldValue::Text("Market".into())),
+            ],
+        )
+        .unwrap();
     let mut a2 = f.field("AgeYears").unwrap().def.clone();
     a2.upper = Some("110".into());
     p.update_field(&f, id(&f, "AgeYears"), &a2).unwrap();
     a2.name = "Years".into();
-    assert!(p.update_field(&f, id(&f, "AgeYears"), &a2).unwrap_err().to_string().contains("already has records"));
+    assert!(p
+        .update_field(&f, id(&f, "AgeYears"), &a2)
+        .unwrap_err()
+        .to_string()
+        .contains("already has records"));
     let mut s2 = f.field("Sex").unwrap().def.clone();
     s2.choices.push("3- Other".into());
     p.update_field(&f, id(&f, "Sex"), &s2).unwrap();
@@ -185,13 +242,20 @@ fn design_changes() {
     p.delete_field(&f, id(&f, "Name")).unwrap();
     let f = p.form("Cases").unwrap();
     assert!(f.field("Name").is_none());
-    assert_eq!(p.load(&f, &g).unwrap().iter().find(|(n, _)| n == "AgeYears").unwrap().1, FieldValue::Number(40.0));
+    assert_eq!(
+        p.load(&f, &g).unwrap().iter().find(|(n, _)| n == "AgeYears").unwrap().1,
+        FieldValue::Number(40.0)
+    );
     // pages
     let extra = p.add_page("Cases", "Spare").unwrap().page_id;
     p.rename_page(extra, "Lab results").unwrap();
     let f = p.form("Cases").unwrap();
     assert_eq!(f.pages[2].name, "Lab results");
-    assert!(p.delete_page(&f, f.pages[0].page_id).unwrap_err().to_string().contains("fields first"));
+    assert!(p
+        .delete_page(&f, f.pages[0].page_id)
+        .unwrap_err()
+        .to_string()
+        .contains("fields first"));
     p.delete_page(&f, extra).unwrap();
     assert_eq!(p.form("Cases").unwrap().pages.len(), 2);
     // Analysis still reads it
@@ -204,7 +268,13 @@ fn design_changes() {
 fn permanent_removal() {
     let path = tmp("purge.db");
     let (mut p, f) = outbreak(&path);
-    let a = p.save(&f, None, &[v("Age", FieldValue::Number(30.0)), v("Name", FieldValue::Text("dummy".into()))]).unwrap();
+    let a = p
+        .save(
+            &f,
+            None,
+            &[v("Age", FieldValue::Number(30.0)), v("Name", FieldValue::Text("dummy".into()))],
+        )
+        .unwrap();
     let b = p.save(&f, None, &[v("Age", FieldValue::Number(40.0))]).unwrap();
     let c = p.save(&f, None, &[v("Age", FieldValue::Number(50.0))]).unwrap();
     p.purge_record(&f, &a).unwrap();
@@ -235,12 +305,21 @@ fn show_if_rules() {
     use epi_data::project::{mentions, rename_in};
     assert!(mentions("Ill = (+) AND Age >= 12", "age"));
     assert!(!mentions("Village = \"Agee\"", "Age"));
-    assert_eq!(rename_in("Age >= 12 AND Note = \"Age\"", "Age", "Years"), "Years >= 12 AND Note = \"Age\"");
+    assert_eq!(
+        rename_in("Age >= 12 AND Note = \"Age\"", "Age", "Years"),
+        "Years >= 12 AND Note = \"Age\""
+    );
     let path = tmp("showif.db");
     let (mut p, f) = outbreak(&path);
     p.set_show_if(&f, "Onset", Some("Ill = (+)")).unwrap();
     p.set_show_if(&f, "Food", Some("Ill = (+) AND Age >= 5")).unwrap();
-    assert_eq!(p.show_if_rules(&f).unwrap(), [("Onset".to_string(), "Ill = (+)".to_string()), ("Food".to_string(), "Ill = (+) AND Age >= 5".to_string())]);
+    assert_eq!(
+        p.show_if_rules(&f).unwrap(),
+        [
+            ("Onset".to_string(), "Ill = (+)".to_string()),
+            ("Food".to_string(), "Ill = (+) AND Age >= 5".to_string())
+        ]
+    );
     // rename Age (no records yet): the rule follows
     let mut age = f.field("Age").unwrap().def.clone();
     age.name = "Years".into();
@@ -263,7 +342,9 @@ fn related_forms() {
     p.add_field("Household", h.pages[0].page_id, &field("Village", FieldType::Text)).unwrap();
     p.add_field("Members", m.pages[0].page_id, &field("Name", FieldType::Text)).unwrap();
     // the button needs a target, and not its own form
-    assert!(p.add_field("Household", h.pages[0].page_id, &field("People", FieldType::Related)).is_err());
+    assert!(p
+        .add_field("Household", h.pages[0].page_id, &field("People", FieldType::Related))
+        .is_err());
     let mut own = field("People", FieldType::Related);
     own.related = Some("Household".into());
     assert!(p.add_field("Household", h.pages[0].page_id, &own).is_err());
@@ -318,7 +399,12 @@ fn several_people_at_once() {
                 let mut p = Project::open(&path).unwrap();
                 let f = p.form("Cases").unwrap();
                 for i in 0..25 {
-                    p.save(&f, None, &[v("Name", FieldValue::Text(format!("person {k} record {i}")))]).unwrap();
+                    p.save(
+                        &f,
+                        None,
+                        &[v("Name", FieldValue::Text(format!("person {k} record {i}")))],
+                    )
+                    .unwrap();
                 }
             })
         })
@@ -354,7 +440,11 @@ fn epi_info_check_code_is_kept() {
     // as if made in Epi Info 7
     let theirs = "Field Age\n\tAfter\n\t\tIF Age > 100 THEN\n\t\t\tDIALOG \"Check the age\"\n\t\tEND\n\tEnd-After\nEnd-Field";
     let db = epi_data::db::Db::open(&path.display().to_string()).unwrap();
-    db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE ViewId = ?2", &[epi_data::db::Val::Text(theirs.into()), epi_data::db::Val::Int(f.view_id)]).unwrap();
+    db.exec(
+        "UPDATE metaViews SET CheckCode = ?1 WHERE ViewId = ?2",
+        &[epi_data::db::Val::Text(theirs.into()), epi_data::db::Val::Int(f.view_id)],
+    )
+    .unwrap();
     drop(db);
     p.set_rule(&f, "Age", RuleKind::Check, Some(("Age < 130", "too old"))).unwrap();
     let both = p.check_code(&f).unwrap();
@@ -372,7 +462,9 @@ fn failed_grid_write_rolls_back_record_and_link() {
     let (mut project, form) = outbreak(&path);
     let values = vec![("Name".into(), FieldValue::Text("draft".into()))];
     let missing_grid = vec![("missing grid".into(), vec![])];
-    assert!(project.save_with_details(&form, None, &values, &missing_grid, Some("parent")).is_err());
+    assert!(project
+        .save_with_details(&form, None, &values, &missing_grid, Some("parent"))
+        .is_err());
     drop(project);
     let mut project = Project::open(&path).unwrap();
     assert!(project.records(&form).unwrap().is_empty());
@@ -400,7 +492,11 @@ fn unmarked_rules_are_still_ours_after_a_move() {
     let old = blocks.concat();
     assert_ne!(old, ours, "the test needs a different order");
     let db = epi_data::db::Db::open(&path.display().to_string()).unwrap();
-    db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE ViewId = ?2", &[epi_data::db::Val::Text(old), epi_data::db::Val::Int(f.view_id)]).unwrap();
+    db.exec(
+        "UPDATE metaViews SET CheckCode = ?1 WHERE ViewId = ?2",
+        &[epi_data::db::Val::Text(old), epi_data::db::Val::Int(f.view_id)],
+    )
+    .unwrap();
     drop(db);
     assert_eq!(p.foreign_check_code(&f).unwrap(), "", "still ours");
     p.set_rule(&f, "Age", RuleKind::Check, Some(("Age < 120", "too old"))).unwrap();
@@ -416,8 +512,14 @@ fn unmarked_rules_are_still_ours_after_a_move() {
 fn missing_data_tables_come_back_empty() {
     let path = tmp("missing-tables.db");
     let (mut p, f) = outbreak(&path);
-    p.save(&f, None, &[v("Name", FieldValue::Text("Ann".into())), v("Age", FieldValue::Number(30.0))]).unwrap();
-    let page_tables: Vec<String> = f.pages.iter().map(|pg| format!("{}{}", f.name, pg.page_id)).collect();
+    p.save(
+        &f,
+        None,
+        &[v("Name", FieldValue::Text("Ann".into())), v("Age", FieldValue::Number(30.0))],
+    )
+    .unwrap();
+    let page_tables: Vec<String> =
+        f.pages.iter().map(|pg| format!("{}{}", f.name, pg.page_id)).collect();
     drop(p);
     let raw = if path.to_string_lossy().starts_with("postgresql:") {
         epi_data::db::Db::postgres(&path.to_string_lossy()).unwrap()
@@ -431,9 +533,18 @@ fn missing_data_tables_come_back_empty() {
     let mut p = Project::open(&path).unwrap();
     let f = p.form("Cases").unwrap();
     assert!(p.records(&f).unwrap().is_empty());
-    let id = p.save(&f, None, &[v("Name", FieldValue::Text("Ben".into())), v("Age", FieldValue::Number(41.0))]).unwrap();
+    let id = p
+        .save(
+            &f,
+            None,
+            &[v("Name", FieldValue::Text("Ben".into())), v("Age", FieldValue::Number(41.0))],
+        )
+        .unwrap();
     let back = p.load(&f, &id).unwrap();
-    assert!(back.iter().any(|(n, val)| n == "Name" && *val == FieldValue::Text("Ben".into())), "{back:?}");
+    assert!(
+        back.iter().any(|(n, val)| n == "Name" && *val == FieldValue::Text("Ben".into())),
+        "{back:?}"
+    );
     // Analysis READ of the form works too
     let d = epi_data::open(&path, Some("Cases")).unwrap();
     assert_eq!(d.rows(), 1);

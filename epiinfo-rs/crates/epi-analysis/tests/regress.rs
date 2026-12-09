@@ -58,7 +58,13 @@ fn oswego_models() {
     close(r.fit.r_squared, 0.022710788530, "r2");
     // one predictor: correlations too
     let r = regress(&d, "AGE", &[TermSpec::parse("ILL")], 0.95).unwrap();
-    check(&r.fit, &[("ILL (Yes/No)", 6.32983508246, 5.06732605579), ("CONSTANT", 32.93103448276, 3.96850684660)]);
+    check(
+        &r.fit,
+        &[
+            ("ILL (Yes/No)", 6.32983508246, 5.06732605579),
+            ("CONSTANT", 32.93103448276, 3.96850684660),
+        ],
+    );
     close(r.fit.pearson.unwrap().r, 0.020927581725_f64.sqrt(), "pearson");
     close(r.fit.spearman.unwrap().r, 0.125264845677, "spearman");
     print!("{}", epi_analysis::report::regress(&r, 0.95));
@@ -101,11 +107,32 @@ fn no_intercept_categorical_matches_r() {
     use epi_data::{Column, ColumnData, Dataset};
     let d = Dataset {
         columns: vec![
-            Column::new("Y", ColumnData::Number(vec![Some(1.0), Some(3.0), Some(5.0), Some(7.0), Some(9.0), Some(11.0)])),
-            Column::new("G", ColumnData::Text(vec![Some("a".into()), Some("a".into()), Some("b".into()), Some("b".into()), Some("c".into()), Some("c".into())])),
+            Column::new(
+                "Y",
+                ColumnData::Number(vec![
+                    Some(1.0),
+                    Some(3.0),
+                    Some(5.0),
+                    Some(7.0),
+                    Some(9.0),
+                    Some(11.0),
+                ]),
+            ),
+            Column::new(
+                "G",
+                ColumnData::Text(vec![
+                    Some("a".into()),
+                    Some("a".into()),
+                    Some("b".into()),
+                    Some("b".into()),
+                    Some("c".into()),
+                    Some("c".into()),
+                ]),
+            ),
         ],
     };
-    let r = epi_analysis::regress_no_intercept(&d, "Y", &[TermSpec::parse("G")], None, 0.95).unwrap();
+    let r =
+        epi_analysis::regress_no_intercept(&d, "Y", &[TermSpec::parse("G")], None, 0.95).unwrap();
     let got: Vec<&str> = r.fit.terms.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(got, vec!["G (a)", "G (b)", "G (c)"], "one column per level");
     close(r.fit.terms[0].coef, 2.0, "a coef");

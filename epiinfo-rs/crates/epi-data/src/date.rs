@@ -87,8 +87,13 @@ impl DateTime {
             if ok {
                 // SAFETY: the OS call initialized out on success.
                 let tm = unsafe { out.assume_init() };
-                if let Some(date) = Date::from_ymd(tm.tm_year + 1900, (tm.tm_mon + 1) as u32, tm.tm_mday as u32) {
-                    return Self { seconds: i64::from(date.days) * 86400 + i64::from(tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec) };
+                if let Some(date) =
+                    Date::from_ymd(tm.tm_year + 1900, (tm.tm_mon + 1) as u32, tm.tm_mday as u32)
+                {
+                    return Self {
+                        seconds: i64::from(date.days) * 86400
+                            + i64::from(tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec),
+                    };
                 }
             }
         }

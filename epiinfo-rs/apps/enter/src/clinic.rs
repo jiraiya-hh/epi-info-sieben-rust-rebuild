@@ -11,20 +11,38 @@ pub fn install(project: &mut Project) -> Result<(), DataError> {
     let visits = project.add_form("Visits")?;
     let other = "Other / new village";
     for (form, fields) in [
-        (&patients, vec![
-            ("PatientID", "Patient ID", Uppercase), ("PatientName", "Patient name", Text),
-            ("Sex", "Sex", CommentLegal), ("RegistrationDate", "Registration date", Date), ("DateOfBirth", "Date of birth, if known", Date),
-            ("AgeValue", "Reported age", Number), ("AgeUnit", "Age in", LegalValues),
-            ("AgeYears", "Age at registration (years)", Number), ("AgeMonths", "Age at registration (months)", Number),
-            ("HeadVillage", "Head village", Codes), ("SubVillage", "Sub-village", Codes),
-            ("Village", "Village", Codes), ("VillageID", "Village ID", Text),
-            ("NewVillage", "New village name", Text), ("Visits", "Visits", Related),
-        ]),
-        (&visits, vec![
-            ("VisitDate", "Visit date", Date), ("ChiefComplaint", "Chief complaint", Multiline),
-            ("ClinicalDiagnosis", "Clinical diagnosis", Multiline), ("DiagnosisCode", "Diagnosis code", Codes),
-            ("DiagnosisName", "Diagnosis name", Text), ("FollowUpDate", "Follow-up date", Date), ("Notes", "Notes", Multiline),
-        ]),
+        (
+            &patients,
+            vec![
+                ("PatientID", "Patient ID", Uppercase),
+                ("PatientName", "Patient name", Text),
+                ("Sex", "Sex", CommentLegal),
+                ("RegistrationDate", "Registration date", Date),
+                ("DateOfBirth", "Date of birth, if known", Date),
+                ("AgeValue", "Reported age", Number),
+                ("AgeUnit", "Age in", LegalValues),
+                ("AgeYears", "Age at registration (years)", Number),
+                ("AgeMonths", "Age at registration (months)", Number),
+                ("HeadVillage", "Head village", Codes),
+                ("SubVillage", "Sub-village", Codes),
+                ("Village", "Village", Codes),
+                ("VillageID", "Village ID", Text),
+                ("NewVillage", "New village name", Text),
+                ("Visits", "Visits", Related),
+            ],
+        ),
+        (
+            &visits,
+            vec![
+                ("VisitDate", "Visit date", Date),
+                ("ChiefComplaint", "Chief complaint", Multiline),
+                ("ClinicalDiagnosis", "Clinical diagnosis", Multiline),
+                ("DiagnosisCode", "Diagnosis code", Codes),
+                ("DiagnosisName", "Diagnosis name", Text),
+                ("FollowUpDate", "Follow-up date", Date),
+                ("Notes", "Notes", Multiline),
+            ],
+        ),
     ] {
         // Create targets before connecting the Codes tables, keeping the entry order.
         let mut linked = Vec::new();
@@ -38,15 +56,42 @@ pub fn install(project: &mut Project) -> Result<(), DataError> {
                 "Sex" => field.choices = vec!["M- Male".into(), "F- Female".into()],
                 "AgeUnit" => field.choices = vec!["Years".into(), "Months".into(), "Days".into()],
                 "Visits" => field.related = Some("Visits".into()),
-                "HeadVillage" => codes(&mut field, &["HeadVillage|SubVillage", "North|Hill", "South|Valley", "North|Other / new village", "South|Other / new village", "Other / new village|Other / new village"]),
-                "SubVillage" => codes(&mut field, &["SubVillage|Village", "Hill|Pine", "Valley|River", "Hill|Other / new village", "Valley|Other / new village", "Other / new village|Other / new village"]),
-                "Village" => codes(&mut field, &["Village|VillageID", "Pine|V001", "River|V002", "Other / new village|Other"]),
-                "DiagnosisCode" => codes(&mut field, &["DiagnosisCode|DiagnosisName", "A09|Gastroenteritis", "J00|Common cold"]),
+                "HeadVillage" => codes(
+                    &mut field,
+                    &[
+                        "HeadVillage|SubVillage",
+                        "North|Hill",
+                        "South|Valley",
+                        "North|Other / new village",
+                        "South|Other / new village",
+                        "Other / new village|Other / new village",
+                    ],
+                ),
+                "SubVillage" => codes(
+                    &mut field,
+                    &[
+                        "SubVillage|Village",
+                        "Hill|Pine",
+                        "Valley|River",
+                        "Hill|Other / new village",
+                        "Valley|Other / new village",
+                        "Other / new village|Other / new village",
+                    ],
+                ),
+                "Village" => codes(
+                    &mut field,
+                    &["Village|VillageID", "Pine|V001", "River|V002", "Other / new village|Other"],
+                ),
+                "DiagnosisCode" => codes(
+                    &mut field,
+                    &["DiagnosisCode|DiagnosisName", "A09|Gastroenteritis", "J00|Common cold"],
+                ),
                 _ => {}
             }
             if kind == Codes {
                 let mut placeholder = field.clone();
-                placeholder.code_table = vec![vec![name.into()], vec![field.code_table[1][0].clone()]];
+                placeholder.code_table =
+                    vec![vec![name.into()], vec![field.code_table[1][0].clone()]];
                 let saved = project.add_field(&form.name, form.pages[0].page_id, &placeholder)?;
                 linked.push((saved.field_id, field));
             } else {
@@ -62,7 +107,8 @@ pub fn install(project: &mut Project) -> Result<(), DataError> {
     }
     let patients = project.form("Patients")?;
     let visits = project.form("Visits")?;
-    let unknown = format!("HeadVillage = \"{other}\" OR SubVillage = \"{other}\" OR Village = \"{other}\"");
+    let unknown =
+        format!("HeadVillage = \"{other}\" OR SubVillage = \"{other}\" OR Village = \"{other}\"");
     project.set_rule(&patients, "NewVillage", ShowIf, Some((&unknown, "")))?;
     project.set_rule(&patients, "RegistrationDate", Default, Some(("SYSTEMDATE", "")))?;
     let area = format!("IIF({unknown}, \"Other\", IIF(Village = (.), (.), VillageID))");
@@ -75,6 +121,11 @@ pub fn install(project: &mut Project) -> Result<(), DataError> {
         project.set_rule(&patients, name, Calculate, Some((&expr, "")))?;
     }
     project.set_rule(&visits, "VisitDate", Default, Some(("SYSTEMDATE", "")))?;
-    project.set_rule(&visits, "FollowUpDate", Check, Some(("FollowUpDate >= VisitDate", "Follow-up must be on or after the visit date.")))?;
+    project.set_rule(
+        &visits,
+        "FollowUpDate",
+        Check,
+        Some(("FollowUpDate >= VisitDate", "Follow-up must be on or after the visit date.")),
+    )?;
     Ok(())
 }

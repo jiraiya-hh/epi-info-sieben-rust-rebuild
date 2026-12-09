@@ -6,15 +6,20 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 
 /// Data files Analysis and the Dashboard read.
-pub const DATA: (&str, &[&str]) = ("Data (CSV, Excel, Epi Info project)", &["csv", "txt", "xlsx", "xls", "xlsm", "ods", "db", "sqlite", "mdb", "accdb", "prj"]);
+pub const DATA: (&str, &[&str]) = (
+    "Data (CSV, Excel, Epi Info project)",
+    &["csv", "txt", "xlsx", "xls", "xlsm", "ods", "db", "sqlite", "mdb", "accdb", "prj"],
+);
 /// Epi Info projects made here (SQLite).
 pub const PROJECT: (&str, &[&str]) = ("Epi Info project (.db)", &["db"]);
 /// Old Epi Info 7 projects (Access) and their project files.
-pub const MDB: (&str, &[&str]) = ("Epi Info 7 project (.mdb, .accdb, .prj)", &["mdb", "accdb", "prj"]);
+pub const MDB: (&str, &[&str]) =
+    ("Epi Info 7 project (.mdb, .accdb, .prj)", &["mdb", "accdb", "prj"]);
 /// Analysis programs and dashboards.
 pub const PROGRAM: (&str, &[&str]) = ("Analysis program (.pgm)", &["pgm"]);
 /// Boundary files for maps.
-pub const MAPS: (&str, &[&str]) = ("Map (KML, GeoJSON, shapefile)", &["kml", "geojson", "json", "shp"]);
+pub const MAPS: (&str, &[&str]) =
+    ("Map (KML, GeoJSON, shapefile)", &["kml", "geojson", "json", "shp"]);
 /// What WRITE makes.
 pub const OUTPUT: (&str, &[&str]) = ("CSV or project (.csv, .db)", &["csv", "db"]);
 
@@ -34,7 +39,9 @@ struct Parent {
 }
 
 impl raw_window_handle::HasWindowHandle for Parent {
-    fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
         // SAFETY: taken from the app's live window each frame; the window
         // outlives the file window it parents.
         Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(self.window) })
@@ -42,7 +49,9 @@ impl raw_window_handle::HasWindowHandle for Parent {
 }
 
 impl raw_window_handle::HasDisplayHandle for Parent {
-    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
         // SAFETY: as above.
         Ok(unsafe { raw_window_handle::DisplayHandle::borrow_raw(self.display) })
     }
@@ -50,7 +59,10 @@ impl raw_window_handle::HasDisplayHandle for Parent {
 
 impl FileWindow {
     /// Remember the app's window (call each frame with eframe's `Frame`).
-    pub fn set_parent(&mut self, w: &(impl raw_window_handle::HasWindowHandle + raw_window_handle::HasDisplayHandle)) {
+    pub fn set_parent(
+        &mut self,
+        w: &(impl raw_window_handle::HasWindowHandle + raw_window_handle::HasDisplayHandle),
+    ) {
         if let (Ok(a), Ok(b)) = (w.window_handle(), w.display_handle()) {
             self.parent = Some(Parent { window: a.as_raw(), display: b.as_raw() });
         }
@@ -58,11 +70,20 @@ impl FileWindow {
 
     /// Show the window. `save_as`: a save window with this file name;
     /// None: an open window. `start`: the folder it opens in.
-    pub fn show(&mut self, ctx: &egui::Context, tag: &str, title: &str, start: PathBuf, filter: (&str, &[&str]), save_as: Option<&str>) {
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        tag: &str,
+        title: &str,
+        start: PathBuf,
+        filter: (&str, &[&str]),
+        save_as: Option<&str>,
+    ) {
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let (tag, title, ctx) = (tag.to_string(), title.to_string(), ctx.clone());
-        let (fname, exts): (String, Vec<String>) = (filter.0.to_string(), filter.1.iter().map(|e| e.to_string()).collect());
+        let (fname, exts): (String, Vec<String>) =
+            (filter.0.to_string(), filter.1.iter().map(|e| e.to_string()).collect());
         let save_as = save_as.map(str::to_string);
         let mut d = rfd::FileDialog::new();
         if let Some(p) = &self.parent {
@@ -101,23 +122,37 @@ pub fn start_dir(file: &str) -> PathBuf {
         return d.to_path_buf();
     }
     let docs = resolve(&here, "~/Documents/EpiInfo");
-    if docs.is_dir() { docs } else { resolve(&here, "~") }
+    if docs.is_dir() {
+        docs
+    } else {
+        resolve(&here, "~")
+    }
 }
 
 /// The file name part of what is typed (for a save window).
 pub fn file_name(file: &str, default: &str) -> String {
-    Path::new(file.trim()).file_name().map(|n| n.to_string_lossy().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| default.to_string())
+    Path::new(file.trim())
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| default.to_string())
 }
 
 fn resolve(base: &Path, p: &str) -> PathBuf {
     // the portable app keeps Epi Info's folder beside itself
     if let Some(docs) = std::env::var_os("EPIINFO_DOCS") {
-        if let Some(rest) = p.strip_prefix("~/Documents/EpiInfo").filter(|r| r.is_empty() || r.starts_with(['/', '\\'])) {
+        if let Some(rest) = p
+            .strip_prefix("~/Documents/EpiInfo")
+            .filter(|r| r.is_empty() || r.starts_with(['/', '\\']))
+        {
             return PathBuf::from(docs).join(rest.trim_start_matches(['/', '\\']));
         }
     }
     if let Some(rest) = p.strip_prefix('~') {
-        if let Some(home) = ["EPIINFO_HOME", "HOME", "USERPROFILE"].iter().find_map(|v| std::env::var_os(v).filter(|x| !x.is_empty())) {
+        if let Some(home) = ["EPIINFO_HOME", "HOME", "USERPROFILE"]
+            .iter()
+            .find_map(|v| std::env::var_os(v).filter(|x| !x.is_empty()))
+        {
             return PathBuf::from(home).join(rest.trim_start_matches(['/', '\\']));
         }
     }
@@ -152,7 +187,13 @@ pub fn open_with_desktop(path: &Path) -> String {
     } else {
         "xdg-open"
     };
-    match std::process::Command::new(program).arg(path).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn() {
+    match std::process::Command::new(program)
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
         Ok(_) => format!("Opened {}", path.display()),
         Err(e) => format!("Could not open {} ({program}: {e})", path.display()),
     }

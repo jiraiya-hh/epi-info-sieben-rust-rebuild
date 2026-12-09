@@ -5,10 +5,35 @@ pub const REFERENCES: [&str; 4] = ["WHO 2006", "WHO 2007", "CDC 2000", "NCHS 197
 
 pub fn indicators(reference: &str) -> &'static [&'static str] {
     match reference {
-        "WHO 2006" => &["Weight (kg)", "Length/height (cm)", "BMI (kg/m²)", "Head circumference (cm)", "Arm circumference (cm)", "Triceps skinfold (mm)", "Subscapular skinfold (mm)", "Weight for length (kg)", "Weight for height (kg)"],
+        "WHO 2006" => &[
+            "Weight (kg)",
+            "Length/height (cm)",
+            "BMI (kg/m²)",
+            "Head circumference (cm)",
+            "Arm circumference (cm)",
+            "Triceps skinfold (mm)",
+            "Subscapular skinfold (mm)",
+            "Weight for length (kg)",
+            "Weight for height (kg)",
+        ],
         "WHO 2007" => &["Weight (kg)", "Height (cm)", "BMI (kg/m²)"],
-        "CDC 2000" => &["Infant weight (kg)", "Child weight (kg)", "Length (cm)", "Height (cm)", "Head circumference (cm)", "BMI (kg/m²)", "Weight for length (kg)", "Weight for height (kg)"],
-        "NCHS 1977/78" => &["Weight (kg)", "Length (cm)", "Height (cm)", "Weight for length (kg)", "Weight for height (kg)"],
+        "CDC 2000" => &[
+            "Infant weight (kg)",
+            "Child weight (kg)",
+            "Length (cm)",
+            "Height (cm)",
+            "Head circumference (cm)",
+            "BMI (kg/m²)",
+            "Weight for length (kg)",
+            "Weight for height (kg)",
+        ],
+        "NCHS 1977/78" => &[
+            "Weight (kg)",
+            "Length (cm)",
+            "Height (cm)",
+            "Weight for length (kg)",
+            "Weight for height (kg)",
+        ],
         _ => &[],
     }
 }
@@ -28,7 +53,13 @@ pub fn percentiles(reference: &str, indicator: &str, sex: Sex) -> Result<Vec<[f6
     }
     let rows = match reference {
         "NCHS 1977/78" => {
-            let metric = match indicator { "Weight (kg)" => "WtAge", "Length (cm)" => "LgthAge", "Weight for height (kg)" => "WtHt", "Weight for length (kg)" => "WtLgth", _ => "HtAge" };
+            let metric = match indicator {
+                "Weight (kg)" => "WtAge",
+                "Length (cm)" => "LgthAge",
+                "Weight for height (kg)" => "WtHt",
+                "Weight for length (kg)" => "WtLgth",
+                _ => "HtAge",
+            };
             let mut rows = enter::nchs_percentiles(metric, sex).ok_or(Missing::Table)?;
             rows.retain(|r| match metric {
                 "WtHt" => (65.0..=137.).contains(&r[0]),
@@ -39,34 +70,60 @@ pub fn percentiles(reference: &str, indicator: &str, sex: Sex) -> Result<Vec<[f6
             });
             return Ok(rows);
         }
-        "CDC 2000" => cdc::rows(match indicator {
-            "Weight for length (kg)" => WeightForLength,
-            "Weight for height (kg)" => WeightForStature,
-            "Infant weight (kg)" => InfantWeight,
-            "Child weight (kg)" => ChildWeight,
-            "Length (cm)" => Length,
-            "Height (cm)" => Stature,
-            "Head circumference (cm)" => Head,
-            _ => Bmi,
-        }, sex)?,
+        "CDC 2000" => cdc::rows(
+            match indicator {
+                "Weight for length (kg)" => WeightForLength,
+                "Weight for height (kg)" => WeightForStature,
+                "Infant weight (kg)" => InfantWeight,
+                "Child weight (kg)" => ChildWeight,
+                "Length (cm)" => Length,
+                "Height (cm)" => Stature,
+                "Head circumference (cm)" => Head,
+                _ => Bmi,
+            },
+            sex,
+        )?,
         _ => {
             let series = match indicator {
-                "Weight for length (kg)" => "wfl", "Weight for height (kg)" => "wfh",
-                "Weight (kg)" => "wfa", "Length/height (cm)" => "lhfa", "Height (cm)" => "hfa",
-                "BMI (kg/m²)" if reference == "WHO 2007" => "bmi", "BMI (kg/m²)" => "bfa",
-                "Head circumference (cm)" => "hcfa", "Arm circumference (cm)" => "acfa",
-                "Triceps skinfold (mm)" => "tsfa", _ => "ssfa",
+                "Weight for length (kg)" => "wfl",
+                "Weight for height (kg)" => "wfh",
+                "Weight (kg)" => "wfa",
+                "Length/height (cm)" => "lhfa",
+                "Height (cm)" => "hfa",
+                "BMI (kg/m²)" if reference == "WHO 2007" => "bmi",
+                "BMI (kg/m²)" => "bfa",
+                "Head circumference (cm)" => "hcfa",
+                "Arm circumference (cm)" => "acfa",
+                "Triceps skinfold (mm)" => "tsfa",
+                _ => "ssfa",
             };
-            let sex = match sex { Sex::Boy => "boys", Sex::Girl => "girls" };
-            let tables = if reference == "WHO 2006" { who2006_tables()? } else { who2007_tables()? };
+            let sex = match sex {
+                Sex::Boy => "boys",
+                Sex::Girl => "girls",
+            };
+            let tables =
+                if reference == "WHO 2006" { who2006_tables()? } else { who2007_tables()? };
             tables.get(format!("{series}-{sex}").as_str()).ok_or(Missing::Table)?
         }
     };
-    Ok(rows.iter().map(|&[age,l,m,s]| {
-        let value = |z: f64| if l == 0. { m * (s*z).exp() } else { m * (1. + l*s*z).powf(1./l) };
-        let months = if reference == "WHO 2006" && size_axis(indicator).is_none() { age / 30.4375 } else { age };
-        [months, value(-1.6448536269514722), m, value(1.6448536269514722)]
-    }).collect())
+    Ok(rows
+        .iter()
+        .map(|&[age, l, m, s]| {
+            let value = |z: f64| {
+                if l == 0. {
+                    m * (s * z).exp()
+                } else {
+                    m * (1. + l * s * z).powf(1. / l)
+                }
+            };
+            let months = if reference == "WHO 2006" && size_axis(indicator).is_none() {
+                age / 30.4375
+            } else {
+                age
+            };
+            [months, value(-1.6448536269514722), m, value(1.6448536269514722)]
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -81,7 +138,10 @@ mod tests {
                     let rows = percentiles(reference, indicator, sex).unwrap();
                     assert!(rows.len() > 1);
                     assert!(rows.windows(2).all(|r| r[0][0] < r[1][0]), "{reference} {indicator}");
-                    assert!(rows.iter().all(|r| r[1] > 0. && r[1] < r[2] && r[2] < r[3]), "{reference} {indicator}");
+                    assert!(
+                        rows.iter().all(|r| r[1] > 0. && r[1] < r[2] && r[2] < r[3]),
+                        "{reference} {indicator}"
+                    );
                 }
             }
         }
@@ -95,8 +155,8 @@ mod tests {
         }
         // First male row of CDC's wtageinf.csv, P5, P50 and P95 in kg.
         let first = percentiles("CDC 2000", "Infant weight (kg)", Sex::Boy).unwrap()[0];
-        for (v,want) in first.into_iter().zip([0.,2.52690402,3.530203168,4.34029274]) {
-            assert!((v-want).abs() < 1e-7);
+        for (v, want) in first.into_iter().zip([0., 2.52690402, 3.530203168, 4.34029274]) {
+            assert!((v - want).abs() < 1e-7);
         }
     }
 }

@@ -13,7 +13,8 @@ pub fn read_csv_path(path: &Path) -> Result<Dataset, DataError> {
 }
 
 pub fn read_csv(reader: impl Read) -> Result<Dataset, DataError> {
-    let mut rdr = csv::ReaderBuilder::new().flexible(false).trim(csv::Trim::All).from_reader(reader);
+    let mut rdr =
+        csv::ReaderBuilder::new().flexible(false).trim(csv::Trim::All).from_reader(reader);
     let headers: Vec<String> = rdr
         .headers()
         .map_err(|e| DataError::Csv(e.to_string()))?
@@ -31,17 +32,27 @@ pub fn read_csv(reader: impl Read) -> Result<Dataset, DataError> {
             col.push_field(if is_missing(cell) { "" } else { cell });
         }
     }
-    let columns = headers.into_iter().zip(raw).enumerate().map(|(i, (name, col))| {
-        let values = col.iter().map(|s| (!s.is_empty()).then_some(s));
-        let data = infer_typed(values.clone()).unwrap_or_else(|| ColumnData::Text(values.map(|v| v.map(str::to_owned)).collect()));
-        Column::new(unique_name(&name, i), data)
-    })
+    let columns = headers
+        .into_iter()
+        .zip(raw)
+        .enumerate()
+        .map(|(i, (name, col))| {
+            let values = col.iter().map(|s| (!s.is_empty()).then_some(s));
+            let data = infer_typed(values.clone()).unwrap_or_else(|| {
+                ColumnData::Text(values.map(|v| v.map(str::to_owned)).collect())
+            });
+            Column::new(unique_name(&name, i), data)
+        })
         .collect();
     Ok(Dataset { columns })
 }
 
 fn unique_name(name: &str, i: usize) -> String {
-    if name.is_empty() { format!("Column{}", i + 1) } else { name.to_string() }
+    if name.is_empty() {
+        format!("Column{}", i + 1)
+    } else {
+        name.to_string()
+    }
 }
 
 fn is_missing(s: &str) -> bool {
@@ -76,10 +87,13 @@ fn infer_typed<'a>(values: impl Iterator<Item = Option<&'a str>> + Clone) -> Opt
         }
         s.parse::<f64>().ok().filter(|v| v.is_finite())
     };
-    let numbers: Option<Vec<_>> = values.clone().map(|v| match v {
-        None => Some(None),
-        Some(s) => number(s).map(Some),
-    }).collect();
+    let numbers: Option<Vec<_>> = values
+        .clone()
+        .map(|v| match v {
+            None => Some(None),
+            Some(s) => number(s).map(Some),
+        })
+        .collect();
     if let Some(numbers) = numbers {
         return Some(ColumnData::Number(numbers));
     }

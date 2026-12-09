@@ -17,11 +17,18 @@ fn matches_cdc_cohort() {
         let f: Vec<f64> = line.split(',').map(|x| x.parse().unwrap()).collect();
         let (alpha, power, ratio, p2, or, p1) = (f[0], f[1], f[2], f[3], f[4], f[5]);
         let p1 = if or != 0.0 { p1_from_odds_ratio(p2, or) } else { p1 };
-        let s = TwoProportions { confidence: 1.0 - alpha, power: power / 100.0, ratio, p1, p2 }.sizes();
+        let s =
+            TwoProportions { confidence: 1.0 - alpha, power: power / 100.0, ratio, p1, p2 }.sizes();
         let got = [
-            s.kelsey.n1, s.kelsey.n2, s.kelsey.total,
-            s.fleiss.n1, s.fleiss.n2, s.fleiss.total,
-            s.fleiss_cc.n1, s.fleiss_cc.n2, s.fleiss_cc.total,
+            s.kelsey.n1,
+            s.kelsey.n2,
+            s.kelsey.total,
+            s.fleiss.n1,
+            s.fleiss.n2,
+            s.fleiss.total,
+            s.fleiss_cc.n1,
+            s.fleiss_cc.n2,
+            s.fleiss_cc.total,
         ];
         for (i, g) in got.iter().enumerate() {
             n += 1;

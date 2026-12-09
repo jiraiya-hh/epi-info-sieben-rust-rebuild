@@ -9,7 +9,9 @@
 
 use crate::values::{key, yes_first, Key};
 use epi_data::{ColumnData, Dataset};
-use epi_stats::survey::{freq, mean, mean_difference, two_by_two, Design, Estimate, FreqRow, TwoByTwoSurvey};
+use epi_stats::survey::{
+    freq, mean, mean_difference, two_by_two, Design, Estimate, FreqRow, TwoByTwoSurvey,
+};
 
 /// The sample design's variables.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -71,19 +73,29 @@ fn build(data: &Dataset, spec: &SurveySpec) -> Result<Built, SurveyError> {
     let wv = match &spec.weight {
         Some(w) => {
             let c = col(w)?;
-            let ColumnData::Number(v) = &c.data else { return Err(SurveyError::NotNumeric(c.name.clone())) };
+            let ColumnData::Number(v) = &c.data else {
+                return Err(SurveyError::NotNumeric(c.name.clone()));
+            };
             Some(v)
         }
         None => None,
     };
     let (mut skeys, mut pkeys) = (Vec::new(), Vec::new());
-    let mut b = Built { rows: Vec::new(), weight: Vec::new(), stratum: Vec::new(), psu: Vec::new(), excluded: 0 };
+    let mut b = Built {
+        rows: Vec::new(),
+        weight: Vec::new(),
+        stratum: Vec::new(),
+        psu: Vec::new(),
+        excluded: 0,
+    };
     for i in 0..data.rows() {
         let w = match wv {
             Some(v) => v[i].filter(|w| *w > 0.0),
             None => Some(1.0),
         };
-        let (Some(w), false, false) = (w, pc.data.is_missing(i), sc.is_some_and(|s| s.data.is_missing(i))) else {
+        let (Some(w), false, false) =
+            (w, pc.data.is_missing(i), sc.is_some_and(|s| s.data.is_missing(i)))
+        else {
             b.excluded += 1;
             continue;
         };
@@ -135,7 +147,15 @@ pub struct DesignInfo {
 fn info(spec: &SurveySpec, b: &Built, confidence: f64) -> DesignInfo {
     let d = b.design();
     let (psus, strata) = d.sizes();
-    DesignInfo { spec: spec.clone(), records: b.rows.len(), psus, strata, df: d.df(), multiplier: d.multiplier(confidence), excluded: b.excluded }
+    DesignInfo {
+        spec: spec.clone(),
+        records: b.rows.len(),
+        psus,
+        strata,
+        df: d.df(),
+        multiplier: d.multiplier(confidence),
+        excluded: b.excluded,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -146,7 +166,12 @@ pub struct CsFreq {
     pub design: DesignInfo,
 }
 
-pub fn cs_freq(data: &Dataset, var: &str, spec: &SurveySpec, confidence: f64) -> Result<CsFreq, SurveyError> {
+pub fn cs_freq(
+    data: &Dataset,
+    var: &str,
+    spec: &SurveySpec,
+    confidence: f64,
+) -> Result<CsFreq, SurveyError> {
     let c = data.column(var).ok_or_else(|| SurveyError::NoSuchVariable(var.into()))?;
     let b = build(data, spec)?;
     let (labels, cat) = levels(c, &b.rows);
@@ -175,7 +200,13 @@ pub struct CsTables {
     pub design: DesignInfo,
 }
 
-pub fn cs_tables(data: &Dataset, exposure: &str, outcome: &str, spec: &SurveySpec, confidence: f64) -> Result<CsTables, SurveyError> {
+pub fn cs_tables(
+    data: &Dataset,
+    exposure: &str,
+    outcome: &str,
+    spec: &SurveySpec,
+    confidence: f64,
+) -> Result<CsTables, SurveyError> {
     let ec = data.column(exposure).ok_or_else(|| SurveyError::NoSuchVariable(exposure.into()))?;
     let oc = data.column(outcome).ok_or_else(|| SurveyError::NoSuchVariable(outcome.into()))?;
     let b = build(data, spec)?;
@@ -193,8 +224,16 @@ pub fn cs_tables(data: &Dataset, exposure: &str, outcome: &str, spec: &SurveySpe
         .collect();
     rows.push(("Total".into(), freq(&out, olabels.len(), &both, &d, confidence)));
     let two_by_two = (elabels.len() == 2 && olabels.len() == 2).then(|| {
-        let e: Vec<Option<bool>> = ex.iter().zip(&both).map(|(x, ok)| if *ok { x.map(|k| k == 0) } else { None }).collect();
-        let o: Vec<Option<bool>> = out.iter().zip(&both).map(|(x, ok)| if *ok { x.map(|k| k == 0) } else { None }).collect();
+        let e: Vec<Option<bool>> = ex
+            .iter()
+            .zip(&both)
+            .map(|(x, ok)| if *ok { x.map(|k| k == 0) } else { None })
+            .collect();
+        let o: Vec<Option<bool>> = out
+            .iter()
+            .zip(&both)
+            .map(|(x, ok)| if *ok { x.map(|k| k == 0) } else { None })
+            .collect();
         two_by_two(&e, &o, &d, confidence)
     });
     Ok(CsTables {
@@ -229,9 +268,17 @@ pub struct CsMeans {
     pub design: DesignInfo,
 }
 
-pub fn cs_means(data: &Dataset, var: &str, by: Option<&str>, spec: &SurveySpec, confidence: f64) -> Result<CsMeans, SurveyError> {
+pub fn cs_means(
+    data: &Dataset,
+    var: &str,
+    by: Option<&str>,
+    spec: &SurveySpec,
+    confidence: f64,
+) -> Result<CsMeans, SurveyError> {
     let c = data.column(var).ok_or_else(|| SurveyError::NoSuchVariable(var.into()))?;
-    let ColumnData::Number(v) = &c.data else { return Err(SurveyError::NotNumeric(c.name.clone())) };
+    let ColumnData::Number(v) = &c.data else {
+        return Err(SurveyError::NotNumeric(c.name.clone()));
+    };
     let b = build(data, spec)?;
     let d = b.design();
     let y: Vec<f64> = b.rows.iter().map(|&i| v[i].unwrap_or(0.0)).collect();
@@ -247,20 +294,38 @@ pub fn cs_means(data: &Dataset, var: &str, by: Option<&str>, spec: &SurveySpec, 
         })
     };
     let (rows, difference, missing) = match by {
-        None => (row(c.name.clone(), &has_y).into_iter().collect(), None, has_y.iter().filter(|x| !**x).count() as u64),
+        None => (
+            row(c.name.clone(), &has_y).into_iter().collect(),
+            None,
+            has_y.iter().filter(|x| !**x).count() as u64,
+        ),
         Some(bn) => {
             let bc = data.column(bn).ok_or_else(|| SurveyError::NoSuchVariable(bn.into()))?;
             let (labels, g) = levels(bc, &b.rows);
             let ok: Vec<bool> = (0..y.len()).map(|r| has_y[r] && g[r].is_some()).collect();
-            let doms: Vec<Vec<bool>> = (0..labels.len()).map(|k| (0..y.len()).map(|r| ok[r] && g[r] == Some(k)).collect()).collect();
-            let mut rows: Vec<MeansRow> = labels.iter().zip(&doms).filter_map(|(l, dom)| row(l.clone(), dom)).collect();
+            let doms: Vec<Vec<bool>> = (0..labels.len())
+                .map(|k| (0..y.len()).map(|r| ok[r] && g[r] == Some(k)).collect())
+                .collect();
+            let mut rows: Vec<MeansRow> =
+                labels.iter().zip(&doms).filter_map(|(l, dom)| row(l.clone(), dom)).collect();
             rows.extend(row("Total".into(), &ok));
-            let diff = if doms.len() == 2 { mean_difference(&y, &doms[0], &doms[1], &d, confidence) } else { None };
+            let diff = if doms.len() == 2 {
+                mean_difference(&y, &doms[0], &doms[1], &d, confidence)
+            } else {
+                None
+            };
             (rows, diff, ok.iter().filter(|x| !**x).count() as u64)
         }
     };
     if rows.is_empty() {
         return Err(SurveyError::NoData);
     }
-    Ok(CsMeans { variable: c.name.clone(), by: by.map(str::to_string), rows, difference, missing, design: info(spec, &b, confidence) })
+    Ok(CsMeans {
+        variable: c.name.clone(),
+        by: by.map(str::to_string),
+        rows,
+        difference,
+        missing,
+        design: info(spec, &b, confidence),
+    })
 }

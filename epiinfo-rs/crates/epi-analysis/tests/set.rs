@@ -20,9 +20,13 @@ fn process_deleted_records() {
     let _ = std::fs::remove_file(&path);
     let mut p = Project::create(&path, "Cases").unwrap();
     let f = p.add_form("Cases").unwrap();
-    p.add_field("Cases", f.pages[0].page_id, &FieldDef::new("Age", "Age", FieldType::Number)).unwrap();
+    p.add_field("Cases", f.pages[0].page_id, &FieldDef::new("Age", "Age", FieldType::Number))
+        .unwrap();
     let f = p.form("Cases").unwrap();
-    let ids: Vec<String> = [30.0, 4.0, 61.0].iter().map(|a| p.save(&f, None, &[("Age".into(), FieldValue::Number(*a))]).unwrap()).collect();
+    let ids: Vec<String> = [30.0, 4.0, 61.0]
+        .iter()
+        .map(|a| p.save(&f, None, &[("Age".into(), FieldValue::Number(*a))]).unwrap())
+        .collect();
     p.set_deleted(&f, &ids[1], true).unwrap();
     drop(p);
     let read = format!("READ {{{}}}:Cases\n", path.display());
@@ -40,10 +44,19 @@ fn process_deleted_records() {
 fn freq_and_tables_follow_the_settings() {
     // defaults: no missing row, Yes/No, percents and statistics
     let (out, _) = run("READ {cases.csv}\nFREQ ILL\nTABLES VILLAGE ILL\n").unwrap();
-    assert!(out.contains("Conf Limits") && out.contains("Row %") && out.contains("Col %") && out.contains("Odds ratio"), "{out}");
+    assert!(
+        out.contains("Conf Limits")
+            && out.contains("Row %")
+            && out.contains("Col %")
+            && out.contains("Odds ratio"),
+        "{out}"
+    );
     let (out, _) = run("READ {cases.csv}\nSET YN = \"Oui\", \"Non\", \"Manque\" STATISTICS = NONE PERCENTS = OFF\nFREQ ILL\nTABLES VILLAGE ILL\n").unwrap();
     assert!(out.contains("Oui") && out.contains("Non"), "{out}");
-    assert!(!out.contains("Conf Limits") && !out.contains("Row %") && !out.contains("Odds ratio"), "{out}");
+    assert!(
+        !out.contains("Conf Limits") && !out.contains("Row %") && !out.contains("Odds ratio"),
+        "{out}"
+    );
     assert!(out.contains("STATISTICS = NONE"), "{out}");
     // (+) alone; screen-only options are accepted and said to do nothing
     let (out, _) = run("SET (+) = \"Ill\" HYPERLINKS = ON\nREAD {cases.csv}\nFREQ ILL\n").unwrap();

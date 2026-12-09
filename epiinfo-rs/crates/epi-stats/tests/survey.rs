@@ -14,7 +14,8 @@ fn matches_r_survey() {
     let mut bad = Vec::new();
     for (n, line) in include_str!("fixtures/survey_r.csv").lines().enumerate() {
         let f: Vec<&str> = line.split('|').collect();
-        let recs: Vec<Vec<f64>> = f[0].split(';').map(|r| r.split(' ').map(|v| v.parse().unwrap()).collect()).collect();
+        let recs: Vec<Vec<f64>> =
+            f[0].split(';').map(|r| r.split(' ').map(|v| v.parse().unwrap()).collect()).collect();
         let r: Vec<f64> = f[1].split(',').map(|v| v.parse().unwrap()).collect();
         let stratum: Vec<usize> = recs.iter().map(|x| x[0] as usize).collect();
         let psu: Vec<usize> = recs.iter().map(|x| x[1] as usize).collect();
@@ -64,7 +65,12 @@ fn matches_r_survey() {
             check("RD se", rd.se / 100.0, r[24]);
         }
     }
-    assert!(bad.is_empty(), "{} mismatches:\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 #[test]

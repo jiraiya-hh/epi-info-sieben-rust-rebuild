@@ -18,7 +18,11 @@ fn counts_table_equals_records() {
     let out = run("READ {oswego_counts.csv}\nTABLES VANILLA ILL WEIGHTVAR=COUNT\n").unwrap();
     assert!(out.contains("5 rows counted as 75 records"), "{out}");
     assert!(out.contains("23.4545") && out.contains("5.5741"), "{out}");
-    let d = epi_data::open(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/oswego_counts.csv"), None).unwrap();
+    let d = epi_data::open(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/oswego_counts.csv"),
+        None,
+    )
+    .unwrap();
     let w = epi_analysis::weights::expand(&d, "COUNT").unwrap();
     assert_eq!(w.rows(), 75);
     let t = epi_analysis::crosstab(&w, "VANILLA", "ILL", None).unwrap();
@@ -27,7 +31,10 @@ fn counts_table_equals_records() {
 
 #[test]
 fn freq_and_means_weighted() {
-    let out = run("READ {oswego_counts.csv}\nFREQ ILL WEIGHTVAR=COUNT\nMEANS AGEMID ILL WEIGHTVAR=COUNT\n").unwrap();
+    let out = run(
+        "READ {oswego_counts.csv}\nFREQ ILL WEIGHTVAR=COUNT\nMEANS AGEMID ILL WEIGHTVAR=COUNT\n",
+    )
+    .unwrap();
     // ILL: 46 Yes, 29 No; mean AGEMID among the ill = (43*30 + 3*20)/46
     assert!(out.contains("46") && out.contains("61.33%"), "{out}");
     assert!(out.contains(&format!("{:.4}", (43.0 * 30.0 + 3.0 * 20.0) / 46.0)), "{out}");
@@ -37,14 +44,25 @@ fn freq_and_means_weighted() {
 fn bad_weights_are_explained() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/oswego_counts.csv");
     let mut d = epi_data::open(&dir, None).unwrap();
-    d.set_column(epi_data::Column::new("W", epi_data::ColumnData::Number(vec![Some(1.5), Some(1.0), Some(1.0), Some(1.0), Some(1.0)])));
+    d.set_column(epi_data::Column::new(
+        "W",
+        epi_data::ColumnData::Number(vec![Some(1.5), Some(1.0), Some(1.0), Some(1.0), Some(1.0)]),
+    ));
     let e = epi_analysis::weights::expand(&d, "W").unwrap_err().to_string();
     assert!(e.contains("whole numbers") && e.contains("PSUVAR"), "{e}");
-    d.set_column(epi_data::Column::new("W", epi_data::ColumnData::Number(vec![Some(-1.0), None, None, None, None])));
+    d.set_column(epi_data::Column::new(
+        "W",
+        epi_data::ColumnData::Number(vec![Some(-1.0), None, None, None, None]),
+    ));
     assert!(epi_analysis::weights::expand(&d, "W").unwrap_err().to_string().contains("negative"));
-    d.set_column(epi_data::Column::new("W", epi_data::ColumnData::Number(vec![Some(3e6), None, None, None, None])));
+    d.set_column(epi_data::Column::new(
+        "W",
+        epi_data::ColumnData::Number(vec![Some(3e6), None, None, None, None]),
+    ));
     assert!(epi_analysis::weights::expand(&d, "W").unwrap_err().to_string().contains("too many"));
-    assert!(run("READ {oswego_counts.csv}\nFREQ ILL WEIGHTVAR=VANILLA\n").unwrap_err().contains("must be a number"));
+    assert!(run("READ {oswego_counts.csv}\nFREQ ILL WEIGHTVAR=VANILLA\n")
+        .unwrap_err()
+        .contains("must be a number"));
 }
 
 /// The models with WEIGHTVAR: Oswego's counts give the record-level odds
@@ -58,10 +76,18 @@ fn models_weighted() {
     let d = epi_data::open(&dir, None).unwrap();
     let t = [epi_analysis::TermSpec::parse("VANILLA")];
     let w = epi_analysis::logistic_weighted(&d, "ILL", &t, Some("COUNT"), 0.95).unwrap();
-    let e = epi_analysis::logistic(&epi_analysis::weights::expand(&d, "COUNT").unwrap(), "ILL", &t, 0.95).unwrap();
+    let e = epi_analysis::logistic(
+        &epi_analysis::weights::expand(&d, "COUNT").unwrap(),
+        "ILL",
+        &t,
+        0.95,
+    )
+    .unwrap();
     for (a, b) in w.fit.terms.iter().zip(&e.fit.terms) {
         assert!((a.coef - b.coef).abs() < 1e-9 && (a.se - b.se).abs() < 1e-9);
     }
-    let r = run("READ {oswego_counts.csv}\nLOGISTIC ILL = VANILLA MATCHVAR=AGEMID WEIGHTVAR=COUNT\n").unwrap_err();
+    let r =
+        run("READ {oswego_counts.csv}\nLOGISTIC ILL = VANILLA MATCHVAR=AGEMID WEIGHTVAR=COUNT\n")
+            .unwrap_err();
     assert!(r.contains("MATCHVAR with WEIGHTVAR"), "{r}");
 }

@@ -50,7 +50,8 @@ pub fn waiting() -> Option<Pending> {
 }
 
 pub fn keep_in(file: &std::path::Path, p: &Pending) {
-    let values: serde_json::Map<String, Value> = p.values.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect();
+    let values: serde_json::Map<String, Value> =
+        p.values.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect();
     let doc = json!({ "project": p.project, "form": p.form, "record": p.record, "values": values, "order": p.values.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() });
     if let Some(d) = file.parent() {
         let _ = std::fs::create_dir_all(d);
@@ -68,9 +69,18 @@ pub fn read_in(file: &std::path::Path) -> Option<Pending> {
     if !epi_data::db::is_url(&project) && !std::path::Path::new(&project).exists() {
         return None;
     }
-    let order: Vec<String> = doc["order"].as_array()?.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
-    let values = order.iter().filter_map(|k| doc["values"][k].as_str().map(|v| (k.clone(), v.to_string()))).collect();
-    Some(Pending { project, form: doc["form"].as_str()?.to_string(), record: doc["record"].as_str().map(str::to_string), values })
+    let order: Vec<String> =
+        doc["order"].as_array()?.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+    let values = order
+        .iter()
+        .filter_map(|k| doc["values"][k].as_str().map(|v| (k.clone(), v.to_string())))
+        .collect();
+    Some(Pending {
+        project,
+        form: doc["form"].as_str()?.to_string(),
+        record: doc["record"].as_str().map(str::to_string),
+        values,
+    })
 }
 
 #[cfg(test)]
@@ -89,7 +99,11 @@ mod tests {
             project: project.display().to_string(),
             form: "Cases".into(),
             record: None,
-            values: vec![("Name".into(), "Aye \"Aye\"".into()), ("Age".into(), "34".into()), ("Notes".into(), "line 1\nline 2".into())],
+            values: vec![
+                ("Name".into(), "Aye \"Aye\"".into()),
+                ("Age".into(), "34".into()),
+                ("Notes".into(), "line 1\nline 2".into()),
+            ],
         };
         keep_in(&f, &p);
         assert_eq!(read_in(&f), Some(p.clone()));

@@ -12,14 +12,25 @@ pub fn launch(exe: &str, mac_app: &str, args: &[String]) -> Result<(), String> {
     let here = me.parent().map(Path::to_path_buf).unwrap_or_default();
     let beside = here.join(format!("{exe}{}", std::env::consts::EXE_SUFFIX));
     if beside.is_file() {
-        return spawn(std::process::Command::new(&beside).args(args), &beside.display().to_string());
+        return spawn(
+            std::process::Command::new(&beside).args(args),
+            &beside.display().to_string(),
+        );
     }
     if cfg!(target_os = "macos") {
         // Some.app/Contents/MacOS/exe → the folder holding the .apps
         if let Some(folder) = here.ancestors().nth(3) {
             let app = folder.join(format!("{mac_app}.app"));
             if app.is_dir() {
-                return spawn(std::process::Command::new("open").arg("-n").arg("-a").arg(&app).arg("--args").args(args), mac_app);
+                return spawn(
+                    std::process::Command::new("open")
+                        .arg("-n")
+                        .arg("-a")
+                        .arg(&app)
+                        .arg("--args")
+                        .args(args),
+                    mac_app,
+                );
             }
         }
     }
@@ -27,5 +38,7 @@ pub fn launch(exe: &str, mac_app: &str, args: &[String]) -> Result<(), String> {
 }
 
 fn spawn(cmd: &mut std::process::Command, name: &str) -> Result<(), String> {
-    cmd.spawn().map(|_| ()).map_err(|e| format!("Could not start {name}: {e}. Is it in the same folder as this program?"))
+    cmd.spawn().map(|_| ()).map_err(|e| {
+        format!("Could not start {name}: {e}. Is it in the same folder as this program?")
+    })
 }

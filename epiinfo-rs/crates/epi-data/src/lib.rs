@@ -6,14 +6,14 @@
 //! as "(.)").
 
 pub mod csv_reader;
-pub mod db;
 pub mod date;
+pub mod db;
 pub mod excel;
 pub mod mdb;
 pub mod open;
 pub use open::{home, open, open_scoped, parts, programs, resolve, temp_dir};
-pub mod sqlite;
 pub mod project;
+pub mod sqlite;
 pub mod write;
 
 pub use date::{Date, DateTime};
@@ -80,7 +80,9 @@ impl ColumnData {
         fn as_dt(c: &ColumnData) -> Option<Vec<Option<DateTime>>> {
             match c {
                 ColumnData::DateTime(v) => Some(v.clone()),
-                ColumnData::Date(v) => Some(v.iter().map(|d| d.and_then(|d| DateTime::new(d, 0, 0, 0))).collect()),
+                ColumnData::Date(v) => {
+                    Some(v.iter().map(|d| d.and_then(|d| DateTime::new(d, 0, 0, 0))).collect())
+                }
                 _ => None,
             }
         }

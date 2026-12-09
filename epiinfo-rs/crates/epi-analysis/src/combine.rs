@@ -39,14 +39,18 @@ pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<D
     let scols: Vec<&Column> = strata.iter().map(|s| column(d, s)).collect::<Result<_, _>>()?;
     for a in aggs {
         let f = a.func.to_ascii_uppercase();
-        if !["COUNT", "SUM", "AVG", "MIN", "MAX", "FIRST", "LAST", "STDEV", "VAR"].contains(&f.as_str()) {
+        if !["COUNT", "SUM", "AVG", "MIN", "MAX", "FIRST", "LAST", "STDEV", "VAR"]
+            .contains(&f.as_str())
+        {
             return Err(format!("{}() is not a SUMMARIZE function (COUNT, SUM, AVG, MIN, MAX, FIRST, LAST, STDEV, VAR)", a.func));
         }
         match &a.var {
             Some(v) => {
                 column(d, v)?;
             }
-            None if f != "COUNT" => return Err(format!("{}() needs a variable, e.g. {}(AGE)", f, f)),
+            None if f != "COUNT" => {
+                return Err(format!("{}() needs a variable, e.g. {}(AGE)", f, f))
+            }
             None => {}
         }
     }
@@ -54,7 +58,13 @@ pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<D
     let mut rows: Vec<usize> = (0..d.rows()).collect();
     let keys = |i: usize| scols.iter().map(|c| key(&c.data, i)).collect::<Vec<_>>();
     rows.sort_by(|&a, &b| {
-        keys(a).iter().zip(keys(b).iter()).map(|(x, y)| x.cmp(y)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b))
+        keys(a)
+            .iter()
+            .zip(keys(b).iter())
+            .map(|(x, y)| x.cmp(y))
+            .find(|o| o.is_ne())
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
     });
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for i in rows {
@@ -69,7 +79,12 @@ pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<D
     let firsts: Vec<usize> = groups.iter().filter_map(|g| g.first().copied()).collect();
     let mut out = Dataset { columns: Vec::new() };
     for c in &scols {
-        let mut col = d.take_rows(&firsts).columns.into_iter().find(|x| x.name == c.name).expect("strata column");
+        let mut col = d
+            .take_rows(&firsts)
+            .columns
+            .into_iter()
+            .find(|x| x.name == c.name)
+            .expect("strata column");
         col.name = c.name.clone();
         out.columns.push(col);
     }
@@ -78,10 +93,15 @@ pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<D
         let col = a.var.as_deref().map(|v| d.column(v).expect("checked"));
         let data = match (f.as_str(), col) {
             ("FIRST" | "LAST", Some(c)) => {
-                let pick: Vec<usize> = groups.iter().map(|g| if f == "FIRST" { g[0] } else { g[g.len() - 1] }).collect();
+                let pick: Vec<usize> = groups
+                    .iter()
+                    .map(|g| if f == "FIRST" { g[0] } else { g[g.len() - 1] })
+                    .collect();
                 one(d, &c.name).take_rows(&pick).columns.remove(0).data
             }
-            ("MIN" | "MAX", Some(c)) if matches!(c.data, ColumnData::Date(_) | ColumnData::DateTime(_)) => {
+            ("MIN" | "MAX", Some(c))
+                if matches!(c.data, ColumnData::Date(_) | ColumnData::DateTime(_)) =>
+            {
                 let pick: Vec<Option<usize>> = groups
                     .iter()
                     .map(|g| {
@@ -224,7 +244,12 @@ pub struct MergeReport {
 
 /// MERGE: records of `other` update the matching records of `cur` (by key)
 /// and/or are added to it. `keys` pairs (current field, other field).
-pub fn merge(cur: &Dataset, other: &Dataset, keys: &[(String, String)], mode: MergeMode) -> Result<(Dataset, MergeReport), String> {
+pub fn merge(
+    cur: &Dataset,
+    other: &Dataset,
+    keys: &[(String, String)],
+    mode: MergeMode,
+) -> Result<(Dataset, MergeReport), String> {
     let (kc, ko): (Vec<String>, Vec<String>) = keys.iter().cloned().unzip();
     for k in &kc {
         column(cur, k)?;
@@ -237,7 +262,11 @@ pub fn merge(cur: &Dataset, other: &Dataset, keys: &[(String, String)], mode: Me
     // new fields from the other dataset
     for c in &other.columns {
         if out.column(&c.name).is_none() && !ko.iter().any(|k| k.eq_ignore_ascii_case(&c.name)) {
-            out.columns.push(Column { name: c.name.clone(), data: empty_like(&c.data, n), labels: c.labels.clone() });
+            out.columns.push(Column {
+                name: c.name.clone(),
+                data: empty_like(&c.data, n),
+                labels: c.labels.clone(),
+            });
         }
     }
     let mut index: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
@@ -258,10 +287,16 @@ pub fn merge(cur: &Dataset, other: &Dataset, keys: &[(String, String)], mode: Me
                 }
                 for &i in targets {
                     for c in &other.columns {
-                        if ko.iter().any(|x| x.eq_ignore_ascii_case(&c.name)) || c.data.is_missing(j) {
+                        if ko.iter().any(|x| x.eq_ignore_ascii_case(&c.name))
+                            || c.data.is_missing(j)
+                        {
                             continue;
                         }
-                        let dst = out.columns.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&c.name)).expect("added above");
+                        let dst = out
+                            .columns
+                            .iter_mut()
+                            .find(|x| x.name.eq_ignore_ascii_case(&c.name))
+                            .expect("added above");
                         if !set_from(&mut dst.data, i, &c.data, j) {
                             *bad.entry(c.name.clone()).or_default() += 1;
                         }
@@ -287,7 +322,8 @@ pub fn merge(cur: &Dataset, other: &Dataset, keys: &[(String, String)], mode: Me
                 Some(p) => kc[p].clone(),
                 None => c.name.clone(),
             };
-            if let Some(dst) = out.columns.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&target)) {
+            if let Some(dst) = out.columns.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&target))
+            {
                 if !set_from(&mut dst.data, start + r, &c.data, j) {
                     *bad.entry(c.name.clone()).or_default() += 1;
                 }
@@ -313,7 +349,13 @@ pub struct RelateReport {
 /// `other` (a record repeats for each match). `all` keeps records without a
 /// match (their related fields empty); otherwise only matched ones stay.
 /// A field name already in `cur` gets `prefix` and a dot.
-pub fn relate(cur: &Dataset, other: &Dataset, keys: &[(String, String)], all: bool, prefix: &str) -> Result<(Dataset, RelateReport), String> {
+pub fn relate(
+    cur: &Dataset,
+    other: &Dataset,
+    keys: &[(String, String)],
+    all: bool,
+    prefix: &str,
+) -> Result<(Dataset, RelateReport), String> {
     let (kc, ko): (Vec<String>, Vec<String>) = keys.iter().cloned().unzip();
     for k in &kc {
         column(cur, k)?;

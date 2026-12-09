@@ -86,11 +86,7 @@ pub fn at(series: CdcSeries, sex: Sex, key: f64, measurement: f64) -> Result<Sco
     let [l, m, s] = params;
     let z = zscore(measurement, params, false);
     let side = if measurement < m { -2. } else { 2. };
-    let edge = if l == 0. {
-        m * (s * side).exp()
-    } else {
-        m * (1. + l * s * side).powf(1. / l)
-    };
+    let edge = if l == 0. { m * (s * side).exp() } else { m * (1. + l * s * side).powf(1. / l) };
     let modified = 2. * (measurement - m) / (edge - m).abs();
     let (low, high) = series.limits();
     Ok(Score {
@@ -108,19 +104,12 @@ pub fn completed_month(
     months: f64,
     measurement: f64,
 ) -> Result<Score, Missing> {
-    if matches!(
-        series,
-        CdcSeries::WeightForLength | CdcSeries::WeightForStature
-    ) {
+    if matches!(series, CdcSeries::WeightForLength | CdcSeries::WeightForStature) {
         return Err(Missing::OutsideReference);
     }
     if !(0.0..=240.).contains(&months) {
         return Err(Missing::OutsideReference);
     }
-    let key = if months == 0. || months == 240. {
-        months
-    } else {
-        months.floor() + 0.5
-    };
+    let key = if months == 0. || months == 240. { months } else { months.floor() + 0.5 };
     at(series, sex, key, measurement)
 }

@@ -17,7 +17,11 @@ fn sample(form: &str) -> Option<epi_data::Dataset> {
 #[test]
 fn smoke_means_and_freq() {
     let Some(d) = sample("Smoke") else { return };
-    let spec = SurveySpec { psu: "PSUID".into(), strata: Some("STRATA".into()), weight: Some("SAMPW".into()) };
+    let spec = SurveySpec {
+        psu: "PSUID".into(),
+        strata: Some("STRATA".into()),
+        weight: Some("SAMPW".into()),
+    };
     let m = cs_means(&d, "NUMCIGAR", Some("SEX"), &spec, 0.95).unwrap();
     assert_eq!(m.design.df, 222);
     close(m.rows[0].mean.value, 18.72233834, "mean sex 1");

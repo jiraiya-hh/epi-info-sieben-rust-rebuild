@@ -13,8 +13,8 @@
 //! Like Epi Info, searches lean to inclusive. Beyond Epi Info: a list or
 //! option field also matches its label ("Female"), not only its code.
 
-use epi_data::project::{comment_code, FieldDef, FieldType, FieldValue};
 use eframe::egui;
+use epi_data::project::{comment_code, FieldDef, FieldType, FieldValue};
 use epi_data::{Date, DateTime};
 
 /// Does one stored value match what was typed for its field?
@@ -47,7 +47,8 @@ fn one(def: &FieldDef, v: &FieldValue, alt: &str) -> bool {
     let low = alt.to_lowercase();
     // missing
     if low == "(.)" || low == "." {
-        return matches!(v, FieldValue::Missing) || matches!(v, FieldValue::Text(t) if t.trim().is_empty());
+        return matches!(v, FieldValue::Missing)
+            || matches!(v, FieldValue::Text(t) if t.trim().is_empty());
     }
     // yes / no
     let yes = matches!(low.as_str(), "(+)" | "+" | "yes" | "y" | "true" | "1");
@@ -77,13 +78,19 @@ fn shown(def: &FieldDef, v: &FieldValue) -> String {
         FieldValue::Date(d) => d.to_string(),
         FieldValue::DateTime(d) => d.to_string(),
         FieldValue::Bool(b) => if *b { "Yes" } else { "No" }.into(),
-        FieldValue::Choice(i) => def.choices.get(*i as usize).cloned().unwrap_or_else(|| i.to_string()),
+        FieldValue::Choice(i) => {
+            def.choices.get(*i as usize).cloned().unwrap_or_else(|| i.to_string())
+        }
         FieldValue::Image(_) => String::new(),
     }
 }
 
 fn num_text(x: f64) -> String {
-    if x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", x as i64) } else { format!("{x}") }
+    if x.fract() == 0.0 && x.abs() < 1e15 {
+        format!("{}", x as i64)
+    } else {
+        format!("{x}")
+    }
 }
 
 fn equal(def: &FieldDef, v: &FieldValue, alt: &str) -> bool {
@@ -92,14 +99,25 @@ fn equal(def: &FieldDef, v: &FieldValue, alt: &str) -> bool {
         FieldValue::Missing => false,
         FieldValue::Number(x) => alt.parse::<f64>().is_ok_and(|y| (x - y).abs() < 1e-9),
         FieldValue::Date(d) => Date::parse(alt).is_some_and(|y| *d == y),
-        FieldValue::DateTime(d) => Date::parse(alt).is_some_and(|y| d.date() == y) || DateTime::parse(alt).is_some_and(|y| *d == y),
+        FieldValue::DateTime(d) => {
+            Date::parse(alt).is_some_and(|y| d.date() == y)
+                || DateTime::parse(alt).is_some_and(|y| *d == y)
+        }
         // an option: its number (Epi Info counts from 0) or its label
-        FieldValue::Choice(i) => alt.parse::<i64>().is_ok_and(|n| n == *i) || same(&shown(def, v), alt),
+        FieldValue::Choice(i) => {
+            alt.parse::<i64>().is_ok_and(|n| n == *i) || same(&shown(def, v), alt)
+        }
         FieldValue::Bool(_) => same(&shown(def, v), alt),
         // a coded list ("F- Female"): the code, the meaning or the whole
         FieldValue::Text(t) if def.kind == FieldType::CommentLegal => {
-            let full = def.choices.iter().find(|c| comment_code(c) == t.trim()).cloned().unwrap_or_default();
-            let meaning = full.split_once('-').map(|(_, m)| m.trim().to_string()).unwrap_or_default();
+            let full = def
+                .choices
+                .iter()
+                .find(|c| comment_code(c) == t.trim())
+                .cloned()
+                .unwrap_or_default();
+            let meaning =
+                full.split_once('-').map(|(_, m)| m.trim().to_string()).unwrap_or_default();
             same(t, alt) || same(&full, alt) || (!meaning.is_empty() && same(&meaning, alt))
         }
         FieldValue::Text(t) => same(t, alt),
@@ -154,16 +172,26 @@ fn glob(pattern: &str, text: &str) -> bool {
 /// The records (GlobalRecordIds, in the order given) where every chosen
 /// field matches. `rows`: each record's values, in the form's data-field
 /// order; `typed`: (field name, what was typed).
-pub fn search<'a>(fields: &[FieldDef], rows: impl IntoIterator<Item = (&'a str, &'a [(String, FieldValue)])>, typed: &[(String, String)]) -> Vec<String> {
+pub fn search<'a>(
+    fields: &[FieldDef],
+    rows: impl IntoIterator<Item = (&'a str, &'a [(String, FieldValue)])>,
+    typed: &[(String, String)],
+) -> Vec<String> {
     let wanted: Vec<(&FieldDef, &str)> = typed
         .iter()
         .filter(|(_, t)| !t.trim().is_empty())
-        .filter_map(|(n, t)| fields.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| (f, t.as_str())))
+        .filter_map(|(n, t)| {
+            fields.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| (f, t.as_str()))
+        })
         .collect();
     rows.into_iter()
         .filter(|(_, vals)| {
             wanted.iter().all(|(def, t)| {
-                let v = vals.iter().find(|(n, _)| n.eq_ignore_ascii_case(&def.name)).map(|(_, v)| v).unwrap_or(&FieldValue::Missing);
+                let v = vals
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(&def.name))
+                    .map(|(_, v)| v)
+                    .unwrap_or(&FieldValue::Missing);
                 matches(def, v, t)
             })
         })
@@ -198,7 +226,13 @@ impl FindView {
     /// Run the search over the records shown in Enter (a related form:
     /// only the parent record's).
     pub fn run(&mut self, e: &crate::model::Entry) {
-        let data: Vec<FieldDef> = e.form.fields.iter().filter(|f| f.def.kind.has_data() && f.def.kind != FieldType::Image).map(|f| f.def.clone()).collect();
+        let data: Vec<FieldDef> = e
+            .form
+            .fields
+            .iter()
+            .filter(|f| f.def.kind.has_data() && f.def.kind != FieldType::Image)
+            .map(|f| f.def.clone())
+            .collect();
         let all = match e.project.load_all(&e.form) {
             Ok(a) => a,
             Err(err) => {
@@ -206,7 +240,11 @@ impl FindView {
                 return;
             }
         };
-        let rows: Vec<(&str, &[(String, FieldValue)])> = e.records.iter().filter_map(|r| all.get(&r.global_id).map(|v| (r.global_id.as_str(), v.as_slice()))).collect();
+        let rows: Vec<(&str, &[(String, FieldValue)])> = e
+            .records
+            .iter()
+            .filter_map(|r| all.get(&r.global_id).map(|v| (r.global_id.as_str(), v.as_slice())))
+            .collect();
         let found = search(&data, rows, &self.chosen);
         // the chosen fields, then the first few others, to tell records apart
         let mut cols: Vec<String> = self.chosen.iter().map(|(n, _)| n.clone()).collect();
@@ -227,14 +265,20 @@ impl FindView {
                     .iter()
                     .map(|c| {
                         let def = data.iter().find(|f| f.name.eq_ignore_ascii_case(c));
-                        let v = vals.iter().find(|(n, _)| n.eq_ignore_ascii_case(c)).map(|(_, v)| v);
+                        let v =
+                            vals.iter().find(|(n, _)| n.eq_ignore_ascii_case(c)).map(|(_, v)| v);
                         match (def, v) {
                             (Some(d), Some(v)) => shown(d, v),
                             _ => String::new(),
                         }
                     })
                     .collect();
-                Some(Hit { global_id: g.clone(), number: k + 1, deleted: e.records[k].deleted, cells })
+                Some(Hit {
+                    global_id: g.clone(),
+                    number: k + 1,
+                    deleted: e.records[k].deleted,
+                    cells,
+                })
             })
             .collect();
         self.columns = cols;
@@ -251,21 +295,43 @@ impl FindView {
 pub fn duplicates(e: &crate::model::Entry, args: &[String]) -> Result<Vec<Hit>, String> {
     let mut words = args;
     let always = words.last().is_some_and(|w| w.eq_ignore_ascii_case("ALWAYS"));
-    if always { words = &words[..words.len()-1]; }
-    let split = words.iter().position(|w| w.eq_ignore_ascii_case("DISPLAYLIST")).unwrap_or(words.len());
+    if always {
+        words = &words[..words.len() - 1];
+    }
+    let split =
+        words.iter().position(|w| w.eq_ignore_ascii_case("DISPLAYLIST")).unwrap_or(words.len());
     let keys = &words[..split];
-    if keys.is_empty() { return Err("AUTOSEARCH needs a field.".into()); }
-    let field = |name: &String| e.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(name))
-        .ok_or_else(|| format!("AUTOSEARCH: unknown field {name}."));
-    let keys = keys.iter().map(field).collect::<Result<Vec<_>,_>>()?;
-    if keys.iter().any(|&k| e.buf[k].trim().is_empty()) { return Ok(Vec::new()); }
-    let mut display = words.get(split+1..).unwrap_or_default().iter()
-        .filter(|w| !w.eq_ignore_ascii_case("CONTINUENEW")).map(field).collect::<Result<Vec<_>,_>>()?;
+    if keys.is_empty() {
+        return Err("AUTOSEARCH needs a field.".into());
+    }
+    let field = |name: &String| {
+        e.form
+            .fields
+            .iter()
+            .position(|f| f.def.name.eq_ignore_ascii_case(name))
+            .ok_or_else(|| format!("AUTOSEARCH: unknown field {name}."))
+    };
+    let keys = keys.iter().map(field).collect::<Result<Vec<_>, _>>()?;
+    if keys.iter().any(|&k| e.buf[k].trim().is_empty()) {
+        return Ok(Vec::new());
+    }
+    let mut display = words
+        .get(split + 1..)
+        .unwrap_or_default()
+        .iter()
+        .filter(|w| !w.eq_ignore_ascii_case("CONTINUENEW"))
+        .map(field)
+        .collect::<Result<Vec<_>, _>>()?;
     if display.is_empty() {
         display = keys.clone();
-        for (i,f) in e.form.fields.iter().enumerate() {
-            if display.len() >= 6 { break; }
-            if f.def.kind.has_data() && !matches!(f.def.kind, FieldType::Grid | FieldType::Image) && !display.contains(&i) {
+        for (i, f) in e.form.fields.iter().enumerate() {
+            if display.len() >= 6 {
+                break;
+            }
+            if f.def.kind.has_data()
+                && !matches!(f.def.kind, FieldType::Grid | FieldType::Image)
+                && !display.contains(&i)
+            {
                 display.push(i);
             }
         }
@@ -273,19 +339,34 @@ pub fn duplicates(e: &crate::model::Entry, args: &[String]) -> Result<Vec<Hit>, 
     let all = e.project.load_all(&e.form).map_err(|err| err.to_string())?;
     let current = e.current_id();
     let mut hits = Vec::new();
-    for (i,r) in e.records.iter().enumerate().filter(|(_,r)| !r.deleted) {
+    for (i, r) in e.records.iter().enumerate().filter(|(_, r)| !r.deleted) {
         let Some(values) = all.get(&r.global_id) else { continue };
         let value = |k: usize| {
             let f = &e.form.fields[k].def;
-            values.iter().find(|(n,_)| n == &f.name).map(|(_,v)| crate::model::to_text(f,v)).unwrap_or_default()
+            values
+                .iter()
+                .find(|(n, _)| n == &f.name)
+                .map(|(_, v)| crate::model::to_text(f, v))
+                .unwrap_or_default()
         };
-        if !keys.iter().all(|&k| value(k).trim().eq_ignore_ascii_case(e.buf[k].trim())) { continue; }
-        if current.as_ref() == Some(&r.global_id) {
-            if !always { return Ok(Vec::new()); }
+        if !keys.iter().all(|&k| value(k).trim().eq_ignore_ascii_case(e.buf[k].trim())) {
             continue;
         }
-        hits.push(Hit { number: i+1, global_id: r.global_id.clone(), deleted: false,
-            cells: display.iter().map(|&k| format!("{}: {}", e.form.fields[k].def.name, value(k))).collect() });
+        if current.as_ref() == Some(&r.global_id) {
+            if !always {
+                return Ok(Vec::new());
+            }
+            continue;
+        }
+        hits.push(Hit {
+            number: i + 1,
+            global_id: r.global_id.clone(),
+            deleted: false,
+            cells: display
+                .iter()
+                .map(|&k| format!("{}: {}", e.form.fields[k].def.name, value(k)))
+                .collect(),
+        });
     }
     Ok(hits)
 }
@@ -302,7 +383,9 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
     let mut act = Action::None;
     ui.horizontal(|ui| {
         ui.heading("Find records");
-        if ui.button("Back to the form").on_hover_text("Esc").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if ui.button("Back to the form").on_hover_text("Esc").clicked()
+            || ui.input(|i| i.key_pressed(egui::Key::Escape))
+        {
             act = Action::Close;
         }
     });
@@ -316,9 +399,16 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
             ui.set_width(220.0);
             ui.label(egui::RichText::new("Fields").strong());
             egui::ScrollArea::vertical().id_salt("find-fields").max_height(260.0).show(ui, |ui| {
-                for fd in e.form.fields.iter().filter(|x| x.def.kind.has_data() && !matches!(x.def.kind, FieldType::Image | FieldType::Grid)) {
+                for fd in e.form.fields.iter().filter(|x| {
+                    x.def.kind.has_data()
+                        && !matches!(x.def.kind, FieldType::Image | FieldType::Grid)
+                }) {
                     let at = f.chosen.iter().position(|(n, _)| n == &fd.def.name);
-                    let label = if fd.def.prompt.trim().is_empty() || fd.def.prompt == fd.def.name { fd.def.name.clone() } else { format!("{}  ({})", fd.def.name, fd.def.prompt) };
+                    let label = if fd.def.prompt.trim().is_empty() || fd.def.prompt == fd.def.name {
+                        fd.def.name.clone()
+                    } else {
+                        format!("{}  ({})", fd.def.name, fd.def.prompt)
+                    };
                     if ui.selectable_label(at.is_some(), label).clicked() {
                         match at {
                             Some(k) => {
@@ -376,27 +466,43 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
     if !f.hits.is_empty() {
         ui.add_space(4.0);
         egui::ScrollArea::both().id_salt("find-hits").show(ui, |ui| {
-            egui::Grid::new("find-results").striped(true).num_columns(f.columns.len() + 2).spacing([16.0, 4.0]).show(ui, |ui| {
-                ui.label(egui::RichText::new("Record").strong());
-                for c in &f.columns {
-                    ui.label(egui::RichText::new(c).strong());
-                }
-                ui.label("");
-                ui.end_row();
-                for h in &f.hits {
-                    if ui.link(format!("{}{}", h.number, if h.deleted { " (deleted)" } else { "" })).on_hover_text("Open this record").clicked() {
-                        act = Action::Open(h.global_id.clone());
+            egui::Grid::new("find-results")
+                .striped(true)
+                .num_columns(f.columns.len() + 2)
+                .spacing([16.0, 4.0])
+                .show(ui, |ui| {
+                    ui.label(egui::RichText::new("Record").strong());
+                    for c in &f.columns {
+                        ui.label(egui::RichText::new(c).strong());
                     }
-                    for c in &h.cells {
-                        let short: String = c.chars().take(40).collect();
-                        ui.label(if c.chars().count() > 40 { format!("{short}…") } else { short });
-                    }
-                    if ui.small_button("Open").clicked() {
-                        act = Action::Open(h.global_id.clone());
-                    }
+                    ui.label("");
                     ui.end_row();
-                }
-            });
+                    for h in &f.hits {
+                        if ui
+                            .link(format!(
+                                "{}{}",
+                                h.number,
+                                if h.deleted { " (deleted)" } else { "" }
+                            ))
+                            .on_hover_text("Open this record")
+                            .clicked()
+                        {
+                            act = Action::Open(h.global_id.clone());
+                        }
+                        for c in &h.cells {
+                            let short: String = c.chars().take(40).collect();
+                            ui.label(if c.chars().count() > 40 {
+                                format!("{short}…")
+                            } else {
+                                short
+                            });
+                        }
+                        if ui.small_button("Open").clicked() {
+                            act = Action::Open(h.global_id.clone());
+                        }
+                        ui.end_row();
+                    }
+                });
         });
     }
     act
@@ -469,12 +575,32 @@ mod tests {
     fn every_chosen_field_must_match() {
         let fields = vec![def("Name", FieldType::Text), def("Age", FieldType::Number)];
         let rows: Vec<(String, Vec<(String, FieldValue)>)> = vec![
-            ("a".into(), vec![("Name".into(), FieldValue::Text("Ann".into())), ("Age".into(), FieldValue::Number(30.0))]),
-            ("b".into(), vec![("Name".into(), FieldValue::Text("Ann".into())), ("Age".into(), FieldValue::Number(8.0))]),
-            ("c".into(), vec![("Name".into(), FieldValue::Text("Bo".into())), ("Age".into(), FieldValue::Number(8.0))]),
+            (
+                "a".into(),
+                vec![
+                    ("Name".into(), FieldValue::Text("Ann".into())),
+                    ("Age".into(), FieldValue::Number(30.0)),
+                ],
+            ),
+            (
+                "b".into(),
+                vec![
+                    ("Name".into(), FieldValue::Text("Ann".into())),
+                    ("Age".into(), FieldValue::Number(8.0)),
+                ],
+            ),
+            (
+                "c".into(),
+                vec![
+                    ("Name".into(), FieldValue::Text("Bo".into())),
+                    ("Age".into(), FieldValue::Number(8.0)),
+                ],
+            ),
         ];
         let it = || rows.iter().map(|(g, v)| (g.as_str(), v.as_slice()));
-        let q = |pairs: &[(&str, &str)]| pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+        let q = |pairs: &[(&str, &str)]| {
+            pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>()
+        };
         assert_eq!(search(&fields, it(), &q(&[("Name", "ann")])), ["a", "b"]);
         assert_eq!(search(&fields, it(), &q(&[("Name", "ann"), ("Age", "<18")])), ["b"]);
         assert_eq!(search(&fields, it(), &q(&[("name", "ANN OR bo"), ("Age", "8")])), ["b", "c"]);

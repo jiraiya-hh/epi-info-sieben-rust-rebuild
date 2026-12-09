@@ -13,7 +13,10 @@ fn num(s: &str) -> f64 {
 }
 
 fn close(a: f64, b: f64, rel: f64) -> bool {
-    (a.is_nan() && b.is_nan()) || a == b || (a - b).abs() <= rel * b.abs().max(1e-300) || (a - b).abs() < 1e-12
+    (a.is_nan() && b.is_nan())
+        || a == b
+        || (a - b).abs() <= rel * b.abs().max(1e-300)
+        || (a - b).abs() < 1e-12
 }
 
 #[test]
@@ -29,7 +32,9 @@ fn matches_r() {
         for (g, want) in groups.iter().zip(f[1].split(';')) {
             let w: Vec<f64> = want.split(',').map(num).collect();
             let d = describe(g).unwrap();
-            let got = [d.obs, d.total, d.mean, d.variance, d.std_dev, d.min, d.p25, d.median, d.p75, d.max];
+            let got = [
+                d.obs, d.total, d.mean, d.variance, d.std_dev, d.min, d.p25, d.median, d.p75, d.max,
+            ];
             for (i, (a, b)) in got.iter().zip(&w).enumerate() {
                 if !close(*a, *b, 1e-9) {
                     bad.push(format!("{}: desc[{i}] rust={a} r={b}", f[0]));
@@ -42,8 +47,14 @@ fn matches_r() {
         let t = compare(&groups).unwrap();
         let w: Vec<f64> = f[2].split(',').map(num).collect();
         let got = [
-            t.anova.f, t.anova.p, t.anova.ss_between, t.anova.ss_within,
-            t.bartlett.statistic, t.bartlett.p, t.kruskal_wallis.statistic, t.kruskal_wallis.p,
+            t.anova.f,
+            t.anova.p,
+            t.anova.ss_between,
+            t.anova.ss_within,
+            t.bartlett.statistic,
+            t.bartlett.p,
+            t.kruskal_wallis.statistic,
+            t.kruskal_wallis.p,
         ];
         let names = ["F", "F p", "SS between", "SS within", "Bartlett", "Bartlett p", "KW", "KW p"];
         for i in 0..8 {
@@ -62,7 +73,12 @@ fn matches_r() {
         }
     }
     assert_eq!(n, 300);
-    assert!(bad.is_empty(), "{} mismatches:\n{}", bad.len(), bad.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.iter().take(30).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 #[test]

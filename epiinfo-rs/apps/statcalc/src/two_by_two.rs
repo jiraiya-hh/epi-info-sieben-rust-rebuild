@@ -119,7 +119,9 @@ impl TwoByTwoPanel {
             }
             1 if !multi => results(ui, &tables[0].analyze(self.confidence)),
             1 => {
-                ui.label(RichText::new("Fill in at least two strata for the adjusted summary.").weak());
+                ui.label(
+                    RichText::new("Fill in at least two strata for the adjusted summary.").weak(),
+                );
             }
             _ => {
                 let r = analyze(&tables, self.confidence);
@@ -174,52 +176,71 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
     let pct = (r.crude.confidence * 100.0).round();
     ui.label(RichText::new("Summary: crude and adjusted").heading().size(16.0));
     ui.add_space(4.0);
-    egui::Grid::new("strata_summary").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-        ui.label("");
-        right(ui, RichText::new("Estimate").strong());
-        right(ui, RichText::new(format!("Lower {pct}%")).strong());
-        right(ui, RichText::new(format!("Upper {pct}%")).strong());
-        ui.label("");
-        ui.end_row();
+    egui::Grid::new("strata_summary").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
+        ui,
+        |ui| {
+            ui.label("");
+            right(ui, RichText::new("Estimate").strong());
+            right(ui, RichText::new(format!("Lower {pct}%")).strong());
+            right(ui, RichText::new(format!("Upper {pct}%")).strong());
+            ui.label("");
+            ui.end_row();
 
-        estimate_row(ui, "Crude odds ratio (cross product)", &r.crude.odds_ratio, "Taylor series");
-        if let Some(e) = r.crude.exact {
             estimate_row(
                 ui,
-                "Crude odds ratio (MLE)",
-                &Estimate { value: Some(e.cmle), lower: Some(e.fisher_lower), upper: Some(e.fisher_upper) },
-                "Fisher exact",
+                "Crude odds ratio (cross product)",
+                &r.crude.odds_ratio,
+                "Taylor series",
             );
-        }
-        bold_row(ui, "Adjusted odds ratio (MH)", &r.mh_odds_ratio, "Robins–Greenland–Breslow");
-        if let Some(e) = r.exact {
-            bold_row(
-                ui,
-                "Adjusted odds ratio (MLE)",
-                &Estimate { value: Some(e.cmle), lower: Some(e.fisher_lower), upper: Some(e.fisher_upper) },
-                "Exact",
-            );
-        }
-        estimate_row(ui, "Crude risk ratio", &r.crude.risk_ratio, "Taylor series");
-        bold_row(ui, "Adjusted risk ratio (MH)", &r.mh_risk_ratio, "Greenland–Robins");
-    });
+            if let Some(e) = r.crude.exact {
+                estimate_row(
+                    ui,
+                    "Crude odds ratio (MLE)",
+                    &Estimate {
+                        value: Some(e.cmle),
+                        lower: Some(e.fisher_lower),
+                        upper: Some(e.fisher_upper),
+                    },
+                    "Fisher exact",
+                );
+            }
+            bold_row(ui, "Adjusted odds ratio (MH)", &r.mh_odds_ratio, "Robins–Greenland–Breslow");
+            if let Some(e) = r.exact {
+                bold_row(
+                    ui,
+                    "Adjusted odds ratio (MLE)",
+                    &Estimate {
+                        value: Some(e.cmle),
+                        lower: Some(e.fisher_lower),
+                        upper: Some(e.fisher_upper),
+                    },
+                    "Exact",
+                );
+            }
+            estimate_row(ui, "Crude risk ratio", &r.crude.risk_ratio, "Taylor series");
+            bold_row(ui, "Adjusted risk ratio (MH)", &r.mh_risk_ratio, "Greenland–Robins");
+        },
+    );
 
     ui.add_space(12.0);
-    egui::Grid::new("strata_tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-        ui.label("");
-        right(ui, RichText::new("Chi-square").strong());
-        right(ui, RichText::new("2-tailed p").strong());
-        ui.end_row();
-        for (name, x) in [
-            ("Mantel–Haenszel summary, uncorrected", r.mh_chi),
-            ("Mantel–Haenszel summary, corrected", r.mh_chi_corrected),
-        ] {
-            ui.label(name);
-            right(ui, num(x.value));
-            right(ui, p(x.p));
+    egui::Grid::new("strata_tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
+        ui,
+        |ui| {
+            ui.label("");
+            right(ui, RichText::new("Chi-square").strong());
+            right(ui, RichText::new("2-tailed p").strong());
             ui.end_row();
-        }
-    });
+            for (name, x) in [
+                ("Mantel–Haenszel summary, uncorrected", r.mh_chi),
+                ("Mantel–Haenszel summary, corrected", r.mh_chi_corrected),
+            ] {
+                ui.label(name);
+                right(ui, num(x.value));
+                right(ui, p(x.p));
+                ui.end_row();
+            }
+        },
+    );
 
     if let (Some(c), Some(a)) = (r.crude.odds_ratio.value, r.mh_odds_ratio.value) {
         if c.is_finite() && a.is_finite() && a > 0.0 {
@@ -258,67 +279,81 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 
     ui.label(RichText::new("Measures of association").heading().size(16.0));
     ui.add_space(4.0);
-    egui::Grid::new("estimates").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-        ui.label("");
-        right(ui, RichText::new("Estimate").strong());
-        right(ui, RichText::new(format!("Lower {pct}%")).strong());
-        right(ui, RichText::new(format!("Upper {pct}%")).strong());
-        ui.label("");
-        ui.end_row();
+    egui::Grid::new("estimates").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
+        ui,
+        |ui| {
+            ui.label("");
+            right(ui, RichText::new("Estimate").strong());
+            right(ui, RichText::new(format!("Lower {pct}%")).strong());
+            right(ui, RichText::new(format!("Upper {pct}%")).strong());
+            ui.label("");
+            ui.end_row();
 
-        estimate_row(ui, "Odds ratio (cross product)", &r.odds_ratio, "Taylor series");
-        if let Some(e) = r.exact {
-            estimate_row(
-                ui,
-                "Odds ratio (MLE)",
-                &Estimate { value: Some(e.cmle), lower: Some(e.midp_lower), upper: Some(e.midp_upper) },
-                "Mid-p exact",
-            );
-            estimate_row(
-                ui,
-                "",
-                &Estimate { value: None, lower: Some(e.fisher_lower), upper: Some(e.fisher_upper) },
-                "Fisher exact",
-            );
-        }
-        estimate_row(ui, "Risk ratio (RR)", &r.risk_ratio, "Taylor series");
-        estimate_row(ui, "Risk difference (RD %)", &r.risk_difference, "Taylor series");
-    });
+            estimate_row(ui, "Odds ratio (cross product)", &r.odds_ratio, "Taylor series");
+            if let Some(e) = r.exact {
+                estimate_row(
+                    ui,
+                    "Odds ratio (MLE)",
+                    &Estimate {
+                        value: Some(e.cmle),
+                        lower: Some(e.midp_lower),
+                        upper: Some(e.midp_upper),
+                    },
+                    "Mid-p exact",
+                );
+                estimate_row(
+                    ui,
+                    "",
+                    &Estimate {
+                        value: None,
+                        lower: Some(e.fisher_lower),
+                        upper: Some(e.fisher_upper),
+                    },
+                    "Fisher exact",
+                );
+            }
+            estimate_row(ui, "Risk ratio (RR)", &r.risk_ratio, "Taylor series");
+            estimate_row(ui, "Risk difference (RD %)", &r.risk_difference, "Taylor series");
+        },
+    );
 
     ui.add_space(16.0);
     ui.label(RichText::new("Statistical tests").heading().size(16.0));
     ui.add_space(4.0);
-    egui::Grid::new("tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-        ui.label("");
-        right(ui, RichText::new("Chi-square").strong());
-        right(ui, RichText::new("1-tailed p").strong());
-        right(ui, RichText::new("2-tailed p").strong());
-        ui.end_row();
+    egui::Grid::new("tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
+        ui,
+        |ui| {
+            ui.label("");
+            right(ui, RichText::new("Chi-square").strong());
+            right(ui, RichText::new("1-tailed p").strong());
+            right(ui, RichText::new("2-tailed p").strong());
+            ui.end_row();
 
-        for (name, x) in [
-            ("Chi-square, uncorrected", r.chi_uncorrected),
-            ("Chi-square, Mantel-Haenszel", r.chi_mantel_haenszel),
-            ("Chi-square, corrected (Yates)", r.chi_yates),
-        ] {
-            ui.label(name);
-            right(ui, num(x.value));
-            ui.label("");
-            right(ui, p(x.p));
-            ui.end_row();
-        }
-        if let Some(e) = r.exact {
-            ui.label("Mid-p exact");
-            ui.label("");
-            right(ui, p(e.midp_one_tailed()));
-            ui.label("");
-            ui.end_row();
-            ui.label("Fisher exact");
-            ui.label("");
-            right(ui, p(e.fisher_p_one_tailed()));
-            right(ui, p(e.fisher_p_two_tailed));
-            ui.end_row();
-        }
-    });
+            for (name, x) in [
+                ("Chi-square, uncorrected", r.chi_uncorrected),
+                ("Chi-square, Mantel-Haenszel", r.chi_mantel_haenszel),
+                ("Chi-square, corrected (Yates)", r.chi_yates),
+            ] {
+                ui.label(name);
+                right(ui, num(x.value));
+                ui.label("");
+                right(ui, p(x.p));
+                ui.end_row();
+            }
+            if let Some(e) = r.exact {
+                ui.label("Mid-p exact");
+                ui.label("");
+                right(ui, p(e.midp_one_tailed()));
+                ui.label("");
+                ui.end_row();
+                ui.label("Fisher exact");
+                ui.label("");
+                right(ui, p(e.fisher_p_one_tailed()));
+                right(ui, p(e.fisher_p_two_tailed));
+                ui.end_row();
+            }
+        },
+    );
 
     ui.add_space(12.0);
     if r.exact.is_none() {

@@ -26,7 +26,12 @@ pub(super) fn backup_sqlite(file: &Path) -> Result<PathBuf, String> {
     // SQLite's own consistent snapshot (safe even if another program is
     // writing); a plain file copy if that is not possible.
     let snapshot = epi_data::db::Db::sqlite(file)
-        .and_then(|db| db.exec("VACUUM INTO ?1", &[epi_data::db::Val::Text(backup.to_string_lossy().into_owned())]))
+        .and_then(|db| {
+            db.exec(
+                "VACUUM INTO ?1",
+                &[epi_data::db::Val::Text(backup.to_string_lossy().into_owned())],
+            )
+        })
         .is_ok();
     if !snapshot || !backup.exists() {
         std::fs::copy(file, &backup).map_err(|e| format!("{}: {e}", backup.display()))?;
@@ -60,31 +65,47 @@ pub(super) fn backup_csvs(dir: &Path, tables: &[DeletedRows]) -> Result<Vec<Path
 fn csv_line(cells: &[String]) -> String {
     cells
         .iter()
-        .map(|c| if c.contains([',', '"', '\n', '\r']) { format!("\"{}\"", c.replace('"', "\"\"")) } else { c.clone() })
+        .map(|c| {
+            if c.contains([',', '"', '\n', '\r']) {
+                format!("\"{}\"", c.replace('"', "\"\""))
+            } else {
+                c.clone()
+            }
+        })
         .collect::<Vec<_>>()
         .join(",")
 }
 
-pub(super) fn files(base: &Path, pattern: &str, active: Option<&Path>) -> Result<Vec<PathBuf>, String> {
+pub(super) fn files(
+    base: &Path,
+    pattern: &str,
+    active: Option<&Path>,
+) -> Result<Vec<PathBuf>, String> {
     let target = epi_data::resolve(base, pattern);
     let name = target.file_name().and_then(|n| n.to_str()).ok_or("Choose a file.")?;
     let mut paths = Vec::new();
-    if name.contains(['*','?']) {
-        if Path::new(name).extension().is_none_or(|e| e.to_string_lossy().contains(['*','?'])) {
+    if name.contains(['*', '?']) {
+        if Path::new(name).extension().is_none_or(|e| e.to_string_lossy().contains(['*', '?'])) {
             return Err("Give the wildcard a fixed file extension, for example *.csv.".into());
         }
         let parent = target.parent().unwrap_or(base);
         for entry in std::fs::read_dir(parent).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
-            if super::interp::like(&entry.file_name().to_string_lossy(), name) { paths.push(entry.path()); }
+            if super::interp::like(&entry.file_name().to_string_lossy(), name) {
+                paths.push(entry.path());
+            }
         }
-    } else { paths.push(target); }
-    if paths.is_empty() { return Err("No matching files.".into()); }
+    } else {
+        paths.push(target);
+    }
+    if paths.is_empty() {
+        return Err("No matching files.".into());
+    }
     let in_use = active.and_then(|p| p.canonicalize().ok());
     for path in &paths {
-        let real = path.canonicalize().map_err(|e| format!("{}: {e}",path.display()))?;
+        let real = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
         if !real.is_file() || Some(&real) == in_use.as_ref() {
-            return Err(format!("{} is a directory or the open data source.",path.display()));
+            return Err(format!("{} is a directory or the open data source.", path.display()));
         }
     }
     paths.sort();
@@ -110,7 +131,9 @@ fn open_db(path: &Path) -> Result<Db, String> {
     if epi_data::db::is_url(&loc) {
         Db::postgres(&loc).map_err(|e| e.to_string())
     } else {
-        if !path.is_file() { return Err("Choose an existing SQLite database.".into()); }
+        if !path.is_file() {
+            return Err("Choose an existing SQLite database.".into());
+        }
         Db::sqlite(path).map_err(|e| e.to_string())
     }
 }
@@ -121,7 +144,11 @@ pub(super) fn table_info(path: &Path, name: &str) -> Result<TableInfo, String> {
     let db = open_db(path)?;
     let name = db.table(name).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
     let quoted = quote(&name);
-    let records = db.value(&format!("SELECT COUNT(*) FROM {quoted}"), &[]).map_err(|e| e.to_string())?.int().unwrap_or(0);
+    let records = db
+        .value(&format!("SELECT COUNT(*) FROM {quoted}"), &[])
+        .map_err(|e| e.to_string())?
+        .int()
+        .unwrap_or(0);
     Ok(TableInfo { name, records })
 }
 
@@ -134,15 +161,27 @@ pub(super) fn table(path: &Path, name: &str, keep: bool) -> Result<TableOutcome,
     let db = open_db(path)?;
     let name = db.table(name).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
     let quoted = quote(&name);
-    let records = db.value(&format!("SELECT COUNT(*) FROM {quoted}"), &[]).map_err(|e| e.to_string())?.int().unwrap_or(0);
+    let records = db
+        .value(&format!("SELECT COUNT(*) FROM {quoted}"), &[])
+        .map_err(|e| e.to_string())?
+        .int()
+        .unwrap_or(0);
     if keep {
-        if db.columns(&name).map_err(|e| e.to_string())?.iter().any(|c| c.eq_ignore_ascii_case("RECSTATUS")) {
-            db.batch(&format!("ALTER TABLE {quoted} DROP COLUMN RECSTATUS")).map_err(|e| e.to_string())?;
+        if db
+            .columns(&name)
+            .map_err(|e| e.to_string())?
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("RECSTATUS"))
+        {
+            db.batch(&format!("ALTER TABLE {quoted} DROP COLUMN RECSTATUS"))
+                .map_err(|e| e.to_string())?;
         }
         return Ok(TableOutcome { name, records, backup: String::new() });
     }
     let backup = if db.is_pg() {
-        let dir = super::permanent::settings_dir().map(|d| d.join("backups")).ok_or_else(|| "no settings folder to write the backup into".to_string())?;
+        let dir = super::permanent::settings_dir()
+            .map(|d| d.join("backups"))
+            .ok_or_else(|| "no settings folder to write the backup into".to_string())?;
         let columns = db.columns(&name).map_err(|e| e.to_string())?;
         let rows = db.rows(&format!("SELECT * FROM {quoted}"), &[]).map_err(|e| e.to_string())?;
         let files = backup_csvs(&dir, &[DeletedRows { table: name.clone(), columns, rows }])?;

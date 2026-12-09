@@ -17,12 +17,22 @@ pub fn open(path: &Path, what: Option<&str>) -> Result<Dataset, DataError> {
 
 /// [`open`], choosing which records of an Epi Info form to take (deleted,
 /// undeleted or both); other files have no deleted records.
-pub fn open_scoped(path: &Path, what: Option<&str>, scope: crate::sqlite::Scope) -> Result<Dataset, DataError> {
+pub fn open_scoped(
+    path: &Path,
+    what: Option<&str>,
+    scope: crate::sqlite::Scope,
+) -> Result<Dataset, DataError> {
     // an Epi Info project on a PostgreSQL server
     if crate::db::is_url(&path.to_string_lossy()) {
         let forms = sqlite::list_forms(path)?;
         let tables = sqlite::list_tables(path)?;
-        return pick(what, &forms, &tables, |f| sqlite::read_form_scoped(path, f, scope), |t| sqlite::read_table(path, t));
+        return pick(
+            what,
+            &forms,
+            &tables,
+            |f| sqlite::read_form_scoped(path, f, scope),
+            |t| sqlite::read_table(path, t),
+        );
     }
     if !path.exists() {
         return Err(DataError::Format(format!("there is no file at \"{}\"", path.display())));
@@ -154,7 +164,10 @@ fn pick(
             } else if let Some(t) = tables.iter().find(|t| t.eq_ignore_ascii_case(w)) {
                 read_table(t)
             } else {
-                Err(DataError::Format(format!("no form or table called \"{w}\"; forms: {}", forms.join(", "))))
+                Err(DataError::Format(format!(
+                    "no form or table called \"{w}\"; forms: {}",
+                    forms.join(", ")
+                )))
             }
         }
         None if forms.len() == 1 => read_form(&forms[0]),
@@ -182,27 +195,40 @@ pub fn resolve(base: &Path, written: &str) -> std::path::PathBuf {
     let s = s.replace('\\', "/");
     // the portable app keeps Epi Info's folder beside itself
     if let Some(docs) = std::env::var_os("EPIINFO_DOCS") {
-        if let Some(rest) = s.strip_prefix("~/Documents/EpiInfo").filter(|r| r.is_empty() || r.starts_with('/')) {
+        if let Some(rest) =
+            s.strip_prefix("~/Documents/EpiInfo").filter(|r| r.is_empty() || r.starts_with('/'))
+        {
             return std::path::PathBuf::from(docs).join(rest.trim_start_matches('/'));
         }
     }
     let expanded = match (s.strip_prefix('~'), home()) {
-        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with('/') => home.join(rest.trim_start_matches('/')),
+        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with('/') => {
+            home.join(rest.trim_start_matches('/'))
+        }
         _ => std::path::PathBuf::from(&s),
     };
-    if expanded.is_absolute() { expanded } else { base.join(expanded) }
+    if expanded.is_absolute() {
+        expanded
+    } else {
+        base.join(expanded)
+    }
 }
 
 /// The home folder: the portable app's (EPIINFO_HOME), else HOME (Linux,
 /// macOS) or USERPROFILE (Windows).
 pub fn home() -> Option<std::path::PathBuf> {
-    ["EPIINFO_HOME", "HOME", "USERPROFILE"].iter().find_map(|v| std::env::var_os(v).filter(|x| !x.is_empty())).map(std::path::PathBuf::from)
+    ["EPIINFO_HOME", "HOME", "USERPROFILE"]
+        .iter()
+        .find_map(|v| std::env::var_os(v).filter(|x| !x.is_empty()))
+        .map(std::path::PathBuf::from)
 }
 
 /// Where temporary files go: the portable app's own folder (EPIINFO_TEMP),
 /// else the system's.
 pub fn temp_dir() -> std::path::PathBuf {
-    std::env::var_os("EPIINFO_TEMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir)
+    std::env::var_os("EPIINFO_TEMP")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
 }
 
 /// What a file offers to READ: its Epi Info forms, then raw tables (projects),
@@ -210,7 +236,10 @@ pub fn temp_dir() -> std::path::PathBuf {
 pub fn parts(path: &Path) -> Result<Vec<String>, DataError> {
     if crate::db::is_url(&path.to_string_lossy()) {
         let mut v = sqlite::list_forms(path)?;
-        let more: Vec<String> = sqlite::list_tables(path)?.into_iter().filter(|t| !v.iter().any(|f| f.eq_ignore_ascii_case(t))).collect();
+        let more: Vec<String> = sqlite::list_tables(path)?
+            .into_iter()
+            .filter(|t| !v.iter().any(|f| f.eq_ignore_ascii_case(t)))
+            .collect();
         v.extend(more);
         return Ok(v);
     }
@@ -223,7 +252,8 @@ pub fn parts(path: &Path) -> Result<Vec<String>, DataError> {
         "xlsx" | "xls" | "xlsb" | "xlsm" | "ods" => excel::sheet_names(path),
         "db" | "sqlite" | "sqlite3" => {
             let mut v = sqlite::list_forms(path)?;
-            let more: Vec<String> = sqlite::list_tables(path)?.into_iter().filter(|t| !v.contains(t)).collect();
+            let more: Vec<String> =
+                sqlite::list_tables(path)?.into_iter().filter(|t| !v.contains(t)).collect();
             v.extend(more);
             Ok(v)
         }

@@ -43,16 +43,36 @@ fn ours(strata: &[TwoByTwo]) -> [f64; 13] {
     let e = r.exact.expect("informative");
     let g = |x: Option<f64>| x.unwrap_or(f64::NAN);
     [
-        g(r.mh_odds_ratio.value), g(r.mh_odds_ratio.lower), g(r.mh_odds_ratio.upper),
-        g(r.mh_risk_ratio.value), g(r.mh_risk_ratio.lower), g(r.mh_risk_ratio.upper),
-        e.cmle, e.fisher_lower, e.fisher_upper,
-        r.mh_chi.value, r.mh_chi.p, r.mh_chi_corrected.value, r.mh_chi_corrected.p,
+        g(r.mh_odds_ratio.value),
+        g(r.mh_odds_ratio.lower),
+        g(r.mh_odds_ratio.upper),
+        g(r.mh_risk_ratio.value),
+        g(r.mh_risk_ratio.lower),
+        g(r.mh_risk_ratio.upper),
+        e.cmle,
+        e.fisher_lower,
+        e.fisher_upper,
+        r.mh_chi.value,
+        r.mh_chi.p,
+        r.mh_chi_corrected.value,
+        r.mh_chi_corrected.p,
     ]
 }
 
 const NAMES: [&str; 13] = [
-    "MH OR", "MH OR lo", "MH OR hi", "MH RR", "MH RR lo", "MH RR hi", "CMLE", "exact lo",
-    "exact hi", "MH chi", "MH p", "MH chi CC", "MH p CC",
+    "MH OR",
+    "MH OR lo",
+    "MH OR hi",
+    "MH RR",
+    "MH RR lo",
+    "MH RR hi",
+    "CMLE",
+    "exact lo",
+    "exact hi",
+    "MH chi",
+    "MH p",
+    "MH chi CC",
+    "MH p CC",
 ];
 
 #[test]
@@ -107,7 +127,9 @@ fn matches_r_strata() {
             };
             // Above 100, uniroot's error grows further (343.0 vs R 341.9);
             // compare on the log scale there.
-            let big = (6..=8).contains(&i) && want[i] > 100.0 && (got[i].ln() - want[i].ln()).abs() < 5e-3;
+            let big = (6..=8).contains(&i)
+                && want[i] > 100.0
+                && (got[i].ln() - want[i].ln()).abs() < 5e-3;
             if !close(got[i], want[i], rel, abs) && !big {
                 bad.push(format!("{strata:?}: {} rust={} r={}", NAMES[i], got[i], want[i]));
             }
@@ -123,13 +145,16 @@ fn cmle_is_a_root() {
     let e = analyze(&strata, 0.95).exact.unwrap();
     // Recompute E[Σa] at the CMLE by brute force over both strata.
     let w = |a: f64, b: f64, c: f64, d: f64, x: f64| {
-        let ch = |n: f64, k: f64| (0..k as u64).fold(1.0, |acc, i| acc * (n - i as f64) / (i as f64 + 1.0));
+        let ch = |n: f64, k: f64| {
+            (0..k as u64).fold(1.0, |acc, i| acc * (n - i as f64) / (i as f64 + 1.0))
+        };
         ch(a + b, x) * ch(c + d, a + c - x)
     };
     let (mut num, mut den) = (0.0, 0.0);
     for x1 in 0..=15 {
         for x2 in 0..=25 {
-            let p = w(10.0, 20.0, 5.0, 40.0, x1 as f64) * w(15.0, 10.0, 10.0, 30.0, x2 as f64)
+            let p = w(10.0, 20.0, 5.0, 40.0, x1 as f64)
+                * w(15.0, 10.0, 10.0, 30.0, x2 as f64)
                 * e.cmle.powi(x1 + x2);
             num += (x1 + x2) as f64 * p;
             den += p;

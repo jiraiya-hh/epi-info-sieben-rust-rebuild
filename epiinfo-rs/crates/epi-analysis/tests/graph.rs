@@ -7,7 +7,9 @@ use std::path::PathBuf;
 
 fn series(g: &epi_analysis::graph::Graph) -> Vec<(String, Vec<f64>)> {
     match &g.chart.kind {
-        Kind::EpiCurve { series, .. } | Kind::Columns { series, .. } => series.iter().map(|s| (s.name.clone(), s.values.clone())).collect(),
+        Kind::EpiCurve { series, .. } | Kind::Columns { series, .. } => {
+            series.iter().map(|s| (s.name.clone(), s.values.clone())).collect()
+        }
         _ => vec![],
     }
 }
@@ -23,7 +25,9 @@ fn intervals_parse() {
 
 #[test]
 fn numeric_bins_and_columns_on_fixture() {
-    let d = epi_data::open(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/km_data.csv"), None).unwrap();
+    let d =
+        epi_data::open(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/km_data.csv"), None)
+            .unwrap();
     // SURVTIME 1..35 in bins of 10 from 0
     let g = epi_curve(&d, "SURVTIME", None, Interval::parse("10"), None).unwrap();
     assert_eq!(g.labels, ["0–10", "10–20", "20–30", "30–40"]);
@@ -61,13 +65,21 @@ fn oswego_hourly_curve() {
 #[test]
 fn count_chart_kinds_and_scatter() {
     use epi_analysis::graph::{counts, scatter, CountChart};
-    let d = epi_data::open(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/km_data.csv"), None).unwrap();
+    let d =
+        epi_data::open(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/km_data.csv"), None)
+            .unwrap();
     let pie = counts(&d, "TREATMENT", Some("RELAPSE"), CountChart::Pie).unwrap();
     let Kind::Pie { slices } = &pie.chart.kind else { panic!() };
     assert_eq!(slices, &[("6-MP".to_string(), 21.0), ("Placebo".to_string(), 21.0)]);
     assert!(epi_analysis::graph::table(&pie).contains("50.0%"));
-    assert!(matches!(counts(&d, "TREATMENT", None, CountChart::Bar).unwrap().chart.kind, Kind::Bars { .. }));
-    assert!(matches!(counts(&d, "TREATMENT", None, CountChart::Area).unwrap().chart.kind, Kind::Lines { area: true, .. }));
+    assert!(matches!(
+        counts(&d, "TREATMENT", None, CountChart::Bar).unwrap().chart.kind,
+        Kind::Bars { .. }
+    ));
+    assert!(matches!(
+        counts(&d, "TREATMENT", None, CountChart::Area).unwrap().chart.kind,
+        Kind::Lines { area: true, .. }
+    ));
     let (sc, missing) = scatter(&d, "SURVTIME", "CENSORED").unwrap();
     assert_eq!(missing, 1);
     let Kind::Scatter { points } = sc.kind else { panic!() };

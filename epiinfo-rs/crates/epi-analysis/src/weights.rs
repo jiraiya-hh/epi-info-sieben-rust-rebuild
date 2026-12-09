@@ -46,7 +46,9 @@ impl std::error::Error for WeightError {}
 /// The weights (None = left out): missing or 0 → None.
 pub fn weights(data: &Dataset, var: &str) -> Result<Vec<Option<f64>>, WeightError> {
     let c = data.column(var).ok_or_else(|| WeightError::NoSuchVariable(var.into()))?;
-    let ColumnData::Number(v) = &c.data else { return Err(WeightError::NotNumeric(c.name.clone())) };
+    let ColumnData::Number(v) = &c.data else {
+        return Err(WeightError::NotNumeric(c.name.clone()));
+    };
     v.iter()
         .map(|w| match w {
             Some(x) if *x < 0.0 => Err(WeightError::Negative(c.name.clone(), *x)),

@@ -21,13 +21,17 @@ fn accepts(f: &epi_data::project::FieldDef) -> String {
         a.push(format!("at most {m} characters"));
     }
     match f.kind {
-        FieldType::Option => a.extend(f.choices.iter().enumerate().map(|(i, c)| format!("{i} = {c}"))),
+        FieldType::Option => {
+            a.extend(f.choices.iter().enumerate().map(|(i, c)| format!("{i} = {c}")))
+        }
         FieldType::LegalValues | FieldType::CommentLegal => a.extend(f.choices.iter().cloned()),
         FieldType::YesNo | FieldType::Checkbox => a.push("Yes / No".into()),
         FieldType::Time => a.push("HH:MM".into()),
         FieldType::Date => a.push("YYYY-MM-DD".into()),
         FieldType::Related => a.push(format!("opens {}", f.related.as_deref().unwrap_or("?"))),
-        FieldType::Grid => a.extend(f.grid.iter().map(|c| format!("{} ({})", c.text, c.kind.label()))),
+        FieldType::Grid => {
+            a.extend(f.grid.iter().map(|c| format!("{} ({})", c.text, c.kind.label())))
+        }
         FieldType::Mirror => a.push(format!("shows {}", f.mirror_of.as_deref().unwrap_or("?"))),
         FieldType::Codes => {
             if let Some(head) = f.code_table.first() {
@@ -50,7 +54,10 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
         for f in form.fields.iter().filter(|f| f.page_id == p.page_id) {
             let d = &f.def;
             if d.kind == FieldType::Label {
-                body.push_str(&format!("<tr class=\"label\"><td></td><td colspan=\"6\">{}</td></tr>\n", esc(&d.prompt)));
+                body.push_str(&format!(
+                    "<tr class=\"label\"><td></td><td colspan=\"6\">{}</td></tr>\n",
+                    esc(&d.prompt)
+                ));
                 continue;
             }
             n += 1;
@@ -70,7 +77,14 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
                 r.push(match rule.kind {
                     RuleKind::ShowIf => format!("Shown only if <code>{e}</code>"),
                     RuleKind::Calculate => format!("Calculated as <code>{e}</code>"),
-                    RuleKind::Check => format!("Must hold: <code>{e}</code>{}", if rule.message.is_empty() { String::new() } else { format!(" — “{}”", esc(&rule.message)) }),
+                    RuleKind::Check => format!(
+                        "Must hold: <code>{e}</code>{}",
+                        if rule.message.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" — “{}”", esc(&rule.message))
+                        }
+                    ),
                     RuleKind::Default => format!("Starts as <code>{e}</code>"),
                 });
             }
@@ -87,7 +101,9 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
         body.push_str("</tbody></table>\n");
     }
     let today = {
-        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64);
         epi_data::DateTime { seconds: secs }.date().to_string()
     };
     format!(
@@ -105,7 +121,8 @@ mod tests {
 
     #[test]
     fn dictionary_lists_every_field_with_its_rules() {
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp-enter-tests");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("dict.db");
         let _ = std::fs::remove_file(&p);
@@ -119,7 +136,12 @@ mod tests {
         for f in f.fields.iter().filter(|f| f.def.kind.has_data()) {
             assert!(h.contains(&format!("<code>{}</code>", f.def.name)), "{}", f.def.name);
         }
-        assert!(h.contains("0 to 120") && h.contains("1- Male") && h.contains("Shown only if <code>Ill = (+)</code>") && h.contains("required"));
+        assert!(
+            h.contains("0 to 120")
+                && h.contains("1- Male")
+                && h.contains("Shown only if <code>Ill = (+)</code>")
+                && h.contains("required")
+        );
         assert!(h.contains("Page 2: Illness"));
     }
 }
@@ -128,7 +150,8 @@ mod tests {
 #[test]
 fn write_sample_page() {
     if let Ok(out) = std::env::var("DICT_OUT") {
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp-enter-tests");
         let p = dir.join("dict-sample.db");
         let _ = std::fs::remove_file(&p);
         crate::model::create_demo(&p).unwrap();

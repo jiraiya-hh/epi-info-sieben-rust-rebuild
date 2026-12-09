@@ -62,9 +62,16 @@ fn main() -> ExitCode {
         Some("import") => match &args[1..] {
             [from, to] => {
                 let here = std::env::current_dir().unwrap_or_default();
-                match epi_data::project::Project::import_mdb(&epi_data::resolve(&here, from), &epi_data::resolve(&here, to)) {
+                match epi_data::project::Project::import_mdb(
+                    &epi_data::resolve(&here, from),
+                    &epi_data::resolve(&here, to),
+                ) {
                     Ok(p) => {
-                        println!("  imported into {}: forms {}", to, p.form_names().unwrap_or_default().join(", "));
+                        println!(
+                            "  imported into {}: forms {}",
+                            to,
+                            p.form_names().unwrap_or_default().join(", ")
+                        );
                         ExitCode::SUCCESS
                     }
                     Err(e) => {
@@ -133,8 +140,6 @@ fn tables(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-
-
 fn tables_data(args: &[String]) -> ExitCode {
     let mut it = args.iter();
     let path = it.next().expect("checked by caller");
@@ -170,9 +175,6 @@ fn tables_data(args: &[String]) -> ExitCode {
     print!("{}", report::crosstab(&t));
     ExitCode::SUCCESS
 }
-
-
-
 
 /// Take --psu / --weight / --design-strata out of the arguments.
 /// `--weight` without `--psu`: each record counts this many times (set once
@@ -234,10 +236,19 @@ fn survey_cmd(kind: &str, args: &[String], spec: epi_analysis::complex::SurveySp
     };
     use epi_analysis::complex;
     let out = match (kind, &vars[..]) {
-        ("freq", vs) if !vs.is_empty() => vs.iter().map(|v| complex::cs_freq(&data, v, &spec, 0.95).map(|r| report::cs_freq(&r, 0.95))).collect::<Result<String, _>>(),
-        ("tables", [e, o]) => complex::cs_tables(&data, e, o, &spec, 0.95).map(|r| report::cs_tables(&r, 0.95)),
-        ("means", [v]) => complex::cs_means(&data, v, None, &spec, 0.95).map(|r| report::cs_means(&r, 0.95)),
-        ("means", [v, b]) => complex::cs_means(&data, v, Some(b), &spec, 0.95).map(|r| report::cs_means(&r, 0.95)),
+        ("freq", vs) if !vs.is_empty() => vs
+            .iter()
+            .map(|v| complex::cs_freq(&data, v, &spec, 0.95).map(|r| report::cs_freq(&r, 0.95)))
+            .collect::<Result<String, _>>(),
+        ("tables", [e, o]) => {
+            complex::cs_tables(&data, e, o, &spec, 0.95).map(|r| report::cs_tables(&r, 0.95))
+        }
+        ("means", [v]) => {
+            complex::cs_means(&data, v, None, &spec, 0.95).map(|r| report::cs_means(&r, 0.95))
+        }
+        ("means", [v, b]) => {
+            complex::cs_means(&data, v, Some(b), &spec, 0.95).map(|r| report::cs_means(&r, 0.95))
+        }
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -293,8 +304,12 @@ fn freq_cmd(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-
-fn tables_strata(data: &epi_data::Dataset, exposure: &str, outcome: &str, strata_var: &str) -> ExitCode {
+fn tables_strata(
+    data: &epi_data::Dataset,
+    exposure: &str,
+    outcome: &str,
+    strata_var: &str,
+) -> ExitCode {
     let st = match epi_analysis::crosstab_strata(data, exposure, outcome, strata_var) {
         Ok(s) => s,
         Err(e) => {
@@ -316,13 +331,15 @@ fn means_cmd(args: &[String]) -> ExitCode {
     while let Some(a) = it.next() {
         match a.as_str() {
             "--form" => form = it.next().cloned(),
-            "--hours" => match (it.next(), it.next()) {
-                (Some(f), Some(t)) => hours = Some((f.clone(), t.clone())),
-                _ => {
-                    eprintln!("--hours needs two date-time variables, e.g. --hours TIMESUPPER DATEONSET");
-                    return ExitCode::from(2);
+            "--hours" => {
+                match (it.next(), it.next()) {
+                    (Some(f), Some(t)) => hours = Some((f.clone(), t.clone())),
+                    _ => {
+                        eprintln!("--hours needs two date-time variables, e.g. --hours TIMESUPPER DATEONSET");
+                        return ExitCode::from(2);
+                    }
                 }
-            },
+            }
             v => vars.push(v.to_string()),
         }
     }
@@ -376,7 +393,8 @@ fn model_cmd(args: &[String], linear: bool) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    let (mut form, mut conf, mut vars, mut matched, mut weight, mut intercept) = (None, 0.95, Vec::new(), None, None, true);
+    let (mut form, mut conf, mut vars, mut matched, mut weight, mut intercept) =
+        (None, 0.95, Vec::new(), None, None, true);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--form" => form = it.next().cloned(),
@@ -397,7 +415,8 @@ fn model_cmd(args: &[String], linear: bool) -> ExitCode {
         eprintln!("name an outcome and terms, e.g. epi logistic oswego.mdb ILL VANILLA AGE");
         return ExitCode::from(2);
     };
-    let terms: Vec<epi_analysis::TermSpec> = terms.iter().map(|t| epi_analysis::TermSpec::parse(t)).collect();
+    let terms: Vec<epi_analysis::TermSpec> =
+        terms.iter().map(|t| epi_analysis::TermSpec::parse(t)).collect();
     let data = match epi_data::open(std::path::Path::new(path), form.as_deref()) {
         Ok(d) => d,
         Err(e) => {
@@ -417,9 +436,11 @@ fn model_cmd(args: &[String], linear: bool) -> ExitCode {
             eprintln!("--match with --weight is not supported; use one or the other");
             return ExitCode::from(2);
         }
-        epi_analysis::logistic_matched(&data, outcome, &terms, m, conf).map(|r| report::logistic(&r, conf))
+        epi_analysis::logistic_matched(&data, outcome, &terms, m, conf)
+            .map(|r| report::logistic(&r, conf))
     } else {
-        epi_analysis::logistic_weighted(&data, outcome, &terms, weight.as_deref(), conf).map(|r| report::logistic(&r, conf))
+        epi_analysis::logistic_weighted(&data, outcome, &terms, weight.as_deref(), conf)
+            .map(|r| report::logistic(&r, conf))
     };
     match out {
         Ok(text) => {
@@ -481,7 +502,8 @@ fn cox_cmd(args: &[String]) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    let (mut form, mut conf, mut strata, mut vars, mut weight) = (None, 0.95, Vec::new(), Vec::new(), None);
+    let (mut form, mut conf, mut strata, mut vars, mut weight) =
+        (None, 0.95, Vec::new(), Vec::new(), None);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--form" => form = it.next().cloned(),
@@ -501,7 +523,8 @@ fn cox_cmd(args: &[String]) -> ExitCode {
         eprintln!("name the time, the status variable, the value meaning failure, then the terms");
         return ExitCode::from(2);
     };
-    let terms: Vec<epi_analysis::TermSpec> = terms.iter().map(|t| epi_analysis::TermSpec::parse(t)).collect();
+    let terms: Vec<epi_analysis::TermSpec> =
+        terms.iter().map(|t| epi_analysis::TermSpec::parse(t)).collect();
     let data = match epi_data::open(std::path::Path::new(path), form.as_deref()) {
         Ok(d) => d,
         Err(e) => {
@@ -509,7 +532,16 @@ fn cox_cmd(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    match epi_analysis::coxph_weighted(&data, time, &terms, status, failure, &strata, weight.as_deref(), conf) {
+    match epi_analysis::coxph_weighted(
+        &data,
+        time,
+        &terms,
+        status,
+        failure,
+        &strata,
+        weight.as_deref(),
+        conf,
+    ) {
         Ok(r) => {
             print!("{}", report::coxph(&r, conf));
             ExitCode::SUCCESS
@@ -565,7 +597,9 @@ fn graph_cmd(args: &[String]) -> ExitCode {
     };
     use graph::CountChart as C;
     let g = match kind.as_str() {
-        "epicurve" | "epi" => graph::epi_curve(&data, var, by.as_deref(), interval, start.as_deref()),
+        "epicurve" | "epi" => {
+            graph::epi_curve(&data, var, by.as_deref(), interval, start.as_deref())
+        }
         "column" => graph::counts(&data, var, by.as_deref(), C::Column),
         "stacked" => graph::counts(&data, var, by.as_deref(), C::StackedColumn),
         "bar" => graph::counts(&data, var, by.as_deref(), C::Bar),
@@ -577,7 +611,11 @@ fn graph_cmd(args: &[String]) -> ExitCode {
                 eprintln!("a scatter needs two variables: X Y");
                 return ExitCode::from(2);
             };
-            graph::scatter(&data, var, y).map(|(chart, missing)| graph::Graph { chart, labels: vec![], missing })
+            graph::scatter(&data, var, y).map(|(chart, missing)| graph::Graph {
+                chart,
+                labels: vec![],
+                missing,
+            })
         }
         other => {
             eprintln!("unknown --type {other:?}; use epicurve, column, stacked, bar, line, area, pie or scatter");
@@ -641,10 +679,12 @@ fn write_cmd(args: &[String]) -> ExitCode {
     }
     let out = if cols.is_empty() { data } else { epi_data::Dataset { columns: cols } };
     let here = std::env::current_dir().unwrap_or_default();
-    let written = match target.rsplit_once(':').filter(|(f, _)| f.ends_with(".db") || f.ends_with(".sqlite")) {
-        Some((file, table)) => write_sqlite(&epi_data::resolve(&here, file), table, &out, mode),
-        None => write_csv(&epi_data::resolve(&here, target), &out, mode),
-    };
+    let written =
+        match target.rsplit_once(':').filter(|(f, _)| f.ends_with(".db") || f.ends_with(".sqlite"))
+        {
+            Some((file, table)) => write_sqlite(&epi_data::resolve(&here, file), table, &out, mode),
+            None => write_csv(&epi_data::resolve(&here, target), &out, mode),
+        };
     match written {
         Ok(n) => {
             println!("  {n} records, {} variables written to {target}", out.columns.len());
@@ -682,7 +722,8 @@ fn run_cmd(args: &[String]) -> ExitCode {
     let result = session.run(&program);
     print!("{}", session.output);
     // charts: <program>_graph1.svg, ... next to the program
-    let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "epi".into());
+    let stem =
+        path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "epi".into());
     for (i, chart) in session.graphs.iter().enumerate() {
         let file = dir.join(format!("{stem}_graph{}.svg", i + 1));
         match std::fs::write(&file, epi_graph::svg(chart, epi_graph::Theme::Light, 900.0, 480.0)) {

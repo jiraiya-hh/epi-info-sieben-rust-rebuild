@@ -16,16 +16,16 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-mod design;
-mod list_import;
-mod dictionary;
 mod checkcode;
 mod clinic;
+mod design;
+mod dictionary;
 mod find;
-mod recovery;
-mod pin;
+mod list_import;
 mod model;
+mod pin;
 mod printform;
+mod recovery;
 mod templates;
 use design::{Action, Ask, Designer};
 use model::{Entry, Position};
@@ -128,7 +128,9 @@ fn redact(url: &str) -> String {
     let end = rest.find('/').unwrap_or(rest.len());
     let (auth, path) = rest.split_at(end);
     match auth.split_once('@') {
-        Some((user, host)) => format!("{scheme}{}@{host}{path}", user.split(':').next().unwrap_or(user)),
+        Some((user, host)) => {
+            format!("{scheme}{}@{host}{path}", user.split(':').next().unwrap_or(user))
+        }
         None => url.to_string(),
     }
 }
@@ -139,11 +141,23 @@ fn with_password(url: &str, password: &str) -> String {
     let (scheme, rest) = url.split_at(i + 3);
     let end = rest.find('/').unwrap_or(rest.len());
     let (auth, path) = rest.split_at(end);
-    let enc: String = password.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let enc: String = password
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
     match auth.split_once('@') {
-        Some((user, host)) => format!("{scheme}{}:{enc}@{host}{path}", user.split(':').next().unwrap_or(user)),
+        Some((user, host)) => {
+            format!("{scheme}{}:{enc}@{host}{path}", user.split(':').next().unwrap_or(user))
+        }
         None => {
-            let user = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+            let user =
+                std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
             format!("{scheme}{user}:{enc}@{auth}{path}")
         }
     }
@@ -233,7 +247,12 @@ impl App {
             pending: None,
             import_from: String::new(),
             import_error: None,
-            shot: shot.map(|path| Screenshot { path, frames: 0, requested: false, done: Arc::new(AtomicBool::new(false)) }),
+            shot: shot.map(|path| Screenshot {
+                path,
+                frames: 0,
+                requested: false,
+                done: Arc::new(AtomicBool::new(false)),
+            }),
             trail: Vec::new(),
             files: Default::default(),
         };
@@ -246,7 +265,9 @@ impl App {
     fn resolved(&self) -> PathBuf {
         let p = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &self.path);
         match &self.secret {
-            Some(pw) if epi_data::db::is_url(&self.path) && !pw.is_empty() => PathBuf::from(with_password(&self.path, pw)),
+            Some(pw) if epi_data::db::is_url(&self.path) && !pw.is_empty() => {
+                PathBuf::from(with_password(&self.path, pw))
+            }
             _ => p,
         }
     }
@@ -263,7 +284,9 @@ impl App {
         self.find = None;
         // an Epi Info 7 Access project (or its .prj) is brought in once, by Import
         let lower = self.path.trim().to_ascii_lowercase();
-        if !epi_data::db::is_url(&self.path) && (lower.ends_with(".mdb") || lower.ends_with(".accdb") || lower.ends_with(".prj")) {
+        if !epi_data::db::is_url(&self.path)
+            && (lower.ends_with(".mdb") || lower.ends_with(".accdb") || lower.ends_with(".prj"))
+        {
             self.import_from = self.path.clone();
             self.entry = None;
             self.status = "This is an Epi Info 7 project (.mdb, .accdb, .prj). Press Import to bring its forms and records in, once; then open the copy.".into();
@@ -316,7 +339,10 @@ impl App {
         }
         let Some(e) = &mut self.entry else { return };
         let Some(f) = e.form.fields.get(field) else { return };
-        let (target, title) = (f.def.related.clone().unwrap_or_default(), if f.def.prompt.is_empty() { f.def.name.clone() } else { f.def.prompt.clone() });
+        let (target, title) = (
+            f.def.related.clone().unwrap_or_default(),
+            if f.def.prompt.is_empty() { f.def.name.clone() } else { f.def.prompt.clone() },
+        );
         let gid = match e.save_for_link() {
             Ok(Some(g)) => g,
             Ok(None) => {
@@ -328,16 +354,22 @@ impl App {
                 return;
             }
         };
-        let back = Back { form: e.form.name.clone(), parent: e.parent.clone(), record: gid.clone(), title: format!("{} {}", e.form.name, e.position_text().to_lowercase()) };
+        let back = Back {
+            form: e.form.name.clone(),
+            parent: e.parent.clone(),
+            record: gid.clone(),
+            title: format!("{} {}", e.form.name, e.position_text().to_lowercase()),
+        };
         let e = self.entry.take().unwrap();
         let globals = e.globals();
-        let parent_values=e.parent_values();
+        let parent_values = e.parent_values();
         let project = e.project;
         match Entry::open_with(project, &target, Some(gid)) {
             Ok(mut child) => {
                 child.inherit_parent(parent_values);
                 child.adopt_globals(&globals);
-                self.status = format!("{title}: {} record(s) for this {}", child.records.len(), back.form);
+                self.status =
+                    format!("{title}: {} record(s) for this {}", child.records.len(), back.form);
                 self.trail.push(back);
                 self.entry = Some(child);
             }
@@ -426,10 +458,22 @@ impl App {
                 ui.label(c.text());
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button(egui::RichText::new(if unsaved { "Close without saving" } else { "Delete for good" }).color(ui.visuals().error_fg_color)).clicked() {
+                    if ui
+                        .button(
+                            egui::RichText::new(if unsaved {
+                                "Close without saving"
+                            } else {
+                                "Delete for good"
+                            })
+                            .color(ui.visuals().error_fg_color),
+                        )
+                        .clicked()
+                    {
                         yes = true;
                     }
-                    if ui.button(if unsaved { "Keep editing" } else { "Cancel" }).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.button(if unsaved { "Keep editing" } else { "Cancel" }).clicked()
+                        || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                    {
                         no = true;
                     }
                 });
@@ -454,16 +498,25 @@ impl App {
             Confirm::Record => match e.at {
                 Position::Record(i) => {
                     let g = e.records[i].global_id.clone();
-                    e.project.purge_record(&form_def, &g).map(|_| "Record removed for good".to_string())
+                    e.project
+                        .purge_record(&form_def, &g)
+                        .map(|_| "Record removed for good".to_string())
                 }
                 Position::New => Ok(String::new()),
             },
-            Confirm::AllDeleted(_) => e.project.purge_deleted(&form_def).map(|n| format!("{n} deleted record(s) removed for good")),
-            Confirm::FieldData(id, name, _) => e.project.delete_field_and_data(&form_def, *id).map(|_| {
-                self.designer.open(design::Draft::new_field());
-                format!("Field {name} and its data removed")
-            }),
-            Confirm::Form(_) => e.project.delete_form(&form_def).map(|_| format!("Form {} removed", form_def.name)),
+            Confirm::AllDeleted(_) => e
+                .project
+                .purge_deleted(&form_def)
+                .map(|n| format!("{n} deleted record(s) removed for good")),
+            Confirm::FieldData(id, name, _) => {
+                e.project.delete_field_and_data(&form_def, *id).map(|_| {
+                    self.designer.open(design::Draft::new_field());
+                    format!("Field {name} and its data removed")
+                })
+            }
+            Confirm::Form(_) => {
+                e.project.delete_form(&form_def).map(|_| format!("Form {} removed", form_def.name))
+            }
             Confirm::Unsaved(_) => Ok(String::new()),
         };
         match result {
@@ -494,7 +547,8 @@ impl App {
             ctx.request_screenshot(move |img| {
                 let [w, h] = img.size;
                 let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8) {
+                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8)
+                {
                     Ok(()) => eprintln!("saved {}", path.display()),
                     Err(e) => eprintln!("could not save {}: {e}", path.display()),
                 }
@@ -510,13 +564,28 @@ impl App {
             ui.heading("Enter");
             ui.add_space(12.0);
             if ui.button("Open…").on_hover_text("Open a project (.db)").clicked() {
-                self.files.show(ui.ctx(), "open", "Open a project", epi_ui::files::start_dir(&self.path), epi_ui::files::PROJECT, None);
+                self.files.show(
+                    ui.ctx(),
+                    "open",
+                    "Open a project",
+                    epi_ui::files::start_dir(&self.path),
+                    epi_ui::files::PROJECT,
+                    None,
+                );
             }
-            let r = ui.add(egui::TextEdit::singleline(&mut self.path).hint_text("or type a path and press Enter").desired_width(260.0));
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut self.path)
+                    .hint_text("or type a path and press Enter")
+                    .desired_width(260.0),
+            );
             if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 self.open_project(None);
             }
-            if ui.button("Demo project").on_hover_text(format!("Make (or open) {DEMO}: a small outbreak form to try")).clicked() {
+            if ui
+                .button("Demo project")
+                .on_hover_text(format!("Make (or open) {DEMO}: a small outbreak form to try"))
+                .clicked()
+            {
                 self.path = DEMO.into();
                 let p = self.resolved();
                 if !p.exists() {
@@ -564,11 +633,20 @@ impl App {
 
     fn record_bar(&mut self, ui: &mut egui::Ui) {
         let Some(e) = &self.entry else { return };
-        let (pos, deleted, changed, n, name) = (e.position_text(), e.current_deleted(), e.changed(), e.records.len(), e.form.name.clone());
+        let (pos, deleted, changed, n, name) = (
+            e.position_text(),
+            e.current_deleted(),
+            e.changed(),
+            e.records.len(),
+            e.form.name.clone(),
+        );
         if let Some(b) = self.trail.last() {
             let mut back = false;
             ui.horizontal(|ui| {
-                back = ui.button(format!("◀ Back to {}", b.form)).on_hover_text("Save and return to the record that opened this form").clicked();
+                back = ui
+                    .button(format!("◀ Back to {}", b.form))
+                    .on_hover_text("Save and return to the record that opened this form")
+                    .clicked();
                 ui.label(egui::RichText::new(format!("{name} of {}", b.title)).weak());
             });
             if back {
@@ -593,20 +671,40 @@ impl App {
                 self.act("Last record", |e| e.go(Position::Record(e.records.len() - 1)));
             }
             ui.separator();
-            if ui.selectable_label(self.find.is_some(), "Find…").on_hover_text("Find records (Ctrl+F)").clicked() {
+            if ui
+                .selectable_label(self.find.is_some(), "Find…")
+                .on_hover_text("Find records (Ctrl+F)")
+                .clicked()
+            {
                 self.toggle_find();
             }
             // as Epi Info 7's Enter toolbar: this form in the other tools
             ui.menu_button("More", |ui| {
                 let local = !epi_data::db::is_url(&self.path);
-                let why = if local { "" } else { " (for a project file; on a server, open it from the Dashboard)" };
-                if ui.add_enabled(local, egui::Button::new("Dashboard")).on_hover_text(format!("Open this form in the Dashboard{why}")).clicked() {
+                let why = if local {
+                    ""
+                } else {
+                    " (for a project file; on a server, open it from the Dashboard)"
+                };
+                if ui
+                    .add_enabled(local, egui::Button::new("Dashboard"))
+                    .on_hover_text(format!("Open this form in the Dashboard{why}"))
+                    .clicked()
+                {
                     self.open_in("Dashboard", &[]);
                 }
-                if ui.add_enabled(local, egui::Button::new("Map")).on_hover_text(format!("Map this form's records{why}")).clicked() {
+                if ui
+                    .add_enabled(local, egui::Button::new("Map"))
+                    .on_hover_text(format!("Map this form's records{why}"))
+                    .clicked()
+                {
                     self.open_in("Map", &["--map"]);
                 }
-                if ui.add_enabled(local, egui::Button::new("Line list")).on_hover_text(format!("All records in a table, in the Dashboard{why}")).clicked() {
+                if ui
+                    .add_enabled(local, egui::Button::new("Line list"))
+                    .on_hover_text(format!("All records in a table, in the Dashboard{why}"))
+                    .clicked()
+                {
                     self.open_in("Line list", &["--list"]);
                 }
                 ui.menu_button("Print", |ui| {
@@ -623,27 +721,51 @@ impl App {
             if ui.button("New").on_hover_text("New record (Ctrl+N)").clicked() {
                 self.act("New record", |e| e.go(Position::New));
             }
-            if ui.add_enabled(changed, egui::Button::new("Save")).on_hover_text("Save (Ctrl+S); moving to another record saves too").clicked() {
+            if ui
+                .add_enabled(changed, egui::Button::new("Save"))
+                .on_hover_text("Save (Ctrl+S); moving to another record saves too")
+                .clicked()
+            {
                 self.act("Saved", Entry::save);
             }
             let in_record = matches!(self.entry.as_ref().map(|e| e.at), Some(Position::Record(_)));
             let del_label = if deleted { "Restore" } else { "Delete" };
-            if ui.add_enabled(in_record, egui::Button::new(del_label)).on_hover_text("Deleted records stay in the file and can be restored").clicked() {
-                self.act(if deleted { "Restored" } else { "Marked deleted" }, |e| e.toggle_deleted().map(|_| true));
+            if ui
+                .add_enabled(in_record, egui::Button::new(del_label))
+                .on_hover_text("Deleted records stay in the file and can be restored")
+                .clicked()
+            {
+                self.act(if deleted { "Restored" } else { "Marked deleted" }, |e| {
+                    e.toggle_deleted().map(|_| true)
+                });
             }
-            if deleted && ui.button(egui::RichText::new("Delete for good…").color(ui.visuals().error_fg_color)).clicked() {
+            if deleted
+                && ui
+                    .button(
+                        egui::RichText::new("Delete for good…").color(ui.visuals().error_fg_color),
+                    )
+                    .clicked()
+            {
                 self.confirm = Some(Confirm::Record);
             }
-            let marked = self.entry.as_ref().map_or(0, |e| e.records.iter().filter(|r| r.deleted).count());
-            if marked > 0 && ui.small_button(format!("Remove all deleted ({marked})…")).clicked() {
+            let marked =
+                self.entry.as_ref().map_or(0, |e| e.records.iter().filter(|r| r.deleted).count());
+            if marked > 0 && ui.small_button(format!("Remove all deleted ({marked})…")).clicked()
+            {
                 self.confirm = Some(Confirm::AllDeleted(marked));
             }
             if changed {
-                ui.label(egui::RichText::new("● not saved").small().color(ui.visuals().warn_fg_color));
+                ui.label(
+                    egui::RichText::new("● not saved").small().color(ui.visuals().warn_fg_color),
+                );
             }
-            if !changed && in_record { ui.label("Saved"); }
+            if !changed && in_record {
+                ui.label("Saved");
+            }
             if deleted {
-                ui.label(egui::RichText::new("DELETED").strong().color(ui.visuals().error_fg_color));
+                ui.label(
+                    egui::RichText::new("DELETED").strong().color(ui.visuals().error_fg_color),
+                );
             }
         });
     }
@@ -659,12 +781,23 @@ impl App {
         args.extend(["--form".to_string(), e.form.name.clone()]);
         if extra.contains(&"--map") {
             if let Some(&(la, lo)) = model::gps_pairs(&e.form).first() {
-                args.extend(["--points".to_string(), format!("{},{}", e.form.fields[la].def.name, e.form.fields[lo].def.name)]);
+                args.extend([
+                    "--points".to_string(),
+                    format!("{},{}", e.form.fields[la].def.name, e.form.fields[lo].def.name),
+                ]);
             }
         }
         args.push(self.resolved().display().to_string());
         self.status = match epi_ui::launch::launch("epi-dashboard", "Epi Info Dashboard", &args) {
-            Ok(()) => format!("Opening {} in the {}…", e.form.name, if what == "Dashboard" { "Dashboard".to_string() } else { format!("Dashboard ({})", what.to_lowercase()) }),
+            Ok(()) => format!(
+                "Opening {} in the {}…",
+                e.form.name,
+                if what == "Dashboard" {
+                    "Dashboard".to_string()
+                } else {
+                    format!("Dashboard ({})", what.to_lowercase())
+                }
+            ),
             Err(err) => err,
         };
     }
@@ -687,7 +820,13 @@ impl App {
                             Position::Record(i) => e.records.get(i).map(|r| r.global_id.clone()),
                             Position::New => None,
                         },
-                        values: e.form.fields.iter().zip(&e.buf).map(|(f, v)| (f.def.name.clone(), v.clone())).collect(),
+                        values: e
+                            .form
+                            .fields
+                            .iter()
+                            .zip(&e.buf)
+                            .map(|(f, v)| (f.def.name.clone(), v.clone()))
+                            .collect(),
                     });
                     self.kept = Some(e.buf.clone());
                 }
@@ -715,15 +854,21 @@ impl App {
             return;
         };
         if !e.form.name.eq_ignore_ascii_case(&p.form) {
-            self.status = format!("The form {} is not in this project any more; the record could not be restored.", p.form);
+            self.status = format!(
+                "The form {} is not in this project any more; the record could not be restored.",
+                p.form
+            );
             recovery::clear();
             return;
         }
         // the record itself; if it was removed meanwhile, as a new one
-        let there = p.record.as_ref().and_then(|g| e.records.iter().position(|r| &r.global_id == g));
+        let there =
+            p.record.as_ref().and_then(|g| e.records.iter().position(|r| &r.global_id == g));
         let note = match (there, &p.record) {
             (Some(i), _) => e.go(Position::Record(i)).map(|_| ""),
-            (None, Some(_)) => e.go(Position::New).map(|_| " (its record was removed, so it is a new record now)"),
+            (None, Some(_)) => {
+                e.go(Position::New).map(|_| " (its record was removed, so it is a new record now)")
+            }
             (None, None) => e.go(Position::New).map(|_| ""),
         };
         match note {
@@ -734,7 +879,8 @@ impl App {
                     }
                 }
                 self.kept = None;
-                self.status = format!("Restored what you were typing{note}. Check it, then press Save.");
+                self.status =
+                    format!("Restored what you were typing{note}. Check it, then press Save.");
             }
             Err(err) => self.status = format!("Could not restore: {err}"),
         }
@@ -743,12 +889,21 @@ impl App {
     /// The offer, above everything else until answered.
     fn offer_bar(&mut self, ui: &mut egui::Ui) {
         let Some(p) = &self.offer else { return };
-        let file = std::path::Path::new(&p.project).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.project.clone());
+        let file = std::path::Path::new(&p.project)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| p.project.clone());
         let what = if p.record.is_some() { "changes to a record" } else { "a new record" };
         let (mut restore, mut discard) = (false, false);
         egui::Frame::group(ui.style()).fill(ui.visuals().faint_bg_color).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(egui::RichText::new(format!("Enter closed before {what} in {} ({file}) was saved.", p.form)).strong());
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Enter closed before {what} in {} ({file}) was saved.",
+                        p.form
+                    ))
+                    .strong(),
+                );
                 restore = ui.button("Restore it").clicked();
                 discard = ui.button("Discard").clicked();
             });
@@ -769,7 +924,10 @@ impl App {
         use checkcode::{Scope, When};
         // Find, a confirmation or the designer only cover the record for a
         // while: coming back is not a new record, so nothing re-runs
-        let entering = self.mode == Mode::Enter && self.find.is_none() && self.confirm.is_none() && self.duplicates.is_empty();
+        let entering = self.mode == Mode::Enter
+            && self.find.is_none()
+            && self.confirm.is_none()
+            && self.duplicates.is_empty();
         let Some(e) = self.entry.as_mut().filter(|e| entering && !e.cc.blocks.is_empty()) else {
             self.cc_focus = None;
             return;
@@ -782,7 +940,8 @@ impl App {
         if let Some(t) = self.cc_goto.take() {
             e.cc_out.goto = Some(t);
         }
-        let page_name = |e: &Entry, k: usize| e.form.pages.get(k).map(|p| p.name.clone()).unwrap_or_default();
+        let page_name =
+            |e: &Entry, k: usize| e.form.pages.get(k).map(|p| p.name.clone()).unwrap_or_default();
         let prev = self.cc_key;
         // a form opened since: its Form Before runs (each Entry starts with
         // a fresh number, so any change of form or project shows here)
@@ -801,7 +960,10 @@ impl App {
                 e.cc_run(&Scope::Form, When::Before);
                 let skipped = e.cc.skipped();
                 if !skipped.is_empty() {
-                    self.status = format!("This form's check code runs here, except: {}.", skipped.join(", "));
+                    self.status = format!(
+                        "This form's check code runs here, except: {}.",
+                        skipped.join(", ")
+                    );
                 }
             }
             let fresh = e.at == Position::New && !e.changed();
@@ -843,7 +1005,10 @@ impl App {
         self.cc_key = Some((e.shown, e.page));
         self.cc_form_seen = Some(e.opened);
         // what the blocks asked for
-        if !e.cc_out.launches.is_empty() { self.cc_focus = None; return; }
+        if !e.cc_out.launches.is_empty() {
+            self.cc_focus = None;
+            return;
+        }
         let mut out = std::mem::take(&mut e.cc_out);
         // a DIALOG question stays with the record until it is answered
         e.cc_out.pending = out.pending.take();
@@ -852,7 +1017,9 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         if std::mem::take(&mut out.beep) {
-            if let Err(err) = epi_analysis::desktop::beep() { out.notes.push(format!("BEEP: {err}")); }
+            if let Err(err) = epi_analysis::desktop::beep() {
+                out.notes.push(format!("BEEP: {err}"));
+            }
         }
         if let Some(args) = out.auto_search.take() {
             match find::duplicates(e, &args) {
@@ -874,7 +1041,9 @@ impl App {
             ctx.memory_mut(|m| m.stop_text_input());
         }
         self.cc_dialogs.extend(out.dialogs);
-        let goto = if self.cc_dialogs.is_empty() { out.goto } else {
+        let goto = if self.cc_dialogs.is_empty() {
+            out.goto
+        } else {
             self.cc_goto = out.goto.or(self.cc_goto.take());
             None
         };
@@ -885,12 +1054,21 @@ impl App {
             let field = e.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(&t));
             let target_page = match field {
                 Some(i) => e.form.pages.iter().position(|p| p.page_id == e.form.fields[i].page_id),
-                None => e.form.pages.iter().position(|p| p.name.eq_ignore_ascii_case(&t))
+                None => e
+                    .form
+                    .pages
+                    .iter()
+                    .position(|p| p.name.eq_ignore_ascii_case(&t))
                     .or_else(|| goto_relative_page(e.form.pages.len(), e.page, &t))
                     .or_else(|| {
                         // a signed offset that lands outside the form stays put
-                        if t.starts_with('+') || t.starts_with('-') { return None; }
-                        t.parse::<usize>().ok().and_then(|k| k.checked_sub(1)).filter(|&k| k < e.form.pages.len())
+                        if t.starts_with('+') || t.starts_with('-') {
+                            return None;
+                        }
+                        t.parse::<usize>()
+                            .ok()
+                            .and_then(|k| k.checked_sub(1))
+                            .filter(|&k| k < e.form.pages.len())
                     }),
             };
             // another page: leave this one and enter that one, as moving does
@@ -942,19 +1120,34 @@ impl App {
         if !self.duplicates.is_empty() || !self.cc_dialogs.is_empty() || self.cc_goto.is_some() {
             return false;
         }
-        if self.entry.as_ref().is_some_and(|e| !e.cc_out.dialogs.is_empty() || e.cc_out.goto.is_some() || !e.cc_out.launches.is_empty() || e.cc_out.auto_search.is_some()) {
+        if self.entry.as_ref().is_some_and(|e| {
+            !e.cc_out.dialogs.is_empty()
+                || e.cc_out.goto.is_some()
+                || !e.cc_out.launches.is_empty()
+                || e.cc_out.auto_search.is_some()
+        }) {
             return false;
         }
         let Some(a) = self.cc_focus.take() else { return true };
-        let Some(e) = self.entry.as_mut().filter(|e| self.mode == Mode::Enter && !e.cc.blocks.is_empty() && a < e.form.fields.len()) else { return true };
-        e.cc_run(&checkcode::Scope::Field(e.form.fields[a].def.name.clone()), checkcode::When::After);
+        let Some(e) = self.entry.as_mut().filter(|e| {
+            self.mode == Mode::Enter && !e.cc.blocks.is_empty() && a < e.form.fields.len()
+        }) else {
+            return true;
+        };
+        e.cc_run(
+            &checkcode::Scope::Field(e.form.fields[a].def.name.clone()),
+            checkcode::When::After,
+        );
         if let Some(args) = e.cc_out.auto_search.take() {
             match find::duplicates(e, &args) {
                 Ok(hits) => self.duplicates = hits,
                 Err(err) => e.cc_out.problems.push(err),
             }
         }
-        let stay = !self.duplicates.is_empty() || !e.cc_out.dialogs.is_empty() || e.cc_out.goto.is_some() || !e.cc_out.launches.is_empty();
+        let stay = !self.duplicates.is_empty()
+            || !e.cc_out.dialogs.is_empty()
+            || e.cc_out.goto.is_some()
+            || !e.cc_out.launches.is_empty();
         if stay {
             // shown and acted on by the next frame's events
             self.status = "Check the message, then try again.".into();
@@ -968,7 +1161,11 @@ impl App {
         if !self.cc_dialogs.is_empty() {
             return;
         }
-        let Some(ask) = self.entry.as_ref().and_then(|e| e.cc_out.pending.as_ref()).map(|p| p.ask.clone()) else { return };
+        let Some(ask) =
+            self.entry.as_ref().and_then(|e| e.cc_out.pending.as_ref()).map(|p| p.ask.clone())
+        else {
+            return;
+        };
         use checkcode::AskKind;
         let mut done: Option<Option<String>> = None;
         let mut problem = String::new();
@@ -982,13 +1179,19 @@ impl App {
             match &ask.kind {
                 AskKind::YesNo => {
                     ui.horizontal(|ui| {
-                        if ui.button("Yes").clicked() { done = Some(Some("Yes".into())); }
-                        if ui.button("No").clicked() { done = Some(Some("No".into())); }
+                        if ui.button("Yes").clicked() {
+                            done = Some(Some("Yes".into()));
+                        }
+                        if ui.button("No").clicked() {
+                            done = Some(Some("No".into()));
+                        }
                     });
                 }
                 AskKind::Choice(items) => {
                     for c in items {
-                        if ui.button(c).clicked() { done = Some(Some(c.clone())); }
+                        if ui.button(c).clicked() {
+                            done = Some(Some(c.clone()));
+                        }
                     }
                 }
                 kind => {
@@ -998,26 +1201,42 @@ impl App {
                     let text = self.cc_answer.trim().to_string();
                     let valid = match kind {
                         AskKind::Number => text.is_empty() || text.parse::<f64>().is_ok(),
-                        AskKind::Date => text.is_empty() || epi_data::DateTime::parse(&text).is_some(),
+                        AskKind::Date => {
+                            text.is_empty() || epi_data::DateTime::parse(&text).is_some()
+                        }
                         _ => true,
                     };
                     if !valid {
-                        problem = if matches!(kind, AskKind::Number) { "Type a number.".into() } else { "Type a date, e.g. 2024-03-01.".into() };
+                        problem = if matches!(kind, AskKind::Number) {
+                            "Type a number.".into()
+                        } else {
+                            "Type a date, e.g. 2024-03-01.".into()
+                        };
                     }
                     answer = valid.then_some(text);
                 }
             }
-            if !problem.is_empty() { ui.colored_label(ui.visuals().error_fg_color, &problem); }
+            if !problem.is_empty() {
+                ui.colored_label(ui.visuals().error_fg_color, &problem);
+            }
             ui.add_space(4.0);
             // OK and Cancel side by side, OK first
             ui.horizontal(|ui| {
                 if let Some(enter) = typed {
                     let ok = ui.button("OK").clicked() || enter;
-                    if ok { if let Some(t) = answer.take() { done = Some(Some(t)); } }
+                    if ok {
+                        if let Some(t) = answer.take() {
+                            done = Some(Some(t));
+                        }
+                    }
                 }
-                if ui.button("Cancel").clicked() { done = Some(None); }
+                if ui.button("Cancel").clicked() {
+                    done = Some(None);
+                }
             });
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(None); }
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                done = Some(None);
+            }
         });
         if let Some(answer) = done {
             self.cc_answer.clear();
@@ -1032,16 +1251,19 @@ impl App {
     fn cc_dialog_window(&mut self, ctx: &egui::Context) {
         let Some((title, text)) = self.cc_dialogs.first().cloned() else { return };
         let mut ok = false;
-        egui::Modal::new(egui::Id::unique("check-code-dialog"))
-            .show(ctx, |ui| {
-                ui.set_max_width(420.0);
-                ui.heading(if title.is_empty() { "Message" } else { &title });
-                ui.label(text);
-                ui.add_space(8.0);
-                // the key that brought the message up does not close it
-                let fresh = ctx.cumulative_frame_nr() <= self.cc_dialog_frame;
-                ok = ui.button("OK").clicked() || (!fresh && ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape)));
-            });
+        egui::Modal::new(egui::Id::unique("check-code-dialog")).show(ctx, |ui| {
+            ui.set_max_width(420.0);
+            ui.heading(if title.is_empty() { "Message" } else { &title });
+            ui.label(text);
+            ui.add_space(8.0);
+            // the key that brought the message up does not close it
+            let fresh = ctx.cumulative_frame_nr() <= self.cc_dialog_frame;
+            ok = ui.button("OK").clicked()
+                || (!fresh
+                    && ui.input(|i| {
+                        i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape)
+                    }));
+        });
         if ok {
             self.cc_dialogs.remove(0);
             self.cc_dialog_frame = ctx.cumulative_frame_nr();
@@ -1057,7 +1279,10 @@ impl App {
         }
         let Some(e) = &self.entry else { return };
         let rules = e.project.rules(&e.form).unwrap_or_default();
-        let project = std::path::Path::new(&self.path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "project".into());
+        let project = std::path::Path::new(&self.path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "project".into());
         let mut recs: Vec<(String, Vec<String>)> = Vec::new();
         if all {
             for (k, r) in e.records.iter().enumerate().filter(|(_, r)| !r.deleted) {
@@ -1072,15 +1297,26 @@ impl App {
             self.status = "No records to print.".into();
             return;
         }
-        let which = if all { "all".to_string() } else { e.current_id().map(|g| g.chars().take(8).collect()).unwrap_or_else(|| "new".into()) };
-        let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-{which}.html", project, e.form.name));
+        let which = if all {
+            "all".to_string()
+        } else {
+            e.current_id().map(|g| g.chars().take(8).collect()).unwrap_or_else(|| "new".into())
+        };
+        let out = epi_data::resolve(
+            &std::env::current_dir().unwrap_or_default(),
+            &format!("~/Documents/EpiInfo/{}-{}-{which}.html", project, e.form.name),
+        );
         if let Some(dir) = out.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        self.status = match std::fs::write(&out, printform::html_records(&project, &e.form, &rules, &recs)) {
-            Ok(()) => format!("{} (print it from the browser)", epi_ui::files::open_with_desktop(&out)),
-            Err(err) => format!("Could not save the page to print: {err}"),
-        };
+        self.status =
+            match std::fs::write(&out, printform::html_records(&project, &e.form, &rules, &recs)) {
+                Ok(()) => format!(
+                    "{} (print it from the browser)",
+                    epi_ui::files::open_with_desktop(&out)
+                ),
+                Err(err) => format!("Could not save the page to print: {err}"),
+            };
     }
 
     /// Open or close Find. Opening saves the record being typed first.
@@ -1127,8 +1363,16 @@ impl App {
         let e = self.entry.as_mut().expect("form is open");
         let page_id = e.form.pages.get(e.page).map(|p| p.page_id);
         for pair @ (lat, lon) in model::gps_pairs(&e.form) {
-            if Some(e.form.fields[lat].page_id) != page_id || !e.can_place_pin(pair) { continue; }
-            if ui.button(format!("Place pin for {} / {}", e.form.fields[lat].def.name, e.form.fields[lon].def.name)).clicked() {
+            if Some(e.form.fields[lat].page_id) != page_id || !e.can_place_pin(pair) {
+                continue;
+            }
+            if ui
+                .button(format!(
+                    "Place pin for {} / {}",
+                    e.form.fields[lat].def.name, e.form.fields[lon].def.name
+                ))
+                .clicked()
+            {
                 let current = e.buf[lat].parse().ok().zip(e.buf[lon].parse().ok());
                 match pin::Picker::open(std::path::Path::new(epi_map::COUNTRIES), pair, current) {
                     Ok(picker) => self.pin = Some(picker),
@@ -1142,7 +1386,22 @@ impl App {
             e.calculate();
             let shown = e.visible();
             let calc = calculated(&e.form, &e.rules);
-            fields_grid(ui, "fields", &e.form, page_id, &mut e.buf, &e.errors, &shown, &calc, &Extra { counts: &e.child_counts, photos: Some(&e.photos), disabled: &e.cc_disabled, high: &e.cc_high })
+            fields_grid(
+                ui,
+                "fields",
+                &e.form,
+                page_id,
+                &mut e.buf,
+                &e.errors,
+                &shown,
+                &calc,
+                &Extra {
+                    counts: &e.child_counts,
+                    photos: Some(&e.photos),
+                    disabled: &e.cc_disabled,
+                    high: &e.cc_high,
+                },
+            )
         });
         if let Some(i) = clicked.inner {
             if e.form.fields[i].def.kind == FieldType::Related {
@@ -1163,7 +1422,9 @@ impl App {
                 {
                     ui.label(format!("{} has no forms. Make one:", self.path.trim()));
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut self.first_form).desired_width(160.0));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.first_form).desired_width(160.0),
+                        );
                         if ui.button("New form").clicked() {
                             match pr.add_form(self.first_form.trim()) {
                                 Ok(f) => {
@@ -1188,10 +1449,27 @@ impl App {
         ui.label(egui::RichText::new("Import an Epi Info project").strong());
         ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
         ui.horizontal(|ui| {
-            if ui.button("Choose and import…").on_hover_text("Pick the .mdb, .accdb or .prj; a copy is made in ~/Documents/EpiInfo").clicked() {
-                self.files.show(ui.ctx(), "import", "Import an Epi Info 7 project", epi_ui::files::start_dir(&self.import_from), epi_ui::files::MDB, None);
+            if ui
+                .button("Choose and import…")
+                .on_hover_text(
+                    "Pick the .mdb, .accdb or .prj; a copy is made in ~/Documents/EpiInfo",
+                )
+                .clicked()
+            {
+                self.files.show(
+                    ui.ctx(),
+                    "import",
+                    "Import an Epi Info 7 project",
+                    epi_ui::files::start_dir(&self.import_from),
+                    epi_ui::files::MDB,
+                    None,
+                );
             }
-            ui.add(egui::TextEdit::singleline(&mut self.import_from).hint_text("or type ~/Documents/old/Sample.mdb").desired_width(260.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.import_from)
+                    .hint_text("or type ~/Documents/old/Sample.mdb")
+                    .desired_width(260.0),
+            );
             if ui.button("Import").clicked() {
                 self.import_project();
             }
@@ -1208,7 +1486,14 @@ impl App {
             }
             Action::ChooseNew => {
                 let name = epi_ui::files::file_name(&self.designer.new_project, "survey.db");
-                self.files.show(ui.ctx(), "new", "New project", epi_ui::files::start_dir(&self.designer.new_project), epi_ui::files::PROJECT, Some(&name));
+                self.files.show(
+                    ui.ctx(),
+                    "new",
+                    "New project",
+                    epi_ui::files::start_dir(&self.designer.new_project),
+                    epi_ui::files::PROJECT,
+                    Some(&name),
+                );
             }
             Action::None => {}
         }
@@ -1225,26 +1510,46 @@ impl App {
         egui::Grid::new("server").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
             ui.label("Server");
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut sv.host).hint_text("localhost or 10.0.0.5").desired_width(200.0));
+                ui.add(
+                    egui::TextEdit::singleline(&mut sv.host)
+                        .hint_text("localhost or 10.0.0.5")
+                        .desired_width(200.0),
+                );
                 ui.label("port");
                 ui.add(egui::TextEdit::singleline(&mut sv.port).desired_width(60.0));
             });
             ui.end_row();
             ui.label("Database");
-            ui.add(egui::TextEdit::singleline(&mut sv.database).hint_text("e.g. survey").desired_width(200.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut sv.database)
+                    .hint_text("e.g. survey")
+                    .desired_width(200.0),
+            );
             ui.end_row();
             ui.label("User");
-            ui.add(egui::TextEdit::singleline(&mut sv.user).hint_text("your server user name").desired_width(200.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut sv.user)
+                    .hint_text("your server user name")
+                    .desired_width(200.0),
+            );
             ui.end_row();
             ui.label("Password");
-            ui.add(egui::TextEdit::singleline(&mut sv.password).password(true).hint_text("if the server asks for one").desired_width(200.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut sv.password)
+                    .password(true)
+                    .hint_text("if the server asks for one")
+                    .desired_width(200.0),
+            );
             ui.end_row();
         });
         let ready = !self.server.database.trim().is_empty();
         let (mut open, mut make) = (false, false);
         ui.horizontal(|ui| {
             open = ui.add_enabled(ready, egui::Button::new("Open project")).clicked();
-            make = ui.add_enabled(ready, egui::Button::new("Make a new project there")).on_hover_text(format!("first form: {}", self.first_form)).clicked();
+            make = ui
+                .add_enabled(ready, egui::Button::new("Make a new project there"))
+                .on_hover_text(format!("first form: {}", self.first_form))
+                .clicked();
         });
         if let Some(e) = &self.server.error {
             ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
@@ -1275,9 +1580,18 @@ impl App {
         self.import_error = None;
         let here = std::env::current_dir().unwrap_or_default();
         let from = epi_data::resolve(&here, &self.import_from);
-        let stem = from.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "imported".into());
+        let stem = from
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "imported".into());
         let dest = (1..1000)
-            .map(|n| if n == 1 { format!("~/Documents/EpiInfo/{stem}.db") } else { format!("~/Documents/EpiInfo/{stem}{n}.db") })
+            .map(|n| {
+                if n == 1 {
+                    format!("~/Documents/EpiInfo/{stem}.db")
+                } else {
+                    format!("~/Documents/EpiInfo/{stem}{n}.db")
+                }
+            })
             .map(|p| epi_data::resolve(&here, &p))
             .find(|p| !p.exists())
             .unwrap_or_else(|| epi_data::resolve(&here, "~/Documents/EpiInfo/imported.db"));
@@ -1313,12 +1627,23 @@ impl App {
             return;
         }
         let name = if url {
-            path.rsplit('/').next().and_then(|d| d.split('?').next()).filter(|d| !d.is_empty()).unwrap_or("Project").to_string()
+            path.rsplit('/')
+                .next()
+                .and_then(|d| d.split('?').next())
+                .filter(|d| !d.is_empty())
+                .unwrap_or("Project")
+                .to_string()
         } else {
-            p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Project".into())
+            p.file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "Project".into())
         };
         let made = Project::create_with(&p, &name, |pr| {
-            if self.designer.clinic { clinic::install(pr)?; } else { pr.add_form(form)?; }
+            if self.designer.clinic {
+                clinic::install(pr)?;
+            } else {
+                pr.add_form(form)?;
+            }
             Ok(())
         });
         match made {
@@ -1326,7 +1651,10 @@ impl App {
                 self.path = if url { shown.clone() } else { p.display().to_string() };
                 self.open_project(Some(form));
                 self.mode = Mode::Design;
-                self.designer = Designer { message: format!("Project made: {shown}. Add fields to {form}.", ), ..Designer::default() };
+                self.designer = Designer {
+                    message: format!("Project made: {shown}. Add fields to {form}.",),
+                    ..Designer::default()
+                };
             }
             Err(e) => {
                 self.designer.create_error = Some(format!("Could not make the project: {e}"));
@@ -1338,9 +1666,30 @@ impl App {
         if let Some(w) = self.designer.want_file.take() {
             let ctx = ui.ctx().clone();
             match w {
-                "choices" => self.files.show(&ctx, "choices", "Load choices from a file", epi_ui::files::start_dir(""), ("Choice lists", &["csv", "xlsx", "ods"]), None),
-                "template" => self.files.show(&ctx, "template", "Add a template", templates::folder(), ("Epi Info template (.json)", &["json"]), None),
-                _ => self.files.show(&ctx, "sheet", "Make a form from a spreadsheet", epi_ui::files::start_dir(""), ("Spreadsheet (Excel, CSV)", &["xlsx", "xls", "xlsm", "ods", "csv"]), None),
+                "choices" => self.files.show(
+                    &ctx,
+                    "choices",
+                    "Load choices from a file",
+                    epi_ui::files::start_dir(""),
+                    ("Choice lists", &["csv", "xlsx", "ods"]),
+                    None,
+                ),
+                "template" => self.files.show(
+                    &ctx,
+                    "template",
+                    "Add a template",
+                    templates::folder(),
+                    ("Epi Info template (.json)", &["json"]),
+                    None,
+                ),
+                _ => self.files.show(
+                    &ctx,
+                    "sheet",
+                    "Make a form from a spreadsheet",
+                    epi_ui::files::start_dir(""),
+                    ("Spreadsheet (Excel, CSV)", &["xlsx", "xls", "xlsm", "ods", "csv"]),
+                    None,
+                ),
             }
         }
         if let Some(name) = self.designer.switch_to.take() {
@@ -1367,19 +1716,40 @@ impl App {
             }
             let page_id = e.form.pages.get(d.page).map(|p| p.page_id);
             ui.label(egui::RichText::new("Preview").strong());
-            ui.label(egui::RichText::new("as it looks in Enter; typing here saves nothing").small().weak());
+            ui.label(
+                egui::RichText::new("as it looks in Enter; typing here saves nothing")
+                    .small()
+                    .weak(),
+            );
             ui.separator();
             let shown = model::shown_for(&e.form, &e.rules, &d.preview);
             let calc = calculated(&e.form, &e.rules);
-            fields_grid(ui, "preview", &e.form, page_id, &mut d.preview, &[], &shown, &calc, &Extra::default());
+            fields_grid(
+                ui,
+                "preview",
+                &e.form,
+                page_id,
+                &mut d.preview,
+                &[],
+                &shown,
+                &calc,
+                &Extra::default(),
+            );
         };
         // preview beside the editor when there is room, else below it
         if ui.available_width() >= 1000.0 {
-            egui::Panel::right("design-preview").resizable(true).default_size(380.0).show(ui, |ui| {
-                egui::ScrollArea::vertical().id_salt("preview-scroll").show(ui, |ui| preview(ui, e, d));
-            });
+            egui::Panel::right("design-preview").resizable(true).default_size(380.0).show(
+                ui,
+                |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("preview-scroll")
+                        .show(ui, |ui| preview(ui, e, d));
+                },
+            );
             egui::CentralPanel::default().show(ui, |ui| {
-                egui::ScrollArea::vertical().id_salt("editor-scroll").show(ui, |ui| design::editor(ui, e, d));
+                egui::ScrollArea::vertical()
+                    .id_salt("editor-scroll")
+                    .show(ui, |ui| design::editor(ui, e, d));
             });
         } else {
             egui::CentralPanel::default().show(ui, |ui| {
@@ -1395,7 +1765,10 @@ impl App {
 }
 
 /// Which fields are worked out by a rule (not typed).
-fn calculated(form: &epi_data::project::Form, rules: &[(usize, epi_data::project::RuleKind, epi_analysis::program::Expr, String)]) -> Vec<bool> {
+fn calculated(
+    form: &epi_data::project::Form,
+    rules: &[(usize, epi_data::project::RuleKind, epi_analysis::program::Expr, String)],
+) -> Vec<bool> {
     let mut c = vec![false; form.fields.len()];
     for (i, k, _, _) in rules {
         if *k == epi_data::project::RuleKind::Calculate {
@@ -1431,26 +1804,41 @@ fn fields_grid(
     for (k, (g, rows)) in blocks.iter().enumerate() {
         let grid = |ui: &mut egui::Ui, buf: &mut [String], clicked: &mut Option<usize>| {
             let cols = rows.iter().map(Vec::len).max().unwrap_or(1) * 2;
-            egui::Grid::new((id, k)).num_columns(cols).spacing([16.0, 8.0]).min_col_width(if cols > 2 { 110.0 } else { 150.0 }).show(ui, |ui| {
-                for row in rows {
-                    for &i in row {
-                        if cell(ui, id, form, i, buf, errors, calc, extra, &gps, row.len() > 1) {
-                            *clicked = Some(i);
+            egui::Grid::new((id, k))
+                .num_columns(cols)
+                .spacing([16.0, 8.0])
+                .min_col_width(if cols > 2 { 110.0 } else { 150.0 })
+                .show(ui, |ui| {
+                    for row in rows {
+                        for &i in row {
+                            if cell(ui, id, form, i, buf, errors, calc, extra, &gps, row.len() > 1)
+                            {
+                                *clicked = Some(i);
+                            }
                         }
+                        ui.end_row();
                     }
-                    ui.end_row();
-                }
-            });
+                });
         };
         match g {
             Some(g) => {
                 ui.add_space(4.0);
-                egui::Frame::group(ui.style()).corner_radius(6.0).inner_margin(8.0).show(ui, |ui| {
-                    let t = &form.fields[*g].def;
-                    ui.label(egui::RichText::new(if t.prompt.is_empty() { &t.name } else { &t.prompt }).strong());
-                    ui.add_space(4.0);
-                    grid(ui, buf, &mut clicked);
-                });
+                egui::Frame::group(ui.style()).corner_radius(6.0).inner_margin(8.0).show(
+                    ui,
+                    |ui| {
+                        let t = &form.fields[*g].def;
+                        ui.label(
+                            egui::RichText::new(if t.prompt.is_empty() {
+                                &t.name
+                            } else {
+                                &t.prompt
+                            })
+                            .strong(),
+                        );
+                        ui.add_space(4.0);
+                        grid(ui, buf, &mut clicked);
+                    },
+                );
                 ui.add_space(4.0);
             }
             None => grid(ui, buf, &mut clicked),
@@ -1462,7 +1850,18 @@ fn fields_grid(
 /// One field in the grid: its prompt and its input (two cells). True if
 /// a related-form button or a choice was pressed.
 #[allow(clippy::too_many_arguments)]
-fn cell(ui: &mut egui::Ui, id: &str, form: &epi_data::project::Form, i: usize, buf: &mut [String], errors: &[(usize, String)], calc: &[bool], extra: &Extra, gps: &[(usize, usize)], narrow: bool) -> bool {
+fn cell(
+    ui: &mut egui::Ui,
+    id: &str,
+    form: &epi_data::project::Form,
+    i: usize,
+    buf: &mut [String],
+    errors: &[(usize, String)],
+    calc: &[bool],
+    extra: &Extra,
+    gps: &[(usize, usize)],
+    narrow: bool,
+) -> bool {
     let d = &form.fields[i].def;
     if d.kind == FieldType::Label {
         ui.label(egui::RichText::new(&d.prompt).heading());
@@ -1472,7 +1871,10 @@ fn cell(ui: &mut egui::Ui, id: &str, form: &epi_data::project::Form, i: usize, b
     if d.kind == FieldType::Mirror {
         // another field's answer, shown again (not typed, not stored)
         ui.label(if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() });
-        let src = d.mirror_of.as_deref().and_then(|n| form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n)));
+        let src = d
+            .mirror_of
+            .as_deref()
+            .and_then(|n| form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n)));
         let v = src.and_then(|k| buf.get(k)).cloned().unwrap_or_default();
         ui.label(egui::RichText::new(if v.is_empty() { "—".into() } else { v }).strong());
         return false;
@@ -1482,12 +1884,19 @@ fn cell(ui: &mut egui::Ui, id: &str, form: &epi_data::project::Form, i: usize, b
         ui.label("");
         let n = extra.counts.get(i).copied().unwrap_or(0);
         let target = d.related.clone().unwrap_or_default();
-        return ui.button(egui::RichText::new(format!("{title} ({n}) →")).strong()).on_hover_text(format!("Open the {target} records of this record (saves it first)")).clicked();
+        return ui
+            .button(egui::RichText::new(format!("{title} ({n}) →")).strong())
+            .on_hover_text(format!("Open the {target} records of this record (saves it first)"))
+            .clicked();
     }
     let prompt = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
     let prompt = if d.required { format!("{prompt} *") } else { prompt };
     let font = epi_ui::fonts::entry_font(ui, &prompt);
-    let text_p = if extra.high.get(i).copied().unwrap_or(false) { egui::RichText::new(prompt).strong().background_color(ui.visuals().selection.bg_fill) } else { egui::RichText::new(prompt) };
+    let text_p = if extra.high.get(i).copied().unwrap_or(false) {
+        egui::RichText::new(prompt).strong().background_color(ui.visuals().selection.bg_fill)
+    } else {
+        egui::RichText::new(prompt)
+    };
     ui.label(text_p.family(font.family)).on_hover_text(format!("{} ({})", d.name, d.kind.label()));
     let off = extra.disabled.get(i).copied().unwrap_or(false);
     let error = errors.iter().find(|(k, _)| *k == i).map(|(_, m)| m.clone());
@@ -1504,26 +1913,48 @@ fn cell(ui: &mut egui::Ui, id: &str, form: &epi_data::project::Form, i: usize, b
     let mut choice = false;
     ui.vertical(|ui| {
         if d.kind == FieldType::Image {
-            ui.add_enabled_ui(!d.read_only && !off, |ui| photo_widget(ui, (id, i), text, extra.photos.and_then(|p| p.get(&i))));
+            ui.add_enabled_ui(!d.read_only && !off, |ui| {
+                photo_widget(ui, (id, i), text, extra.photos.and_then(|p| p.get(&i)))
+            });
         } else {
-            choice = ui.add_enabled_ui(!d.read_only && !is_calc && !off, |ui| field_widget(ui, (id, i), d, text, narrow, only.as_deref())).inner;
+            choice = ui
+                .add_enabled_ui(!d.read_only && !is_calc && !off, |ui| {
+                    field_widget(ui, (id, i), d, text, narrow, only.as_deref())
+                })
+                .inner;
         }
         if is_calc {
             let by = model::filled_by(form)[i];
             let note = match by {
-                Some(k) => format!("from {}", if form.fields[k].def.prompt.is_empty() { &form.fields[k].def.name } else { &form.fields[k].def.prompt }),
+                Some(k) => format!(
+                    "from {}",
+                    if form.fields[k].def.prompt.is_empty() {
+                        &form.fields[k].def.name
+                    } else {
+                        &form.fields[k].def.prompt
+                    }
+                ),
                 None => "calculated".into(),
             };
             ui.label(egui::RichText::new(note).small().weak());
         }
         if gps.iter().any(|(lat, _)| *lat == i) && text.trim().is_empty() {
-            ui.label(egui::RichText::new("or paste a whole location (16.6741, 97.2096 or a map link) to fill both").small().weak());
+            ui.label(
+                egui::RichText::new(
+                    "or paste a whole location (16.6741, 97.2096 or a map link) to fill both",
+                )
+                .small()
+                .weak(),
+            );
         }
         if let Some(lat) = &lat_text {
             let (a, b) = (lat.trim().parse::<f64>(), text.trim().parse::<f64>());
             if let (Ok(a), Ok(b)) = (a, b) {
                 if (-90.0..=90.0).contains(&a) && (-180.0..=180.0).contains(&b) {
-                    ui.hyperlink_to(egui::RichText::new("Show on map").small(), format!("https://www.openstreetmap.org/?mlat={a}&mlon={b}#map=16/{a}/{b}"));
+                    ui.hyperlink_to(
+                        egui::RichText::new("Show on map").small(),
+                        format!("https://www.openstreetmap.org/?mlat={a}&mlon={b}#map=16/{a}/{b}"),
+                    );
                 }
             }
         }
@@ -1535,7 +1966,14 @@ fn cell(ui: &mut egui::Ui, id: &str, form: &epi_data::project::Form, i: usize, b
 }
 
 /// The input for one field; edits `text` (see model::Buffer).
-fn field_widget(ui: &mut egui::Ui, key: (&str, usize), d: &epi_data::project::FieldDef, text: &mut String, narrow: bool, only: Option<&[String]>) -> bool {
+fn field_widget(
+    ui: &mut egui::Ui,
+    key: (&str, usize),
+    d: &epi_data::project::FieldDef,
+    text: &mut String,
+    narrow: bool,
+    only: Option<&[String]>,
+) -> bool {
     let mut choice = false;
     let id = egui::Id::unique(("field", key.0, key.1));
     let i = key;
@@ -1549,22 +1987,37 @@ fn field_widget(ui: &mut egui::Ui, key: (&str, usize), d: &epi_data::project::Fi
                 _ => String::new(),
             };
             let font = epi_ui::fonts::entry_font(ui, text);
-            ui.add(egui::TextEdit::singleline(text).font(font).id(id).desired_width(w).hint_text(hint));
+            ui.add(
+                egui::TextEdit::singleline(text).font(font).id(id).desired_width(w).hint_text(hint),
+            );
             if d.kind == FieldType::Uppercase && text.chars().any(|c| c.is_lowercase()) {
                 *text = text.to_uppercase();
             }
         }
         FieldType::Multiline => {
             let font = epi_ui::fonts::entry_font(ui, text);
-            ui.add(egui::TextEdit::multiline(text).font(font).id(id).desired_width(w(360.0)).desired_rows(3));
+            ui.add(
+                egui::TextEdit::multiline(text)
+                    .font(font)
+                    .id(id)
+                    .desired_width(w(360.0))
+                    .desired_rows(3),
+            );
         }
         FieldType::Date | FieldType::DateTime => {
             ui.horizontal(|ui| {
-                let hint = if d.kind == FieldType::Date { "YYYY-MM-DD" } else { "YYYY-MM-DD HH:MM" };
-                ui.add(egui::TextEdit::singleline(text).id(id).desired_width(160.0).hint_text(hint));
+                let hint =
+                    if d.kind == FieldType::Date { "YYYY-MM-DD" } else { "YYYY-MM-DD HH:MM" };
+                ui.add(
+                    egui::TextEdit::singleline(text).id(id).desired_width(160.0).hint_text(hint),
+                );
                 if ui.small_button("Today").clicked() {
                     let now = epi_data::DateTime::local_now();
-                    *text = if d.kind == FieldType::Date { now.date().to_string() } else { now.to_string() };
+                    *text = if d.kind == FieldType::Date {
+                        now.date().to_string()
+                    } else {
+                        now.to_string()
+                    };
                 }
             });
         }
@@ -1602,56 +2055,110 @@ fn field_widget(ui: &mut egui::Ui, key: (&str, usize), d: &epi_data::project::Fi
         }
         FieldType::LegalValues | FieldType::CommentLegal => {
             let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
-            egui::ComboBox::from_id_salt(("combo", i.0, i.1)).width(240.0).selected_text(shown).show_ui(ui, |ui| {
-                choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
-                for c in &d.choices {
-                    choice |= ui.selectable_value(text, c.clone(), c).on_hover_text(if d.kind == FieldType::CommentLegal { format!("stored as {}", comment_code(c)) } else { String::new() }).clicked();
-                }
-            });
+            egui::ComboBox::from_id_salt(("combo", i.0, i.1))
+                .width(240.0)
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
+                    for c in &d.choices {
+                        choice |= ui
+                            .selectable_value(text, c.clone(), c)
+                            .on_hover_text(if d.kind == FieldType::CommentLegal {
+                                format!("stored as {}", comment_code(c))
+                            } else {
+                                String::new()
+                            })
+                            .clicked();
+                    }
+                });
         }
         FieldType::Time => {
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(text).id(id).desired_width(90.0).hint_text("HH:MM"));
+                ui.add(
+                    egui::TextEdit::singleline(text).id(id).desired_width(90.0).hint_text("HH:MM"),
+                );
                 if ui.small_button("Now").clicked() {
-                    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs() as i64);
+                    let secs = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |x| x.as_secs() as i64);
                     let t = epi_data::DateTime { seconds: secs }.to_string();
-                    *text = t.split(' ').nth(1).map(|x| x.chars().take(5).collect()).unwrap_or_default();
+                    *text = t
+                        .split(' ')
+                        .nth(1)
+                        .map(|x| x.chars().take(5).collect())
+                        .unwrap_or_default();
                 }
             });
         }
         FieldType::Phone => {
-            ui.add(egui::TextEdit::singleline(text).id(id).desired_width(200.0).hint_text("e.g. +95 9 123 456 789"));
+            ui.add(
+                egui::TextEdit::singleline(text)
+                    .id(id)
+                    .desired_width(200.0)
+                    .hint_text("e.g. +95 9 123 456 789"),
+            );
         }
         FieldType::AutoId => {
-            ui.label(egui::RichText::new(if text.is_empty() { "made when the record starts" } else { text.as_str() }).monospace().weak());
+            ui.label(
+                egui::RichText::new(if text.is_empty() {
+                    "made when the record starts"
+                } else {
+                    text.as_str()
+                })
+                .monospace()
+                .weak(),
+            );
         }
         FieldType::Codes => {
             let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
-            egui::ComboBox::from_id_salt(("codes", i.0, i.1)).width(w(240.0)).selected_text(shown).show_ui(ui, |ui| {
-                choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
-                let head = d.code_table.first().cloned().unwrap_or_default();
-                // each choice once (a state has a row per county), and only
-                // those allowed by the field that narrows it
-                let mut seen = std::collections::HashSet::new();
-                for row in d.code_table.iter().skip(1) {
-                    let v = row.first().cloned().unwrap_or_default();
-                    if v.trim().is_empty() || !seen.insert(v.clone()) || only.is_some_and(|o| !o.contains(&v)) {
-                        continue;
+            egui::ComboBox::from_id_salt(("codes", i.0, i.1))
+                .width(w(240.0))
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
+                    let head = d.code_table.first().cloned().unwrap_or_default();
+                    // each choice once (a state has a row per county), and only
+                    // those allowed by the field that narrows it
+                    let mut seen = std::collections::HashSet::new();
+                    for row in d.code_table.iter().skip(1) {
+                        let v = row.first().cloned().unwrap_or_default();
+                        if v.trim().is_empty()
+                            || !seen.insert(v.clone())
+                            || only.is_some_and(|o| !o.contains(&v))
+                        {
+                            continue;
+                        }
+                        // what else this choice fills, as a hint
+                        let fills: Vec<String> = head
+                            .iter()
+                            .zip(row)
+                            .skip(1)
+                            .map(|(h, c)| format!("{h}: {c}"))
+                            .collect();
+                        choice |= ui
+                            .selectable_value(text, v.clone(), &v)
+                            .on_hover_text(fills.join(", "))
+                            .clicked();
                     }
-                    // what else this choice fills, as a hint
-                    let fills: Vec<String> = head.iter().zip(row).skip(1).map(|(h, c)| format!("{h}: {c}")).collect();
-                    choice |= ui.selectable_value(text, v.clone(), &v).on_hover_text(fills.join(", ")).clicked();
-                }
-            });
+                });
         }
         FieldType::Grid => grid_widget(ui, i, d, text),
-        FieldType::Label | FieldType::Related | FieldType::Image | FieldType::Group | FieldType::Mirror => {}
+        FieldType::Label
+        | FieldType::Related
+        | FieldType::Image
+        | FieldType::Group
+        | FieldType::Mirror => {}
     }
     choice
 }
 
 /// A Grid field: a small table — a row per item, + Row, ✕ to remove.
-fn grid_widget(ui: &mut egui::Ui, key: (&str, usize), d: &epi_data::project::FieldDef, text: &mut String) {
+fn grid_widget(
+    ui: &mut egui::Ui,
+    key: (&str, usize),
+    d: &epi_data::project::FieldDef,
+    text: &mut String,
+) {
     let n = d.grid.len();
     let mut rows = model::grid_rows(text, n);
     let mut changed = false;
@@ -1659,50 +2166,71 @@ fn grid_widget(ui: &mut egui::Ui, key: (&str, usize), d: &epi_data::project::Fie
     egui::Frame::group(ui.style()).inner_margin(6.0).show(ui, |ui| {
         // wide tables scroll sideways rather than squeeze their cells
         egui::ScrollArea::horizontal().id_salt(("grid-scroll", key.0, key.1)).show(ui, |ui| {
-        egui::Grid::new(("grid", key.0, key.1)).num_columns(n + 1).spacing([8.0, 4.0]).striped(true).show(ui, |ui| {
-            for c in &d.grid {
-                ui.label(egui::RichText::new(&c.text).small().strong());
-            }
-            ui.label("");
-            ui.end_row();
-            for (r, row) in rows.iter_mut().enumerate() {
-                for (c, cell) in d.grid.iter().zip(row.iter_mut()) {
-                    let before = cell.clone();
-                    match c.kind {
-                        FieldType::YesNo => {
-                            ui.horizontal(|ui| {
-                                for v in ["Yes", "No"] {
-                                    if ui.selectable_label(cell.as_str() == v, v).clicked() {
-                                        *cell = if cell.as_str() == v { String::new() } else { v.into() };
-                                    }
-                                }
-                            });
-                        }
-                        FieldType::LegalValues if !c.choices.is_empty() => {
-                            egui::ComboBox::from_id_salt(("gridc", key.0, key.1, r, &c.name)).width(120.0).selected_text(if cell.is_empty() { "…".to_string() } else { cell.clone() }).show_ui(ui, |ui| {
-                                ui.selectable_value(cell, String::new(), "(blank)");
-                                for ch in &c.choices {
-                                    ui.selectable_value(cell, ch.clone(), ch);
-                                }
-                            });
-                        }
-                        k => {
-                            let (w, hint) = match k {
-                                FieldType::Number => (70.0, ""),
-                                FieldType::Date => (100.0, "YYYY-MM-DD"),
-                                _ => (140.0, ""),
-                            };
-                            ui.add_sized([w, 20.0], egui::TextEdit::singleline(cell).hint_text(hint));
-                        }
+            egui::Grid::new(("grid", key.0, key.1))
+                .num_columns(n + 1)
+                .spacing([8.0, 4.0])
+                .striped(true)
+                .show(ui, |ui| {
+                    for c in &d.grid {
+                        ui.label(egui::RichText::new(&c.text).small().strong());
                     }
-                    changed |= *cell != before;
-                }
-                if ui.small_button("✕").on_hover_text("Remove this row").clicked() {
-                    remove = Some(r);
-                }
-                ui.end_row();
-            }
-        });
+                    ui.label("");
+                    ui.end_row();
+                    for (r, row) in rows.iter_mut().enumerate() {
+                        for (c, cell) in d.grid.iter().zip(row.iter_mut()) {
+                            let before = cell.clone();
+                            match c.kind {
+                                FieldType::YesNo => {
+                                    ui.horizontal(|ui| {
+                                        for v in ["Yes", "No"] {
+                                            if ui.selectable_label(cell.as_str() == v, v).clicked()
+                                            {
+                                                *cell = if cell.as_str() == v {
+                                                    String::new()
+                                                } else {
+                                                    v.into()
+                                                };
+                                            }
+                                        }
+                                    });
+                                }
+                                FieldType::LegalValues if !c.choices.is_empty() => {
+                                    egui::ComboBox::from_id_salt((
+                                        "gridc", key.0, key.1, r, &c.name,
+                                    ))
+                                    .width(120.0)
+                                    .selected_text(if cell.is_empty() {
+                                        "…".to_string()
+                                    } else {
+                                        cell.clone()
+                                    })
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(cell, String::new(), "(blank)");
+                                        for ch in &c.choices {
+                                            ui.selectable_value(cell, ch.clone(), ch);
+                                        }
+                                    });
+                                }
+                                k => {
+                                    let (w, hint) = match k {
+                                        FieldType::Number => (70.0, ""),
+                                        FieldType::Date => (100.0, "YYYY-MM-DD"),
+                                        _ => (140.0, ""),
+                                    };
+                                    ui.add_sized(
+                                        [w, 20.0],
+                                        egui::TextEdit::singleline(cell).hint_text(hint),
+                                    );
+                                }
+                            }
+                            changed |= *cell != before;
+                        }
+                        if ui.small_button("✕").on_hover_text("Remove this row").clicked() {
+                            remove = Some(r);
+                        }
+                        ui.end_row();
+                    }
+                });
         });
         if ui.small_button("+ Row").clicked() {
             rows.push(vec![String::new(); n]);
@@ -1732,7 +2260,12 @@ struct Extra<'a> {
 
 /// An image field: the picture, a box for a file path (or drop a picture
 /// on the window), Remove.
-fn photo_widget(ui: &mut egui::Ui, key: (&str, usize), text: &mut String, stored: Option<&Vec<u8>>) {
+fn photo_widget(
+    ui: &mut egui::Ui,
+    key: (&str, usize),
+    text: &mut String,
+    stored: Option<&Vec<u8>>,
+) {
     let t = text.trim().to_string();
     let is_stored = t.starts_with(model::STORED);
     let pic: Option<Result<egui::TextureHandle, String>> = if is_stored {
@@ -1755,7 +2288,12 @@ fn photo_widget(ui: &mut egui::Ui, key: (&str, usize), text: &mut String, stored
         if is_stored {
             ui.label(egui::RichText::new(&t).small().weak());
         } else {
-            ui.add(egui::TextEdit::singleline(text).id(egui::Id::unique(("photo", key.0, key.1))).desired_width(300.0).hint_text("picture file, or drop one on the window"));
+            ui.add(
+                egui::TextEdit::singleline(text)
+                    .id(egui::Id::unique(("photo", key.0, key.1)))
+                    .desired_width(300.0)
+                    .hint_text("picture file, or drop one on the window"),
+            );
         }
         if !text.is_empty() && ui.small_button("Remove").clicked() {
             text.clear();
@@ -1774,11 +2312,17 @@ fn thumbnail(ctx: &egui::Context, bytes: &[u8]) -> Result<egui::TextureHandle, S
     if let Some(r) = ctx.data(|d| d.get_temp::<Result<egui::TextureHandle, String>>(id)) {
         return r;
     }
-    let r = image::load_from_memory(bytes).map_err(|_| "this picture could not be read".to_string()).map(|img| {
-        let small = img.thumbnail(480, 480).to_rgba8();
-        let size = [small.width() as usize, small.height() as usize];
-        ctx.load_texture(format!("thumb{}", h.finish()), egui::ColorImage::from_rgba_unmultiplied(size, small.as_raw()), Default::default())
-    });
+    let r = image::load_from_memory(bytes)
+        .map_err(|_| "this picture could not be read".to_string())
+        .map(|img| {
+            let small = img.thumbnail(480, 480).to_rgba8();
+            let size = [small.width() as usize, small.height() as usize];
+            ctx.load_texture(
+                format!("thumb{}", h.finish()),
+                egui::ColorImage::from_rgba_unmultiplied(size, small.as_raw()),
+                Default::default(),
+            )
+        });
     ctx.data_mut(|d| d.insert_temp(id, r.clone()));
     r
 }
@@ -1793,9 +2337,11 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         // closing: save the field being designed, as moving on does; if it
         // cannot be saved, ask before losing it
-        if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() { self.pin = None; }
+        if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() {
+            self.pin = None;
+        }
         if let Some(picker) = &mut self.pin {
-            if let Some((tag,path)) = self.files.take() {
+            if let Some((tag, path)) = self.files.take() {
                 if tag == "pin" {
                     match pin::Picker::open(&path, picker.pair, picker.location) {
                         Ok(next) => *picker = next,
@@ -1807,13 +2353,23 @@ impl eframe::App for App {
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.heading("Place a pin");
                 if ui.button("Choose boundary file…").clicked() {
-                    self.files.show(&ctx,"pin","Choose boundaries",epi_ui::files::start_dir(&self.path),epi_ui::files::MAPS,None);
+                    self.files.show(
+                        &ctx,
+                        "pin",
+                        "Choose boundaries",
+                        epi_ui::files::start_dir(&self.path),
+                        epi_ui::files::MAPS,
+                        None,
+                    );
                 }
                 picker.map(ui);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(picker.location.is_some(),egui::Button::new("Accept")).clicked() {
-                        if let (Some(entry),Some(location)) = (&mut self.entry,picker.location) {
-                            entry.place_pin(picker.pair,location);
+                    if ui
+                        .add_enabled(picker.location.is_some(), egui::Button::new("Accept"))
+                        .clicked()
+                    {
+                        if let (Some(entry), Some(location)) = (&mut self.entry, picker.location) {
+                            entry.place_pin(picker.pair, location);
                         }
                         close = true;
                     }
@@ -1821,16 +2377,26 @@ impl eframe::App for App {
                 });
                 ui.label(&self.status);
             });
-            if close { self.pin = None; }
+            if close {
+                self.pin = None;
+            }
             self.track_recovery();
             return;
         }
         if let Some(child) = &mut self.running {
             match child.try_wait() {
-                Ok(Some(status)) => { self.status = format!("Program exited with {status}"); self.running = None; }
-                Err(err) => { self.status = err.to_string(); self.running = None; }
+                Ok(Some(status)) => {
+                    self.status = format!("Program exited with {status}");
+                    self.running = None;
+                }
+                Err(err) => {
+                    self.status = err.to_string();
+                    self.running = None;
+                }
                 Ok(None) => {
-                    egui::CentralPanel::default().show(ui, |ui| { ui.label("Waiting for the external program to close."); });
+                    egui::CentralPanel::default().show(ui, |ui| {
+                        ui.label("Waiting for the external program to close.");
+                    });
                     ctx.request_repaint_after(std::time::Duration::from_millis(250));
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                     self.track_recovery();
@@ -1844,47 +2410,67 @@ impl eframe::App for App {
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.heading("Run external program?");
                 ui.label(launch.description());
-                skip = ui.button("Skip").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                skip =
+                    ui.button("Skip").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
                 run = ui.button("Run").clicked();
             });
             if run {
                 let path = self.resolved();
-                let base = path.parent().filter(|p| p.is_dir()).unwrap_or(std::path::Path::new("."));
+                let base =
+                    path.parent().filter(|p| p.is_dir()).unwrap_or(std::path::Path::new("."));
                 match launch.spawn(base) {
                     Ok(child) if launch.wait => self.running = Some(child),
-                    Ok(mut child) => { std::thread::spawn(move || { let _ = child.wait(); }); }
+                    Ok(mut child) => {
+                        std::thread::spawn(move || {
+                            let _ = child.wait();
+                        });
+                    }
                     Err(err) => self.status = format!("EXECUTE: {err}"),
                 }
             }
-            if run || skip { self.entry.as_mut().unwrap().cc_out.launches.remove(0); }
+            if run || skip {
+                self.entry.as_mut().unwrap().cc_out.launches.remove(0);
+            }
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.track_recovery();
             return;
         }
         if !self.duplicates.is_empty() {
-            if ctx.input(|i| i.viewport().close_requested()) { ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose); }
+            if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            }
             let mut selected = None;
             let mut close = false;
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.heading("Possible duplicate");
-                close = ui.button("Keep entering this record").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                close = ui.button("Keep entering this record").clicked()
+                    || ui.input(|i| i.key_pressed(egui::Key::Escape));
                 ui.label("Opening a match discards unsaved changes to this record.");
                 egui::ScrollArea::both().show(ui, |ui| {
                     for hit in &self.duplicates {
                         ui.horizontal(|ui| {
-                            if ui.button(format!("Open record {}", hit.number)).clicked() { selected = Some(hit.number - 1); }
-                            for cell in &hit.cells { ui.label(cell); }
+                            if ui.button(format!("Open record {}", hit.number)).clicked() {
+                                selected = Some(hit.number - 1);
+                            }
+                            for cell in &hit.cells {
+                                ui.label(cell);
+                            }
                         });
                     }
                 });
             });
-            if let (Some(i),Some(e)) = (selected,self.entry.as_mut()) {
+            if let (Some(i), Some(e)) = (selected, self.entry.as_mut()) {
                 match e.show_record(Position::Record(i)) {
-                    Ok(_) => { e.cc_out = Default::default(); close = true; }
+                    Ok(_) => {
+                        e.cc_out = Default::default();
+                        close = true;
+                    }
                     Err(err) => self.status = err.to_string(),
                 }
             }
-            if close { self.duplicates.clear(); }
+            if close {
+                self.duplicates.clear();
+            }
             self.track_recovery();
             return;
         }
@@ -1897,7 +2483,14 @@ impl eframe::App for App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             } else if !self.leave_design() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                let why = self.designer.message.trim_start_matches("Not saved yet: ").split(". Finish it").next().unwrap_or_default().to_string();
+                let why = self
+                    .designer
+                    .message
+                    .trim_start_matches("Not saved yet: ")
+                    .split(". Finish it")
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
                 self.confirm = Some(Confirm::Unsaved(why));
             }
         }
@@ -1921,7 +2514,12 @@ impl eframe::App for App {
                 "template" => {
                     if let Some(e) = &mut self.entry {
                         let page_id = e.form.pages.get(self.designer.page).map(|p| p.page_id);
-                        self.designer.message = match (std::fs::read_to_string(&p).map_err(|x| x.to_string()).and_then(|t| templates::Template::from_json(&t)), page_id) {
+                        self.designer.message = match (
+                            std::fs::read_to_string(&p)
+                                .map_err(|x| x.to_string())
+                                .and_then(|t| templates::Template::from_json(&t)),
+                            page_id,
+                        ) {
                             (Ok(t), Some(pg)) => {
                                 let form = e.form.name.clone();
                                 design::add_template(e, &form, pg, &t)
@@ -1942,16 +2540,30 @@ impl eframe::App for App {
                     }
                 }
                 "sheet" => {
-                    let name = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Form".into());
+                    let name = p
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "Form".into());
                     let taken = self.forms.clone();
                     let form_name = design::name_from_question(&name, &taken);
-                    self.designer.message = match epi_data::open(&p, None).map_err(|x| x.to_string()).and_then(|data| templates::from_sheet(&data, &form_name).map(|(t, design)| (t, design, data))) {
-                        Ok((template, design, data)) => {
-                            self.designer.sheet = Some(design::SheetPlan { file: p.clone(), form_name, template, design, data, bring_rows: true });
-                            "Check the new form below, then press Make the form".into()
-                        }
-                        Err(err) => format!("Could not read {}: {err}", p.display()),
-                    };
+                    self.designer.message =
+                        match epi_data::open(&p, None).map_err(|x| x.to_string()).and_then(|data| {
+                            templates::from_sheet(&data, &form_name)
+                                .map(|(t, design)| (t, design, data))
+                        }) {
+                            Ok((template, design, data)) => {
+                                self.designer.sheet = Some(design::SheetPlan {
+                                    file: p.clone(),
+                                    form_name,
+                                    template,
+                                    design,
+                                    data,
+                                    bring_rows: true,
+                                });
+                                "Check the new form below, then press Make the form".into()
+                            }
+                            Err(err) => format!("Could not read {}: {err}", p.display()),
+                        };
                 }
                 _ => {}
             }
@@ -1982,17 +2594,34 @@ impl eframe::App for App {
             self.act("Previous record", Entry::previous);
         }
         // a picture dropped on the window goes into this page's image field
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
-        if let (false, Some(path), Mode::Enter, Some(e)) = (message_open, dropped.first(), self.mode, &mut self.entry) {
+        let dropped: Vec<PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .filter(|p| !p.as_os_str().is_empty())
+                .collect()
+        });
+        if let (false, Some(path), Mode::Enter, Some(e)) =
+            (message_open, dropped.first(), self.mode, &mut self.entry)
+        {
             let page_id = e.form.pages.get(e.page).map(|p| p.page_id);
             let shown = e.shown();
             let slots: Vec<usize> = (0..e.form.fields.len())
-                .filter(|&i| e.form.fields[i].def.kind == FieldType::Image && Some(e.form.fields[i].page_id) == page_id && shown.get(i).copied().unwrap_or(true) && !e.form.fields[i].def.read_only)
+                .filter(|&i| {
+                    e.form.fields[i].def.kind == FieldType::Image
+                        && Some(e.form.fields[i].page_id) == page_id
+                        && shown.get(i).copied().unwrap_or(true)
+                        && !e.form.fields[i].def.read_only
+                })
                 .collect();
             match slots.iter().find(|&&i| e.buf[i].is_empty()).or(slots.first()) {
                 Some(&i) => {
                     e.buf[i] = path.display().to_string();
-                    self.status = format!("Picture put in {} (saved with the record)", e.form.fields[i].def.name);
+                    self.status = format!(
+                        "Picture put in {} (saved with the record)",
+                        e.form.fields[i].def.name
+                    );
                 }
                 None => self.status = "This page has no photo field to put the picture in.".into(),
             }
@@ -2052,7 +2681,8 @@ fn main() -> eframe::Result {
     // a stop on a bug is written to logs/enter.log in the settings folder
     epi_ui::crash::install("enter");
     let mut args = std::env::args().skip(1);
-    let (mut file, mut form, mut shot, mut theme, mut design, mut page) = (None, None, None, None, false, 1usize);
+    let (mut file, mut form, mut shot, mut theme, mut design, mut page) =
+        (None, None, None, None, false, 1usize);
     let mut find_q: Option<String> = None;
     let mut import: Option<String> = None;
     while let Some(a) = args.next() {
@@ -2146,7 +2776,10 @@ mod tests {
         e.buf[id] = "A1".into();
         assert!(e.save().unwrap());
         let gid = e.current_id().unwrap();
-        e.cc = checkcode::parse("Record\nBefore\nASSIGN Name = \"visited\"\nEnd-Before\nEnd-Record", "Outbreak");
+        e.cc = checkcode::parse(
+            "Record\nBefore\nASSIGN Name = \"visited\"\nEnd-Before\nEnd-Record",
+            "Outbreak",
+        );
         assert!(e.go(Position::Record(0)).unwrap());
         let ctx = egui::Context::default();
         ctx.run_ui(Default::default(), |_| app.cc_events(&ctx)).textures_delta.clear();
@@ -2162,14 +2795,22 @@ mod tests {
         let ctx = egui::Context::default();
         app.cc_dialogs.push((String::new(), "Check this value".into()));
         for (key, remaining) in [(egui::Key::Enter, 1), (egui::Key::Escape, 0)] {
-            let event = egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let event = egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
             let input = egui::RawInput { events: vec![event], ..Default::default() };
             ctx.run_ui(input, |_| {
                 if key == egui::Key::Enter {
                     app.cc_dialog_frame = ctx.cumulative_frame_nr();
                 }
                 app.cc_dialog_window(&ctx);
-            }).textures_delta.clear();
+            })
+            .textures_delta
+            .clear();
             assert_eq!(app.cc_dialogs.len(), remaining);
         }
     }
@@ -2189,7 +2830,11 @@ mod tests {
         let page2 = app.entry.as_ref().unwrap().form.pages[1].name.clone();
         let code = format!("Field Age\n\tAfter\n\t\tIF Age > 100 THEN\n\t\t\tDIALOG \"Check the age\"\n\t\t\tGOTO Age\n\t\tEND\n\tEnd-After\nEnd-Field\nField Name\n\tAfter\n\t\tGOTO Onset\n\tEnd-After\nEnd-Field\nPage [{page2}]\n\tBefore\n\t\tASSIGN Name = \"page 2 seen\"\n\tEnd-Before\nEnd-Page");
         let db = epi_data::db::Db::open(&p.display().to_string()).unwrap();
-        db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'", &[epi_data::db::Val::Text(code)]).unwrap();
+        db.exec(
+            "UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'",
+            &[epi_data::db::Val::Text(code)],
+        )
+        .unwrap();
         drop(db);
         let mut app = App::new(Some(p.display().to_string()), Some("Outbreak".into()), None);
         let ctx = egui::Context::default();
@@ -2197,15 +2842,27 @@ mod tests {
         // events, as in the app
         let frame = |app: &mut App, ctx: &egui::Context| {
             let mut out = ctx.run_ui(Default::default(), |ui| {
-                let i = app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == "Age").unwrap();
+                let i = app
+                    .entry
+                    .as_ref()
+                    .unwrap()
+                    .form
+                    .fields
+                    .iter()
+                    .position(|f| f.def.name == "Age")
+                    .unwrap();
                 let mut t = app.entry.as_ref().unwrap().buf[i].clone();
-                ui.add(egui::TextEdit::singleline(&mut t).id(egui::Id::unique(("field", "fields", i))));
+                ui.add(
+                    egui::TextEdit::singleline(&mut t).id(egui::Id::unique(("field", "fields", i))),
+                );
                 app.cc_events(&ui.ctx().clone());
             });
             out.textures_delta.clear();
         };
         frame(&mut app, &ctx); // record and page Before
-        let idx = |app: &App, n: &str| app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == n).unwrap();
+        let idx = |app: &App, n: &str| {
+            app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == n).unwrap()
+        };
         let (age, name) = (idx(&app, "Age"), idx(&app, "Name"));
         app.entry.as_mut().unwrap().buf[age] = "150".into();
         app.cc_focus = Some(age); // the cursor leaves Age (no field focused now)
@@ -2256,13 +2913,33 @@ mod tests {
         let drive = |goto: &str, from: &str| {
             let code = format!("Field Name\n\tAfter\n\t\tGOTO {goto}\n\tEnd-After\nEnd-Field\nField Onset\n\tAfter\n\t\tGOTO {goto}\n\tEnd-After\nEnd-Field");
             let db = epi_data::db::Db::open(&p.display().to_string()).unwrap();
-            db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'", &[epi_data::db::Val::Text(code)]).unwrap();
+            db.exec(
+                "UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'",
+                &[epi_data::db::Val::Text(code)],
+            )
+            .unwrap();
             drop(db);
             let mut app = App::new(Some(p.display().to_string()), Some("Outbreak".into()), None);
             let ctx = egui::Context::default();
-            let i = app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == from).unwrap();
+            let i = app
+                .entry
+                .as_ref()
+                .unwrap()
+                .form
+                .fields
+                .iter()
+                .position(|f| f.def.name == from)
+                .unwrap();
             let page = app.entry.as_ref().unwrap().form.fields[i].page_id;
-            let field_page = app.entry.as_ref().unwrap().form.pages.iter().position(|p| p.page_id == page).unwrap();
+            let field_page = app
+                .entry
+                .as_ref()
+                .unwrap()
+                .form
+                .pages
+                .iter()
+                .position(|p| p.page_id == page)
+                .unwrap();
             app.entry.as_mut().unwrap().page = field_page;
             let run = |app: &mut App, ctx: &egui::Context| {
                 let mut out = ctx.run_ui(Default::default(), |ui| {
@@ -2295,10 +2972,16 @@ mod tests {
         model::create_demo(&p).unwrap();
         let code = "Field Age\n\tAfter\n\t\tIF Age > 100 THEN\n\t\t\tDIALOG \"Check the age\"\n\t\tELSE\n\t\t\tASSIGN Name = \"aged \" & Age\n\t\tEND\n\tEnd-After\nEnd-Field";
         let db = epi_data::db::Db::open(&p.display().to_string()).unwrap();
-        db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'", &[epi_data::db::Val::Text(code.into())]).unwrap();
+        db.exec(
+            "UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'",
+            &[epi_data::db::Val::Text(code.into())],
+        )
+        .unwrap();
         drop(db);
         let mut app = App::new(Some(p.display().to_string()), Some("Outbreak".into()), None);
-        let idx = |app: &App, n: &str| app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == n).unwrap();
+        let idx = |app: &App, n: &str| {
+            app.entry.as_ref().unwrap().form.fields.iter().position(|f| f.def.name == n).unwrap()
+        };
         let (age, name, id) = (idx(&app, "Age"), idx(&app, "Name"), idx(&app, "CaseID"));
         let e = app.entry.as_mut().unwrap();
         e.buf[id] = "A1".into();
@@ -2360,8 +3043,15 @@ mod tests {
         assert!(e.save().unwrap());
         let gid = e.records[0].global_id.clone();
 
-        let typed = |n: &str| vec![("CaseID".to_string(), "A1".to_string()), ("Name".to_string(), n.to_string())];
-        app.offer = Some(recovery::Pending { project: p.display().to_string(), form: "Outbreak".into(), record: Some(gid.clone()), values: typed("Aye Aye Myint") });
+        let typed = |n: &str| {
+            vec![("CaseID".to_string(), "A1".to_string()), ("Name".to_string(), n.to_string())]
+        };
+        app.offer = Some(recovery::Pending {
+            project: p.display().to_string(),
+            form: "Outbreak".into(),
+            record: Some(gid.clone()),
+            values: typed("Aye Aye Myint"),
+        });
         app.restore();
         let e = app.entry.as_ref().unwrap();
         assert_eq!(e.at, Position::Record(0));
@@ -2370,7 +3060,12 @@ mod tests {
         assert!(app.offer.is_none());
 
         // the record gone: the typing becomes a new record
-        app.offer = Some(recovery::Pending { project: p.display().to_string(), form: "Outbreak".into(), record: Some("no-such-record".into()), values: typed("Ba Ba") });
+        app.offer = Some(recovery::Pending {
+            project: p.display().to_string(),
+            form: "Outbreak".into(),
+            record: Some("no-such-record".into()),
+            values: typed("Ba Ba"),
+        });
         app.restore();
         let e = app.entry.as_ref().unwrap();
         assert_eq!(e.at, Position::New);
@@ -2414,18 +3109,28 @@ mod tests {
         for len in [0, 2, form.fields.len()] {
             let mut buf = vec![String::new(); len];
             let mut out = ctx.run_ui(Default::default(), |ui| {
-                egui::CentralPanel::default().show(ui, |ui| { fields_grid(ui, "t", &form, page, &mut buf, &[], &[], &[], &Extra::default()); });
+                egui::CentralPanel::default().show(ui, |ui| {
+                    fields_grid(ui, "t", &form, page, &mut buf, &[], &[], &[], &Extra::default());
+                });
             });
             out.textures_delta.clear(); // headless: nothing uploads the fonts
-
         }
     }
 
     #[test]
     fn server_addresses() {
-        let sv = Server { host: "10.0.0.5".into(), port: "5432".into(), database: "survey".into(), user: "mya".into(), ..Default::default() };
+        let sv = Server {
+            host: "10.0.0.5".into(),
+            port: "5432".into(),
+            database: "survey".into(),
+            user: "mya".into(),
+            ..Default::default()
+        };
         assert_eq!(sv.url(), "postgresql://mya@10.0.0.5:5432/survey");
-        assert_eq!(Server { database: "survey".into(), ..Default::default() }.url(), "postgresql:///survey");
+        assert_eq!(
+            Server { database: "survey".into(), ..Default::default() }.url(),
+            "postgresql:///survey"
+        );
         let full = with_password(&sv.url(), "p@ss word");
         assert_eq!(full, "postgresql://mya:p%40ss%20word@10.0.0.5:5432/survey");
         assert_eq!(redact(&full), sv.url());
@@ -2449,7 +3154,13 @@ mod tests {
         assert!(app.entry.is_some() && app.mode == Mode::Design);
         let e = app.entry.as_mut().unwrap();
         let page = e.form.pages[0].page_id;
-        e.project.add_field("Cases", page, &epi_data::project::FieldDef::new("Name", "Name", FieldType::Text)).unwrap();
+        e.project
+            .add_field(
+                "Cases",
+                page,
+                &epi_data::project::FieldDef::new("Name", "Name", FieldType::Text),
+            )
+            .unwrap();
         e.reload().unwrap();
         e.buf[0] = "Ma Hla".into();
         assert!(e.save().unwrap());
@@ -2462,7 +3173,6 @@ mod tests {
         again.create_project(&format!("{server}epitest_enter"), "Cases");
         assert!(again.designer.create_error.unwrap().contains("already holds"));
     }
-
 
     #[test]
     fn designer_with_templates_and_a_sheet_draws() {
@@ -2478,14 +3188,26 @@ mod tests {
         std::fs::write(&csv, "Name,Age\nMya,3\nHla,40\n").unwrap();
         let data = epi_data::open(&csv, None).unwrap();
         let (template, design) = templates::from_sheet(&data, "People").unwrap();
-        app.designer.sheet = Some(design::SheetPlan { file: csv, form_name: "People".into(), template, design, data, bring_rows: true });
+        app.designer.sheet = Some(design::SheetPlan {
+            file: csv,
+            form_name: "People".into(),
+            template,
+            design,
+            data,
+            bring_rows: true,
+        });
         let ctx = egui::Context::default();
         for w in [800.0, 1600.0] {
-            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, 900.0))), ..Default::default() };
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(w, 900.0),
+                )),
+                ..Default::default()
+            };
             let mut out = ctx.run_ui(input, |ui| app.design_view(ui));
             out.textures_delta.clear();
         }
         assert!(app.designer.sheet.is_some());
     }
-
 }

@@ -147,7 +147,10 @@ fn dollar(sql: &str) -> String {
 
 /// SQLite table definitions in PostgreSQL's words.
 fn pg_ddl(sql: &str) -> String {
-    let mut s = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY").replace("INTEGER PRIMARY KEY", "BIGSERIAL PRIMARY KEY").replace(" COLLATE NOCASE", "");
+    let mut s = sql
+        .replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+        .replace("INTEGER PRIMARY KEY", "BIGSERIAL PRIMARY KEY")
+        .replace(" COLLATE NOCASE", "");
     for (a, b) in [(" INTEGER", " BIGINT"), (" REAL", " DOUBLE PRECISION"), (" BLOB", " BYTEA")] {
         s = s.replace(a, b);
     }
@@ -164,7 +167,11 @@ impl std::fmt::Debug for PgVal<'_> {
 }
 
 impl postgres::types::ToSql for PgVal<'_> {
-    fn to_sql(&self, ty: &postgres::types::Type, out: &mut postgres::types::private::BytesMut) -> Result<postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
+    fn to_sql(
+        &self,
+        ty: &postgres::types::Type,
+        out: &mut postgres::types::private::BytesMut,
+    ) -> Result<postgres::types::IsNull, Box<dyn std::error::Error + Sync + Send>> {
         use postgres::types::Type as T;
         match (self.0, ty) {
             (Val::Null, _) => Ok(postgres::types::IsNull::Yes),
@@ -236,14 +243,21 @@ impl Db {
     /// Open a SQLite file for reading only.
     pub fn sqlite_read(path: &std::path::Path) -> Result<Db, DataError> {
         use rusqlite::OpenFlags as F;
-        let c = rusqlite::Connection::open_with_flags(path, F::SQLITE_OPEN_READ_ONLY | F::SQLITE_OPEN_NO_MUTEX).map_err(sqlerr)?;
+        let c = rusqlite::Connection::open_with_flags(
+            path,
+            F::SQLITE_OPEN_READ_ONLY | F::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(sqlerr)?;
         Ok(Db { initializing: false, b: RefCell::new(Backend::Sqlite(c)) })
     }
 
     /// Connect to PostgreSQL: postgresql://user:password@host:port/database
     /// (or postgresql:///database for this computer's server, as you).
     pub fn postgres(url: &str) -> Result<Db, DataError> {
-        let mut cfg: postgres::Config = url.trim().parse().map_err(|e| DataError::Sql(format!("the database address is not right: {e}")))?;
+        let mut cfg: postgres::Config = url
+            .trim()
+            .parse()
+            .map_err(|e| DataError::Sql(format!("the database address is not right: {e}")))?;
         if cfg.get_hosts().is_empty() {
             // this computer: the usual socket folders, then TCP
             for d in ["/var/run/postgresql", "/tmp"] {
@@ -267,13 +281,19 @@ impl Db {
         }
         cfg.connect_timeout(std::time::Duration::from_secs(10));
         cfg.application_name("Epi Info Sieben");
-        let c = cfg.connect(postgres::NoTls).map_err(|e| DataError::Sql(format!("could not connect to the database: {e}")))?;
+        let c = cfg
+            .connect(postgres::NoTls)
+            .map_err(|e| DataError::Sql(format!("could not connect to the database: {e}")))?;
         Ok(Db { initializing: false, b: RefCell::new(Backend::Pg(c)) })
     }
 
     /// A file path or a postgresql:// address.
     pub fn open(location: &str) -> Result<Db, DataError> {
-        if is_url(location) { Db::postgres(location) } else { Db::sqlite(std::path::Path::new(location)) }
+        if is_url(location) {
+            Db::postgres(location)
+        } else {
+            Db::sqlite(std::path::Path::new(location))
+        }
     }
 
     pub fn is_pg(&self) -> bool {
@@ -289,7 +309,8 @@ impl Db {
             }
             Backend::Pg(c) => {
                 let p: Vec<PgVal> = params.iter().map(PgVal).collect();
-                let refs: Vec<&(dyn postgres::types::ToSql + Sync)> = p.iter().map(|v| v as &(dyn postgres::types::ToSql + Sync)).collect();
+                let refs: Vec<&(dyn postgres::types::ToSql + Sync)> =
+                    p.iter().map(|v| v as &(dyn postgres::types::ToSql + Sync)).collect();
                 c.execute(dollar(sql).as_str(), &refs).map_err(sqlerr)
             }
         }
@@ -312,7 +333,11 @@ impl Db {
                 let mut st = c.prepare(sql).map_err(sqlerr)?;
                 let n = st.column_count();
                 let rows = st
-                    .query_map(rusqlite::params_from_iter(p), |r| (0..n).map(|i| r.get::<_, rusqlite::types::Value>(i).map(from_lite)).collect::<Result<Vec<_>, _>>())
+                    .query_map(rusqlite::params_from_iter(p), |r| {
+                        (0..n)
+                            .map(|i| r.get::<_, rusqlite::types::Value>(i).map(from_lite))
+                            .collect::<Result<Vec<_>, _>>()
+                    })
                     .map_err(sqlerr)?
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(sqlerr)?;
@@ -320,8 +345,13 @@ impl Db {
             }
             Backend::Pg(c) => {
                 let p: Vec<PgVal> = params.iter().map(PgVal).collect();
-                let refs: Vec<&(dyn postgres::types::ToSql + Sync)> = p.iter().map(|v| v as &(dyn postgres::types::ToSql + Sync)).collect();
-                Ok(c.query(dollar(sql).as_str(), &refs).map_err(sqlerr)?.iter().map(pg_row).collect())
+                let refs: Vec<&(dyn postgres::types::ToSql + Sync)> =
+                    p.iter().map(|v| v as &(dyn postgres::types::ToSql + Sync)).collect();
+                Ok(c.query(dollar(sql).as_str(), &refs)
+                    .map_err(sqlerr)?
+                    .iter()
+                    .map(pg_row)
+                    .collect())
             }
         }
     }
@@ -329,8 +359,20 @@ impl Db {
     /// A query's column names and rows.
     pub fn table_rows(&self, sql: &str) -> Result<(Vec<String>, Vec<Vec<Val>>), DataError> {
         let names = match &mut *self.b.borrow_mut() {
-            Backend::Sqlite(c) => c.prepare(sql).map_err(sqlerr)?.column_names().iter().map(|s| s.to_string()).collect(),
-            Backend::Pg(c) => c.prepare(sql).map_err(sqlerr)?.columns().iter().map(|col| col.name().to_string()).collect(),
+            Backend::Sqlite(c) => c
+                .prepare(sql)
+                .map_err(sqlerr)?
+                .column_names()
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            Backend::Pg(c) => c
+                .prepare(sql)
+                .map_err(sqlerr)?
+                .columns()
+                .iter()
+                .map(|col| col.name().to_string())
+                .collect(),
         };
         Ok((names, self.rows(sql, &[])?))
     }
@@ -348,7 +390,9 @@ impl Db {
     /// Insert a row and return its new `id_column` value.
     pub fn insert(&self, sql: &str, params: &[Val], id_column: &str) -> Result<i64, DataError> {
         if self.is_pg() {
-            self.value(&format!("{sql} RETURNING {id_column}"), params)?.int().ok_or_else(|| DataError::Sql("no id came back".into()))
+            self.value(&format!("{sql} RETURNING {id_column}"), params)?
+                .int()
+                .ok_or_else(|| DataError::Sql("no id came back".into()))
         } else {
             self.exec(sql, params)?;
             match &*self.b.borrow() {
@@ -417,7 +461,11 @@ impl Tx<'_> {
 impl Drop for Tx<'_> {
     fn drop(&mut self) {
         if !self.done {
-            let _ = self.db.batch(if self.db.initializing { "ROLLBACK TO design_step; RELEASE design_step" } else { "ROLLBACK" });
+            let _ = self.db.batch(if self.db.initializing {
+                "ROLLBACK TO design_step; RELEASE design_step"
+            } else {
+                "ROLLBACK"
+            });
         }
     }
 }
@@ -428,12 +476,19 @@ mod tests {
 
     #[test]
     fn sql_for_postgres() {
-        assert_eq!(dollar("SELECT a FROM t WHERE b = ?1 AND c = '?x' AND d = ?12"), "SELECT a FROM t WHERE b = $1 AND c = '?x' AND d = $12");
+        assert_eq!(
+            dollar("SELECT a FROM t WHERE b = ?1 AND c = '?x' AND d = ?12"),
+            "SELECT a FROM t WHERE b = $1 AND c = '?x' AND d = $12"
+        );
         assert_eq!(
             pg_ddl("CREATE TABLE \"Cases\" (UniqueKey INTEGER PRIMARY KEY AUTOINCREMENT, Age REAL, Photo BLOB, Name TEXT NOT NULL UNIQUE COLLATE NOCASE, N INTEGER)"),
             "CREATE TABLE \"Cases\" (UniqueKey BIGSERIAL PRIMARY KEY, Age DOUBLE PRECISION, Photo BYTEA, Name TEXT NOT NULL UNIQUE, N BIGINT)"
         );
-        assert!(is_url("postgresql://me@server/survey") && is_url(" postgres:///x") && !is_url("survey.db"));
+        assert!(
+            is_url("postgresql://me@server/survey")
+                && is_url(" postgres:///x")
+                && !is_url("survey.db")
+        );
     }
 
     #[test]
@@ -442,7 +497,8 @@ mod tests {
         let _ = std::fs::remove_file(&p);
         let db = Db::sqlite(&p).unwrap();
         db.batch("CREATE TABLE t (Id INTEGER PRIMARY KEY, Name TEXT, X REAL)").unwrap();
-        let id = db.insert("INSERT INTO t (Name, X) VALUES (?1, ?2)", &vals!["a", 1.5], "Id").unwrap();
+        let id =
+            db.insert("INSERT INTO t (Name, X) VALUES (?1, ?2)", &vals!["a", 1.5], "Id").unwrap();
         assert_eq!(id, 1);
         {
             let _tx = db.begin().unwrap();
@@ -452,7 +508,17 @@ mod tests {
         db.exec("INSERT INTO t (Name, X) VALUES (?1, ?2)", &vals![Some("b"), None::<f64>]).unwrap();
         tx.commit().unwrap();
         let r = db.rows("SELECT Name, X FROM t ORDER BY Id", &[]).unwrap();
-        assert_eq!(r, vec![vec![Val::Text("a".into()), Val::Real(1.5)], vec![Val::Text("b".into()), Val::Null]]);
-        assert!(db.has_table("T").unwrap() && db.has_column("t", "name").unwrap() && !db.has_column("t", "nope").unwrap());
+        assert_eq!(
+            r,
+            vec![
+                vec![Val::Text("a".into()), Val::Real(1.5)],
+                vec![Val::Text("b".into()), Val::Null]
+            ]
+        );
+        assert!(
+            db.has_table("T").unwrap()
+                && db.has_column("t", "name").unwrap()
+                && !db.has_column("t", "nope").unwrap()
+        );
     }
 }

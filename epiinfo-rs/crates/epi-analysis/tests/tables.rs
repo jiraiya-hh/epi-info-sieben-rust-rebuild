@@ -1,7 +1,8 @@
 use epi_analysis::{crosstab, TableStats};
 use epi_data::csv_reader::read_csv;
 
-const DATA: &str = "Ate,Ill,Group\nYes,Yes,A\nYes,Yes,B\nYes,No,C\nNo,Yes,A\nNo,No,B\nNo,No,C\nNo,No,A\nYes,,B\n";
+const DATA: &str =
+    "Ate,Ill,Group\nYes,Yes,A\nYes,Yes,B\nYes,No,C\nNo,Yes,A\nNo,No,B\nNo,No,C\nNo,No,A\nYes,,B\n";
 
 #[test]
 fn two_by_two_puts_yes_first() {
@@ -35,7 +36,10 @@ fn strata_share_rows_and_columns() {
     let s = epi_analysis::crosstab_strata(&d, "Ate", "Ill", "Group").unwrap();
     assert_eq!(s.strata.iter().map(|(l, _)| l.as_str()).collect::<Vec<_>>(), ["A", "B", "C"]);
     assert_eq!(s.strata_missing, 1);
-    assert!(s.strata.iter().all(|(_, t)| t.row_labels == ["Yes", "No"] && t.col_labels == ["Yes", "No"]));
+    assert!(s
+        .strata
+        .iter()
+        .all(|(_, t)| t.row_labels == ["Yes", "No"] && t.col_labels == ["Yes", "No"]));
     assert_eq!(s.strata[2].1.counts, [[0, 0], [1, 1]]);
     // Strata add up to the crude table (of records with a stratum).
     let sum: u64 = s.strata.iter().map(|(_, t)| t.counts.iter().flatten().sum::<u64>()).sum();

@@ -14,15 +14,34 @@ fn esc(t: &str) -> String {
 /// the line.
 fn filled(f: &epi_data::project::FieldDef, v: &str) -> String {
     let v = v.trim();
-    let boxes = |c: &[String], show: &dyn Fn(&str) -> String, on: &dyn Fn(&str) -> bool| c.iter().map(|x| format!("<span class=\"opt\">{} {}</span>", if on(x) { "☒" } else { "☐" }, esc(&show(x)))).collect::<String>();
+    let boxes = |c: &[String], show: &dyn Fn(&str) -> String, on: &dyn Fn(&str) -> bool| {
+        c.iter()
+            .map(|x| {
+                format!(
+                    "<span class=\"opt\">{} {}</span>",
+                    if on(x) { "☒" } else { "☐" },
+                    esc(&show(x))
+                )
+            })
+            .collect::<String>()
+    };
     match f.kind {
         FieldType::YesNo | FieldType::Checkbox => {
             let yes = v.eq_ignore_ascii_case("yes");
             let no = v.eq_ignore_ascii_case("no");
-            format!("<span class=\"opt\">{} Yes</span><span class=\"opt\">{} No</span>", if yes { "☒" } else { "☐" }, if no { "☒" } else { "☐" })
+            format!(
+                "<span class=\"opt\">{} Yes</span><span class=\"opt\">{} No</span>",
+                if yes { "☒" } else { "☐" },
+                if no { "☒" } else { "☐" }
+            )
         }
         FieldType::LegalValues => boxes(&f.choices, &|x| x.to_string(), &|x| x.trim() == v),
-        FieldType::Option => boxes(&f.choices, &|x| x.to_string(), &|x| f.choices.iter().position(|c| c == x).is_some_and(|k| k.to_string() == v || x.trim() == v)),
+        FieldType::Option => boxes(&f.choices, &|x| x.to_string(), &|x| {
+            f.choices
+                .iter()
+                .position(|c| c == x)
+                .is_some_and(|k| k.to_string() == v || x.trim() == v)
+        }),
         FieldType::CommentLegal => boxes(
             &f.choices,
             &|x| {
@@ -32,9 +51,14 @@ fn filled(f: &epi_data::project::FieldDef, v: &str) -> String {
             },
             &|x| x.trim() == v || comment_code(x) == v,
         ),
-        FieldType::Image => format!("<small>{}</small>", if v.is_empty() { "no photo" } else { "photo in the record" }),
+        FieldType::Image => format!(
+            "<small>{}</small>",
+            if v.is_empty() { "no photo" } else { "photo in the record" }
+        ),
         FieldType::Grid => format!("<pre>{}</pre>", esc(v)),
-        FieldType::Related => format!("<small>→ see the {} sheet</small>", esc(f.related.as_deref().unwrap_or(""))),
+        FieldType::Related => {
+            format!("<small>→ see the {} sheet</small>", esc(f.related.as_deref().unwrap_or("")))
+        }
         _ if v.is_empty() => "<span class=\"line\"></span>".into(),
         _ => format!("<span class=\"val\">{}</span>", esc(v)),
     }
@@ -42,9 +66,15 @@ fn filled(f: &epi_data::project::FieldDef, v: &str) -> String {
 
 /// The answer space for a field.
 fn answer(f: &epi_data::project::FieldDef) -> String {
-    let boxes = |c: &[String], show: &dyn Fn(&str) -> String| c.iter().map(|x| format!("<span class=\"opt\">☐ {}</span>", esc(&show(x)))).collect::<String>();
+    let boxes = |c: &[String], show: &dyn Fn(&str) -> String| {
+        c.iter()
+            .map(|x| format!("<span class=\"opt\">☐ {}</span>", esc(&show(x))))
+            .collect::<String>()
+    };
     match f.kind {
-        FieldType::YesNo | FieldType::Checkbox => "<span class=\"opt\">☐ Yes</span><span class=\"opt\">☐ No</span>".into(),
+        FieldType::YesNo | FieldType::Checkbox => {
+            "<span class=\"opt\">☐ Yes</span><span class=\"opt\">☐ No</span>".into()
+        }
         FieldType::Option | FieldType::LegalValues => boxes(&f.choices, &|x| x.to_string()),
         FieldType::CommentLegal => boxes(&f.choices, &|x| {
             let code = comment_code(x);
@@ -52,12 +82,15 @@ fn answer(f: &epi_data::project::FieldDef) -> String {
             format!("{rest} ({code})")
         }),
         FieldType::Codes => {
-            let first: Vec<String> = f.code_table.iter().skip(1).filter_map(|r| r.first().cloned()).collect();
+            let first: Vec<String> =
+                f.code_table.iter().skip(1).filter_map(|r| r.first().cloned()).collect();
             boxes(&first, &|x| x.to_string())
         }
         FieldType::Multiline => "<div class=\"area\"></div>".into(),
         FieldType::Date => "<span class=\"line short\"></span> <small>YYYY-MM-DD</small>".into(),
-        FieldType::DateTime => "<span class=\"line short\"></span> <small>YYYY-MM-DD HH:MM</small>".into(),
+        FieldType::DateTime => {
+            "<span class=\"line short\"></span> <small>YYYY-MM-DD HH:MM</small>".into()
+        }
         FieldType::Time => "<span class=\"line tiny\"></span> <small>HH:MM</small>".into(),
         FieldType::Number => {
             let range = match (&f.lower, &f.upper) {
@@ -68,20 +101,34 @@ fn answer(f: &epi_data::project::FieldDef) -> String {
         }
         FieldType::Image => "<div class=\"area photo\">photo</div>".into(),
         FieldType::Grid => {
-            let head: String = f.grid.iter().map(|c| format!("<th>{}</th>", esc(&c.text))).collect();
+            let head: String =
+                f.grid.iter().map(|c| format!("<th>{}</th>", esc(&c.text))).collect();
             let blank: String = f.grid.iter().map(|_| "<td></td>").collect();
-            format!("<table class=\"grid\"><tr>{head}</tr>{}</table>", format!("<tr>{blank}</tr>").repeat(5))
+            format!(
+                "<table class=\"grid\"><tr>{head}</tr>{}</table>",
+                format!("<tr>{blank}</tr>").repeat(5)
+            )
         }
-        FieldType::Mirror => "<span class=\"line short\"></span> <small>(copy from earlier)</small>".into(),
+        FieldType::Mirror => {
+            "<span class=\"line short\"></span> <small>(copy from earlier)</small>".into()
+        }
         FieldType::AutoId => "<small>(made by the computer)</small>".into(),
-        FieldType::Related => format!("<small>→ continue on the {} sheet</small>", esc(f.related.as_deref().unwrap_or(""))),
+        FieldType::Related => format!(
+            "<small>→ continue on the {} sheet</small>",
+            esc(f.related.as_deref().unwrap_or(""))
+        ),
         _ => "<span class=\"line\"></span>".into(),
     }
 }
 
 /// A condition in words for paper: (+) is Yes, (-) No, (.) blank.
 fn plain(e: &str) -> String {
-    e.replace("(+)", "Yes").replace("(-)", "No").replace("(.)", "blank").replace("<>", "is not").replace(">=", "≥").replace("<=", "≤")
+    e.replace("(+)", "Yes")
+        .replace("(-)", "No")
+        .replace("(.)", "blank")
+        .replace("<>", "is not")
+        .replace(">=", "≥")
+        .replace("<=", "≤")
 }
 
 fn question(f: &epi_data::project::FieldDef, rules: &[Rule], value: Option<&str>) -> String {
@@ -93,8 +140,14 @@ fn question(f: &epi_data::project::FieldDef, rules: &[Rule], value: Option<&str>
     let mut notes = String::new();
     for r in rules.iter().filter(|r| r.field.eq_ignore_ascii_case(&f.name)) {
         match r.kind {
-            RuleKind::ShowIf => notes.push_str(&format!("<div class=\"note\">Only if {}</div>", esc(&plain(&r.expression)))),
-            RuleKind::Calculate => notes.push_str(&format!("<div class=\"note\">Worked out later: {}</div>", esc(&r.expression))),
+            RuleKind::ShowIf => notes.push_str(&format!(
+                "<div class=\"note\">Only if {}</div>",
+                esc(&plain(&r.expression))
+            )),
+            RuleKind::Calculate => notes.push_str(&format!(
+                "<div class=\"note\">Worked out later: {}</div>",
+                esc(&r.expression)
+            )),
             _ => {}
         }
     }
@@ -112,7 +165,12 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
 
 /// The form filled with records (each its title and its values, in the
 /// form's field order), one record after another, to print.
-pub fn html_records(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<String>)]) -> String {
+pub fn html_records(
+    project: &str,
+    form: &Form,
+    rules: &[Rule],
+    records: &[(String, Vec<String>)],
+) -> String {
     page(project, form, rules, records)
 }
 
@@ -121,35 +179,54 @@ fn page(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<Stri
     let list: &[(String, Vec<String>)] = if records.is_empty() { &blank } else { records };
     let mut body = String::new();
     for (r, (title, vals)) in list.iter().enumerate() {
-    let fill = !records.is_empty();
-    if fill {
-        body.push_str(&format!("<h2 class=\"rec{}\">{}</h2>", if r > 0 { " break" } else { "" }, esc(title)));
-    }
-    for (k, p) in form.pages.iter().enumerate() {
-        let brk = k > 0 && !fill;
-        body.push_str(&format!("<section{}><h2>{}</h2>", if brk { " class=\"break\"" } else { "" }, esc(&p.name)));
-        for (g, rows) in crate::model::page_blocks(form, Some(p.page_id), |_| true) {
-            let mut inner = String::new();
-            for row in rows {
-                inner.push_str(&format!("<div class=\"row\" style=\"grid-template-columns: repeat({}, 1fr)\">", row.len()));
-                for i in row {
-                    let v = fill.then(|| vals.get(i).map(String::as_str).unwrap_or(""));
-                    inner.push_str(&question(&form.fields[i].def, rules, v));
-                }
-                inner.push_str("</div>");
-            }
-            match g {
-                Some(g) => {
-                    let t = &form.fields[g].def;
-                    body.push_str(&format!("<fieldset><legend>{}</legend>{inner}</fieldset>", esc(if t.prompt.is_empty() { &t.name } else { &t.prompt })));
-                }
-                None => body.push_str(&inner),
-            }
+        let fill = !records.is_empty();
+        if fill {
+            body.push_str(&format!(
+                "<h2 class=\"rec{}\">{}</h2>",
+                if r > 0 { " break" } else { "" },
+                esc(title)
+            ));
         }
-        body.push_str("</section>\n");
+        for (k, p) in form.pages.iter().enumerate() {
+            let brk = k > 0 && !fill;
+            body.push_str(&format!(
+                "<section{}><h2>{}</h2>",
+                if brk { " class=\"break\"" } else { "" },
+                esc(&p.name)
+            ));
+            for (g, rows) in crate::model::page_blocks(form, Some(p.page_id), |_| true) {
+                let mut inner = String::new();
+                for row in rows {
+                    inner.push_str(&format!(
+                        "<div class=\"row\" style=\"grid-template-columns: repeat({}, 1fr)\">",
+                        row.len()
+                    ));
+                    for i in row {
+                        let v = fill.then(|| vals.get(i).map(String::as_str).unwrap_or(""));
+                        inner.push_str(&question(&form.fields[i].def, rules, v));
+                    }
+                    inner.push_str("</div>");
+                }
+                match g {
+                    Some(g) => {
+                        let t = &form.fields[g].def;
+                        body.push_str(&format!(
+                            "<fieldset><legend>{}</legend>{inner}</fieldset>",
+                            esc(if t.prompt.is_empty() { &t.name } else { &t.prompt })
+                        ));
+                    }
+                    None => body.push_str(&inner),
+                }
+            }
+            body.push_str("</section>\n");
+        }
     }
-    }
-    let head = if records.is_empty() { "<span>Record no. ________ &nbsp; Interviewer ____________ &nbsp; Date ___________</span>".to_string() } else { format!("<span>{} record(s)</span>", records.len()) };
+    let head = if records.is_empty() {
+        "<span>Record no. ________ &nbsp; Interviewer ____________ &nbsp; Date ___________</span>"
+            .to_string()
+    } else {
+        format!("<span>{} record(s)</span>", records.len())
+    };
     format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{form}</title>\n<style>\n\
 body {{ font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: #111; max-width: 820px; margin: 24px auto; padding: 0 16px; font-size: 14px; }}\n\
@@ -181,19 +258,26 @@ table.grid {{ border-collapse: collapse; width: 100%; }} table.grid th, table.gr
 mod tests {
     #[test]
     fn blank_form_has_every_question_and_its_answer_space() {
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp-enter-tests");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("print.db");
         let _ = std::fs::remove_file(&p);
         crate::model::create_demo(&p).unwrap();
         let mut pr = epi_data::project::Project::open(&p).unwrap();
         let f = pr.form("Outbreak").unwrap();
-        pr.set_rule(&f, "Onset", epi_data::project::RuleKind::ShowIf, Some(("Ill = (+)", ""))).unwrap();
+        pr.set_rule(&f, "Onset", epi_data::project::RuleKind::ShowIf, Some(("Ill = (+)", "")))
+            .unwrap();
         let h = super::html("demo", &f, &pr.rules(&f).unwrap());
         for f in f.fields.iter() {
             assert!(h.contains(&super::esc(&f.def.prompt)), "{}", f.def.prompt);
         }
-        assert!(h.contains("☐ Male (1)") && h.contains("☐ Loikaw") && h.contains("(0 – 120)") && h.contains("Only if Ill = Yes"));
+        assert!(
+            h.contains("☐ Male (1)")
+                && h.contains("☐ Loikaw")
+                && h.contains("(0 – 120)")
+                && h.contains("Only if Ill = Yes")
+        );
         assert!(h.contains("class=\"break\"")); // page 2 on a new sheet
         if let Ok(out) = std::env::var("PRINT_OUT") {
             std::fs::write(out, &h).unwrap();
@@ -203,7 +287,8 @@ mod tests {
     /// Filled with a record: values on the lines, the chosen box ticked.
     #[test]
     fn printed_with_a_record() {
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp-enter-tests");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("print2.db");
         let _ = std::fs::remove_file(&p);
@@ -211,12 +296,25 @@ mod tests {
         let pr = epi_data::project::Project::open(&p).unwrap();
         let f = pr.form("Outbreak").unwrap();
         let mut vals = vec![String::new(); f.fields.len()];
-        let set = |v: &mut Vec<String>, n: &str, x: &str| v[f.fields.iter().position(|q| q.def.name == n).unwrap()] = x.into();
+        let set = |v: &mut Vec<String>, n: &str, x: &str| {
+            v[f.fields.iter().position(|q| q.def.name == n).unwrap()] = x.into()
+        };
         set(&mut vals, "Name", "Aye <Aye>");
         set(&mut vals, "Sex", "2- Female");
         set(&mut vals, "Village", "Demoso");
-        let h = super::html_records("demo", &f, &[], &[("Record 1".into(), vals.clone()), ("Record 2".into(), vals)]);
-        assert!(h.contains("Aye &lt;Aye&gt;") && h.contains("☒ Female (2)") && h.contains("☐ Male (1)") && h.contains("☒ Demoso"), "{h}");
+        let h = super::html_records(
+            "demo",
+            &f,
+            &[],
+            &[("Record 1".into(), vals.clone()), ("Record 2".into(), vals)],
+        );
+        assert!(
+            h.contains("Aye &lt;Aye&gt;")
+                && h.contains("☒ Female (2)")
+                && h.contains("☐ Male (1)")
+                && h.contains("☒ Demoso"),
+            "{h}"
+        );
         assert!(h.contains("2 record(s)") && h.contains("class=\"rec break\""));
         assert!(!h.contains("Record no. ____"));
     }

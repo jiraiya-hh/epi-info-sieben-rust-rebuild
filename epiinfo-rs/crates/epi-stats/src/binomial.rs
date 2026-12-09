@@ -89,7 +89,16 @@ pub fn binomial(n: u64, x: u64, p: f64) -> BinomialResult {
 
     let (ci_lower, ci_upper) = clopper_pearson(n, x, 0.95);
 
-    BinomialResult { less, less_equal, equal, greater_equal, greater, p_two_tailed, ci_lower, ci_upper }
+    BinomialResult {
+        less,
+        less_equal,
+        equal,
+        greater_equal,
+        greater,
+        p_two_tailed,
+        ci_lower,
+        ci_upper,
+    }
 }
 
 #[cfg(test)]

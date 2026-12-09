@@ -33,7 +33,10 @@ fn matches_r() {
             }
         };
         let (a, b, c, d, conf) = (
-            get("a").unwrap(), get("b").unwrap(), get("c").unwrap(), get("d").unwrap(),
+            get("a").unwrap(),
+            get("b").unwrap(),
+            get("c").unwrap(),
+            get("d").unwrap(),
             get("conf").unwrap(),
         );
         let r = TwoByTwo::new(a, b, c, d).analyze(conf);

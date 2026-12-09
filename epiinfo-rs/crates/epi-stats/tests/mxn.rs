@@ -31,7 +31,13 @@ fn chi_square_matches_cdc_and_r() {
         if (p.chi_square - v[0]).abs() > 1e-9 * v[0].max(1.0) {
             bad.push(format!("{t:?}: chi rust={} cdc={}", p.chi_square, v[0]));
         }
-        let flag = if p.min_expected < 1.0 { 1.0 } else if p.min_expected < 5.0 { 5.0 } else { 0.0 };
+        let flag = if p.min_expected < 1.0 {
+            1.0
+        } else if p.min_expected < 5.0 {
+            5.0
+        } else {
+            0.0
+        };
         if flag != v[1] || p.df != v[2] {
             bad.push(format!("{t:?}: flag/df rust={flag}/{} cdc={}/{}", p.df, v[1], v[2]));
         }
@@ -44,7 +50,9 @@ fn chi_square_matches_cdc_and_r() {
     }
     for (t, v) in parse(include_str!("fixtures/mxn_r.csv")) {
         let p = pearson(&as_f64(&t));
-        if (p.chi_square - v[0]).abs() > 1e-9 * v[0].max(1.0) || (p.p - v[2]).abs() > 1e-12_f64.max(1e-9 * v[2]) {
+        if (p.chi_square - v[0]).abs() > 1e-9 * v[0].max(1.0)
+            || (p.p - v[2]).abs() > 1e-12_f64.max(1e-9 * v[2])
+        {
             bad.push(format!("{t:?}: rust=({}, {}) r=({}, {})", p.chi_square, p.p, v[0], v[2]));
         }
     }
@@ -79,7 +87,8 @@ fn fisher_vs_cdc() {
     let r_rows = parse(include_str!("fixtures/mxn_r.csv"));
     let (mut agree, mut cdc_wrong, mut unconfirmed) = (0, 0, 0);
     let mut bad = Vec::new();
-    for ((t, v), (_, rv)) in parse(include_str!("fixtures/mxn_oracle.csv")).into_iter().zip(r_rows) {
+    for ((t, v), (_, rv)) in parse(include_str!("fixtures/mxn_oracle.csv")).into_iter().zip(r_rows)
+    {
         if v[4].is_nan() {
             continue;
         }
@@ -115,13 +124,18 @@ fn simulated_fisher_agrees_with_exact() {
         }
         let exact = v[3];
         let res = fisher(&t);
-        let sim = if res.method == FisherMethod::Exact { fisher_simulated(&t, b, 7) } else { res.p };
+        let sim =
+            if res.method == FisherMethod::Exact { fisher_simulated(&t, b, 7) } else { res.p };
         let n_sim = if res.method == FisherMethod::Exact { b } else { 10_000 };
         let se = (exact * (1.0 - exact) / n_sim as f64).sqrt().max(1.0 / n_sim as f64);
         if (sim - exact).abs() > 4.0 * se + 1.0 / n_sim as f64 {
             bad.push(format!("{t:?}: simulated {sim} vs exact {exact} (se {se:.2e})"));
         }
-        if res.method == FisherMethod::Exact { checked += 1 } else { fallback_checked += 1 }
+        if res.method == FisherMethod::Exact {
+            checked += 1
+        } else {
+            fallback_checked += 1
+        }
     }
     println!("simulated vs exact: {checked} tables, plus {fallback_checked} that fell back to simulation");
     assert!(fallback_checked >= 5);

@@ -28,7 +28,10 @@ fn permanent_survives_a_new_session_and_undefine_removes_it() {
             .unwrap(),
         )
         .unwrap();
-        assert_eq!(s.data.as_ref().unwrap().column("Saved").unwrap().data.display(0).as_deref(), Some("99"));
+        assert_eq!(
+            s.data.as_ref().unwrap().column("Saved").unwrap().data.display(0).as_deref(),
+            Some("99")
+        );
         assert!(s.data.as_ref().unwrap().column("Gone").is_none());
     }
 
@@ -38,7 +41,10 @@ fn permanent_survives_a_new_session_and_undefine_removes_it() {
     let saved = s.data.as_ref().unwrap().column("Saved").unwrap();
     assert_eq!(saved.data.display(0).as_deref(), Some("99"));
     assert_eq!(saved.data.display(1).as_deref(), Some("99"));
-    assert_eq!(s.data.as_ref().unwrap().column("Plus").unwrap().data.display(0).as_deref(), Some("100"));
+    assert_eq!(
+        s.data.as_ref().unwrap().column("Plus").unwrap().data.display(0).as_deref(),
+        Some("100")
+    );
 
     let file = home.join("settings").join("permanent-variables.json");
     let text = std::fs::read_to_string(&file).unwrap();

@@ -19,13 +19,15 @@ pub mod tables;
 mod values;
 pub mod weights;
 
-pub use freq::{freq, FreqOptions, FreqRow, FreqTable};
 pub use coxph::{coxph, coxph_extended, coxph_weighted, CoxResult, TimeFunction};
+pub use freq::{freq, FreqOptions, FreqRow, FreqTable};
 pub use kmsurvival::{kmsurvival, KmResult};
-pub use logistic::{logistic, logistic_matched, logistic_no_intercept, logistic_weighted, LogisticResult};
+pub use logistic::{
+    logistic, logistic_matched, logistic_no_intercept, logistic_weighted, LogisticResult,
+};
+pub use means::{means, MeansResult};
 pub use model::{ModelError, TermSpec};
 pub use regress::{regress, regress_no_intercept, regress_weighted, RegressResult};
-pub use means::{means, MeansResult};
 pub use tables::{crosstab, crosstab_strata, CrossTab, StratifiedTables, TableStats};
 
 pub mod desktop;

@@ -80,9 +80,27 @@ impl CaseControlPanel {
         let mut resync = false;
         egui::Grid::new("cc_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
             confidence_row(ui, "cc_conf", &mut self.confidence);
-            input(ui, "Power", "Chance of detecting the association if it is real. 80% is usual.", &mut self.power, "%");
-            input(ui, "Ratio of controls to cases", "1 for one control per case; up to 4 adds power.", &mut self.ratio, "");
-            resync |= input(ui, "% of controls exposed", "Expected exposure in the source population.", &mut self.pct_controls_exposed, "%");
+            input(
+                ui,
+                "Power",
+                "Chance of detecting the association if it is real. 80% is usual.",
+                &mut self.power,
+                "%",
+            );
+            input(
+                ui,
+                "Ratio of controls to cases",
+                "1 for one control per case; up to 4 adds power.",
+                &mut self.ratio,
+                "",
+            );
+            resync |= input(
+                ui,
+                "% of controls exposed",
+                "Expected exposure in the source population.",
+                &mut self.pct_controls_exposed,
+                "%",
+            );
             ui.label(RichText::new("Effect to detect (either one):").weak());
             ui.end_row();
             if input(ui, "Odds ratio", "", &mut self.odds_ratio, "") {
@@ -117,8 +135,10 @@ impl CaseControlPanel {
         );
         ui.add_space(12.0);
         ui.label(
-            RichText::new("CC = continuity correction; it gives the largest, most conservative sample.")
-                .weak(),
+            RichText::new(
+                "CC = continuity correction; it gives the largest, most conservative sample.",
+            )
+            .weak(),
         );
     }
 }

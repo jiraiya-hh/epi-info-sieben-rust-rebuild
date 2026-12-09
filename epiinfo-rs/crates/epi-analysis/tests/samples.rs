@@ -61,7 +61,10 @@ fn oswego_vanilla_by_ill() {
     use epi_analysis::{crosstab, TableStats};
     let Some(d) = project("Sample/Sample.mdb", "Oswego") else { return };
     let t = crosstab(&d, "VANILLA", "ILL", None).unwrap();
-    assert_eq!((t.row_labels.clone(), t.col_labels.clone()), (vec!["Yes".to_string(), "No".into()], vec!["Yes".to_string(), "No".into()]));
+    assert_eq!(
+        (t.row_labels.clone(), t.col_labels.clone()),
+        (vec!["Yes".to_string(), "No".into()], vec!["Yes".to_string(), "No".into()])
+    );
     assert_eq!(t.counts, [[43, 11], [3, 18]]);
     let TableStats::TwoByTwo(r) = t.stats(0.95).unwrap() else { panic!() };
     assert!((r.risk_ratio.value.unwrap() - 5.5741).abs() < 1e-4);
@@ -74,13 +77,14 @@ fn oswego_vanilla_by_ill() {
 fn oswego_vanilla_by_ill_by_sex() {
     let Some(d) = project("Sample/Sample.mdb", "Oswego") else { return };
     let s = epi_analysis::crosstab_strata(&d, "VANILLA", "ILL", "SEX").unwrap();
-    let counts: Vec<(&str, Vec<Vec<u64>>)> = s.strata.iter().map(|(l, t)| (l.as_str(), t.counts.clone())).collect();
-    assert_eq!(counts, [("Female", vec![vec![27, 4], vec![3, 10]]), ("Male", vec![vec![16, 7], vec![0, 8]])]);
-    let r = s.summary(0.95).unwrap();
+    let counts: Vec<(&str, Vec<Vec<u64>>)> =
+        s.strata.iter().map(|(l, t)| (l.as_str(), t.counts.clone())).collect();
     assert_eq!(
-        (r.crude.odds_ratio.value.unwrap() * 1e4).round() / 1e4,
-        23.4545
+        counts,
+        [("Female", vec![vec![27, 4], vec![3, 10]]), ("Male", vec![vec![16, 7], vec![0, 8]])]
     );
+    let r = s.summary(0.95).unwrap();
+    assert_eq!((r.crude.odds_ratio.value.unwrap() * 1e4).round() / 1e4, 23.4545);
     assert!((r.mh_odds_ratio.value.unwrap() - 37.6398).abs() < 1e-4);
     assert!(r.homogeneity.woolf_odds_ratio.value.is_nan()); // a zero cell
     assert!((r.homogeneity.breslow_day.value - 0.8156).abs() < 1e-4);
@@ -92,8 +96,11 @@ fn oswego_vanilla_by_ill_by_sex() {
 fn oswego_means_age_by_ill() {
     let Some(d) = project("Sample/Sample.mdb", "Oswego") else { return };
     let m = epi_analysis::means(&d, "AGE", Some("ILL")).unwrap();
-    let g: Vec<(&str, f64, f64, f64, f64, f64)> =
-        m.groups.iter().map(|(l, s)| (l.as_str(), s.obs, s.total, s.p25, s.median, s.p75)).collect();
+    let g: Vec<(&str, f64, f64, f64, f64, f64)> = m
+        .groups
+        .iter()
+        .map(|(l, s)| (l.as_str(), s.obs, s.total, s.p25, s.median, s.p75))
+        .collect();
     assert_eq!(g, [("No", 29.0, 955.0, 14.0, 35.0, 50.0), ("Yes", 46.0, 1806.0, 17.0, 38.5, 59.0)]);
     let t = m.tests.unwrap();
     let (pooled, welch) = t.t_tests.unwrap();
@@ -112,10 +119,17 @@ fn oswego_incubation_hours() {
     use epi_data::{Column, ColumnData};
     let Some(mut d) = project("Sample/Sample.mdb", "Oswego") else { return };
     assert_eq!(d.column("DATEONSET").unwrap().data.kind(), epi_data::Kind::DateTime);
-    let h = d.column("TIMESUPPER").unwrap().data.hours_until(&d.column("DATEONSET").unwrap().data).unwrap();
+    let h = d
+        .column("TIMESUPPER")
+        .unwrap()
+        .data
+        .hours_until(&d.column("DATEONSET").unwrap().data)
+        .unwrap();
     d.set_column(Column::new("INCUBATION", h));
     // only the ill
-    let ColumnData::YesNo(ill_col) = &d.column("ILL").unwrap().data else { panic!("ILL is yes/no") };
+    let ColumnData::YesNo(ill_col) = &d.column("ILL").unwrap().data else {
+        panic!("ILL is yes/no")
+    };
     let ill: Vec<usize> = (0..d.rows()).filter(|&i| ill_col[i] == Some(true)).collect();
     let ColumnData::Number(inc) = &d.column("INCUBATION").unwrap().data else { panic!() };
     let vals: Vec<f64> = ill.iter().filter_map(|&i| inc[i]).collect();
@@ -130,7 +144,8 @@ fn oswego_incubation_hours() {
 fn oswego_program() {
     use epi_analysis::program::{parse, Session};
     let Some(dir) = std::env::var_os("EPI_SAMPLES").map(PathBuf::from) else { return };
-    let program = parse(r#"
+    let program = parse(
+        r#"
 * Oswego church supper, April 1940
 READ {Sample.mdb}:Oswego
 DEFINE Incubation NUMERIC
@@ -144,7 +159,8 @@ TABLES VANILLA ILL
 SELECT ILL = (+)
 MEANS Incubation
 FREQ AgeGroup
-"#)
+"#,
+    )
     .unwrap();
     let mut s = Session::new(dir.join("Sample"));
     s.run(&program).unwrap_or_else(|e| panic!("{e}\n{}", s.output));
@@ -169,7 +185,10 @@ fn sample_project_programs() {
         .flatten()
         .flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten())
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb") || x.eq_ignore_ascii_case("accdb")))
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("mdb") || x.eq_ignore_ascii_case("accdb"))
+        })
         .collect();
     files.sort();
     let mut found: Vec<(PathBuf, Vec<(String, String)>)> = Vec::new();
@@ -196,7 +215,8 @@ fn sample_project_programs() {
     let (f, programs) = &found[0];
     let name = &programs[0].0;
     let mut s = epi_analysis::program::Session::new(f.parent().unwrap().to_path_buf());
-    let program = epi_analysis::program::parse(&format!("RUNPGM {{{}}}:{:?}\n", f.display(), name)).unwrap();
+    let program =
+        epi_analysis::program::parse(&format!("RUNPGM {{{}}}:{:?}\n", f.display(), name)).unwrap();
     // Listing above already proved the rows; running a sample program may
     // READ its own data, so its own errors are not the point here.
     let _ = s.run(&program);
@@ -214,7 +234,9 @@ fn runpgm_project_statistics_gets_past_read() {
     if !project.is_file() {
         return;
     }
-    let program = epi_analysis::program::parse(&format!("RUNPGM {{{}}}:Statistics\n", project.display())).unwrap();
+    let program =
+        epi_analysis::program::parse(&format!("RUNPGM {{{}}}:Statistics\n", project.display()))
+            .unwrap();
     let mut s = epi_analysis::program::Session::new(dir.clone());
     let _ = s.run(&program);
     assert!(s.output.contains("\n  READ "), "did not get past its READ line:\n{}", s.output);

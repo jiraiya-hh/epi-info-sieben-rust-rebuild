@@ -20,7 +20,11 @@ pub fn short(v: f64) -> String {
 /// "95%", "99.9%".
 pub fn level(c: f64) -> String {
     let p = c * 100.0;
-    if (p - p.round()).abs() < 1e-9 { format!("{p:.0}%") } else { format!("{}%", short(p)) }
+    if (p - p.round()).abs() < 1e-9 {
+        format!("{p:.0}%")
+    } else {
+        format!("{}%", short(p))
+    }
 }
 
 /// Confidence-level drop-down row for a grid.
@@ -43,7 +47,9 @@ pub fn input(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, uni
     let changed = ui
         .horizontal(|ui| {
             let r = ui.add(
-                egui::TextEdit::singleline(value).desired_width(100.0).align(egui::Align2::RIGHT_CENTER),
+                egui::TextEdit::singleline(value)
+                    .desired_width(100.0)
+                    .align(egui::Align2::RIGHT_CENTER),
             );
             ui.label(RichText::new(unit).weak());
             r.changed()
@@ -61,7 +67,13 @@ pub fn right(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) {
 }
 
 /// Kelsey / Fleiss / Fleiss-with-CC result table with the two group names.
-pub fn sizes_table(ui: &mut egui::Ui, id: &str, group1: &str, group2: &str, rows: [(&str, &GroupSizes); 3]) {
+pub fn sizes_table(
+    ui: &mut egui::Ui,
+    id: &str,
+    group1: &str,
+    group2: &str,
+    rows: [(&str, &GroupSizes); 3],
+) {
     egui::Grid::new(id).striped(true).spacing([32.0, 6.0]).min_col_width(90.0).show(ui, |ui| {
         ui.label("");
         right(ui, RichText::new(group1).strong());

@@ -23,7 +23,9 @@ impl BinomialPanel {
             return Err(String::new());
         }
         let whole = |s: &str, name: &str| {
-            s.trim().parse::<u64>().map_err(|_| format!("{name} must be a whole number, 0 or more."))
+            s.trim()
+                .parse::<u64>()
+                .map_err(|_| format!("{name} must be a whole number, 0 or more."))
         };
         let x = whole(&self.numerator, "Numerator")?;
         let n = whole(&self.total, "Total observations")?;
@@ -47,9 +49,21 @@ impl BinomialPanel {
         ui.add_space(12.0);
 
         egui::Grid::new("binom_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
-            input(ui, "Numerator", "Number with the characteristic, e.g. cases.", &mut self.numerator, "");
+            input(
+                ui,
+                "Numerator",
+                "Number with the characteristic, e.g. cases.",
+                &mut self.numerator,
+                "",
+            );
             input(ui, "Total observations", "Number observed in all.", &mut self.total, "");
-            input(ui, "Expected percentage", "The standard to compare against.", &mut self.expected, "%");
+            input(
+                ui,
+                "Expected percentage",
+                "The standard to compare against.",
+                &mut self.expected,
+                "%",
+            );
         });
         ui.add_space(8.0);
         if ui.button("Reset to example").clicked() {
@@ -65,22 +79,26 @@ impl BinomialPanel {
 
         ui.label(RichText::new("Probability that the number of cases is").heading().size(16.0));
         ui.add_space(4.0);
-        egui::Grid::new("binom_results").striped(true).spacing([32.0, 6.0]).min_col_width(80.0).show(ui, |ui| {
-            for (sign, v) in [
-                ("<", r.less),
-                ("≤", r.less_equal),
-                ("=", r.equal),
-                ("≥", r.greater_equal),
-                (">", r.greater),
-            ] {
-                ui.label(format!("{sign} {x}"));
-                right(ui, fmt_p(v));
+        egui::Grid::new("binom_results")
+            .striped(true)
+            .spacing([32.0, 6.0])
+            .min_col_width(80.0)
+            .show(ui, |ui| {
+                for (sign, v) in [
+                    ("<", r.less),
+                    ("≤", r.less_equal),
+                    ("=", r.equal),
+                    ("≥", r.greater_equal),
+                    (">", r.greater),
+                ] {
+                    ui.label(format!("{sign} {x}"));
+                    right(ui, fmt_p(v));
+                    ui.end_row();
+                }
+                ui.label(RichText::new("Two-tailed p-value").strong());
+                right(ui, RichText::new(fmt_p(r.p_two_tailed)).strong());
                 ui.end_row();
-            }
-            ui.label(RichText::new("Two-tailed p-value").strong());
-            right(ui, RichText::new(fmt_p(r.p_two_tailed)).strong());
-            ui.end_row();
-        });
+            });
 
         ui.add_space(16.0);
         let (lo, hi) = r.ci_counts(n);
@@ -112,5 +130,9 @@ impl BinomialPanel {
 }
 
 fn fmt_p(p: f64) -> String {
-    if p != 0.0 && p < 1e-6 { format!("{p:.3e}") } else { format!("{p:.7}") }
+    if p != 0.0 && p < 1e-6 {
+        format!("{p:.3e}")
+    } else {
+        format!("{p:.7}")
+    }
 }

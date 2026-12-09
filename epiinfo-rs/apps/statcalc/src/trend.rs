@@ -33,7 +33,8 @@ impl TrendPanel {
             if r.iter().all(|c| c.trim().is_empty()) {
                 break;
             }
-            let (Some(score), Some(cases), Some(controls)) = (parse(&r[0]), parse(&r[1]), parse(&r[2]))
+            let (Some(score), Some(cases), Some(controls)) =
+                (parse(&r[0]), parse(&r[1]), parse(&r[2]))
             else {
                 if r.iter().any(|c| !c.trim().is_empty() && parse(c).is_none()) {
                     return Err(format!("Row {} has something that is not a number.", i + 1));
@@ -129,9 +130,17 @@ impl TrendPanel {
 }
 
 fn fmt_or(v: f64) -> String {
-    if v.is_finite() { format!("{v:.3}") } else { "Undefined".into() }
+    if v.is_finite() {
+        format!("{v:.3}")
+    } else {
+        "Undefined".into()
+    }
 }
 
 fn fmt_p(p: f64) -> String {
-    if p < 1e-4 { format!("{p:.2e}") } else { format!("{p:.4}") }
+    if p < 1e-4 {
+        format!("{p:.2e}")
+    } else {
+        format!("{p:.4}")
+    }
 }

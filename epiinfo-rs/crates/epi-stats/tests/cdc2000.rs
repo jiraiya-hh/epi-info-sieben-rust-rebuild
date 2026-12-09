@@ -51,13 +51,8 @@ fn modified_z_cutoffs() {
             "wtstat" => WeightForStature,
             _ => panic!(),
         };
-        let score = cdc::at(
-            series,
-            Sex::Boy,
-            c[2].parse().unwrap(),
-            c[3].parse().unwrap(),
-        )
-        .unwrap();
+        let score =
+            cdc::at(series, Sex::Boy, c[2].parse().unwrap(), c[3].parse().unwrap()).unwrap();
         assert_eq!(score.flagged, c[4] == "1", "{line}");
     }
 }

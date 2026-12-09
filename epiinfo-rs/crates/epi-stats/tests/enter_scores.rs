@@ -9,15 +9,9 @@ fn csharp_grid() {
         if c[0] == "CDC 2000" && c[1] == "WtLgth" {
             continue;
         }
-        let z = enter::score(
-            c[0],
-            c[1],
-            n(2),
-            n(3),
-            if n(4) == 1. { Sex::Boy } else { Sex::Girl },
-        )
-        .unwrap()
-        .unwrap();
+        let z = enter::score(c[0], c[1], n(2), n(3), if n(4) == 1. { Sex::Boy } else { Sex::Girl })
+            .unwrap()
+            .unwrap();
         max = max.max((z - n(5)).abs());
         assert_eq!(enter::percentile(z), Some(n(6)), "{line}");
         count += 1;

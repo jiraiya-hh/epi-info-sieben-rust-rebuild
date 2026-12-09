@@ -42,22 +42,48 @@ pub struct StepSeries {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {
     /// Contiguous intervals; series stack.
-    EpiCurve { bins: Vec<String>, series: Vec<Series> },
+    EpiCurve {
+        bins: Vec<String>,
+        series: Vec<Series>,
+    },
     /// Separate categories; series side by side or stacked.
-    Columns { categories: Vec<String>, series: Vec<Series>, stacked: bool },
+    Columns {
+        categories: Vec<String>,
+        series: Vec<Series>,
+        stacked: bool,
+    },
     /// Step functions on a numeric x axis (y from 0).
-    Steps { series: Vec<StepSeries>, y_max: Option<f64> },
+    Steps {
+        series: Vec<StepSeries>,
+        y_max: Option<f64>,
+    },
     /// Horizontal bars, one per category (series side by side).
-    Bars { categories: Vec<String>, series: Vec<Series> },
+    Bars {
+        categories: Vec<String>,
+        series: Vec<Series>,
+    },
     /// Lines through the categories in order; `area` fills under them
     /// (stacked when there are several series).
-    Lines { categories: Vec<String>, series: Vec<Series>, area: bool },
+    Lines {
+        categories: Vec<String>,
+        series: Vec<Series>,
+        area: bool,
+    },
     /// Parts of a whole, as a ring (donut) with each share labelled.
-    Pie { slices: Vec<(String, f64)> },
-    BoxPlot { groups: Vec<BoxGroup> },
+    Pie {
+        slices: Vec<(String, f64)>,
+    },
+    BoxPlot {
+        groups: Vec<BoxGroup>,
+    },
     /// Points on two numeric axes.
-    Scatter { points: Vec<(f64, f64)> },
-    Growth { points: Vec<(f64, f64)>, curves: Vec<[f64; 4]> },
+    Scatter {
+        points: Vec<(f64, f64)>,
+    },
+    Growth {
+        points: Vec<(f64, f64)>,
+        curves: Vec<[f64; 4]>,
+    },
     /// A map: shaded areas and/or points, already projected (x east,
     /// y north; any units, drawn to fit with the same scale both ways).
     Map(MapPlot),
@@ -100,7 +126,9 @@ fn base64(b: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut o = String::with_capacity(b.len().div_ceil(3) * 4);
     for c in b.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
         for k in 0..4 {
             if k <= c.len() {
                 o.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);
@@ -172,7 +200,9 @@ const LIGHT: Palette = Palette {
     muted: "#66645e",
     grid: "#e1e0d9",
     axis: "#c3c2b7",
-    series: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
+    series: [
+        "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948",
+    ],
 };
 
 const DARK: Palette = Palette {
@@ -182,7 +212,9 @@ const DARK: Palette = Palette {
     muted: "#898781",
     grid: "#2c2c2a",
     axis: "#383835",
-    series: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"],
+    series: [
+        "#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767",
+    ],
 };
 
 /// Series beyond the palette are folded by the caller (into "Other"); here
@@ -207,7 +239,11 @@ pub fn nice_axis(max: f64, target: usize) -> (f64, f64) {
     }
     let raw = max / target as f64;
     let mag = 10f64.powf(raw.log10().floor());
-    let step = [1.0, 2.0, 2.5, 5.0, 10.0].iter().map(|m| m * mag).find(|s| *s >= raw).unwrap_or(10.0 * mag);
+    let step = [1.0, 2.0, 2.5, 5.0, 10.0]
+        .iter()
+        .map(|m| m * mag)
+        .find(|s| *s >= raw)
+        .unwrap_or(10.0 * mag);
     (step, (max / step).ceil() * step)
 }
 
@@ -221,7 +257,11 @@ pub fn nice_range(lo: f64, hi: f64, target: usize) -> (f64, f64, f64) {
     }
     let raw = (hi - lo) / target as f64;
     let mag = 10f64.powf(raw.log10().floor());
-    let step = [1.0, 2.0, 2.5, 5.0, 10.0].iter().map(|m| m * mag).find(|s| *s >= raw).unwrap_or(10.0 * mag);
+    let step = [1.0, 2.0, 2.5, 5.0, 10.0]
+        .iter()
+        .map(|m| m * mag)
+        .find(|s| *s >= raw)
+        .unwrap_or(10.0 * mag);
     ((lo / step).floor() * step, step, (hi / step).ceil() * step)
 }
 
@@ -321,14 +361,32 @@ impl Frame {
 }
 
 /// Title, legend, y grid with ticks, axis titles. Returns the plot frame.
-fn chrome(o: &mut String, c: &Chart, p: &Palette, width: f64, height: f64, y_lo: f64, y_top: f64, y_step: f64, names: &[String], percent: bool) -> Frame {
+fn chrome(
+    o: &mut String,
+    c: &Chart,
+    p: &Palette,
+    width: f64,
+    height: f64,
+    y_lo: f64,
+    y_top: f64,
+    y_step: f64,
+    names: &[String],
+    percent: bool,
+) -> Frame {
     let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
     let top = header(o, c, p, width, names);
-    let ticks: Vec<f64> = (0..).map(|k| y_lo + k as f64 * y_step).take_while(|v| *v <= y_top + 1e-9).collect();
-    let tick_label = |v: f64| if percent { format!("{}%", fmt_tick(v * 100.0)) } else { fmt_tick(v) };
+    let ticks: Vec<f64> =
+        (0..).map(|k| y_lo + k as f64 * y_step).take_while(|v| *v <= y_top + 1e-9).collect();
+    let tick_label =
+        |v: f64| if percent { format!("{}%", fmt_tick(v * 100.0)) } else { fmt_tick(v) };
     let label_w = ticks.iter().map(|v| text_w(&tick_label(*v), 11.0)).fold(0.0, f64::max);
     let left = 16.0 + if c.y_title.is_empty() { 0.0 } else { 20.0 } + label_w + 8.0;
-    let f = Frame { left, top: top + 10.0, right: width - 20.0, bottom: height - if c.x_title.is_empty() { 44.0 } else { 62.0 } };
+    let f = Frame {
+        left,
+        top: top + 10.0,
+        right: width - 20.0,
+        bottom: height - if c.x_title.is_empty() { 44.0 } else { 62.0 },
+    };
     for v in &ticks {
         let y = f.bottom - (v - y_lo) / (y_top - y_lo) * f.h();
         let line = if v.abs() < 1e-12 || *v == y_lo { p.axis } else { p.grid };
@@ -371,41 +429,71 @@ impl MapView {
         let [x0, y0, x1, y1] = bounds;
         let [left, top, right, bottom] = frame;
         let (w, h) = (x1 - x0, y1 - y0);
-        if w < 0.0 || h < 0.0 || right <= left || bottom <= top { return None; }
+        if w < 0.0 || h < 0.0 || right <= left || bottom <= top {
+            return None;
+        }
         let pad = (w.max(h) * 0.05).max(1e-6);
-        let scale = zoom * ((right-left)/(w+2.0*pad)).min((bottom-top)/(h+2.0*pad));
-        let origin = ((left+right-(x0+x1)*scale)/2.0+pan.0, (top+bottom+(y0+y1)*scale)/2.0+pan.1);
-        (scale.is_finite() && scale > 0.0 && origin.0.is_finite() && origin.1.is_finite()).then_some(Self {scale, origin})
+        let scale = zoom * ((right - left) / (w + 2.0 * pad)).min((bottom - top) / (h + 2.0 * pad));
+        let origin = (
+            (left + right - (x0 + x1) * scale) / 2.0 + pan.0,
+            (top + bottom + (y0 + y1) * scale) / 2.0 + pan.1,
+        );
+        (scale.is_finite() && scale > 0.0 && origin.0.is_finite() && origin.1.is_finite())
+            .then_some(Self { scale, origin })
     }
 
-    pub fn screen(&self, x: f64, y: f64) -> (f64,f64) {
-        (self.origin.0+x*self.scale, self.origin.1-y*self.scale)
+    pub fn screen(&self, x: f64, y: f64) -> (f64, f64) {
+        (self.origin.0 + x * self.scale, self.origin.1 - y * self.scale)
     }
 
-    pub fn projected(&self, x: f64, y: f64) -> (f64,f64) {
-        ((x-self.origin.0)/self.scale, (self.origin.1-y)/self.scale)
+    pub fn projected(&self, x: f64, y: f64) -> (f64, f64) {
+        ((x - self.origin.0) / self.scale, (self.origin.1 - y) / self.scale)
     }
 }
 
-fn draw_map(o: &mut String, c: &Chart, p: &Palette, m: &MapPlot, dark: bool, width: f64, height: f64) {
+fn draw_map(
+    o: &mut String,
+    c: &Chart,
+    p: &Palette,
+    m: &MapPlot,
+    dark: bool,
+    width: f64,
+    height: f64,
+) {
     let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
     let groups = &m.groups;
     let head = header(o, c, p, width, groups);
     let legend_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
     let note_h = if m.note.is_empty() { 0.0 } else { 18.0 };
-    let (left, right, top, bottom) = (16.0, width - 16.0, head + 8.0, height - 12.0 - legend_h - note_h);
+    let (left, right, top, bottom) =
+        (16.0, width - 16.0, head + 8.0, height - 12.0 - legend_h - note_h);
     // bounds of everything drawn
-    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-    for (x, y) in m.areas.iter().flat_map(|a| a.rings.iter().flatten().copied()).chain(m.points.iter().map(|q| (q.x, q.y))) {
+    let (mut x0, mut y0, mut x1, mut y1) =
+        (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for (x, y) in m
+        .areas
+        .iter()
+        .flat_map(|a| a.rings.iter().flatten().copied())
+        .chain(m.points.iter().map(|q| (q.x, q.y)))
+    {
         if x.is_finite() && y.is_finite() {
             (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
         }
     }
     if !x0.is_finite() {
-        writeln!(o, r#"<text x="{left}" y="{}" {font} font-size="13" fill="{}">Nothing to draw</text>"#, top + 20.0, p.muted).unwrap();
+        writeln!(
+            o,
+            r#"<text x="{left}" y="{}" {font} font-size="13" fill="{}">Nothing to draw</text>"#,
+            top + 20.0,
+            p.muted
+        )
+        .unwrap();
         return;
     }
-    let Some(view) = MapView::fit([x0, y0, x1, y1], [left, top, right, bottom], 1.0, (0.0, 0.0)) else { return };
+    let Some(view) = MapView::fit([x0, y0, x1, y1], [left, top, right, bottom], 1.0, (0.0, 0.0))
+    else {
+        return;
+    };
     let scale = view.scale;
     let px = |x| view.screen(x, 0.0).0;
     let py = |y| view.screen(0.0, y).1;
@@ -417,7 +505,8 @@ fn draw_map(o: &mut String, c: &Chart, p: &Palette, m: &MapPlot, dark: bool, wid
         writeln!(o, r#"<clipPath id="mapclip"><rect x="{left}" y="{top:.1}" width="{:.1}" height="{:.1}"/></clipPath><g clip-path="url(#mapclip)">"#, right - left, bottom - top).unwrap();
         for t in &m.background {
             // a hair of overlap hides seams between tiles
-            let (x, y, w, h) = (px(t.x0), py(t.y1), (t.x1 - t.x0) * scale + 0.5, (t.y1 - t.y0) * scale + 0.5);
+            let (x, y, w, h) =
+                (px(t.x0), py(t.y1), (t.x1 - t.x0) * scale + 0.5, (t.y1 - t.y0) * scale + 0.5);
             writeln!(o, r#"<image x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" preserveAspectRatio="none" href="data:image/png;base64,{}"/>"#, base64(&t.png)).unwrap();
         }
         writeln!(o, "</g>").unwrap();
@@ -445,7 +534,13 @@ fn draw_map(o: &mut String, c: &Chart, p: &Palette, m: &MapPlot, dark: bool, wid
         }
         let fill = match a.class {
             Some(k) => seq(dark, k, m.classes.len()),
-            None if m.classes.is_empty() => if dark { "#262625" } else { "#f2f1ec" },
+            None if m.classes.is_empty() => {
+                if dark {
+                    "#262625"
+                } else {
+                    "#f2f1ec"
+                }
+            }
             None => no_data,
         };
         let tip = match &a.value {
@@ -459,20 +554,42 @@ fn draw_map(o: &mut String, c: &Chart, p: &Palette, m: &MapPlot, dark: bool, wid
             (true, None) => ("none", 1.0),
             _ => (fill, 1.0),
         };
-        let stroke = if bg { "#52514e" } else if m.classes.is_empty() { p.axis } else { p.surface };
+        let stroke = if bg {
+            "#52514e"
+        } else if m.classes.is_empty() {
+            p.axis
+        } else {
+            p.surface
+        };
         writeln!(o, r#"<path d="{d}" fill="{fill}" fill-opacity="{op}" fill-rule="evenodd" stroke="{stroke}" stroke-width="{}" stroke-linejoin="round"><title>{}</title></path>"#, if bg { 1.2 } else { 0.8 }, esc(&tip)).unwrap();
     }
     let (r, op) = if m.points.len() > 500 { (2.5, 0.6) } else { (4.0, 0.9) };
     for q in &m.points {
         // a cluster: area grows with the count, the number inside
-        let (rr, oo) = if q.count > 1 { ((r + 3.0 * (q.count as f64).sqrt()).min(28.0), 0.8) } else { (r, op) };
+        let (rr, oo) = if q.count > 1 {
+            ((r + 3.0 * (q.count as f64).sqrt()).min(28.0), 0.8)
+        } else {
+            (r, op)
+        };
         // over shaded areas: a light halo and a dark edge, so a point shows
         // on any shade; with no groups, dark points
         let over = !m.classes.is_empty();
         if over {
-            writeln!(o, r#"<circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" pointer-events="none"/>"#, px(q.x), py(q.y), rr + 2.0, p.surface).unwrap();
+            writeln!(
+                o,
+                r#"<circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" pointer-events="none"/>"#,
+                px(q.x),
+                py(q.y),
+                rr + 2.0,
+                p.surface
+            )
+            .unwrap();
         }
-        let fill = if over && groups.is_empty() { p.ink } else { colour(p, if groups.is_empty() { 0 } else { q.group }) };
+        let fill = if over && groups.is_empty() {
+            p.ink
+        } else {
+            colour(p, if groups.is_empty() { 0 } else { q.group })
+        };
         let (edge, oo) = if over { (p.ink, 1.0) } else { (p.surface, oo) };
         writeln!(o, r#"<circle cx="{:.1}" cy="{:.1}" r="{rr:.1}" fill="{fill}" fill-opacity="{oo}" stroke="{edge}" stroke-width="1"><title>{}</title></circle>"#, px(q.x), py(q.y), esc(&q.label)).unwrap();
         if q.count > 1 {
@@ -490,7 +607,14 @@ fn draw_map(o: &mut String, c: &Chart, p: &Palette, m: &MapPlot, dark: bool, wid
         writeln!(o, r#"<rect x="{x:.1}" y="{:.1}" width="14" height="12" rx="2" fill="{}" stroke="{}" stroke-width="0.8"/><text x="{:.1}" y="{ly:.1}" {font} font-size="12" fill="{}">No data</text>"#, ly - 10.0, if bg { "none" } else { no_data }, if bg { p.ink2 } else { p.axis }, x + 19.0, p.ink2).unwrap();
     }
     if !m.note.is_empty() {
-        writeln!(o, r#"<text x="{left}" y="{:.1}" {font} font-size="11" fill="{}">{}</text>"#, height - 10.0, p.muted, esc(&m.note)).unwrap();
+        writeln!(
+            o,
+            r#"<text x="{left}" y="{:.1}" {font} font-size="11" fill="{}">{}</text>"#,
+            height - 10.0,
+            p.muted,
+            esc(&m.note)
+        )
+        .unwrap();
     }
     if bg && !m.credit.is_empty() {
         let w = text_w(&m.credit, 10.0) + 10.0;
@@ -516,7 +640,8 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
     writeln!(o, r#"<rect width="{width}" height="{height}" fill="{}"/>"#, p.surface).unwrap();
     match &c.kind {
         Kind::EpiCurve { bins, series } => {
-            let totals: Vec<f64> = (0..bins.len()).map(|i| series.iter().map(|s| s.values[i]).sum()).collect();
+            let totals: Vec<f64> =
+                (0..bins.len()).map(|i| series.iter().map(|s| s.values[i]).sum()).collect();
             let (step, top) = nice_axis(totals.iter().copied().fold(0.0, f64::max), 6);
             let names: Vec<String> = series.iter().map(|s| s.name.clone()).collect();
             let f = chrome(&mut o, c, p, width, height, 0.0, top, step, &names, false);
@@ -533,11 +658,23 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
                     }
                     let h = v / top * f.h();
                     let seg_gap = if Some(k) == last { 0.0 } else { gap }; // 2px surface gap between stacked parts
-                    let tip = if series.len() > 1 { format!("{bin} · {}: {}", s.name, fmt_tick(v)) } else { format!("{bin}: {}", fmt_tick(v)) };
+                    let tip = if series.len() > 1 {
+                        format!("{bin} · {}: {}", s.name, fmt_tick(v))
+                    } else {
+                        format!("{bin}: {}", fmt_tick(v))
+                    };
                     if Some(k) == last {
                         top_rounded(&mut o, x, y - h, slot - gap, h, 4.0, colour(p, k), &tip);
                     } else {
-                        plain_rect(&mut o, x, y - h + seg_gap, slot - gap, h - seg_gap, colour(p, k), &tip);
+                        plain_rect(
+                            &mut o,
+                            x,
+                            y - h + seg_gap,
+                            slot - gap,
+                            h - seg_gap,
+                            colour(p, k),
+                            &tip,
+                        );
                     }
                     y -= h;
                 }
@@ -547,7 +684,9 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
         Kind::Columns { categories, series, stacked } => {
             let n = categories.len().max(1);
             let max = if *stacked {
-                (0..categories.len()).map(|i| series.iter().map(|s| s.values[i]).sum::<f64>()).fold(0.0, f64::max)
+                (0..categories.len())
+                    .map(|i| series.iter().map(|s| s.values[i]).sum::<f64>())
+                    .fold(0.0, f64::max)
             } else {
                 series.iter().flat_map(|s| s.values.iter().copied()).fold(0.0, f64::max)
             };
@@ -566,7 +705,11 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
                 for (k, s) in series.iter().enumerate() {
                     let v = s.values[i];
                     let h = v / top * f.h();
-                    let tip = if series.len() > 1 { format!("{cat} · {}: {}", s.name, fmt_tick(v)) } else { format!("{cat}: {}", fmt_tick(v)) };
+                    let tip = if series.len() > 1 {
+                        format!("{cat} · {}: {}", s.name, fmt_tick(v))
+                    } else {
+                        format!("{cat}: {}", fmt_tick(v))
+                    };
                     if *stacked {
                         if v <= 0.0 {
                             continue;
@@ -578,19 +721,34 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
                         }
                         y -= h;
                     } else {
-                        top_rounded(&mut o, x0 + k as f64 * (bw + 2.0), f.bottom - h, bw, h, 4.0, colour(p, k), &tip);
+                        top_rounded(
+                            &mut o,
+                            x0 + k as f64 * (bw + 2.0),
+                            f.bottom - h,
+                            bw,
+                            h,
+                            4.0,
+                            colour(p, k),
+                            &tip,
+                        );
                     }
                 }
             }
             x_labels(&mut o, &f, p, categories, slot);
         }
         Kind::Steps { series, y_max } => {
-            let ymax = y_max.unwrap_or_else(|| series.iter().flat_map(|s| s.points.iter().map(|q| q.1)).fold(0.0, f64::max));
-            let (ystep, ytop) = if (ymax - 1.0).abs() < 1e-12 { (0.25, 1.0) } else { nice_axis(ymax, 5) };
+            let ymax = y_max.unwrap_or_else(|| {
+                series.iter().flat_map(|s| s.points.iter().map(|q| q.1)).fold(0.0, f64::max)
+            });
+            let (ystep, ytop) =
+                if (ymax - 1.0).abs() < 1e-12 { (0.25, 1.0) } else { nice_axis(ymax, 5) };
             let names: Vec<String> = series.iter().map(|s| s.name.clone()).collect();
             let percent = (ytop - 1.0).abs() < 1e-12;
             let f = chrome(&mut o, c, p, width, height, 0.0, ytop, ystep, &names, percent);
-            let xmax = series.iter().flat_map(|s| s.points.iter().chain(&s.marks).map(|q| q.0)).fold(0.0, f64::max);
+            let xmax = series
+                .iter()
+                .flat_map(|s| s.points.iter().chain(&s.marks).map(|q| q.0))
+                .fold(0.0, f64::max);
             let (xstep, xtop) = nice_axis(xmax, 8);
             let sx = |x: f64| f.left + x / xtop * f.w();
             let sy = |y: f64| f.bottom - y / ytop * f.h();
@@ -619,8 +777,14 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
             let (step, top) = nice_axis(max, 6);
             // title and legend; then category labels on the left, values along the bottom
             let head = header(&mut o, c, p, width, &names);
-            let label_w = categories.iter().map(|l| text_w(l, 12.0)).fold(0.0, f64::max).min(width * 0.35);
-            let f = Frame { left: 16.0 + label_w + 10.0, top: head + 6.0, right: width - 24.0, bottom: height - if c.x_title.is_empty() { 34.0 } else { 52.0 } };
+            let label_w =
+                categories.iter().map(|l| text_w(l, 12.0)).fold(0.0, f64::max).min(width * 0.35);
+            let f = Frame {
+                left: 16.0 + label_w + 10.0,
+                top: head + 6.0,
+                right: width - 24.0,
+                bottom: height - if c.x_title.is_empty() { 34.0 } else { 52.0 },
+            };
             for k in (0..).map(|k| k as f64 * step).take_while(|v| *v <= top + 1e-9) {
                 let x = f.left + k / top * f.w();
                 let line = if k == 0.0 { p.axis } else { p.grid };
@@ -639,8 +803,21 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
                 writeln!(o, r#"<text x="{:.2}" y="{:.2}" text-anchor="end" {font} font-size="12" fill="{}">{}</text>"#, f.left - 8.0, y0 + group / 2.0 + 4.0, p.ink2, esc(cat)).unwrap();
                 for (k, s) in series.iter().enumerate() {
                     let w = s.values[i] / top * f.w();
-                    let tip = if series.len() > 1 { format!("{cat} · {}: {}", s.name, fmt_tick(s.values[i])) } else { format!("{cat}: {}", fmt_tick(s.values[i])) };
-                    right_rounded(&mut o, f.left, y0 + k as f64 * (bh + 2.0), w, bh, 4.0, colour(p, k), &tip);
+                    let tip = if series.len() > 1 {
+                        format!("{cat} · {}: {}", s.name, fmt_tick(s.values[i]))
+                    } else {
+                        format!("{cat}: {}", fmt_tick(s.values[i]))
+                    };
+                    right_rounded(
+                        &mut o,
+                        f.left,
+                        y0 + k as f64 * (bh + 2.0),
+                        w,
+                        bh,
+                        4.0,
+                        colour(p, k),
+                        &tip,
+                    );
                 }
             }
         }
@@ -660,27 +837,40 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
             let sy = |v: f64| f.bottom - v / top * f.h();
             let mut below = vec![0.0; n];
             for (k, s) in series.iter().enumerate() {
-                let tops: Vec<f64> = (0..n).map(|i| if stacked { below[i] + s.values[i] } else { s.values[i] }).collect();
+                let tops: Vec<f64> = (0..n)
+                    .map(|i| if stacked { below[i] + s.values[i] } else { s.values[i] })
+                    .collect();
                 if *area {
                     let mut d = format!("M{:.2},{:.2}", sx(0), sy(tops[0]));
                     for i in 1..n {
                         write!(d, "L{:.2},{:.2}", sx(i), sy(tops[i])).unwrap();
                     }
                     for i in (0..n).rev() {
-                        write!(d, "L{:.2},{:.2}", sx(i), sy(if stacked { below[i] } else { 0.0 })).unwrap();
+                        write!(d, "L{:.2},{:.2}", sx(i), sy(if stacked { below[i] } else { 0.0 }))
+                            .unwrap();
                     }
                     let opacity = if stacked { 0.85 } else { 0.25 };
-                    writeln!(o, r#"<path d="{d}Z" fill="{}" fill-opacity="{opacity}"/>"#, colour(p, k)).unwrap();
+                    writeln!(
+                        o,
+                        r#"<path d="{d}Z" fill="{}" fill-opacity="{opacity}"/>"#,
+                        colour(p, k)
+                    )
+                    .unwrap();
                 }
                 let mut d = String::new();
                 for i in 0..n {
-                    write!(d, "{}{:.2},{:.2}", if i == 0 { "M" } else { "L" }, sx(i), sy(tops[i])).unwrap();
+                    write!(d, "{}{:.2},{:.2}", if i == 0 { "M" } else { "L" }, sx(i), sy(tops[i]))
+                        .unwrap();
                 }
                 writeln!(o, r#"<path d="{d}" fill="none" stroke="{}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>"#, colour(p, k)).unwrap();
                 // points with a surface ring; the tooltip carries the value
                 if n <= 60 {
                     for i in 0..n {
-                        let tip = if series.len() > 1 { format!("{} · {}: {}", categories[i], s.name, fmt_tick(s.values[i])) } else { format!("{}: {}", categories[i], fmt_tick(s.values[i])) };
+                        let tip = if series.len() > 1 {
+                            format!("{} · {}: {}", categories[i], s.name, fmt_tick(s.values[i]))
+                        } else {
+                            format!("{}: {}", categories[i], fmt_tick(s.values[i]))
+                        };
                         writeln!(o, r#"<circle cx="{:.2}" cy="{:.2}" r="4" fill="{}" stroke="{}" stroke-width="2"><title>{}</title></circle>"#, sx(i), sy(tops[i]), colour(p, k), p.surface, esc(&tip)).unwrap();
                     }
                 }
@@ -732,7 +922,11 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
         }
         Kind::BoxPlot { groups } => {
             let values = groups.iter().flat_map(|g| g.five.iter().chain(&g.outliers)).copied();
-            let (lo, step, hi) = nice_range(values.clone().fold(f64::INFINITY, f64::min), values.fold(f64::NEG_INFINITY, f64::max), 6);
+            let (lo, step, hi) = nice_range(
+                values.clone().fold(f64::INFINITY, f64::min),
+                values.fold(f64::NEG_INFINITY, f64::max),
+                6,
+            );
             let f = chrome(&mut o, c, p, width, height, lo, hi, step, &[], false);
             let y = |v: f64| f.bottom - (v - lo) / (hi - lo) * f.h();
             let slot = f.w() / groups.len().max(1) as f64;
@@ -741,26 +935,55 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
                 let x = f.left + slot * (i as f64 + 0.5);
                 let (left, right) = (x - half_width, x + half_width);
                 let [low, q1, median, q3, high] = group.five.map(y);
-                writeln!(o, r#"<g stroke="{}"><title>{}: {}</title>"#, p.ink, esc(&group.name), group.five.map(fmt_tick).join(", ")).unwrap();
+                writeln!(
+                    o,
+                    r#"<g stroke="{}"><title>{}: {}</title>"#,
+                    p.ink,
+                    esc(&group.name),
+                    group.five.map(fmt_tick).join(", ")
+                )
+                .unwrap();
                 writeln!(o, r#"<path d="M{x} {low} V{high} M{left} {low} H{right} M{left} {high} H{right}" fill="none"/>"#).unwrap();
                 writeln!(o, r#"<rect x="{left}" y="{q3}" width="{}" height="{}" fill="{}"/><path d="M{left} {median} H{right}" stroke-width="2"/>"#, 2.0 * half_width, q1-q3, colour(p, 0)).unwrap();
                 for value in &group.outliers {
-                    writeln!(o, r#"<circle cx="{x}" cy="{}" r="3" fill="{}"><title>{}</title></circle>"#, y(*value), p.surface, fmt_tick(*value)).unwrap();
+                    writeln!(
+                        o,
+                        r#"<circle cx="{x}" cy="{}" r="3" fill="{}"><title>{}</title></circle>"#,
+                        y(*value),
+                        p.surface,
+                        fmt_tick(*value)
+                    )
+                    .unwrap();
                 }
                 o.push_str("</g>");
             }
-            x_labels(&mut o, &f, p, &groups.iter().map(|g| g.name.clone()).collect::<Vec<_>>(), slot);
+            x_labels(
+                &mut o,
+                &f,
+                p,
+                &groups.iter().map(|g| g.name.clone()).collect::<Vec<_>>(),
+                slot,
+            );
         }
         Kind::Map(m) => draw_map(&mut o, c, p, m, theme == Theme::Dark, width, height),
         Kind::Scatter { points } | Kind::Growth { points, .. } => {
-            let curves = match &c.kind { Kind::Growth { curves, .. } => curves.as_slice(), _ => &[] };
+            let curves = match &c.kind {
+                Kind::Growth { curves, .. } => curves.as_slice(),
+                _ => &[],
+            };
             let xs = points.iter().map(|q| q.0).chain(curves.iter().map(|r| r[0]));
             let ys = points.iter().map(|q| q.1).chain(curves.iter().flat_map(|r| [r[1], r[3]]));
-            let (xlo, xhi) = (xs.clone().fold(f64::INFINITY, f64::min), xs.fold(f64::NEG_INFINITY, f64::max));
-            let (ylo, yhi) = (ys.clone().fold(f64::INFINITY, f64::min), ys.fold(f64::NEG_INFINITY, f64::max));
+            let (xlo, xhi) =
+                (xs.clone().fold(f64::INFINITY, f64::min), xs.fold(f64::NEG_INFINITY, f64::max));
+            let (ylo, yhi) =
+                (ys.clone().fold(f64::INFINITY, f64::min), ys.fold(f64::NEG_INFINITY, f64::max));
             let (x0, xstep, x1) = nice_range(xlo, xhi, 8);
             let (y0, ystep, y1) = nice_range(ylo, yhi, 6);
-            let names = if curves.is_empty() { Vec::new() } else { ["Visits", "5th percentile", "Median", "95th percentile"].map(String::from).to_vec() };
+            let names = if curves.is_empty() {
+                Vec::new()
+            } else {
+                ["Visits", "5th percentile", "Median", "95th percentile"].map(String::from).to_vec()
+            };
             let f = chrome(&mut o, c, p, width, height, y0, y1, ystep, &names, false);
             let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
             let sx = |x: f64| f.left + (x - x0) / (x1 - x0) * f.w();
@@ -770,12 +993,27 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
             }
             if !curves.is_empty() {
                 let mut line = |points: Vec<String>, index| {
-                    writeln!(o, r#"<polyline points="{}" fill="none" stroke="{}" stroke-width="2"/>"#, points.join(" "), colour(p, index)).unwrap();
+                    writeln!(
+                        o,
+                        r#"<polyline points="{}" fill="none" stroke="{}" stroke-width="2"/>"#,
+                        points.join(" "),
+                        colour(p, index)
+                    )
+                    .unwrap();
                 };
                 for index in 1..=3 {
-                    line(curves.iter().map(|r| format!("{:.2},{:.2}", sx(r[0]), sy(r[index]))).collect(), index);
+                    line(
+                        curves
+                            .iter()
+                            .map(|r| format!("{:.2},{:.2}", sx(r[0]), sy(r[index])))
+                            .collect(),
+                        index,
+                    );
                 }
-                line(points.iter().map(|&(x,y)| format!("{:.2},{:.2}", sx(x), sy(y))).collect(), 0);
+                line(
+                    points.iter().map(|&(x, y)| format!("{:.2},{:.2}", sx(x), sy(y))).collect(),
+                    0,
+                );
             }
             // many points: smaller and translucent so overlaps show
             let (r, op) = if points.len() > 500 { (3.0, 0.5) } else { (4.0, 0.85) };

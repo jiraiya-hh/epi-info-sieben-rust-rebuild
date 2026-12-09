@@ -40,7 +40,10 @@ fn matches_cdc() {
             bad.push(format!("{strata:?}: BD rust={} cdc={}", h.breslow_day.value, w[0]));
         }
         // Woolf: CDC gives inf/NaN with a zero cell; Rust NaN.
-        for (name, got, want) in [("Woolf OR", h.woolf_odds_ratio.value, w[2]), ("Woolf RR", h.woolf_risk_ratio.value, w[4])] {
+        for (name, got, want) in [
+            ("Woolf OR", h.woolf_odds_ratio.value, w[2]),
+            ("Woolf RR", h.woolf_risk_ratio.value, w[4]),
+        ] {
             let want = if want.is_finite() { want } else { f64::NAN };
             if !close(got, want, 1e-9, 1e-12) {
                 bad.push(format!("{strata:?}: {name} rust={got} cdc={want}"));
@@ -56,7 +59,10 @@ fn breslow_day_matches_epir() {
     for (strata, w) in parse(include_str!("fixtures/bd_r.csv")) {
         let h = analyze(&strata, 0.95).homogeneity.breslow_day_uncorrected;
         if !close(h.value, w[0], 1e-9, 1e-12) || !close(h.p, w[1], 1e-9, 1e-15) {
-            bad.push(format!("{strata:?}: BD rust=({}, {}) epiR=({}, {})", h.value, h.p, w[0], w[1]));
+            bad.push(format!(
+                "{strata:?}: BD rust=({}, {}) epiR=({}, {})",
+                h.value, h.p, w[0], w[1]
+            ));
         }
     }
     assert!(bad.is_empty(), "{} mismatches:\n{}", bad.len(), bad.join("\n"));

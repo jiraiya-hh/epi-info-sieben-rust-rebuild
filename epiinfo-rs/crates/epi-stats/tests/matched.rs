@@ -62,7 +62,10 @@ fn matches_cdc_where_cdc_is_right() {
         }
         // Two-tailed mid-p: CDC's twoFish value.
         if !close(m.mid_p_two_tailed, r[12], 1e-9) && !r[12].is_nan() {
-            bad.push(format!("{x},{y}: mid-p two-tailed rust={} cdc={}", m.mid_p_two_tailed, r[12]));
+            bad.push(format!(
+                "{x},{y}: mid-p two-tailed rust={} cdc={}",
+                m.mid_p_two_tailed, r[12]
+            ));
         }
         if x == 0 || y == 0 {
             continue; // CDC adds 0.5 to both cells; Rust does not.

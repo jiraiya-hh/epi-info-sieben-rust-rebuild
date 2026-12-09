@@ -26,12 +26,16 @@ fn prj_reads_the_data_file_beside_it() {
     )
     .unwrap();
 
-    let via_prj = epi_data::parts(&name_prj).unwrap_or_else(|e| panic!("{}: {e}", name_prj.display()));
-    let via_mdb = epi_data::parts(&name_mdb).unwrap_or_else(|e| panic!("{}: {e}", name_mdb.display()));
+    let via_prj =
+        epi_data::parts(&name_prj).unwrap_or_else(|e| panic!("{}: {e}", name_prj.display()));
+    let via_mdb =
+        epi_data::parts(&name_mdb).unwrap_or_else(|e| panic!("{}: {e}", name_mdb.display()));
     assert_eq!(via_prj, via_mdb);
 
-    let prj = epi_data::open(&name_prj, Some("Oswego")).unwrap_or_else(|e| panic!("{}: {e}", name_prj.display()));
-    let direct = epi_data::open(&name_mdb, Some("Oswego")).unwrap_or_else(|e| panic!("{}: {e}", name_mdb.display()));
+    let prj = epi_data::open(&name_prj, Some("Oswego"))
+        .unwrap_or_else(|e| panic!("{}: {e}", name_prj.display()));
+    let direct = epi_data::open(&name_mdb, Some("Oswego"))
+        .unwrap_or_else(|e| panic!("{}: {e}", name_mdb.display()));
     assert_eq!(prj.rows(), direct.rows());
     assert_eq!(prj.names(), direct.names());
 

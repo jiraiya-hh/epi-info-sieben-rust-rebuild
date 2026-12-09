@@ -20,9 +20,9 @@ use eframe::egui;
 mod dialogs;
 use dialogs::{Dialog, Vars};
 use epi_analysis::program::{parse, Ask, AskKind, Asker, RunError, Session, Stmt};
-use std::sync::mpsc::{channel, Receiver, Sender};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
 /// Command templates, grouped as in Epi Info's command tree. CAPITALS are
@@ -106,7 +106,10 @@ enum Block {
     Frequency(epi_analysis::report::FrequencyOutput, String),
     /// A TYPEOUT with formatting: the styled web-page fragment, plus the
     /// plain text for the window.
-    Typeout { html: String, plain: String },
+    Typeout {
+        html: String,
+        plain: String,
+    },
     /// A quiet marker, e.g. "Ran lines 3–4".
     Note(String),
     Error(String),
@@ -193,7 +196,9 @@ impl App {
             graphs: Vec::new(),
             run_id: 0,
             dataset: None,
-            status: "Write a program below, or pick a command on the left. Choose Run all to run it.".into(),
+            status:
+                "Write a program below, or pick a command on the left. Choose Run all to run it."
+                    .into(),
             dialog: None,
             vars: Vars::default(),
             preview: None,
@@ -202,7 +207,12 @@ impl App {
             var_filter: String::new(),
             save_as: None,
             last_saved: None,
-            shot: shot.map(|path| Screenshot { path, frames: 0, requested: false, done: Arc::new(AtomicBool::new(false)) }),
+            shot: shot.map(|path| Screenshot {
+                path,
+                frames: 0,
+                requested: false,
+                done: Arc::new(AtomicBool::new(false)),
+            }),
             running: None,
             asking: None,
             ctx: None,
@@ -225,7 +235,10 @@ impl App {
                     _ => format!("READ {{{}}}\n", f.display()),
                 };
                 app.status = if parts.len() > 1 {
-                    format!("Choose Run all to read the data. Other forms here: {}.", parts[1..].join(", "))
+                    format!(
+                        "Choose Run all to read the data. Other forms here: {}.",
+                        parts[1..].join(", ")
+                    )
                 } else {
                     "Choose Run all to read the data, then add commands below.".into()
                 };
@@ -340,9 +353,17 @@ impl App {
         let (dtx, drx) = channel();
         let wake = self.ctx.clone();
         // These commands leave column names, types and source values unchanged.
-        let reuse_vars = self.vars_from_session && program.iter().all(|cmd| matches!(cmd.stmt,
-            Stmt::Freq { .. } | Stmt::Select(_) | Stmt::Sort { .. } | Stmt::Tables { .. } | Stmt::Means { .. }
-        ));
+        let reuse_vars = self.vars_from_session
+            && program.iter().all(|cmd| {
+                matches!(
+                    cmd.stmt,
+                    Stmt::Freq { .. }
+                        | Stmt::Select(_)
+                        | Stmt::Sort { .. }
+                        | Stmt::Tables { .. }
+                        | Stmt::Means { .. }
+                )
+            });
         let cached = reuse_vars.then(|| self.vars.clone());
         std::thread::spawn(move || {
             let r = session.run(&program);
@@ -382,71 +403,109 @@ impl App {
     fn dialog_box(&mut self, ctx: &egui::Context) {
         let Some(a) = &mut self.asking else { return };
         let mut done: Option<Option<String>> = None;
-        egui::Window::new(a.ask.title.clone()).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-            ui.label(&a.ask.prompt);
-            ui.add_space(6.0);
-            let mut enter = false;
-            match &a.ask.kind {
-                AskKind::Message => {}
-                AskKind::YesNo => {
-                    ui.horizontal(|ui| {
-                        for v in ["Yes", "No"] {
-                            if ui.button(v).clicked() {
-                                done = Some(Some(v.to_string()));
+        egui::Window::new(a.ask.title.clone())
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.label(&a.ask.prompt);
+                ui.add_space(6.0);
+                let mut enter = false;
+                match &a.ask.kind {
+                    AskKind::Message => {}
+                    AskKind::YesNo => {
+                        ui.horizontal(|ui| {
+                            for v in ["Yes", "No"] {
+                                if ui.button(v).clicked() {
+                                    done = Some(Some(v.to_string()));
+                                }
                             }
-                        }
-                    });
-                }
-                AskKind::Choice(c) => {
-                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                        for v in c {
-                            ui.radio_value(&mut a.answer, v.clone(), v);
-                        }
-                    });
-                }
-                k => {
-                    let hint = match k {
-                        AskKind::Number => "a number".to_string(),
-                        AskKind::Date => "YYYY-MM-DD".to_string(),
-                        AskKind::DateTime => "YYYY-MM-DD HH:MM".to_string(),
-                        AskKind::Time => "HH:MM".to_string(),
-                        AskKind::File { write: true, extensions } => {
-                            if extensions.is_empty() { "file to write, e.g. ~/Documents/EpiInfo/out.csv".to_string() } else { format!("file to write ({})", extensions.join(", ")) }
-                        }
-                        AskKind::File { write: false, extensions } => {
-                            if extensions.is_empty() { "file to read, e.g. ~/Documents/EpiInfo/data.csv".to_string() } else { format!("file to read ({})", extensions.join(", ")) }
-                        }
-                        _ => String::new(),
-                    };
-                    ui.horizontal(|ui| {
-                        let r = ui.add(egui::TextEdit::singleline(&mut a.answer).hint_text(hint.as_str()).desired_width(240.0));
-                        r.request_focus();
-                        enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if let AskKind::File { write, extensions } = k {
-                            if ui.button("Choose…").on_hover_text("Open the file window").clicked() {
-                                let exts: Vec<&str> = if extensions.is_empty() {
-                                    (if *write { epi_ui::files::OUTPUT.1 } else { epi_ui::files::DATA.1 }).to_vec()
+                        });
+                    }
+                    AskKind::Choice(c) => {
+                        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                            for v in c {
+                                ui.radio_value(&mut a.answer, v.clone(), v);
+                            }
+                        });
+                    }
+                    k => {
+                        let hint = match k {
+                            AskKind::Number => "a number".to_string(),
+                            AskKind::Date => "YYYY-MM-DD".to_string(),
+                            AskKind::DateTime => "YYYY-MM-DD HH:MM".to_string(),
+                            AskKind::Time => "HH:MM".to_string(),
+                            AskKind::File { write: true, extensions } => {
+                                if extensions.is_empty() {
+                                    "file to write, e.g. ~/Documents/EpiInfo/out.csv".to_string()
                                 } else {
-                                    extensions.iter().map(String::as_str).collect()
-                                };
-                                let label = if *write { "Files to write" } else { "Data files" };
-                                let name = if *write { Some(epi_ui::files::file_name(&a.answer, "out.csv")) } else { None };
-                                self.files.show(ui.ctx(), "dialog", &a.ask.title, epi_ui::files::start_dir(&a.answer), (label, &exts), name.as_deref());
+                                    format!("file to write ({})", extensions.join(", "))
+                                }
                             }
-                        }
-                    });
+                            AskKind::File { write: false, extensions } => {
+                                if extensions.is_empty() {
+                                    "file to read, e.g. ~/Documents/EpiInfo/data.csv".to_string()
+                                } else {
+                                    format!("file to read ({})", extensions.join(", "))
+                                }
+                            }
+                            _ => String::new(),
+                        };
+                        ui.horizontal(|ui| {
+                            let r = ui.add(
+                                egui::TextEdit::singleline(&mut a.answer)
+                                    .hint_text(hint.as_str())
+                                    .desired_width(240.0),
+                            );
+                            r.request_focus();
+                            enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            if let AskKind::File { write, extensions } = k {
+                                if ui
+                                    .button("Choose…")
+                                    .on_hover_text("Open the file window")
+                                    .clicked()
+                                {
+                                    let exts: Vec<&str> = if extensions.is_empty() {
+                                        (if *write {
+                                            epi_ui::files::OUTPUT.1
+                                        } else {
+                                            epi_ui::files::DATA.1
+                                        })
+                                        .to_vec()
+                                    } else {
+                                        extensions.iter().map(String::as_str).collect()
+                                    };
+                                    let label =
+                                        if *write { "Files to write" } else { "Data files" };
+                                    let name = if *write {
+                                        Some(epi_ui::files::file_name(&a.answer, "out.csv"))
+                                    } else {
+                                        None
+                                    };
+                                    self.files.show(
+                                        ui.ctx(),
+                                        "dialog",
+                                        &a.ask.title,
+                                        epi_ui::files::start_dir(&a.answer),
+                                        (label, &exts),
+                                        name.as_deref(),
+                                    );
+                                }
+                            }
+                        });
+                    }
                 }
-            }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if !matches!(a.ask.kind, AskKind::YesNo) && (ui.button("OK").clicked() || enter) {
-                    done = Some(Some(a.answer.clone()));
-                }
-                if !matches!(a.ask.kind, AskKind::Message) && ui.button("Cancel").clicked() {
-                    done = Some(None);
-                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if !matches!(a.ask.kind, AskKind::YesNo) && (ui.button("OK").clicked() || enter)
+                    {
+                        done = Some(Some(a.answer.clone()));
+                    }
+                    if !matches!(a.ask.kind, AskKind::Message) && ui.button("Cancel").clicked() {
+                        done = Some(None);
+                    }
+                });
             });
-        });
         if let Some(answer) = done {
             let a = self.asking.take().expect("asking");
             let _ = a.reply.send(answer);
@@ -454,7 +513,13 @@ impl App {
     }
 
     /// Show what a finished run printed and drew.
-    fn finish(&mut self, mut session: Session, result: Result<(), RunError>, before: usize, label: Option<String>) {
+    fn finish(
+        &mut self,
+        mut session: Session,
+        result: Result<(), RunError>,
+        before: usize,
+        label: Option<String>,
+    ) {
         session.asker = None;
         // "[graph n: title]" lines mark where each graph goes; FREQ and
         // TYPEOUT ranges carry their own richer pieces, in the order they ran.
@@ -488,15 +553,30 @@ impl App {
         self.dataset = session.data.as_ref().map(|d| {
             let vars = d.columns.iter().map(|c| (c.name.clone(), kind_name(&c.data))).collect();
             let records = match &session.selected {
-                Some(mask) => format!("{} of {} records selected", mask.iter().filter(|v| **v).count(), d.rows()),
+                Some(mask) => format!(
+                    "{} of {} records selected",
+                    mask.iter().filter(|v| **v).count(),
+                    d.rows()
+                ),
                 None => format!("{} records", d.rows()),
             };
-            (format!("{}{records}, {} variables", session.data_name.as_ref().map(|s| format!("{s} · ")).unwrap_or_default(), d.columns.len()), vars)
+            (
+                format!(
+                    "{}{records}, {} variables",
+                    session.data_name.as_ref().map(|s| format!("{s} · ")).unwrap_or_default(),
+                    d.columns.len()
+                ),
+                vars,
+            )
         });
         match result {
             Ok(()) => {
                 let what = label.unwrap_or_else(|| "the program".into());
-                self.status = format!("Ran {what}. {} graph{} so far.", self.graphs.len(), if self.graphs.len() == 1 { "" } else { "s" });
+                self.status = format!(
+                    "Ran {what}. {} graph{} so far.",
+                    self.graphs.len(),
+                    if self.graphs.len() == 1 { "" } else { "s" }
+                );
             }
             Err(e) => {
                 self.output.push(Block::Error(e.to_string()));
@@ -511,7 +591,10 @@ impl App {
     /// Where saved output goes by default, always the same folder so it is
     /// easy to find: ~/Documents/EpiInfo/<program>-output.html.
     fn suggested_output_path(&self) -> String {
-        let stem = PathBuf::from(self.path.trim()).file_stem().map(|s| s.to_string_lossy().to_string()).filter(|s| !s.is_empty());
+        let stem = PathBuf::from(self.path.trim())
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .filter(|s| !s.is_empty());
         format!("{OUTPUT_FOLDER}/{}-output.html", stem.as_deref().unwrap_or("analysis"))
     }
 
@@ -529,7 +612,10 @@ impl App {
                 return false;
             }
         }
-        let title = file.file_stem().map(|s| s.to_string_lossy().trim_end_matches("-output").to_string()).unwrap_or_else(|| "Analysis output".into());
+        let title = file
+            .file_stem()
+            .map(|s| s.to_string_lossy().trim_end_matches("-output").to_string())
+            .unwrap_or_else(|| "Analysis output".into());
         let html = output_html(&title, &self.output, &self.graphs, &self.program);
         match std::fs::write(&file, html) {
             Ok(()) => {
@@ -560,16 +646,27 @@ impl App {
                     save = true;
                 }
                 let file = output_file(&self.base_dir(), &written);
-                ui.label(egui::RichText::new(format!("Saves to {}", file.display())).small().weak());
+                ui.label(
+                    egui::RichText::new(format!("Saves to {}", file.display())).small().weak(),
+                );
                 if file.exists() {
-                    ui.label(egui::RichText::new("A file with this name exists and will be replaced.").small().color(ui.visuals().warn_fg_color));
+                    ui.label(
+                        egui::RichText::new("A file with this name exists and will be replaced.")
+                            .small()
+                            .color(ui.visuals().warn_fg_color),
+                    );
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!written.trim().is_empty(), egui::Button::new("Save")).clicked() {
+                    if ui
+                        .add_enabled(!written.trim().is_empty(), egui::Button::new("Save"))
+                        .clicked()
+                    {
                         save = true;
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.button("Cancel").clicked()
+                        || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                    {
                         keep = false;
                     }
                 });
@@ -590,7 +687,9 @@ impl App {
         let at = state
             .as_ref()
             .and_then(|s| s.cursor.char_range())
-            .map_or(self.program.chars().count(), |r| r.primary.index.0.min(self.program.chars().count()));
+            .map_or(self.program.chars().count(), |r| {
+                r.primary.index.0.min(self.program.chars().count())
+            });
         let byte = self.program.char_indices().nth(at).map_or(self.program.len(), |(b, _)| b);
         let mut piece = text.to_string();
         if own_line {
@@ -602,7 +701,8 @@ impl App {
         self.program.insert_str(byte, &piece);
         if let Some(mut s) = state {
             let new = at + piece.chars().count();
-            s.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(new))));
+            s.cursor
+                .set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(new))));
             s.store(ctx, id);
         }
         ctx.memory_mut(|m| m.request_focus(id));
@@ -615,10 +715,17 @@ impl App {
         let wake = ctx.clone();
         std::thread::spawn(move || {
             let what = (!part.is_empty()).then_some(part.as_str());
-            let preview = epi_data::open(&path, what).map(|data| {
-                let status = format!("{}: {} records, {} variables", path.display(), data.rows(), data.columns.len());
-                (vars_of(&data), status)
-            }).map_err(|e| format!("Could not read it: {e}"));
+            let preview = epi_data::open(&path, what)
+                .map(|data| {
+                    let status = format!(
+                        "{}: {} records, {} variables",
+                        path.display(),
+                        data.rows(),
+                        data.columns.len()
+                    );
+                    (vars_of(&data), status)
+                })
+                .map_err(|e| format!("Could not read it: {e}"));
             let _ = tx.send(preview);
             wake.request_repaint();
         });
@@ -637,19 +744,38 @@ impl App {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
             .show(ctx, |ui| {
                 if self.vars.list.is_empty() && !matches!(d, Dialog::Read(_)) {
-                    ui.label(egui::RichText::new("No data yet: READ a file and run, or type variable names.").weak());
+                    ui.label(
+                        egui::RichText::new(
+                            "No data yet: READ a file and run, or type variable names.",
+                        )
+                        .weak(),
+                    );
                     ui.add_space(4.0);
                 }
                 d.ui(ui, &self.vars);
                 match &mut d {
                     Dialog::Read(r) if r.browse => {
                         r.browse = false;
-                        self.files.show(ui.ctx(), "read", "Choose the data", epi_ui::files::start_dir(&r.path), epi_ui::files::DATA, None);
+                        self.files.show(
+                            ui.ctx(),
+                            "read",
+                            "Choose the data",
+                            epi_ui::files::start_dir(&r.path),
+                            epi_ui::files::DATA,
+                            None,
+                        );
                     }
                     Dialog::Write(w) if w.browse => {
                         w.browse = false;
                         let name = epi_ui::files::file_name(&w.path, "out.csv");
-                        self.files.show(ui.ctx(), "write", "Write the data to", epi_ui::files::start_dir(&w.path), epi_ui::files::OUTPUT, Some(&name));
+                        self.files.show(
+                            ui.ctx(),
+                            "write",
+                            "Write the data to",
+                            epi_ui::files::start_dir(&w.path),
+                            epi_ui::files::OUTPUT,
+                            Some(&name),
+                        );
                     }
                     _ => {}
                 }
@@ -674,7 +800,9 @@ impl App {
                         insert = true;
                         run = true;
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.button("Cancel").clicked()
+                        || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                    {
                         keep = false;
                     }
                 });
@@ -712,7 +840,8 @@ impl App {
             ctx.request_screenshot(move |img| {
                 let [w, h] = img.size;
                 let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8) {
+                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8)
+                {
                     Ok(()) => eprintln!("saved {}", path.display()),
                     Err(e) => eprintln!("could not save {}: {e}", path.display()),
                 }
@@ -727,7 +856,11 @@ impl App {
         let chart = self.graphs.get(n)?;
         let dark = ui.visuals().dark_mode;
         let theme = if dark { epi_graph::Theme::Dark } else { epi_graph::Theme::Light };
-        let uri = format!("bytes://graph-{}-{n}-{}.svg", self.run_id, if dark { "dark" } else { "light" });
+        let uri = format!(
+            "bytes://graph-{}-{n}-{}.svg",
+            self.run_id,
+            if dark { "dark" } else { "light" }
+        );
         // built once: a map with its street tiles is large
         if ui.ctx().try_load_bytes(&uri).is_ok() {
             return Some(egui::Image::new(uri));
@@ -742,11 +875,37 @@ impl App {
 /// a label ("line 3", "lines 3–5"). `None` when they are empty.
 fn needs_data(stmt: &epi_analysis::program::Stmt) -> bool {
     use epi_analysis::program::Stmt::*;
-    matches!(stmt, Select(Some(_)) | Assign { .. } | If { .. } | Recode { .. } | Freq { .. } | Tables { .. }
-        | Means { .. } | CsFreq { .. } | CsTables { .. } | CsMeans { .. } | Logistic { .. } | KmSurvival { .. }
-        | Graph(_) | Display { .. } | Hide { .. } | MapAreas { .. } | MapPoints { .. } | Match { .. }
-        | Delete { .. } | Undelete(_) | Summarize { .. } | Merge { .. } | Relate { .. } | Write { .. }
-        | CoxPh { .. } | Regress { .. } | List { .. } | Sort { .. })
+    matches!(
+        stmt,
+        Select(Some(_))
+            | Assign { .. }
+            | If { .. }
+            | Recode { .. }
+            | Freq { .. }
+            | Tables { .. }
+            | Means { .. }
+            | CsFreq { .. }
+            | CsTables { .. }
+            | CsMeans { .. }
+            | Logistic { .. }
+            | KmSurvival { .. }
+            | Graph(_)
+            | Display { .. }
+            | Hide { .. }
+            | MapAreas { .. }
+            | MapPoints { .. }
+            | Match { .. }
+            | Delete { .. }
+            | Undelete(_)
+            | Summarize { .. }
+            | Merge { .. }
+            | Relate { .. }
+            | Write { .. }
+            | CoxPh { .. }
+            | Regress { .. }
+            | List { .. }
+            | Sort { .. }
+    )
 }
 
 fn selected_lines(program: &str, a: usize, b: usize) -> Option<(String, String)> {
@@ -762,7 +921,11 @@ fn selected_lines(program: &str, a: usize, b: usize) -> Option<(String, String)>
     }
     let first = chars[..start].iter().filter(|c| **c == '\n').count();
     let count = lines.split('\n').count();
-    let label = if count == 1 { format!("line {}", first + 1) } else { format!("lines {}–{}", first + 1, first + count) };
+    let label = if count == 1 {
+        format!("line {}", first + 1)
+    } else {
+        format!("lines {}–{}", first + 1, first + count)
+    };
     Some((format!("{}{lines}", "\n".repeat(first)), label))
 }
 
@@ -776,7 +939,13 @@ fn open_with_desktop(path: &std::path::Path) -> String {
     } else {
         "xdg-open"
     };
-    match std::process::Command::new(program).arg(path).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn() {
+    match std::process::Command::new(program)
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
         Ok(_) => format!("Opened {}", path.display()),
         Err(e) => format!("Could not open {} ({program}: {e})", path.display()),
     }
@@ -787,12 +956,21 @@ fn open_with_desktop(path: &std::path::Path) -> String {
 fn output_file(base: &std::path::Path, written: &str) -> PathBuf {
     let p = epi_data::resolve(base, written);
     let ext = p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    if matches!(ext.as_deref(), Some("html") | Some("htm")) { p } else { PathBuf::from(format!("{}.html", p.display())) }
+    if matches!(ext.as_deref(), Some("html") | Some("htm")) {
+        p
+    } else {
+        PathBuf::from(format!("{}.html", p.display()))
+    }
 }
 
 /// The output as a standalone web page: results, graphs (light theme) and
 /// the program at the end.
-fn output_html(title: &str, blocks: &[Block], graphs: &[epi_graph::Chart], program: &str) -> String {
+fn output_html(
+    title: &str,
+    blocks: &[Block],
+    graphs: &[epi_graph::Chart],
+    program: &str,
+) -> String {
     let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let mut body = String::new();
     for b in blocks {
@@ -802,20 +980,32 @@ fn output_html(title: &str, blocks: &[Block], graphs: &[epi_graph::Chart], progr
                 for (i, row) in t.rows.iter().enumerate() {
                     let tag = if i == 0 { "th" } else { "td" };
                     body.push_str("<tr>");
-                    for cell in row { body.push_str(&format!("<{tag}>{}</{tag}>", esc(cell))); }
+                    for cell in row {
+                        body.push_str(&format!("<{tag}>{}</{tag}>", esc(cell)));
+                    }
                     body.push_str("</tr>");
                 }
                 body.push_str("</table>");
-                if t.missing > 0 { body.push_str(&format!("<p>{} missing, excluded</p>", t.missing)); }
-                body.push_str(&format!("<details><summary>Plain text</summary><pre>{}</pre></details>", esc(plain)));
+                if t.missing > 0 {
+                    body.push_str(&format!("<p>{} missing, excluded</p>", t.missing));
+                }
+                body.push_str(&format!(
+                    "<details><summary>Plain text</summary><pre>{}</pre></details>",
+                    esc(plain)
+                ));
             }
             Block::Text(t) => body.push_str(&format!("<pre>{}</pre>\n", esc(t.trim_end()))),
             Block::Typeout { html, .. } => body.push_str(&format!("{html}\n")),
             Block::Note(t) => body.push_str(&format!("<p class=\"note\">{}</p>\n", esc(t))),
-            Block::Error(e) => body.push_str(&format!("<p class=\"error\">Error: {}</p>\n", esc(e))),
+            Block::Error(e) => {
+                body.push_str(&format!("<p class=\"error\">Error: {}</p>\n", esc(e)))
+            }
             Block::Graph(n) => {
                 if let Some(c) = graphs.get(*n) {
-                    body.push_str(&format!("<figure>{}</figure>\n", epi_graph::svg(c, epi_graph::Theme::Light, 900.0, 480.0)));
+                    body.push_str(&format!(
+                        "<figure>{}</figure>\n",
+                        epi_graph::svg(c, epi_graph::Theme::Light, 900.0, 480.0)
+                    ));
                 }
             }
         }
@@ -921,7 +1111,9 @@ impl eframe::App for App {
         self.dialog_box(&ctx);
         self.screenshot_step(&ctx);
         // Ctrl+Shift+Enter: run the selection; Ctrl+Enter: run all
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Enter)) {
+        if ctx.input_mut(|i| {
+            i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Enter)
+        }) {
             self.run_selection(&ctx);
         } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter)) {
             self.run();
@@ -933,50 +1125,80 @@ impl eframe::App for App {
             ui.label(egui::RichText::new("Epi Info, rebuilt in Rust").weak());
             let mut insert = None;
             let height = ui.available_height();
-            egui::Panel::top(("variables-panel", self.dataset.is_some())).resizable(self.dataset.is_some())
+            egui::Panel::top(("variables-panel", self.dataset.is_some()))
+                .resizable(self.dataset.is_some())
                 .default_size(if self.dataset.is_some() { height * 0.55 } else { 72.0 })
-                .min_size(64.0).max_size((height - 96.0).max(64.0)).show(ui, |ui| {
-                // the dataset's variables first: what the commands work on
-                if let Some((summary, vars)) = &self.dataset {
-                    ui.add_space(8.0);
-                    egui::CollapsingHeader::new(egui::RichText::new(format!("Variables ({})", vars.len())).strong())
+                .min_size(64.0)
+                .max_size((height - 96.0).max(64.0))
+                .show(ui, |ui| {
+                    // the dataset's variables first: what the commands work on
+                    if let Some((summary, vars)) = &self.dataset {
+                        ui.add_space(8.0);
+                        egui::CollapsingHeader::new(
+                            egui::RichText::new(format!("Variables ({})", vars.len())).strong(),
+                        )
                         .id_salt("vars")
                         .default_open(true)
                         .show(ui, |ui| {
                             ui.label(egui::RichText::new(summary).small().weak());
                             if vars.len() > 12 {
-                                ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("find a variable").desired_width(f32::INFINITY));
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.var_filter)
+                                        .hint_text("find a variable")
+                                        .desired_width(f32::INFINITY),
+                                );
                             }
                             let f = self.var_filter.to_lowercase();
-                            egui::ScrollArea::vertical().id_salt("vars-scroll").max_height(ui.available_height()).show(ui, |ui| {
-                                for (name, kind) in vars.iter().filter(|(n, _)| f.is_empty() || n.to_lowercase().contains(&f)) {
-                                    let r = ui
-                                        .selectable_label(false, egui::RichText::new(name).monospace())
-                                        .on_hover_text(format!("{kind} — click to insert"));
-                                    if r.clicked() {
-                                        insert = Some((name.clone(), false));
+                            egui::ScrollArea::vertical()
+                                .id_salt("vars-scroll")
+                                .max_height(ui.available_height())
+                                .show(ui, |ui| {
+                                    for (name, kind) in vars.iter().filter(|(n, _)| {
+                                        f.is_empty() || n.to_lowercase().contains(&f)
+                                    }) {
+                                        let r = ui
+                                            .selectable_label(
+                                                false,
+                                                egui::RichText::new(name).monospace(),
+                                            )
+                                            .on_hover_text(format!("{kind} — click to insert"));
+                                        if r.clicked() {
+                                            insert = Some((name.clone(), false));
+                                        }
                                     }
-                                }
-                            });
+                                });
                         });
-                } else {
-                    ui.add_space(8.0);
-                    ui.label(egui::RichText::new("No data yet. Use READ to open a file; its variables appear here.").small().weak());
-                }
-            });
+                    } else {
+                        ui.add_space(8.0);
+                        ui.label(
+                            egui::RichText::new(
+                                "No data yet. Use READ to open a file; its variables appear here.",
+                            )
+                            .small()
+                            .weak(),
+                        );
+                    }
+                });
             egui::ScrollArea::vertical().id_salt("commands-scroll").show(ui, |ui| {
                 for (group, cmds) in COMMANDS {
                     ui.add_space(6.0);
-                    egui::CollapsingHeader::new(egui::RichText::new(*group).strong()).id_salt(*group).default_open(true).show(ui, |ui| {
-                        for (label, template) in *cmds {
-                            if ui.selectable_label(false, *label).on_hover_text(*template).clicked() {
-                                match Dialog::for_command(label) {
-                                    Some(d) => self.dialog = Some(d),
-                                    None => insert = Some((template.to_string(), true)),
+                    egui::CollapsingHeader::new(egui::RichText::new(*group).strong())
+                        .id_salt(*group)
+                        .default_open(true)
+                        .show(ui, |ui| {
+                            for (label, template) in *cmds {
+                                if ui
+                                    .selectable_label(false, *label)
+                                    .on_hover_text(*template)
+                                    .clicked()
+                                {
+                                    match Dialog::for_command(label) {
+                                        Some(d) => self.dialog = Some(d),
+                                        None => insert = Some((template.to_string(), true)),
+                                    }
                                 }
                             }
-                        }
-                    });
+                        });
                 }
                 if let Some((t, own_line)) = insert {
                     self.insert(&ctx, &t, own_line);
@@ -993,23 +1215,57 @@ impl eframe::App for App {
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 ui.label(egui::RichText::new("Program").strong());
-                if ui.button("▶ Run all").on_hover_text(if cfg!(target_os = "macos") { "Run the whole program (⌘+Return)" } else { "Run the whole program (Ctrl+Enter)" }).clicked() {
+                if ui
+                    .button("▶ Run all")
+                    .on_hover_text(if cfg!(target_os = "macos") {
+                        "Run the whole program (⌘+Return)"
+                    } else {
+                        "Run the whole program (Ctrl+Enter)"
+                    })
+                    .clicked()
+                {
                     self.run();
                 }
                 if ui
                     .button("▶ Run selection")
-                    .on_hover_text(if cfg!(target_os = "macos") { "Run the selection or current line (⌘+Shift+Return)" } else { "Run the selection or current line (Ctrl+Shift+Enter)" })
+                    .on_hover_text(if cfg!(target_os = "macos") {
+                        "Run the selection or current line (⌘+Shift+Return)"
+                    } else {
+                        "Run the selection or current line (Ctrl+Shift+Enter)"
+                    })
                     .clicked()
                 {
                     self.run_selection(&ctx);
                 }
                 ui.separator();
                 if ui.button("Open…").on_hover_text("Open a program (.pgm)").clicked() {
-                    self.files.show(&ctx, "open", "Open a program", epi_ui::files::start_dir(&self.path), epi_ui::files::PROGRAM, None);
+                    self.files.show(
+                        &ctx,
+                        "open",
+                        "Open a program",
+                        epi_ui::files::start_dir(&self.path),
+                        epi_ui::files::PROGRAM,
+                        None,
+                    );
                 }
-                if ui.button("Save").on_hover_text(if self.path.trim().is_empty() { "Choose where to save".to_string() } else { format!("Save to {}", self.path.trim()) }).clicked() {
+                if ui
+                    .button("Save")
+                    .on_hover_text(if self.path.trim().is_empty() {
+                        "Choose where to save".to_string()
+                    } else {
+                        format!("Save to {}", self.path.trim())
+                    })
+                    .clicked()
+                {
                     if self.path.trim().is_empty() {
-                        self.files.show(&ctx, "save", "Save the program", epi_ui::files::start_dir(""), epi_ui::files::PROGRAM, Some("analysis.pgm"));
+                        self.files.show(
+                            &ctx,
+                            "save",
+                            "Save the program",
+                            epi_ui::files::start_dir(""),
+                            epi_ui::files::PROGRAM,
+                            Some("analysis.pgm"),
+                        );
                     } else {
                         self.save();
                     }
@@ -1017,9 +1273,20 @@ impl eframe::App for App {
                 ui.menu_button("More", |ui| {
                     if ui.button("Save as…").clicked() {
                         let name = epi_ui::files::file_name(&self.path, "analysis.pgm");
-                        self.files.show(&ctx, "save", "Save the program", epi_ui::files::start_dir(&self.path), epi_ui::files::PROGRAM, Some(&name));
+                        self.files.show(
+                            &ctx,
+                            "save",
+                            "Save the program",
+                            epi_ui::files::start_dir(&self.path),
+                            epi_ui::files::PROGRAM,
+                            Some(&name),
+                        );
                     }
-                    ui.add(egui::TextEdit::singleline(&mut self.path).hint_text("no file yet").desired_width(220.0));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.path)
+                            .hint_text("no file yet")
+                            .desired_width(220.0),
+                    );
                     if ui.button("New").clicked() {
                         self.preview = None;
                         self.program.clear();
@@ -1049,7 +1316,11 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.heading("Output");
                 if !self.output.is_empty() {
-                    if ui.small_button("Save as web page").on_hover_text("Results and graphs as an .html file, next to the program").clicked() {
+                    if ui
+                        .small_button("Save as web page")
+                        .on_hover_text("Results and graphs as an .html file, next to the program")
+                        .clicked()
+                    {
                         self.save_as = Some(self.suggested_output_path());
                     }
                     if ui.small_button("Clear").clicked() {
@@ -1058,12 +1329,24 @@ impl eframe::App for App {
                 }
                 if let Some(f) = self.last_saved.clone() {
                     ui.separator();
-                    let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    ui.label(egui::RichText::new(format!("Saved: {name}")).small().weak()).on_hover_text(f.display().to_string());
-                    if ui.small_button("Open page").on_hover_text("Open it in the web browser").clicked() {
+                    let name =
+                        f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    ui.label(egui::RichText::new(format!("Saved: {name}")).small().weak())
+                        .on_hover_text(f.display().to_string());
+                    if ui
+                        .small_button("Open page")
+                        .on_hover_text("Open it in the web browser")
+                        .clicked()
+                    {
                         self.status = open_with_desktop(&f);
                     }
-                    if ui.small_button("Open folder").on_hover_text(f.parent().map(|p| p.display().to_string()).unwrap_or_default()).clicked() {
+                    if ui
+                        .small_button("Open folder")
+                        .on_hover_text(
+                            f.parent().map(|p| p.display().to_string()).unwrap_or_default(),
+                        )
+                        .clicked()
+                    {
                         self.status = open_with_desktop(f.parent().unwrap_or(&f));
                     }
                 }
@@ -1072,18 +1355,28 @@ impl eframe::App for App {
             ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
             egui::ScrollArea::both().auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
                 if self.output.is_empty() {
-                    ui.label(egui::RichText::new("Results appear here when the program runs.").weak());
+                    ui.label(
+                        egui::RichText::new("Results appear here when the program runs.").weak(),
+                    );
                 }
                 for b in &self.output {
                     match b {
                         Block::Text(t) => {
-                            ui.add(egui::Label::new(egui::RichText::new(t.trim_end()).monospace()).extend());
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(t.trim_end()).monospace())
+                                    .extend(),
+                            );
                         }
                         Block::Typeout { html: _, plain } => {
-                            ui.add(egui::Label::new(egui::RichText::new(plain.trim_end()).monospace()).extend());
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(plain.trim_end()).monospace())
+                                    .extend(),
+                            );
                         }
                         Block::Frequency(t, plain) => {
-                            ui.push_id(t.range.start, |ui| epi_ui::report(ui, &t.rows, t.missing, plain));
+                            ui.push_id(t.range.start, |ui| {
+                                epi_ui::report(ui, &t.rows, t.missing, plain)
+                            });
                         }
                         Block::Error(e) => {
                             ui.colored_label(ui.visuals().error_fg_color, format!("Error: {e}"));
@@ -1109,7 +1402,11 @@ impl eframe::App for App {
 fn append_output(blocks: &mut Vec<Block>, output: &str) {
     let mut text = String::new();
     for line in output.lines() {
-        let n = line.trim().strip_prefix("[graph ").and_then(|r| r.split(':').next()).and_then(|n| n.parse::<usize>().ok());
+        let n = line
+            .trim()
+            .strip_prefix("[graph ")
+            .and_then(|r| r.split(':').next())
+            .and_then(|n| n.parse::<usize>().ok());
         match n {
             Some(n) if n > 0 => {
                 if !text.trim().is_empty() {
@@ -1131,7 +1428,10 @@ fn append_output(blocks: &mut Vec<Block>, output: &str) {
 
 /// An Analysis program (.pgm or plain text), not data to read.
 fn is_program(f: &std::path::Path) -> bool {
-    !matches!(f.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("db" | "sqlite" | "mdb" | "accdb" | "csv" | "xlsx" | "xls" | "xlsm" | "ods"))
+    !matches!(
+        f.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(),
+        Some("db" | "sqlite" | "mdb" | "accdb" | "csv" | "xlsx" | "xls" | "xlsm" | "ods")
+    )
 }
 
 fn main() -> eframe::Result {
@@ -1140,7 +1440,8 @@ fn main() -> eframe::Result {
     // a stop on a bug is written to logs/analysis.log in the settings folder
     epi_ui::crash::install("analysis");
     let mut args = std::env::args().skip(1);
-    let (mut file, mut run, mut shot, mut theme, mut dialog, mut save_output) = (None, false, None, None, None, false);
+    let (mut file, mut run, mut shot, mut theme, mut dialog, mut save_output) =
+        (None, false, None, None, None, false);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--run" => run = true,
@@ -1236,13 +1537,26 @@ mod tests {
         assert_eq!(output_file(base, "report"), PathBuf::from("/work/report.html"));
         assert_eq!(output_file(base, "out/Oswego.HTML"), PathBuf::from("/work/out/Oswego.HTML"));
         let home = PathBuf::from(std::env::var_os("HOME").unwrap());
-        assert_eq!(output_file(base, "~/Documents/EpiInfo/a"), home.join("Documents/EpiInfo/a.html"));
+        assert_eq!(
+            output_file(base, "~/Documents/EpiInfo/a"),
+            home.join("Documents/EpiInfo/a.html")
+        );
     }
 
     #[test]
     fn output_page_has_results_graphs_and_program() {
-        let chart = epi_graph::Chart { title: "Onset".into(), x_title: String::new(), y_title: String::new(), kind: epi_graph::Kind::Pie { slices: vec![("A".into(), 1.0)] } };
-        let blocks = [Block::Note("Ran line 2".into()), Block::Text("ILL  <Yes>\n".into()), Block::Graph(0), Block::Error("x".into())];
+        let chart = epi_graph::Chart {
+            title: "Onset".into(),
+            x_title: String::new(),
+            y_title: String::new(),
+            kind: epi_graph::Kind::Pie { slices: vec![("A".into(), 1.0)] },
+        };
+        let blocks = [
+            Block::Note("Ran line 2".into()),
+            Block::Text("ILL  <Yes>\n".into()),
+            Block::Graph(0),
+            Block::Error("x".into()),
+        ];
         let html = output_html("oswego", &blocks, &[chart], "FREQ ILL");
         assert!(html.starts_with("<!doctype html>"));
         assert!(html.contains("<pre>ILL  &lt;Yes&gt;</pre>"));
@@ -1253,14 +1567,18 @@ mod tests {
 
     #[test]
     fn output_page_keeps_typeout_styling() {
-        let blocks = [Block::Typeout { html: "<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>".into(), plain: "Hi".into() }];
+        let blocks = [Block::Typeout {
+            html: "<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>".into(),
+            plain: "Hi".into(),
+        }];
         let html = output_html("t", &blocks, &[], "");
         assert!(html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>"), "{html}");
     }
 
     #[test]
     fn dialog_waits_for_the_answer() {
-        let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests/cases.csv");
+        let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/epi-analysis/tests/cases.csv");
         let mut app = App::new(None, false, None);
         app.program = format!("READ {{{}}}\nDIALOG \"Which village?\" V DBVALUES cases VILLAGE\nSELECT VILLAGE = V\nLIST NAME\n", cases.display());
         let ctx = egui::Context::default();
@@ -1296,10 +1614,16 @@ mod tests {
             }
         }
         assert!(app.running.is_none());
-        let text: String = app.output.iter().filter_map(|b| if let Block::Text(t) = b { Some(t.as_str()) } else { None }).collect();
-        assert!(text.contains("V = Loikaw") && text.contains("Daw Mya") && !text.contains("Ko Aung"), "{text}");
+        let text: String = app
+            .output
+            .iter()
+            .filter_map(|b| if let Block::Text(t) = b { Some(t.as_str()) } else { None })
+            .collect();
+        assert!(
+            text.contains("V = Loikaw") && text.contains("Daw Mya") && !text.contains("Ko Aung"),
+            "{text}"
+        );
         // the session goes on: running a selection uses V
         assert!(app.session.as_ref().unwrap().data.as_ref().unwrap().column("V").is_some());
     }
-
 }

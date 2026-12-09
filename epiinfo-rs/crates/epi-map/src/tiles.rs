@@ -12,7 +12,11 @@ use std::path::PathBuf;
 
 pub const ATTRIBUTION: &str = "© OpenStreetMap contributors";
 const URL: &str = "https://tile.openstreetmap.org";
-const USER_AGENT: &str = concat!("EpiInfoRust/", env!("CARGO_PKG_VERSION"), " (Epi Info rebuilt in Rust; desktop analysis maps)");
+const USER_AGENT: &str = concat!(
+    "EpiInfoRust/",
+    env!("CARGO_PKG_VERSION"),
+    " (Epi Info rebuilt in Rust; desktop analysis maps)"
+);
 const EARTH: f64 = 6_378_137.0 * std::f64::consts::PI; // half the Web Mercator width
 const MAX_TILES: usize = 30;
 
@@ -63,7 +67,11 @@ pub fn cache_dir() -> PathBuf {
 
 fn fetch_one(z: u32, x: u32, y: u32) -> Result<Vec<u8>, String> {
     let path = cache_dir().join(format!("{z}/{x}/{y}.png"));
-    let fresh = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age.as_secs() < 30 * 24 * 3600);
+    let fresh = std::fs::metadata(&path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age.as_secs() < 30 * 24 * 3600);
     if fresh {
         if let Ok(b) = std::fs::read(&path) {
             return Ok(b);
@@ -76,7 +84,8 @@ fn fetch_one(z: u32, x: u32, y: u32) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())
         .and_then(|r| {
             let mut b = Vec::new();
-            std::io::Read::read_to_end(&mut r.into_reader().take(2_000_000), &mut b).map_err(|e| e.to_string())?;
+            std::io::Read::read_to_end(&mut r.into_reader().take(2_000_000), &mut b)
+                .map_err(|e| e.to_string())?;
             Ok(b)
         });
     match got {
@@ -125,7 +134,10 @@ pub fn background(bounds: (f64, f64, f64, f64), width_px: f64) -> Result<Vec<Til
         }
     }
     if tiles.is_empty() {
-        return Err(format!("the street map could not be loaded ({})", last_err.unwrap_or_else(|| "no tiles".into())));
+        return Err(format!(
+            "the street map could not be loaded ({})",
+            last_err.unwrap_or_else(|| "no tiles".into())
+        ));
     }
     Ok(tiles)
 }
@@ -159,7 +171,11 @@ mod tests {
         let (lon, lat) = (-0.1365f64, 51.5132f64);
         let n = (1u32 << z) as f64;
         let x = ((lon + 180.0) / 360.0 * n).floor() as u32;
-        let y = ((1.0 - (lat.to_radians().tan() + 1.0 / lat.to_radians().cos()).ln() / std::f64::consts::PI) / 2.0 * n).floor() as u32;
+        let y = ((1.0
+            - (lat.to_radians().tan() + 1.0 / lat.to_radians().cos()).ln() / std::f64::consts::PI)
+            / 2.0
+            * n)
+            .floor() as u32;
         assert!(t.contains(&(z, x, y)), "{t:?} lacks {x},{y}");
         // a whole state: low zoom, few tiles
         let md = bounds_of([(-79.5, 37.9), (-75.0, 39.7)].into_iter()).unwrap();

@@ -21,7 +21,7 @@ fn one_to_one_pairs() {
     let a = a.unwrap();
     close(a.odds_ratio, 3.0, 1e-12);
     close(a.mcnemar, 5.0, 1e-12); // mcnemar.test(correct = FALSE)
-    // pairs: MH and conditional MLE are both X / Y
+                                  // pairs: MH and conditional MLE are both X / Y
     close(r.mh.unwrap().0, 3.0, 1e-12);
     let c = r.conditional.unwrap();
     close(c.odds_ratio, 2.999999999999, 1e-8);
@@ -32,7 +32,13 @@ fn one_to_one_pairs() {
 
 #[test]
 fn sets_of_varying_size() {
-    let r = match_analysis(&data("match_sets.csv"), "EXPOSED", "CASE", &["SITE".into(), "SETNO".into()]).unwrap();
+    let r = match_analysis(
+        &data("match_sets.csv"),
+        "EXPOSED",
+        "CASE",
+        &["SITE".into(), "SETNO".into()],
+    )
+    .unwrap();
     assert_eq!(r.uninformative, 1); // set 30: cases only
     assert_eq!(r.missing, 1);
     assert_eq!(r.sets, 59);
@@ -54,12 +60,30 @@ fn sets_of_varying_size() {
 fn in_a_program() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let mut s = epi_analysis::program::Session::new(dir);
-    s.run(&epi_analysis::program::parse("READ {match_pairs.csv}\nMATCH EXPOSED CASE MATCHVAR = SETID\n").unwrap()).unwrap();
+    s.run(
+        &epi_analysis::program::parse(
+            "READ {match_pairs.csv}\nMATCH EXPOSED CASE MATCHVAR = SETID\n",
+        )
+        .unwrap(),
+    )
+    .unwrap();
     let out = &s.output;
-    assert!(out.contains("40 matched sets") && out.contains("McNemar") && out.contains("Conditional MLE"), "{out}");
+    assert!(
+        out.contains("40 matched sets")
+            && out.contains("McNemar")
+            && out.contains("Conditional MLE"),
+        "{out}"
+    );
     let e = epi_analysis::program::parse("MATCH EXPOSED CASE\n").unwrap_err();
     assert!(e.to_string().contains("MATCHVAR"));
-    let mut s = epi_analysis::program::Session::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests"));
-    let e = s.run(&epi_analysis::program::parse("READ {cases.csv}\nMATCH AGE ILL MATCHVAR = VILLAGE\n").unwrap()).unwrap_err();
+    let mut s = epi_analysis::program::Session::new(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests"),
+    );
+    let e = s
+        .run(
+            &epi_analysis::program::parse("READ {cases.csv}\nMATCH AGE ILL MATCHVAR = VILLAGE\n")
+                .unwrap(),
+        )
+        .unwrap_err();
     assert!(e.to_string().contains("yes/no or 1/0"), "{e}");
 }

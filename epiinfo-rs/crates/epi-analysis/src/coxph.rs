@@ -94,7 +94,8 @@ pub fn coxph_extended(
     if failures == 0 {
         return Err(ModelError::NoFailures(sc.name.clone(), failure.to_string()));
     }
-    let cols: Vec<&epi_data::Column> = strata.iter().map(|s| data.column(s).expect("checked by design")).collect();
+    let cols: Vec<&epi_data::Column> =
+        strata.iter().map(|s| data.column(s).expect("checked by design")).collect();
     let idx: Option<Vec<usize>> = (!cols.is_empty()).then(|| {
         let mut seen: Vec<Vec<Key>> = Vec::new();
         d.rows
@@ -117,7 +118,17 @@ pub fn coxph_extended(
         }
     });
     let g_dyn: Option<&dyn Fn(f64) -> Vec<f64>> = g.as_ref().map(|f| f as &dyn Fn(f64) -> Vec<f64>);
-    let fit = epi_stats::survival::cox_extended(&t, &ev, &d.x, w.as_deref(), &names, idx.as_deref(), confidence, g_dyn).map_err(ModelError::Fit)?;
+    let fit = epi_stats::survival::cox_extended(
+        &t,
+        &ev,
+        &d.x,
+        w.as_deref(),
+        &names,
+        idx.as_deref(),
+        confidence,
+        g_dyn,
+    )
+    .map_err(ModelError::Fit)?;
     Ok(CoxResult {
         time: tc.name.clone(),
         status: sc.name.clone(),
@@ -146,9 +157,13 @@ fn time_function_table(
     ts.sort_by(f64::total_cmp);
     ts.dedup();
     let one = epi_data::Dataset {
-        columns: vec![epi_data::Column::new(time_var, ColumnData::Number(ts.iter().map(|&x| Some(x)).collect()))],
+        columns: vec![epi_data::Column::new(
+            time_var,
+            ColumnData::Number(ts.iter().map(|&x| Some(x)).collect()),
+        )],
     };
-    let fns: Vec<Option<&TimeFunction>> = term_of.iter().map(|&j| time_fns.get(j).and_then(Option::as_ref)).collect();
+    let fns: Vec<Option<&TimeFunction>> =
+        term_of.iter().map(|&j| time_fns.get(j).and_then(Option::as_ref)).collect();
     for (name, f) in names.iter_mut().zip(&fns) {
         if let Some(f) = f {
             *name = format!("{name} × {}", f.text);

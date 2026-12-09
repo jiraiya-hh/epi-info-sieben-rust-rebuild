@@ -83,10 +83,15 @@ impl std::fmt::Display for GraphError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             GraphError::NoSuchVariable(v) => write!(f, "there is no variable called \"{v}\""),
-            GraphError::NotTimeLike(v) => write!(f, "an epidemic curve needs a date, date-time or number; \"{v}\" is none of these"),
+            GraphError::NotTimeLike(v) => write!(
+                f,
+                "an epidemic curve needs a date, date-time or number; \"{v}\" is none of these"
+            ),
             GraphError::NotNumeric(v) => write!(f, "choose a numeric variable for this graph: {v}"),
             GraphError::NoData => write!(f, "no records with a value to graph"),
-            GraphError::TooManyIntervals(n) => write!(f, "that makes {n} intervals; choose a longer INTERVAL"),
+            GraphError::TooManyIntervals(n) => {
+                write!(f, "that makes {n} intervals; choose a longer INTERVAL")
+            }
         }
     }
 }
@@ -99,7 +104,11 @@ const MAX_SERIES: usize = 8;
 
 /// The value of `by` per row, its levels in Epi Info order (with labels);
 /// more than eight levels fold the rest into "Other".
-fn split(data: &Dataset, by: Option<&str>, rows: &[usize]) -> Result<(Vec<String>, Vec<usize>), GraphError> {
+fn split(
+    data: &Dataset,
+    by: Option<&str>,
+    rows: &[usize],
+) -> Result<(Vec<String>, Vec<usize>), GraphError> {
     let Some(b) = by else { return Ok((vec![String::new()], vec![0; rows.len()])) };
     let c = data.column(b).ok_or_else(|| GraphError::NoSuchVariable(b.into()))?;
     let mut levels: Vec<(Key, usize)> = Vec::new();
@@ -114,8 +123,12 @@ fn split(data: &Dataset, by: Option<&str>, rows: &[usize]) -> Result<(Vec<String
     if crate::values::yes_first(&c.data) {
         levels.reverse();
     }
-    let mut names: Vec<String> = levels.iter().map(|(_, r)| c.label(*r).unwrap_or_default()).collect();
-    let mut idx: Vec<usize> = rows.iter().map(|&i| levels.iter().position(|(l, _)| *l == key(&c.data, i)).expect("level")).collect();
+    let mut names: Vec<String> =
+        levels.iter().map(|(_, r)| c.label(*r).unwrap_or_default()).collect();
+    let mut idx: Vec<usize> = rows
+        .iter()
+        .map(|&i| levels.iter().position(|(l, _)| *l == key(&c.data, i)).expect("level"))
+        .collect();
     if names.len() > MAX_SERIES {
         names.truncate(MAX_SERIES - 1);
         names.push("Other".into());
@@ -129,21 +142,33 @@ fn split(data: &Dataset, by: Option<&str>, rows: &[usize]) -> Result<(Vec<String
 /// Epidemic curve of `var`, optionally stacked by `by`. Without an
 /// interval: 1 day for dates; for date-times 1 hour when the records span
 /// under 3 days, else 1 day; 1 for numbers.
-pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<Interval>, start: Option<&str>) -> Result<Graph, GraphError> {
+pub fn epi_curve(
+    data: &Dataset,
+    var: &str,
+    by: Option<&str>,
+    interval: Option<Interval>,
+    start: Option<&str>,
+) -> Result<Graph, GraphError> {
     let c = data.column(var).ok_or_else(|| GraphError::NoSuchVariable(var.into()))?;
     let byc = match by {
         Some(b) => Some(data.column(b).ok_or_else(|| GraphError::NoSuchVariable(b.into()))?),
         None => None,
     };
-    let rows: Vec<usize> = (0..data.rows()).filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i))).collect();
+    let rows: Vec<usize> = (0..data.rows())
+        .filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i)))
+        .collect();
     let missing = (data.rows() - rows.len()) as u64;
     if rows.is_empty() {
         return Err(GraphError::NoData);
     }
     // each value in seconds (dates, date-times) or as a number
     let (vals, is_time): (Vec<f64>, bool) = match &c.data {
-        ColumnData::Date(v) => (rows.iter().map(|&i| v[i].expect("present").days as f64 * 86_400.0).collect(), true),
-        ColumnData::DateTime(v) => (rows.iter().map(|&i| v[i].expect("present").seconds as f64).collect(), true),
+        ColumnData::Date(v) => {
+            (rows.iter().map(|&i| v[i].expect("present").days as f64 * 86_400.0).collect(), true)
+        }
+        ColumnData::DateTime(v) => {
+            (rows.iter().map(|&i| v[i].expect("present").seconds as f64).collect(), true)
+        }
         ColumnData::Number(v) => (rows.iter().map(|&i| v[i].expect("present")).collect(), false),
         _ => return Err(GraphError::NotTimeLike(c.name.clone())),
     };
@@ -153,7 +178,9 @@ pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<I
         (ColumnData::DateTime(_), true) => Interval { count: 1, unit: Unit::Hours },
         _ => Interval { count: 1, unit: Unit::Days },
     });
-    let start_at = start.and_then(|s| DateTime::parse(s).map(|d| d.seconds as f64).or_else(|| s.trim().parse::<f64>().ok()));
+    let start_at = start.and_then(|s| {
+        DateTime::parse(s).map(|d| d.seconds as f64).or_else(|| s.trim().parse::<f64>().ok())
+    });
 
     // bin index per record, and each bin's label
     let (bin_of, labels): (Vec<usize>, Vec<String>) = if !is_time {
@@ -164,7 +191,15 @@ pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<I
             return Err(GraphError::TooManyIntervals(n));
         }
         let fmt = |x: f64| if x.fract() == 0.0 { format!("{}", x as i64) } else { format!("{x}") };
-        let labels = (0..n).map(|k| if w == 1.0 { fmt(base + k as f64) } else { format!("{}–{}", fmt(base + k as f64 * w), fmt(base + (k + 1) as f64 * w)) }).collect();
+        let labels = (0..n)
+            .map(|k| {
+                if w == 1.0 {
+                    fmt(base + k as f64)
+                } else {
+                    format!("{}–{}", fmt(base + k as f64 * w), fmt(base + (k + 1) as f64 * w))
+                }
+            })
+            .collect();
         (vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(), labels)
     } else if matches!(interval.unit, Unit::Months | Unit::Years) {
         let month = |s: f64| {
@@ -181,7 +216,11 @@ pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<I
         let labels = (0..n)
             .map(|k| {
                 let m = m0 + k as i32 * per;
-                if interval.unit == Unit::Years { format!("{}", m.div_euclid(12)) } else { format!("{}-{:02}", m.div_euclid(12), m.rem_euclid(12) + 1) }
+                if interval.unit == Unit::Years {
+                    format!("{}", m.div_euclid(12))
+                } else {
+                    format!("{}-{:02}", m.div_euclid(12), m.rem_euclid(12) + 1)
+                }
             })
             .collect();
         (vals.iter().map(|v| ((month(*v) - m0) / per) as usize).collect(), labels)
@@ -211,10 +250,14 @@ pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<I
                 }
             }
         };
-        (vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(), (0..n).map(|k| label(base + k as f64 * w)).collect())
+        (
+            vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(),
+            (0..n).map(|k| label(base + k as f64 * w)).collect(),
+        )
     };
     let (names, part) = split(data, by, &rows)?;
-    let mut series: Vec<Series> = names.iter().map(|n| Series { name: n.clone(), values: vec![0.0; labels.len()] }).collect();
+    let mut series: Vec<Series> =
+        names.iter().map(|n| Series { name: n.clone(), values: vec![0.0; labels.len()] }).collect();
     for (r, &b) in bin_of.iter().enumerate() {
         series[part[r]].values[b] += 1.0;
     }
@@ -227,12 +270,21 @@ pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<I
         Unit::Years => "years",
     };
     let x_title = if is_time {
-        if interval.count == 1 { format!("{} (per {})", c.name, unit.trim_end_matches('s')) } else { format!("{} ({} {unit})", c.name, interval.count) }
+        if interval.count == 1 {
+            format!("{} (per {})", c.name, unit.trim_end_matches('s'))
+        } else {
+            format!("{} ({} {unit})", c.name, interval.count)
+        }
     } else {
         c.name.clone()
     };
     Ok(Graph {
-        chart: Chart { title: format!("Epidemic curve: {}", c.name), x_title, y_title: "Count".into(), kind: Kind::EpiCurve { bins: labels.clone(), series } },
+        chart: Chart {
+            title: format!("Epidemic curve: {}", c.name),
+            x_title,
+            y_title: "Count".into(),
+            kind: Kind::EpiCurve { bins: labels.clone(), series },
+        },
         labels,
         missing,
     })
@@ -240,13 +292,20 @@ pub fn epi_curve(data: &Dataset, var: &str, by: Option<&str>, interval: Option<I
 
 /// Column chart: records per value of `var` (labels, Epi Info order),
 /// optionally per value of `by`, side by side or stacked.
-pub fn columns(data: &Dataset, var: &str, by: Option<&str>, stacked: bool) -> Result<Graph, GraphError> {
+pub fn columns(
+    data: &Dataset,
+    var: &str,
+    by: Option<&str>,
+    stacked: bool,
+) -> Result<Graph, GraphError> {
     let c = data.column(var).ok_or_else(|| GraphError::NoSuchVariable(var.into()))?;
     let byc = match by {
         Some(b) => Some(data.column(b).ok_or_else(|| GraphError::NoSuchVariable(b.into()))?),
         None => None,
     };
-    let rows: Vec<usize> = (0..data.rows()).filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i))).collect();
+    let rows: Vec<usize> = (0..data.rows())
+        .filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i)))
+        .collect();
     let missing = (data.rows() - rows.len()) as u64;
     if rows.is_empty() {
         return Err(GraphError::NoData);
@@ -263,11 +322,15 @@ pub fn columns(data: &Dataset, var: &str, by: Option<&str>, stacked: bool) -> Re
         if crate::values::yes_first(&c.data) {
             levels.reverse();
         }
-        let of: Vec<usize> = rows.iter().map(|&i| levels.iter().position(|(l, _)| *l == key(&c.data, i)).expect("level")).collect();
+        let of: Vec<usize> = rows
+            .iter()
+            .map(|&i| levels.iter().position(|(l, _)| *l == key(&c.data, i)).expect("level"))
+            .collect();
         (levels.iter().map(|(_, r)| c.label(*r).unwrap_or_default()).collect::<Vec<_>>(), of)
     };
     let (names, part) = split(data, by, &rows)?;
-    let mut series: Vec<Series> = names.iter().map(|n| Series { name: n.clone(), values: vec![0.0; cats.len()] }).collect();
+    let mut series: Vec<Series> =
+        names.iter().map(|n| Series { name: n.clone(), values: vec![0.0; cats.len()] }).collect();
     for r in 0..rows.len() {
         series[part[r]].values[cat_of[r]] += 1.0;
     }
@@ -276,7 +339,12 @@ pub fn columns(data: &Dataset, var: &str, by: Option<&str>, stacked: bool) -> Re
         None => c.name.clone(),
     };
     Ok(Graph {
-        chart: Chart { title, x_title: c.name.clone(), y_title: "Count".into(), kind: Kind::Columns { categories: cats.clone(), series, stacked } },
+        chart: Chart {
+            title,
+            x_title: c.name.clone(),
+            y_title: "Count".into(),
+            kind: Kind::Columns { categories: cats.clone(), series, stacked },
+        },
         labels: cats,
         missing,
     })
@@ -297,10 +365,17 @@ pub enum CountChart {
 
 /// Records per value of `var` drawn as `chart`. A pie shows the values of
 /// `var` alone (Epi Info allows no second variable for a pie).
-pub fn counts(data: &Dataset, var: &str, by: Option<&str>, chart: CountChart) -> Result<Graph, GraphError> {
+pub fn counts(
+    data: &Dataset,
+    var: &str,
+    by: Option<&str>,
+    chart: CountChart,
+) -> Result<Graph, GraphError> {
     let by = if chart == CountChart::Pie { None } else { by };
     let mut g = columns(data, var, by, chart == CountChart::StackedColumn)?;
-    let Kind::Columns { categories, series, .. } = g.chart.kind.clone() else { unreachable!("columns() makes columns") };
+    let Kind::Columns { categories, series, .. } = g.chart.kind.clone() else {
+        unreachable!("columns() makes columns")
+    };
     g.chart.kind = match chart {
         CountChart::Column | CountChart::StackedColumn => return Ok(g),
         CountChart::Bar => {
@@ -313,7 +388,9 @@ pub fn counts(data: &Dataset, var: &str, by: Option<&str>, chart: CountChart) ->
         CountChart::Pie => {
             g.chart.x_title = String::new();
             g.chart.y_title = String::new();
-            Kind::Pie { slices: categories.into_iter().zip(series[0].values.iter().copied()).collect() }
+            Kind::Pie {
+                slices: categories.into_iter().zip(series[0].values.iter().copied()).collect(),
+            }
         }
     };
     Ok(g)
@@ -334,8 +411,11 @@ fn box_group(name: String, mut values: Vec<f64>) -> epi_graph::BoxGroup {
 }
 
 pub fn box_plot(data: &Dataset, var: &str, by: Option<&str>) -> Result<Graph, GraphError> {
-    let column = |name: &str| data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()));
-    let ColumnData::Number(numbers) = &column(var)?.data else { return Err(GraphError::NotNumeric(var.into())); };
+    let column =
+        |name: &str| data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()));
+    let ColumnData::Number(numbers) = &column(var)?.data else {
+        return Err(GraphError::NotNumeric(var.into()));
+    };
     let group = by.map(column).transpose()?;
     let mut samples = std::collections::BTreeMap::<String, Vec<f64>>::new();
     let mut missing = 0;
@@ -343,12 +423,25 @@ pub fn box_plot(data: &Dataset, var: &str, by: Option<&str>) -> Result<Graph, Gr
         let label = group.map_or_else(|| Some(var.into()), |g| g.label(i));
         if let (Some(name), Some(value)) = (label, value.filter(|v| v.is_finite())) {
             samples.entry(name).or_default().push(value);
-        } else { missing += 1; }
+        } else {
+            missing += 1;
+        }
     }
-    if samples.is_empty() { return Err(GraphError::NoData); }
+    if samples.is_empty() {
+        return Err(GraphError::NoData);
+    }
     let groups = samples.into_iter().map(|(name, values)| box_group(name, values)).collect();
     let title = by.map_or_else(|| var.into(), |g| format!("{var} by {g}"));
-    Ok(Graph { chart: Chart { title, x_title: by.unwrap_or("").into(), y_title: var.into(), kind: Kind::BoxPlot { groups } }, labels: Vec::new(), missing })
+    Ok(Graph {
+        chart: Chart {
+            title,
+            x_title: by.unwrap_or("").into(),
+            y_title: var.into(),
+            kind: Kind::BoxPlot { groups },
+        },
+        labels: Vec::new(),
+        missing,
+    })
 }
 
 #[cfg(test)]
@@ -357,7 +450,12 @@ fn boxplot_matches_r_fixtures() {
     // Generated with grDevices::boxplot.stats(x), default coef = 1.5.
     for line in include_str!("../tests/boxplot-r.txt").lines() {
         let cols: Vec<_> = line.split('|').collect();
-        let nums = |s: &str| s.split(',').filter(|x| !x.is_empty()).map(|x| x.parse::<f64>().unwrap()).collect::<Vec<_>>();
+        let nums = |s: &str| {
+            s.split(',')
+                .filter(|x| !x.is_empty())
+                .map(|x| x.parse::<f64>().unwrap())
+                .collect::<Vec<_>>()
+        };
         let g = box_group(String::new(), nums(cols[0]));
         assert_eq!(g.five.as_slice(), nums(cols[1]));
         assert_eq!(g.outliers, nums(cols[2]));
@@ -371,18 +469,31 @@ pub fn scatter(data: &Dataset, x: &str, y: &str) -> Result<(Chart, u64), GraphEr
         match &c.data {
             ColumnData::Number(v) => Ok(v.clone()),
             ColumnData::Date(v) => Ok(v.iter().map(|d| d.map(|d| d.days as f64)).collect()),
-            ColumnData::DateTime(v) => Ok(v.iter().map(|d| d.map(|d| d.seconds as f64 / 86_400.0)).collect()),
-            ColumnData::YesNo(v) => Ok(v.iter().map(|b| b.map(|b| if b { 1.0 } else { 0.0 })).collect()),
+            ColumnData::DateTime(v) => {
+                Ok(v.iter().map(|d| d.map(|d| d.seconds as f64 / 86_400.0)).collect())
+            }
+            ColumnData::YesNo(v) => {
+                Ok(v.iter().map(|b| b.map(|b| if b { 1.0 } else { 0.0 })).collect())
+            }
             ColumnData::Text(_) => Err(GraphError::NotNumeric(c.name.clone())),
         }
     };
     let (xs, ys) = (num(x)?, num(y)?);
-    let points: Vec<(f64, f64)> = xs.iter().zip(&ys).filter_map(|(a, b)| Some(((*a)?, (*b)?))).collect();
+    let points: Vec<(f64, f64)> =
+        xs.iter().zip(&ys).filter_map(|(a, b)| Some(((*a)?, (*b)?))).collect();
     if points.is_empty() {
         return Err(GraphError::NoData);
     }
     let missing = (xs.len() - points.len()) as u64;
-    Ok((Chart { title: format!("{y} by {x}"), x_title: x.to_string(), y_title: y.to_string(), kind: Kind::Scatter { points } }, missing))
+    Ok((
+        Chart {
+            title: format!("{y} by {x}"),
+            x_title: x.to_string(),
+            y_title: y.to_string(),
+            kind: Kind::Scatter { points },
+        },
+        missing,
+    ))
 }
 
 /// The Kaplan–Meier curves of a KMSURVIVAL result: survival steps from 1 at
@@ -394,7 +505,8 @@ pub fn km_chart(r: &KmResult) -> Chart {
         .map(|(label, c)| {
             let mut points = vec![(0.0, 1.0)];
             points.extend(c.rows.iter().filter(|k| k.failures > 0.0).map(|k| (k.time, k.survival)));
-            let marks = c.rows.iter().filter(|k| k.censored > 0.0).map(|k| (k.time, k.survival)).collect();
+            let marks =
+                c.rows.iter().filter(|k| k.censored > 0.0).map(|k| (k.time, k.survival)).collect();
             let name = match &r.group {
                 Some(g) => format!("{g} = {label}"),
                 None => r.time.clone(),
@@ -402,7 +514,12 @@ pub fn km_chart(r: &KmResult) -> Chart {
             StepSeries { name, points, marks }
         })
         .collect();
-    Chart { title: format!("Survival: {}", r.time), x_title: r.time.clone(), y_title: "Survival probability".into(), kind: Kind::Steps { series, y_max: Some(1.0) } }
+    Chart {
+        title: format!("Survival: {}", r.time),
+        x_title: r.time.clone(),
+        y_title: "Survival probability".into(),
+        kind: Kind::Steps { series, y_max: Some(1.0) },
+    }
 }
 
 /// The counts behind a bar graph as a text table: one row per interval or
@@ -410,14 +527,27 @@ pub fn km_chart(r: &KmResult) -> Chart {
 pub fn table(g: &Graph) -> String {
     use std::fmt::Write;
     let series = match &g.chart.kind {
-        Kind::EpiCurve { series, .. } | Kind::Columns { series, .. } | Kind::Bars { series, .. } | Kind::Lines { series, .. } => series,
+        Kind::EpiCurve { series, .. }
+        | Kind::Columns { series, .. }
+        | Kind::Bars { series, .. }
+        | Kind::Lines { series, .. } => series,
         Kind::BoxPlot { groups } => {
-            let mut out = String::from("  Group   Lower whisker   Q1   Median   Q3   Upper whisker   Outliers\n");
+            let mut out = String::from(
+                "  Group   Lower whisker   Q1   Median   Q3   Upper whisker   Outliers\n",
+            );
             for g in groups {
                 let [lo, q1, median, q3, hi] = g.five;
-                writeln!(out, "  {}   {lo}   {q1}   {median}   {q3}   {hi}   {}", g.name, g.outliers.len()).unwrap();
+                writeln!(
+                    out,
+                    "  {}   {lo}   {q1}   {median}   {q3}   {hi}   {}",
+                    g.name,
+                    g.outliers.len()
+                )
+                .unwrap();
             }
-            if g.missing > 0 { writeln!(out, "  ({} records with a missing value left out)", g.missing).unwrap(); }
+            if g.missing > 0 {
+                writeln!(out, "  ({} records with a missing value left out)", g.missing).unwrap();
+            }
             return out;
         }
         Kind::Pie { slices } => {
@@ -433,7 +563,9 @@ pub fn table(g: &Graph) -> String {
             }
             return o;
         }
-        Kind::Growth { .. } | Kind::Steps { .. } | Kind::Scatter { .. } | Kind::Map(_) => return String::new(),
+        Kind::Growth { .. } | Kind::Steps { .. } | Kind::Scatter { .. } | Kind::Map(_) => {
+            return String::new()
+        }
     };
     let w = g.labels.iter().map(|l| l.chars().count()).max().unwrap_or(4).max(8) + 2;
     let mut o = String::new();
@@ -464,10 +596,14 @@ pub fn table(g: &Graph) -> String {
 
 pub use epi_stats::anthstat::curves::{indicators, size_axis, REFERENCES};
 
-pub fn growth_chart(data: &Dataset, spec: &crate::program::parser::GraphSpec) -> Result<(Chart, String), String> {
+pub fn growth_chart(
+    data: &Dataset,
+    spec: &crate::program::parser::GraphSpec,
+) -> Result<(Chart, String), String> {
     use epi_stats::anthstat::{curves::percentiles, Sex};
     let g = &spec.growth;
-    let column = |name: &str| data.column(name).ok_or_else(|| format!("Choose a field for {name}."));
+    let column =
+        |name: &str| data.column(name).ok_or_else(|| format!("Choose a field for {name}."));
     let numbers = |name: &str| match &column(name)?.data {
         ColumnData::Number(values) => Ok(values),
         _ => Err(format!("{name} must be a number.")),
@@ -475,27 +611,66 @@ pub fn growth_chart(data: &Dataset, spec: &crate::program::parser::GraphSpec) ->
     let ages = numbers(&spec.var)?;
     let values = numbers(spec.more.first().ok_or("Choose a measurement field.")?)?;
     let axis = size_axis(&g.indicator);
-    let coordinates = if axis.is_some() { numbers(spec.more.get(1).ok_or("Choose a length or height field.")?)? } else { ages };
-    let ids = column(&g.id_field)?;
-    if g.child.is_empty() { return Err("Choose a child ID.".into()); }
-    let sex = match g.sex.as_str() {
-        "Boys" => Sex::Boy, "Girls" => Sex::Girl, _ => return Err("Choose the sex of the growth reference.".into()),
+    let coordinates = if axis.is_some() {
+        numbers(spec.more.get(1).ok_or("Choose a length or height field.")?)?
+    } else {
+        ages
     };
-    let curves = percentiles(&g.reference, &g.indicator, sex).map_err(|e| e.message().to_string())?;
+    let ids = column(&g.id_field)?;
+    if g.child.is_empty() {
+        return Err("Choose a child ID.".into());
+    }
+    let sex = match g.sex.as_str() {
+        "Boys" => Sex::Boy,
+        "Girls" => Sex::Girl,
+        _ => return Err("Choose the sex of the growth reference.".into()),
+    };
+    let curves =
+        percentiles(&g.reference, &g.indicator, sex).map_err(|e| e.message().to_string())?;
     let first = curves.first().ok_or("Empty reference table.")?[0];
     let last = curves.last().unwrap()[0];
     let mut visits = Vec::new();
     let mut skipped = 0;
     for i in 0..data.rows() {
-        if ids.data.display(i).as_deref() != Some(&g.child) { continue; }
+        if ids.data.display(i).as_deref() != Some(&g.child) {
+            continue;
+        }
         match (ages[i], coordinates[i], values[i]) {
-            (Some(age), Some(x), Some(value)) if age.is_finite() && age >= 0. && (first..=last).contains(&x) && value.is_finite() && value > 0. => visits.push((age, (x, value))),
+            (Some(age), Some(x), Some(value))
+                if age.is_finite()
+                    && age >= 0.
+                    && (first..=last).contains(&x)
+                    && value.is_finite()
+                    && value > 0. =>
+            {
+                visits.push((age, (x, value)))
+            }
             _ => skipped += 1,
         }
     }
-    if visits.is_empty() { return Err(format!("No visits to plot for {} within the reference range ({first:.1}–{last:.1} {}).", g.child, if axis.is_some() { "cm" } else { "months" })); }
-    visits.sort_by(|a,b| a.0.total_cmp(&b.0));
-    let note = format!("{} visits plotted. {skipped} omitted for missing, invalid or out-of-range measurements.", visits.len());
+    if visits.is_empty() {
+        return Err(format!(
+            "No visits to plot for {} within the reference range ({first:.1}–{last:.1} {}).",
+            g.child,
+            if axis.is_some() { "cm" } else { "months" }
+        ));
+    }
+    visits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let note = format!(
+        "{} visits plotted. {skipped} omitted for missing, invalid or out-of-range measurements.",
+        visits.len()
+    );
     let title = format!("{} · {} · {}", g.child, g.reference, g.sex);
-    Ok((Chart { title, x_title: axis.unwrap_or("Age (months)").into(), y_title: g.indicator.clone(), kind: Kind::Growth { points: visits.into_iter().map(|(_, point)| point).collect(), curves } }, note))
+    Ok((
+        Chart {
+            title,
+            x_title: axis.unwrap_or("Age (months)").into(),
+            y_title: g.indicator.clone(),
+            kind: Kind::Growth {
+                points: visits.into_iter().map(|(_, point)| point).collect(),
+                curves,
+            },
+        },
+        note,
+    ))
 }

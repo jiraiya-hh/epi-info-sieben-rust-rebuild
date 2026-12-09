@@ -4,7 +4,11 @@
 use epi_stats::survival::{compare, kaplan_meier};
 
 fn num(s: &str) -> f64 {
-    if s == "NA" { f64::NAN } else { s.parse().unwrap() }
+    if s == "NA" {
+        f64::NAN
+    } else {
+        s.parse().unwrap()
+    }
 }
 
 fn close(got: f64, want: f64) -> bool {
@@ -16,12 +20,14 @@ fn matches_r_survival() {
     let mut bad = Vec::new();
     for (n, line) in include_str!("fixtures/km_r.csv").lines().enumerate() {
         let f: Vec<&str> = line.split('|').collect();
-        let recs: Vec<Vec<f64>> = f[0].split(';').map(|r| r.split(' ').map(num).collect()).collect();
+        let recs: Vec<Vec<f64>> =
+            f[0].split(';').map(|r| r.split(' ').map(num).collect()).collect();
         let groups = recs.iter().map(|r| r[2] as usize).max().unwrap() + 1;
         for part in f[1].split('/') {
             let v: Vec<f64> = part.split(',').map(num).collect();
             let g = v[0] as usize;
-            let (t, e): (Vec<f64>, Vec<bool>) = recs.iter().filter(|r| r[2] as usize == g).map(|r| (r[0], r[1] == 1.0)).unzip();
+            let (t, e): (Vec<f64>, Vec<bool>) =
+                recs.iter().filter(|r| r[2] as usize == g).map(|r| (r[0], r[1] == 1.0)).unzip();
             let km = kaplan_meier(&t, &e, 0.95);
             let want_med = v[1];
             let got_med = km.median.unwrap_or(f64::NAN);
@@ -34,10 +40,18 @@ fn matches_r_survival() {
                 continue;
             }
             for (r, w) in km.rows.iter().zip(rows) {
-                let got = [r.time, r.at_risk, r.failures, r.censored, r.survival, r.se, r.lower, r.upper];
-                for (k, name) in ["time", "at risk", "failures", "censored", "survival", "se", "lower", "upper"].iter().enumerate() {
+                let got =
+                    [r.time, r.at_risk, r.failures, r.censored, r.survival, r.se, r.lower, r.upper];
+                for (k, name) in
+                    ["time", "at risk", "failures", "censored", "survival", "se", "lower", "upper"]
+                        .iter()
+                        .enumerate()
+                {
                     if !close(got[k], w[k]) {
-                        bad.push(format!("line {n} group {g} t={} {name}: rust={} r={}", w[0], got[k], w[k]));
+                        bad.push(format!(
+                            "line {n} group {g} t={} {name}: rust={} r={}",
+                            w[0], got[k], w[k]
+                        ));
                     }
                 }
             }
@@ -59,5 +73,10 @@ fn matches_r_survival() {
             }
         }
     }
-    assert!(bad.is_empty(), "{} mismatches:\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+    );
 }

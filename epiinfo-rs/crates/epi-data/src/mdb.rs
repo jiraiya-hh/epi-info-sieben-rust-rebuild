@@ -36,7 +36,10 @@ fn run(cmd: &str, args: &[&std::ffi::OsStr]) -> Result<String, DataError> {
         }
     })?;
     if !out.status.success() {
-        return Err(DataError::Format(format!("{cmd} failed: {}", String::from_utf8_lossy(&out.stderr).trim())));
+        return Err(DataError::Format(format!(
+            "{cmd} failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -78,12 +81,15 @@ fn jet_to_sqlite(path: &Path, conn: &Connection) -> Result<(), DataError> {
                 format!("{} {ty}", q(&c.name))
             })
             .collect();
-        conn.execute_batch(&format!("CREATE TABLE {} ({});", q(&name), cols.join(", "))).map_err(|e| DataError::Sql(format!("table {name}: {e}")))?;
+        conn.execute_batch(&format!("CREATE TABLE {} ({});", q(&name), cols.join(", ")))
+            .map_err(|e| DataError::Sql(format!("table {name}: {e}")))?;
         let rows = jetdb::read_table_rows(&mut r, &def).map_err(jet_err)?;
         let marks: Vec<String> = (1..=def.columns.len()).map(|k| format!("?{k}")).collect();
         let tx = conn.unchecked_transaction().map_err(|e| DataError::Sql(e.to_string()))?;
         {
-            let mut st = tx.prepare(&format!("INSERT INTO {} VALUES ({})", q(&name), marks.join(", "))).map_err(|e| DataError::Sql(e.to_string()))?;
+            let mut st = tx
+                .prepare(&format!("INSERT INTO {} VALUES ({})", q(&name), marks.join(", ")))
+                .map_err(|e| DataError::Sql(e.to_string()))?;
             for row in rows.rows {
                 use rusqlite::types::Value as S;
                 let vals: Vec<S> = row
@@ -97,7 +103,9 @@ fn jet_to_sqlite(path: &Path, conn: &Connection) -> Result<(), DataError> {
                         V::BigInt(x) => S::Integer(x),
                         V::Float(x) => S::Real(x as f64),
                         V::Double(x) => S::Real(x),
-                        V::Money(t) | V::Numeric(t) => t.trim().parse::<f64>().map(S::Real).unwrap_or(S::Text(t)),
+                        V::Money(t) | V::Numeric(t) => {
+                            t.trim().parse::<f64>().map(S::Real).unwrap_or(S::Text(t))
+                        }
                         // empty text is no value, as mdbtools gives it
                         V::Text(t) if t.is_empty() => S::Null,
                         V::Text(t) => S::Text(t),
@@ -107,7 +115,8 @@ fn jet_to_sqlite(path: &Path, conn: &Connection) -> Result<(), DataError> {
                         V::DateTimeExtended(t) => S::Text(t),
                     })
                     .collect();
-                st.execute(rusqlite::params_from_iter(vals)).map_err(|e| DataError::Sql(format!("table {name}: {e}")))?;
+                st.execute(rusqlite::params_from_iter(vals))
+                    .map_err(|e| DataError::Sql(format!("table {name}: {e}")))?;
             }
         }
         tx.commit().map_err(|e| DataError::Sql(e.to_string()))?;
@@ -140,7 +149,8 @@ impl MdbProject {
         ));
         let project = MdbProject { sqlite_path };
         let _ = std::fs::remove_file(&project.sqlite_path);
-        let conn = Connection::open(&project.sqlite_path).map_err(|e| DataError::Sql(e.to_string()))?;
+        let conn =
+            Connection::open(&project.sqlite_path).map_err(|e| DataError::Sql(e.to_string()))?;
         if !mdbtools {
             jet_to_sqlite(path, &conn)?;
             return Ok(project);

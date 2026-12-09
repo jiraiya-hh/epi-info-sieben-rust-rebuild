@@ -29,7 +29,11 @@ impl PopulationSurveyPanel {
         fn num(s: &str, name: &str) -> Result<f64, String> {
             let t = s.trim().replace(',', "");
             t.parse::<f64>().map_err(|_| {
-                if t.is_empty() { String::new() } else { format!("{name}: \"{t}\" is not a number.") }
+                if t.is_empty() {
+                    String::new()
+                } else {
+                    format!("{name}: \"{t}\" is not a number.")
+                }
             })
         }
         let clusters = num(&self.clusters, "Number of clusters")?;
@@ -54,23 +58,54 @@ impl PopulationSurveyPanel {
         ui.add_space(12.0);
 
         egui::Grid::new("survey_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
-            let field = |ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, unit: &str| {
-                ui.label(label).on_hover_text(help);
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(value)
-                            .desired_width(100.0)
-                            .align(egui::Align2::RIGHT_CENTER),
-                    );
-                    ui.label(RichText::new(unit).weak());
-                });
-                ui.end_row();
-            };
-            field(ui, "Population size", "Number of people the sample is drawn from.", &mut self.population, "");
-            field(ui, "Expected frequency", "Your best guess of the proportion. 50% gives the largest, safest sample.", &mut self.expected, "%");
-            field(ui, "Margin of error", "Acceptable distance from the true value: 5 means ±5 percentage points.", &mut self.margin, "± %");
-            field(ui, "Design effect", "1.0 for simple random sampling; often 1.5–2 for cluster surveys.", &mut self.design_effect, "");
-            field(ui, "Number of clusters", "1 if the sample is not clustered.", &mut self.clusters, "");
+            let field =
+                |ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, unit: &str| {
+                    ui.label(label).on_hover_text(help);
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(value)
+                                .desired_width(100.0)
+                                .align(egui::Align2::RIGHT_CENTER),
+                        );
+                        ui.label(RichText::new(unit).weak());
+                    });
+                    ui.end_row();
+                };
+            field(
+                ui,
+                "Population size",
+                "Number of people the sample is drawn from.",
+                &mut self.population,
+                "",
+            );
+            field(
+                ui,
+                "Expected frequency",
+                "Your best guess of the proportion. 50% gives the largest, safest sample.",
+                &mut self.expected,
+                "%",
+            );
+            field(
+                ui,
+                "Margin of error",
+                "Acceptable distance from the true value: 5 means ±5 percentage points.",
+                &mut self.margin,
+                "± %",
+            );
+            field(
+                ui,
+                "Design effect",
+                "1.0 for simple random sampling; often 1.5–2 for cluster surveys.",
+                &mut self.design_effect,
+                "",
+            );
+            field(
+                ui,
+                "Number of clusters",
+                "1 if the sample is not clustered.",
+                &mut self.clusters,
+                "",
+            );
         });
 
         ui.add_space(8.0);
@@ -94,26 +129,45 @@ impl PopulationSurveyPanel {
         ui.label(RichText::new("Sample size").heading().size(16.0));
         ui.add_space(4.0);
         let clustered = s.clusters > 1;
-        egui::Grid::new("survey_results").striped(true).spacing([32.0, 6.0]).min_col_width(90.0).show(ui, |ui| {
-            ui.label(RichText::new("Confidence level").strong());
-            if clustered {
-                right(ui, RichText::new("Per cluster").strong());
-            }
-            right(ui, RichText::new("Total sample").strong());
-            ui.end_row();
-            for size in s.sizes() {
-                let level = size.confidence * 100.0;
-                let text = if level.fract() == 0.0 { format!("{level:.0}%") } else { format!("{level}%") };
-                let row = if size.confidence == 0.95 { RichText::new(text).strong() } else { RichText::new(text) };
-                ui.label(row);
+        egui::Grid::new("survey_results")
+            .striped(true)
+            .spacing([32.0, 6.0])
+            .min_col_width(90.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("Confidence level").strong());
                 if clustered {
-                    right(ui, thousands(size.per_cluster));
+                    right(ui, RichText::new("Per cluster").strong());
                 }
-                let total = thousands(size.total);
-                right(ui, if size.confidence == 0.95 { RichText::new(total).strong() } else { RichText::new(total) });
+                right(ui, RichText::new("Total sample").strong());
                 ui.end_row();
-            }
-        });
+                for size in s.sizes() {
+                    let level = size.confidence * 100.0;
+                    let text = if level.fract() == 0.0 {
+                        format!("{level:.0}%")
+                    } else {
+                        format!("{level}%")
+                    };
+                    let row = if size.confidence == 0.95 {
+                        RichText::new(text).strong()
+                    } else {
+                        RichText::new(text)
+                    };
+                    ui.label(row);
+                    if clustered {
+                        right(ui, thousands(size.per_cluster));
+                    }
+                    let total = thousands(size.total);
+                    right(
+                        ui,
+                        if size.confidence == 0.95 {
+                            RichText::new(total).strong()
+                        } else {
+                            RichText::new(total)
+                        },
+                    );
+                    ui.end_row();
+                }
+            });
         ui.add_space(12.0);
         ui.label(
             RichText::new(

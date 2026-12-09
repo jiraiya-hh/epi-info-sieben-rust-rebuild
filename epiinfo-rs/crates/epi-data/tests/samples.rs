@@ -44,12 +44,23 @@ fn all_sample_mdb_projects() {
         let p = MdbProject::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let forms = p.forms().unwrap();
         for form in &forms {
-            let d = p.read_form(form).unwrap_or_else(|e| panic!("{} / {form}: {e}", path.display()));
-            println!("{:<55} {:<28} {:>6} rows {:>4} cols", path.strip_prefix(&dir).unwrap().display(), form, d.rows(), d.columns.len());
+            let d =
+                p.read_form(form).unwrap_or_else(|e| panic!("{} / {form}: {e}", path.display()));
+            println!(
+                "{:<55} {:<28} {:>6} rows {:>4} cols",
+                path.strip_prefix(&dir).unwrap().display(),
+                form,
+                d.rows(),
+                d.columns.len()
+            );
             forms_read += 1;
         }
         if forms.is_empty() {
-            println!("{:<55} (no Epi Info forms; {} tables)", path.strip_prefix(&dir).unwrap().display(), p.tables().unwrap().len());
+            println!(
+                "{:<55} (no Epi Info forms; {} tables)",
+                path.strip_prefix(&dir).unwrap().display(),
+                p.tables().unwrap().len()
+            );
         }
     }
     assert!(forms_read >= 10, "only {forms_read} forms");
@@ -86,7 +97,10 @@ fn sample_workbooks() {
         .flatten()
         .flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten())
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("xls") || x.eq_ignore_ascii_case("xlsx")))
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("xls") || x.eq_ignore_ascii_case("xlsx"))
+        })
         .collect();
     books.sort();
     for b in &books {
@@ -94,7 +108,14 @@ fn sample_workbooks() {
         let d = read_sheet(b, None).unwrap_or_else(|e| panic!("{}: {e}", b.display()));
         let kinds: Vec<String> =
             d.columns.iter().take(5).map(|c| format!("{}:{:?}", c.name, c.data.kind())).collect();
-        println!("{:<52} {} sheet(s) {:>5} rows {:>3} cols  {}", b.strip_prefix(&dir).unwrap().display(), sheets.len(), d.rows(), d.columns.len(), kinds.join(" "));
+        println!(
+            "{:<52} {} sheet(s) {:>5} rows {:>3} cols  {}",
+            b.strip_prefix(&dir).unwrap().display(),
+            sheets.len(),
+            d.rows(),
+            d.columns.len(),
+            kinds.join(" ")
+        );
     }
     let a = read_sheet(&dir.join("Sample/Case Control DatabaseExample.xls"), None).unwrap();
     let b = read_sheet(&dir.join("Sample/Case Control DatabaseExample.xlsx"), None).unwrap();
@@ -123,10 +144,17 @@ fn import_mdb_project_for_entry() {
     assert!(first.iter().any(|(n, v)| n == "AGE" && matches!(v, FieldValue::Number(_))));
     // edit and add
     p.save(&f, Some(&recs[0].global_id), &[("AGE".into(), FieldValue::Number(99.0))]).unwrap();
-    p.save(&f, None, &[("AGE".into(), FieldValue::Number(5.0)), ("ILL".into(), FieldValue::Bool(true))]).unwrap();
+    p.save(
+        &f,
+        None,
+        &[("AGE".into(), FieldValue::Number(5.0)), ("ILL".into(), FieldValue::Bool(true))],
+    )
+    .unwrap();
     let d = epi_data::open(&dest, Some("Oswego")).unwrap();
     assert_eq!(d.rows(), 76);
-    assert!(matches!(&d.column("AGE").unwrap().data, epi_data::ColumnData::Number(v) if v.contains(&Some(99.0)) && v.contains(&Some(5.0))));
+    assert!(
+        matches!(&d.column("AGE").unwrap().data, epi_data::ColumnData::Number(v) if v.contains(&Some(99.0)) && v.contains(&Some(5.0)))
+    );
     // importing over an existing file is refused
     assert!(Project::import_mdb(&dir.join("Sample/Sample.mdb"), &dest).is_err());
 }
@@ -138,8 +166,15 @@ fn codes_fields_from_epi_info() {
     let Some(dir) = std::env::var_os("EPI_SAMPLES").map(std::path::PathBuf::from) else { return };
     let out = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("h1n1-codes.db");
     let _ = std::fs::remove_file(&out);
-    let p = epi_data::project::Project::import_mdb(&dir.join("H1N1ShortForm/H1N1ShortForm.mdb"), &out).unwrap();
-    let form_name = p.form_names().unwrap().into_iter().find(|f| p.form(f).map(|x| x.field("StateReportingPII").is_some()).unwrap_or(false)).unwrap();
+    let p =
+        epi_data::project::Project::import_mdb(&dir.join("H1N1ShortForm/H1N1ShortForm.mdb"), &out)
+            .unwrap();
+    let form_name = p
+        .form_names()
+        .unwrap()
+        .into_iter()
+        .find(|f| p.form(f).map(|x| x.field("StateReportingPII").is_some()).unwrap_or(false))
+        .unwrap();
     let f = p.form(&form_name).unwrap();
     let st = &f.field("StateReportingPII").unwrap().def;
     assert_eq!(st.kind, epi_data::project::FieldType::Codes);
@@ -159,7 +194,11 @@ fn mirror_fields_from_epi_info() {
     let Some(dir) = std::env::var_os("EPI_SAMPLES").map(std::path::PathBuf::from) else { return };
     let out = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cha-mirror.db");
     let _ = std::fs::remove_file(&out);
-    let p = epi_data::project::Project::import_mdb(&dir.join("CommunityHealthAssessment/CommunityHealthAssessment.mdb"), &out).unwrap();
+    let p = epi_data::project::Project::import_mdb(
+        &dir.join("CommunityHealthAssessment/CommunityHealthAssessment.mdb"),
+        &out,
+    )
+    .unwrap();
     let mut found = 0;
     for name in p.form_names().unwrap() {
         let f = p.form(&name).unwrap();
@@ -178,17 +217,31 @@ fn grid_fields_from_epi_info() {
     let Some(dir) = std::env::var_os("EPI_SAMPLES").map(std::path::PathBuf::from) else { return };
     let out = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("hd-grids.db");
     let _ = std::fs::remove_file(&out);
-    let p = epi_data::project::Project::import_mdb(&dir.join("HansensDisease/HansensDisease.mdb"), &out).unwrap();
+    let p = epi_data::project::Project::import_mdb(
+        &dir.join("HansensDisease/HansensDisease.mdb"),
+        &out,
+    )
+    .unwrap();
     let mut grids = Vec::new();
     for name in p.form_names().unwrap() {
-        for f in p.form(&name).unwrap().fields.iter().filter(|x| x.def.kind == epi_data::project::FieldType::Grid) {
+        for f in p
+            .form(&name)
+            .unwrap()
+            .fields
+            .iter()
+            .filter(|x| x.def.kind == epi_data::project::FieldType::Grid)
+        {
             grids.push((f.def.name.clone(), f.def.grid.clone()));
         }
     }
     assert!(grids.len() >= 6, "{}", grids.len());
     let (_, med) = grids.iter().find(|(n, _)| n == "Medication_Grid").expect("medication grid");
     let names: Vec<&str> = med.iter().map(|c| c.name.as_str()).collect();
-    assert!(names.contains(&"Medication_Grid_Medication") && names.contains(&"Medication_Grid_DateStarted"), "{names:?}");
+    assert!(
+        names.contains(&"Medication_Grid_Medication")
+            && names.contains(&"Medication_Grid_DateStarted"),
+        "{names:?}"
+    );
     assert!(med.iter().any(|c| c.kind == epi_data::project::FieldType::Date), "{med:?}");
 }
 
@@ -201,7 +254,17 @@ fn jetdb_matches_mdbtools_on_every_sample() {
     if !epi_data::mdb::mdbtools_available() {
         return;
     }
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).flat_map(|e| std::fs::read_dir(e.path()).into_iter().flatten().filter_map(|x| x.ok().map(|x| x.path()))).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb"))).collect();
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .flat_map(|e| {
+            std::fs::read_dir(e.path())
+                .into_iter()
+                .flatten()
+                .filter_map(|x| x.ok().map(|x| x.path()))
+        })
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("mdb")))
+        .collect();
     files.sort();
     assert!(files.len() >= 19, "{}", files.len());
     let cell = |v: &V| -> Option<String> {
@@ -216,10 +279,16 @@ fn jetdb_matches_mdbtools_on_every_sample() {
     let (mut tables, mut rows_checked, mut problems) = (0, 0, Vec::new());
     for f in &files {
         let a = epi_data::mdb::MdbProject::open_with(f, true).unwrap();
-        let b = epi_data::mdb::MdbProject::open_with(f, false).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
-        let (ca, cb) = (rusqlite::Connection::open(a.sqlite_file()).unwrap(), rusqlite::Connection::open(b.sqlite_file()).unwrap());
+        let b = epi_data::mdb::MdbProject::open_with(f, false)
+            .unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+        let (ca, cb) = (
+            rusqlite::Connection::open(a.sqlite_file()).unwrap(),
+            rusqlite::Connection::open(b.sqlite_file()).unwrap(),
+        );
         let list = |c: &rusqlite::Connection| -> Vec<String> {
-            let mut st = c.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").unwrap();
+            let mut st = c
+                .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+                .unwrap();
             st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
         };
         let (ta, tb) = (list(&ca), list(&cb));
@@ -232,13 +301,24 @@ fn jetdb_matches_mdbtools_on_every_sample() {
             let rows = |c: &rusqlite::Connection| -> Vec<Vec<Option<String>>> {
                 let mut st = c.prepare(&format!("SELECT * FROM \"{t}\"")).unwrap();
                 let n = st.column_count();
-                let mut v: Vec<Vec<Option<String>>> = st.query_map([], |r| Ok((0..n).map(|i| cell(&r.get::<_, V>(i).unwrap())).collect())).unwrap().map(Result::unwrap).collect();
+                let mut v: Vec<Vec<Option<String>>> = st
+                    .query_map([], |r| {
+                        Ok((0..n).map(|i| cell(&r.get::<_, V>(i).unwrap())).collect())
+                    })
+                    .unwrap()
+                    .map(Result::unwrap)
+                    .collect();
                 v.sort();
                 v
             };
             let (ra, rb) = (rows(&ca), rows(&cb));
             if ra.len() != rb.len() {
-                problems.push(format!("{} {t}: {} rows by mdbtools, {} by jetdb", f.display(), ra.len(), rb.len()));
+                problems.push(format!(
+                    "{} {t}: {} rows by mdbtools, {} by jetdb",
+                    f.display(),
+                    ra.len(),
+                    rb.len()
+                ));
                 continue;
             }
             for (x, y) in ra.iter().zip(&rb) {
@@ -262,13 +342,21 @@ fn jetdb_matches_mdbtools_on_every_sample() {
                     .map(|(k, (p, q))| format!("col {k}: {p:?} vs {q:?}"))
                     .collect();
                 if !diffs.is_empty() {
-                    problems.push(format!("{} {t}: {}", f.display().to_string().rsplit('/').next().unwrap_or(""), diffs.join("; ")));
+                    problems.push(format!(
+                        "{} {t}: {}",
+                        f.display().to_string().rsplit('/').next().unwrap_or(""),
+                        diffs.join("; ")
+                    ));
                     break;
                 }
             }
         }
     }
     eprintln!("compared {} files, {tables} tables, {rows_checked} rows", files.len());
-    assert!(problems.is_empty(), "{} problem(s):\n{}", problems.len(), problems.iter().take(15).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        problems.is_empty(),
+        "{} problem(s):\n{}",
+        problems.len(),
+        problems.iter().take(15).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
-

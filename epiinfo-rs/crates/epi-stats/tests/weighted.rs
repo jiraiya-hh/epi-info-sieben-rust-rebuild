@@ -16,7 +16,8 @@ fn matches_r_weighted_models() {
     let mut bad = Vec::new();
     for (n, line) in include_str!("fixtures/weighted_r.csv").lines().enumerate() {
         let f: Vec<&str> = line.split('|').collect();
-        let recs: Vec<Vec<f64>> = f[0].split(';').map(|r| r.split(' ').map(|v| v.parse().unwrap()).collect()).collect();
+        let recs: Vec<Vec<f64>> =
+            f[0].split(';').map(|r| r.split(' ').map(|v| v.parse().unwrap()).collect()).collect();
         let r: Vec<f64> = f[1].split(',').map(|v| v.parse().unwrap()).collect();
         let col = |j: usize| -> Vec<f64> { recs.iter().map(|x| x[j]).collect() };
         let (w, wi, y, yc, t) = (col(0), col(1), col(2), col(3), col(4));
@@ -31,7 +32,10 @@ fn matches_r_weighted_models() {
         let g = logistic_weighted(&y, &x, Some(&w), &names, 0.95).unwrap();
         // separation: R's estimates run off to "infinity" too; not compared
         let separated = r[..3].iter().any(|c| c.abs() > 15.0);
-        assert!(!separated || !g.converged || g.terms.iter().any(|t| t.coef.abs() > 15.0), "line {n}: separation not flagged");
+        assert!(
+            !separated || !g.converged || g.terms.iter().any(|t| t.coef.abs() > 15.0),
+            "line {n}: separation not flagged"
+        );
         for (j, tm) in g.terms.iter().enumerate().filter(|_| !separated) {
             check(format!("glm coef {j}"), tm.coef, r[j]);
             check(format!("glm se {j}"), tm.se, r[3 + j]);
@@ -53,7 +57,12 @@ fn matches_r_weighted_models() {
         check("pearson".into(), one.pearson.unwrap().r, r[18]);
         check("spearman".into(), one.spearman.unwrap().r, r[19]);
     }
-    assert!(bad.is_empty(), "{} mismatches:\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 /// Whole-number weights equal repeating the records.

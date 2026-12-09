@@ -47,7 +47,11 @@ pub fn kaplan_meier(time: &[f64], event: &[bool], confidence: f64) -> KmCurve {
         let t = time[idx[i]];
         let (mut d, mut c) = (0.0, 0.0);
         while i < idx.len() && time[idx[i]] == t {
-            if event[idx[i]] { d += 1.0 } else { c += 1.0 }
+            if event[idx[i]] {
+                d += 1.0
+            } else {
+                c += 1.0
+            }
             i += 1;
         }
         if d > 0.0 {
@@ -60,7 +64,16 @@ pub fn kaplan_meier(time: &[f64], event: &[bool], confidence: f64) -> KmCurve {
         } else {
             (f64::NAN, f64::NAN, f64::NAN) // survival 0: Greenwood is infinite
         };
-        rows.push(KmRow { time: t, at_risk, failures: d, censored: c, survival: s, se, lower, upper });
+        rows.push(KmRow {
+            time: t,
+            at_risk,
+            failures: d,
+            censored: c,
+            survival: s,
+            se,
+            lower,
+            upper,
+        });
         at_risk -= d + c;
     }
     let failures = rows.iter().map(|r| r.failures).sum();
@@ -85,13 +98,19 @@ pub struct GroupTest {
 
 /// Log-rank and Wilcoxon (Gehan–Breslow) tests of equal survival across
 /// groups `group[i]` in `0..groups`; `None` with fewer than two groups.
-pub fn compare(time: &[f64], event: &[bool], group: &[usize], groups: usize) -> Option<(GroupTest, GroupTest)> {
+pub fn compare(
+    time: &[f64],
+    event: &[bool],
+    group: &[usize],
+    groups: usize,
+) -> Option<(GroupTest, GroupTest)> {
     // groups with no records take no part (as in R's survdiff)
     let mut present: Vec<usize> = group.to_vec();
     present.sort_unstable();
     present.dedup();
     if present.len() < groups {
-        let remap: Vec<usize> = group.iter().map(|k| present.binary_search(k).expect("present")).collect();
+        let remap: Vec<usize> =
+            group.iter().map(|k| present.binary_search(k).expect("present")).collect();
         return compare(time, event, &remap, present.len());
     }
     if groups < 2 {
@@ -138,7 +157,8 @@ pub fn compare(time: &[f64], event: &[bool], group: &[usize], groups: usize) -> 
         }
     }
     let stat = |w: usize| {
-        let x = crate::logistic::solve(&v[w], &u[w]).map_or(f64::NAN, |s| s.iter().zip(&u[w]).map(|(a, b)| a * b).sum());
+        let x = crate::logistic::solve(&v[w], &u[w])
+            .map_or(f64::NAN, |s| s.iter().zip(&u[w]).map(|(a, b)| a * b).sum());
         GroupTest { statistic: x, df: g as f64, p: chi2_sf(x, g as f64) }
     };
     Some((stat(0), stat(1)))
@@ -217,58 +237,65 @@ pub fn cox_extended(
         ts.dedup();
         ts.into_iter().map(|t| (t, g(t))).collect()
     });
-    let eval_tv = |b: &[f64], derivs: bool, gt: &[(f64, Vec<f64>)]| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-        let (mut ll, mut g, mut h) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
-        for (t, gm) in gt {
-            let mut ss: Vec<usize> = (0..n).filter(|&i| event[i] && time[i] == *t).map(st).collect();
-            ss.sort_unstable();
-            ss.dedup();
-            for s in ss {
-                let risk: Vec<usize> = (0..n).filter(|&i| st(i) == s && time[i] >= *t).collect();
-                let z: Vec<Vec<f64>> = risk.iter().map(|&i| x[i].iter().zip(gm).map(|(a, c)| a * c).collect()).collect();
-                let eta: Vec<f64> = z.iter().map(|zi| zi.iter().zip(b).map(|(a, c)| a * c).sum()).collect();
-                let m = eta.iter().copied().fold(f64::MIN, f64::max);
-                let (mut s0, mut s1, mut s2) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
-                let mut d = 0.0;
-                for (r_i, &i) in risk.iter().enumerate() {
-                    let r = wt(i) * (eta[r_i] - m).exp();
-                    s0 += r;
-                    if derivs {
-                        for a in 0..k {
-                            s1[a] += r * z[r_i][a];
-                            for c in 0..=a {
-                                s2[a][c] += r * z[r_i][a] * z[r_i][c];
-                            }
-                        }
-                    }
-                    if event[i] && time[i] == *t {
-                        d += wt(i);
-                        ll += wt(i) * (eta[r_i] - m);
+    let eval_tv =
+        |b: &[f64], derivs: bool, gt: &[(f64, Vec<f64>)]| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+            let (mut ll, mut g, mut h) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
+            for (t, gm) in gt {
+                let mut ss: Vec<usize> =
+                    (0..n).filter(|&i| event[i] && time[i] == *t).map(st).collect();
+                ss.sort_unstable();
+                ss.dedup();
+                for s in ss {
+                    let risk: Vec<usize> =
+                        (0..n).filter(|&i| st(i) == s && time[i] >= *t).collect();
+                    let z: Vec<Vec<f64>> = risk
+                        .iter()
+                        .map(|&i| x[i].iter().zip(gm).map(|(a, c)| a * c).collect())
+                        .collect();
+                    let eta: Vec<f64> =
+                        z.iter().map(|zi| zi.iter().zip(b).map(|(a, c)| a * c).sum()).collect();
+                    let m = eta.iter().copied().fold(f64::MIN, f64::max);
+                    let (mut s0, mut s1, mut s2) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
+                    let mut d = 0.0;
+                    for (r_i, &i) in risk.iter().enumerate() {
+                        let r = wt(i) * (eta[r_i] - m).exp();
+                        s0 += r;
                         if derivs {
                             for a in 0..k {
-                                g[a] += wt(i) * z[r_i][a];
+                                s1[a] += r * z[r_i][a];
+                                for c in 0..=a {
+                                    s2[a][c] += r * z[r_i][a] * z[r_i][c];
+                                }
+                            }
+                        }
+                        if event[i] && time[i] == *t {
+                            d += wt(i);
+                            ll += wt(i) * (eta[r_i] - m);
+                            if derivs {
+                                for a in 0..k {
+                                    g[a] += wt(i) * z[r_i][a];
+                                }
+                            }
+                        }
+                    }
+                    ll -= d * s0.ln();
+                    if derivs {
+                        for a in 0..k {
+                            g[a] -= d * s1[a] / s0;
+                            for c in 0..=a {
+                                h[a][c] += d * (s2[a][c] / s0 - s1[a] * s1[c] / (s0 * s0));
                             }
                         }
                     }
                 }
-                ll -= d * s0.ln();
-                if derivs {
-                    for a in 0..k {
-                        g[a] -= d * s1[a] / s0;
-                        for c in 0..=a {
-                            h[a][c] += d * (s2[a][c] / s0 - s1[a] * s1[c] / (s0 * s0));
-                        }
-                    }
+            }
+            for a in 0..k {
+                for c in a + 1..k {
+                    h[a][c] = h[c][a];
                 }
             }
-        }
-        for a in 0..k {
-            for c in a + 1..k {
-                h[a][c] = h[c][a];
-            }
-        }
-        (ll, g, h)
-    };
+            (ll, g, h)
+        };
     let eval_ph = |b: &[f64], derivs: bool| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
         let eta: Vec<f64> = (0..n).map(|i| x[i].iter().zip(b).map(|(a, c)| a * c).sum()).collect();
         let m = eta.iter().copied().fold(f64::MIN, f64::max);
@@ -296,7 +323,8 @@ pub fn cox_extended(
                     }
                     j += 1;
                 }
-                let deaths: Vec<usize> = order[start..j].iter().copied().filter(|&i| event[i]).collect();
+                let deaths: Vec<usize> =
+                    order[start..j].iter().copied().filter(|&i| event[i]).collect();
                 if deaths.is_empty() {
                     continue;
                 }
@@ -304,7 +332,8 @@ pub fn cox_extended(
                 ll += deaths.iter().map(|&i| wt(i) * (eta[i] - m)).sum::<f64>() - d * s0.ln();
                 if derivs {
                     for a in 0..k {
-                        g[a] += deaths.iter().map(|&i| wt(i) * x[i][a]).sum::<f64>() - d * s1[a] / s0;
+                        g[a] +=
+                            deaths.iter().map(|&i| wt(i) * x[i][a]).sum::<f64>() - d * s1[a] / s0;
                         for c in 0..=a {
                             h[a][c] += d * (s2[a][c] / s0 - s1[a] * s1[c] / (s0 * s0));
                         }

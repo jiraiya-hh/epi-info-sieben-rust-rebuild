@@ -63,7 +63,10 @@ impl std::fmt::Display for LinearError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LinearError::TooFewRecords => write!(f, "too few complete records for this many terms"),
-            LinearError::Singular => write!(f, "the terms are collinear (one is constant or a combination of others); remove one"),
+            LinearError::Singular => write!(
+                f,
+                "the terms are collinear (one is constant or a combination of others); remove one"
+            ),
         }
     }
 }
@@ -72,14 +75,25 @@ impl std::error::Error for LinearError {}
 
 /// Fit `y` on the predictors `x[i]` (one row per record, without the
 /// intercept). `names` names the predictor columns.
-pub fn linear(y: &[f64], x: &[Vec<f64>], names: &[String], confidence: f64) -> Result<LinearFit, LinearError> {
+pub fn linear(
+    y: &[f64],
+    x: &[Vec<f64>],
+    names: &[String],
+    confidence: f64,
+) -> Result<LinearFit, LinearError> {
     linear_fit(y, x, None, names, confidence, true)
 }
 
 /// As [`linear`], with frequency weights: a record of weight 3 counts as
 /// three, so the residual df is Σw − k (as the repeated records give;
 /// R's `lm(weights = )` treats weights as precision and uses n − k).
-pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64) -> Result<LinearFit, LinearError> {
+pub fn linear_weighted(
+    y: &[f64],
+    x: &[Vec<f64>],
+    weights: Option<&[f64]>,
+    names: &[String],
+    confidence: f64,
+) -> Result<LinearFit, LinearError> {
     linear_fit(y, x, weights, names, confidence, true)
 }
 
@@ -87,7 +101,14 @@ pub fn linear_weighted(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names
 /// (REGRESS … NOINTERCEPT, R's `lm(y ~ x - 1)`). R-squared then uses the
 /// uncentred total sum of squares, and the tests have one more degree of
 /// freedom.
-pub fn linear_fit(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[String], confidence: f64, intercept: bool) -> Result<LinearFit, LinearError> {
+pub fn linear_fit(
+    y: &[f64],
+    x: &[Vec<f64>],
+    weights: Option<&[f64]>,
+    names: &[String],
+    confidence: f64,
+    intercept: bool,
+) -> Result<LinearFit, LinearError> {
     let n = y.len();
     let k = names.len() + intercept as usize;
     let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
@@ -97,10 +118,18 @@ pub fn linear_fit(y: &[f64], x: &[Vec<f64>], weights: Option<&[f64]>, names: &[S
     }
     // weighted least squares: rows scaled by √w; design by columns, intercept last
     let sw: Vec<f64> = (0..n).map(|i| wt(i).sqrt()).collect();
-    let mut a: Vec<Vec<f64>> = (0..k).map(|j| (0..n).map(|i| sw[i] * if intercept && j == k - 1 { 1.0 } else { x[i][j] }).collect()).collect();
+    let mut a: Vec<Vec<f64>> = (0..k)
+        .map(|j| {
+            (0..n).map(|i| sw[i] * if intercept && j == k - 1 { 1.0 } else { x[i][j] }).collect()
+        })
+        .collect();
     let mut qty: Vec<f64> = (0..n).map(|i| sw[i] * y[i]).collect();
     let mut r = vec![vec![0.0; k]; k];
-    let scale = a.iter().map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt()).fold(0.0_f64, f64::max).max(1e-300);
+    let scale = a
+        .iter()
+        .map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt())
+        .fold(0.0_f64, f64::max)
+        .max(1e-300);
     // Householder: reduce column j below the diagonal, applying to later
     // columns and to y
     for j in 0..k {

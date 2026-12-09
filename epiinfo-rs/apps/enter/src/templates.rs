@@ -96,11 +96,15 @@ impl Template {
             })
             .collect();
         let rules: Vec<Value> = self.rules.iter().map(|r| json!({"field": r.field, "kind": r.kind.name(), "expression": r.expression, "message": r.message})).collect();
-        serde_json::to_string_pretty(&json!({"epiinfo_template": 1, "name": self.name, "pages": pages, "rules": rules})).unwrap_or_default()
+        serde_json::to_string_pretty(
+            &json!({"epiinfo_template": 1, "name": self.name, "pages": pages, "rules": rules}),
+        )
+        .unwrap_or_default()
     }
 
     pub fn from_json(text: &str) -> Result<Template, String> {
-        let v: Value = serde_json::from_str(text).map_err(|e| format!("not a template file: {e}"))?;
+        let v: Value =
+            serde_json::from_str(text).map_err(|e| format!("not a template file: {e}"))?;
         if v.get("epiinfo_template").is_none() {
             return Err("not an Epi Info template file".into());
         }
@@ -110,14 +114,29 @@ impl Template {
         for p in v.get("pages").and_then(Value::as_array).into_iter().flatten() {
             let mut fields = Vec::new();
             for f in p.get("fields").and_then(Value::as_array).into_iter().flatten() {
-                let kind = s(f, "type").as_deref().and_then(kind_from).ok_or("a field of unknown type")?;
-                let mut d = FieldDef::new(&s(f, "name").unwrap_or_default(), &s(f, "question").unwrap_or_default(), kind);
-                (d.required, d.read_only, d.repeat_last) = (b(f, "required"), b(f, "read_only"), b(f, "repeat_last"));
-                (d.lower, d.upper, d.related, d.mirror_of) = (s(f, "lower"), s(f, "upper"), s(f, "related"), s(f, "mirror_of"));
+                let kind =
+                    s(f, "type").as_deref().and_then(kind_from).ok_or("a field of unknown type")?;
+                let mut d = FieldDef::new(
+                    &s(f, "name").unwrap_or_default(),
+                    &s(f, "question").unwrap_or_default(),
+                    kind,
+                );
+                (d.required, d.read_only, d.repeat_last) =
+                    (b(f, "required"), b(f, "read_only"), b(f, "repeat_last"));
+                (d.lower, d.upper, d.related, d.mirror_of) =
+                    (s(f, "lower"), s(f, "upper"), s(f, "related"), s(f, "mirror_of"));
                 d.unique = b(f, "unique");
-                d.group_columns = f.get("group_columns").and_then(Value::as_u64).filter(|n| (1..=3).contains(n)).map(|n| n as usize);
+                d.group_columns = f
+                    .get("group_columns")
+                    .and_then(Value::as_u64)
+                    .filter(|n| (1..=3).contains(n))
+                    .map(|n| n as usize);
                 d.max_length = f.get("max_length").and_then(Value::as_u64).map(|m| m as u32);
-                d.choices = f.get("choices").and_then(Value::as_array).map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                d.choices = f
+                    .get("choices")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
                 d.grid = f
                     .get("grid")
                     .and_then(Value::as_array)
@@ -126,20 +145,47 @@ impl Template {
                             .map(|c| epi_data::project::GridColumn {
                                 name: s(c, "name").unwrap_or_default(),
                                 text: s(c, "heading").unwrap_or_default(),
-                                kind: s(c, "type").as_deref().and_then(kind_from).unwrap_or(FieldType::Text),
-                                choices: c.get("choices").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+                                kind: s(c, "type")
+                                    .as_deref()
+                                    .and_then(kind_from)
+                                    .unwrap_or(FieldType::Text),
+                                choices: c
+                                    .get("choices")
+                                    .and_then(Value::as_array)
+                                    .map(|a| {
+                                        a.iter()
+                                            .filter_map(|x| x.as_str().map(str::to_string))
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
                             })
                             .collect()
                     })
                     .unwrap_or_default();
-                d.code_table = f.get("code_table").and_then(Value::as_array).map(|rows| rows.iter().filter_map(Value::as_array).map(|r| r.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).collect()).unwrap_or_default();
+                d.code_table = f
+                    .get("code_table")
+                    .and_then(Value::as_array)
+                    .map(|rows| {
+                        rows.iter()
+                            .filter_map(Value::as_array)
+                            .map(|r| {
+                                r.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 fields.push(d);
             }
             t.pages.push((s(p, "name").unwrap_or_else(|| "Page".into()), fields));
         }
         for r in v.get("rules").and_then(Value::as_array).into_iter().flatten() {
             if let Some(kind) = s(r, "kind").as_deref().and_then(RuleKind::from_name) {
-                t.rules.push(Rule { field: s(r, "field").unwrap_or_default(), kind, expression: s(r, "expression").unwrap_or_default(), message: s(r, "message").unwrap_or_default() });
+                t.rules.push(Rule {
+                    field: s(r, "field").unwrap_or_default(),
+                    kind,
+                    expression: s(r, "expression").unwrap_or_default(),
+                    message: s(r, "message").unwrap_or_default(),
+                });
             }
         }
         Ok(t)
@@ -152,12 +198,30 @@ impl Template {
             .pages
             .iter()
             .filter(|p| page.is_none_or(|id| p.page_id == id))
-            .map(|p| (p.name.clone(), form.fields.iter().filter(|f| f.page_id == p.page_id).map(|f| f.def.clone()).collect()))
+            .map(|p| {
+                (
+                    p.name.clone(),
+                    form.fields
+                        .iter()
+                        .filter(|f| f.page_id == p.page_id)
+                        .map(|f| f.def.clone())
+                        .collect(),
+                )
+            })
             .collect();
-        let names: Vec<&str> = pages.iter().flat_map(|(_, f)| f.iter().map(|d| d.name.as_str())).collect();
-        let rules = rules.into_iter().filter(|r| names.iter().any(|n| n.eq_ignore_ascii_case(&r.field))).collect();
+        let names: Vec<&str> =
+            pages.iter().flat_map(|(_, f)| f.iter().map(|d| d.name.as_str())).collect();
+        let rules = rules
+            .into_iter()
+            .filter(|r| names.iter().any(|n| n.eq_ignore_ascii_case(&r.field)))
+            .collect();
         let name = match page {
-            Some(id) => form.pages.iter().find(|p| p.page_id == id).map(|p| p.name.clone()).unwrap_or_default(),
+            Some(id) => form
+                .pages
+                .iter()
+                .find(|p| p.page_id == id)
+                .map(|p| p.name.clone())
+                .unwrap_or_default(),
             None => form.name.clone(),
         };
         Template { name, pages, rules }
@@ -168,7 +232,12 @@ impl Template {
 /// pages as new pages. A field whose name the form has already gets a
 /// number (Age → Age1), and the template's rules follow the new names.
 /// Returns how many fields were added.
-pub fn apply(project: &mut Project, form_name: &str, page_id: i64, t: &Template) -> Result<usize, String> {
+pub fn apply(
+    project: &mut Project,
+    form_name: &str,
+    page_id: i64,
+    t: &Template,
+) -> Result<usize, String> {
     let e = |x: epi_data::DataError| x.to_string();
     let mut renames: Vec<(String, String)> = Vec::new();
     let mut added = 0;
@@ -194,7 +263,10 @@ pub fn apply(project: &mut Project, form_name: &str, page_id: i64, t: &Template)
                 }
             }
             if taken.iter().any(|n| n.eq_ignore_ascii_case(&d.name)) {
-                def.name = (1..).map(|i| format!("{}{i}", d.name)).find(|n| !taken.iter().any(|x| x.eq_ignore_ascii_case(n))).unwrap();
+                def.name = (1..)
+                    .map(|i| format!("{}{i}", d.name))
+                    .find(|n| !taken.iter().any(|x| x.eq_ignore_ascii_case(n)))
+                    .unwrap();
                 renames.push((d.name.clone(), def.name.clone()));
             }
             // a related form the project lacks: made, as the designer does
@@ -229,15 +301,24 @@ pub fn builtin() -> Vec<Template> {
         g(&mut d);
         d
     };
-    let rule = |field: &str, kind: RuleKind, e: &str, m: &str| Rule { field: field.into(), kind, expression: e.into(), message: m.into() };
+    let rule = |field: &str, kind: RuleKind, e: &str, m: &str| Rule {
+        field: field.into(),
+        kind,
+        expression: e.into(),
+        message: m.into(),
+    };
     vec![
         Template {
             name: "Interview".into(),
             pages: vec![(
                 "Interview".into(),
                 vec![
-                    with(f("Interviewer", "Interviewer", FieldType::Text), &|d| d.repeat_last = true),
-                    with(f("InterviewDate", "Date of interview", FieldType::Date), &|d| d.required = true),
+                    with(f("Interviewer", "Interviewer", FieldType::Text), &|d| {
+                        d.repeat_last = true
+                    }),
+                    with(f("InterviewDate", "Date of interview", FieldType::Date), &|d| {
+                        d.required = true
+                    }),
                     with(f("Consent", "Consent given?", FieldType::YesNo), &|d| d.required = true),
                 ],
             )],
@@ -249,10 +330,16 @@ pub fn builtin() -> Vec<Template> {
                 "Person".into(),
                 vec![
                     f("FullName", "Name", FieldType::Text),
-                    with(f("Sex", "Sex", FieldType::CommentLegal), &|d| d.choices = vec!["1- Male".into(), "2- Female".into()]),
+                    with(f("Sex", "Sex", FieldType::CommentLegal), &|d| {
+                        d.choices = vec!["1- Male".into(), "2- Female".into()]
+                    }),
                     f("DOB", "Date of birth", FieldType::Date),
-                    with(f("AgeYears", "Age (years)", FieldType::Number), &|d| (d.lower, d.upper) = (Some("0".into()), Some("120".into()))),
-                    with(f("Village", "Village / ward", FieldType::Text), &|d| d.repeat_last = true),
+                    with(f("AgeYears", "Age (years)", FieldType::Number), &|d| {
+                        (d.lower, d.upper) = (Some("0".into()), Some("120".into()))
+                    }),
+                    with(f("Village", "Village / ward", FieldType::Text), &|d| {
+                        d.repeat_last = true
+                    }),
                     f("Phone", "Phone", FieldType::Phone),
                 ],
             )],
@@ -272,8 +359,18 @@ pub fn builtin() -> Vec<Template> {
                 ],
             )],
             rules: vec![
-                rule("Onset", RuleKind::ShowIf, "Fever = (+) OR Cough = (+) OR Diarrhoea = (+) OR Vomiting = (+) OR Rash = (+)", ""),
-                rule("Onset", RuleKind::Check, "Onset <= SYSTEMDATE", "The date of first symptom cannot be in the future"),
+                rule(
+                    "Onset",
+                    RuleKind::ShowIf,
+                    "Fever = (+) OR Cough = (+) OR Diarrhoea = (+) OR Vomiting = (+) OR Rash = (+)",
+                    "",
+                ),
+                rule(
+                    "Onset",
+                    RuleKind::Check,
+                    "Onset <= SYSTEMDATE",
+                    "The date of first symptom cannot be in the future",
+                ),
             ],
         },
         Template {
@@ -282,8 +379,12 @@ pub fn builtin() -> Vec<Template> {
                 "Location".into(),
                 vec![
                     f("Address", "Address", FieldType::Multiline),
-                    with(f("Latitude", "Latitude (−90 to 90)", FieldType::Number), &|d| (d.lower, d.upper) = (Some("-90".into()), Some("90".into()))),
-                    with(f("Longitude", "Longitude (−180 to 180)", FieldType::Number), &|d| (d.lower, d.upper) = (Some("-180".into()), Some("180".into()))),
+                    with(f("Latitude", "Latitude (−90 to 90)", FieldType::Number), &|d| {
+                        (d.lower, d.upper) = (Some("-90".into()), Some("90".into()))
+                    }),
+                    with(f("Longitude", "Longitude (−180 to 180)", FieldType::Number), &|d| {
+                        (d.lower, d.upper) = (Some("-180".into()), Some("180".into()))
+                    }),
                 ],
             )],
             rules: Vec::new(),
@@ -324,8 +425,12 @@ fn heading_name(h: &str, taken: &[String]) -> String {
 /// field per column, its type from the values (numbers, dates, yes/no;
 /// text with up to 12 different values becomes a drop-down list).
 pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool), String> {
-    let col = |names: &[&str]| d.columns.iter().find(|c| names.iter().any(|n| c.name.trim().eq_ignore_ascii_case(n)));
-    if let (Some(q), Some(ty)) = (col(&["Question", "Prompt", "Label"]), col(&["Type", "Question_Type", "Field type"])) {
+    let col = |names: &[&str]| {
+        d.columns.iter().find(|c| names.iter().any(|n| c.name.trim().eq_ignore_ascii_case(n)))
+    };
+    if let (Some(q), Some(ty)) =
+        (col(&["Question", "Prompt", "Label"]), col(&["Type", "Question_Type", "Field type"]))
+    {
         let name_c = col(&["Name", "Variable", "Variable_Name", "Field", "Field name"]);
         let req_c = col(&["Required"]);
         let list_c = col(&["Choices", "List", "List_Values", "Values", "Options"]);
@@ -335,7 +440,11 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
         let mut rules = Vec::new();
         let mut taken: Vec<String> = Vec::new();
         for i in 0..d.rows() {
-            let get = |c: Option<&epi_data::Column>| c.and_then(|c| c.data.display(i)).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            let get = |c: Option<&epi_data::Column>| {
+                c.and_then(|c| c.data.display(i))
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            };
             let Some(question) = get(Some(q)) else { continue };
             let tname = get(Some(ty)).unwrap_or_else(|| "Text".into());
             let kind = kind_from(&tname).ok_or_else(|| format!("row {}: type \"{tname}\" is not known (Text, Number, Date, Time, Yes/No, Options, Dropdown, Label…)", i + 2))?;
@@ -345,17 +454,37 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
             };
             taken.push(fname.clone());
             let mut def = FieldDef::new(&fname, &question, kind);
-            def.required = get(req_c).is_some_and(|r| matches!(r.to_lowercase().as_str(), "yes" | "true" | "1" | "y" | "required"));
+            def.required = get(req_c).is_some_and(|r| {
+                matches!(r.to_lowercase().as_str(), "yes" | "true" | "1" | "y" | "required")
+            });
             if let Some(l) = get(list_c) {
-                def.choices = l.split([';', '|', '\n', ',']).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+                def.choices = l
+                    .split([';', '|', '\n', ','])
+                    .map(|x| x.trim().to_string())
+                    .filter(|x| !x.is_empty())
+                    .collect();
             }
-            if matches!(kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal) && def.choices.is_empty() {
-                return Err(format!("row {}: {question} needs its choices (e.g. Rice; Fish; Salad)", i + 2));
+            if matches!(kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal)
+                && def.choices.is_empty()
+            {
+                return Err(format!(
+                    "row {}: {question} needs its choices (e.g. Rice; Fish; Salad)",
+                    i + 2
+                ));
             }
             if let Some(cond) = get(show_c) {
-                rules.push(Rule { field: fname.clone(), kind: RuleKind::ShowIf, expression: cond, message: String::new() });
+                rules.push(Rule {
+                    field: fname.clone(),
+                    kind: RuleKind::ShowIf,
+                    expression: cond,
+                    message: String::new(),
+                });
             }
-            let page = get(page_c).map(|p| if p.chars().all(|c| c.is_ascii_digit()) { format!("Page {p}") } else { p }).unwrap_or_else(|| "Page 1".into());
+            let page = get(page_c)
+                .map(
+                    |p| if p.chars().all(|c| c.is_ascii_digit()) { format!("Page {p}") } else { p },
+                )
+                .unwrap_or_else(|| "Page 1".into());
             match pages.iter_mut().find(|(n, _)| *n == page) {
                 Some((_, f)) => f.push(def),
                 None => pages.push((page, vec![def])),
@@ -381,7 +510,11 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
         };
         let mut def = FieldDef::new(&fname, c.name.trim(), kind);
         if kind == FieldType::Text {
-            let mut vals: Vec<String> = (0..d.rows()).filter_map(|i| c.data.display(i)).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            let mut vals: Vec<String> = (0..d.rows())
+                .filter_map(|i| c.data.display(i))
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
             let n = vals.len();
             vals.sort();
             vals.dedup();
@@ -392,15 +525,23 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
         }
         fields.push(def);
     }
-    Ok((Template { name: name.into(), pages: vec![("Page 1".into(), fields)], rules: Vec::new() }, false))
+    Ok((
+        Template { name: name.into(), pages: vec![("Page 1".into(), fields)], rules: Vec::new() },
+        false,
+    ))
 }
 
 /// Bring a line list's rows into the form made from it (same order of
 /// columns and fields). Returns how many records.
-pub fn import_rows(project: &mut Project, form_name: &str, d: &epi_data::Dataset) -> Result<usize, String> {
+pub fn import_rows(
+    project: &mut Project,
+    form_name: &str,
+    d: &epi_data::Dataset,
+) -> Result<usize, String> {
     use epi_data::project::FieldValue as V;
     let form = project.form(form_name).map_err(|e| e.to_string())?;
-    let fields: Vec<&epi_data::project::StoredField> = form.fields.iter().filter(|f| f.def.kind.has_data()).collect();
+    let fields: Vec<&epi_data::project::StoredField> =
+        form.fields.iter().filter(|f| f.def.kind.has_data()).collect();
     for i in 0..d.rows() {
         let mut vals = Vec::new();
         for (c, f) in d.columns.iter().zip(&fields) {
@@ -423,7 +564,8 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> std::path::PathBuf {
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp-enter-tests");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join(name);
         let _ = std::fs::remove_file(&p);
@@ -445,7 +587,12 @@ mod tests {
         let f = p.form("Cases").unwrap();
         assert!(f.field("Fever1").is_some() && f.field("Onset1").is_some());
         let rules = p.rules(&f).unwrap();
-        assert!(rules.iter().any(|r| r.field == "Onset1" && r.kind == RuleKind::ShowIf && r.expression.contains("Fever1 = (+)")), "{rules:?}");
+        assert!(
+            rules.iter().any(|r| r.field == "Onset1"
+                && r.kind == RuleKind::ShowIf
+                && r.expression.contains("Fever1 = (+)")),
+            "{rules:?}"
+        );
         // saved from the form, read back
         let t = Template::of_form(&p, &f, Some(page));
         let back = Template::from_json(&t.to_json()).unwrap();
@@ -470,10 +617,15 @@ mod tests {
         let f = p.add_form("Survey").unwrap();
         apply(&mut p, "Survey", f.pages[0].page_id, &t).unwrap();
         let f = p.form("Survey").unwrap();
-        assert_eq!(f.pages.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Page 1", "Page 2"]); // the empty first page took the sheet's first
+        assert_eq!(
+            f.pages.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+            ["Page 1", "Page 2"]
+        ); // the empty first page took the sheet's first
         let bad = tmp("bad.csv");
         std::fs::write(&bad, "Question,Type\nAge,Weird\n").unwrap();
-        assert!(from_sheet(&epi_data::open(&bad, None).unwrap(), "X").unwrap_err().contains("Weird"));
+        assert!(from_sheet(&epi_data::open(&bad, None).unwrap(), "X")
+            .unwrap_err()
+            .contains("Weird"));
     }
 
     #[test]
@@ -483,8 +635,18 @@ mod tests {
         let d = epi_data::open(&csv, None).unwrap();
         let (t, design) = from_sheet(&d, "Cases").unwrap();
         assert!(!design);
-        let kinds: Vec<(String, FieldType)> = t.pages[0].1.iter().map(|f| (f.name.clone(), f.kind)).collect();
-        assert_eq!(kinds, vec![("CaseNo".into(), FieldType::Number), ("Village".into(), FieldType::LegalValues), ("Age".into(), FieldType::Number), ("Ill".into(), FieldType::YesNo), ("Onset".into(), FieldType::Date)]);
+        let kinds: Vec<(String, FieldType)> =
+            t.pages[0].1.iter().map(|f| (f.name.clone(), f.kind)).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                ("CaseNo".into(), FieldType::Number),
+                ("Village".into(), FieldType::LegalValues),
+                ("Age".into(), FieldType::Number),
+                ("Ill".into(), FieldType::YesNo),
+                ("Onset".into(), FieldType::Date)
+            ]
+        );
         let mut p = Project::create(&tmp("list.db"), "L").unwrap();
         let f = p.add_form("Cases").unwrap();
         apply(&mut p, "Cases", f.pages[0].page_id, &t).unwrap();

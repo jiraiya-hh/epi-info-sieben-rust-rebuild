@@ -78,31 +78,20 @@ pub fn score(
             Err(_) => Ok(None),
         };
     }
-    let metric = if reference == "WHO2006" && metric == "LgthAge" {
-        "HtAge"
-    } else {
-        metric
-    };
+    let metric = if reference == "WHO2006" && metric == "LgthAge" { "HtAge" } else { metric };
     let rows =
         historical_rows(&format!("{reference}{metric}")).ok_or("Missing Epi Info growth table")?;
     let gender = match sex {
         Sex::Boy => 1.,
         Sex::Girl => 2.,
     };
-    let lookup = |k: f64| {
-        rows.iter()
-            .find(|r| r[0] == gender && r[1] == k)
-            .map(|r| [r[2], r[3], r[4]])
-    };
+    let lookup =
+        |k: f64| rows.iter().find(|r| r[0] == gender && r[1] == k).map(|r| [r[2], r[3], r[4]]);
     let params = if let Some(row) = lookup(key) {
         row
     } else {
         let step = if !cdc && size { 0.5 } else { 1. };
-        let lower = if cdc {
-            (key - 0.5).floor() + 0.5
-        } else {
-            (key / step).floor() * step
-        };
+        let lower = if cdc { (key - 0.5).floor() + 0.5 } else { (key / step).floor() * step };
         let upper = lower + step;
         let lower = lower.max(0.);
         let (Some(lo), Some(hi)) = (lookup(lower), lookup(upper)) else {
@@ -135,9 +124,15 @@ fn nchs_z(rows: &[[f64; 9]], sex: Sex, key: f64, x: f64) -> Option<f64> {
 }
 
 pub(super) fn nchs_percentiles(metric: &str, sex: Sex) -> Option<Vec<[f64; 4]>> {
-    let gender = match sex { Sex::Boy => 1., Sex::Girl => 2. };
-    Some(nchs_rows(&format!("WHO1978{metric}"))?.iter()
-        .filter(|r| r[0] == gender)
-        .map(|r| [r[1], r[2], r[5], r[8]])
-        .collect())
+    let gender = match sex {
+        Sex::Boy => 1.,
+        Sex::Girl => 2.,
+    };
+    Some(
+        nchs_rows(&format!("WHO1978{metric}"))?
+            .iter()
+            .filter(|r| r[0] == gender)
+            .map(|r| [r[1], r[2], r[5], r[8]])
+            .collect(),
+    )
 }

@@ -81,9 +81,8 @@ impl Conditional {
             let m1 = a + c; // cases
             let l = (m1 - (c + d)).max(0);
             let h = m1.min(a + b);
-            let w: Vec<f64> = (l..=h)
-                .map(|x| ln_choose(n1, x as f64) + ln_choose(n0, (m1 - x) as f64))
-                .collect();
+            let w: Vec<f64> =
+                (l..=h).map(|x| ln_choose(n1, x as f64) + ln_choose(n0, (m1 - x) as f64)).collect();
             let mut out = vec![f64::NEG_INFINITY; lw.len() + w.len() - 1];
             for (i, x) in lw.iter().enumerate() {
                 for (j, y) in w.iter().enumerate() {
@@ -100,12 +99,8 @@ impl Conditional {
 
     /// Normalised log-probabilities at ln(OR) = t.
     fn log_probs(&self, t: f64) -> Vec<f64> {
-        let v: Vec<f64> = self
-            .lw
-            .iter()
-            .enumerate()
-            .map(|(i, w)| w + (self.lo + i as i64) as f64 * t)
-            .collect();
+        let v: Vec<f64> =
+            self.lw.iter().enumerate().map(|(i, w)| w + (self.lo + i as i64) as f64 * t).collect();
         let m = v.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
         let s: f64 = v.iter().map(|x| (x - m).exp()).sum();
         let ln_total = m + s.ln();
@@ -217,22 +212,46 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
     let fisher_lower = if at_min {
         0.0
     } else {
-        solve_increasing(|t| { let (_, e, g) = dist.tails(t); e + g }, alpha2)
+        solve_increasing(
+            |t| {
+                let (_, e, g) = dist.tails(t);
+                e + g
+            },
+            alpha2,
+        )
     };
     let midp_lower = if at_min {
         0.0
     } else {
-        solve_increasing(|t| { let (_, e, g) = dist.tails(t); g + 0.5 * e }, alpha2)
+        solve_increasing(
+            |t| {
+                let (_, e, g) = dist.tails(t);
+                g + 0.5 * e
+            },
+            alpha2,
+        )
     };
     let fisher_upper = if at_max {
         f64::INFINITY
     } else {
-        solve_increasing(|t| { let (l, e, _) = dist.tails(t); -(l + e) }, -alpha2)
+        solve_increasing(
+            |t| {
+                let (l, e, _) = dist.tails(t);
+                -(l + e)
+            },
+            -alpha2,
+        )
     };
     let midp_upper = if at_max {
         f64::INFINITY
     } else {
-        solve_increasing(|t| { let (l, e, _) = dist.tails(t); -(l + 0.5 * e) }, -alpha2)
+        solve_increasing(
+            |t| {
+                let (l, e, _) = dist.tails(t);
+                -(l + 0.5 * e)
+            },
+            -alpha2,
+        )
     };
 
     Some(ExactResults {

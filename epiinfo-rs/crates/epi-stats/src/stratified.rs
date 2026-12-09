@@ -99,11 +99,16 @@ pub fn analyze(strata: &[TwoByTwo], confidence: f64) -> StratifiedResults {
         if !(est.is_finite() && est > 0.0 && se.is_finite()) {
             return Estimate { value: Some(est).filter(|e| !e.is_nan()), lower: None, upper: None };
         }
-        Estimate { value: Some(est), lower: Some(est * (-z * se).exp()), upper: Some(est * (z * se).exp()) }
+        Estimate {
+            value: Some(est),
+            lower: Some(est * (-z * se).exp()),
+            upper: Some(est * (z * se).exp()),
+        }
     };
     let mh_or = r_num / s_den;
     let se_or =
-        (p_r / (2.0 * r_num * r_num) + ps_qr / (2.0 * r_num * s_den) + q_s / (2.0 * s_den * s_den)).sqrt();
+        (p_r / (2.0 * r_num * r_num) + ps_qr / (2.0 * r_num * s_den) + q_s / (2.0 * s_den * s_den))
+            .sqrt();
     let mh_rr = rr_num / rr_den;
     let se_rr = (rr_var / (rr_num * rr_den)).sqrt();
 
@@ -148,7 +153,11 @@ pub fn homogeneity(strata: &[TwoByTwo], mh_or: f64) -> Homogeneity {
             let disc = (qb * qb - 4.0 * qa * qc).max(0.0).sqrt();
             let r1 = (-qb + disc) / (2.0 * qa);
             let r2 = (-qb - disc) / (2.0 * qa);
-            if r1 >= lo - 1e-9 && r1 <= hi + 1e-9 { r1 } else { r2 }
+            if r1 >= lo - 1e-9 && r1 <= hi + 1e-9 {
+                r1
+            } else {
+                r2
+            }
         };
         let v = 1.0 / (1.0 / e + 1.0 / (n1 - e) + 1.0 / (t - e) + 1.0 / (n0 - t + e));
         bd += (s.a - e).powi(2) / v;
@@ -162,10 +171,13 @@ pub fn homogeneity(strata: &[TwoByTwo], mh_or: f64) -> Homogeneity {
     // Woolf: inverse-variance weighted spread of the log ratios.
     let woolf = |ratio_and_weight: &dyn Fn(&TwoByTwo) -> (f64, f64)| -> f64 {
         let rw: Vec<(f64, f64)> = strata.iter().map(|s| ratio_and_weight(s)).collect();
-        let pooled = rw.iter().map(|(r, w)| w * r.ln()).sum::<f64>() / rw.iter().map(|(_, w)| w).sum::<f64>();
+        let pooled = rw.iter().map(|(r, w)| w * r.ln()).sum::<f64>()
+            / rw.iter().map(|(_, w)| w).sum::<f64>();
         rw.iter().map(|(r, w)| w * (r.ln() - pooled).powi(2)).sum()
     };
-    let w_or = woolf(&|s| ((s.a * s.d) / (s.b * s.c), 1.0 / (1.0 / s.a + 1.0 / s.b + 1.0 / s.c + 1.0 / s.d)));
+    let w_or = woolf(&|s| {
+        ((s.a * s.d) / (s.b * s.c), 1.0 / (1.0 / s.a + 1.0 / s.b + 1.0 / s.c + 1.0 / s.d))
+    });
     let w_rr = woolf(&|s| {
         let rr = (s.a / (s.a + s.b)) / (s.c / (s.c + s.d));
         (rr, 1.0 / (s.b / (s.a * (s.a + s.b)) + s.d / (s.c * (s.c + s.d))))

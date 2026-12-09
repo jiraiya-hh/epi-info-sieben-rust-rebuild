@@ -34,7 +34,8 @@ pub struct LexError {
     pub message: String,
 }
 
-const OPS: [&str; 17] = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", ",", ":", ";", "%", "!"];
+const OPS: [&str; 17] =
+    ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", ",", ":", ";", "%", "!"];
 
 /// The length of an unquoted URL scheme at `chars[i..]`, if one starts there.
 fn url_scheme_len(chars: &[char], i: usize) -> Option<usize> {
@@ -138,7 +139,9 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             i += 1;
             loop {
                 match chars.get(i) {
-                    None | Some('\n') => return Err(err(start_line, "a text in quotes is not closed")),
+                    None | Some('\n') => {
+                        return Err(err(start_line, "a text in quotes is not closed"))
+                    }
                     Some(&q) if q == c && chars.get(i + 1) == Some(&c) => {
                         s.push(c);
                         i += 2;
@@ -157,21 +160,29 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             continue;
         }
         if c == '{' {
-            let end = chars[i..].iter().position(|&ch| ch == '}').ok_or_else(|| err(start_line, "a { file name } is not closed"))?;
+            let end = chars[i..]
+                .iter()
+                .position(|&ch| ch == '}')
+                .ok_or_else(|| err(start_line, "a { file name } is not closed"))?;
             push(&mut out, Tok::Brace(chars[i + 1..i + end].iter().collect()));
             i += end + 1;
             continue;
         }
-        if c.is_ascii_digit() || (c == '.' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
-            let j = i + chars[i..].iter().take_while(|ch| ch.is_ascii_digit() || **ch == '.').count();
+        if c.is_ascii_digit() || (c == '.' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
+        {
+            let j =
+                i + chars[i..].iter().take_while(|ch| ch.is_ascii_digit() || **ch == '.').count();
             let text: String = chars[i..j].iter().collect();
-            let n = text.parse().map_err(|_| err(start_line, &format!("\"{text}\" is not a number")))?;
+            let n = text
+                .parse()
+                .map_err(|_| err(start_line, &format!("\"{text}\" is not a number")))?;
             push(&mut out, Tok::Num(n));
             i = j;
             continue;
         }
         if url_scheme_len(&chars, i).is_some() {
-            let end = chars[i..].iter().position(|ch| ch.is_whitespace()).map_or(chars.len(), |k| i + k);
+            let end =
+                chars[i..].iter().position(|ch| ch.is_whitespace()).map_or(chars.len(), |k| i + k);
             push(&mut out, Tok::Url(chars[i..end].iter().collect()));
             i = end;
             continue;
@@ -179,12 +190,18 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
         if c.is_alphabetic() || c == '_' || c == '[' {
             // [Name With Spaces] or a plain identifier
             if c == '[' {
-                let end = chars[i..].iter().position(|&ch| ch == ']').ok_or_else(|| err(start_line, "a [name] is not closed"))?;
+                let end = chars[i..]
+                    .iter()
+                    .position(|&ch| ch == ']')
+                    .ok_or_else(|| err(start_line, "a [name] is not closed"))?;
                 push(&mut out, Tok::Ident(chars[i + 1..i + end].iter().collect()));
                 i += end + 1;
                 continue;
             }
-            let j = i + chars[i..].iter().take_while(|ch| ch.is_alphanumeric() || **ch == '_' || **ch == '.').count();
+            let j = i + chars[i..]
+                .iter()
+                .take_while(|ch| ch.is_alphanumeric() || **ch == '_' || **ch == '.')
+                .count();
             push(&mut out, Tok::Ident(chars[i..j].iter().collect()));
             i = j;
             continue;

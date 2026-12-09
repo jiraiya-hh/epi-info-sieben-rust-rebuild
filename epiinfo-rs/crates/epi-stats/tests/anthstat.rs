@@ -15,21 +15,14 @@ fn who2006_oracle() {
             age_days: c[1].parse().ok(),
             kg: c[2].parse().ok(),
             cm: c[3].parse().ok(),
-            position: Some(if c[4] == "L" {
-                Position::Recumbent
-            } else {
-                Position::Standing
-            }),
+            position: Some(if c[4] == "L" { Position::Recumbent } else { Position::Standing }),
             oedema: c[5] == "y",
             ..Default::default()
         };
-        for (i, indicator) in [
-            Indicator::WeightForAge,
-            Indicator::HeightForAge,
-            Indicator::WeightForSize,
-        ]
-        .into_iter()
-        .enumerate()
+        for (i, indicator) in
+            [Indicator::WeightForAge, Indicator::HeightForAge, Indicator::WeightForSize]
+                .into_iter()
+                .enumerate()
         {
             let actual = who2006(v, indicator);
             let expected = c[6 + i * 2];
@@ -97,13 +90,10 @@ fn who2006_lms_oracle() {
         } else {
             let score = result.unwrap();
             assert_eq!(score.flagged, c[12] == "1", "{line}");
-            for (i, (actual, col, tolerance)) in [
-                (score.z, 11, 0.0050000001),
-                (score.z, 13, 1e-8),
-                (score.percentile, 14, 0.005),
-            ]
-            .into_iter()
-            .enumerate()
+            for (i, (actual, col, tolerance)) in
+                [(score.z, 11, 0.0050000001), (score.z, 13, 1e-8), (score.percentile, 14, 0.005)]
+                    .into_iter()
+                    .enumerate()
             {
                 let diff = (actual - c[col].parse::<f64>().unwrap()).abs();
                 assert!(diff <= tolerance, "{line}: {score:?} diff {diff}");
@@ -117,10 +107,7 @@ fn who2006_lms_oracle() {
 
 #[test]
 fn standing_before_nine_months() {
-    let row = include_str!("anthstat/young-standing.tsv")
-        .lines()
-        .nth(1)
-        .unwrap();
+    let row = include_str!("anthstat/young-standing.tsv").lines().nth(1).unwrap();
     let c: Vec<_> = row.split('\t').collect();
     let visit = Visit {
         sex: Some(Sex::Boy),
@@ -130,13 +117,10 @@ fn standing_before_nine_months() {
         position: Some(Position::Standing),
         ..Default::default()
     };
-    for (indicator, expected) in [
-        Indicator::HeightForAge,
-        Indicator::WeightForSize,
-        Indicator::BmiForAge,
-    ]
-    .into_iter()
-    .zip(&c[7..])
+    for (indicator, expected) in
+        [Indicator::HeightForAge, Indicator::WeightForSize, Indicator::BmiForAge]
+            .into_iter()
+            .zip(&c[7..])
     {
         let result = who2006(visit, indicator).unwrap();
         assert_eq!(result.adjusted_cm, c[5].parse().ok());

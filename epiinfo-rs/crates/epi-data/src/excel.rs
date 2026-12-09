@@ -31,7 +31,11 @@ pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Dataset, DataError
             .into_iter()
             .find(|n| n.eq_ignore_ascii_case(s))
             .ok_or_else(|| DataError::Format(format!("no sheet called \"{s}\"")))?,
-        None => wb.sheet_names().into_iter().next().ok_or_else(|| DataError::Format("the workbook has no sheets".into()))?,
+        None => wb
+            .sheet_names()
+            .into_iter()
+            .next()
+            .ok_or_else(|| DataError::Format("the workbook has no sheets".into()))?,
     };
     let range = wb.worksheet_range(&name).map_err(err)?;
     let mut rows = range.rows();
@@ -62,9 +66,15 @@ fn cell_text(c: &Data) -> Option<String> {
         Data::String(s) if s.trim().is_empty() => None,
         Data::String(s) => Some(s.trim().to_string()),
         Data::Int(i) => Some(i.to_string()),
-        Data::Float(x) => Some(if x.fract() == 0.0 && x.abs() < 1e15 { (*x as i64).to_string() } else { x.to_string() }),
+        Data::Float(x) => Some(if x.fract() == 0.0 && x.abs() < 1e15 {
+            (*x as i64).to_string()
+        } else {
+            x.to_string()
+        }),
         Data::Bool(b) => Some(if *b { "Yes" } else { "No" }.into()),
-        Data::DateTime(d) if d.as_f64().fract() != 0.0 => Some(excel_datetime(d.as_f64()).to_string()),
+        Data::DateTime(d) if d.as_f64().fract() != 0.0 => {
+            Some(excel_datetime(d.as_f64()).to_string())
+        }
         Data::DateTime(d) => Some(excel_date(d.as_f64()).to_string()),
         Data::DateTimeIso(s) | Data::DurationIso(s) => Some(s.clone()),
     }
@@ -79,14 +89,18 @@ fn excel_date(serial: f64) -> Date {
 }
 
 fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
-    let present = || col.clone().filter(|c| match c {
-        Data::Empty | Data::Error(_) => false,
-        Data::String(s) => !s.trim().is_empty(),
-        _ => true,
-    });
+    let present = || {
+        col.clone().filter(|c| match c {
+            Data::Empty | Data::Error(_) => false,
+            Data::String(s) => !s.trim().is_empty(),
+            _ => true,
+        })
+    };
     if present().next().is_some() {
         if present().all(|c| matches!(c, Data::Bool(_))) {
-            return ColumnData::YesNo(col.clone().map(|c| if let Data::Bool(b) = c { Some(*b) } else { None }).collect());
+            return ColumnData::YesNo(
+                col.clone().map(|c| if let Data::Bool(b) = c { Some(*b) } else { None }).collect(),
+            );
         }
         if present().all(|c| matches!(c, Data::Int(_) | Data::Float(_))) {
             return ColumnData::Number(
@@ -103,15 +117,36 @@ fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
             // Any time of day (a fractional serial) makes it a date-time column.
             if present().any(|c| matches!(c, Data::DateTime(d) if d.as_f64().fract() != 0.0)) {
                 return ColumnData::DateTime(
-                    col.clone().map(|c| if let Data::DateTime(d) = c { Some(excel_datetime(d.as_f64())) } else { None }).collect(),
+                    col.clone()
+                        .map(|c| {
+                            if let Data::DateTime(d) = c {
+                                Some(excel_datetime(d.as_f64()))
+                            } else {
+                                None
+                            }
+                        })
+                        .collect(),
                 );
             }
             return ColumnData::Date(
-                col.clone().map(|c| if let Data::DateTime(d) = c { Some(excel_date(d.as_f64())) } else { None }).collect(),
+                col.clone()
+                    .map(|c| {
+                        if let Data::DateTime(d) = c {
+                            Some(excel_date(d.as_f64()))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect(),
             );
         }
     }
-    infer(col.clone().map(cell_text).map(|t| t.filter(|s| !matches!(s.as_str(), "NA" | "." | "(.)"))).collect())
+    infer(
+        col.clone()
+            .map(cell_text)
+            .map(|t| t.filter(|s| !matches!(s.as_str(), "NA" | "." | "(.)")))
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -131,10 +166,16 @@ mod tests {
 pub fn list_rows(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), DataError> {
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
     if ext == "csv" {
-        let mut reader = csv::ReaderBuilder::new().trim(csv::Trim::All).from_path(path).map_err(|e| DataError::Csv(e.to_string()))?;
+        let mut reader = csv::ReaderBuilder::new()
+            .trim(csv::Trim::All)
+            .from_path(path)
+            .map_err(|e| DataError::Csv(e.to_string()))?;
         let columns = |r: &csv::StringRecord| r.iter().map(str::to_owned).collect::<Vec<_>>();
         let headers = columns(reader.headers().map_err(|e| DataError::Csv(e.to_string()))?);
-        let rows = reader.records().map(|r| r.map(|r| columns(&r)).map_err(|e| DataError::Csv(e.to_string()))).collect::<Result<_, _>>()?;
+        let rows = reader
+            .records()
+            .map(|r| r.map(|r| columns(&r)).map_err(|e| DataError::Csv(e.to_string())))
+            .collect::<Result<_, _>>()?;
         return Ok((headers, rows));
     }
     if !matches!(ext.as_str(), "xlsx" | "ods") {
@@ -142,6 +183,8 @@ pub fn list_rows(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), DataErr
     }
     let mut wb = open_workbook_auto(path).map_err(err)?;
     let range = wb.worksheet_range_at(0).ok_or_else(|| err("no sheets"))?.map_err(err)?;
-    let mut rows = range.rows().map(|r| r.iter().map(|c| cell_text(c).unwrap_or_default()).collect::<Vec<_>>());
+    let mut rows = range
+        .rows()
+        .map(|r| r.iter().map(|c| cell_text(c).unwrap_or_default()).collect::<Vec<_>>());
     Ok((rows.next().unwrap_or_default(), rows.collect()))
 }

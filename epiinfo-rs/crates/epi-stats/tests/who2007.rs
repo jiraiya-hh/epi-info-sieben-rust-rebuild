@@ -21,10 +21,7 @@ fn published_range_and_oracle() {
                 assert!(matches!(s, Err(Missing::UseWho2006)));
                 counts[2] += 1;
             } else if c[5 + i * 2] == "NA" {
-                assert!(matches!(
-                    s,
-                    Err(Missing::Oedema | Missing::OutsideReference)
-                ));
+                assert!(matches!(s, Err(Missing::Oedema | Missing::OutsideReference)));
                 counts[1] += 1;
             } else {
                 let s = s.unwrap();
@@ -40,10 +37,7 @@ fn published_range_and_oracle() {
 
 #[test]
 fn published_under_five_fallback() {
-    for line in include_str!("anthstat/who2006-last-month.tsv")
-        .lines()
-        .skip(1)
-    {
+    for line in include_str!("anthstat/who2006-last-month.tsv").lines().skip(1) {
         let c: Vec<_> = line.split('\t').collect();
         let v = Visit {
             sex: Some(if c[0] == "boys" { Sex::Boy } else { Sex::Girl }),

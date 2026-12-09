@@ -51,11 +51,7 @@ pub struct Panel {
     subscapular: String,
 }
 fn number(text: &str, factor: f64) -> Option<f64> {
-    text.trim()
-        .parse::<f64>()
-        .ok()
-        .filter(|n| n.is_finite() && *n > 0.)
-        .map(|n| n * factor)
+    text.trim().parse::<f64>().ok().filter(|n| n.is_finite() && *n > 0.).map(|n| n * factor)
 }
 type Row = (&'static str, Result<Score, Missing>);
 
@@ -125,7 +121,12 @@ impl Panel {
         if self.reference == Reference::Nchs1977 {
             let age = v.age_days.map(|d| d / 30.4375);
             let mut rows = Vec::new();
-            let mut add = |name, metric, measurement: Option<f64>, key: Option<f64>, missing_key, weight_based| {
+            let mut add = |name,
+                           metric,
+                           measurement: Option<f64>,
+                           key: Option<f64>,
+                           missing_key,
+                           weight_based| {
                 use epi_stats::anthstat::enter;
                 let result = (|| {
                     if weight_based && v.oedema {
@@ -199,11 +200,8 @@ impl Panel {
             }
         }
         if let Some(standing) = self.position {
-            let series = if standing {
-                CdcSeries::WeightForStature
-            } else {
-                CdcSeries::WeightForLength
-            };
+            let series =
+                if standing { CdcSeries::WeightForStature } else { CdcSeries::WeightForLength };
             let result = if v.oedema {
                 Err(Missing::Oedema)
             } else {
@@ -211,14 +209,7 @@ impl Panel {
                     .ok_or(Missing::Measurement)
                     .and_then(|(cm, kg)| cdc::at(series, sex, cm, kg))
             };
-            rows.push((
-                if standing {
-                    "Weight for stature"
-                } else {
-                    "Weight for length"
-                },
-                result,
-            ));
+            rows.push((if standing { "Weight for stature" } else { "Weight for length" }, result));
         }
         rows
     }
@@ -227,7 +218,9 @@ impl Panel {
         ui.heading("Nutritional anthropometry");
         ui.horizontal_wrapped(|ui| {
             ui.label("Reference");
-            for r in [Reference::Who2006, Reference::Who2007, Reference::Cdc2000, Reference::Nchs1977] {
+            for r in
+                [Reference::Who2006, Reference::Who2007, Reference::Cdc2000, Reference::Nchs1977]
+            {
                 ui.selectable_value(&mut self.reference, r, r.name());
             }
         });
@@ -261,15 +254,7 @@ impl Panel {
             ui.selectable_value(&mut self.imperial, false, "kg / cm");
             ui.selectable_value(&mut self.imperial, true, "lb / in");
         });
-        input(
-            ui,
-            if self.imperial {
-                "Weight (lb)"
-            } else {
-                "Weight (kg)"
-            },
-            &mut self.weight,
-        );
+        input(ui, if self.imperial { "Weight (lb)" } else { "Weight (kg)" }, &mut self.weight);
         let length = if self.imperial { "in" } else { "cm" };
         input(ui, &format!("Length/height ({length})"), &mut self.height);
         ui.horizontal(|ui| {
@@ -280,11 +265,7 @@ impl Panel {
         });
         ui.checkbox(&mut self.oedema, "Oedema present");
         if matches!(self.reference, Reference::Who2006 | Reference::Cdc2000) {
-            input(
-                ui,
-                &format!("Head circumference ({length})"),
-                &mut self.head,
-            );
+            input(ui, &format!("Head circumference ({length})"), &mut self.head);
             if self.reference == Reference::Who2006 {
                 input(ui, &format!("Arm circumference ({length})"), &mut self.arm);
                 input(ui, "Triceps skinfold (mm)", &mut self.triceps);
@@ -299,40 +280,38 @@ impl Panel {
                 ui.label(format!("Adjusted length/height: {cm:.2} cm"));
             }
         }
-        egui::Grid::new("anthstat_results")
-            .striped(true)
-            .show(ui, |ui| {
-                for heading in ["Indicator", "z-score", "Percentile", "Plausibility"] {
-                    ui.strong(heading);
+        egui::Grid::new("anthstat_results").striped(true).show(ui, |ui| {
+            for heading in ["Indicator", "z-score", "Percentile", "Plausibility"] {
+                ui.strong(heading);
+            }
+            ui.end_row();
+            for (name, result) in rows {
+                ui.label(name);
+                match result {
+                    Ok(score) => {
+                        let (z, p, status) = display(&score);
+                        ui.label(z);
+                        ui.label(p);
+                        ui.label(if self.reference == Reference::Nchs1977 {
+                            "Not assessed"
+                        } else {
+                            status
+                        });
+                    }
+                    Err(reason) => {
+                        ui.label(reason.message());
+                    }
                 }
                 ui.end_row();
-                for (name, result) in rows {
-                    ui.label(name);
-                    match result {
-                        Ok(score) => {
-                            let (z, p, status) = display(&score);
-                            ui.label(z);
-                            ui.label(p);
-                            ui.label(if self.reference == Reference::Nchs1977 { "Not assessed" } else { status });
-                        }
-                        Err(reason) => {
-                            ui.label(reason.message());
-                        }
-                    }
-                    ui.end_row();
-                }
-            });
+            }
+        });
     }
 }
 fn display(s: &Score) -> (String, String, &'static str) {
     (
         format!("{:.2}", s.z),
         format!("{:.2}", s.percentile),
-        if s.flagged {
-            "Flagged"
-        } else {
-            "Within limits"
-        },
+        if s.flagged { "Flagged" } else { "Within limits" },
     )
 }
 
@@ -392,12 +371,7 @@ mod tests {
             format!("{:.2}", c[7].parse::<f64>().unwrap())
         );
         panel.age = "60".into();
-        assert!(panel.results()[0]
-            .1
-            .as_ref()
-            .unwrap_err()
-            .message()
-            .contains("WHO 2006"));
+        assert!(panel.results()[0].1.as_ref().unwrap_err().message().contains("WHO 2006"));
     }
 
     #[test]

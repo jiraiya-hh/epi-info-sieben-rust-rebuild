@@ -13,9 +13,9 @@
 //! Deleting a record marks it (`RECSTATUS = 0`), as Epi Info does; it stays
 //! in the file and can be restored.
 
-use crate::{DataError, Date, DateTime};
 use crate::db::{Db, Val};
 use crate::vals;
+use crate::{DataError, Date, DateTime};
 use std::path::{Path, PathBuf};
 
 /// Epi Info's field types (metaFields.FieldTypeId) that this rebuild enters.
@@ -92,7 +92,14 @@ impl FieldType {
 
     /// Whether the field stores a value.
     pub fn has_data(self) -> bool {
-        !matches!(self, FieldType::Label | FieldType::Related | FieldType::Group | FieldType::Mirror | FieldType::Grid)
+        !matches!(
+            self,
+            FieldType::Label
+                | FieldType::Related
+                | FieldType::Group
+                | FieldType::Mirror
+                | FieldType::Grid
+        )
     }
 
     fn sql_type(self) -> &'static str {
@@ -260,15 +267,27 @@ fn grid_table(form: &Form, page_id: i64, grid: &str) -> String {
 fn check_links(form: &Form, def: &FieldDef) -> Result<(), DataError> {
     match def.kind {
         FieldType::Mirror => {
-            let src = def.mirror_of.as_deref().filter(|s| !s.trim().is_empty()).ok_or_else(|| DataError::Format(format!("{}: choose the field it shows", def.name)))?;
+            let src =
+                def.mirror_of.as_deref().filter(|s| !s.trim().is_empty()).ok_or_else(|| {
+                    DataError::Format(format!("{}: choose the field it shows", def.name))
+                })?;
             if form.field(src).is_none() {
-                return Err(DataError::Format(format!("{}: there is no field {src} to show", def.name)));
+                return Err(DataError::Format(format!(
+                    "{}: there is no field {src} to show",
+                    def.name
+                )));
             }
         }
         FieldType::Codes => {
-            let head = def.code_table.first().ok_or_else(|| DataError::Format(format!("{} needs its code table", def.name)))?;
+            let head = def
+                .code_table
+                .first()
+                .ok_or_else(|| DataError::Format(format!("{} needs its code table", def.name)))?;
             if let Some(m) = head.iter().skip(1).find(|h| form.field(h).is_none()) {
-                return Err(DataError::Format(format!("{}: there is no field {m} to fill (add it first)", def.name)));
+                return Err(DataError::Format(format!(
+                    "{}: there is no field {m} to fill (add it first)",
+                    def.name
+                )));
             }
         }
         _ => {}
@@ -280,7 +299,9 @@ fn check_links(form: &Form, def: &FieldDef) -> Result<(), DataError> {
 /// same height, further right), as Epi Info lays forms out.
 pub fn beside_previous(form: &Form, i: usize) -> bool {
     let f = &form.fields[i];
-    let Some(prev) = form.fields[..i].iter().rev().find(|p| p.page_id == f.page_id) else { return false };
+    let Some(prev) = form.fields[..i].iter().rev().find(|p| p.page_id == f.page_id) else {
+        return false;
+    };
     (f.def.top - prev.def.top).abs() < 0.015 && f.def.left > prev.def.left + 0.15
 }
 
@@ -412,7 +433,8 @@ fn same_blocks(a: &str, b: &str) -> bool {
 
 /// The line above our designer's rules in a form's check code; what is
 /// above it is Epi Info's own code, kept as it was.
-pub const RULES_MARK: &str = "// Rules from the Epi Info Sieben designer (below this line; edit them there)";
+pub const RULES_MARK: &str =
+    "// Rules from the Epi Info Sieben designer (below this line; edit them there)";
 
 /// A stored cell as the field's value (shared by load and load_all).
 fn stored_value(kind: FieldType, v: Val) -> FieldValue {
@@ -422,11 +444,15 @@ fn stored_value(kind: FieldType, v: Val) -> FieldValue {
         (FieldType::Number, Val::Int(i)) => FieldValue::Number(i as f64),
         (FieldType::Checkbox | FieldType::YesNo, Val::Int(i)) => FieldValue::Bool(i != 0),
         (FieldType::Option, Val::Int(i)) => FieldValue::Choice(i),
-        (FieldType::Date, Val::Text(t)) => match Date::parse(&t).or_else(|| DateTime::parse(&t).map(|d| d.date())) {
-            Some(d) => FieldValue::Date(d),
-            None => FieldValue::Text(t),
-        },
-        (FieldType::DateTime, Val::Text(t)) => DateTime::parse(&t).map_or(FieldValue::Text(t), FieldValue::DateTime),
+        (FieldType::Date, Val::Text(t)) => {
+            match Date::parse(&t).or_else(|| DateTime::parse(&t).map(|d| d.date())) {
+                Some(d) => FieldValue::Date(d),
+                None => FieldValue::Text(t),
+            }
+        }
+        (FieldType::DateTime, Val::Text(t)) => {
+            DateTime::parse(&t).map_or(FieldValue::Text(t), FieldValue::DateTime)
+        }
         (_, Val::Text(t)) => FieldValue::Text(t),
         (_, Val::Real(x)) => FieldValue::Number(x),
         (_, Val::Int(i)) => FieldValue::Number(i as f64),
@@ -445,17 +471,24 @@ pub fn new_guid() -> String {
     let mut words = [0u64; 2];
     for (k, w) in words.iter_mut().enumerate() {
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+        );
         h.write_usize(k);
         *w = h.finish();
     }
     let b: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
-    let hex = |r: std::ops::Range<usize>| b[r].iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let hex =
+        |r: std::ops::Range<usize>| b[r].iter().map(|x| format!("{x:02x}")).collect::<String>();
     format!("{}-{}-4{}-{}-{}", hex(0..4), hex(4..6), &hex(6..8)[1..], hex(8..10), hex(10..16))
 }
 
 fn now_text() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
     DateTime { seconds: secs }.to_string()
 }
 
@@ -464,11 +497,23 @@ fn logon() -> String {
 }
 
 /// Names Epi Info keeps for itself.
-const RESERVED: [&str; 9] = ["UniqueKey", "RecStatus", "GlobalRecordId", "FKEY", "FirstSaveLogonName", "FirstSaveTime", "LastSaveLogonName", "LastSaveTime", "Rec"];
+const RESERVED: [&str; 9] = [
+    "UniqueKey",
+    "RecStatus",
+    "GlobalRecordId",
+    "FKEY",
+    "FirstSaveLogonName",
+    "FirstSaveTime",
+    "LastSaveLogonName",
+    "LastSaveTime",
+    "Rec",
+];
 
 /// A field or form name Epi Info accepts: a letter, then letters, digits or _.
 pub fn check_name(name: &str) -> Result<(), String> {
-    let ok = name.chars().next().is_some_and(|c| c.is_alphabetic()) && name.chars().all(|c| c.is_alphanumeric() || c == '_') && name.len() <= 64;
+    let ok = name.chars().next().is_some_and(|c| c.is_alphabetic())
+        && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+        && name.len() <= 64;
     if !ok {
         return Err(format!("\"{name}\" is not a valid name: start with a letter, then letters, digits or _ (no spaces)"));
     }
@@ -586,12 +631,19 @@ pub fn validate(def: &FieldDef, v: &FieldValue) -> Result<(), String> {
             let lo = def.lower.as_deref().and_then(Date::parse);
             let hi = def.upper.as_deref().and_then(Date::parse);
             if lo.is_some_and(|l| *d < l) || hi.is_some_and(|h| *d > h) {
-                return Err(format!("{label} must be between {} and {}", def.lower.as_deref().unwrap_or("…"), def.upper.as_deref().unwrap_or("…")));
+                return Err(format!(
+                    "{label} must be between {} and {}",
+                    def.lower.as_deref().unwrap_or("…"),
+                    def.upper.as_deref().unwrap_or("…")
+                ));
             }
         }
         (FieldType::Text | FieldType::Uppercase | FieldType::Multiline, FieldValue::Text(t)) => {
             if def.max_length.is_some_and(|m| t.chars().count() > m as usize) {
-                return Err(format!("{label} can be at most {} characters", def.max_length.unwrap_or(0)));
+                return Err(format!(
+                    "{label} can be at most {} characters",
+                    def.max_length.unwrap_or(0)
+                ));
             }
         }
         (FieldType::CommentLegal, FieldValue::Text(t)) => {
@@ -609,16 +661,28 @@ pub fn validate(def: &FieldDef, v: &FieldValue) -> Result<(), String> {
                 return Err(format!("{label}: choose one of the options"));
             }
         }
-        (FieldType::DateTime, FieldValue::DateTime(_)) | (FieldType::Checkbox | FieldType::YesNo, FieldValue::Bool(_)) => {}
+        (FieldType::DateTime, FieldValue::DateTime(_))
+        | (FieldType::Checkbox | FieldType::YesNo, FieldValue::Bool(_)) => {}
         (FieldType::Time | FieldType::Phone | FieldType::AutoId, FieldValue::Text(_)) => {}
         (FieldType::Codes, FieldValue::Text(t)) => {
-            if def.code_table.len() > 1 && !def.code_table.iter().skip(1).any(|r| r.first().is_some_and(|c| c.trim() == t.trim())) {
+            if def.code_table.len() > 1
+                && !def
+                    .code_table
+                    .iter()
+                    .skip(1)
+                    .any(|r| r.first().is_some_and(|c| c.trim() == t.trim()))
+            {
                 return Err(format!("{label}: \"{t}\" is not in its code table"));
             }
         }
         (FieldType::Image, FieldValue::Image(b)) => {
             if b.len() > MAX_IMAGE {
-                return Err(format!("{}: the picture is {} MB; at most {} MB", def.name, b.len() / 1_000_000, MAX_IMAGE / 1_000_000));
+                return Err(format!(
+                    "{}: the picture is {} MB; at most {} MB",
+                    def.name,
+                    b.len() / 1_000_000,
+                    MAX_IMAGE / 1_000_000
+                ));
             }
         }
         (k, other) => return Err(format!("{label}: a {} field cannot hold {other:?}", k.label())),
@@ -631,10 +695,18 @@ pub fn validate(def: &FieldDef, v: &FieldValue) -> Result<(), String> {
 /// "9:5", "0905", "09.05", "9:05 pm" → "09:05" / "21:05".
 pub fn parse_time(t: &str) -> Option<String> {
     let l = t.trim().to_ascii_lowercase();
-    let (body, pm, am) = if let Some(b) = l.strip_suffix("pm") { (b.trim(), true, false) } else if let Some(b) = l.strip_suffix("am") { (b.trim(), false, true) } else { (l.as_str(), false, false) };
+    let (body, pm, am) = if let Some(b) = l.strip_suffix("pm") {
+        (b.trim(), true, false)
+    } else if let Some(b) = l.strip_suffix("am") {
+        (b.trim(), false, true)
+    } else {
+        (l.as_str(), false, false)
+    };
     let (h, m) = match body.split_once([':', '.']) {
         Some((h, m)) => (h.trim().parse::<u32>().ok()?, m.trim().parse::<u32>().ok()?),
-        None if body.len() == 4 && body.chars().all(|c| c.is_ascii_digit()) => (body[..2].parse().ok()?, body[2..].parse().ok()?),
+        None if body.len() == 4 && body.chars().all(|c| c.is_ascii_digit()) => {
+            (body[..2].parse().ok()?, body[2..].parse().ok()?)
+        }
         None => (body.parse().ok()?, 0),
     };
     let h = match (pm, am, h) {
@@ -652,13 +724,23 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
         return Ok(FieldValue::Missing);
     }
     match kind {
-        FieldType::Number => t.parse::<f64>().map(FieldValue::Number).map_err(|_| format!("\"{t}\" is not a number")),
-        FieldType::Date => Date::parse(t).map(FieldValue::Date).ok_or_else(|| format!("\"{t}\" is not a date (e.g. 2026-11-30)")),
-        FieldType::DateTime => DateTime::parse(t).map(FieldValue::DateTime).ok_or_else(|| format!("\"{t}\" is not a date and time (e.g. 2026-11-30 14:30)")),
-        FieldType::Time => parse_time(t).map(FieldValue::Text).ok_or_else(|| format!("\"{t}\" is not a time (e.g. 14:30)")),
+        FieldType::Number => {
+            t.parse::<f64>().map(FieldValue::Number).map_err(|_| format!("\"{t}\" is not a number"))
+        }
+        FieldType::Date => Date::parse(t)
+            .map(FieldValue::Date)
+            .ok_or_else(|| format!("\"{t}\" is not a date (e.g. 2026-11-30)")),
+        FieldType::DateTime => DateTime::parse(t)
+            .map(FieldValue::DateTime)
+            .ok_or_else(|| format!("\"{t}\" is not a date and time (e.g. 2026-11-30 14:30)")),
+        FieldType::Time => parse_time(t)
+            .map(FieldValue::Text)
+            .ok_or_else(|| format!("\"{t}\" is not a time (e.g. 14:30)")),
         FieldType::Phone => {
             let digits = t.chars().filter(|c| c.is_ascii_digit()).count();
-            if t.chars().all(|c| c.is_ascii_digit() || " +-()".contains(c)) && (3..=20).contains(&digits) {
+            if t.chars().all(|c| c.is_ascii_digit() || " +-()".contains(c))
+                && (3..=20).contains(&digits)
+            {
                 Ok(FieldValue::Text(t.split_whitespace().collect::<Vec<_>>().join(" ")))
             } else {
                 Err(format!("\"{t}\" is not a phone number (digits, spaces, + - ( ) only)"))
@@ -670,7 +752,9 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
             _ => Err(format!("\"{t}\": answer Yes or No")),
         },
         FieldType::Uppercase => Ok(FieldValue::Text(t.to_uppercase())),
-        FieldType::Option => t.parse::<i64>().map(FieldValue::Choice).map_err(|_| "choose one of the options".into()),
+        FieldType::Option => {
+            t.parse::<i64>().map(FieldValue::Choice).map_err(|_| "choose one of the options".into())
+        }
         FieldType::Label => Ok(FieldValue::Missing),
         _ => Ok(FieldValue::Text(text.to_string())),
     }
@@ -717,12 +801,18 @@ impl Project {
     }
 
     /// Create the schema and all starter forms together.
-    pub fn create_with(path: &Path, name: &str, init: impl FnOnce(&mut Project) -> Result<(), DataError>) -> Result<Project, DataError> {
+    pub fn create_with(
+        path: &Path,
+        name: &str,
+        init: impl FnOnce(&mut Project) -> Result<(), DataError>,
+    ) -> Result<Project, DataError> {
         let loc = path.to_string_lossy().to_string();
         let db = if crate::db::is_url(&loc) {
             let db = Db::postgres(&loc)?;
             if db.has_table("metaViews")? {
-                return Err(DataError::Format("this database already holds an Epi Info project: open it instead".into()));
+                return Err(DataError::Format(
+                    "this database already holds an Epi Info project: open it instead".into(),
+                ));
             }
             db
         } else {
@@ -741,7 +831,11 @@ impl Project {
             project.db.batch("BEGIN")?;
             project.db.initializing = true;
             project.db.batch(META)?;
-            let location = if local { path.parent().map(|p| p.display().to_string()).unwrap_or_default() } else { "PostgreSQL".into() };
+            let location = if local {
+                path.parent().map(|p| p.display().to_string()).unwrap_or_default()
+            } else {
+                "PostgreSQL".into()
+            };
             project.db.exec(
                 "INSERT INTO metaDbInfo VALUES (?1, ?2, ?3, '7.2 (Epi Info Rust rebuild)', 0)",
                 &vals![format!("{{{}}}", new_guid().to_uppercase()), location, name],
@@ -752,7 +846,9 @@ impl Project {
             Ok(project)
         };
         let result = make();
-        if local && result.is_err() { let _ = std::fs::remove_file(path); }
+        if local && result.is_err() {
+            let _ = std::fs::remove_file(path);
+        }
         result
     }
 
@@ -760,13 +856,20 @@ impl Project {
     /// `dest`, with its forms, fields and records, ready for entry.
     pub fn import_mdb(mdb: &Path, dest: &Path) -> Result<Project, DataError> {
         if crate::db::is_url(&dest.to_string_lossy()) {
-            return Err(DataError::Format("import into a project file (.db) first; copying into PostgreSQL comes later".into()));
+            return Err(DataError::Format(
+                "import into a project file (.db) first; copying into PostgreSQL comes later"
+                    .into(),
+            ));
         }
         if dest.exists() {
             return Err(DataError::Format(format!("\"{}\" already exists", dest.display())));
         }
         // A .prj project keeps its data beside it (EI7's default layout).
-        let data = if mdb.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("prj")) {
+        let data = if mdb
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("prj"))
+        {
             crate::open::prj_data(mdb)?
         } else {
             mdb.to_path_buf()
@@ -792,7 +895,9 @@ impl Project {
             if !has("GlobalRecordId") {
                 continue; // a form nobody has entered into: no data table yet
             }
-            for c in ["FKEY", "FirstSaveLogonName", "FirstSaveTime", "LastSaveLogonName", "LastSaveTime"] {
+            for c in
+                ["FKEY", "FirstSaveLogonName", "FirstSaveTime", "LastSaveLogonName", "LastSaveTime"]
+            {
                 if !has(c) {
                     self.db.batch(&format!("ALTER TABLE {} ADD COLUMN {} TEXT;", q(&f), c))?;
                 }
@@ -808,12 +913,20 @@ impl Project {
             Db::postgres(&loc)?
         } else {
             if !path.exists() {
-                return Err(DataError::Format(format!("there is no file at \"{}\"", path.display())));
+                return Err(DataError::Format(format!(
+                    "there is no file at \"{}\"",
+                    path.display()
+                )));
             }
             Db::sqlite(path)?
         };
         if !db.has_table("metaViews")? {
-            let what = if db.is_pg() { "this database holds no Epi Info project yet (make one with New project)".to_string() } else { format!("\"{}\" is not an Epi Info project (no forms)", path.display()) };
+            let what = if db.is_pg() {
+                "this database holds no Epi Info project yet (make one with New project)"
+                    .to_string()
+            } else {
+                format!("\"{}\" is not an Epi Info project (no forms)", path.display())
+            };
             return Err(DataError::Format(what));
         }
         let p = Project { path: path.to_path_buf(), db };
@@ -827,7 +940,12 @@ impl Project {
     }
 
     pub fn form_names(&self) -> Result<Vec<String>, DataError> {
-        Ok(self.db.rows("SELECT Name FROM metaViews ORDER BY ViewId", &[])?.iter().map(|r| txt(&r[0])).collect())
+        Ok(self
+            .db
+            .rows("SELECT Name FROM metaViews ORDER BY ViewId", &[])?
+            .iter()
+            .map(|r| txt(&r[0]))
+            .collect())
     }
 
     /// Add a form with one page ("Page 1"); its data tables are made.
@@ -837,7 +955,10 @@ impl Project {
             return Err(DataError::Format(format!("there is already a form called \"{name}\"")));
         }
         let tx = self.db.begin()?;
-        self.db.exec("INSERT INTO metaViews (Name, Width, Height) VALUES (?1, 780, 1016)", &vals![name])?;
+        self.db.exec(
+            "INSERT INTO metaViews (Name, Width, Height) VALUES (?1, 780, 1016)",
+            &vals![name],
+        )?;
         self.db.batch(&format!(
             "CREATE TABLE {} (UniqueKey INTEGER PRIMARY KEY AUTOINCREMENT, RECSTATUS INTEGER NOT NULL DEFAULT 1, GlobalRecordId TEXT NOT NULL UNIQUE,
               FKEY TEXT, FirstSaveLogonName TEXT, FirstSaveTime TEXT, LastSaveLogonName TEXT, LastSaveTime TEXT);",
@@ -852,13 +973,29 @@ impl Project {
     pub fn add_page(&mut self, form: &str, page_name: &str) -> Result<Page, DataError> {
         let view: i64 = self.view_id(form)?;
         let tx = self.db.begin()?;
-        let position = self.db.value("SELECT COUNT(*) FROM metaPages WHERE ViewId = ?1", &vals![view])?.int().unwrap_or(0);
-        let page_id = self.db.insert("INSERT INTO metaPages (Name, Position, ViewId) VALUES (?1, ?2, ?3)", &vals![page_name, position, view], "PageId")?;
-        let fname = txt(&self.db.value("SELECT Name FROM metaViews WHERE ViewId = ?1", &vals![view])?);
+        let position = self
+            .db
+            .value("SELECT COUNT(*) FROM metaPages WHERE ViewId = ?1", &vals![view])?
+            .int()
+            .unwrap_or(0);
+        let page_id = self.db.insert(
+            "INSERT INTO metaPages (Name, Position, ViewId) VALUES (?1, ?2, ?3)",
+            &vals![page_name, position, view],
+            "PageId",
+        )?;
+        let fname =
+            txt(&self.db.value("SELECT Name FROM metaViews WHERE ViewId = ?1", &vals![view])?);
         let table = format!("{fname}{page_id}");
         self.db.batch(&format!("CREATE TABLE {} (GlobalRecordId TEXT PRIMARY KEY);", q(&table)))?;
         // existing records get an (empty) row on the new page
-        self.db.exec(&format!("INSERT INTO {} (GlobalRecordId) SELECT GlobalRecordId FROM {}", q(&table), q(&fname)), &[])?;
+        self.db.exec(
+            &format!(
+                "INSERT INTO {} (GlobalRecordId) SELECT GlobalRecordId FROM {}",
+                q(&table),
+                q(&fname)
+            ),
+            &[],
+        )?;
         tx.commit()?;
         Ok(Page { page_id, name: page_name.into(), position })
     }
@@ -871,25 +1008,47 @@ impl Project {
     }
 
     /// Add a field to a page (at the end of the tab order).
-    pub fn add_field(&mut self, form: &str, page_id: i64, def: &FieldDef) -> Result<StoredField, DataError> {
+    pub fn add_field(
+        &mut self,
+        form: &str,
+        page_id: i64,
+        def: &FieldDef,
+    ) -> Result<StoredField, DataError> {
         check_name(&def.name).map_err(DataError::Format)?;
         let f = self.form(form)?;
         if f.field(&def.name).is_some() {
-            return Err(DataError::Format(format!("there is already a field called \"{}\" in {}", def.name, f.name)));
+            return Err(DataError::Format(format!(
+                "there is already a field called \"{}\" in {}",
+                def.name, f.name
+            )));
         }
         if !f.pages.iter().any(|p| p.page_id == page_id) {
             return Err(DataError::Format(format!("form {} has no page {page_id}", f.name)));
         }
-        if matches!(def.kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal) && def.choices.is_empty() {
+        if matches!(def.kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal)
+            && def.choices.is_empty()
+        {
             return Err(DataError::Format(format!("{} needs its list of choices", def.name)));
         }
         let related_id = self.related_view(&f, def)?;
         check_links(&f, def)?;
-        let tab: i64 = f.fields.iter().filter(|x| x.page_id == page_id).map(|x| x.tab_index + 1).max().unwrap_or(1);
+        let tab: i64 = f
+            .fields
+            .iter()
+            .filter(|x| x.page_id == page_id)
+            .map(|x| x.tab_index + 1)
+            .max()
+            .unwrap_or(1);
         // no position given: below the page's last field
         let mut def = def.clone();
         if def.top <= 0.0 {
-            def.top = f.fields.iter().filter(|x| x.page_id == page_id).map(|x| x.def.top).fold(0.0, f64::max) + 0.05;
+            def.top = f
+                .fields
+                .iter()
+                .filter(|x| x.page_id == page_id)
+                .map(|x| x.def.top)
+                .fold(0.0, f64::max)
+                + 0.05;
         }
         let def = &def;
         let tx = self.db.begin()?;
@@ -931,11 +1090,19 @@ impl Project {
             "FieldId",
         )?;
         if let Some(r) = related_id {
-            self.db.exec("UPDATE metaFields SET RelatedViewId = ?1 WHERE FieldId = ?2", &vals![r, field_id])?;
+            self.db.exec(
+                "UPDATE metaFields SET RelatedViewId = ?1 WHERE FieldId = ?2",
+                &vals![r, field_id],
+            )?;
             self.db.exec("UPDATE metaViews SET IsRelatedView = 1 WHERE ViewId = ?1", &vals![r])?;
         }
         if def.kind.has_data() {
-            self.db.batch(&format!("ALTER TABLE {} ADD COLUMN {} {};", q(&f.page_table(page_id)), q(&def.name), def.kind.sql_type()))?;
+            self.db.batch(&format!(
+                "ALTER TABLE {} ADD COLUMN {} {};",
+                q(&f.page_table(page_id)),
+                q(&def.name),
+                def.kind.sql_type()
+            ))?;
         }
         if def.unique {
             self.unique_index(&f.page_table(page_id), field_id, &def.name)?;
@@ -948,12 +1115,20 @@ impl Project {
     /// A form's pages and fields.
     pub fn form(&self, name: &str) -> Result<Form, DataError> {
         let view_id = self.view_id(name)?;
-        let fname = txt(&self.db.value("SELECT Name FROM metaViews WHERE ViewId = ?1", &vals![view_id])?);
+        let fname =
+            txt(&self.db.value("SELECT Name FROM metaViews WHERE ViewId = ?1", &vals![view_id])?);
         let pages = self
             .db
-            .rows("SELECT PageId, Name, Position FROM metaPages WHERE ViewId = ?1 ORDER BY Position", &vals![view_id])?
+            .rows(
+                "SELECT PageId, Name, Position FROM metaPages WHERE ViewId = ?1 ORDER BY Position",
+                &vals![view_id],
+            )?
             .iter()
-            .map(|r| Page { page_id: r[0].int().unwrap_or(0), name: txt(&r[1]), position: r[2].int().unwrap_or(0) })
+            .map(|r| Page {
+                page_id: r[0].int().unwrap_or(0),
+                name: txt(&r[1]),
+                position: r[2].int().unwrap_or(0),
+            })
             .collect();
         let rows = self.db.rows(
             "SELECT f.FieldId, f.PageId, COALESCE(f.TabIndex, 0), f.Name, COALESCE(f.PromptText, ''), f.FieldTypeId, f.IsRequired, f.IsReadOnly,
@@ -971,16 +1146,37 @@ impl Project {
         } else {
             "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'epi_unique_%'"
         };
-        let unique: std::collections::HashSet<i64> = self.db.rows(index_sql, &[])?.iter().filter_map(|r| r[0].text()?.strip_prefix("epi_unique_")?.parse().ok()).collect();
+        let unique: std::collections::HashSet<i64> = self
+            .db
+            .rows(index_sql, &[])?
+            .iter()
+            .filter_map(|r| r[0].text()?.strip_prefix("epi_unique_")?.parse().ok())
+            .collect();
         let mut fields = Vec::new();
         for r in rows {
             let Some(kind) = FieldType::from_id(r[5].int().unwrap_or(0)) else { continue };
             let opt = |v: &Val| v.text();
             let (list, src, col) = (opt(&r[11]), opt(&r[12]), opt(&r[13]));
             let choices = match kind {
-                FieldType::Option | FieldType::Group => list.as_deref().map(|l| l.split("||").next().unwrap_or("").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default(),
+                FieldType::Option | FieldType::Group => list
+                    .as_deref()
+                    .map(|l| {
+                        l.split("||")
+                            .next()
+                            .unwrap_or("")
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 FieldType::LegalValues | FieldType::CommentLegal => match (src, col.clone()) {
-                    (Some(t), Some(c)) => self.db.rows(&format!("SELECT {} FROM {}", q(&c), q(&t)), &[])?.iter().filter_map(|x| x[0].text()).collect(),
+                    (Some(t), Some(c)) => self
+                        .db
+                        .rows(&format!("SELECT {} FROM {}", q(&c), q(&t)), &[])?
+                        .iter()
+                        .filter_map(|x| x[0].text())
+                        .collect(),
                     _ => Vec::new(),
                 },
                 _ => Vec::new(),
@@ -999,13 +1195,23 @@ impl Project {
                     lower: opt(&r[8]),
                     upper: opt(&r[9]),
                     max_length: r[10].int().filter(|x| *x > 0).and_then(|x| u32::try_from(x).ok()),
-                    group_columns: list.as_deref().and_then(|v| v.split_once("||columns=")).and_then(|(_, n)| n.parse().ok()).filter(|n| (1..=3).contains(n)),
+                    group_columns: list
+                        .as_deref()
+                        .and_then(|v| v.split_once("||columns="))
+                        .and_then(|(_, n)| n.parse().ok())
+                        .filter(|n| (1..=3).contains(n)),
                     choices,
                     repeat_last: r[19].int().unwrap_or(0) != 0,
                     mirror_of: if kind == FieldType::Mirror { r[21].text() } else { None },
-                    grid: if kind == FieldType::Grid { self.grid_columns(r[0].int().unwrap_or(0))? } else { Vec::new() },
+                    grid: if kind == FieldType::Grid {
+                        self.grid_columns(r[0].int().unwrap_or(0))?
+                    } else {
+                        Vec::new()
+                    },
                     code_table: match (kind, &r[12].text(), &r[20].text()) {
-                        (FieldType::Codes, Some(t), cond) => self.code_table(t, col.as_deref(), cond.as_deref().unwrap_or(""))?,
+                        (FieldType::Codes, Some(t), cond) => {
+                            self.code_table(t, col.as_deref(), cond.as_deref().unwrap_or(""))?
+                        }
                         _ => Vec::new(),
                     },
                     top: r[14].real().unwrap_or(0.0),
@@ -1017,7 +1223,8 @@ impl Project {
             });
         }
         // Codes: column → field ids resolved to field names
-        let names: Vec<(i64, String)> = fields.iter().map(|f| (f.field_id, f.def.name.clone())).collect();
+        let names: Vec<(i64, String)> =
+            fields.iter().map(|f| (f.field_id, f.def.name.clone())).collect();
         for f in fields.iter_mut().filter(|f| f.def.kind == FieldType::Codes) {
             if let Some(head) = f.def.code_table.first_mut() {
                 for h in head.iter_mut().skip(1) {
@@ -1053,12 +1260,21 @@ impl Project {
                 continue;
             }
             let mut cols = vec!["GlobalRecordId TEXT PRIMARY KEY".to_string()];
-            for f in form.fields.iter().filter(|f| f.page_id == page.page_id && f.def.kind.has_data()) {
+            for f in
+                form.fields.iter().filter(|f| f.page_id == page.page_id && f.def.kind.has_data())
+            {
                 cols.push(format!("{} {}", q(&f.def.name), f.def.kind.sql_type()));
             }
             self.db.batch(&format!("CREATE TABLE {} ({});", q(&table), cols.join(", ")))?;
             // a page table holds one row per record, as add_page makes it
-            self.db.exec(&format!("INSERT INTO {} (GlobalRecordId) SELECT GlobalRecordId FROM {}", q(&table), q(&form.name)), &[])?;
+            self.db.exec(
+                &format!(
+                    "INSERT INTO {} (GlobalRecordId) SELECT GlobalRecordId FROM {}",
+                    q(&table),
+                    q(&form.name)
+                ),
+                &[],
+            )?;
             for f in form.fields.iter().filter(|f| f.page_id == page.page_id && f.def.unique) {
                 self.unique_index(&table, f.field_id, &f.def.name)?;
             }
@@ -1079,7 +1295,12 @@ impl Project {
         for r in rows {
             let id = r[2].int().unwrap_or(1);
             let kind = match FieldType::from_id(id) {
-                Some(k @ (FieldType::Number | FieldType::Date | FieldType::YesNo | FieldType::LegalValues)) => k,
+                Some(
+                    k @ (FieldType::Number
+                    | FieldType::Date
+                    | FieldType::YesNo
+                    | FieldType::LegalValues),
+                ) => k,
                 Some(FieldType::Checkbox) => FieldType::YesNo,
                 Some(FieldType::CommentLegal | FieldType::Codes) => FieldType::LegalValues,
                 _ => FieldType::Text,
@@ -1088,8 +1309,13 @@ impl Project {
                 (FieldType::LegalValues, Some(t), Some(c)) => match self.db.table(&t)? {
                     Some(t) => {
                         let cols = self.db.columns(&t)?;
-                        let c = cols.iter().find(|x| x.eq_ignore_ascii_case(&c)).cloned().unwrap_or(c);
-                        self.db.rows(&format!("SELECT {} FROM {}", q(&c), q(&t)), &[])?.iter().filter_map(|x| x[0].text()).collect()
+                        let c =
+                            cols.iter().find(|x| x.eq_ignore_ascii_case(&c)).cloned().unwrap_or(c);
+                        self.db
+                            .rows(&format!("SELECT {} FROM {}", q(&c), q(&t)), &[])?
+                            .iter()
+                            .filter_map(|x| x[0].text())
+                            .collect()
                     }
                     None => Vec::new(),
                 },
@@ -1114,18 +1340,30 @@ impl Project {
                FieldTypeId INTEGER NOT NULL, IsUniqueField INTEGER NOT NULL DEFAULT 0);",
         )?;
         let form = self.form(form_name)?;
-        let f = form.fields.iter().find(|x| x.field_id == field_id).ok_or_else(|| DataError::Format("grid field not found".into()))?;
+        let f = form
+            .fields
+            .iter()
+            .find(|x| x.field_id == field_id)
+            .ok_or_else(|| DataError::Format("grid field not found".into()))?;
         let table = grid_table(&form, f.page_id, &def.name);
         let tx = self.db.begin()?;
         self.db.exec("DELETE FROM metaGridColumns WHERE FieldId = ?1", &vals![field_id])?;
-        for (pos, (n, t)) in [("UniqueRowId", 28i64), ("RECSTATUS", 22), ("FKEY", 24), ("GlobalRecordId", 26)].iter().enumerate() {
+        for (pos, (n, t)) in
+            [("UniqueRowId", 28i64), ("RECSTATUS", 22), ("FKEY", 24), ("GlobalRecordId", 26)]
+                .iter()
+                .enumerate()
+        {
             self.db.exec("INSERT INTO metaGridColumns (Name, Position, IsReadOnly, FieldId, FieldTypeId, IsUniqueField) VALUES (?1, ?2, 1, ?3, ?4, ?5)", &vals![*n, if *n == "RECSTATUS" { 1i64 } else { 0 }, field_id, *t, *n == "GlobalRecordId"])?;
             let _ = pos;
         }
         for (k, c) in def.grid.iter().enumerate() {
             let (src, col) = if c.kind == FieldType::LegalValues {
                 let t = format!("code{}{}{}", form.name, def.name, c.name).to_lowercase();
-                self.db.batch(&format!("DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1} TEXT);", q(&t), q(&c.name)))?;
+                self.db.batch(&format!(
+                    "DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1} TEXT);",
+                    q(&t),
+                    q(&c.name)
+                ))?;
                 for ch in &c.choices {
                     self.db.exec(&format!("INSERT INTO {} VALUES (?1)", q(&t)), &vals![ch])?;
                 }
@@ -1148,7 +1386,12 @@ impl Project {
         let have = self.db.columns(&table)?;
         for c in &def.grid {
             if !have.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
-                self.db.batch(&format!("ALTER TABLE {} ADD COLUMN {} {};", q(&table), q(&c.name), c.kind.sql_type()))?;
+                self.db.batch(&format!(
+                    "ALTER TABLE {} ADD COLUMN {} {};",
+                    q(&table),
+                    q(&c.name),
+                    c.kind.sql_type()
+                ))?;
             }
         }
         tx.commit()
@@ -1156,7 +1399,12 @@ impl Project {
 
     /// A grid's rows for one record, as the text Enter shows (one Vec per
     /// row, cells in column order).
-    pub fn grid_rows(&self, form: &Form, field: &str, record: &str) -> Result<Vec<Vec<String>>, DataError> {
+    pub fn grid_rows(
+        &self,
+        form: &Form,
+        field: &str,
+        record: &str,
+    ) -> Result<Vec<Vec<String>>, DataError> {
         let f = form.field(field).ok_or_else(|| DataError::Format(format!("no field {field}")))?;
         let table = grid_table(form, f.page_id, &f.def.name);
         let Some(actual) = self.db.table(&table)? else { return Ok(Vec::new()) };
@@ -1164,7 +1412,12 @@ impl Project {
             return Ok(Vec::new());
         }
         let stored = self.db.columns(&actual)?;
-        let cols: Vec<String> = f.def.grid.iter().map(|c| q(stored.iter().find(|s| s.eq_ignore_ascii_case(&c.name)).unwrap_or(&c.name))).collect();
+        let cols: Vec<String> = f
+            .def
+            .grid
+            .iter()
+            .map(|c| q(stored.iter().find(|s| s.eq_ignore_ascii_case(&c.name)).unwrap_or(&c.name)))
+            .collect();
         let rows = self.db.rows(&format!("SELECT {} FROM {} WHERE FKEY = ?1 AND COALESCE(RECSTATUS, 1) <> 0 ORDER BY UniqueKey", cols.join(", "), q(&actual)), &vals![record])?;
         Ok(rows
             .into_iter()
@@ -1172,8 +1425,12 @@ impl Project {
                 r.iter()
                     .zip(&f.def.grid)
                     .map(|(v, c)| match (c.kind, v) {
-                        (FieldType::YesNo, Val::Int(i)) => if *i != 0 { "Yes" } else { "No" }.to_string(),
-                        (FieldType::Number, Val::Real(x)) if x.fract() == 0.0 && x.abs() < 1e15 => format!("{}", *x as i64),
+                        (FieldType::YesNo, Val::Int(i)) => {
+                            if *i != 0 { "Yes" } else { "No" }.to_string()
+                        }
+                        (FieldType::Number, Val::Real(x)) if x.fract() == 0.0 && x.abs() < 1e15 => {
+                            format!("{}", *x as i64)
+                        }
                         (_, v) => v.text().unwrap_or_default(),
                     })
                     .collect()
@@ -1183,16 +1440,31 @@ impl Project {
 
     /// Replace a record's grid rows (blank rows dropped). Each cell is
     /// checked: numbers, dates, yes/no, list values.
-    pub fn save_grid(&mut self, form: &Form, field: &str, record: &str, rows: &[Vec<String>]) -> Result<(), DataError> {
+    pub fn save_grid(
+        &mut self,
+        form: &Form,
+        field: &str,
+        record: &str,
+        rows: &[Vec<String>],
+    ) -> Result<(), DataError> {
         let tx = self.db.begin()?;
         self.write_grid(form, field, record, rows)?;
         tx.commit()
     }
 
-    fn write_grid(&self, form: &Form, field: &str, record: &str, rows: &[Vec<String>]) -> Result<(), DataError> {
+    fn write_grid(
+        &self,
+        form: &Form,
+        field: &str,
+        record: &str,
+        rows: &[Vec<String>],
+    ) -> Result<(), DataError> {
         let f = form.field(field).ok_or_else(|| DataError::Format(format!("no field {field}")))?;
         let table = grid_table(form, f.page_id, &f.def.name);
-        let actual = self.db.table(&table)?.ok_or_else(|| DataError::Format(format!("{field} has no table yet")))?;
+        let actual = self
+            .db
+            .table(&table)?
+            .ok_or_else(|| DataError::Format(format!("{field} has no table yet")))?;
         let stored = self.db.columns(&actual)?;
         let mut values: Vec<Vec<Val>> = Vec::new();
         for (r, row) in rows.iter().enumerate() {
@@ -1201,24 +1473,45 @@ impl Project {
             }
             let mut v = Vec::new();
             for (c, text) in f.def.grid.iter().zip(row) {
-                let bad = |what: &str| DataError::Format(format!("{} row {}: {}: \"{}\" {what}", f.def.prompt, r + 1, c.text, text.trim()));
+                let bad = |what: &str| {
+                    DataError::Format(format!(
+                        "{} row {}: {}: \"{}\" {what}",
+                        f.def.prompt,
+                        r + 1,
+                        c.text,
+                        text.trim()
+                    ))
+                };
                 let t = text.trim();
                 v.push(match c.kind {
                     _ if t.is_empty() => Val::Null,
                     FieldType::Number => Val::Real(t.parse().map_err(|_| bad("is not a number"))?),
-                    FieldType::Date => Val::Text(Date::parse(t).ok_or_else(|| bad("is not a date (YYYY-MM-DD)"))?.to_string()),
+                    FieldType::Date => Val::Text(
+                        Date::parse(t)
+                            .ok_or_else(|| bad("is not a date (YYYY-MM-DD)"))?
+                            .to_string(),
+                    ),
                     FieldType::YesNo => Val::Int(match t.to_lowercase().as_str() {
                         "yes" | "y" | "1" | "(+)" => 1,
                         "no" | "n" | "0" | "(-)" => 0,
                         _ => return Err(bad("is not Yes or No")),
                     }),
-                    FieldType::LegalValues if !c.choices.is_empty() && !c.choices.iter().any(|x| x == t) => return Err(bad("is not one of its choices")),
+                    FieldType::LegalValues
+                        if !c.choices.is_empty() && !c.choices.iter().any(|x| x == t) =>
+                    {
+                        return Err(bad("is not one of its choices"))
+                    }
                     _ => Val::Text(t.to_string()),
                 });
             }
             values.push(v);
         }
-        let cols: Vec<String> = f.def.grid.iter().map(|c| q(stored.iter().find(|s| s.eq_ignore_ascii_case(&c.name)).unwrap_or(&c.name))).collect();
+        let cols: Vec<String> = f
+            .def
+            .grid
+            .iter()
+            .map(|c| q(stored.iter().find(|s| s.eq_ignore_ascii_case(&c.name)).unwrap_or(&c.name)))
+            .collect();
         let marks: Vec<String> = (0..cols.len()).map(|k| format!("?{}", k + 4)).collect();
         self.db.exec(&format!("DELETE FROM {} WHERE FKEY = ?1", q(&actual)), &vals![record])?;
         for v in values {
@@ -1231,9 +1524,18 @@ impl Project {
 
     /// A Codes field's table as [header, rows…]: its own column first, then
     /// the columns that fill fields (headers "#FieldId" until resolved).
-    fn code_table(&self, table: &str, own: Option<&str>, cond: &str) -> Result<Vec<Vec<String>>, DataError> {
+    fn code_table(
+        &self,
+        table: &str,
+        own: Option<&str>,
+        cond: &str,
+    ) -> Result<Vec<Vec<String>>, DataError> {
         let Some(actual) = self.db.table(table)? else { return Ok(Vec::new()) };
-        let pairs: Vec<(String, String)> = cond.split(',').filter_map(|p| p.split_once(':')).map(|(c, id)| (c.trim().to_string(), id.trim().to_string())).collect();
+        let pairs: Vec<(String, String)> = cond
+            .split(',')
+            .filter_map(|p| p.split_once(':'))
+            .map(|(c, id)| (c.trim().to_string(), id.trim().to_string()))
+            .collect();
         let cols_stored = self.db.columns(&actual)?;
         let find = |c: &str| cols_stored.iter().find(|x| x.eq_ignore_ascii_case(c)).cloned();
         let own = own.and_then(find).or_else(|| cols_stored.first().cloned()).unwrap_or_default();
@@ -1265,7 +1567,12 @@ impl Project {
 
     /// Save a record: a new one (`global_id` None) or changes to an
     /// existing one. Only the given fields change. Returns its GlobalRecordId.
-    pub fn save(&mut self, form: &Form, global_id: Option<&str>, values: &[(String, FieldValue)]) -> Result<String, DataError> {
+    pub fn save(
+        &mut self,
+        form: &Form,
+        global_id: Option<&str>,
+        values: &[(String, FieldValue)],
+    ) -> Result<String, DataError> {
         let tx = self.db.begin()?;
         let gid = self.write_record(form, global_id, values)?;
         tx.commit()?;
@@ -1274,8 +1581,12 @@ impl Project {
 
     /// Save the form, its grids, and a new record's parent link together.
     pub fn save_with_details(
-        &mut self, form: &Form, global_id: Option<&str>, values: &[(String, FieldValue)],
-        grids: &[(String, Vec<Vec<String>>)], parent: Option<&str>,
+        &mut self,
+        form: &Form,
+        global_id: Option<&str>,
+        values: &[(String, FieldValue)],
+        grids: &[(String, Vec<Vec<String>>)],
+        parent: Option<&str>,
     ) -> Result<(String, Vec<RecordId>), DataError> {
         let tx = self.db.begin()?;
         let gid = self.write_record(form, global_id, values)?;
@@ -1296,12 +1607,35 @@ impl Project {
         Ok((gid, records))
     }
 
-    fn write_record(&self, form: &Form, global_id: Option<&str>, values: &[(String, FieldValue)]) -> Result<String, DataError> {
+    fn write_record(
+        &self,
+        form: &Form,
+        global_id: Option<&str>,
+        values: &[(String, FieldValue)],
+    ) -> Result<String, DataError> {
         for (name, v) in values {
-            let f = form.field(name).ok_or_else(|| DataError::Format(format!("no field called \"{name}\" in {}", form.name)))?;
+            let f = form.field(name).ok_or_else(|| {
+                DataError::Format(format!("no field called \"{name}\" in {}", form.name))
+            })?;
             if let FieldValue::Text(text) = v {
-                if f.def.unique && self.db.value(&format!("SELECT COUNT(*) FROM {} WHERE {} = ?1 AND GlobalRecordId <> ?2", q(&form.page_table(f.page_id)), q(name)), &vals![text, global_id.unwrap_or("")])?.int().unwrap_or(0) > 0 {
-                    return Err(DataError::Format(format!("{name} already exists. Find the existing record or enter a different ID.")));
+                if f.def.unique
+                    && self
+                        .db
+                        .value(
+                            &format!(
+                                "SELECT COUNT(*) FROM {} WHERE {} = ?1 AND GlobalRecordId <> ?2",
+                                q(&form.page_table(f.page_id)),
+                                q(name)
+                            ),
+                            &vals![text, global_id.unwrap_or("")],
+                        )?
+                        .int()
+                        .unwrap_or(0)
+                        > 0
+                {
+                    return Err(DataError::Format(format!(
+                        "{name} already exists. Find the existing record or enter a different ID."
+                    )));
                 }
             }
             validate(&f.def, v).map_err(DataError::Format)?;
@@ -1316,7 +1650,10 @@ impl Project {
                 let (who, when) = (logon(), now_text());
                 if self.db.is_pg() {
                     // several people may save at once: one new number at a time
-                    self.db.batch(&format!("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE", q(&form.name)))?;
+                    self.db.batch(&format!(
+                        "LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE",
+                        q(&form.name)
+                    ))?;
                 }
                 self.db.exec(
                     &format!(
@@ -1327,7 +1664,13 @@ impl Project {
                     &vals![&g, who, when],
                 )?;
                 for p in &form.pages {
-                    self.db.exec(&format!("INSERT INTO {} (GlobalRecordId) VALUES (?1)", q(&form.page_table(p.page_id))), &vals![&g])?;
+                    self.db.exec(
+                        &format!(
+                            "INSERT INTO {} (GlobalRecordId) VALUES (?1)",
+                            q(&form.page_table(p.page_id))
+                        ),
+                        &vals![&g],
+                    )?;
                 }
                 g
             }
@@ -1340,7 +1683,9 @@ impl Project {
             let val = match v {
                 FieldValue::Missing => Val::Null,
                 FieldValue::Text(t) if t.trim().is_empty() => Val::Null,
-                FieldValue::Text(t) if f.def.kind == FieldType::CommentLegal => Val::Text(comment_code(t).to_string()),
+                FieldValue::Text(t) if f.def.kind == FieldType::CommentLegal => {
+                    Val::Text(comment_code(t).to_string())
+                }
                 FieldValue::Text(t) => Val::Text(t.clone()),
                 FieldValue::Number(x) => Val::Real(*x),
                 FieldValue::Date(d) => Val::Text(d.to_string()),
@@ -1349,7 +1694,14 @@ impl Project {
                 FieldValue::Choice(i) => Val::Int(*i),
                 FieldValue::Image(b) => Val::Blob(b.clone()),
             };
-            let n = self.db.exec(&format!("UPDATE {} SET {} = ?1 WHERE GlobalRecordId = ?2", q(&form.page_table(f.page_id)), q(&f.def.name)), &[val, Val::Text(gid.clone())])?;
+            let n = self.db.exec(
+                &format!(
+                    "UPDATE {} SET {} = ?1 WHERE GlobalRecordId = ?2",
+                    q(&form.page_table(f.page_id)),
+                    q(&f.def.name)
+                ),
+                &[val, Val::Text(gid.clone())],
+            )?;
             if n == 0 {
                 return Err(DataError::Format(format!("no record {gid} in {}", form.name)));
             }
@@ -1358,10 +1710,21 @@ impl Project {
     }
 
     /// A record's values, field by field (fields with data only).
-    pub fn load(&self, form: &Form, global_id: &str) -> Result<Vec<(String, FieldValue)>, DataError> {
+    pub fn load(
+        &self,
+        form: &Form,
+        global_id: &str,
+    ) -> Result<Vec<(String, FieldValue)>, DataError> {
         let mut out = Vec::new();
         for f in form.fields.iter().filter(|f| f.def.kind.has_data()) {
-            let v = self.db.value(&format!("SELECT {} FROM {} WHERE GlobalRecordId = ?1", q(&f.def.name), q(&form.page_table(f.page_id))), &vals![global_id])?;
+            let v = self.db.value(
+                &format!(
+                    "SELECT {} FROM {} WHERE GlobalRecordId = ?1",
+                    q(&f.def.name),
+                    q(&form.page_table(f.page_id))
+                ),
+                &vals![global_id],
+            )?;
             out.push((f.def.name.clone(), stored_value(f.def.kind, v)));
         }
         Ok(out)
@@ -1370,12 +1733,17 @@ impl Project {
     /// Every record's values at once (for Find and lists): one query per
     /// page table, not one per field and record. Keyed by GlobalRecordId;
     /// values in the form's field order, data fields only.
-    pub fn load_all(&self, form: &Form) -> Result<std::collections::HashMap<String, Vec<(String, FieldValue)>>, DataError> {
-        let mut out: std::collections::HashMap<String, Vec<(String, FieldValue)>> = std::collections::HashMap::new();
+    pub fn load_all(
+        &self,
+        form: &Form,
+    ) -> Result<std::collections::HashMap<String, Vec<(String, FieldValue)>>, DataError> {
+        let mut out: std::collections::HashMap<String, Vec<(String, FieldValue)>> =
+            std::collections::HashMap::new();
         for r in self.records(form)? {
             out.insert(r.global_id, Vec::new());
         }
-        let data: Vec<&StoredField> = form.fields.iter().filter(|f| f.def.kind.has_data()).collect();
+        let data: Vec<&StoredField> =
+            form.fields.iter().filter(|f| f.def.kind.has_data()).collect();
         let mut by_page: Vec<(i64, Vec<&StoredField>)> = Vec::new();
         for f in &data {
             match by_page.iter_mut().find(|(p, _)| *p == f.page_id) {
@@ -1383,20 +1751,29 @@ impl Project {
                 None => by_page.push((f.page_id, vec![f])),
             }
         }
-        let mut cells: std::collections::HashMap<(String, String), FieldValue> = std::collections::HashMap::new();
+        let mut cells: std::collections::HashMap<(String, String), FieldValue> =
+            std::collections::HashMap::new();
         for (page, fields) in &by_page {
             let cols: Vec<String> = fields.iter().map(|f| q(&f.def.name)).collect();
-            let sql = format!("SELECT GlobalRecordId, {} FROM {}", cols.join(", "), q(&form.page_table(*page)));
+            let sql = format!(
+                "SELECT GlobalRecordId, {} FROM {}",
+                cols.join(", "),
+                q(&form.page_table(*page))
+            );
             for row in self.db.rows(&sql, &[])? {
                 let gid = txt(&row[0]);
                 for (k, f) in fields.iter().enumerate() {
-                    cells.insert((gid.clone(), f.def.name.clone()), stored_value(f.def.kind, row[k + 1].clone()));
+                    cells.insert(
+                        (gid.clone(), f.def.name.clone()),
+                        stored_value(f.def.kind, row[k + 1].clone()),
+                    );
                 }
             }
         }
         for (gid, vals) in out.iter_mut() {
             for f in &data {
-                let v = cells.remove(&(gid.clone(), f.def.name.clone())).unwrap_or(FieldValue::Missing);
+                let v =
+                    cells.remove(&(gid.clone(), f.def.name.clone())).unwrap_or(FieldValue::Missing);
                 vals.push((f.def.name.clone(), v));
             }
         }
@@ -1404,8 +1781,16 @@ impl Project {
     }
 
     /// Mark a record deleted (or restore it). It stays in the file.
-    pub fn set_deleted(&mut self, form: &Form, global_id: &str, deleted: bool) -> Result<(), DataError> {
-        let n = self.db.exec(&format!("UPDATE {} SET RECSTATUS = ?1 WHERE GlobalRecordId = ?2", q(&form.name)), &vals![if deleted { 0i64 } else { 1 }, global_id])?;
+    pub fn set_deleted(
+        &mut self,
+        form: &Form,
+        global_id: &str,
+        deleted: bool,
+    ) -> Result<(), DataError> {
+        let n = self.db.exec(
+            &format!("UPDATE {} SET RECSTATUS = ?1 WHERE GlobalRecordId = ?2", q(&form.name)),
+            &vals![if deleted { 0i64 } else { 1 }, global_id],
+        )?;
         if n == 0 {
             return Err(DataError::Format(format!("no record {global_id} in {}", form.name)));
         }
@@ -1414,32 +1799,64 @@ impl Project {
 
     /// Whether the form has any record (deleted ones count).
     pub fn has_records(&self, form: &Form) -> Result<bool, DataError> {
-        Ok(self.db.value(&format!("SELECT COUNT(*) FROM {}", q(&form.name)), &[])?.int().unwrap_or(0) > 0)
+        Ok(self
+            .db
+            .value(&format!("SELECT COUNT(*) FROM {}", q(&form.name)), &[])?
+            .int()
+            .unwrap_or(0)
+            > 0)
     }
 
     /// Lists of a field as stored: (List, SourceTableName, column), making
     /// the code table for legal values / comment legal.
-    fn store_choices(&self, form: &str, def: &FieldDef) -> Result<(Option<String>, Option<String>, Option<String>), DataError> {
+    fn store_choices(
+        &self,
+        form: &str,
+        def: &FieldDef,
+    ) -> Result<(Option<String>, Option<String>, Option<String>), DataError> {
         Ok(match def.kind {
-            FieldType::Group if def.group_columns.is_some() => (Some(format!("{}||columns={}", def.choices.join(","), def.group_columns.unwrap_or(1))), None, None),
+            FieldType::Group if def.group_columns.is_some() => (
+                Some(format!(
+                    "{}||columns={}",
+                    def.choices.join(","),
+                    def.group_columns.unwrap_or(1)
+                )),
+                None,
+                None,
+            ),
             FieldType::Option | FieldType::Group => (Some(def.choices.join(",")), None, None),
             FieldType::LegalValues | FieldType::CommentLegal => {
                 let table = format!("code{form}{}", def.name).to_lowercase();
-                self.db.batch(&format!("DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1} TEXT);", q(&table), q(&def.name)))?;
+                self.db.batch(&format!(
+                    "DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1} TEXT);",
+                    q(&table),
+                    q(&def.name)
+                ))?;
                 for c in &def.choices {
                     self.db.exec(&format!("INSERT INTO {} VALUES (?1)", q(&table)), &vals![c])?;
                 }
                 (None, Some(table), Some(def.name.clone()))
             }
             FieldType::Codes => {
-                let head = def.code_table.first().ok_or_else(|| DataError::Format(format!("{} needs its code table", def.name)))?;
+                let head = def.code_table.first().ok_or_else(|| {
+                    DataError::Format(format!("{} needs its code table", def.name))
+                })?;
                 let table = format!("code{form}{}", def.name).to_lowercase();
                 let cols: Vec<String> = head.iter().map(|h| format!("{} TEXT", q(h))).collect();
-                self.db.batch(&format!("DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1});", q(&table), cols.join(", ")))?;
+                self.db.batch(&format!(
+                    "DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1});",
+                    q(&table),
+                    cols.join(", ")
+                ))?;
                 let marks: Vec<String> = (1..=head.len()).map(|k| format!("?{k}")).collect();
                 for row in &def.code_table[1..] {
-                    let v: Vec<Val> = (0..head.len()).map(|k| Val::Text(row.get(k).cloned().unwrap_or_default())).collect();
-                    self.db.exec(&format!("INSERT INTO {} VALUES ({})", q(&table), marks.join(", ")), &v)?;
+                    let v: Vec<Val> = (0..head.len())
+                        .map(|k| Val::Text(row.get(k).cloned().unwrap_or_default()))
+                        .collect();
+                    self.db.exec(
+                        &format!("INSERT INTO {} VALUES ({})", q(&table), marks.join(", ")),
+                        &v,
+                    )?;
                 }
                 (None, Some(table), Some(head[0].clone()))
             }
@@ -1455,8 +1872,13 @@ impl Project {
         }
         if def.kind == FieldType::Mirror {
             let form = self.form(form_name)?;
-            let src = def.mirror_of.as_deref().and_then(|n| form.field(n)).ok_or_else(|| DataError::Format(format!("{}: choose the field it shows", def.name)))?;
-            self.db.exec("UPDATE metaFields SET SourceFieldId = ?1 WHERE FieldId = ?2", &vals![src.field_id, field_id])?;
+            let src = def.mirror_of.as_deref().and_then(|n| form.field(n)).ok_or_else(|| {
+                DataError::Format(format!("{}: choose the field it shows", def.name))
+            })?;
+            self.db.exec(
+                "UPDATE metaFields SET SourceFieldId = ?1 WHERE FieldId = ?2",
+                &vals![src.field_id, field_id],
+            )?;
             return Ok(());
         }
         if def.kind != FieldType::Codes {
@@ -1466,27 +1888,53 @@ impl Project {
         let head = def.code_table.first().cloned().unwrap_or_default();
         let mut pairs = Vec::new();
         for col in head.iter().skip(1) {
-            let f = form.field(col).ok_or_else(|| DataError::Format(format!("{}: there is no field {col} to fill", def.name)))?;
+            let f = form.field(col).ok_or_else(|| {
+                DataError::Format(format!("{}: there is no field {col} to fill", def.name))
+            })?;
             pairs.push(format!("{col}:{}", f.field_id));
         }
-        self.db.exec("UPDATE metaFields SET RelateCondition = ?1 WHERE FieldId = ?2", &vals![pairs.join(","), field_id])?;
+        self.db.exec(
+            "UPDATE metaFields SET RelateCondition = ?1 WHERE FieldId = ?2",
+            &vals![pairs.join(","), field_id],
+        )?;
         Ok(())
     }
 
     fn unique_index(&self, table: &str, id: i64, field: &str) -> Result<(), DataError> {
-        self.db.batch(&format!("CREATE UNIQUE INDEX epi_unique_{id} ON {} ({})", q(table), q(field)))
+        self.db.batch(&format!(
+            "CREATE UNIQUE INDEX epi_unique_{id} ON {} ({})",
+            q(table),
+            q(field)
+        ))
     }
 
     /// Change a field's design. Its prompt, rules and choices can change at
     /// any time; its name and type only while the form has no records (so
     /// entered data never changes meaning or disappears).
-    pub fn update_field(&mut self, form: &Form, field_id: i64, def: &FieldDef) -> Result<(), DataError> {
-        let old = form.fields.iter().find(|f| f.field_id == field_id).ok_or_else(|| DataError::Format(format!("no field {field_id} in {}", form.name)))?.clone();
+    pub fn update_field(
+        &mut self,
+        form: &Form,
+        field_id: i64,
+        def: &FieldDef,
+    ) -> Result<(), DataError> {
+        let old = form
+            .fields
+            .iter()
+            .find(|f| f.field_id == field_id)
+            .ok_or_else(|| DataError::Format(format!("no field {field_id} in {}", form.name)))?
+            .clone();
         let renamed = !def.name.eq_ignore_ascii_case(&old.def.name) || def.name != old.def.name;
         if renamed {
             check_name(&def.name).map_err(DataError::Format)?;
-            if form.fields.iter().any(|f| f.field_id != field_id && f.def.name.eq_ignore_ascii_case(&def.name)) {
-                return Err(DataError::Format(format!("there is already a field called \"{}\" in {}", def.name, form.name)));
+            if form
+                .fields
+                .iter()
+                .any(|f| f.field_id != field_id && f.def.name.eq_ignore_ascii_case(&def.name))
+            {
+                return Err(DataError::Format(format!(
+                    "there is already a field called \"{}\" in {}",
+                    def.name, form.name
+                )));
             }
         }
         let retyped = def.kind != old.def.kind;
@@ -1496,7 +1944,9 @@ impl Project {
                 form.name, old.def.name
             )));
         }
-        if matches!(def.kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal) && def.choices.is_empty() {
+        if matches!(def.kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal)
+            && def.choices.is_empty()
+        {
             return Err(DataError::Format(format!("{} needs its list of choices", def.name)));
         }
         let table = form.page_table(old.page_id);
@@ -1508,13 +1958,27 @@ impl Project {
         }
         if retyped {
             if old.def.kind.has_data() {
-                self.db.batch(&format!("ALTER TABLE {} DROP COLUMN {};", q(&table), q(&old.def.name)))?;
+                self.db.batch(&format!(
+                    "ALTER TABLE {} DROP COLUMN {};",
+                    q(&table),
+                    q(&old.def.name)
+                ))?;
             }
             if def.kind.has_data() {
-                self.db.batch(&format!("ALTER TABLE {} ADD COLUMN {} {};", q(&table), q(&def.name), def.kind.sql_type()))?;
+                self.db.batch(&format!(
+                    "ALTER TABLE {} ADD COLUMN {} {};",
+                    q(&table),
+                    q(&def.name),
+                    def.kind.sql_type()
+                ))?;
             }
         } else if renamed && def.kind.has_data() {
-            self.db.batch(&format!("ALTER TABLE {} RENAME COLUMN {} TO {};", q(&table), q(&old.def.name), q(&def.name)))?;
+            self.db.batch(&format!(
+                "ALTER TABLE {} RENAME COLUMN {} TO {};",
+                q(&table),
+                q(&old.def.name),
+                q(&def.name)
+            ))?;
         }
         if def.unique && (!old.def.unique || retyped) {
             self.unique_index(&table, field_id, &def.name)?;
@@ -1526,9 +1990,13 @@ impl Project {
         }
         let (list, source, column) = self.store_choices(&form.name, def)?;
         if def.kind == FieldType::Related {
-            self.db.exec("UPDATE metaFields SET RelatedViewId = ?1 WHERE FieldId = ?2", &vals![related_id, field_id])?;
+            self.db.exec(
+                "UPDATE metaFields SET RelatedViewId = ?1 WHERE FieldId = ?2",
+                &vals![related_id, field_id],
+            )?;
             if let Some(r) = related_id {
-                self.db.exec("UPDATE metaViews SET IsRelatedView = 1 WHERE ViewId = ?1", &vals![r])?;
+                self.db
+                    .exec("UPDATE metaViews SET IsRelatedView = 1 WHERE ViewId = ?1", &vals![r])?;
             }
         }
         self.db.exec(
@@ -1542,10 +2010,17 @@ impl Project {
         if renamed {
             let foreign = self.foreign_check_code(form)?;
             for r in self.rules(form)? {
-                let f2 = if r.field.eq_ignore_ascii_case(&old.def.name) { def.name.clone() } else { r.field.clone() };
+                let f2 = if r.field.eq_ignore_ascii_case(&old.def.name) {
+                    def.name.clone()
+                } else {
+                    r.field.clone()
+                };
                 let e2 = rename_in(&r.expression, &old.def.name, &def.name);
                 if f2 != r.field || e2 != r.expression {
-                    self.db.exec("DELETE FROM metaRules WHERE ViewId = ?1 AND FieldName = ?2 AND Kind = ?3", &vals![form.view_id, &r.field, r.kind.name()])?;
+                    self.db.exec(
+                        "DELETE FROM metaRules WHERE ViewId = ?1 AND FieldName = ?2 AND Kind = ?3",
+                        &vals![form.view_id, &r.field, r.kind.name()],
+                    )?;
                     self.put_rule(form.view_id, &f2, r.kind, &e2, &r.message)?;
                 }
             }
@@ -1557,27 +2032,51 @@ impl Project {
 
     /// Remove a field. Refused if any record has a value in it.
     pub fn delete_field(&mut self, form: &Form, field_id: i64) -> Result<(), DataError> {
-        let f = form.fields.iter().find(|f| f.field_id == field_id).ok_or_else(|| DataError::Format(format!("no field {field_id} in {}", form.name)))?.clone();
+        let f = form
+            .fields
+            .iter()
+            .find(|f| f.field_id == field_id)
+            .ok_or_else(|| DataError::Format(format!("no field {field_id} in {}", form.name)))?
+            .clone();
         let table = form.page_table(f.page_id);
         if f.def.kind == FieldType::Grid && self.values_in(form, field_id)? > 0 {
-            return Err(DataError::Format(format!("{} has rows in some records, so it stays", f.def.name)));
+            return Err(DataError::Format(format!(
+                "{} has rows in some records, so it stays",
+                f.def.name
+            )));
         }
         if f.def.kind.has_data() {
-            let used = self.db.value(&format!("SELECT COUNT(*) FROM {} WHERE {} IS NOT NULL", q(&table), q(&f.def.name)), &[])?.int().unwrap_or(0);
+            let used = self
+                .db
+                .value(
+                    &format!(
+                        "SELECT COUNT(*) FROM {} WHERE {} IS NOT NULL",
+                        q(&table),
+                        q(&f.def.name)
+                    ),
+                    &[],
+                )?
+                .int()
+                .unwrap_or(0);
             if used > 0 {
                 return Err(DataError::Format(format!("{} has data in {used} record(s), so it stays; you can hide it later with check code", f.def.name)));
             }
         }
         let foreign = self.foreign_check_code(form)?;
         let tx = self.db.begin()?;
-        if f.def.unique { self.db.batch(&format!("DROP INDEX epi_unique_{field_id}"))?; }
+        if f.def.unique {
+            self.db.batch(&format!("DROP INDEX epi_unique_{field_id}"))?;
+        }
         if f.def.kind.has_data() {
             self.db.batch(&format!("ALTER TABLE {} DROP COLUMN {};", q(&table), q(&f.def.name)))?;
         }
         let code = format!("code{}{}", form.name, f.def.name).to_lowercase();
         self.db.batch(&format!("DROP TABLE IF EXISTS {};", q(&code)))?;
         if f.def.kind == FieldType::Grid {
-            self.db.batch(&format!("DROP TABLE IF EXISTS {};", q(&grid_table(form, f.page_id, &f.def.name))))?;
+            self.db.batch(&format!(
+                "DROP TABLE IF EXISTS {};",
+                q(&grid_table(form, f.page_id, &f.def.name))
+            ))?;
             if self.db.has_table("metaGridColumns")? {
                 self.db.exec("DELETE FROM metaGridColumns WHERE FieldId = ?1", &vals![field_id])?;
             }
@@ -1585,7 +2084,10 @@ impl Project {
         self.db.exec("DELETE FROM metaFields WHERE FieldId = ?1", &vals![field_id])?;
         tx.commit()?;
         self.ensure_rules()?;
-        self.db.exec("DELETE FROM metaRules WHERE ViewId = ?1 AND FieldName = ?2", &vals![form.view_id, &f.def.name])?;
+        self.db.exec(
+            "DELETE FROM metaRules WHERE ViewId = ?1 AND FieldName = ?2",
+            &vals![form.view_id, &f.def.name],
+        )?;
         let fresh = self.form(&form.name)?;
         self.write_check_code(&fresh, &foreign)?;
         Ok(())
@@ -1593,15 +2095,23 @@ impl Project {
 
     /// Move a field one place up or down within its page.
     pub fn move_field(&mut self, form: &Form, field_id: i64, up: bool) -> Result<(), DataError> {
-        let f = form.fields.iter().find(|f| f.field_id == field_id).ok_or_else(|| DataError::Format(format!("no field {field_id}")))?;
-        let mut on_page: Vec<i64> = form.fields.iter().filter(|x| x.page_id == f.page_id).map(|x| x.field_id).collect();
+        let f = form
+            .fields
+            .iter()
+            .find(|f| f.field_id == field_id)
+            .ok_or_else(|| DataError::Format(format!("no field {field_id}")))?;
+        let mut on_page: Vec<i64> =
+            form.fields.iter().filter(|x| x.page_id == f.page_id).map(|x| x.field_id).collect();
         let i = on_page.iter().position(|&x| x == field_id).expect("on its page");
         let j = if up { i.checked_sub(1) } else { (i + 1 < on_page.len()).then_some(i + 1) };
         let Some(j) = j else { return Ok(()) };
         on_page.swap(i, j);
         let tx = self.db.begin()?;
         for (k, id) in on_page.iter().enumerate() {
-            self.db.exec("UPDATE metaFields SET TabIndex = ?1 WHERE FieldId = ?2", &vals![k as i64 + 1, *id])?;
+            self.db.exec(
+                "UPDATE metaFields SET TabIndex = ?1 WHERE FieldId = ?2",
+                &vals![k as i64 + 1, *id],
+            )?;
         }
         tx.commit()?;
         Ok(())
@@ -1611,7 +2121,10 @@ impl Project {
         if name.trim().is_empty() {
             return Err(DataError::Format("a page needs a name".into()));
         }
-        self.db.exec("UPDATE metaPages SET Name = ?1 WHERE PageId = ?2", &vals![name.trim(), page_id])?;
+        self.db.exec(
+            "UPDATE metaPages SET Name = ?1 WHERE PageId = ?2",
+            &vals![name.trim(), page_id],
+        )?;
         Ok(())
     }
 
@@ -1626,9 +2139,13 @@ impl Project {
         let tx = self.db.begin()?;
         self.db.batch(&format!("DROP TABLE IF EXISTS {};", q(&form.page_table(page_id))))?;
         self.db.exec("DELETE FROM metaPages WHERE PageId = ?1", &vals![page_id])?;
-        let rest: Vec<i64> = form.pages.iter().filter(|p| p.page_id != page_id).map(|p| p.page_id).collect();
+        let rest: Vec<i64> =
+            form.pages.iter().filter(|p| p.page_id != page_id).map(|p| p.page_id).collect();
         for (k, id) in rest.iter().enumerate() {
-            self.db.exec("UPDATE metaPages SET Position = ?1 WHERE PageId = ?2", &vals![k as i64, *id])?;
+            self.db.exec(
+                "UPDATE metaPages SET Position = ?1 WHERE PageId = ?2",
+                &vals![k as i64, *id],
+            )?;
         }
         tx.commit()?;
         Ok(())
@@ -1638,14 +2155,24 @@ impl Project {
     pub fn purge_record(&mut self, form: &Form, global_id: &str) -> Result<(), DataError> {
         let tx = self.db.begin()?;
         for p in &form.pages {
-            self.db.exec(&format!("DELETE FROM {} WHERE GlobalRecordId = ?1", q(&form.page_table(p.page_id))), &vals![global_id])?;
+            self.db.exec(
+                &format!(
+                    "DELETE FROM {} WHERE GlobalRecordId = ?1",
+                    q(&form.page_table(p.page_id))
+                ),
+                &vals![global_id],
+            )?;
         }
         for g in form.fields.iter().filter(|f| f.def.kind == FieldType::Grid) {
             if let Some(t) = self.db.table(&grid_table(form, g.page_id, &g.def.name))? {
-                self.db.exec(&format!("DELETE FROM {} WHERE FKEY = ?1", q(&t)), &vals![global_id])?;
+                self.db
+                    .exec(&format!("DELETE FROM {} WHERE FKEY = ?1", q(&t)), &vals![global_id])?;
             }
         }
-        let n = self.db.exec(&format!("DELETE FROM {} WHERE GlobalRecordId = ?1", q(&form.name)), &vals![global_id])?;
+        let n = self.db.exec(
+            &format!("DELETE FROM {} WHERE GlobalRecordId = ?1", q(&form.name)),
+            &vals![global_id],
+        )?;
         if n == 0 {
             return Err(DataError::Format(format!("no record {global_id} in {}", form.name)));
         }
@@ -1655,7 +2182,8 @@ impl Project {
 
     /// Remove every record marked deleted, for good. Returns how many.
     pub fn purge_deleted(&mut self, form: &Form) -> Result<usize, DataError> {
-        let gone: Vec<String> = self.records(form)?.into_iter().filter(|r| r.deleted).map(|r| r.global_id).collect();
+        let gone: Vec<String> =
+            self.records(form)?.into_iter().filter(|r| r.deleted).map(|r| r.global_id).collect();
         for g in &gone {
             self.purge_record(form, g)?;
         }
@@ -1707,7 +2235,12 @@ impl Project {
     /// Mark records deleted (`RECSTATUS = 0`) or restored (`RECSTATUS = 1`)
     /// by `UniqueKey`, as Analysis DELETE / UNDELETE do. Returns how many
     /// rows changed.
-    pub fn set_deleted_keys(&mut self, form: &Form, keys: &[i64], deleted: bool) -> Result<usize, DataError> {
+    pub fn set_deleted_keys(
+        &mut self,
+        form: &Form,
+        keys: &[i64],
+        deleted: bool,
+    ) -> Result<usize, DataError> {
         if keys.is_empty() {
             return Ok(0);
         }
@@ -1718,7 +2251,14 @@ impl Project {
             let marks: Vec<String> = (2..=chunk.len() + 1).map(|k| format!("?{k}")).collect();
             let mut params: Vec<Val> = vec![Val::Int(if deleted { 0 } else { 1 })];
             params.extend(chunk.iter().map(|k| Val::Int(*k)));
-            n += self.db.exec(&format!("UPDATE {} SET RECSTATUS = ?1 WHERE UniqueKey IN ({})", q(&actual), marks.join(", ")), &params)? as usize;
+            n += self.db.exec(
+                &format!(
+                    "UPDATE {} SET RECSTATUS = ?1 WHERE UniqueKey IN ({})",
+                    q(&actual),
+                    marks.join(", ")
+                ),
+                &params,
+            )? as usize;
         }
         tx.commit()?;
         Ok(n)
@@ -1734,7 +2274,11 @@ impl Project {
         for chunk in keys.chunks(500) {
             let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
             let params: Vec<Val> = chunk.iter().map(|k| Val::Int(*k)).collect();
-            let sql = format!("SELECT UniqueKey FROM {} WHERE RECSTATUS = 0 AND UniqueKey IN ({})", q(&actual), marks.join(", "));
+            let sql = format!(
+                "SELECT UniqueKey FROM {} WHERE RECSTATUS = 0 AND UniqueKey IN ({})",
+                q(&actual),
+                marks.join(", ")
+            );
             for r in self.db.rows(&sql, &params)? {
                 if let Some(k) = r[0].int() {
                     out.push(k);
@@ -1746,7 +2290,12 @@ impl Project {
 
     /// `GlobalRecordId`s where `key_col` matches the given parameters, in
     /// key order; `None` when the table does not exist yet.
-    fn ids_by_column(&self, table: &str, key_col: &str, params: &[Val]) -> Result<Vec<String>, DataError> {
+    fn ids_by_column(
+        &self,
+        table: &str,
+        key_col: &str,
+        params: &[Val],
+    ) -> Result<Vec<String>, DataError> {
         if params.is_empty() {
             return Ok(Vec::new());
         }
@@ -1754,27 +2303,49 @@ impl Project {
         let mut out = Vec::new();
         for chunk in params.chunks(500) {
             let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
-            let sql = format!("SELECT GlobalRecordId FROM {} WHERE {} IN ({}) ORDER BY {}", q(&actual), q(key_col), marks.join(", "), q(key_col));
+            let sql = format!(
+                "SELECT GlobalRecordId FROM {} WHERE {} IN ({}) ORDER BY {}",
+                q(&actual),
+                q(key_col),
+                marks.join(", "),
+                q(key_col)
+            );
             out.extend(self.db.rows(&sql, chunk)?.into_iter().filter_map(|r| r[0].text()));
         }
         Ok(out)
     }
 
     /// How many rows of `table` have `key_col` among the parameters.
-    fn count_matching(&self, table: &str, key_col: &str, params: &[Val]) -> Result<usize, DataError> {
+    fn count_matching(
+        &self,
+        table: &str,
+        key_col: &str,
+        params: &[Val],
+    ) -> Result<usize, DataError> {
         if params.is_empty() {
             return Ok(0);
         }
         let mut total = 0usize;
         for chunk in params.chunks(500) {
             let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
-            let sql = format!("SELECT COUNT(*) FROM {} WHERE {} IN ({})", q(table), q(key_col), marks.join(", "));
+            let sql = format!(
+                "SELECT COUNT(*) FROM {} WHERE {} IN ({})",
+                q(table),
+                q(key_col),
+                marks.join(", ")
+            );
             total += self.db.value(&sql, chunk)?.int().unwrap_or(0) as usize;
         }
         Ok(total)
     }
 
-    fn cascade_collect(&self, form: &Form, parent_ids: &[String], plan: &mut CascadePlan, visited: &mut std::collections::HashSet<String>) -> Result<(), DataError> {
+    fn cascade_collect(
+        &self,
+        form: &Form,
+        parent_ids: &[String],
+        plan: &mut CascadePlan,
+        visited: &mut std::collections::HashSet<String>,
+    ) -> Result<(), DataError> {
         if parent_ids.is_empty() {
             return Ok(());
         }
@@ -1794,7 +2365,9 @@ impl Project {
 
         // related forms, children first, as Epi Info's cascade does
         for f in form.fields.iter().filter(|f| f.def.kind == FieldType::Related) {
-            let Some(child_name) = f.def.related.as_deref().filter(|n| !n.trim().is_empty()) else { continue };
+            let Some(child_name) = f.def.related.as_deref().filter(|n| !n.trim().is_empty()) else {
+                continue;
+            };
             let Ok(child) = self.form(child_name) else { continue };
             let mut child_ids = self.ids_by_column(&child.name, "FKEY", &text)?;
             let mut seen = std::collections::HashSet::new();
@@ -1823,7 +2396,9 @@ impl Project {
         if ids.is_empty() {
             return;
         }
-        if let Some(existing) = plan.sets.iter_mut().find(|s| s.table.eq_ignore_ascii_case(table) && s.key == key) {
+        if let Some(existing) =
+            plan.sets.iter_mut().find(|s| s.table.eq_ignore_ascii_case(table) && s.key == key)
+        {
             for id in ids {
                 if !existing.ids.iter().any(|e| e == &id) {
                     existing.ids.push(id);
@@ -1842,7 +2417,15 @@ impl Project {
         for chunk in set.ids.chunks(500) {
             let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
             let params: Vec<Val> = chunk.iter().map(|s| Val::Text(s.clone())).collect();
-            self.db.exec(&format!("DELETE FROM {} WHERE {} IN ({})", q(&set.table), q(col), marks.join(", ")), &params)?;
+            self.db.exec(
+                &format!(
+                    "DELETE FROM {} WHERE {} IN ({})",
+                    q(&set.table),
+                    q(col),
+                    marks.join(", ")
+                ),
+                &params,
+            )?;
         }
         Ok(())
     }
@@ -1856,7 +2439,12 @@ impl Project {
         for chunk in set.ids.chunks(500) {
             let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
             let params: Vec<Val> = chunk.iter().map(|s| Val::Text(s.clone())).collect();
-            let sql = format!("SELECT * FROM {} WHERE {} IN ({})", q(&set.table), q(col), marks.join(", "));
+            let sql = format!(
+                "SELECT * FROM {} WHERE {} IN ({})",
+                q(&set.table),
+                q(col),
+                marks.join(", ")
+            );
             out.extend(self.db.rows(&sql, &params)?);
         }
         Ok(out)
@@ -1864,26 +2452,53 @@ impl Project {
 
     /// How many records have a value in a field.
     pub fn values_in(&self, form: &Form, field_id: i64) -> Result<usize, DataError> {
-        let f = form.fields.iter().find(|f| f.field_id == field_id).ok_or_else(|| DataError::Format(format!("no field {field_id}")))?;
+        let f = form
+            .fields
+            .iter()
+            .find(|f| f.field_id == field_id)
+            .ok_or_else(|| DataError::Format(format!("no field {field_id}")))?;
         if f.def.kind == FieldType::Grid {
             return Ok(match self.db.table(&grid_table(form, f.page_id, &f.def.name))? {
-                Some(t) => self.db.value(&format!("SELECT COUNT(DISTINCT FKEY) FROM {}", q(&t)), &[])?.int().unwrap_or(0) as usize,
+                Some(t) => self
+                    .db
+                    .value(&format!("SELECT COUNT(DISTINCT FKEY) FROM {}", q(&t)), &[])?
+                    .int()
+                    .unwrap_or(0) as usize,
                 None => 0,
             });
         }
         if !f.def.kind.has_data() {
             return Ok(0);
         }
-        let n = self.db.value(&format!("SELECT COUNT(*) FROM {} WHERE {} IS NOT NULL", q(&form.page_table(f.page_id)), q(&f.def.name)), &[])?.int().unwrap_or(0);
+        let n = self
+            .db
+            .value(
+                &format!(
+                    "SELECT COUNT(*) FROM {} WHERE {} IS NOT NULL",
+                    q(&form.page_table(f.page_id)),
+                    q(&f.def.name)
+                ),
+                &[],
+            )?
+            .int()
+            .unwrap_or(0);
         Ok(n as usize)
     }
 
     /// Remove a field together with whatever was entered in it. Cannot be
     /// undone (ask first).
     pub fn delete_field_and_data(&mut self, form: &Form, field_id: i64) -> Result<(), DataError> {
-        let f = form.fields.iter().find(|f| f.field_id == field_id).ok_or_else(|| DataError::Format(format!("no field {field_id}")))?.clone();
+        let f = form
+            .fields
+            .iter()
+            .find(|f| f.field_id == field_id)
+            .ok_or_else(|| DataError::Format(format!("no field {field_id}")))?
+            .clone();
         if f.def.kind.has_data() {
-            self.db.exec(&format!("UPDATE {} SET {} = NULL", q(&form.page_table(f.page_id)), q(&f.def.name)), &[])?;
+            self.db.exec(
+                &format!("UPDATE {} SET {} = NULL", q(&form.page_table(f.page_id)), q(&f.def.name)),
+                &[],
+            )?;
         }
         if f.def.kind == FieldType::Grid {
             if let Some(t) = self.db.table(&grid_table(form, f.page_id, &f.def.name))? {
@@ -1902,7 +2517,10 @@ impl Project {
             let code = format!("code{}{}", form.name, f.def.name).to_lowercase();
             self.db.batch(&format!("DROP TABLE IF EXISTS {};", q(&code)))?;
             if f.def.kind == FieldType::Grid {
-                self.db.batch(&format!("DROP TABLE IF EXISTS {};", q(&grid_table(form, f.page_id, &f.def.name))))?;
+                self.db.batch(&format!(
+                    "DROP TABLE IF EXISTS {};",
+                    q(&grid_table(form, f.page_id, &f.def.name))
+                ))?;
             }
         }
         for p in &form.pages {
@@ -1922,7 +2540,14 @@ impl Project {
     }
 
     /// Store one rule, replacing the field's rule of that kind.
-    fn put_rule(&self, view: i64, field: &str, kind: RuleKind, expression: &str, message: &str) -> Result<(), DataError> {
+    fn put_rule(
+        &self,
+        view: i64,
+        field: &str,
+        kind: RuleKind,
+        expression: &str,
+        message: &str,
+    ) -> Result<(), DataError> {
         self.db.exec("DELETE FROM metaRules WHERE ViewId = ?1 AND lower(FieldName) = lower(?2) AND Kind = ?3", &vals![view, field, kind.name()])?;
         self.db.exec("INSERT INTO metaRules (ViewId, FieldName, Kind, Expression, Message) VALUES (?1, ?2, ?3, ?4, ?5)", &vals![view, field, kind.name(), expression, message])?;
         Ok(())
@@ -1937,13 +2562,27 @@ impl Project {
             .iter()
             .filter_map(|r| RuleKind::from_name(&txt(&r[1])).map(|kind| Rule { field: txt(&r[0]), kind, expression: txt(&r[2]), message: txt(&r[3]) }))
             .collect();
-        v.sort_by_key(|r| (form.fields.iter().position(|x| x.def.name.eq_ignore_ascii_case(&r.field)).unwrap_or(usize::MAX), r.kind as u8));
+        v.sort_by_key(|r| {
+            (
+                form.fields
+                    .iter()
+                    .position(|x| x.def.name.eq_ignore_ascii_case(&r.field))
+                    .unwrap_or(usize::MAX),
+                r.kind as u8,
+            )
+        });
         Ok(v)
     }
 
     /// Set (or, with None, remove) one rule of a field, and rewrite the
     /// form's Epi Info check code to match.
-    pub fn set_rule(&mut self, form: &Form, field: &str, kind: RuleKind, rule: Option<(&str, &str)>) -> Result<(), DataError> {
+    pub fn set_rule(
+        &mut self,
+        form: &Form,
+        field: &str,
+        kind: RuleKind,
+        rule: Option<(&str, &str)>,
+    ) -> Result<(), DataError> {
         self.ensure_rules()?;
         if form.field(field).is_none() {
             return Err(DataError::Format(format!("no field called \"{field}\" in {}", form.name)));
@@ -1960,17 +2599,31 @@ impl Project {
 
     /// The form's "show only if" rules: (field, condition), in field order.
     pub fn show_if_rules(&self, form: &Form) -> Result<Vec<(String, String)>, DataError> {
-        Ok(self.rules(form)?.into_iter().filter(|r| r.kind == RuleKind::ShowIf).map(|r| (r.field, r.expression)).collect())
+        Ok(self
+            .rules(form)?
+            .into_iter()
+            .filter(|r| r.kind == RuleKind::ShowIf)
+            .map(|r| (r.field, r.expression))
+            .collect())
     }
 
     /// Set (or remove) a field's "show only if" condition.
-    pub fn set_show_if(&mut self, form: &Form, field: &str, condition: Option<&str>) -> Result<(), DataError> {
+    pub fn set_show_if(
+        &mut self,
+        form: &Form,
+        field: &str,
+        condition: Option<&str>,
+    ) -> Result<(), DataError> {
         self.set_rule(form, field, RuleKind::ShowIf, condition.map(|c| (c, "")))
     }
 
     /// The form's check code as stored (Epi Info's, ours, or both).
     pub fn check_code(&self, form: &Form) -> Result<String, DataError> {
-        Ok(self.db.value("SELECT CheckCode FROM metaViews WHERE ViewId = ?1", &vals![form.view_id])?.text().unwrap_or_default())
+        Ok(self
+            .db
+            .value("SELECT CheckCode FROM metaViews WHERE ViewId = ?1", &vals![form.view_id])?
+            .text()
+            .unwrap_or_default())
     }
 
     /// The part of the form's check code that our designer did not write:
@@ -2005,7 +2658,10 @@ impl Project {
             (true, false) => format!("{RULES_MARK}\n{ours}"),
             (false, false) => format!("{}\n\n{RULES_MARK}\n{ours}", foreign.trim_end()),
         };
-        self.db.exec("UPDATE metaViews SET CheckCode = ?1 WHERE ViewId = ?2", &vals![code, form.view_id])?;
+        self.db.exec(
+            "UPDATE metaViews SET CheckCode = ?1 WHERE ViewId = ?2",
+            &vals![code, form.view_id],
+        )?;
         Ok(())
     }
 
@@ -2023,7 +2679,10 @@ impl Project {
         for trigger in &form.fields {
             let name = &trigger.def.name;
             let mut body = String::new();
-            for r in rules.iter().filter(|r| matches!(r.kind, RuleKind::ShowIf | RuleKind::Calculate) && mentions(&r.expression, name)) {
+            for r in rules.iter().filter(|r| {
+                matches!(r.kind, RuleKind::ShowIf | RuleKind::Calculate)
+                    && mentions(&r.expression, name)
+            }) {
                 match r.kind {
                     RuleKind::ShowIf => body.push_str(&format!(
                         "        IF {} THEN\n            UNHIDE {}\n        ELSE\n            HIDE {}\n        END-IF\n",
@@ -2032,7 +2691,10 @@ impl Project {
                     _ => body.push_str(&format!("        ASSIGN {} = {}\n", r.field, r.expression)),
                 }
             }
-            for r in rules.iter().filter(|r| r.kind == RuleKind::Check && r.field.eq_ignore_ascii_case(name)) {
+            for r in rules
+                .iter()
+                .filter(|r| r.kind == RuleKind::Check && r.field.eq_ignore_ascii_case(name))
+            {
                 body.push_str(&format!(
                     "        IF NOT ({}) THEN\n            DIALOG \"{}\"\n            GOTO {}\n        END-IF\n",
                     r.expression,
@@ -2041,7 +2703,9 @@ impl Project {
                 ));
             }
             if !body.is_empty() {
-                code.push_str(&format!("Field {name}\n    After\n{body}    End-After\nEnd-Field\n"));
+                code.push_str(&format!(
+                    "Field {name}\n    After\n{body}    End-After\nEnd-Field\n"
+                ));
             }
         }
         Ok(code)
@@ -2053,7 +2717,10 @@ impl Project {
         if def.kind != FieldType::Related {
             return Ok(None);
         }
-        let target = def.related.as_deref().filter(|t| !t.trim().is_empty()).ok_or_else(|| DataError::Format(format!("{}: choose the form it opens", def.name)))?;
+        let target =
+            def.related.as_deref().filter(|t| !t.trim().is_empty()).ok_or_else(|| {
+                DataError::Format(format!("{}: choose the form it opens", def.name))
+            })?;
         if target.eq_ignore_ascii_case(&form.name) {
             return Err(DataError::Format(format!("{}: a form cannot open itself", def.name)));
         }
@@ -2062,13 +2729,20 @@ impl Project {
 
     /// Link a record of a related form to its parent record (FKEY).
     pub fn set_parent(&self, form: &Form, global_id: &str, parent: &str) -> Result<(), DataError> {
-        self.db.exec(&format!("UPDATE {} SET FKEY = ?1 WHERE GlobalRecordId = ?2", q(&form.name)), &vals![parent, global_id])?;
+        self.db.exec(
+            &format!("UPDATE {} SET FKEY = ?1 WHERE GlobalRecordId = ?2", q(&form.name)),
+            &vals![parent, global_id],
+        )?;
         Ok(())
     }
 
     /// How many (not deleted) records of `child` belong to `parent`.
     pub fn children(&self, child: &str, parent: &str) -> Result<usize, DataError> {
         let f = self.form(child)?;
-        Ok(self.records(&f)?.iter().filter(|r| !r.deleted && r.fkey.as_deref() == Some(parent)).count())
+        Ok(self
+            .records(&f)?
+            .iter()
+            .filter(|r| !r.deleted && r.fkey.as_deref() == Some(parent))
+            .count())
     }
 }

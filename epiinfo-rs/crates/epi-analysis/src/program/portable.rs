@@ -19,17 +19,24 @@ impl Objects {
         match expr {
             Expr::Call(name, args) => {
                 if let Some((alias, method)) = name.split_once('!') {
-                    let class = self.0.get(alias).ok_or_else(|| format!("Unknown object {alias}."))?;
+                    let class =
+                        self.0.get(alias).ok_or_else(|| format!("Unknown object {alias}."))?;
                     *name = match (class.as_str(), method) {
                         ("eiepiwk.epiweek", "EPIWEEK" | "GETEPIWEEK") => "EPIWEEK",
                         ("eiepiwk.epiweek", "EPIYEARWEEK" | "GETEPIYEARWEEK") => "EPIYEARWEEK",
                         ("getglobaluniqueid.wsc", "GETGLOBALUNIQUEID" | "GETGUID") => "NEWGUID",
                         _ => return Err(format!("Unknown method {alias}!{method}.")),
-                    }.into();
+                    }
+                    .into();
                 }
-                for arg in args { self.bind(arg)?; }
+                for arg in args {
+                    self.bind(arg)?;
+                }
             }
-            Expr::Bin(_, left, right) => { self.bind(left)?; self.bind(right)?; }
+            Expr::Bin(_, left, right) => {
+                self.bind(left)?;
+                self.bind(right)?;
+            }
             Expr::Not(arg) | Expr::Neg(arg) => self.bind(arg)?,
             _ => {}
         }

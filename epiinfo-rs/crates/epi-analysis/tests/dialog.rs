@@ -5,12 +5,16 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 /// Run with these answers; returns the output, the data and what was asked.
-fn run(src: &str, answers: &[Option<&str>]) -> (Result<(), String>, String, epi_data::Dataset, Vec<Ask>) {
+fn run(
+    src: &str,
+    answers: &[Option<&str>],
+) -> (Result<(), String>, String, epi_data::Dataset, Vec<Ask>) {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let mut s = Session::new(dir);
     let asked = Arc::new(Mutex::new(Vec::new()));
     let log = asked.clone();
-    let mut left: Vec<Option<String>> = answers.iter().rev().map(|a| a.map(str::to_string)).collect();
+    let mut left: Vec<Option<String>> =
+        answers.iter().rev().map(|a| a.map(str::to_string)).collect();
     s.asker = Some(Asker(Box::new(move |q: &Ask| {
         log.lock().unwrap().push(q.clone());
         left.pop().flatten()
@@ -24,8 +28,14 @@ fn run(src: &str, answers: &[Option<&str>]) -> (Result<(), String>, String, epi_
 fn a_number_picks_the_records() {
     let (r, out, d, asked) = run("READ {cases.csv}\nDIALOG \"Oldest age to keep?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT AGE <= MAXAGE\nLIST NAME\n", &[Some("20")]);
     r.unwrap();
-    assert_eq!(asked[0], Ask { title: "Filter".into(), prompt: "Oldest age to keep?".into(), kind: AskKind::Number });
-    assert!(out.contains("MAXAGE = 20") && out.contains("Mg Tun") && !out.contains("Daw Mya"), "{out}");
+    assert_eq!(
+        asked[0],
+        Ask { title: "Filter".into(), prompt: "Oldest age to keep?".into(), kind: AskKind::Number }
+    );
+    assert!(
+        out.contains("MAXAGE = 20") && out.contains("Mg Tun") && !out.contains("Daw Mya"),
+        "{out}"
+    );
     assert!(d.column("MAXAGE").is_some());
 }
 
@@ -41,7 +51,19 @@ fn kinds_of_questions() {
         DIALOG \"Name\" N TEXTINPUT\n\
         DIALOG \"Year\" Y\n\
         SELECT VILLAGE = V AND ILL = Q AND ONSET >= S\n";
-    let (r, out, _, asked) = run(src, &[Some(""), Some("Loikaw"), Some("AGE"), Some("green"), Some("Yes"), Some("2026-11-21"), Some("Ko"), Some("2026")]);
+    let (r, out, _, asked) = run(
+        src,
+        &[
+            Some(""),
+            Some("Loikaw"),
+            Some("AGE"),
+            Some("green"),
+            Some("Yes"),
+            Some("2026-11-21"),
+            Some("Ko"),
+            Some("2026"),
+        ],
+    );
     r.unwrap();
     let kinds: Vec<AskKind> = asked.iter().map(|a| a.kind.clone()).collect();
     assert_eq!(kinds[0], AskKind::Message);
@@ -55,7 +77,8 @@ fn kinds_of_questions() {
 
 #[test]
 fn answers_survive_read_and_cancel_stops() {
-    let (r, out, d, _) = run("DIALOG \"Year\" YR NUMERIC\nREAD {cases.csv}\nLIST YR\n", &[Some("2026")]);
+    let (r, out, d, _) =
+        run("DIALOG \"Year\" YR NUMERIC\nREAD {cases.csv}\nLIST YR\n", &[Some("2026")]);
     r.unwrap();
     assert!(out.contains("2026"), "{out}");
     assert_eq!(d.column("YR").unwrap().data.display(3).as_deref(), Some("2026"));
@@ -94,8 +117,23 @@ fn file_asks_carry_the_filter() {
     );
     r.unwrap();
     assert_eq!(asked[0].kind, AskKind::File { write: false, extensions: vec!["csv".into()] });
-    assert_eq!(asked[1].kind, AskKind::File { write: true, extensions: vec!["csv".into(), "txt".into()] });
-    assert_eq!(asked[2].kind, AskKind::File { write: false, extensions: vec!["db".into(), "sqlite".into(), "mdb".into(), "accdb".into(), "prj".into()] });
+    assert_eq!(
+        asked[1].kind,
+        AskKind::File { write: true, extensions: vec!["csv".into(), "txt".into()] }
+    );
+    assert_eq!(
+        asked[2].kind,
+        AskKind::File {
+            write: false,
+            extensions: vec![
+                "db".into(),
+                "sqlite".into(),
+                "mdb".into(),
+                "accdb".into(),
+                "prj".into()
+            ]
+        }
+    );
 }
 
 #[test]

@@ -41,7 +41,12 @@ pub fn read(path: &Path) -> Result<Vec<Feature>, String> {
         "kml" => kml(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?,
         "geojson" | "json" => geojson(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?,
         "shp" => shp(path)?,
-        _ => return Err(format!("maps read .kml, .geojson or .shp files, not \"{}\"", path.display())),
+        _ => {
+            return Err(format!(
+                "maps read .kml, .geojson or .shp files, not \"{}\"",
+                path.display()
+            ))
+        }
     };
     if f.is_empty() {
         return Err(format!("{} has no features", path.display()));
@@ -64,7 +69,10 @@ pub fn attribute_names(features: &[Feature]) -> Vec<String> {
 
 /// True when every coordinate could be longitude/latitude in degrees.
 pub fn geographic(features: &[Feature]) -> bool {
-    features.iter().flat_map(|f| f.rings.iter().flatten().chain(f.points.iter())).all(|&(x, y)| (-180.0..=180.0).contains(&x) && (-90.0..=90.0).contains(&y))
+    features
+        .iter()
+        .flat_map(|f| f.rings.iter().flatten().chain(f.points.iter()))
+        .all(|&(x, y)| (-180.0..=180.0).contains(&x) && (-90.0..=90.0).contains(&y))
 }
 
 /// Longitude/latitude (degrees) to Web Mercator (metres).
@@ -95,18 +103,31 @@ fn coords(text: &str) -> Vec<(f64, f64)> {
 /// KML placemarks: name, ExtendedData (Data/value and SchemaData/SimpleData),
 /// polygons (outer and inner boundaries, also inside MultiGeometry), points.
 fn kml(text: &str) -> Result<Vec<Feature>, String> {
-    let doc = roxmltree::Document::parse(text).map_err(|e| format!("the KML could not be read: {e}"))?;
+    let doc =
+        roxmltree::Document::parse(text).map_err(|e| format!("the KML could not be read: {e}"))?;
     let mut out = Vec::new();
     for pm in doc.descendants().filter(|n| n.tag_name().name() == "Placemark") {
         let mut f = Feature::default();
         for n in pm.descendants() {
             match n.tag_name().name() {
-                "name" if n.parent() == Some(pm) => f.props.push(("name".into(), n.text().unwrap_or("").trim().to_string())),
-                "Data" => {
-                    let v = n.children().find(|c| c.tag_name().name() == "value").and_then(|c| c.text()).unwrap_or("");
-                    f.props.push((n.attribute("name").unwrap_or("").to_string(), v.trim().to_string()));
+                "name" if n.parent() == Some(pm) => {
+                    f.props.push(("name".into(), n.text().unwrap_or("").trim().to_string()))
                 }
-                "SimpleData" => f.props.push((n.attribute("name").unwrap_or("").to_string(), n.text().unwrap_or("").trim().to_string())),
+                "Data" => {
+                    let v = n
+                        .children()
+                        .find(|c| c.tag_name().name() == "value")
+                        .and_then(|c| c.text())
+                        .unwrap_or("");
+                    f.props.push((
+                        n.attribute("name").unwrap_or("").to_string(),
+                        v.trim().to_string(),
+                    ));
+                }
+                "SimpleData" => f.props.push((
+                    n.attribute("name").unwrap_or("").to_string(),
+                    n.text().unwrap_or("").trim().to_string(),
+                )),
                 "LinearRing" => {
                     if let Some(c) = n.children().find(|c| c.tag_name().name() == "coordinates") {
                         f.rings.push(coords(c.text().unwrap_or("")));
@@ -127,9 +148,14 @@ fn kml(text: &str) -> Result<Vec<Feature>, String> {
 
 fn geojson(text: &str) -> Result<Vec<Feature>, String> {
     use serde_json::Value;
-    let v: Value = serde_json::from_str(text).map_err(|e| format!("the GeoJSON could not be read: {e}"))?;
+    let v: Value =
+        serde_json::from_str(text).map_err(|e| format!("the GeoJSON could not be read: {e}"))?;
     let feats: Vec<&Value> = match v.get("type").and_then(Value::as_str) {
-        Some("FeatureCollection") => v.get("features").and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default(),
+        Some("FeatureCollection") => v
+            .get("features")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().collect())
+            .unwrap_or_default(),
         Some("Feature") => vec![&v],
         _ => return Err("the GeoJSON is not a Feature or FeatureCollection".into()),
     };
@@ -137,14 +163,32 @@ fn geojson(text: &str) -> Result<Vec<Feature>, String> {
         let a = c.as_array()?;
         Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
     };
-    let ring = |r: &Value| -> Vec<(f64, f64)> { r.as_array().map(|a| a.iter().filter_map(pt).collect()).unwrap_or_default() };
-    fn geometry(g: &Value, f: &mut Feature, pt: &dyn Fn(&Value) -> Option<(f64, f64)>, ring: &dyn Fn(&Value) -> Vec<(f64, f64)>) {
+    let ring = |r: &Value| -> Vec<(f64, f64)> {
+        r.as_array().map(|a| a.iter().filter_map(pt).collect()).unwrap_or_default()
+    };
+    fn geometry(
+        g: &Value,
+        f: &mut Feature,
+        pt: &dyn Fn(&Value) -> Option<(f64, f64)>,
+        ring: &dyn Fn(&Value) -> Vec<(f64, f64)>,
+    ) {
         let c = g.get("coordinates");
         match g.get("type").and_then(Value::as_str) {
-            Some("Polygon") => f.rings.extend(c.and_then(Value::as_array).into_iter().flatten().map(ring)),
-            Some("MultiPolygon") => f.rings.extend(c.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_array).flatten().map(ring)),
+            Some("Polygon") => {
+                f.rings.extend(c.and_then(Value::as_array).into_iter().flatten().map(ring))
+            }
+            Some("MultiPolygon") => f.rings.extend(
+                c.and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_array)
+                    .flatten()
+                    .map(ring),
+            ),
             Some("Point") => f.points.extend(c.and_then(pt)),
-            Some("MultiPoint") => f.points.extend(c.and_then(Value::as_array).into_iter().flatten().filter_map(pt)),
+            Some("MultiPoint") => {
+                f.points.extend(c.and_then(Value::as_array).into_iter().flatten().filter_map(pt))
+            }
             Some("GeometryCollection") => {
                 for g in g.get("geometries").and_then(Value::as_array).into_iter().flatten() {
                     geometry(g, f, pt, ring);
@@ -175,7 +219,9 @@ fn geojson(text: &str) -> Result<Vec<Feature>, String> {
 }
 
 fn shp(path: &Path) -> Result<Vec<Feature>, String> {
-    let reader = shapefile::Reader::from_path(path).map_err(|e| format!("the shapefile could not be read (it needs its .dbf beside it): {e}"))?;
+    let reader = shapefile::Reader::from_path(path).map_err(|e| {
+        format!("the shapefile could not be read (it needs its .dbf beside it): {e}")
+    })?;
     read_shapes(reader)
 }
 
@@ -186,8 +232,11 @@ pub fn countries() -> Result<Vec<Feature>, String> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
     let mut member = |extension: &str| -> Result<_, String> {
         let mut data = Vec::new();
-        archive.by_name(&format!("ne_110m_admin_0_countries.{extension}"))
-            .map_err(|e| e.to_string())?.read_to_end(&mut data).map_err(|e| e.to_string())?;
+        archive
+            .by_name(&format!("ne_110m_admin_0_countries.{extension}"))
+            .map_err(|e| e.to_string())?
+            .read_to_end(&mut data)
+            .map_err(|e| e.to_string())?;
         Ok(Cursor::new(data))
     };
     let shapes = shapefile::ShapeReader::new(member("shp")?).map_err(|e| e.to_string())?;
@@ -200,7 +249,9 @@ pub fn countries() -> Result<Vec<Feature>, String> {
     Ok(features)
 }
 
-fn read_shapes<T: std::io::Read + std::io::Seek, D: std::io::Read + std::io::Seek>(mut reader: shapefile::Reader<T,D>) -> Result<Vec<Feature>, String> {
+fn read_shapes<T: std::io::Read + std::io::Seek, D: std::io::Read + std::io::Seek>(
+    mut reader: shapefile::Reader<T, D>,
+) -> Result<Vec<Feature>, String> {
     use shapefile::dbase::FieldValue as F;
     use shapefile::Shape;
     let mut out = Vec::new();
@@ -210,19 +261,35 @@ fn read_shapes<T: std::io::Read + std::io::Seek, D: std::io::Read + std::io::See
         for (k, v) in rec.into_iter() {
             let s = match v {
                 F::Character(s) => s.unwrap_or_default(),
-                F::Numeric(n) => n.map(|x| if x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", x as i64) } else { x.to_string() }).unwrap_or_default(),
+                F::Numeric(n) => n
+                    .map(|x| {
+                        if x.fract() == 0.0 && x.abs() < 1e15 {
+                            format!("{}", x as i64)
+                        } else {
+                            x.to_string()
+                        }
+                    })
+                    .unwrap_or_default(),
                 F::Float(n) => n.map(|x| x.to_string()).unwrap_or_default(),
                 F::Integer(i) => i.to_string(),
                 F::Double(x) => x.to_string(),
-                F::Logical(b) => b.map(|b| if b { "Yes" } else { "No" }.to_string()).unwrap_or_default(),
+                F::Logical(b) => {
+                    b.map(|b| if b { "Yes" } else { "No" }.to_string()).unwrap_or_default()
+                }
                 other => format!("{other:?}"),
             };
             f.props.push((k, s.trim().to_string()));
         }
         match shape {
-            Shape::Polygon(p) => f.rings.extend(p.rings().iter().map(|r| r.points().iter().map(|q| (q.x, q.y)).collect())),
-            Shape::PolygonZ(p) => f.rings.extend(p.rings().iter().map(|r| r.points().iter().map(|q| (q.x, q.y)).collect())),
-            Shape::PolygonM(p) => f.rings.extend(p.rings().iter().map(|r| r.points().iter().map(|q| (q.x, q.y)).collect())),
+            Shape::Polygon(p) => f
+                .rings
+                .extend(p.rings().iter().map(|r| r.points().iter().map(|q| (q.x, q.y)).collect())),
+            Shape::PolygonZ(p) => f
+                .rings
+                .extend(p.rings().iter().map(|r| r.points().iter().map(|q| (q.x, q.y)).collect())),
+            Shape::PolygonM(p) => f
+                .rings
+                .extend(p.rings().iter().map(|r| r.points().iter().map(|q| (q.x, q.y)).collect())),
             Shape::Point(q) => f.points.push((q.x, q.y)),
             Shape::PointZ(q) => f.points.push((q.x, q.y)),
             Shape::Multipoint(m) => f.points.extend(m.points().iter().map(|q| (q.x, q.y))),
@@ -291,7 +358,8 @@ mod tests {
         let dir = std::env::temp_dir().join("epi-map-test");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("t.shp");
-        let table = TableWriterBuilder::new().add_character_field(FieldName::try_from("NAME").unwrap(), 20);
+        let table =
+            TableWriterBuilder::new().add_character_field(FieldName::try_from("NAME").unwrap(), 20);
         let mut w = shapefile::Writer::from_path(&p, table).unwrap();
         let poly = shapefile::Polygon::new(shapefile::PolygonRing::Outer(vec![
             shapefile::Point::new(0.0, 0.0),

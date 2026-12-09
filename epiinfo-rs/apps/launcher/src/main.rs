@@ -22,12 +22,48 @@ struct Tool {
 }
 
 const TOOLS: [Tool; 6] = [
-    Tool { title: "Create forms and enter data", what: "Form Designer and Enter", exe: "epi-enter", mac_app: "Epi Info Enter", args: &[] },
-    Tool { title: "Classic Analysis", what: "READ, FREQ, TABLES, MEANS, GRAPH…", exe: "epi-analysis", mac_app: "Epi Info Analysis", args: &[] },
-    Tool { title: "Visual Dashboard", what: "Cards for tables, charts and line lists, kept live", exe: "epi-dashboard", mac_app: "Epi Info Dashboard", args: &[] },
-    Tool { title: "Create maps", what: "Shaded areas or points, on a street map if you like", exe: "epi-dashboard", mac_app: "Epi Info Dashboard", args: &["--map"] },
-    Tool { title: "Nutritional anthropometry", what: "Child growth scores for one visit", exe: "epi-statcalc", mac_app: "Epi Info StatCalc", args: &["--open", "9"] },
-    Tool { title: "StatCalc", what: "Sample sizes and summary-data calculators", exe: "epi-statcalc", mac_app: "Epi Info StatCalc", args: &[] },
+    Tool {
+        title: "Create forms and enter data",
+        what: "Form Designer and Enter",
+        exe: "epi-enter",
+        mac_app: "Epi Info Enter",
+        args: &[],
+    },
+    Tool {
+        title: "Classic Analysis",
+        what: "READ, FREQ, TABLES, MEANS, GRAPH…",
+        exe: "epi-analysis",
+        mac_app: "Epi Info Analysis",
+        args: &[],
+    },
+    Tool {
+        title: "Visual Dashboard",
+        what: "Cards for tables, charts and line lists, kept live",
+        exe: "epi-dashboard",
+        mac_app: "Epi Info Dashboard",
+        args: &[],
+    },
+    Tool {
+        title: "Create maps",
+        what: "Shaded areas or points, on a street map if you like",
+        exe: "epi-dashboard",
+        mac_app: "Epi Info Dashboard",
+        args: &["--map"],
+    },
+    Tool {
+        title: "Nutritional anthropometry",
+        what: "Child growth scores for one visit",
+        exe: "epi-statcalc",
+        mac_app: "Epi Info StatCalc",
+        args: &["--open", "9"],
+    },
+    Tool {
+        title: "StatCalc",
+        what: "Sample sizes and summary-data calculators",
+        exe: "epi-statcalc",
+        mac_app: "Epi Info StatCalc",
+        args: &[],
+    },
 ];
 
 /// The short guide, built into the program so it works offline.
@@ -65,7 +101,12 @@ impl App {
             recent: epi_ui::recent::list(),
             status: String::new(),
             files: Default::default(),
-            shot: shot.map(|path| Shot { path, frames: 0, requested: false, done: Arc::new(AtomicBool::new(false)) }),
+            shot: shot.map(|path| Shot {
+                path,
+                frames: 0,
+                requested: false,
+                done: Arc::new(AtomicBool::new(false)),
+            }),
         }
     }
 
@@ -93,7 +134,8 @@ impl App {
             ctx.request_screenshot(move |img| {
                 let [w, h] = img.size;
                 let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8) {
+                match image::save_buffer(&path, &bytes, w as u32, h as u32, image::ColorType::Rgba8)
+                {
                     Ok(()) => eprintln!("saved {}", path.display()),
                     Err(e) => eprintln!("could not save {}: {e}", path.display()),
                 }
@@ -109,8 +151,24 @@ impl App {
         let mut job = egui::text::LayoutJob::default();
         let strong = ui.visuals().strong_text_color();
         let weak = ui.visuals().weak_text_color();
-        job.append(t.title, 0.0, egui::TextFormat { font_id: egui::FontId::proportional(19.0), color: strong, ..Default::default() });
-        job.append(&format!("\n{}", t.what), 0.0, egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: weak, ..Default::default() });
+        job.append(
+            t.title,
+            0.0,
+            egui::TextFormat {
+                font_id: egui::FontId::proportional(19.0),
+                color: strong,
+                ..Default::default()
+            },
+        );
+        job.append(
+            &format!("\n{}", t.what),
+            0.0,
+            egui::TextFormat {
+                font_id: egui::FontId::proportional(13.0),
+                color: weak,
+                ..Default::default()
+            },
+        );
         job.wrap.max_width = width - 36.0;
         job.wrap.max_rows = 3;
         // drawn by hand so the text sits at the left, the same in every tile
@@ -145,11 +203,24 @@ impl eframe::App for App {
 
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(if self.status.is_empty() { "Independent rebuild — not made or supported by CDC." } else { &self.status }).weak());
+                ui.label(
+                    egui::RichText::new(if self.status.is_empty() {
+                        "Independent rebuild — not made or supported by CDC."
+                    } else {
+                        &self.status
+                    })
+                    .weak(),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     epi_ui::fonts::display_menu(ui);
                     ui.separator();
-                    if ui.button("Help").on_hover_text("A short guide to every tool (opens in your browser; works offline)").clicked() {
+                    if ui
+                        .button("Help")
+                        .on_hover_text(
+                            "A short guide to every tool (opens in your browser; works offline)",
+                        )
+                        .clicked()
+                    {
                         self.status = open_guide();
                     }
                 });
@@ -240,7 +311,10 @@ fn main() -> eframe::Result {
         }
     }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("Epi Info Sieben").with_inner_size([1040.0, 640.0]).with_min_inner_size([420.0, 420.0]),
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Epi Info Sieben")
+            .with_inner_size([1040.0, 640.0])
+            .with_min_inner_size([420.0, 420.0]),
         persist_window: shot.is_none(),
         persistence_path: epi_ui::portable::settings(&portable, "launcher"),
         ..Default::default()

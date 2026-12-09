@@ -13,17 +13,10 @@ fn nutrition_expressions() {
     assert!(
         matches!(run(r#"ZSCORE("CDC 2000","WtLgth",85,14,1)"#),Ok(Val::Num(z)) if (z-2.00158703041266).abs()<1e-8)
     );
-    assert!(matches!(
-        run(r#"ZSCORE("CDC 2000","WtLgth",30,14,1)"#),
-        Ok(Val::Missing)
-    ));
-    assert!(matches!(
-        run(r#"ZSCORE("WHO CGS","WtHt",12,85,1)"#),
-        Ok(Val::Num(_))
-    ));
+    assert!(matches!(run(r#"ZSCORE("CDC 2000","WtLgth",30,14,1)"#), Ok(Val::Missing)));
+    assert!(matches!(run(r#"ZSCORE("WHO CGS","WtHt",12,85,1)"#), Ok(Val::Num(_))));
     assert!(matches!(run(r#"ZSCORE("NCHS 1977","BMI",16,73,1)"#), Ok(Val::Missing)));
     assert!(matches!(run(r#"ZSCORE("WHO 1978","WtHt",7.5,65,1)"#), Ok(Val::Num(0.0))));
-
 }
 
 #[test]

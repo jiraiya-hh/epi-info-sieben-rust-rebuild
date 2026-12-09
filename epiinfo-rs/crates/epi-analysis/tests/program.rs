@@ -41,7 +41,9 @@ fn texts(s: &Session, var: &str) -> Vec<Option<String>> {
 #[test]
 fn assign_if_recode_and_missing() {
     let dir = setup("a");
-    let s = run(&dir, r#"
+    let s = run(
+        &dir,
+        r#"
 READ {outbreak.csv}
 DEFINE Incubation NUMERIC
 ASSIGN Incubation = HOURS(Supper, Onset)
@@ -57,26 +59,51 @@ RECODE Age TO AgeBand
 END
 ASSIGN AgeNext = Age + 1
 ASSIGN NoAge = (Age = (.))
-"#);
+"#,
+    );
     assert_eq!(numbers(&s, "Incubation"), [Some(4.0), Some(6.0), None, None, Some(3.5)]);
     // Age missing: "Age < 18" is false, so the ELSE branch (as Epi Info).
-    assert_eq!(texts(&s, "Group"), [Some("Child".into()), Some("Adult".into()), Some("Adult".into()), Some("Adult".into()), Some("Adult".into())]);
-    assert_eq!(texts(&s, "AgeBand"), [Some("0-17".into()), Some("18-59".into()), Some("18-59".into()), None, Some("60+".into())]);
+    assert_eq!(
+        texts(&s, "Group"),
+        [
+            Some("Child".into()),
+            Some("Adult".into()),
+            Some("Adult".into()),
+            Some("Adult".into()),
+            Some("Adult".into())
+        ]
+    );
+    assert_eq!(
+        texts(&s, "AgeBand"),
+        [Some("0-17".into()), Some("18-59".into()), Some("18-59".into()), None, Some("60+".into())]
+    );
     assert_eq!(numbers(&s, "AgeNext"), [Some(9.0), Some(36.0), Some(53.0), None, Some(71.0)]);
-    assert_eq!(texts(&s, "NoAge"), [Some("No".into()), Some("No".into()), Some("No".into()), Some("Yes".into()), Some("No".into())]);
+    assert_eq!(
+        texts(&s, "NoAge"),
+        [
+            Some("No".into()),
+            Some("No".into()),
+            Some("No".into()),
+            Some("Yes".into()),
+            Some("No".into())
+        ]
+    );
 }
 
 #[test]
 fn select_narrows_and_assign_only_touches_selected() {
     let dir = setup("b");
-    let s = run(&dir, r#"
+    let s = run(
+        &dir,
+        r#"
 READ {outbreak.csv}
 SELECT Ill = (+)
 SELECT Sex = "f"
 ASSIGN Flag = 1
 FREQ Sex
 SELECT
-"#);
+"#,
+    );
     assert_eq!(numbers(&s, "Flag"), [Some(1.0), None, None, None, Some(1.0)]);
     assert!(s.output.contains("SELECT: 3 of 5 records"));
     assert!(s.output.contains("SELECT: 2 of 5 records")); // text compare ignores case
@@ -88,7 +115,9 @@ SELECT
 #[test]
 fn analysis_commands_and_unsupported() {
     let dir = setup("c");
-    let s = run(&dir, r#"
+    let s = run(
+        &dir,
+        r#"
 READ {outbreak.csv}
 TABLES Sex Ill
 MEANS Age Ill
@@ -96,12 +125,14 @@ SORT Age DESCENDING
 LIST ID Age
 MISSINGCOMMAND
 TYPEOUT "done"
-"#);
+"#,
+    );
     let out = &s.output;
     assert!(out.contains("Odds ratio (cross product)"));
     assert!(out.contains("ANOVA"));
     let list = out.split("ID  Age").nth(1).unwrap();
-    let ids: Vec<&str> = list.lines().skip(1).take(5).map(|l| l.split_whitespace().next().unwrap()).collect();
+    let ids: Vec<&str> =
+        list.lines().skip(1).take(5).map(|l| l.split_whitespace().next().unwrap()).collect();
     assert_eq!(ids, ["5", "3", "2", "1", "4"]); // missing sorts first ascending, so last descending
     assert!(out.contains("(MISSINGCOMMAND is not supported yet; skipped)") && out.contains("done"));
 }
@@ -125,7 +156,9 @@ fn logistic_command() {
     let program = epi_analysis::program::parse(src).unwrap();
     let mut s = epi_analysis::program::Session::new(dir);
     s.run(&program).unwrap();
-    for want in ["GROUP (town/city)", "DOSE (9/1)", "SMOKER (Yes/No) * GROUP (rural/city)", "90% C.I."] {
+    for want in
+        ["GROUP (town/city)", "DOSE (9/1)", "SMOKER (Yes/No) * GROUP (rural/city)", "90% C.I."]
+    {
         assert!(s.output.contains(want), "missing {want:?} in\n{}", s.output);
     }
     // NOINTERCEPT now runs: the second model has no CONSTANT row
@@ -162,7 +195,12 @@ fn kmsurvival_command() {
     let src = "READ {km_data.csv}\nKMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) TIMEUNIT=\"Weeks\"\nKMSURVIVAL SURVTIME = TREATMENT * RELAPSE (+)\n";
     let mut s = epi_analysis::program::Session::new(dir);
     s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
-    assert_eq!(s.output.matches("Kaplan-Meier Survival: SURVTIME by TREATMENT").count(), 2, "{}", s.output);
+    assert_eq!(
+        s.output.matches("Kaplan-Meier Survival: SURVTIME by TREATMENT").count(),
+        2,
+        "{}",
+        s.output
+    );
     assert!(s.output.contains("Log-Rank"), "{}", s.output);
 }
 
@@ -178,11 +216,28 @@ fn kmsurvival_outtable() {
     s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
     let t = s.data.clone().unwrap();
     let names: Vec<&str> = t.columns.iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(names, ["TREATMENT", "SURVTIME", "AtRisk", "Failures", "Censored", "Survival", "StdErr", "Lower", "Upper"], "{}", s.output);
+    assert_eq!(
+        names,
+        [
+            "TREATMENT",
+            "SURVTIME",
+            "AtRisk",
+            "Failures",
+            "Censored",
+            "Survival",
+            "StdErr",
+            "Lower",
+            "Upper"
+        ],
+        "{}",
+        s.output
+    );
     let Number(surv) = &t.column("Survival").unwrap().data else { panic!() };
     let Number(time) = &t.column("SURVTIME").unwrap().data else { panic!() };
     let grp = |i: usize| t.column("TREATMENT").unwrap().data.display(i).unwrap_or_default();
-    let at = |g: &str, w: f64| (0..t.rows()).find(|&i| grp(i) == g && time[i] == Some(w)).and_then(|i| surv[i]).unwrap();
+    let at = |g: &str, w: f64| {
+        (0..t.rows()).find(|&i| grp(i) == g && time[i] == Some(w)).and_then(|i| surv[i]).unwrap()
+    };
     assert!((at("6-MP", 23.0) - 0.4706).abs() < 1e-4, "{}", s.output);
     assert_eq!(at("Placebo", 23.0), 0.0);
     assert!(s.output.contains("OUTTABLE:"), "{}", s.output);
@@ -195,7 +250,13 @@ fn coxph_command() {
     let mut s = epi_analysis::program::Session::new(dir);
     // the last line fails (a time function may use only the time variable)
     let _ = s.run(&epi_analysis::program::parse(src).unwrap());
-    for want in ["Cox Proportional Hazards: SURVTIME * CENSORED", "TREATMENT (Placebo/6-MP)", "90% C.I.", "Extended Cox model", "TREATMENT (Placebo/6-MP) × LN(SURVTIME)"] {
+    for want in [
+        "Cox Proportional Hazards: SURVTIME * CENSORED",
+        "TREATMENT (Placebo/6-MP)",
+        "90% C.I.",
+        "Extended Cox model",
+        "TREATMENT (Placebo/6-MP) × LN(SURVTIME)",
+    ] {
         assert!(s.output.contains(want), "missing {want:?} in\n{}", s.output);
     }
 }
@@ -221,7 +282,9 @@ fn graph_command() {
 fn complex_sample_options() {
     let p = epi_analysis::program::parse("FREQ VAC STRATAVAR=S WEIGHTVAR=W PSUVAR=P\nMEANS AGE SEX PSUVAR=P\nTABLES A B WEIGHTVAR=W\n").unwrap();
     use epi_analysis::program::parser::Stmt;
-    assert!(matches!(&p[0].stmt, Stmt::CsFreq { design, .. } if design.psu == "P" && design.strata.as_deref() == Some("S") && design.weight.as_deref() == Some("W")));
+    assert!(
+        matches!(&p[0].stmt, Stmt::CsFreq { design, .. } if design.psu == "P" && design.strata.as_deref() == Some("S") && design.weight.as_deref() == Some("W"))
+    );
     assert!(matches!(&p[1].stmt, Stmt::CsMeans { by: Some(b), .. } if b == "SEX"));
     assert!(matches!(&p[2].stmt, Stmt::Tables { weight: Some(w), .. } if w == "W"));
 }
@@ -274,7 +337,10 @@ fn means_shows_rounded_total_and_tied_modes() {
     std::fs::write(dir.join("measure.csv"), "Measurement\n153.1\n159.1\n153.1\n159.1\n").unwrap();
     let mut session = run(&dir, "READ {measure.csv}\nMEANS Measurement");
     assert_eq!(session.data_name.as_deref(), Some("measure.csv"));
-    assert!(session.output.lines().any(|line| line.split_whitespace().take(2).eq(["4", "624.4000"])));
+    assert!(session
+        .output
+        .lines()
+        .any(|line| line.split_whitespace().take(2).eq(["4", "624.4000"])));
     assert!(session.output.contains("153.1 (multiple)"));
     let error = session.run(&parse("MEANS Measure").unwrap()).unwrap_err();
     assert!(error.message.contains("Did you mean Measurement?"));
@@ -283,10 +349,15 @@ fn means_shows_rounded_total_and_tied_modes() {
 #[test]
 fn frequency_uses_only_selected_undeleted_rows_after_sort() {
     let dir = setup("freq-mask");
-    let mut session = run(&dir, "READ {outbreak.csv}\nDELETE ID = 2\nSORT Age DESCENDING\nSELECT ID < 5");
+    let mut session =
+        run(&dir, "READ {outbreak.csv}\nDELETE ID = 2\nSORT Age DESCENDING\nSELECT ID < 5");
     session.output.clear();
     session.run(&parse("FREQ Sex").unwrap()).unwrap();
-    let summary: Vec<_> = session.output.lines().map(|line| line.split_whitespace().take(2).collect::<Vec<_>>()).collect();
+    let summary: Vec<_> = session
+        .output
+        .lines()
+        .map(|line| line.split_whitespace().take(2).collect::<Vec<_>>())
+        .collect();
     assert!(summary.contains(&vec!["F", "2"]));
     assert!(summary.contains(&vec!["M", "1"]));
 }
@@ -295,10 +366,14 @@ fn frequency_uses_only_selected_undeleted_rows_after_sort() {
 fn portable_week_and_ids() {
     use epi_analysis::program::{eval, parse_expr, Val};
     let s = run(&setup("portable-functions"), "READ {outbreak.csv}\nDEFINE Week DLLOBJECT \"EIEpiwk.Epiweek\"\nASSIGN WeekLabel = Week!EpiYearWeek(NUMTODATE(2021,1,1))\nASSIGN Uid = NEWGUID()");
-    assert!(texts(&s,"WeekLabel").iter().all(|v| v.as_deref() == Some("2020:53")));
-    let ids = texts(&s,"Uid");
+    assert!(texts(&s, "WeekLabel").iter().all(|v| v.as_deref() == Some("2020:53")));
+    let ids = texts(&s, "Uid");
     assert_ne!(ids[0], ids[1]);
-    assert_eq!(eval(&parse_expr("EPIWEEK(NUMTODATE(2021,1,3),2)").unwrap(),s.data.as_ref().unwrap(),0).unwrap(),Val::Num(53.));
+    assert_eq!(
+        eval(&parse_expr("EPIWEEK(NUMTODATE(2021,1,3),2)").unwrap(), s.data.as_ref().unwrap(), 0)
+            .unwrap(),
+        Val::Num(53.)
+    );
 }
 
 #[test]
@@ -339,12 +414,20 @@ fn list_except_and_gridtable() {
 fn tables_with_several_exposures() {
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let p = epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE AGE ILL\n").unwrap();
-    assert!(matches!(&p[1].stmt, epi_analysis::program::Stmt::Tables { exposure, outcome, more, .. } if exposure == "VILLAGE" && outcome == "ILL" && more == &["AGE"]));
+    assert!(
+        matches!(&p[1].stmt, epi_analysis::program::Stmt::Tables { exposure, outcome, more, .. } if exposure == "VILLAGE" && outcome == "ILL" && more == &["AGE"])
+    );
     let mut s = epi_analysis::program::Session::new(dir);
     s.run(&p).unwrap();
     let both = s.output.clone();
-    let mut one = epi_analysis::program::Session::new(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests"));
-    one.run(&epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE ILL\nTABLES AGE ILL\n").unwrap()).unwrap();
+    let mut one = epi_analysis::program::Session::new(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests"),
+    );
+    one.run(
+        &epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE ILL\nTABLES AGE ILL\n")
+            .unwrap(),
+    )
+    .unwrap();
     // the same output as two separate commands (after the READ line)
     let tail = |o: &str| o.split_once("variables").map(|(_, t)| t.to_string()).unwrap_or_default();
     assert_eq!(tail(&both), tail(&one.output));
@@ -356,12 +439,28 @@ fn means_by_stratum() {
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let mut s = Session::new(&dir);
     s.run(&parse("READ {cases.csv}\nMEANS AGE STRATAVAR=VILLAGE\n").unwrap()).unwrap();
-    assert!(s.output.contains("VILLAGE = Loikaw") && s.output.contains("VILLAGE = Demoso"), "{}", s.output);
+    assert!(
+        s.output.contains("VILLAGE = Loikaw") && s.output.contains("VILLAGE = Demoso"),
+        "{}",
+        s.output
+    );
     let mut one = Session::new(&dir);
     one.run(&parse("READ {cases.csv}\nSELECT VILLAGE = \"Loikaw\"\nMEANS AGE\n").unwrap()).unwrap();
-    let loikaw = s.output.split("VILLAGE = Loikaw").nth(1).unwrap().split("VILLAGE =").next().unwrap();
-    let mean_line = |o: &str| o.lines().find(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit())).map(str::trim).map(str::to_string);
-    assert_eq!(mean_line(loikaw), mean_line(one.output.rsplit("SELECT").next().unwrap()), "{}\n---\n{}", loikaw, one.output);
+    let loikaw =
+        s.output.split("VILLAGE = Loikaw").nth(1).unwrap().split("VILLAGE =").next().unwrap();
+    let mean_line = |o: &str| {
+        o.lines()
+            .find(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit()))
+            .map(str::trim)
+            .map(str::to_string)
+    };
+    assert_eq!(
+        mean_line(loikaw),
+        mean_line(one.output.rsplit("SELECT").next().unwrap()),
+        "{}\n---\n{}",
+        loikaw,
+        one.output
+    );
 }
 
 /// MEANS … OUTTABLE=: one row per stratum and group, with the report's
@@ -377,7 +476,9 @@ fn means_outtable() {
     assert_eq!(&names[..5], ["Variable", "VILLAGE", "ILL", "Obs", "Total"], "{}", s.output);
     s.run(&parse("READ Ref\n").unwrap()).unwrap();
     let rf = s.data.clone().unwrap();
-    let text = |d: &epi_data::Dataset, c: &str, i: usize| d.column(c).unwrap().data.display(i).unwrap_or_default();
+    let text = |d: &epi_data::Dataset, c: &str, i: usize| {
+        d.column(c).unwrap().data.display(i).unwrap_or_default()
+    };
     let num = |d: &epi_data::Dataset, c: &str, i: usize| match &d.column(c).unwrap().data {
         Number(v) => v[i].unwrap(),
         other => panic!("{c} is {other:?}"),
@@ -385,7 +486,11 @@ fn means_outtable() {
     let mut checked = 0;
     for i in 0..out.rows() {
         let (v, g) = (text(&out, "VILLAGE", i), text(&out, "ILL", i));
-        let Some(j) = (0..rf.rows()).find(|&j| text(&rf, "VILLAGE", j) == v && text(&rf, "ILL", j) == g) else { continue };
+        let Some(j) =
+            (0..rf.rows()).find(|&j| text(&rf, "VILLAGE", j) == v && text(&rf, "ILL", j) == g)
+        else {
+            continue;
+        };
         for (a, b) in [("Mean", "M"), ("Maximum", "X")] {
             assert!((num(&out, a, i) - num(&rf, b, j)).abs() < 1e-9, "{v}/{g} {a}");
         }
@@ -403,7 +508,11 @@ fn means_outtable() {
 fn graph_with_weights() {
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let mut s = Session::new(&dir);
-    s.run(&parse("READ {oswego_counts.csv}\nGRAPH ILL WEIGHTVAR=COUNT GRAPHTYPE=\"Column\"\n").unwrap()).unwrap();
+    s.run(
+        &parse("READ {oswego_counts.csv}\nGRAPH ILL WEIGHTVAR=COUNT GRAPHTYPE=\"Column\"\n")
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(s.graphs.len(), 1, "{}", s.output);
     // ill: 43 + 3 = 46; not ill: 11 + 18 = 29 (Oswego)
     let data = format!("{:?}", s.graphs[0].kind);
@@ -428,7 +537,9 @@ fn write_excel() {
     assert_eq!((x.rows(), x.names()), (42, vec!["SURVTIME", "TREATMENT"]));
     assert!(matches!(x.columns[0].data, epi_data::ColumnData::Number(_)));
     let csv = epi_data::open(&dir.join("km_data.csv"), None).unwrap();
-    let first = (0..csv.rows()).find(|&i| csv.column("TREATMENT").unwrap().data.display(i).as_deref() == Some("Placebo")).unwrap();
+    let first = (0..csv.rows())
+        .find(|&i| csv.column("TREATMENT").unwrap().data.display(i).as_deref() == Some("Placebo"))
+        .unwrap();
     assert_eq!(x.columns[0].data.display(21), csv.column("SURVTIME").unwrap().data.display(first));
 }
 
@@ -436,14 +547,17 @@ fn write_excel() {
 fn global_survives_read_and_standard_does_not() {
     let dir = setup("scope");
     std::fs::write(dir.join("other.csv"), "ID,Age\n1,10\n2,20\n").unwrap();
-    let s = run(&dir, r#"
+    let s = run(
+        &dir,
+        r#"
 READ {outbreak.csv}
 DEFINE X GLOBAL NUMERIC
 DEFINE W STANDARD NUMERIC
 ASSIGN X = Age
 ASSIGN W = 7
 READ {other.csv}
-"#);
+"#,
+    );
     // X is one value for the whole run (the first record's Age), and it
     // survives the second READ; W, a standard variable, is gone after READ.
     assert_eq!(numbers(&s, "X"), [Some(8.0), Some(8.0)]);

@@ -63,7 +63,8 @@ const MAX_STORED: usize = 3_000_000;
 /// Memory is capped separately by `MAX_STORED`.
 pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> {
     // Enumerate over the shorter dimension within each column.
-    let t: Vec<Vec<u64>> = if table.len() > table[0].len() { transpose(table) } else { table.to_vec() };
+    let t: Vec<Vec<u64>> =
+        if table.len() > table[0].len() { transpose(table) } else { table.to_vec() };
     let r = t.len();
     let c = t[0].len();
     let rows: Vec<u64> = t.iter().map(|row| row.iter().sum()).collect();
@@ -72,7 +73,8 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
     let lf = LnFact::new(n as usize);
 
     // ln P(table) = K − Σ ln x_ij!, with K = Σ ln r_i! + Σ ln c_j! − ln n!.
-    let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>() + cols.iter().map(|&x| lf.get(x)).sum::<f64>()
+    let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>()
+        + cols.iter().map(|&x| lf.get(x)).sum::<f64>()
         - lf.get(n);
     let obs = k - t.iter().flatten().map(|&x| lf.get(x)).sum::<f64>();
     let cut = obs + (1.0 + 1e-7f64).ln();
@@ -164,7 +166,14 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 struct Bounds(HashMap<(usize, Vec<u64>), (f64, f64)>);
 
 impl Bounds {
-    fn get(&mut self, j: usize, rows: &[u64], cols: &[u64], lf: &LnFact, work: &mut usize) -> (f64, f64) {
+    fn get(
+        &mut self,
+        j: usize,
+        rows: &[u64],
+        cols: &[u64],
+        lf: &LnFact,
+        work: &mut usize,
+    ) -> (f64, f64) {
         if j == cols.len() {
             return (0.0, 0.0);
         }
@@ -220,7 +229,9 @@ fn split(caps: &[u64], total: u64, i: usize, x: &mut Vec<u64>, f: &mut impl FnMu
 pub enum FisherMethod {
     Exact,
     /// Monte Carlo estimate from this many random tables.
-    Simulated { tables: u32 },
+    Simulated {
+        tables: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -237,7 +248,10 @@ pub fn fisher(table: &[Vec<u64>]) -> FisherResult {
         Some(p) => FisherResult { p, method: FisherMethod::Exact },
         None => {
             let tables = 10_000;
-            FisherResult { p: fisher_simulated(table, tables, 20261129), method: FisherMethod::Simulated { tables } }
+            FisherResult {
+                p: fisher_simulated(table, tables, 20261129),
+                method: FisherMethod::Simulated { tables },
+            }
         }
     }
 }
@@ -258,8 +272,11 @@ pub fn fisher_simulated(table: &[Vec<u64>], b: u32, seed: u64) -> f64 {
     let cut = obs + (1.0 + 1e-7f64).ln();
 
     // Column label of each person, shuffled; the first rows[0] go to row 0, etc.
-    let mut people: Vec<usize> =
-        (0..c).flat_map(|j| std::iter::repeat(j).take(table.iter().map(|row| row[j]).sum::<u64>() as usize)).collect();
+    let mut people: Vec<usize> = (0..c)
+        .flat_map(|j| {
+            std::iter::repeat(j).take(table.iter().map(|row| row[j]).sum::<u64>() as usize)
+        })
+        .collect();
     let mut rng = SplitMix64(seed);
     let mut cells = vec![0u64; r * c];
     let mut hits = 0u32;
@@ -341,13 +358,21 @@ mod tests {
         let cols: Vec<u64> = (0..c).map(|j| table.iter().map(|x| x[j]).sum()).collect();
         let n: u64 = rows.iter().sum();
         let lf = LnFact::new(n as usize);
-        let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>() + cols.iter().map(|&x| lf.get(x)).sum::<f64>()
+        let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>()
+            + cols.iter().map(|&x| lf.get(x)).sum::<f64>()
             - lf.get(n);
         let lp = |t: &Vec<Vec<u64>>| k - t.iter().flatten().map(|&x| lf.get(x)).sum::<f64>();
         let obs = lp(&table.to_vec());
         let mut total = 0.0;
         // fill row by row, cell by cell
-        fn rec(i: usize, j: usize, t: &mut Vec<Vec<u64>>, rows: &[u64], cols: &[u64], out: &mut dyn FnMut(&Vec<Vec<u64>>)) {
+        fn rec(
+            i: usize,
+            j: usize,
+            t: &mut Vec<Vec<u64>>,
+            rows: &[u64],
+            cols: &[u64],
+            out: &mut dyn FnMut(&Vec<Vec<u64>>),
+        ) {
             let (r, c) = (rows.len(), cols.len());
             if i == r {
                 out(t);

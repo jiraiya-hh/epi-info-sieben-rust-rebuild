@@ -17,7 +17,10 @@ fn everything_stays_in_the_data_folder() {
     assert_eq!(epi_data::resolve(&here, "~/Documents/EpiInfo/Templates"), data.join("Templates"));
     assert_eq!(epi_data::resolve(&here, "~/Documents/EpiInfo"), data);
     assert_eq!(epi_data::resolve(&here, "~/notes.csv"), data.join("notes.csv"));
-    assert_eq!(epi_data::resolve(&here, "~/Documents/EpiInfoOther/x.csv"), data.join("Documents/EpiInfoOther/x.csv"));
+    assert_eq!(
+        epi_data::resolve(&here, "~/Documents/EpiInfoOther/x.csv"),
+        data.join("Documents/EpiInfoOther/x.csv")
+    );
     assert_eq!(epi_data::resolve(&here, "data.csv"), here.join("data.csv"));
     assert_eq!(epi_data::temp_dir(), data.join("temp"));
     // an .mdb opened while portable converts inside Data/temp, and cleans up

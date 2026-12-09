@@ -100,7 +100,10 @@ pub fn means_table(parts: &[(&MeansResult, Option<String>)], strata: Option<&str
             var.push(Some(r.variable.clone()));
             st.push(s.clone());
             grp.push(Some(label.clone()));
-            let vals = [d.obs, d.total, d.mean, d.variance, d.std_dev, d.min, d.p25, d.median, d.p75, d.max, d.mode];
+            let vals = [
+                d.obs, d.total, d.mean, d.variance, d.std_dev, d.min, d.p25, d.median, d.p75,
+                d.max, d.mode,
+            ];
             for (c, v) in stats.iter_mut().zip(vals) {
                 c.push(v.is_finite().then_some(v));
             }
@@ -113,7 +116,10 @@ pub fn means_table(parts: &[(&MeansResult, Option<String>)], strata: Option<&str
     if let Some(b) = by {
         columns.push(Column::new(b, ColumnData::Text(grp)));
     }
-    let names = ["Obs", "Total", "Mean", "Variance", "StdDev", "Minimum", "P25", "Median", "P75", "Maximum", "Mode"];
+    let names = [
+        "Obs", "Total", "Mean", "Variance", "StdDev", "Minimum", "P25", "Median", "P75", "Maximum",
+        "Mode",
+    ];
     for (n, c) in names.iter().zip(stats) {
         columns.push(Column::new(*n, ColumnData::Number(c)));
     }

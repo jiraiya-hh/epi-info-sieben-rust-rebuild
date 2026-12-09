@@ -57,7 +57,8 @@ impl CohortPanel {
 
     /// Rewrite the two non-anchor effect fields from the anchor.
     fn sync_effects(&mut self) {
-        let (Some(p1), Some(p2)) = (self.p_exposed(), parse(&self.pct_unexposed).map(|v| v / 100.0))
+        let (Some(p1), Some(p2)) =
+            (self.p_exposed(), parse(&self.pct_unexposed).map(|v| v / 100.0))
         else {
             return;
         };
@@ -65,7 +66,8 @@ impl CohortPanel {
             self.risk_ratio = short(p1 / p2);
         }
         if self.anchor != Effect::OddsRatio {
-            self.odds_ratio = if p1 > 0.0 && p1 < 1.0 { short(odds_ratio(p1, p2)) } else { String::new() };
+            self.odds_ratio =
+                if p1 > 0.0 && p1 < 1.0 { short(odds_ratio(p1, p2)) } else { String::new() };
         }
         if self.anchor != Effect::PercentExposed {
             self.pct_exposed = short(p1 * 100.0);
@@ -88,7 +90,9 @@ impl CohortPanel {
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         ui.add_space(8.0);
         ui.heading("Cohort or cross-sectional");
-        ui.label("Sample size to detect a difference in outcome between exposed and unexposed people.");
+        ui.label(
+            "Sample size to detect a difference in outcome between exposed and unexposed people.",
+        );
         ui.add_space(12.0);
 
         let mut changed: Option<Effect> = None;
@@ -96,9 +100,27 @@ impl CohortPanel {
         egui::Grid::new("cohort_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
             confidence_row(ui, "cohort_conf", &mut self.confidence);
 
-            input(ui, "Power", "Chance of detecting the difference if it is real. 80% is usual.", &mut self.power, "%");
-            input(ui, "Ratio (unexposed : exposed)", "1 for equal groups; 2 means twice as many unexposed.", &mut self.ratio, "");
-            if input(ui, "% outcome in unexposed group", "Expected risk without the exposure.", &mut self.pct_unexposed, "%") {
+            input(
+                ui,
+                "Power",
+                "Chance of detecting the difference if it is real. 80% is usual.",
+                &mut self.power,
+                "%",
+            );
+            input(
+                ui,
+                "Ratio (unexposed : exposed)",
+                "1 for equal groups; 2 means twice as many unexposed.",
+                &mut self.ratio,
+                "",
+            );
+            if input(
+                ui,
+                "% outcome in unexposed group",
+                "Expected risk without the exposure.",
+                &mut self.pct_unexposed,
+                "%",
+            ) {
                 p2_changed = true;
             }
 

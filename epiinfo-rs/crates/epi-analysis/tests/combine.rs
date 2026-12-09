@@ -27,16 +27,20 @@ fn summarize_by_village() {
     assert_eq!(num(&d, "MeanAge"), [Some(8.0), Some((34.0 + 61.0 + 19.0) / 3.0)]);
     assert_eq!(num(&d, "Oldest"), [Some(8.0), Some(61.0)]);
     let m = (34.0 + 61.0 + 19.0) / 3.0;
-    let sd = (((34.0 - m) * (34.0_f64 - m) + (61.0 - m) * (61.0 - m) + (19.0 - m) * (19.0 - m)) / 2.0).sqrt();
+    let sd = (((34.0 - m) * (34.0_f64 - m) + (61.0 - m) * (61.0 - m) + (19.0 - m) * (19.0 - m))
+        / 2.0)
+        .sqrt();
     assert!((num(&d, "SD")[1].unwrap() - sd).abs() < 1e-12);
     assert_eq!(num(&d, "SD")[0], None); // one record: no SD
-    // MIN of a date stays a date; Demoso has no onset
+                                        // MIN of a date stays a date; Demoso has no onset
     assert_eq!(d.column("First").unwrap().data.display(1).as_deref(), Some("2026-11-20"));
     assert!(d.column("First").unwrap().data.is_missing(0));
     // no strata: one row; an unknown function is explained
     let (_, d) = run("READ {cases.csv}\nSUMMARIZE N::COUNT() TO All\nREAD All\n").unwrap();
     assert_eq!(num(&d, "N"), [Some(4.0)]);
-    assert!(run("READ {cases.csv}\nSUMMARIZE X::MEDIAN(AGE) TO T\n").unwrap_err().contains("not a SUMMARIZE function"));
+    assert!(run("READ {cases.csv}\nSUMMARIZE X::MEDIAN(AGE) TO T\n")
+        .unwrap_err()
+        .contains("not a SUMMARIZE function"));
     assert!(run("READ Nowhere\n").unwrap_err().contains("no table called"));
 }
 
@@ -63,11 +67,16 @@ fn relate_all_and_matching() {
     // case 1 has two results (repeats), 3 one, 2 and 4 none (kept with ALL)
     let (out, d) = run("READ {cases.csv}\nRELATE {lab.csv} ID::CASEID\n").unwrap();
     assert!(out.contains("2 record(s) matched, 2 without a match (kept); now 5 records"), "{out}");
-    let res: Vec<Option<String>> = (0..d.rows()).map(|i| d.column("RESULT").unwrap().data.display(i)).collect();
-    assert_eq!(res, [Some("Positive".into()), Some("Negative".into()), None, Some("Positive".into()), None]);
+    let res: Vec<Option<String>> =
+        (0..d.rows()).map(|i| d.column("RESULT").unwrap().data.display(i)).collect();
+    assert_eq!(
+        res,
+        [Some("Positive".into()), Some("Negative".into()), None, Some("Positive".into()), None]
+    );
     // AGE is in both: the lab's becomes lab.AGE
     assert!(d.column("lab.AGE").is_some() && d.column("AGE").is_some());
-    let (_, d) = run("READ {cases.csv}\nRELATE {lab.csv} ID::CASEID MATCHING\nFREQ RESULT\n").unwrap();
+    let (_, d) =
+        run("READ {cases.csv}\nRELATE {lab.csv} ID::CASEID MATCHING\nFREQ RESULT\n").unwrap();
     assert_eq!(d.rows(), 3);
     assert!(run("READ {cases.csv}\nRELATE {lab.csv} ID\n").unwrap_err().contains("expected ':'"));
 }
@@ -84,8 +93,14 @@ fn relate_a_related_form() {
     let mut p = Project::create(&path, "Survey").unwrap();
     let h = p.add_form("Household").unwrap();
     let m = p.add_form("Members").unwrap();
-    p.add_field("Household", h.pages[0].page_id, &FieldDef::new("Village", "Village", FieldType::Text)).unwrap();
-    p.add_field("Members", m.pages[0].page_id, &FieldDef::new("Age", "Age", FieldType::Number)).unwrap();
+    p.add_field(
+        "Household",
+        h.pages[0].page_id,
+        &FieldDef::new("Village", "Village", FieldType::Text),
+    )
+    .unwrap();
+    p.add_field("Members", m.pages[0].page_id, &FieldDef::new("Age", "Age", FieldType::Number))
+        .unwrap();
     let mut b = FieldDef::new("People", "Members", FieldType::Related);
     b.related = Some("Members".into());
     p.add_field("Household", h.pages[0].page_id, &b).unwrap();
@@ -97,9 +112,11 @@ fn relate_a_related_form() {
         p.set_parent(&m, &id, parent).unwrap();
     }
     drop(p);
-    let (out, d) = run(&format!("READ {{{}}}:Household\nRELATE Members\n", path.display())).unwrap();
+    let (out, d) =
+        run(&format!("READ {{{}}}:Household\nRELATE Members\n", path.display())).unwrap();
     assert!(out.contains("2 record(s) matched") && out.contains("now 3 records"), "{out}");
     assert_eq!(d.rows(), 3);
-    let village: Vec<_> = (0..3).map(|i| d.column("Village").unwrap().data.display(i).unwrap()).collect();
+    let village: Vec<_> =
+        (0..3).map(|i| d.column("Village").unwrap().data.display(i).unwrap()).collect();
     assert_eq!(village.iter().filter(|v| *v == "Loikaw").count(), 2);
 }
