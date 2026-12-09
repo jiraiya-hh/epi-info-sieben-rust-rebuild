@@ -26,7 +26,7 @@ impl PoissonPanel {
 			"Observed events must be a whole number, 0 or more.".to_string()
 		})?;
 		let expected = parse(&self.expected).ok_or("Expected events must be a number.")?;
-		if !(expected > 0.0) {
+		if expected.is_nan() || expected <= 0.0 {
 			return Err("Expected events must be greater than 0.".into());
 		}
 		Ok((observed, expected))

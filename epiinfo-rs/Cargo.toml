@@ -42,3 +42,6 @@ strip = true
 [workspace.lints.clippy]
 too_many_lines = "warn"
 excessive_nesting = "warn"
+# Index loops are kept where they mirror a matrix formula (h[a][c] = h[c][a]);
+# iterator chains there are harder to check against the maths.
+needless_range_loop = "allow"

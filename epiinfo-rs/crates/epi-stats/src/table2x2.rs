@@ -92,11 +92,11 @@ impl TwoByTwo {
 
 		// Risk ratio, Taylor-series limits. Undefined when the unexposed
 		// risk is 0 (CDC: `ru < 0.00001`) or NaN (empty unexposed row).
-		let risk_ratio = if !(ru >= 1e-5) {
+		let risk_ratio = if ru.is_nan() || ru < 1e-5 {
 			Estimate::default()
 		} else {
 			let rr = re / ru;
-			if !(re >= 1e-5) {
+			if re.is_nan() || re < 1e-5 {
 				Estimate { value: Some(rr), lower: None, upper: None }
 			} else {
 				let se = (d / (c * n0) + b / (n1 * a)).sqrt();

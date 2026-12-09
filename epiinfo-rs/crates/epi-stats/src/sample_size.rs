@@ -37,7 +37,7 @@ pub struct SurveySize {
 impl PopulationSurvey {
 	/// Why the inputs can't be used, if they can't.
 	pub fn validate(&self) -> Result<(), &'static str> {
-		if !(self.population >= 1.0) {
+		if self.population.is_nan() || self.population < 1.0 {
 			return Err("Population size must be at least 1.");
 		}
 		if !(self.expected_percent > 0.0 && self.expected_percent < 100.0) {
@@ -46,7 +46,7 @@ impl PopulationSurvey {
 		if !(self.margin_percent > 0.0 && self.margin_percent < 100.0) {
 			return Err("Margin of error must be between 0 and 100%.");
 		}
-		if !(self.design_effect > 0.0) {
+		if self.design_effect.is_nan() || self.design_effect <= 0.0 {
 			return Err("Design effect must be greater than 0.");
 		}
 		if self.clusters == 0 {
@@ -168,7 +168,7 @@ impl TwoProportions {
 		if !(self.power > 0.0 && self.power < 1.0) {
 			return Err("Power must be between 0 and 100%.");
 		}
-		if !(self.ratio > 0.0) {
+		if self.ratio.is_nan() || self.ratio <= 0.0 {
 			return Err("Ratio must be greater than 0.");
 		}
 		if !(self.p1 > 0.0 && self.p1 < 1.0 && self.p2 > 0.0 && self.p2 < 1.0) {
