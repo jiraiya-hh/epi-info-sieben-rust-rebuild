@@ -628,16 +628,7 @@ impl App {
 				))
 				.clicked()
 			{
-				self.path = DEMO.into();
-				let p = self.resolved();
-				if !p.exists() {
-					if let Err(e) = model::create_demo(&p) {
-						self.status =
-							format!("Could not make the demo: {e}");
-						return;
-					}
-				}
-				self.open_project(None);
+				self.open_demo();
 			}
 			if self.forms.len() > 1 {
 				let current = self
@@ -646,43 +637,53 @@ impl App {
 					.map(|e| e.form.name.clone())
 					.unwrap_or_default();
 				let mut pick = current.clone();
-				egui::ComboBox::from_id_salt("form").selected_text(&pick).show_ui(
-					ui,
-					|ui| {
-						for f in &self.forms {
-							ui.selectable_value(
-								&mut pick,
-								f.clone(),
-								f,
-							);
-						}
-					},
-				);
+				egui::ComboBox::from_id_salt("form")
+					.selected_text(&pick)
+					.show_ui(ui, |ui| choose_text(ui, &mut pick, &self.forms));
 				if pick != current {
 					self.open_project(Some(&pick)); // also leaves any related-form trail
 				}
 			}
 			if self.entry.is_some() {
 				ui.separator();
-				let before = self.mode;
-				let mut to = self.mode;
-				ui.selectable_value(&mut to, Mode::Enter, "Enter data");
-				ui.selectable_value(&mut to, Mode::Design, "Design form");
-				// design → entry: the field being edited is saved first
-				if to != before && self.leave_design() && self.save_current() {
-					self.mode = to;
-				}
-				if self.mode != before {
-					// entering → design: keep what was typed; design → entry: pick up changes
-					if let Some(e) = &mut self.entry {
-						let _ = e.reload();
-					}
-				}
+				self.mode_switch(ui);
 			}
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 				epi_ui::fonts::display_menu(ui);
 			});
 		});
+	}
+
+	/// Make the demo project if needed, then open it.
+	fn open_demo(&mut self) {
+		self.path = DEMO.into();
+		let p = self.resolved();
+		if !p.exists() {
+			if let Err(e) = model::create_demo(&p) {
+				self.status = format!("Could not make the demo: {e}");
+				return;
+			}
+		}
+		self.open_project(None);
+	}
+
+	/// "Enter data" | "Design form".
+	fn mode_switch(&mut self, ui: &mut egui::Ui) {
+		let before = self.mode;
+		let mut to = self.mode;
+		ui.selectable_value(&mut to, Mode::Enter, "Enter data");
+		ui.selectable_value(&mut to, Mode::Design, "Design form");
+		// design → entry: the field being edited is saved first
+		if to != before && self.leave_design() && self.save_current() {
+			self.mode = to;
+		}
+		if self.mode == before {
+			return;
+		}
+		// entering → design: keep what was typed; design → entry: pick up changes
+		if let Some(e) = &mut self.entry {
+			let _ = e.reload();
+		}
 	}
 
 	/// "Back to" the record that opened this child form, if any. True
@@ -1231,20 +1232,17 @@ impl App {
 			ui.add_space(8.0);
 			match &ask.kind {
 				AskKind::YesNo => {
-					ui.horizontal(|ui| {
-						if ui.button("Yes").clicked() {
-							done = Some(Some("Yes".into()));
-						}
-						if ui.button("No").clicked() {
-							done = Some(Some("No".into()));
-						}
-					});
+					let yes_no = ["Yes".to_string(), "No".to_string()];
+					if let Some(v) = ui
+						.horizontal(|ui| choice_buttons(ui, &yes_no))
+						.inner
+					{
+						done = Some(Some(v));
+					}
 				}
 				AskKind::Choice(items) => {
-					for c in items {
-						if ui.button(c).clicked() {
-							done = Some(Some(c.clone()));
-						}
+					if let Some(v) = choice_buttons(ui, items) {
+						done = Some(Some(v));
 					}
 				}
 				kind => {
@@ -1253,26 +1251,10 @@ impl App {
 					typed = Some(r.lost_focus()
 						&& ui.input(|i| i.key_pressed(egui::Key::Enter)));
 					let text = self.cc_answer.trim().to_string();
-					let valid = match kind {
-						AskKind::Number => {
-							text.is_empty()
-								|| text.parse::<f64>().is_ok()
-						}
-						AskKind::Date => {
-							text.is_empty()
-								|| epi_data::DateTime::parse(&text)
-									.is_some()
-						}
-						_ => true,
-					};
-					if !valid {
-						problem = if matches!(kind, AskKind::Number) {
-							"Type a number.".into()
-						} else {
-							"Type a date, e.g. 2024-03-01.".into()
-						};
+					match answer_problem(kind, &text) {
+						Some(p) => problem = p.into(),
+						None => answer = Some(text),
 					}
-					answer = valid.then_some(text);
 				}
 			}
 			if !problem.is_empty() {
@@ -1892,28 +1874,34 @@ fn fields_grid(
 	let mut clicked = None;
 	let gps = model::gps_pairs(form);
 	let blocks = model::page_blocks(form, page_id, |i| shown.get(i).copied().unwrap_or(true));
+	// one grid per block of rows (a group box's rows make one block)
+	let grid = |ui: &mut egui::Ui,
+	            buf: &mut [String],
+	            clicked: &mut Option<usize>,
+	            k: usize,
+	            rows: &[Vec<usize>]| {
+		let cols = rows.iter().map(Vec::len).max().unwrap_or(1) * 2;
+		egui::Grid::new((id, k))
+			.num_columns(cols)
+			.spacing([16.0, 8.0])
+			.min_col_width(if cols > 2 { 110.0 } else { 150.0 })
+			.show(ui, |ui| {
+				for row in rows {
+					let multi = row.len() > 1;
+					// draw every cell; the last one clicked wins
+					*clicked = row.iter().fold(*clicked, |c, &i| {
+						cell(
+							ui, id, form, i, buf, errors, calc, extra,
+							&gps, multi,
+						)
+						.then_some(i)
+						.or(c)
+					});
+					ui.end_row();
+				}
+			});
+	};
 	for (k, (g, rows)) in blocks.iter().enumerate() {
-		let grid = |ui: &mut egui::Ui, buf: &mut [String], clicked: &mut Option<usize>| {
-			let cols = rows.iter().map(Vec::len).max().unwrap_or(1) * 2;
-			egui::Grid::new((id, k))
-				.num_columns(cols)
-				.spacing([16.0, 8.0])
-				.min_col_width(if cols > 2 { 110.0 } else { 150.0 })
-				.show(ui, |ui| {
-					for row in rows {
-						for &i in row {
-							let multi = row.len() > 1;
-							*clicked = cell(
-								ui, id, form, i, buf, errors, calc,
-								extra, &gps, multi,
-							)
-							.then_some(i)
-							.or(*clicked);
-						}
-						ui.end_row();
-					}
-				});
-		};
 		match g {
 			Some(g) => {
 				ui.add_space(4.0);
@@ -1931,11 +1919,68 @@ fn fields_grid(
 						)
 						.strong());
 						ui.add_space(4.0);
-						grid(ui, buf, &mut clicked);
+						grid(ui, buf, &mut clicked, k, rows);
 					});
 				ui.add_space(4.0);
 			}
-			None => grid(ui, buf, &mut clicked),
+			None => grid(ui, buf, &mut clicked, k, rows),
+		}
+	}
+	clicked
+}
+
+/// A button per choice; returns the one clicked.
+fn choice_buttons(ui: &mut egui::Ui, items: &[String]) -> Option<String> {
+	let mut clicked = None;
+	for c in items {
+		if ui.button(c).clicked() {
+			clicked = Some(c.clone());
+		}
+	}
+	clicked
+}
+
+/// What is wrong with a typed DIALOG answer, if anything (empty is fine).
+fn answer_problem(kind: &checkcode::AskKind, text: &str) -> Option<&'static str> {
+	use checkcode::AskKind;
+	if text.is_empty() {
+		return None;
+	}
+	match kind {
+		AskKind::Number if text.parse::<f64>().is_err() => Some("Type a number."),
+		AskKind::Date if epi_data::DateTime::parse(text).is_none() => {
+			Some("Type a date, e.g. 2024-03-01.")
+		}
+		_ => None,
+	}
+}
+
+/// The options of a drop-down list, one per line.
+fn choose_text(ui: &mut egui::Ui, value: &mut String, options: &[String]) {
+	for f in options {
+		ui.selectable_value(value, f.clone(), f);
+	}
+}
+
+/// The possible duplicates; returns the position of the one to open.
+fn duplicate_rows(ui: &mut egui::Ui, hits: &[find::Hit]) -> Option<usize> {
+	let mut selected = None;
+	for hit in hits {
+		if duplicate_row(ui, hit) {
+			selected = Some(hit.number - 1);
+		}
+	}
+	selected
+}
+
+/// Yes and No as toggles: a click picks one, a second click clears it.
+/// True when clicked.
+fn yes_no_toggle(ui: &mut egui::Ui, text: &mut String) -> bool {
+	let mut clicked = false;
+	for v in ["Yes", "No"] {
+		if ui.selectable_label(text == v, v).clicked() {
+			clicked = true;
+			*text = if text == v { String::new() } else { v.into() };
 		}
 	}
 	clicked
@@ -2353,20 +2398,7 @@ fn field_widget(
 				.desired_rows(3));
 		}
 		FieldType::Date | FieldType::DateTime => date_widget(ui, id, d, text),
-		FieldType::YesNo => {
-			ui.horizontal(|ui| {
-				for v in ["Yes", "No"] {
-					if ui.selectable_label(text == v, v).clicked() {
-						choice = true;
-						*text = if text == v {
-							String::new()
-						} else {
-							v.into()
-						};
-					}
-				}
-			});
-		}
+		FieldType::YesNo => choice |= ui.horizontal(|ui| yes_no_toggle(ui, text)).inner,
 		FieldType::Checkbox => {
 			let mut on = text == "Yes";
 			if ui.checkbox(&mut on, "").changed() {
@@ -2643,22 +2675,23 @@ impl App {
 				);
 			}
 			picker.map(ui);
-			ui.horizontal(|ui| {
-				if ui.add_enabled(
-					picker.location.is_some(),
-					egui::Button::new("Accept"),
-				)
-				.clicked()
+			let (accept, cancel) = ui
+				.horizontal(|ui| {
+					let can = picker.location.is_some();
+					let accept = ui
+						.add_enabled(can, egui::Button::new("Accept"))
+						.clicked();
+					(accept, ui.button("Cancel").clicked())
+				})
+				.inner;
+			if accept {
+				if let (Some(entry), Some(location)) =
+					(&mut self.entry, picker.location)
 				{
-					if let (Some(entry), Some(location)) =
-						(&mut self.entry, picker.location)
-					{
-						entry.place_pin(picker.pair, location);
-					}
-					close = true;
+					entry.place_pin(picker.pair, location);
 				}
-				close |= ui.button("Cancel").clicked();
-			});
+			}
+			close |= accept || cancel;
 			ui.label(&self.status);
 		});
 		if close {
@@ -2750,13 +2783,9 @@ impl App {
 			close = ui.button("Keep entering this record").clicked()
 				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 			ui.label("Opening a match discards unsaved changes to this record.");
-			egui::ScrollArea::both().show(ui, |ui| {
-				for hit in &self.duplicates {
-					if duplicate_row(ui, hit) {
-						selected = Some(hit.number - 1);
-					}
-				}
-			});
+			selected = egui::ScrollArea::both()
+				.show(ui, |ui| duplicate_rows(ui, &self.duplicates))
+				.inner;
 		});
 		if let (Some(i), Some(e)) = (selected, self.entry.as_mut()) {
 			match e.show_record(Position::Record(i)) {
