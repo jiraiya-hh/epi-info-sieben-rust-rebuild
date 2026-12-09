@@ -130,26 +130,23 @@ pub fn two_by_two(r: &epi_stats::TwoByTwoResults) -> String {
 	two_by_two_with(r, StatisticsLevel::Complete)
 }
 
-fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> String {
-	let mut o = String::new();
-	let pct = (r.confidence * 100.0).round();
-	writeln!(o, "  {:<32}{:>10}  {:>10}  {:>10}", "", "Estimate", "Lower", "Upper").unwrap();
-	writeln!(o, "  {:<32}{:>34}", "", format!("{pct}% confidence interval")).unwrap();
+/// 2 x 2 estimates (risk and odds ratios ...) for this statistics level.
+fn two_by_two_estimates(o: &mut String, r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) {
 	match level {
 		StatisticsLevel::Minimal => {
-			row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
-			row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
+			row(o, "Odds ratio (cross product)", &r.odds_ratio, "T");
+			row(o, "Risk ratio (RR)", &r.risk_ratio, "T");
 		}
 		StatisticsLevel::Intermediate => {
-			row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
-			row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
-			row(&mut o, "Risk difference (RD%)", &r.risk_difference, "T");
+			row(o, "Odds ratio (cross product)", &r.odds_ratio, "T");
+			row(o, "Risk ratio (RR)", &r.risk_ratio, "T");
+			row(o, "Risk difference (RD%)", &r.risk_difference, "T");
 		}
 		StatisticsLevel::Complete => {
-			row(&mut o, "Odds ratio (cross product)", &r.odds_ratio, "T");
+			row(o, "Odds ratio (cross product)", &r.odds_ratio, "T");
 			if let Some(e) = r.exact {
 				row(
-					&mut o,
+					o,
 					"Odds ratio (MLE)",
 					&Estimate {
 						value: Some(e.cmle),
@@ -159,7 +156,7 @@ fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> St
 					"M",
 				);
 				row(
-					&mut o,
+					o,
 					"",
 					&Estimate {
 						value: None,
@@ -169,19 +166,16 @@ fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> St
 					"F",
 				);
 			}
-			row(&mut o, "Risk ratio (RR)", &r.risk_ratio, "T");
-			row(&mut o, "Risk difference (RD%)", &r.risk_difference, "T");
+			row(o, "Risk ratio (RR)", &r.risk_ratio, "T");
+			row(o, "Risk difference (RD%)", &r.risk_difference, "T");
 			writeln!(o, "  (T = Taylor series; M = mid-p; F = Fisher exact)").unwrap();
 		}
 		StatisticsLevel::None => {}
 	}
-	writeln!(o).unwrap();
-	writeln!(
-		o,
-		"  {:<32}{:>10}  {:>12}  {:>12}",
-		"Statistical tests", "Chi-square", "1-tailed p", "2-tailed p"
-	)
-	.unwrap();
+}
+
+/// 2 x 2 tests (chi-squares, Fisher ...) for this statistics level.
+fn two_by_two_tests(o: &mut String, r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) {
 	match level {
 		StatisticsLevel::Minimal => {
 			writeln!(
@@ -193,7 +187,7 @@ fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> St
 				p(r.chi_mantel_haenszel.p)
 			)
 			.unwrap();
-			fisher_row(&mut o, r);
+			fisher_row(o, r);
 		}
 		StatisticsLevel::Intermediate => {
 			for (name, x) in [
@@ -211,7 +205,7 @@ fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> St
 				)
 				.unwrap();
 			}
-			fisher_row(&mut o, r);
+			fisher_row(o, r);
 		}
 		StatisticsLevel::Complete => {
 			for (name, x) in [
@@ -258,6 +252,22 @@ fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> St
 		}
 		StatisticsLevel::None => {}
 	}
+}
+
+fn two_by_two_with(r: &epi_stats::TwoByTwoResults, level: StatisticsLevel) -> String {
+	let mut o = String::new();
+	let pct = (r.confidence * 100.0).round();
+	writeln!(o, "  {:<32}{:>10}  {:>10}  {:>10}", "", "Estimate", "Lower", "Upper").unwrap();
+	writeln!(o, "  {:<32}{:>34}", "", format!("{pct}% confidence interval")).unwrap();
+	two_by_two_estimates(&mut o, r, level);
+	writeln!(o).unwrap();
+	writeln!(
+		o,
+		"  {:<32}{:>10}  {:>12}  {:>12}",
+		"Statistical tests", "Chi-square", "1-tailed p", "2-tailed p"
+	)
+	.unwrap();
+	two_by_two_tests(&mut o, r, level);
 	if r.lowest_expected < 5.0 {
 		writeln!(o).unwrap();
 		writeln!(
@@ -547,67 +557,8 @@ pub fn freq_with(t: &FreqTable, show: Show) -> String {
 	o
 }
 
-pub fn means(m: &MeansResult) -> String {
-	let mut o = String::new();
-	let w =
-		m.groups.iter()
-			.map(|(l, _)| l.chars().count())
-			.max()
-			.unwrap_or(0)
-			.max(m.by.as_deref().unwrap_or("").len())
-			.max(4) + 2;
-	let head = m.by.clone().unwrap_or_default();
-	writeln!(
-		o,
-		"\n  {} {}",
-		m.variable,
-		m.by.as_deref().map(|b| format!("by {b}")).unwrap_or_default()
-	)
-	.unwrap();
-	writeln!(
-		o,
-		"\n  {:<w$}{:>8} {:>12} {:>12} {:>12} {:>12}",
-		head, "Obs", "Total", "Mean", "Variance", "Std Dev"
-	)
-	.unwrap();
-	for (l, d) in &m.groups {
-		writeln!(
-			o,
-			"  {:<w$}{:>8} {:>12.4} {:>12.4} {:>12.4} {:>12.4}",
-			l, d.obs, d.total, d.mean, d.variance, d.std_dev
-		)
-		.unwrap();
-	}
-	writeln!(
-		o,
-		"\n  {:<w$}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}",
-		head, "Minimum", "25%", "Median", "75%", "Maximum", "Mode"
-	)
-	.unwrap();
-	for (l, d) in &m.groups {
-		let tie = if d.mode_tied { " (multiple)" } else { "" };
-		writeln!(
-			o,
-			"  {:<w$}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}{tie}",
-			l, d.min, d.p25, d.median, d.p75, d.max, d.mode
-		)
-		.unwrap();
-	}
-	if m.missing > 0 {
-		writeln!(o, "  ({} records with a missing value left out)", m.missing).unwrap();
-	}
-	let Some(t) = m.tests else {
-		let d = &m.groups[0].1;
-		writeln!(
-			o,
-			"\n  T statistic (mean = 0) = {}, df = {}, p = {}\n",
-			num(d.t_zero),
-			d.obs - 1.0,
-			p(d.t_zero_p)
-		)
-		.unwrap();
-		return o;
-	};
+/// MEANS tests: t-tests (two groups), ANOVA, Bartlett and Kruskal-Wallis.
+fn means_tests(o: &mut String, m: &MeansResult, t: epi_stats::means::GroupTests) {
 	if let Some((pooled, welch)) = t.t_tests {
 		writeln!(o, "\n  T-test (difference in means, first group minus second)").unwrap();
 		writeln!(
@@ -687,6 +638,70 @@ pub fn means(m: &MeansResult) -> String {
 		p(t.kruskal_wallis.p)
 	)
 	.unwrap();
+}
+
+pub fn means(m: &MeansResult) -> String {
+	let mut o = String::new();
+	let w =
+		m.groups.iter()
+			.map(|(l, _)| l.chars().count())
+			.max()
+			.unwrap_or(0)
+			.max(m.by.as_deref().unwrap_or("").len())
+			.max(4) + 2;
+	let head = m.by.clone().unwrap_or_default();
+	writeln!(
+		o,
+		"\n  {} {}",
+		m.variable,
+		m.by.as_deref().map(|b| format!("by {b}")).unwrap_or_default()
+	)
+	.unwrap();
+	writeln!(
+		o,
+		"\n  {:<w$}{:>8} {:>12} {:>12} {:>12} {:>12}",
+		head, "Obs", "Total", "Mean", "Variance", "Std Dev"
+	)
+	.unwrap();
+	for (l, d) in &m.groups {
+		writeln!(
+			o,
+			"  {:<w$}{:>8} {:>12.4} {:>12.4} {:>12.4} {:>12.4}",
+			l, d.obs, d.total, d.mean, d.variance, d.std_dev
+		)
+		.unwrap();
+	}
+	writeln!(
+		o,
+		"\n  {:<w$}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}",
+		head, "Minimum", "25%", "Median", "75%", "Maximum", "Mode"
+	)
+	.unwrap();
+	for (l, d) in &m.groups {
+		let tie = if d.mode_tied { " (multiple)" } else { "" };
+		writeln!(
+			o,
+			"  {:<w$}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}{tie}",
+			l, d.min, d.p25, d.median, d.p75, d.max, d.mode
+		)
+		.unwrap();
+	}
+	if m.missing > 0 {
+		writeln!(o, "  ({} records with a missing value left out)", m.missing).unwrap();
+	}
+	let Some(t) = m.tests else {
+		let d = &m.groups[0].1;
+		writeln!(
+			o,
+			"\n  T statistic (mean = 0) = {}, df = {}, p = {}\n",
+			num(d.t_zero),
+			d.obs - 1.0,
+			p(d.t_zero_p)
+		)
+		.unwrap();
+		return o;
+	};
+	means_tests(&mut o, m, t);
 	o
 }
 
@@ -1216,6 +1231,80 @@ pub fn p(v: f64) -> String {
 	}
 }
 
+/// MATCH 1:1: the pair table, McNemar and the pair odds ratio.
+fn matched_pairs(o: &mut String, t: &[u64; 4], a: &Option<epi_stats::matched::MatchedResult>) {
+	let g = |v: f64| if v.is_finite() { num(v) } else { "Undefined".into() };
+	writeln!(o, "\n  {:<22}{:>18}{:>20}", "", "Control exposed", "Control unexposed").unwrap();
+	writeln!(o, "  {:<22}{:>18}{:>20}", "Case exposed", t[0], t[1]).unwrap();
+	writeln!(o, "  {:<22}{:>18}{:>20}", "Case unexposed", t[2], t[3]).unwrap();
+	match a {
+		Some(a) => {
+			writeln!(
+				o,
+				"\n  {:<34}{:>10}  {:>10}  {:>10}",
+				"", "Estimate", "Lower", "Upper"
+			)
+			.unwrap();
+			let (tl, tu) = a.taylor.map_or(
+				("Undefined".to_string(), "Undefined".to_string()),
+				|(l, u)| (num(l), num(u)),
+			);
+			writeln!(
+				o,
+				"  {:<34}{:>10}  {:>10}  {:>10}  (Taylor)",
+				"Odds ratio (pairs X / Y)",
+				g(a.odds_ratio),
+				tl,
+				tu
+			)
+			.unwrap();
+			writeln!(
+				o,
+				"  {:<34}{:>10}  {:>10}  {:>10}  (exact)",
+				"",
+				"",
+				g(a.exact.0),
+				g(a.exact.1)
+			)
+			.unwrap();
+			writeln!(o, "\n  {:<34}{:>10}  {:>12}", "", "Chi-square", "p").unwrap();
+			writeln!(
+				o,
+				"  {:<34}{:>10}  {:>12}",
+				"McNemar, uncorrected",
+				num(a.mcnemar),
+				p(a.mcnemar_p)
+			)
+			.unwrap();
+			writeln!(
+				o,
+				"  {:<34}{:>10}  {:>12}",
+				"McNemar, corrected",
+				num(a.mcnemar_corrected),
+				p(a.mcnemar_corrected_p)
+			)
+			.unwrap();
+			writeln!(
+				o,
+				"  {:<34}{:>10}  {:>12}",
+				"Fisher exact",
+				"",
+				p(a.exact_p_two_tailed)
+			)
+			.unwrap();
+			writeln!(
+				o,
+				"  {:<34}{:>10}  {:>12}",
+				"Mid-p exact",
+				"",
+				p(a.mid_p_two_tailed)
+			)
+			.unwrap();
+		}
+		None => writeln!(o, "\n  No discordant pairs: nothing to estimate.").unwrap(),
+	}
+}
+
 /// MATCH: the sets, the pair table (1:1), MH and conditional odds ratios.
 pub fn matched(r: &crate::matched::MatchResult) -> String {
 	let mut o = String::new();
@@ -1246,78 +1335,7 @@ pub fn matched(r: &crate::matched::MatchResult) -> String {
 	}
 	let g = |v: f64| if v.is_finite() { num(v) } else { "Undefined".into() };
 	if let Some((t, a)) = &r.pairs {
-		writeln!(o, "\n  {:<22}{:>18}{:>20}", "", "Control exposed", "Control unexposed")
-			.unwrap();
-		writeln!(o, "  {:<22}{:>18}{:>20}", "Case exposed", t[0], t[1]).unwrap();
-		writeln!(o, "  {:<22}{:>18}{:>20}", "Case unexposed", t[2], t[3]).unwrap();
-		match a {
-			Some(a) => {
-				writeln!(
-					o,
-					"\n  {:<34}{:>10}  {:>10}  {:>10}",
-					"", "Estimate", "Lower", "Upper"
-				)
-				.unwrap();
-				let (tl, tu) = a.taylor.map_or(
-					("Undefined".to_string(), "Undefined".to_string()),
-					|(l, u)| (num(l), num(u)),
-				);
-				writeln!(
-					o,
-					"  {:<34}{:>10}  {:>10}  {:>10}  (Taylor)",
-					"Odds ratio (pairs X / Y)",
-					g(a.odds_ratio),
-					tl,
-					tu
-				)
-				.unwrap();
-				writeln!(
-					o,
-					"  {:<34}{:>10}  {:>10}  {:>10}  (exact)",
-					"",
-					"",
-					g(a.exact.0),
-					g(a.exact.1)
-				)
-				.unwrap();
-				writeln!(o, "\n  {:<34}{:>10}  {:>12}", "", "Chi-square", "p")
-					.unwrap();
-				writeln!(
-					o,
-					"  {:<34}{:>10}  {:>12}",
-					"McNemar, uncorrected",
-					num(a.mcnemar),
-					p(a.mcnemar_p)
-				)
-				.unwrap();
-				writeln!(
-					o,
-					"  {:<34}{:>10}  {:>12}",
-					"McNemar, corrected",
-					num(a.mcnemar_corrected),
-					p(a.mcnemar_corrected_p)
-				)
-				.unwrap();
-				writeln!(
-					o,
-					"  {:<34}{:>10}  {:>12}",
-					"Fisher exact",
-					"",
-					p(a.exact_p_two_tailed)
-				)
-				.unwrap();
-				writeln!(
-					o,
-					"  {:<34}{:>10}  {:>12}",
-					"Mid-p exact",
-					"",
-					p(a.mid_p_two_tailed)
-				)
-				.unwrap();
-			}
-			None => writeln!(o, "\n  No discordant pairs: nothing to estimate.")
-				.unwrap(),
-		}
+		matched_pairs(&mut o, t, a);
 	}
 	writeln!(o, "\n  {:<34}{:>10}  {:>10}  {:>10}", "", "Estimate", "Lower", "Upper").unwrap();
 	match &r.mh {
