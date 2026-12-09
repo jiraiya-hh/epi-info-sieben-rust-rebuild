@@ -276,7 +276,8 @@ impl App {
         }
         match Project::open(&self.resolved()) {
             Ok(p) => {
-                if !epi_data::db::is_url(&self.path) {
+                // tests leave the real recent list alone
+                if !epi_data::db::is_url(&self.path) && !cfg!(test) {
                     epi_ui::recent::add(&self.resolved());
                 }
                 self.forms = p.form_names().unwrap_or_default();
@@ -971,6 +972,8 @@ impl App {
         use checkcode::AskKind;
         let mut done: Option<Option<String>> = None;
         let mut problem = String::new();
+        // a typed answer: Enter pressed in the box, and the answer if valid
+        let (mut typed, mut answer): (Option<bool>, Option<String>) = (None, None);
         egui::Modal::new(egui::Id::unique("check-code-question")).show(ctx, |ui| {
             ui.set_max_width(420.0);
             ui.heading(if ask.title.is_empty() { "Question" } else { &ask.title });
@@ -991,7 +994,7 @@ impl App {
                 kind => {
                     let r = ui.text_edit_singleline(&mut self.cc_answer);
                     r.request_focus();
-                    let ok = ui.button("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                    typed = Some(r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                     let text = self.cc_answer.trim().to_string();
                     let valid = match kind {
                         AskKind::Number => text.is_empty() || text.parse::<f64>().is_ok(),
@@ -1001,12 +1004,20 @@ impl App {
                     if !valid {
                         problem = if matches!(kind, AskKind::Number) { "Type a number.".into() } else { "Type a date, e.g. 2024-03-01.".into() };
                     }
-                    if ok && valid { done = Some(Some(text)); }
+                    answer = valid.then_some(text);
                 }
             }
             if !problem.is_empty() { ui.colored_label(ui.visuals().error_fg_color, &problem); }
             ui.add_space(4.0);
-            if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(None); }
+            // OK and Cancel side by side, OK first
+            ui.horizontal(|ui| {
+                if let Some(enter) = typed {
+                    let ok = ui.button("OK").clicked() || enter;
+                    if ok { if let Some(t) = answer.take() { done = Some(Some(t)); } }
+                }
+                if ui.button("Cancel").clicked() { done = Some(None); }
+            });
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(None); }
         });
         if let Some(answer) = done {
             self.cc_answer.clear();

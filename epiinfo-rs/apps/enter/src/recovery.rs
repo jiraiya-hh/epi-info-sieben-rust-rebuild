@@ -23,6 +23,10 @@ pub struct Pending {
 }
 
 pub fn file() -> Option<PathBuf> {
+    // tests never read or remove the real copy
+    if cfg!(test) {
+        return None;
+    }
     epi_ui::settings::dir().map(|d| d.join("enter-recovery.json"))
 }
 

@@ -161,7 +161,7 @@ impl App {
 
     fn open_data(&mut self) {
         self.parts = epi_data::parts(&self.data_path()).unwrap_or_default();
-        if !self.parts.is_empty() && self.data_path().is_file() {
+        if !self.parts.is_empty() && self.data_path().is_file() && !cfg!(test) {
             epi_ui::recent::add(&self.data_path());
         }
         if !self.parts.is_empty() && !self.parts.iter().any(|p| p.eq_ignore_ascii_case(self.dash.form.trim())) {

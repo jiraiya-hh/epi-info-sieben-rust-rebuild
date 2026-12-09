@@ -214,7 +214,9 @@ impl App {
                 app.open();
             } else {
                 // a project or data file (from the start window): read it
-                epi_ui::recent::add(&f);
+                if !cfg!(test) {
+                    epi_ui::recent::add(&f);
+                }
                 // a project with several forms: start with the first; the
                 // status names the others
                 let parts = epi_data::parts(&f).unwrap_or_default();
