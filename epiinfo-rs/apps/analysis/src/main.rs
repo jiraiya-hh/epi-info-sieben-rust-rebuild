@@ -422,58 +422,9 @@ impl App {
 			.show(ctx, |ui| {
 				ui.label(&a.ask.prompt);
 				ui.add_space(6.0);
-				let mut enter = false;
-				match &a.ask.kind {
-					AskKind::Message => {}
-					AskKind::YesNo => {
-						if let Some(v) = yes_no_buttons(ui) {
-							done = Some(Some(v));
-						}
-					}
-					AskKind::Choice(c) => {
-						egui::ScrollArea::vertical()
-							.max_height(260.0)
-							.show(ui, |ui| {
-								for v in c {
-									ui.radio_value(
-										&mut a.answer,
-										v.clone(),
-										v,
-									);
-								}
-							});
-					}
-					k => {
-						let hint = ask_hint(k);
-						ui.horizontal(|ui| {
-							let r = ui.add(egui::TextEdit::singleline(
-								&mut a.answer,
-							)
-							.hint_text(hint.as_str())
-							.desired_width(240.0));
-							r.request_focus();
-							enter =
-								r.lost_focus()
-									&& ui.input(|i| {
-										i.key_pressed(egui::Key::Enter)
-									});
-							if let AskKind::File { write, extensions } =
-								k
-							{
-								choose_file(
-									ui,
-									&mut self.files,
-									(
-										a.ask.title
-											.as_str(),
-										a.answer.as_str(),
-									),
-									write,
-									extensions,
-								);
-							}
-						});
-					}
+				let (answered, enter) = ask_body(ui, a, &mut self.files);
+				if answered.is_some() {
+					done = answered;
 				}
 				ui.add_space(6.0);
 				ui.horizontal(|ui| {
@@ -818,10 +769,9 @@ impl App {
 			});
 		if insert {
 			if let Ok(c) = d.command() {
-				if let Dialog::Read(r) = &d {
-					if !run {
-						self.preview_read(ctx, r);
-					}
+				match &d {
+					Dialog::Read(r) if !run => self.preview_read(ctx, r),
+					_ => {}
 				}
 				self.insert(ctx, &c, true);
 				if run {
@@ -1035,6 +985,22 @@ fn output_html(
 	)
 }
 
+/// A column's first 30 distinct values (as labels), sorted.
+fn first_values(c: &epi_data::Column, rows: usize) -> Vec<String> {
+	let mut v: Vec<String> = Vec::new();
+	for l in (0..rows).filter_map(|i| c.label(i)) {
+		if v.contains(&l) {
+			continue;
+		}
+		v.push(l);
+		if v.len() >= 30 {
+			break;
+		}
+	}
+	v.sort();
+	v
+}
+
 /// Variables and their first distinct values, for the dialogs.
 fn vars_of(d: &epi_data::Dataset) -> Vars {
 	Vars {
@@ -1042,21 +1008,7 @@ fn vars_of(d: &epi_data::Dataset) -> Vars {
 		values: d
 			.columns
 			.iter()
-			.map(|c| {
-				let mut v: Vec<String> = Vec::new();
-				for i in 0..d.rows() {
-					if let Some(l) = c.label(i) {
-						if !v.contains(&l) {
-							v.push(l);
-							if v.len() >= 30 {
-								break;
-							}
-						}
-					}
-				}
-				v.sort();
-				(c.name.clone(), v)
-			})
+			.map(|c| (c.name.clone(), first_values(c, d.rows())))
 			.collect(),
 	}
 }
@@ -1145,6 +1097,62 @@ impl App {
 		});
 	}
 
+	/// The program's Open…, Save and More (Save as…, file name, New).
+	fn file_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+		if ui.button("Open…").on_hover_text("Open a program (.pgm)").clicked() {
+			self.files.show(
+				ctx,
+				"open",
+				"Open a program",
+				epi_ui::files::start_dir(&self.path),
+				epi_ui::files::PROGRAM,
+				None,
+			);
+		}
+		if ui.button("Save")
+			.on_hover_text(if self.path.trim().is_empty() {
+				"Choose where to save".to_string()
+			} else {
+				format!("Save to {}", self.path.trim())
+			})
+			.clicked()
+		{
+			if self.path.trim().is_empty() {
+				self.files.show(
+					ctx,
+					"save",
+					"Save the program",
+					epi_ui::files::start_dir(""),
+					epi_ui::files::PROGRAM,
+					Some("analysis.pgm"),
+				);
+			} else {
+				self.save();
+			}
+		}
+		ui.menu_button("More", |ui| {
+			if ui.button("Save as…").clicked() {
+				let name = epi_ui::files::file_name(&self.path, "analysis.pgm");
+				self.files.show(
+					ctx,
+					"save",
+					"Save the program",
+					epi_ui::files::start_dir(&self.path),
+					epi_ui::files::PROGRAM,
+					Some(&name),
+				);
+			}
+			ui.add(egui::TextEdit::singleline(&mut self.path)
+				.hint_text("no file yet")
+				.desired_width(220.0));
+			if ui.button("New").clicked() {
+				self.preview = None;
+				self.program.clear();
+				self.path.clear();
+			}
+		});
+	}
+
 	/// Bottom: the toolbar and the program editor.
 	fn editor_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		egui::Panel::bottom("editor").resizable(true).default_size(260.0).show(ui, |ui| {
@@ -1172,64 +1180,7 @@ impl App {
 					self.run_selection(ctx);
 				}
 				ui.separator();
-				if ui.button("Open…")
-					.on_hover_text("Open a program (.pgm)")
-					.clicked()
-				{
-					self.files.show(
-						ctx,
-						"open",
-						"Open a program",
-						epi_ui::files::start_dir(&self.path),
-						epi_ui::files::PROGRAM,
-						None,
-					);
-				}
-				if ui.button("Save")
-					.on_hover_text(if self.path.trim().is_empty() {
-						"Choose where to save".to_string()
-					} else {
-						format!("Save to {}", self.path.trim())
-					})
-					.clicked()
-				{
-					if self.path.trim().is_empty() {
-						self.files.show(
-							ctx,
-							"save",
-							"Save the program",
-							epi_ui::files::start_dir(""),
-							epi_ui::files::PROGRAM,
-							Some("analysis.pgm"),
-						);
-					} else {
-						self.save();
-					}
-				}
-				ui.menu_button("More", |ui| {
-					if ui.button("Save as…").clicked() {
-						let name = epi_ui::files::file_name(
-							&self.path,
-							"analysis.pgm",
-						);
-						self.files.show(
-							ctx,
-							"save",
-							"Save the program",
-							epi_ui::files::start_dir(&self.path),
-							epi_ui::files::PROGRAM,
-							Some(&name),
-						);
-					}
-					ui.add(egui::TextEdit::singleline(&mut self.path)
-						.hint_text("no file yet")
-						.desired_width(220.0));
-					if ui.button("New").clicked() {
-						self.preview = None;
-						self.program.clear();
-						self.path.clear();
-					}
-				});
+				self.file_buttons(ui, ctx);
 				ui.separator();
 				ui.label(egui::RichText::new(&self.status).weak());
 			});
@@ -1266,14 +1217,12 @@ impl App {
 						.desired_width(f32::INFINITY));
 				}
 				let f = self.var_filter.to_lowercase();
-				egui::ScrollArea::vertical()
+				insert = egui::ScrollArea::vertical()
 					.id_salt("vars-scroll")
 					.max_height(ui.available_height())
-					.show(ui, |ui| {
-						if let Some(name) = variable_rows(ui, vars, &f) {
-							insert = Some((name, false));
-						}
-					});
+					.show(ui, |ui| variable_rows(ui, vars, &f))
+					.inner
+					.map(|name| (name, false));
 			});
 		} else {
 			ui.add_space(8.0);
@@ -1329,52 +1278,54 @@ impl App {
 		}
 	}
 
+	/// "Output", then Save as web page and Clear, then links to the last
+	/// saved page and its folder.
+	fn output_header(&mut self, ui: &mut egui::Ui) {
+		ui.heading("Output");
+		if !self.output.is_empty() {
+			if ui.small_button("Save as web page")
+				.on_hover_text(
+					"Results and graphs as an .html file, next to the program",
+				)
+				.clicked()
+			{
+				self.save_as = Some(self.suggested_output_path());
+			}
+			if ui.small_button("Clear").clicked() {
+				self.output.clear();
+			}
+		}
+		if let Some(f) = self.last_saved.clone() {
+			ui.separator();
+			let name = f
+				.file_name()
+				.map(|n| n.to_string_lossy().to_string())
+				.unwrap_or_default();
+			ui.label(egui::RichText::new(format!("Saved: {name}")).small().weak())
+				.on_hover_text(f.display().to_string());
+			if ui.small_button("Open page")
+				.on_hover_text("Open it in the web browser")
+				.clicked()
+			{
+				self.status = open_with_desktop(&f);
+			}
+			if ui.small_button("Open folder")
+				.on_hover_text(
+					f.parent()
+						.map(|p| p.display().to_string())
+						.unwrap_or_default(),
+				)
+				.clicked()
+			{
+				self.status = open_with_desktop(f.parent().unwrap_or(&f));
+			}
+		}
+	}
+
 	/// Centre: the output.
 	fn output_panel(&mut self, ui: &mut egui::Ui) {
 		egui::CentralPanel::default().show(ui, |ui| {
-			ui.horizontal(|ui| {
-				ui.heading("Output");
-				if !self.output.is_empty() {
-					if ui
-						.small_button("Save as web page")
-						.on_hover_text("Results and graphs as an .html file, next to the program")
-						.clicked()
-					{
-						self.save_as = Some(self.suggested_output_path());
-					}
-					if ui.small_button("Clear").clicked() {
-						self.output.clear();
-					}
-				}
-				if let Some(f) = self.last_saved.clone() {
-					ui.separator();
-					let name = f
-						.file_name()
-						.map(|n| n.to_string_lossy().to_string())
-						.unwrap_or_default();
-					ui.label(egui::RichText::new(format!("Saved: {name}"))
-						.small()
-						.weak())
-						.on_hover_text(f.display().to_string());
-					if ui.small_button("Open page")
-						.on_hover_text("Open it in the web browser")
-						.clicked()
-					{
-						self.status = open_with_desktop(&f);
-					}
-					if ui.small_button("Open folder")
-						.on_hover_text(
-							f.parent()
-								.map(|p| p.display().to_string())
-								.unwrap_or_default(),
-						)
-						.clicked()
-					{
-						self.status =
-							open_with_desktop(f.parent().unwrap_or(&f));
-					}
-				}
-			});
+			ui.horizontal(|ui| self.output_header(ui));
 			ui.separator();
 			ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
 			egui::ScrollArea::both().auto_shrink(false).stick_to_bottom(true).show(
@@ -1538,6 +1489,54 @@ fn main() -> eframe::Result {
 			Ok(Box::new(app))
 		}),
 	)
+}
+
+/// The DIALOG box's answer part: Yes/No buttons, a list of choices, or a
+/// box to type in (with "Choose…" for files). Returns (the answer when a
+/// button gave one, Enter pressed in the box).
+fn ask_body(
+	ui: &mut egui::Ui,
+	a: &mut Asking,
+	files: &mut epi_ui::files::FileWindow,
+) -> (Option<Option<String>>, bool) {
+	let mut done = None;
+	let mut enter = false;
+	match &a.ask.kind {
+		AskKind::Message => {}
+		AskKind::YesNo => {
+			if let Some(v) = yes_no_buttons(ui) {
+				done = Some(Some(v));
+			}
+		}
+		AskKind::Choice(c) => {
+			egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+				for v in c {
+					ui.radio_value(&mut a.answer, v.clone(), v);
+				}
+			});
+		}
+		k => {
+			let hint = ask_hint(k);
+			ui.horizontal(|ui| {
+				let r = ui.add(egui::TextEdit::singleline(&mut a.answer)
+					.hint_text(hint.as_str())
+					.desired_width(240.0));
+				r.request_focus();
+				enter = r.lost_focus()
+					&& ui.input(|i| i.key_pressed(egui::Key::Enter));
+				if let AskKind::File { write, extensions } = k {
+					choose_file(
+						ui,
+						files,
+						(a.ask.title.as_str(), a.answer.as_str()),
+						write,
+						extensions,
+					);
+				}
+			});
+		}
+	}
+	(done, enter)
 }
 
 /// The command tree, one collapsible group per kind of command.
