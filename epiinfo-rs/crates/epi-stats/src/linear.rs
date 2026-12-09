@@ -127,40 +127,11 @@ pub fn linear_fit(
 		})
 		.collect();
 	let mut qty: Vec<f64> = (0..n).map(|i| sw[i] * y[i]).collect();
-	let mut r = vec![vec![0.0; k]; k];
 	let scale =
 		a.iter().map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt())
 			.fold(0.0_f64, f64::max)
 			.max(1e-300);
-	// Householder: reduce column j below the diagonal, applying to later
-	// columns and to y
-	for j in 0..k {
-		let norm = a[j][j..].iter().map(|v| v * v).sum::<f64>().sqrt();
-		if norm <= 1e-10 * scale {
-			return Err(LinearError::Singular);
-		}
-		let alpha = if a[j][j] > 0.0 { -norm } else { norm };
-		let mut v: Vec<f64> = a[j][j..].to_vec();
-		v[0] -= alpha;
-		let vv: f64 = v.iter().map(|t| t * t).sum();
-		let reflect = |col: &mut [f64]| {
-			let d: f64 = v.iter().zip(col.iter()).map(|(p, q)| p * q).sum::<f64>()
-				* 2.0 / vv;
-			for (c, vi) in col.iter_mut().zip(&v) {
-				*c -= d * vi;
-			}
-		};
-		for c in j..k {
-			reflect(&mut a[c][j..]);
-		}
-		reflect(&mut qty[j..]);
-		for c in j..k {
-			r[j][c] = a[c][j];
-		}
-		if r[j][j].abs() <= 1e-10 * scale {
-			return Err(LinearError::Singular);
-		}
-	}
+	let r = householder(&mut a, &mut qty, scale)?;
 	// coefficients: back substitution R b = (Qᵀy)[..k]
 	let mut b = vec![0.0; k];
 	for i in (0..k).rev() {
@@ -235,6 +206,46 @@ pub fn linear_fit(
 		spearman,
 		n,
 	})
+}
+
+/// Householder QR of the columns `a` (reducing each below the diagonal
+/// and applying the same reflections to `qty`); returns R. `Singular`
+/// when a column is (nearly) a combination of earlier ones.
+fn householder(
+	a: &mut [Vec<f64>],
+	qty: &mut [f64],
+	scale: f64,
+) -> Result<Vec<Vec<f64>>, LinearError> {
+	let k = a.len();
+	let mut r = vec![vec![0.0; k]; k];
+	for j in 0..k {
+		let norm = a[j][j..].iter().map(|v| v * v).sum::<f64>().sqrt();
+		if norm <= 1e-10 * scale {
+			return Err(LinearError::Singular);
+		}
+		let alpha = if a[j][j] > 0.0 { -norm } else { norm };
+		let mut v: Vec<f64> = a[j][j..].to_vec();
+		v[0] -= alpha;
+		let vv: f64 = v.iter().map(|t| t * t).sum();
+		let reflect = |col: &mut [f64]| {
+			let d: f64 = v.iter().zip(col.iter()).map(|(p, q)| p * q).sum::<f64>()
+				* 2.0 / vv;
+			for (c, vi) in col.iter_mut().zip(&v) {
+				*c -= d * vi;
+			}
+		};
+		for c in j..k {
+			reflect(&mut a[c][j..]);
+		}
+		reflect(&mut qty[j..]);
+		for c in j..k {
+			r[j][c] = a[c][j];
+		}
+		if r[j][j].abs() <= 1e-10 * scale {
+			return Err(LinearError::Singular);
+		}
+	}
+	Ok(r)
 }
 
 /// Pearson's r (frequency weights `w`) with t = r·√((N−2)/(1−r²)), df

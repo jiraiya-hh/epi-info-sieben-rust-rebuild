@@ -115,13 +115,7 @@ pub fn logistic_fit(
 	let loglik = |b: &[f64]| -> f64 {
 		(0..n).map(|i| {
 			let eta: f64 = row(i).iter().zip(b).map(|(a, c)| a * c).sum();
-			// log(1 + e^eta) computed stably
-			let l1p = if eta > 0.0 {
-				eta + (-eta).exp().ln_1p()
-			} else {
-				eta.exp().ln_1p()
-			};
-			wt(i) * (y[i] * eta - l1p)
+			wt(i) * (y[i] * eta - log1p_exp(eta))
 		})
 		.sum()
 	};
@@ -141,11 +135,7 @@ pub fn logistic_fit(
 				}
 			}
 		}
-		for a in 0..k {
-			for c in a + 1..k {
-				h[a][c] = h[c][a];
-			}
-		}
+		fill_upper(&mut h);
 		(g, h)
 	};
 
@@ -170,27 +160,13 @@ pub fn logistic_fit(
 		converged = false;
 		vec![vec![f64::NAN; k]; k]
 	});
-	let z_crit = normal_quantile(0.5 + confidence / 2.0);
-	let mut terms: Vec<Term> = (0..k)
-		.map(|j| {
-			let se = cov[j][j].abs().sqrt();
-			let z = b[j] / se;
-			Term {
-				name: if intercept && j == k - 1 {
-					"CONSTANT".into()
-				} else {
-					names[j].clone()
-				},
-				coef: b[j],
-				se,
-				z,
-				p: 2.0 * normal_sf(z.abs()),
-				odds_ratio: b[j].exp(),
-				lower: (b[j] - z_crit * se).exp(),
-				upper: (b[j] + z_crit * se).exp(),
-			}
-		})
-		.collect();
+	let mut terms = wald_terms(&b, &cov, confidence, |j| {
+		if intercept && j == k - 1 {
+			"CONSTANT".into()
+		} else {
+			names[j].clone()
+		}
+	});
 	// Epi Info prints no odds ratio for the constant.
 	if let Some(c) = terms.last_mut().filter(|_| intercept) {
 		c.odds_ratio = f64::NAN;
@@ -212,6 +188,52 @@ pub fn logistic_fit(
 		score: (score, df, chi2_sf(score, df)),
 		n,
 	})
+}
+
+/// log(1 + e^eta), computed stably.
+fn log1p_exp(eta: f64) -> f64 {
+	if eta > 0.0 {
+		eta + (-eta).exp().ln_1p()
+	} else {
+		eta.exp().ln_1p()
+	}
+}
+
+/// Copies the lower triangle of a square matrix to the upper one.
+fn fill_upper(h: &mut [Vec<f64>]) {
+	let k = h.len();
+	for a in 0..k {
+		for c in a + 1..k {
+			h[a][c] = h[c][a];
+		}
+	}
+}
+
+/// Wald terms: coefficient, standard error, z, p, and the odds ratio with
+/// its `confidence` limits; `name(j)` names coefficient j.
+fn wald_terms(
+	b: &[f64],
+	cov: &[Vec<f64>],
+	confidence: f64,
+	name: impl Fn(usize) -> String,
+) -> Vec<Term> {
+	let z_crit = normal_quantile(0.5 + confidence / 2.0);
+	(0..b.len())
+		.map(|j| {
+			let se = cov[j][j].abs().sqrt();
+			let z = b[j] / se;
+			Term {
+				name: name(j),
+				coef: b[j],
+				se,
+				z,
+				p: 2.0 * normal_sf(z.abs()),
+				odds_ratio: b[j].exp(),
+				lower: (b[j] - z_crit * se).exp(),
+				upper: (b[j] + z_crit * se).exp(),
+			}
+		})
+		.collect()
 }
 
 /// Newton–Raphson from `b` with step halving; converged when no
@@ -254,6 +276,87 @@ pub(crate) fn newton(
 	(b, ll, converged, iterations)
 }
 
+/// A log-likelihood with its gradient and information matrix.
+type LikDerivs = (f64, Vec<f64>, Vec<Vec<f64>>);
+
+/// Conditional log-likelihood of `b` over the informative `sets`, with its
+/// gradient and information when `want_derivs`.
+fn clogit_eval(
+	sets: &[(Vec<usize>, usize)],
+	x: &[Vec<f64>],
+	y: &[f64],
+	b: &[f64],
+	want_derivs: bool,
+) -> LikDerivs {
+	let k = b.len();
+	let mut ll = 0.0;
+	let mut g = vec![0.0; k];
+	let mut h = vec![vec![0.0; k]; k];
+	for (recs, m) in sets {
+		let m = *m;
+		let eta: Vec<f64> = recs
+			.iter()
+			.map(|&i| x[i].iter().zip(b).map(|(a, c)| a * c).sum())
+			.collect();
+		// shift for stability: every subset has m members
+		let shift = eta.iter().copied().fold(f64::MIN, f64::max);
+		let r: Vec<f64> = eta.iter().map(|e| (e - shift).exp()).collect();
+		// bk[j] = sum over subsets of size j of the product of r;
+		// dk[j][a], ek[j][a][c] its first and second derivatives
+		let mut bk = vec![0.0; m + 1];
+		bk[0] = 1.0;
+		let mut dk = vec![vec![0.0; k]; m + 1];
+		let mut ek = vec![vec![vec![0.0; k]; k]; if want_derivs { m + 1 } else { 0 }];
+		for (idx, &i) in recs.iter().enumerate() {
+			let xi = &x[i];
+			let top = m.min(idx + 1);
+			for j in (1..=top).rev() {
+				let rb = r[idx] * bk[j - 1];
+				if want_derivs {
+					for a in 0..k {
+						for c in 0..=a {
+							let v = r[idx]
+								* (ek[j - 1][a][c]
+									+ xi[a] * dk[j - 1][c] + xi[c]
+									* dk[j - 1][a] + xi[a]
+									* xi[c] * bk
+									[j - 1]);
+							ek[j][a][c] += v;
+						}
+					}
+					for a in 0..k {
+						dk[j][a] += r[idx] * dk[j - 1][a] + xi[a] * rb;
+					}
+				}
+				bk[j] += rb;
+			}
+		}
+		let case_eta: f64 = recs
+			.iter()
+			.zip(&eta)
+			.filter(|(i, _)| y[**i] > 0.5)
+			.map(|(_, e)| e - shift)
+			.sum();
+		ll += case_eta - bk[m].ln();
+		if want_derivs {
+			for a in 0..k {
+				let sx: f64 = recs
+					.iter()
+					.filter(|&&i| y[i] > 0.5)
+					.map(|&i| x[i][a])
+					.sum();
+				g[a] += sx - dk[m][a] / bk[m];
+				for c in 0..=a {
+					h[a][c] += ek[m][a][c] / bk[m]
+						- dk[m][a] * dk[m][c] / (bk[m] * bk[m]);
+				}
+			}
+		}
+	}
+	fill_upper(&mut h);
+	(ll, g, h)
+}
+
 /// Conditional logistic regression for matched sets (LOGISTIC with
 /// MATCHVAR): `set[i]` names record i's matched set. Uses the exact
 /// conditional likelihood for any number of cases per set (R's
@@ -292,81 +395,7 @@ pub fn conditional_logistic(
 	let n: usize = sets.iter().map(|(r, _)| r.len()).sum();
 
 	// ℓ, gradient and information summed over sets
-	let eval = |b: &[f64], want_derivs: bool| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-		let mut ll = 0.0;
-		let mut g = vec![0.0; k];
-		let mut h = vec![vec![0.0; k]; k];
-		for (recs, m) in &sets {
-			let m = *m;
-			let eta: Vec<f64> = recs
-				.iter()
-				.map(|&i| x[i].iter().zip(b).map(|(a, c)| a * c).sum())
-				.collect();
-			// shift for stability: every subset has m members
-			let shift = eta.iter().copied().fold(f64::MIN, f64::max);
-			let r: Vec<f64> = eta.iter().map(|e| (e - shift).exp()).collect();
-			// bk[j] = sum over subsets of size j of the product of r;
-			// dk[j][a], ek[j][a][c] its first and second derivatives
-			let mut bk = vec![0.0; m + 1];
-			bk[0] = 1.0;
-			let mut dk = vec![vec![0.0; k]; m + 1];
-			let mut ek =
-				vec![vec![vec![0.0; k]; k]; if want_derivs { m + 1 } else { 0 }];
-			for (idx, &i) in recs.iter().enumerate() {
-				let xi = &x[i];
-				let top = m.min(idx + 1);
-				for j in (1..=top).rev() {
-					let rb = r[idx] * bk[j - 1];
-					if want_derivs {
-						for a in 0..k {
-							for c in 0..=a {
-								let v = r[idx]
-									* (ek[j - 1][a][c]
-										+ xi[a] * dk
-											[j - 1][c] + xi[c] * dk
-										[j - 1][a] + xi[a]
-										* xi[c]
-										* bk[j - 1]);
-								ek[j][a][c] += v;
-							}
-						}
-						for a in 0..k {
-							dk[j][a] +=
-								r[idx] * dk[j - 1][a] + xi[a] * rb;
-						}
-					}
-					bk[j] += rb;
-				}
-			}
-			let case_eta: f64 = recs
-				.iter()
-				.zip(&eta)
-				.filter(|(i, _)| y[**i] > 0.5)
-				.map(|(_, e)| e - shift)
-				.sum();
-			ll += case_eta - bk[m].ln();
-			if want_derivs {
-				for a in 0..k {
-					let sx: f64 = recs
-						.iter()
-						.filter(|&&i| y[i] > 0.5)
-						.map(|&i| x[i][a])
-						.sum();
-					g[a] += sx - dk[m][a] / bk[m];
-					for c in 0..=a {
-						h[a][c] += ek[m][a][c] / bk[m]
-							- dk[m][a] * dk[m][c] / (bk[m] * bk[m]);
-					}
-				}
-			}
-		}
-		for a in 0..k {
-			for c in a + 1..k {
-				h[a][c] = h[c][a];
-			}
-		}
-		(ll, g, h)
-	};
+	let eval = |b: &[f64], want_derivs: bool| clogit_eval(&sets, x, y, b, want_derivs);
 	let loglik = |b: &[f64]| eval(b, false).0;
 	let grad_info = |b: &[f64]| {
 		let (_, g, h) = eval(b, true);
@@ -383,23 +412,7 @@ pub fn conditional_logistic(
 		converged = false;
 		vec![vec![f64::NAN; k]; k]
 	});
-	let z_crit = normal_quantile(0.5 + confidence / 2.0);
-	let terms = (0..k)
-		.map(|j| {
-			let se = cov[j][j].abs().sqrt();
-			let z = b[j] / se;
-			Term {
-				name: names[j].clone(),
-				coef: b[j],
-				se,
-				z,
-				p: 2.0 * normal_sf(z.abs()),
-				odds_ratio: b[j].exp(),
-				lower: (b[j] - z_crit * se).exp(),
-				upper: (b[j] + z_crit * se).exp(),
-			}
-		})
-		.collect();
+	let terms = wald_terms(&b, &cov, confidence, |j| names[j].clone());
 	let df = k as f64;
 	let lr = -2.0 * (ll0 - ll);
 	let score =
