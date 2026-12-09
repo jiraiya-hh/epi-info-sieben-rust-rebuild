@@ -24,7 +24,7 @@ own code, R and CDC's sample projects.
 ## Release notes for 0.1.9
 
 - Opens Epi Info 7 projects as they are: `.prj` project files and Access 2007 `.accdb` as well as `.mdb`. CDC's own sample programs run from start to end.
-- Every Classic Analysis command in the user guide's chapter 13 now works, except Cox time functions: RUNPGM from a project, IF blocks with any command, DEFINE scopes, TYPEOUT styles, SET STATISTICS levels, DISPLAY OUTTABLE and more. Every function and operator in chapter 14 works too ([chapter 14 checklist](docs/chapter-14.md)).
+- Every Classic Analysis command in the user guide's chapter 13 now works, including Cox time functions: RUNPGM from a project, IF blocks with any command, DEFINE scopes, TYPEOUT styles, SET STATISTICS levels, DISPLAY OUTTABLE and more. Every function and operator in chapter 14 works too ([chapter 14 checklist](docs/chapter-14.md)).
 - DELETE works as in Epi Info 7, with a clear warning and a backup copy made first.
 - Enter's check code can ask questions (DIALOG), close the form (QUIT) and check for duplicates (ISUNIQUE); all 26 coded CDC sample forms are read in full.
 - Matched pairs show both the exact and the mid-p exact value; results that differ from Epi Info 7 are listed in one table, each with the reason.
@@ -233,8 +233,9 @@ samples (`survey`), weights, MATCH (`clogit`, `mantelhaen.test`).
 Kept to match Epi Info: 1.64, 1.96 and 2.58 for 90, 95 and 99%, and 1.96 for
 the risk-difference interval.
 
-Added here: COXPH with STRATAVAR fits a stratified model, and MATCH and MAP
-run as commands.
+Added here: COXPH with STRATAVAR fits a stratified model, COXPH time
+functions (`AGE :LN(STIME):`) fit the extended Cox model (checked against R
+`coxph(tt = )`), and MATCH and MAP run as commands.
 
 ## Licence
 

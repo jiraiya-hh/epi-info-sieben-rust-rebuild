@@ -200,7 +200,7 @@ pub enum Stmt {
     /// WRITE [REPLACE|APPEND] "Text"|"Epi7" {file}[:table] * [EXCEPT vars] | vars
     Write { mode: Option<String>, format: String, path: String, table: Option<String>, vars: Vec<String>, except: Vec<String> },
     /// COXPH time = terms * status (failure value) [STRATAVAR=...]
-    CoxPh { time: String, terms: Vec<crate::TermSpec>, status: String, failure: String, strata: Vec<String>, confidence: f64, weight: Option<String> },
+    CoxPh { time: String, terms: Vec<crate::TermSpec>, time_fns: Vec<Option<crate::TimeFunction>>, status: String, failure: String, strata: Vec<String>, confidence: f64, weight: Option<String> },
     /// REGRESS outcome = terms [PVALUE=95%]
     /// `intercept: false` with NOINTERCEPT.
     Regress { outcome: String, terms: Vec<crate::TermSpec>, confidence: f64, weight: Option<String>, intercept: bool },
@@ -705,16 +705,26 @@ impl Parser {
     fn coxph(&mut self, line: usize) -> Result<Stmt, ParseError> {
         let time = self.ident("the survival time variable")?;
         self.expect_op("=")?;
-        let mut terms = Vec::new();
+        let (mut terms, mut time_fns) = (Vec::new(), Vec::new());
         while !self.is_op("*") {
             if self.at_eol() {
                 return Err(self.err("COXPH needs '*' and the status variable after the terms, e.g. COXPH TIME = AGE * DIED (1)"));
             }
-            if self.is_op(":") {
-                self.rest_of_line();
-                return Ok(Stmt::Unsupported { command: "COXPH with a time function".into(), line });
-            }
             terms.push(crate::TermSpec { vars: vec![self.base_term()?] });
+            // AGE :LN(STIME): — a time function (extended Cox model)
+            time_fns.push(if self.is_op(":") {
+                self.pos += 1;
+                let start = self.pos;
+                let expr = self.expr()?;
+                let text = tokens_text(&self.toks[start..self.pos]);
+                if !self.is_op(":") {
+                    return Err(self.err("a COXPH time function ends with ':', e.g. AGE :LN(STIME):"));
+                }
+                self.pos += 1;
+                Some(crate::TimeFunction { expr, text })
+            } else {
+                None
+            });
         }
         self.pos += 1; // '*'
         let status = self.ident("the status (censoring) variable")?;
@@ -750,7 +760,7 @@ impl Parser {
         if terms.is_empty() {
             return Err(self.err_at(line, "COXPH needs at least one term".into()));
         }
-        Ok(Stmt::CoxPh { time, terms, status, failure, strata, confidence, weight })
+        Ok(Stmt::CoxPh { time, terms, time_fns, status, failure, strata, confidence, weight })
     }
 
     /// KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) [TIMEUNIT="weeks"] ...
@@ -1882,4 +1892,20 @@ TYPEOUT "Done"
         assert!(matches!(&p[4].stmt, Stmt::Typeout { text, style } if text == "Hi" && effects(style).is_empty() && style.notes == ["STRIKEOUT is not a TYPEOUT effect; ignored".to_string()]));
         assert!(matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1")));
     }
+}
+
+/// Source text of a token run, for output labels: `LN(STIME)`, `STIME - 10`.
+fn tokens_text(toks: &[Token]) -> String {
+    let mut out = String::new();
+    for t in toks {
+        match &t.tok {
+            Tok::Op(o @ ("(" | ")")) => out.push_str(o),
+            Tok::Op(",") => out.push_str(", "),
+            Tok::Op(o) => out.push_str(&format!(" {o} ")),
+            Tok::Ident(v) => out.push_str(v),
+            Tok::Num(v) => out.push_str(&v.to_string()),
+            other => out.push_str(&describe(other)),
+        }
+    }
+    out.trim().to_string()
 }
