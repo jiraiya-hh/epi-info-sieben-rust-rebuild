@@ -97,26 +97,35 @@ fn routeout_header_typeout_runpgm_quit() {
 
 #[cfg(unix)]
 #[test]
-fn printout_submits_current_output_and_named_files() {
+fn printout_opens_current_output_and_named_files_in_browser() {
     use std::os::unix::fs::PermissionsExt;
-    // A child test process gets its own fake printer. No job leaves the test.
+    // A child test process gets a fake xdg-open. No browser runs.
     if let Some(dir) = std::env::var_os("EPI_TEST_PRINT_DIR") {
-        let mut s = epi_analysis::program::Session::new(PathBuf::from(dir));
+        let dir = PathBuf::from(dir);
+        let mut s = epi_analysis::program::Session::new(dir);
         run(&mut s,"TYPEOUT \"Test report\"\nPRINTOUT\nPRINTOUT 'sample.txt'").unwrap();
         return;
     }
-    let dir = tmp().join("printer");
+    let dir = tmp().join("printout");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("sample.txt"),"Named report").unwrap();
-    let lp = dir.join("lp");
-    std::fs::write(&lp,"#!/bin/sh\nif [ \"$#\" = 0 ]; then /bin/cat > \"$EPI_TEST_PRINT_DIR/current\"; else /bin/cat \"$1\" > \"$EPI_TEST_PRINT_DIR/named\"; fi\n").unwrap();
-    std::fs::set_permissions(lp,std::fs::Permissions::from_mode(0o755)).unwrap();
+    let opener = dir.join("xdg-open");
+    std::fs::write(&opener,"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_PRINT_DIR/opened\"\n").unwrap();
+    std::fs::set_permissions(&opener,std::fs::Permissions::from_mode(0o755)).unwrap();
     let result = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact","printout_submits_current_output_and_named_files"])
-        .env("PATH",&dir).env("EPI_TEST_PRINT_DIR",&dir).output().unwrap();
+        .args(["--exact","printout_opens_current_output_and_named_files_in_browser"])
+        .env("PATH",&dir).env("EPI_TEST_PRINT_DIR",&dir).env("EPIINFO_TEMP",&dir).output().unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stdout));
-    assert!(std::fs::read_to_string(dir.join("current")).unwrap().contains("Test report"));
-    assert_eq!(std::fs::read_to_string(dir.join("named")).unwrap(),"Named report");
+    let opened = std::fs::read_to_string(dir.join("opened")).unwrap();
+    let mut lines = opened.lines();
+    let page = PathBuf::from(lines.next().expect("PRINTOUT did not open the current output"));
+    let named = lines.next().expect("PRINTOUT did not open the named report");
+    assert_eq!(page.file_name().and_then(|n| n.to_str()), Some("epiinfo-output.html"), "{opened}");
+    let html = std::fs::read_to_string(&page).unwrap();
+    assert!(html.starts_with("<!doctype html>"), "{html}");
+    assert!(html.contains("Test report"), "{html}");
+    assert_eq!(named, dir.join("sample.txt").to_str().unwrap(), "{opened}");
+    assert_eq!(lines.next(), None, "{opened}");
 }
 
 #[cfg(unix)]

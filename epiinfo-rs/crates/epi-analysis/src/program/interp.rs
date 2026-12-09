@@ -586,7 +586,7 @@ impl Session {
             Stmt::PrintOut(path) => {
                 let file = path.as_ref().map(|p| epi_data::resolve(&self.base_dir, p));
                 crate::desktop::print_report(file.as_deref(), &self.output).map_err(|err| fail(format!("PRINTOUT: {err}")))?;
-                self.say("Report sent to printer.\n");
+                self.say("Opened in your browser - use Print (Ctrl+P) there.\n");
             }
             Stmt::Beep => { if let Err(err) = crate::desktop::beep() { self.say(format!("BEEP: {err}\n")); } }
             Stmt::DefineGroup { name, fields } => {

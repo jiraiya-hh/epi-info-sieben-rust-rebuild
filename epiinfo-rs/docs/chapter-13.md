@@ -52,7 +52,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). Without the constant, the first categorical term keeps every value, as R does. |
 | 13-61 | MEANS | Done | Reports numeric summaries with an optional group, weight or STRATAVAR (one report per stratum). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
 | 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
-| 13-65 | PRINTOUT | Partial | Sends current output or a named report to the default printer through the CUPS lp client. Requires a configured print queue. |
+| 13-65 | PRINTOUT | Works | Epi Info 7 prints directly on Windows; here the browser's Print dialog is used on every system. |
 | 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
 | 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb, .prj project files and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
