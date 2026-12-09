@@ -497,15 +497,24 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
 					}
 					ui.label("");
 					ui.end_row();
-					for h in &f.hits {
-						if hit_row(ui, h) {
-							act = Action::Open(h.global_id.clone());
-						}
+					if let Some(id) = hit_rows(ui, &f.hits) {
+						act = Action::Open(id);
 					}
 				});
 		});
 	}
 	act
+}
+
+/// The found records; returns the id of the one clicked.
+fn hit_rows(ui: &mut egui::Ui, hits: &[Hit]) -> Option<String> {
+	let mut open = None;
+	for h in hits {
+		if hit_row(ui, h) {
+			open = Some(h.global_id.clone());
+		}
+	}
+	open
 }
 
 /// One found record: its number, its cells (cut at 40 characters) and

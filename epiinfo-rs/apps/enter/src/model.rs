@@ -276,6 +276,30 @@ fn is_list(k: FieldType) -> bool {
 }
 
 /// The distinct values of column `k` in the code table's rows for `chosen`.
+/// Column `k`'s field after its Codes parent changed to `now`. A list
+/// keeps its choice (`current`) only if the new parent allows it; any
+/// other field takes the one matching value, or is emptied.
+fn code_child_value(
+	table: &[Vec<String>],
+	now: &str,
+	k: usize,
+	list: bool,
+	current: &str,
+) -> String {
+	if now.is_empty() {
+		return String::new();
+	}
+	let allowed = matching(table, now, k);
+	if list {
+		let keep = allowed.iter().any(|a| a == current.trim());
+		return if keep { current.to_string() } else { String::new() };
+	}
+	match allowed.as_slice() {
+		[one] => one.clone(),
+		_ => String::new(),
+	}
+}
+
 fn matching(table: &[Vec<String>], chosen: &str, k: usize) -> Vec<String> {
 	let mut out: Vec<String> = Vec::new();
 	for r in table.iter().skip(1).filter(|r| r.first().is_some_and(|c| c.trim() == chosen)) {
@@ -329,24 +353,13 @@ pub fn fill_codes(form: &Form, buf: &mut [String], before: &[String]) -> bool {
 				if j >= buf.len() {
 					continue;
 				}
-				let v = if is_list(form.fields[j].def.kind) {
-					// keep the child's choice only if the new parent allows it
-					let allowed = matching(&f.def.code_table, &now, k);
-					if now.is_empty()
-						|| !allowed.iter().any(|a| a == buf[j].trim())
-					{
-						String::new()
-					} else {
-						buf[j].clone()
-					}
-				} else if now.is_empty() {
-					String::new()
-				} else {
-					match matching(&f.def.code_table, &now, k).as_slice() {
-						[one] => one.clone(),
-						_ => String::new(),
-					}
-				};
+				let v = code_child_value(
+					&f.def.code_table,
+					&now,
+					k,
+					is_list(form.fields[j].def.kind),
+					&buf[j],
+				);
 				if buf[j] != v {
 					buf[j] = v;
 					changed = true;

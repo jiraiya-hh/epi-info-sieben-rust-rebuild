@@ -218,14 +218,10 @@ fn page(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<Stri
 						"<div class=\"row\" style=\"grid-template-columns: repeat({}, 1fr)\">",
 						row.len()
 					));
-					for i in row {
-						inner.push_str(&filled_question(
-							form,
-							rules,
-							i,
-							fill.then_some(vals),
-						));
-					}
+					let vals = fill.then_some(vals);
+					inner.extend(row
+						.into_iter()
+						.map(|i| filled_question(form, rules, i, vals)));
 					inner.push_str("</div>");
 				}
 				match g {

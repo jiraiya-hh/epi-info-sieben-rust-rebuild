@@ -144,11 +144,7 @@ impl Import {
 				ui.label(name);
 				egui::ComboBox::from_id_salt(("list-column", i))
 					.selected_text(&self.headers[*col])
-					.show_ui(ui, |ui| {
-						for (j, h) in self.headers.iter().enumerate() {
-							ui.selectable_value(col, j, h);
-						}
-					});
+					.show_ui(ui, |ui| choose_column(ui, col, &self.headers));
 			});
 		}
 		ui.label("Preview");
@@ -173,6 +169,13 @@ impl Import {
 		}
 		ui.label(message.as_str());
 		ui.button("Cancel").clicked()
+	}
+}
+
+/// A drop-down list of the file's columns, by position.
+fn choose_column(ui: &mut egui::Ui, col: &mut usize, headers: &[String]) {
+	for (j, h) in headers.iter().enumerate() {
+		ui.selectable_value(col, j, h);
 	}
 }
 

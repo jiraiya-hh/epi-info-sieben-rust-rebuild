@@ -1317,6 +1317,15 @@ Field Address
 End-Field
 "#;
 
+	/// Add the items not yet in `list`.
+	fn push_unique<T: PartialEq>(list: &mut Vec<T>, items: impl IntoIterator<Item = T>) {
+		for w in items {
+			if !list.contains(&w) {
+				list.push(w);
+			}
+		}
+	}
+
 	#[test]
 	fn malformed_if_disables_its_block_only() {
 		let p = parse("Field Age\nAfter\nASSIGN A = 10\nIF Age > 1 THEN ASSIGN A = 20\nEnd-After\nEnd-Field\nField B\nAfter\nASSIGN C = 1\nEnd-After\nEnd-Field", "F");
@@ -1552,11 +1561,7 @@ End-Field
 					.problems
 					.iter()
 					.map(|x| format!("{name}: {x}")));
-				for w in prog.skipped() {
-					if !skipped.contains(&w) {
-						skipped.push(w);
-					}
-				}
+				push_unique(&mut skipped, prog.skipped());
 			}
 		}
 		eprintln!(
