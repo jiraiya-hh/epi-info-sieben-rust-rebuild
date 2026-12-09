@@ -3,7 +3,7 @@
 
 use crate::widgets::right;
 use eframe::egui::{self, Align, RichText};
-use epi_stats::matched::MatchedPairs;
+use epi_stats::matched::{MatchedPairs, MatchedResult};
 
 pub struct MatchedPairPanel {
 	/// Both exposed, case only, control only, neither — as typed.
@@ -97,30 +97,7 @@ impl MatchedPairPanel {
 			.striped(true)
 			.spacing([32.0, 6.0])
 			.min_col_width(80.0)
-			.show(ui, |ui| {
-				ui.label("");
-				right(ui, RichText::new("Estimate").strong());
-				right(ui, RichText::new("Lower 95%").strong());
-				right(ui, RichText::new("Upper 95%").strong());
-				ui.label("");
-				ui.end_row();
-				ui.label("Odds ratio");
-				right(ui, num(r.odds_ratio));
-				let (tl, tu) = r
-					.taylor
-					.map(|(a, b)| (num(a), num(b)))
-					.unwrap_or(("Undefined".into(), "Undefined".into()));
-				right(ui, tl);
-				right(ui, tu);
-				ui.label(RichText::new("Taylor series").weak());
-				ui.end_row();
-				ui.label("");
-				ui.label("");
-				right(ui, num(r.exact.0));
-				right(ui, num(r.exact.1));
-				ui.label(RichText::new("Exact").weak());
-				ui.end_row();
-			});
+			.show(ui, |ui| odds_ratio_rows(ui, &r));
 
 		ui.add_space(16.0);
 		ui.label(RichText::new("Statistical tests").heading().size(16.0));
@@ -129,33 +106,7 @@ impl MatchedPairPanel {
 			.striped(true)
 			.spacing([32.0, 6.0])
 			.min_col_width(80.0)
-			.show(ui, |ui| {
-				ui.label("");
-				right(ui, RichText::new("Chi-square").strong());
-				right(ui, RichText::new("1-tailed p").strong());
-				right(ui, RichText::new("2-tailed p").strong());
-				ui.end_row();
-				ui.label("McNemar, uncorrected");
-				right(ui, format!("{:.4}", r.mcnemar));
-				ui.label("");
-				right(ui, p(r.mcnemar_p));
-				ui.end_row();
-				ui.label("McNemar, corrected");
-				right(ui, format!("{:.4}", r.mcnemar_corrected));
-				ui.label("");
-				right(ui, p(r.mcnemar_corrected_p));
-				ui.end_row();
-				ui.label("Mid-p exact");
-				ui.label("");
-				right(ui, p(r.mid_p_one_tailed));
-				right(ui, p(r.mid_p_two_tailed));
-				ui.end_row();
-				ui.label("Fisher exact");
-				ui.label("");
-				right(ui, p(r.exact_p_one_tailed));
-				right(ui, p(r.exact_p_two_tailed));
-				ui.end_row();
-			});
+			.show(ui, |ui| test_rows(ui, &r));
 
 		ui.add_space(12.0);
 		let d = pairs.discordant();
@@ -194,4 +145,58 @@ fn p(v: f64) -> String {
 	} else {
 		format!("{v:.4}")
 	}
+}
+
+/// The odds-ratio table: estimate and confidence limits.
+fn odds_ratio_rows(ui: &mut egui::Ui, r: &MatchedResult) {
+	ui.label("");
+	right(ui, RichText::new("Estimate").strong());
+	right(ui, RichText::new("Lower 95%").strong());
+	right(ui, RichText::new("Upper 95%").strong());
+	ui.label("");
+	ui.end_row();
+	ui.label("Odds ratio");
+	right(ui, num(r.odds_ratio));
+	let (tl, tu) =
+		r.taylor.map(|(a, b)| (num(a), num(b)))
+			.unwrap_or(("Undefined".into(), "Undefined".into()));
+	right(ui, tl);
+	right(ui, tu);
+	ui.label(RichText::new("Taylor series").weak());
+	ui.end_row();
+	ui.label("");
+	ui.label("");
+	right(ui, num(r.exact.0));
+	right(ui, num(r.exact.1));
+	ui.label(RichText::new("Exact").weak());
+	ui.end_row();
+}
+
+/// The tests table: McNemar and exact p-values.
+fn test_rows(ui: &mut egui::Ui, r: &MatchedResult) {
+	ui.label("");
+	right(ui, RichText::new("Chi-square").strong());
+	right(ui, RichText::new("1-tailed p").strong());
+	right(ui, RichText::new("2-tailed p").strong());
+	ui.end_row();
+	ui.label("McNemar, uncorrected");
+	right(ui, format!("{:.4}", r.mcnemar));
+	ui.label("");
+	right(ui, p(r.mcnemar_p));
+	ui.end_row();
+	ui.label("McNemar, corrected");
+	right(ui, format!("{:.4}", r.mcnemar_corrected));
+	ui.label("");
+	right(ui, p(r.mcnemar_corrected_p));
+	ui.end_row();
+	ui.label("Mid-p exact");
+	ui.label("");
+	right(ui, p(r.mid_p_one_tailed));
+	right(ui, p(r.mid_p_two_tailed));
+	ui.end_row();
+	ui.label("Fisher exact");
+	ui.label("");
+	right(ui, p(r.exact_p_one_tailed));
+	right(ui, p(r.exact_p_two_tailed));
+	ui.end_row();
 }
