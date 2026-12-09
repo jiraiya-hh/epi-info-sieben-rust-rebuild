@@ -741,6 +741,250 @@ fn pick(
 	*value != before
 }
 
+/// Map card: latitude, longitude, colour and clusters.
+fn map_point_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	let mut changed = false;
+	ui.label("Latitude");
+	changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+	ui.end_row();
+	ui.label("Longitude");
+	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
+	ui.end_row();
+	ui.label("Colour by");
+	changed |= pick(ui, (i, "c"), &mut c.c, vars, true);
+	ui.end_row();
+	ui.label("Clusters");
+	changed |= ui
+		.checkbox(&mut c.cluster, "records close together as one circle with their number")
+		.changed();
+	ui.end_row();
+	changed
+}
+
+/// Map card: what shades the areas, and records on top.
+fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	let mut changed = false;
+	ui.label("Shade by");
+	ui.horizontal(|ui| {
+		let before = c.agg.clone();
+		egui::ComboBox::from_id_salt((i, "agg")).width(80.0).selected_text(&c.agg).show_ui(
+			ui,
+			|ui| {
+				for a in AGGS {
+					ui.selectable_value(&mut c.agg, a.to_string(), a);
+				}
+			},
+		);
+		changed |= c.agg != before;
+		changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+	});
+	ui.end_row();
+	ui.label("Area variable");
+	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
+	ui.end_row();
+	ui.label("Records on top");
+	ui.horizontal(|ui| {
+		changed |= pick(ui, (i, "lat"), &mut c.lat, vars, true);
+		changed |= pick(ui, (i, "lon"), &mut c.lon, vars, true);
+	})
+	.response
+	.on_hover_text("Latitude and longitude: the records as points over the shaded areas");
+	ui.end_row();
+	if !c.lat.is_empty() && !c.lon.is_empty() {
+		ui.label("Colour points by");
+		changed |= pick(ui, (i, "point_group"), &mut c.point_group, vars, true);
+		ui.end_row();
+	}
+	changed
+}
+
+/// Map card: the map file; returns (changed, Choose… clicked).
+fn map_file_row(ui: &mut egui::Ui, c: &mut Card, points: bool) -> (bool, bool) {
+	let mut changed = false;
+	let mut browse = false;
+	ui.label(if points { "Areas under (optional)" } else { "Map file" });
+	ui.horizontal(|ui| {
+		browse = ui
+			.button("Choose…")
+			.on_hover_text("A .kml, .geojson or .shp file of the areas")
+			.clicked();
+		if ui.button("Built-in countries").clicked() {
+			c.file = epi_map::COUNTRIES.into();
+			if !points {
+				c.c = "country".into();
+			}
+			changed = true;
+		}
+		let name = std::path::Path::new(c.file.trim())
+			.file_name()
+			.map(|n| n.to_string_lossy().to_string())
+			.unwrap_or_default();
+		ui.label(if name.is_empty() { "none".to_string() } else { name });
+		if points && !c.file.is_empty() && ui.small_button("✕").clicked() {
+			c.file.clear();
+			changed = true;
+		}
+	});
+	ui.end_row();
+	(changed, browse)
+}
+
+/// Map card: the map's attribute that matches the area variable.
+fn map_match_row(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	attrs: Option<&Result<Vec<String>, String>>,
+) -> bool {
+	let mut changed = false;
+	ui.label("Matches the map's");
+	match attrs {
+		Some(Ok(a)) if !a.is_empty() => changed |= pick(ui, (i, "c"), &mut c.c, a, false),
+		Some(Err(e)) => {
+			ui.label(egui::RichText::new(e).color(ui.visuals().warn_fg_color));
+		}
+		_ => {
+			ui.label(egui::RichText::new("choose the map file first").weak());
+		}
+	}
+	ui.end_row();
+	changed
+}
+
+/// Map card settings; returns (changed, Choose… clicked).
+fn edit_map(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	attrs: Option<&Result<Vec<String>, String>>,
+) -> (bool, bool) {
+	let mut changed = false;
+	ui.label("Map");
+	ui.horizontal(|ui| {
+		for m in MAPS {
+			if ui.selectable_label(c.chart == m, m).clicked() && c.chart != m {
+				c.chart = m.to_string();
+				(c.a, c.b, c.c) = (String::new(), String::new(), String::new());
+				changed = true;
+			}
+		}
+	});
+	ui.end_row();
+	let points = c.chart == "Points";
+	if points {
+		changed |= map_point_rows(ui, i, c, vars);
+	} else {
+		changed |= map_area_rows(ui, i, c, vars);
+	}
+	let (ch, browse) = map_file_row(ui, c, points);
+	changed |= ch;
+	if !points {
+		changed |= map_match_row(ui, i, c, attrs);
+	}
+	(changed, browse)
+}
+
+/// Chart card settings; returns (changed, stop: growth charts end the
+/// card's settings there, without the card filter).
+fn edit_chart(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	children: &[String],
+) -> (bool, bool) {
+	let mut changed = false;
+	ui.label("Chart");
+	let before = c.chart.clone();
+	egui::ComboBox::from_id_salt((i, "chart")).selected_text(&c.chart).show_ui(ui, |ui| {
+		for k in CHARTS {
+			ui.selectable_value(&mut c.chart, k.to_string(), k);
+		}
+	});
+	changed |= c.chart != before;
+	ui.end_row();
+	if c.chart == "Growth chart" {
+		use epi_analysis::graph::{indicators, REFERENCES};
+		let g = &mut c.growth;
+		if !REFERENCES.contains(&g.reference.as_str()) {
+			g.reference = REFERENCES[0].into();
+		}
+		let mut menu =
+			|ui: &mut egui::Ui, label: &str, value: &mut String, options: &[&str]| {
+				ui.label(label);
+				egui::ComboBox::from_id_salt((i, label))
+					.selected_text(if value.is_empty() {
+						"Choose…"
+					} else {
+						value.as_str()
+					})
+					.show_ui(ui, |ui| {
+						for &option in options {
+							changed |= ui
+								.selectable_value(
+									value,
+									option.to_owned(),
+									option,
+								)
+								.changed();
+						}
+					});
+				ui.end_row();
+			};
+		menu(ui, "Reference", &mut g.reference, &REFERENCES);
+		let options = indicators(&g.reference);
+		if !options.contains(&g.indicator.as_str()) {
+			g.indicator = options[0].into();
+		}
+		menu(ui, "Indicator", &mut g.indicator, options);
+		menu(ui, "Reference sex", &mut g.sex, &["Boys", "Girls"]);
+		for (label, field) in [
+			("Age (months)", &mut c.a),
+			("Measurement", &mut c.b),
+			("Child ID field", &mut g.id_field),
+		] {
+			ui.label(label);
+			if pick(ui, (i, label), field, vars, false) {
+				changed = true;
+				if label == "Child ID field" {
+					g.child.clear();
+				}
+			}
+			ui.end_row();
+		}
+		if let Some(label) = epi_analysis::graph::size_axis(&g.indicator) {
+			ui.label(label);
+			changed |= pick(ui, (i, "size"), &mut c.c, vars, false);
+			ui.end_row();
+		}
+		ui.label("Child ID");
+		changed |= pick(ui, (i, "child"), &mut g.child, children, false);
+		ui.end_row();
+		return (changed, true);
+	}
+	ui.label(match c.chart.as_str() {
+		"Epi Curve" => "Date",
+		"Scatter" => "Across (a number)",
+		_ => "Variable",
+	});
+	changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+	ui.end_row();
+	let scatter = c.chart == "Scatter";
+	ui.label(if scatter { "Up the side (a number)" } else { "Split by" });
+	changed |= pick(ui, (i, "b"), &mut c.b, vars, !scatter);
+	ui.end_row();
+	if c.chart == "Epi Curve" {
+		ui.label("Interval");
+		let r = ui.add(egui::TextEdit::singleline(&mut c.interval)
+			.hint_text("1 day, 1 week, 2 hours")
+			.desired_width(120.0));
+		changed |= r.lost_focus();
+		ui.end_row();
+	}
+	(changed, false)
+}
+
 /// The card's settings: (something changed, Choose… pressed for a map file).
 fn edit_card(
 	ui: &mut egui::Ui,
@@ -776,258 +1020,16 @@ fn edit_card(
 				ui.end_row();
 			}
 			Kind::Chart => {
-				ui.label("Chart");
-				let before = c.chart.clone();
-				egui::ComboBox::from_id_salt((i, "chart"))
-					.selected_text(&c.chart)
-					.show_ui(ui, |ui| {
-						for k in CHARTS {
-							ui.selectable_value(
-								&mut c.chart,
-								k.to_string(),
-								k,
-							);
-						}
-					});
-				changed |= c.chart != before;
-				ui.end_row();
-				if c.chart == "Growth chart" {
-					use epi_analysis::graph::{indicators, REFERENCES};
-					let g = &mut c.growth;
-					if !REFERENCES.contains(&g.reference.as_str()) {
-						g.reference = REFERENCES[0].into();
-					}
-					let mut menu = |ui: &mut egui::Ui,
-					                label: &str,
-					                value: &mut String,
-					                options: &[&str]| {
-						ui.label(label);
-						egui::ComboBox::from_id_salt((i, label))
-							.selected_text(if value.is_empty() {
-								"Choose…"
-							} else {
-								value.as_str()
-							})
-							.show_ui(ui, |ui| {
-								for &option in options {
-									changed |= ui
-											.selectable_value(value, option.to_owned(), option)
-											.changed();
-								}
-							});
-						ui.end_row();
-					};
-					menu(ui, "Reference", &mut g.reference, &REFERENCES);
-					let options = indicators(&g.reference);
-					if !options.contains(&g.indicator.as_str()) {
-						g.indicator = options[0].into();
-					}
-					menu(ui, "Indicator", &mut g.indicator, options);
-					menu(ui, "Reference sex", &mut g.sex, &["Boys", "Girls"]);
-					for (label, field) in [
-						("Age (months)", &mut c.a),
-						("Measurement", &mut c.b),
-						("Child ID field", &mut g.id_field),
-					] {
-						ui.label(label);
-						if pick(ui, (i, label), field, vars, false) {
-							changed = true;
-							if label == "Child ID field" {
-								g.child.clear();
-							}
-						}
-						ui.end_row();
-					}
-					if let Some(label) =
-						epi_analysis::graph::size_axis(&g.indicator)
-					{
-						ui.label(label);
-						changed |= pick(
-							ui,
-							(i, "size"),
-							&mut c.c,
-							vars,
-							false,
-						);
-						ui.end_row();
-					}
-					ui.label("Child ID");
-					changed |= pick(
-						ui,
-						(i, "child"),
-						&mut g.child,
-						children,
-						false,
-					);
-					ui.end_row();
+				let (ch, stop) = edit_chart(ui, i, c, vars, children);
+				changed |= ch;
+				if stop {
 					return;
-				}
-				ui.label(match c.chart.as_str() {
-					"Epi Curve" => "Date",
-					"Scatter" => "Across (a number)",
-					_ => "Variable",
-				});
-				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-				ui.end_row();
-				let scatter = c.chart == "Scatter";
-				ui.label(if scatter {
-					"Up the side (a number)"
-				} else {
-					"Split by"
-				});
-				changed |= pick(ui, (i, "b"), &mut c.b, vars, !scatter);
-				ui.end_row();
-				if c.chart == "Epi Curve" {
-					ui.label("Interval");
-					let r = ui.add(egui::TextEdit::singleline(&mut c.interval)
-						.hint_text("1 day, 1 week, 2 hours")
-						.desired_width(120.0));
-					changed |= r.lost_focus();
-					ui.end_row();
 				}
 			}
 			Kind::Map => {
-				ui.label("Map");
-				ui.horizontal(|ui| {
-					for m in MAPS {
-						if ui.selectable_label(c.chart == m, m).clicked()
-							&& c.chart != m
-						{
-							c.chart = m.to_string();
-							(c.a, c.b, c.c) = (
-								String::new(),
-								String::new(),
-								String::new(),
-							);
-							changed = true;
-						}
-					}
-				});
-				ui.end_row();
-				let points = c.chart == "Points";
-				if points {
-					ui.label("Latitude");
-					changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-					ui.end_row();
-					ui.label("Longitude");
-					changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
-					ui.end_row();
-					ui.label("Colour by");
-					changed |= pick(ui, (i, "c"), &mut c.c, vars, true);
-					ui.end_row();
-					ui.label("Clusters");
-					changed |= ui
-						.checkbox(
-							&mut c.cluster,
-							"records close together as one circle with their number",
-						)
-						.changed();
-					ui.end_row();
-				} else {
-					ui.label("Shade by");
-					ui.horizontal(|ui| {
-						let before = c.agg.clone();
-						egui::ComboBox::from_id_salt((i, "agg"))
-							.width(80.0)
-							.selected_text(&c.agg)
-							.show_ui(ui, |ui| {
-								for a in AGGS {
-									ui.selectable_value(
-										&mut c.agg,
-										a.to_string(),
-										a,
-									);
-								}
-							});
-						changed |= c.agg != before;
-						changed |=
-							pick(ui, (i, "a"), &mut c.a, vars, false);
-					});
-					ui.end_row();
-					ui.label("Area variable");
-					changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
-					ui.end_row();
-					ui.label("Records on top");
-					ui.horizontal(|ui| {
-						changed |= pick(ui, (i, "lat"), &mut c.lat, vars, true);
-						changed |= pick(ui, (i, "lon"), &mut c.lon, vars, true);
-					})
-					.response
-					.on_hover_text(
-						"Latitude and longitude: the records as points over the shaded areas",
-					);
-					ui.end_row();
-					if !c.lat.is_empty() && !c.lon.is_empty() {
-						ui.label("Colour points by");
-						changed |= pick(
-							ui,
-							(i, "point_group"),
-							&mut c.point_group,
-							vars,
-							true,
-						);
-						ui.end_row();
-					}
-				}
-				ui.label(if points {
-					"Areas under (optional)"
-				} else {
-					"Map file"
-				});
-				ui.horizontal(|ui| {
-					browse = ui
-						.button("Choose…")
-						.on_hover_text("A .kml, .geojson or .shp file of the areas")
-						.clicked();
-					if ui.button("Built-in countries").clicked() {
-						c.file = epi_map::COUNTRIES.into();
-						if !points {
-							c.c = "country".into();
-						}
-						changed = true;
-					}
-					let name = std::path::Path::new(c.file.trim())
-						.file_name()
-						.map(|n| n.to_string_lossy().to_string())
-						.unwrap_or_default();
-					ui.label(if name.is_empty() {
-						"none".to_string()
-					} else {
-						name
-					});
-					if points
-						&& !c.file.is_empty() && ui.small_button("✕").clicked()
-					{
-						c.file.clear();
-						changed = true;
-					}
-				});
-				ui.end_row();
-				if !points {
-					ui.label("Matches the map's");
-					match attrs {
-						Some(Ok(a)) if !a.is_empty() => {
-							changed |= pick(
-								ui,
-								(i, "c"),
-								&mut c.c,
-								a,
-								false,
-							)
-						}
-						Some(Err(e)) => {
-							ui.label(egui::RichText::new(e)
-								.color(ui.visuals().warn_fg_color));
-						}
-						_ => {
-							ui.label(egui::RichText::new(
-								"choose the map file first",
-							)
-							.weak());
-						}
-					}
-					ui.end_row();
-				}
+				let (ch, br) = edit_map(ui, i, c, vars, attrs);
+				changed |= ch;
+				browse = br;
 			}
 			Kind::Logistic | Kind::Linear => {
 				ui.label(if c.kind == Kind::Logistic {
