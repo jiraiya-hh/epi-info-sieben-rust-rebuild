@@ -4116,8 +4116,9 @@ fn call_text(c: &Call) -> Result<Option<Val>, String> {
 	}))
 }
 
-/// Dates and times.
-fn call_date(c: &Call) -> Result<Option<Val>, String> {
+/// Dates made from text or numbers: TXTTODATE, NUMTOTIME, NUMTODATE,
+/// EPIWEEK and EPIYEARWEEK.
+fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 	let (f, a) = (c.f, c.a);
 	Ok(Some(match c.f {
 		"TXTTODATE" => {
@@ -4155,6 +4156,48 @@ fn call_date(c: &Call) -> Result<Option<Val>, String> {
 					})
 			}
 		}
+		"NUMTODATE" => {
+			c.argc(3)?;
+			Date::from_ymd(
+				c.num(&a[0])? as i32,
+				c.num(&a[1])? as u32,
+				c.num(&a[2])? as u32,
+			)
+			.map_or(Val::Missing, Val::Date)
+		}
+		"EPIWEEK" | "EPIYEARWEEK" => {
+			if !(1..=2).contains(&a.len()) {
+				return Err(format!(
+					"{f} takes a date and an optional first weekday (1–7)."
+				));
+			}
+			let date = c.date(&a[0])?.date();
+			let first = match a.get(1).map(|v| c.num(v)).transpose()? {
+				Some(day) if (1.0..=7.).contains(&day) && day.fract() == 0. => day as i32 - 1,
+				None => 0,
+				_ => {
+					return Err("The first weekday must be 1 (Sunday) through 7 (Saturday).".into())
+				}
+			};
+			// The fourth day of a week determines its epidemiological year.
+			let start = date.days - (date.days + 4 - first).rem_euclid(7);
+			let year = Date { days: start + 3 }.ymd().0;
+			let jan4 = Date::from_ymd(year, 1, 4).unwrap().days;
+			let week = 1 + (start - (jan4 - (jan4 + 4 - first).rem_euclid(7))) / 7;
+			if f == "EPIWEEK" {
+				Val::Num(week.into())
+			} else {
+				Val::Text(format!("{year}:{week:02}"))
+			}
+		}
+		_ => return Ok(None),
+	}))
+}
+
+/// Dates and times (made from text or numbers: [`call_date_convert`]).
+fn call_date(c: &Call) -> Result<Option<Val>, String> {
+	let (f, a) = (c.f, c.a);
+	Ok(Some(match c.f {
 		"HOUR" | "MINUTE" | "SECOND" => {
 			c.argc(1)?;
 			let (h, m, s) = c.date(&a[0])?.time();
@@ -4197,43 +4240,9 @@ fn call_date(c: &Call) -> Result<Option<Val>, String> {
 				_ => d as f64,
 			})
 		}
-		"NUMTODATE" => {
-			c.argc(3)?;
-			Date::from_ymd(
-				c.num(&a[0])? as i32,
-				c.num(&a[1])? as u32,
-				c.num(&a[2])? as u32,
-			)
-			.map_or(Val::Missing, Val::Date)
-		}
-		"EPIWEEK" | "EPIYEARWEEK" => {
-			if !(1..=2).contains(&a.len()) {
-				return Err(format!(
-					"{f} takes a date and an optional first weekday (1–7)."
-				));
-			}
-			let date = c.date(&a[0])?.date();
-			let first = match a.get(1).map(|v| c.num(v)).transpose()? {
-				Some(day) if (1.0..=7.).contains(&day) && day.fract() == 0. => day as i32 - 1,
-				None => 0,
-				_ => {
-					return Err("The first weekday must be 1 (Sunday) through 7 (Saturday).".into())
-				}
-			};
-			// The fourth day of a week determines its epidemiological year.
-			let start = date.days - (date.days + 4 - first).rem_euclid(7);
-			let year = Date { days: start + 3 }.ymd().0;
-			let jan4 = Date::from_ymd(year, 1, 4).unwrap().days;
-			let week = 1 + (start - (jan4 - (jan4 + 4 - first).rem_euclid(7))) / 7;
-			if f == "EPIWEEK" {
-				Val::Num(week.into())
-			} else {
-				Val::Text(format!("{year}:{week:02}"))
-			}
-		}
 		"SYSTEMDATE" => Val::Date(DateTime::local_now().date()),
 		"SYSTEMTIME" => Val::DateTime(DateTime::local_now()),
-		_ => return Ok(None),
+		_ => return call_date_convert(c),
 	}))
 }
 
