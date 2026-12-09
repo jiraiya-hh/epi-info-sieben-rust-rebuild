@@ -388,6 +388,70 @@ pub enum Action {
 	Open(String),
 }
 
+/// The form's fields, to pick which ones to search in.
+fn fields_column(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) {
+	ui.set_width(220.0);
+	ui.label(egui::RichText::new("Fields").strong());
+	egui::ScrollArea::vertical().id_salt("find-fields").max_height(260.0).show(ui, |ui| {
+		for fd in e.form.fields.iter().filter(|x| {
+			x.def.kind.has_data()
+				&& !matches!(x.def.kind, FieldType::Image | FieldType::Grid)
+		}) {
+			let at = f.chosen.iter().position(|(n, _)| n == &fd.def.name);
+			let label = if fd.def.prompt.trim().is_empty()
+				|| fd.def.prompt == fd.def.name
+			{
+				fd.def.name.clone()
+			} else {
+				format!("{}  ({})", fd.def.name, fd.def.prompt)
+			};
+			if ui.selectable_label(at.is_some(), label).clicked() {
+				match at {
+					Some(k) => {
+						f.chosen.remove(k);
+					}
+					None => {
+						f.chosen.push((fd.def.name.clone(), String::new()));
+						f.focus = true;
+					}
+				}
+			}
+		}
+	});
+}
+
+/// What to look for in each chosen field. True when the user asks to search.
+fn search_column(ui: &mut egui::Ui, f: &mut FindView) -> bool {
+	let mut run = false;
+	if f.chosen.is_empty() {
+		ui.label(egui::RichText::new("Click a field to search in it.").weak());
+	}
+	let last = f.chosen.len().saturating_sub(1);
+	let focus = std::mem::take(&mut f.focus);
+	egui::Grid::new("find-boxes").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+		for (k, (name, typed)) in f.chosen.iter_mut().enumerate() {
+			ui.label(name.as_str());
+			let r = ui.add(egui::TextEdit::singleline(typed).desired_width(260.0));
+			if focus && k == last {
+				r.request_focus();
+			}
+			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+				run = true;
+			}
+			ui.end_row();
+		}
+	});
+	ui.horizontal(|ui| {
+		if ui.add_enabled(!f.chosen.is_empty(), egui::Button::new("Search")).clicked() {
+			run = true;
+		}
+		if ui.button("Reset").clicked() {
+			*f = FindView::default();
+		}
+	});
+	run
+}
+
 /// The Find window, in place of the form page.
 pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Action {
 	let mut act = Action::None;
@@ -405,95 +469,12 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
 	let mut run = false;
 	ui.horizontal_top(|ui| {
 		// the form's fields
-		ui.vertical(|ui| {
-			ui.set_width(220.0);
-			ui.label(egui::RichText::new("Fields").strong());
-			egui::ScrollArea::vertical().id_salt("find-fields").max_height(260.0).show(
-				ui,
-				|ui| {
-					for fd in e.form.fields.iter().filter(|x| {
-						x.def.kind.has_data()
-							&& !matches!(
-								x.def.kind,
-								FieldType::Image | FieldType::Grid
-							)
-					}) {
-						let at = f
-							.chosen
-							.iter()
-							.position(|(n, _)| n == &fd.def.name);
-						let label = if fd.def.prompt.trim().is_empty()
-							|| fd.def.prompt == fd.def.name
-						{
-							fd.def.name.clone()
-						} else {
-							format!(
-								"{}  ({})",
-								fd.def.name, fd.def.prompt
-							)
-						};
-						if ui.selectable_label(at.is_some(), label)
-							.clicked()
-						{
-							match at {
-								Some(k) => {
-									f.chosen.remove(k);
-								}
-								None => {
-									f.chosen.push((
-										fd.def.name.clone(),
-										String::new(),
-									));
-									f.focus = true;
-								}
-							}
-						}
-					}
-				},
-			);
-		});
+		ui.vertical(|ui| fields_column(ui, e, f));
 		// space, not a separator: a separator would stretch to the bottom
 		// and push the results out of sight
 		ui.add_space(24.0);
 		// what to look for
-		ui.vertical(|ui| {
-			if f.chosen.is_empty() {
-				ui.label(egui::RichText::new("Click a field to search in it.")
-					.weak());
-			}
-			let last = f.chosen.len().saturating_sub(1);
-			let focus = std::mem::take(&mut f.focus);
-			egui::Grid::new("find-boxes").num_columns(2).spacing([12.0, 6.0]).show(
-				ui,
-				|ui| {
-					for (k, (name, typed)) in f.chosen.iter_mut().enumerate() {
-						ui.label(name.as_str());
-						let r = ui.add(egui::TextEdit::singleline(typed)
-							.desired_width(260.0));
-						if focus && k == last {
-							r.request_focus();
-						}
-						if r.lost_focus()
-							&& ui.input(|i| {
-								i.key_pressed(egui::Key::Enter)
-							}) {
-							run = true;
-						}
-						ui.end_row();
-					}
-				},
-			);
-			ui.horizontal(|ui| {
-				if ui.add_enabled(!f.chosen.is_empty(), egui::Button::new("Search"))
-					.clicked()
-				{
-					run = true;
-				}
-				if ui.button("Reset").clicked() {
-					*f = FindView::default();
-				}
-			});
-		});
+		ui.vertical(|ui| run = search_column(ui, f));
 	});
 	if run {
 		f.run(e);
