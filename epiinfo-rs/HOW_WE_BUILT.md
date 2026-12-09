@@ -149,7 +149,7 @@ Coverage in v0.1.8. ✅ covered · ◐ partial · ✗ not built · — outside t
 |---|---|---|
 | 1 Main menu | ◐ | Open tools and recent projects, read Help offline, and change text size and contrast. The full Epi Info options and log screens are missing. |
 | 2 Form Designer | ◐ | Build forms from templates or Excel, arrange fields, and print blank forms. Load list and Codes choices from CSV, Excel or ODS. The Command button field is missing. |
-| 3 Check Code | ◐ | Forms can calculate, check values, hide fields and move between questions. All 26 coded sample forms can be read. AUTOSEARCH finds matching records. Enter skips GEOCODE, QUIT and DIALOG prompts that ask for input. |
+| 3 Check Code | ◐ | Forms can calculate, check values, hide fields and move between questions. All 26 coded sample forms are read in full. AUTOSEARCH finds matching records; DIALOG can ask for values and QUIT closes the form. GEOCODE needs an online service and is left out on purpose. |
 | 4 Enter | ✅ | Enter, find, edit and print records. Use linked forms, grids, coded lists, photos and GPS. The clinic template links visits to patients and enforces unique patient IDs. |
 | 5 Web Survey | — | Online surveys are outside the desktop project. |
 | 6 Companion for Android | — | Mobile data collection is outside the desktop project. |
