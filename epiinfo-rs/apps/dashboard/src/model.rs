@@ -1096,18 +1096,18 @@ impl Dashboard {
 				continue;
 			}
 			let own = c.filter.trim();
-			if !own.is_empty() {
-				if let Err(e) = select(&mut s, own) {
-					cards.push(CardOut {
-						error: Some(format!("This card's filter: {e}")),
-						..Default::default()
-					});
-					let _ = s.run(&parse("SELECT").unwrap_or_default());
-					if !canvas.is_empty() {
-						let _ = select(&mut s, canvas);
-					}
-					continue;
+			let own_failed =
+				if own.is_empty() { None } else { select(&mut s, own).err() };
+			if let Some(e) = own_failed {
+				cards.push(CardOut {
+					error: Some(format!("This card's filter: {e}")),
+					..Default::default()
+				});
+				let _ = s.run(&parse("SELECT").unwrap_or_default());
+				if !canvas.is_empty() {
+					let _ = select(&mut s, canvas);
 				}
+				continue;
 			}
 			s.frequency_output = Some(Vec::new());
 			let (before, graphs_before) = (s.output.len(), s.graphs.len());

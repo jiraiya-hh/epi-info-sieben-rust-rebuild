@@ -307,13 +307,7 @@ impl App {
 				egui::ComboBox::from_id_salt("form")
 					.selected_text(&self.dash.form)
 					.show_ui(ui, |ui| {
-						for f in &self.parts {
-							ui.selectable_value(
-								&mut self.dash.form,
-								f.clone(),
-								f,
-							);
-						}
+						choose_text(ui, &mut self.dash.form, &self.parts)
 					});
 				if self.dash.form != before {
 					self.dirty = true;
@@ -403,10 +397,7 @@ impl App {
 					ui.label(egui::RichText::new(p).small().color(ui.visuals().warn_fg_color));
 				}
 				if r.how == model::How::Expression {
-					ui.horizontal(|ui| {
-						ui.label("=");
-						changed |= ui.add(egui::TextEdit::singleline(&mut r.expr).hint_text("AGE, AGE * 12, YEARS(DOB, VISITDATE), FIRST & \" \" & LAST").desired_width(420.0)).lost_focus();
-					});
+					changed |= expression_row(ui, r);
 					ui.separator();
 					continue;
 				}
@@ -1318,6 +1309,25 @@ fn main() -> eframe::Result {
 			Ok(Box::new(app))
 		}),
 	)
+}
+
+/// The options of a drop-down list, one per line.
+fn choose_text(ui: &mut egui::Ui, value: &mut String, options: &[String]) {
+	for f in options {
+		ui.selectable_value(value, f.clone(), f);
+	}
+}
+
+/// An expression recode's "= expression" box; true when it was edited.
+fn expression_row(ui: &mut egui::Ui, r: &mut model::Recode) -> bool {
+	ui.horizontal(|ui| {
+		ui.label("=");
+		ui.add(egui::TextEdit::singleline(&mut r.expr)
+			.hint_text("AGE, AGE * 12, YEARS(DOB, VISITDATE), FIRST & \" \" & LAST")
+			.desired_width(420.0))
+			.lost_focus()
+	})
+	.inner
 }
 
 /// A recoded variable's first row: its name, how it is made, its source
