@@ -102,13 +102,16 @@ fn complete_rows(
 		.collect())
 }
 
+/// A variable's levels in order: the key and its label.
+type Levels = Vec<(Key, String)>;
+
 /// Row and column values in table order: Yes first only when the table is 2 x 2.
 fn table_levels(
 	data: &Dataset,
 	exposure: &str,
 	outcome: &str,
 	complete: &[usize],
-) -> (Vec<(Key, String)>, Vec<(Key, String)>) {
+) -> (Levels, Levels) {
 	let e_asc = levels(data, exposure, complete, false);
 	let o_asc = levels(data, outcome, complete, false);
 	let two_by_two = e_asc.len() == 2 && o_asc.len() == 2;

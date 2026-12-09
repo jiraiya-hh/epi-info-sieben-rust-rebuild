@@ -543,6 +543,9 @@ struct Parser {
 	pos: usize,
 }
 
+/// NAME=value options after a command's variables.
+type Options = Vec<(String, String)>;
+
 impl Parser {
 	fn peek(&self) -> Option<&Token> {
 		self.toks.get(self.pos)
@@ -2240,7 +2243,7 @@ impl Parser {
 
 	/// Variable names, with STRATAVAR=x (other NAME=value options ignored).
 	/// Variables, then NAME=value options (names upper-cased).
-	fn vars_and_options(&mut self) -> Result<(Vec<String>, Vec<(String, String)>), ParseError> {
+	fn vars_and_options(&mut self) -> Result<(Vec<String>, Options), ParseError> {
 		let (mut vars, mut opts) = (Vec::new(), Vec::new());
 		while !self.at_eol() {
 			if self.is_op("*") {

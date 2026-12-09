@@ -133,9 +133,15 @@ pub enum AskKind {
 	},
 }
 
+/// One group of built-in functions: Some(value) if it knows the name.
+type CallGroup = fn(&Call) -> Result<Option<Val>, String>;
+
 /// What answers DIALOG: given the question, the answer as typed, or None
 /// when the user cancels (the program stops).
-pub struct Asker(pub Box<dyn FnMut(&Ask) -> Option<String> + Send>);
+pub struct Asker(pub Box<AskFn>);
+
+/// The function behind an [`Asker`].
+pub type AskFn = dyn FnMut(&Ask) -> Option<String> + Send;
 
 impl std::fmt::Debug for Asker {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -3914,8 +3920,7 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
 	if let Some(v) = call_stats(&c, note)? {
 		return Ok(v);
 	}
-	let groups: [fn(&Call) -> Result<Option<Val>, String>; 4] =
-		[call_math, call_text, call_date, call_system];
+	let groups: [CallGroup; 4] = [call_math, call_text, call_date, call_system];
 	for group in groups {
 		if let Some(v) = group(&c)? {
 			return Ok(v);

@@ -160,6 +160,9 @@ pub fn grid_problem(def: &epi_data::project::FieldDef, text: &str) -> Option<Str
 	None
 }
 
+/// Errors per field: index into `form.fields`, message.
+pub type FieldErrors = Vec<(usize, String)>;
+
 /// Turn the buffer into values, checking each field. Errors are per field
 /// (index into `form.fields`, message).
 /// Turn the buffer into values, checking each field (errors per field:
@@ -169,7 +172,7 @@ pub fn values_shown(
 	form: &Form,
 	buf: &Buffer,
 	shown: &[bool],
-) -> Result<Vec<(String, FieldValue)>, Vec<(usize, String)>> {
+) -> Result<Vec<(String, FieldValue)>, FieldErrors> {
 	let (mut out, mut errs) = (Vec::new(), Vec::new());
 	for (i, f) in form.fields.iter().enumerate() {
 		if !f.def.kind.has_data() {
@@ -1170,9 +1173,7 @@ impl Entry {
 
 	/// The record's values with every rule applied: hidden fields empty,
 	/// calculated fields worked out, and the cross-field checks.
-	pub fn checked_values(
-		&mut self,
-	) -> Result<Vec<(String, FieldValue)>, Vec<(usize, String)>> {
+	pub fn checked_values(&mut self) -> Result<Vec<(String, FieldValue)>, FieldErrors> {
 		self.calculate();
 		let shown = self.shown();
 		// grids: every cell of the right kind

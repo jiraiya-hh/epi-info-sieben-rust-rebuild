@@ -139,6 +139,9 @@ pub fn coxph_extended(
 	})
 }
 
+/// A failure time and each design column's multiplier at that time.
+type TimeRow = (f64, Vec<f64>);
+
 /// For each distinct failure time, the multiplier of every design column
 /// (1, or the column's time function at that time). `None` when no term has
 /// a time function. Renames time-function columns "X × LN(STIME)".
@@ -149,7 +152,7 @@ fn time_function_table(
 	term_of: &[usize],
 	time_fns: &[Option<TimeFunction>],
 	names: &mut [String],
-) -> Result<Option<Vec<(f64, Vec<f64>)>>, ModelError> {
+) -> Result<Option<Vec<TimeRow>>, ModelError> {
 	if !time_fns.iter().any(Option::is_some) {
 		return Ok(None);
 	}

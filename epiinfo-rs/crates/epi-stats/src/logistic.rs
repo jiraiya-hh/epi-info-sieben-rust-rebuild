@@ -236,13 +236,16 @@ fn wald_terms(
 		.collect()
 }
 
+/// Gradient and information matrix at a coefficient vector.
+pub(crate) type GradInfo = (Vec<f64>, Vec<Vec<f64>>);
+
 /// Newton–Raphson from `b` with step halving; converged when no
 /// coefficient moves more than 1e-9. Returns (b, ℓ, converged, iterations).
 pub(crate) fn newton(
 	mut b: Vec<f64>,
 	mut ll: f64,
 	loglik: &dyn Fn(&[f64]) -> f64,
-	grad_info: &dyn Fn(&[f64]) -> (Vec<f64>, Vec<Vec<f64>>),
+	grad_info: &dyn Fn(&[f64]) -> GradInfo,
 ) -> (Vec<f64>, f64, bool, usize) {
 	let (mut converged, mut iterations) = (false, 0);
 	for it in 1..=50 {

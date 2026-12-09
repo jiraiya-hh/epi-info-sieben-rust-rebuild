@@ -806,6 +806,9 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 	}
 }
 
+/// A field's lists as stored: (List, SourceTableName, column).
+type StoredLists = (Option<String>, Option<String>, Option<String>);
+
 pub struct Project {
 	/// The file, or the postgresql:// address.
 	pub path: PathBuf,
@@ -2008,11 +2011,7 @@ impl Project {
 
 	/// Lists of a field as stored: (List, SourceTableName, column), making
 	/// the code table for legal values / comment legal.
-	fn store_choices(
-		&self,
-		form: &str,
-		def: &FieldDef,
-	) -> Result<(Option<String>, Option<String>, Option<String>), DataError> {
+	fn store_choices(&self, form: &str, def: &FieldDef) -> Result<StoredLists, DataError> {
 		Ok(match def.kind {
 			FieldType::Group if def.group_columns.is_some() => (
 				Some(format!(

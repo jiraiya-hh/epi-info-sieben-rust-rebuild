@@ -908,6 +908,9 @@ pub struct Effects {
 	pub quit: bool,
 }
 
+/// ISUNIQUE's question: is no other saved record holding these (field, value)s?
+pub type UniqueCheck<'a> = dyn Fn(&[(usize, String)]) -> Result<bool, String> + 'a;
+
 /// The record being entered, as the runner sees it.
 pub struct Record<'a> {
 	pub form: &'a epi_data::project::Form,
@@ -917,7 +920,7 @@ pub struct Record<'a> {
 	/// Records saved in the form, for RECORDCOUNT (CDC asks Enter the same).
 	pub record_count: usize,
 	/// ISUNIQUE: whether no other saved record has these (field, value)s.
-	pub is_unique: Option<&'a dyn Fn(&[(usize, String)]) -> Result<bool, String>>,
+	pub is_unique: Option<&'a UniqueCheck<'a>>,
 }
 
 impl Record<'_> {
