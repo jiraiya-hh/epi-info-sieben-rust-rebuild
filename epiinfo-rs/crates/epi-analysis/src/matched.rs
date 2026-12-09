@@ -12,6 +12,7 @@
 //!   Greenland limits (R's `mantelhaen.test`);
 //! - the conditional maximum-likelihood odds ratio (R's
 //!   `clogit(method = "exact")`).
+//!
 //! Sets without both a case and a control carry no information.
 
 use epi_data::{ColumnData, Dataset};
@@ -49,8 +50,8 @@ fn binary(c: &ColumnData, i: usize, name: &str) -> Result<Option<bool>, String> 
 		ColumnData::YesNo(v) => v[i],
 		ColumnData::Number(v) => match v[i] {
 			None => None,
-			Some(x) if x == 1.0 => Some(true),
-			Some(x) if x == 0.0 => Some(false),
+			Some(1.0) => Some(true),
+			Some(0.0) => Some(false),
 			Some(_) => return Err(bad()),
 		},
 		ColumnData::Text(v) => match v[i].as_deref().map(|s| s.trim().to_ascii_lowercase())

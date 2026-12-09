@@ -789,7 +789,7 @@ fn draw_columns(
 	let slot = f.w() / n as f64;
 	let bars = if stacked { 1 } else { series.len().max(1) };
 	// ≤ 24px per bar; the rest of the slot is air
-	let bw = ((slot * 0.7 - 2.0 * (bars as f64 - 1.0)) / bars as f64).min(24.0).max(1.0);
+	let bw = ((slot * 0.7 - 2.0 * (bars as f64 - 1.0)) / bars as f64).clamp(1.0, 24.0);
 	let group_w = bw * bars as f64 + 2.0 * (bars as f64 - 1.0);
 	for (i, cat) in categories.iter().enumerate() {
 		let x0 = f.left + slot * i as f64 + (slot - group_w) / 2.0;
@@ -943,7 +943,7 @@ fn draw_bars(
 	}
 	let slot = f.h() / categories.len().max(1) as f64;
 	let bars = series.len().max(1) as f64;
-	let bh = ((slot * 0.7 - 2.0 * (bars - 1.0)) / bars).min(24.0).max(1.0);
+	let bh = ((slot * 0.7 - 2.0 * (bars - 1.0)) / bars).clamp(1.0, 24.0);
 	let group = bh * bars + 2.0 * (bars - 1.0);
 	for (i, cat) in categories.iter().enumerate() {
 		let y0 = f.top + slot * i as f64 + (slot - group) / 2.0;

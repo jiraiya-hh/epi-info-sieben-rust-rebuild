@@ -29,7 +29,7 @@ fn field(name: &str, kind: FieldType) -> FieldDef {
 }
 
 /// An outbreak form on two pages with one field of each kind.
-fn outbreak(path: &PathBuf) -> (Project, epi_data::project::Form) {
+fn outbreak(path: &std::path::Path) -> (Project, epi_data::project::Form) {
 	let mut p = Project::create(path, "Outbreak").unwrap();
 	let f = p.add_form("Cases").unwrap();
 	let page1 = f.pages[0].page_id;
@@ -293,7 +293,7 @@ fn permanent_removal() {
 	p.set_deleted(&f, &b, true).unwrap();
 	assert_eq!(p.purge_deleted(&f).unwrap(), 1);
 	let left: Vec<String> = p.records(&f).unwrap().into_iter().map(|r| r.global_id).collect();
-	assert_eq!(left, [c.clone()]);
+	assert_eq!(left, std::slice::from_ref(&c));
 	// a field with data: refused normally, removed with its data on request
 	let age = f.field("Age").unwrap().field_id;
 	assert_eq!(p.values_in(&f, age).unwrap(), 1);

@@ -27,7 +27,7 @@ pub struct CrossTab {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TableStats {
-	TwoByTwo(TwoByTwoResults),
+	TwoByTwo(Box<TwoByTwoResults>),
 	Larger { pearson: PearsonResult, fisher: FisherResult },
 }
 
@@ -241,7 +241,7 @@ impl CrossTab {
 				c[1][0] as f64,
 				c[1][1] as f64,
 			);
-			return Ok(TableStats::TwoByTwo(t.analyze(confidence)));
+			return Ok(TableStats::TwoByTwo(Box::new(t.analyze(confidence))));
 		}
 		let f: Vec<Vec<f64>> =
 			self.counts.iter().map(|r| r.iter().map(|&x| x as f64).collect()).collect();

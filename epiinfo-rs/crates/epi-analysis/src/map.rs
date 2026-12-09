@@ -9,6 +9,7 @@
 //! - Points (an addition): `MAP POINTS LATITUDE LONGITUDE [* GROUP]
 //!   [:: {areas.kml}]` — one dot per record, coloured by group, over the
 //!   areas if given.
+//!
 //! Keys match as text, ignoring case and outer spaces ("24001" = 24001).
 
 use epi_data::{ColumnData, Dataset};

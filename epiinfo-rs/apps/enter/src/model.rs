@@ -1473,10 +1473,7 @@ pub fn create_demo(path: &Path) -> Result<(), DataError> {
 	add(p1, FieldDef::new("Village", "Village", FieldType::LegalValues), &|d| {
 		d.choices = vec!["Loikaw".into(), "Demoso".into(), "Hpruso".into(), "Shadaw".into()]
 	})?;
-	let p2 = {
-		drop(add);
-		p.add_page("Outbreak", "Illness")?.page_id
-	};
+	let p2 = p.add_page("Outbreak", "Illness")?.page_id;
 	let mut add = |page: i64, mut d: FieldDef, f: &dyn Fn(&mut FieldDef)| {
 		f(&mut d);
 		p.add_field("Outbreak", page, &d).map(|_| ())
@@ -2049,8 +2046,13 @@ mod tests {
 			assert!(e.save().unwrap(), "{:?}", e.errors);
 		}
 		let find = |e: &Entry, q: &[(&str, &str)]| {
-			let mut f = crate::find::FindView::default();
-			f.chosen = q.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+			let mut f = crate::find::FindView {
+				chosen: q
+					.iter()
+					.map(|(a, b)| (a.to_string(), b.to_string()))
+					.collect(),
+				..Default::default()
+			};
 			f.run(e);
 			f.hits.iter().map(|h| (h.number, h.deleted)).collect::<Vec<_>>()
 		};
@@ -2064,8 +2066,10 @@ mod tests {
 		e.toggle_deleted().unwrap();
 		assert_eq!(find(&e, &[("Age", "8")]), [(2, true)]);
 		// the found record opens
-		let mut f = crate::find::FindView::default();
-		f.chosen = vec![("CaseID".into(), "a3".into())];
+		let mut f = crate::find::FindView {
+			chosen: vec![("CaseID".into(), "a3".into())],
+			..Default::default()
+		};
 		f.run(&e);
 		let gid = f.hits[0].global_id.clone();
 		e.go_to_id(&gid).unwrap();

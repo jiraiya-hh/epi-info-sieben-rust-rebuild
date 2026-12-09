@@ -866,8 +866,8 @@ fn parse_define(rest: &str, form: &str) -> Result<Define, String> {
 	} else if tail.starts_with('(') {
 		tail = skip_paren_prompt(tail);
 	}
-	let expr = if tail.starts_with('=') {
-		let e = tail[1..].trim();
+	let expr = if let Some(rest) = tail.strip_prefix('=') {
+		let e = rest.trim();
 		if e.is_empty() {
 			return Err(format!("DEFINE {name}: expected an expression after '='"));
 		}

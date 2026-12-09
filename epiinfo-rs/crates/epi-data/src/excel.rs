@@ -155,19 +155,6 @@ fn serial(c: &Data) -> Option<f64> {
 	}
 }
 
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn excel_serials() {
-		assert_eq!(excel_date(25_569.0).to_string(), "1970-01-01");
-		assert_eq!(excel_date(14_719.0).to_string(), "1940-04-18"); // Oswego supper
-		assert_eq!(excel_date(45_000.75).to_string(), "2023-03-15"); // date part
-		assert_eq!(excel_datetime(45_000.75).to_string(), "2023-03-15 18:00");
-	}
-}
-
 /// Literal choices from a heading row and data rows, before Analysis type inference.
 pub fn list_rows(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), DataError> {
 	let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -195,4 +182,17 @@ pub fn list_rows(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), DataErr
 		.rows()
 		.map(|r| r.iter().map(|c| cell_text(c).unwrap_or_default()).collect::<Vec<_>>());
 	Ok((rows.next().unwrap_or_default(), rows.collect()))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn excel_serials() {
+		assert_eq!(excel_date(25_569.0).to_string(), "1970-01-01");
+		assert_eq!(excel_date(14_719.0).to_string(), "1940-04-18"); // Oswego supper
+		assert_eq!(excel_date(45_000.75).to_string(), "2023-03-15"); // date part
+		assert_eq!(excel_datetime(45_000.75).to_string(), "2023-03-15 18:00");
+	}
 }
