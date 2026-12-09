@@ -155,6 +155,64 @@ impl App {
 		ctx.request_repaint();
 	}
 
+	/// The bottom bar: the status line, then Display and Help on the right.
+	fn status_bar(&mut self, ui: &mut egui::Ui) {
+		ui.horizontal(|ui| {
+			ui.label(egui::RichText::new(if self.status.is_empty() {
+				"Independent rebuild — not made or supported by CDC."
+			} else {
+				&self.status
+			})
+			.weak());
+			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+				epi_ui::fonts::display_menu(ui);
+				ui.separator();
+				if ui
+					.button("Help")
+					.on_hover_text(
+						"A short guide to every tool (opens in your browser; works offline)",
+					)
+					.clicked()
+				{
+					self.status = open_guide();
+				}
+			});
+		});
+	}
+
+	/// The start page: the tools, then the recent projects.
+	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+		egui::ScrollArea::vertical().show(ui, |ui| {
+			ui.add_space(12.0);
+			ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
+			ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · version {}", env!("CARGO_PKG_VERSION"))).weak());
+			ui.add_space(18.0);
+
+			self.tool_tiles(ui);
+
+			ui.add_space(14.0);
+			ui.horizontal(|ui| {
+				ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
+				if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
+					self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
+				}
+			});
+			ui.separator();
+			if self.recent.is_empty() {
+				ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
+			}
+			let mut go: Option<(usize, PathBuf)> = None;
+			for p in &self.recent {
+				if let Some(i) = Self::recent_row(ui, p) {
+					go = Some((i, p.clone()));
+				}
+			}
+			if let Some((i, p)) = go {
+				self.start(&TOOLS[i], Some(&p));
+			}
+		});
+	}
+
 	/// The tools as big buttons, up to three per row; a click starts one.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let gap = 12.0;
@@ -285,64 +343,9 @@ impl eframe::App for App {
 			self.recent = epi_ui::recent::list();
 		}
 
-		egui::Panel::bottom("status").show(ui, |ui| {
-			ui.horizontal(|ui| {
-				ui.label(egui::RichText::new(if self.status.is_empty() {
-					"Independent rebuild — not made or supported by CDC."
-				} else {
-					&self.status
-				})
-				.weak());
-				ui.with_layout(
-					egui::Layout::right_to_left(egui::Align::Center),
-					|ui| {
-						epi_ui::fonts::display_menu(ui);
-						ui.separator();
-						if ui
-						.button("Help")
-						.on_hover_text(
-							"A short guide to every tool (opens in your browser; works offline)",
-						)
-						.clicked()
-					{
-						self.status = open_guide();
-					}
-					},
-				);
-			});
-		});
+		egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
 
-		egui::CentralPanel::default().show(ui, |ui| {
-			egui::ScrollArea::vertical().show(ui, |ui| {
-				ui.add_space(12.0);
-				ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
-				ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · version {}", env!("CARGO_PKG_VERSION"))).weak());
-				ui.add_space(18.0);
-
-				self.tool_tiles(ui);
-
-				ui.add_space(14.0);
-				ui.horizontal(|ui| {
-					ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
-					if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
-						self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
-					}
-				});
-				ui.separator();
-				if self.recent.is_empty() {
-					ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
-				}
-				let mut go: Option<(usize, PathBuf)> = None;
-				for p in &self.recent {
-					if let Some(i) = Self::recent_row(ui, p) {
-						go = Some((i, p.clone()));
-					}
-				}
-				if let Some((i, p)) = go {
-					self.start(&TOOLS[i], Some(&p));
-				}
-			});
-		});
+		egui::CentralPanel::default().show(ui, |ui| self.home(ui, &ctx));
 	}
 }
 
