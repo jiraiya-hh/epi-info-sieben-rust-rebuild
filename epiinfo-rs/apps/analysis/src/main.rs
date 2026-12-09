@@ -1131,81 +1131,47 @@ fn kind_name(d: &epi_data::ColumnData) -> &'static str {
 	}
 }
 
-impl eframe::App for App {
-	fn persist_egui_memory(&self) -> bool {
-		self.shot.is_none()
+/// The Analysis window, one panel at a time.
+impl App {
+	/// A file was chosen in the file window; `tag` says what for.
+	fn file_chosen(&mut self, tag: String, p: PathBuf) {
+		let path = p.display().to_string();
+		match tag.as_str() {
+			"open" => {
+				self.preview = None;
+				self.path = path;
+				self.open();
+			}
+			"save" => {
+				self.path = if p.extension().is_none() {
+					format!("{path}.pgm")
+				} else {
+					path
+				};
+				self.save();
+			}
+			"read" => {
+				if let Some(Dialog::Read(r)) = &mut self.dialog {
+					r.path = path;
+					r.look();
+				}
+			}
+			"write" => {
+				if let Some(Dialog::Write(w)) = &mut self.dialog {
+					w.path = path;
+				}
+			}
+			"dialog" => {
+				if let Some(a) = &mut self.asking {
+					a.answer = path;
+				}
+			}
+			_ => {}
+		}
 	}
 
-	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		self.files.set_parent(frame);
-		let ctx = ui.ctx().clone();
-		self.ctx = Some(ctx.clone());
-		if let Some((tag, p)) = self.files.take() {
-			let path = p.display().to_string();
-			match tag.as_str() {
-				"open" => {
-					self.preview = None;
-					self.path = path;
-					self.open();
-				}
-				"save" => {
-					self.path = if p.extension().is_none() {
-						format!("{path}.pgm")
-					} else {
-						path
-					};
-					self.save();
-				}
-				"read" => {
-					if let Some(Dialog::Read(r)) = &mut self.dialog {
-						r.path = path;
-						r.look();
-					}
-				}
-				"write" => {
-					if let Some(Dialog::Write(w)) = &mut self.dialog {
-						w.path = path;
-					}
-				}
-				"dialog" => {
-					if let Some(a) = &mut self.asking {
-						a.answer = path;
-					}
-				}
-				_ => {}
-			}
-		}
-		if let Some(result) = self.preview.as_ref().and_then(|rx| rx.try_recv().ok()) {
-			self.preview = None;
-			match result {
-				Ok((vars, status)) => {
-					self.vars = vars;
-					self.vars_from_session = false;
-					self.status = status;
-				}
-				Err(message) => self.status = message,
-			}
-		}
-		self.poll_run();
-		if self.running.is_some() {
-			ctx.request_repaint_after(std::time::Duration::from_millis(100));
-		}
-		self.dialog_box(&ctx);
-		self.screenshot_step(&ctx);
-		// Ctrl+Shift+Enter: run the selection; Ctrl+Enter: run all
-		if ctx.input_mut(|i| {
-			i.consume_key(
-				egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
-				egui::Key::Enter,
-			)
-		}) {
-			self.run_selection(&ctx);
-		} else if ctx
-			.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter))
-		{
-			self.run();
-		}
-
+	/// Left: the variables, then the command tree.
+	fn commands_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
 			ui.add_space(8.0);
 			ui.heading("Analysis");
@@ -1222,61 +1188,7 @@ impl eframe::App for App {
 				.min_size(64.0)
 				.max_size((height - 96.0).max(64.0))
 				.show(ui, |ui| {
-					// the dataset's variables first: what the commands work on
-					if let Some((summary, vars)) = &self.dataset {
-						ui.add_space(8.0);
-						egui::CollapsingHeader::new(
-							egui::RichText::new(format!(
-								"Variables ({})",
-								vars.len()
-							))
-							.strong(),
-						)
-						.id_salt("vars")
-						.default_open(true)
-						.show(ui, |ui| {
-							ui.label(egui::RichText::new(summary)
-								.small()
-								.weak());
-							if vars.len() > 12 {
-								ui.add(egui::TextEdit::singleline(
-									&mut self.var_filter,
-								)
-								.hint_text("find a variable")
-								.desired_width(f32::INFINITY));
-							}
-							let f = self.var_filter.to_lowercase();
-							egui::ScrollArea::vertical()
-								.id_salt("vars-scroll")
-								.max_height(ui.available_height())
-								.show(ui, |ui| {
-									for (name, kind) in vars
-										.iter()
-										.filter(|(n, _)| {
-											f.is_empty() || n.to_lowercase().contains(&f)
-										}) {
-										let r = ui
-											.selectable_label(
-												false,
-												egui::RichText::new(name).monospace(),
-											)
-											.on_hover_text(format!("{kind} — click to insert"));
-										if r.clicked() {
-											insert = Some((name.clone(), false));
-										}
-									}
-								});
-						});
-					} else {
-						ui.add_space(8.0);
-						ui.label(
-							egui::RichText::new(
-								"No data yet. Use READ to open a file; its variables appear here.",
-							)
-							.small()
-							.weak(),
-						);
-					}
+					insert = self.variables_list(ui);
 				});
 			egui::ScrollArea::vertical().id_salt("commands-scroll").show(ui, |ui| {
 				for (group, cmds) in COMMANDS {
@@ -1308,7 +1220,7 @@ impl eframe::App for App {
 					});
 				}
 				if let Some((t, own_line)) = insert {
-					self.insert(&ctx, &t, own_line);
+					self.insert(ctx, &t, own_line);
 				}
 				ui.add_space(14.0);
 				ui.separator();
@@ -1317,7 +1229,10 @@ impl eframe::App for App {
 				});
 			});
 		});
+	}
 
+	/// Bottom: the toolbar and the program editor.
+	fn editor_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		egui::Panel::bottom("editor").resizable(true).default_size(260.0).show(ui, |ui| {
 			ui.add_space(6.0);
 			ui.horizontal_wrapped(|ui| {
@@ -1340,7 +1255,7 @@ impl eframe::App for App {
 					})
 					.clicked()
 				{
-					self.run_selection(&ctx);
+					self.run_selection(ctx);
 				}
 				ui.separator();
 				if ui.button("Open…")
@@ -1348,7 +1263,7 @@ impl eframe::App for App {
 					.clicked()
 				{
 					self.files.show(
-						&ctx,
+						ctx,
 						"open",
 						"Open a program",
 						epi_ui::files::start_dir(&self.path),
@@ -1366,7 +1281,7 @@ impl eframe::App for App {
 				{
 					if self.path.trim().is_empty() {
 						self.files.show(
-							&ctx,
+							ctx,
 							"save",
 							"Save the program",
 							epi_ui::files::start_dir(""),
@@ -1384,7 +1299,7 @@ impl eframe::App for App {
 							"analysis.pgm",
 						);
 						self.files.show(
-							&ctx,
+							ctx,
 							"save",
 							"Save the program",
 							epi_ui::files::start_dir(&self.path),
@@ -1416,10 +1331,107 @@ impl eframe::App for App {
 					));
 			});
 		});
+	}
 
-		self.dialog_window(&ctx);
-		self.save_window(&ctx);
+	/// The dataset's variables; returns the one clicked, to insert.
+	fn variables_list(&mut self, ui: &mut egui::Ui) -> Option<(String, bool)> {
+		let mut insert = None;
+		// the dataset's variables first: what the commands work on
+		if let Some((summary, vars)) = &self.dataset {
+			ui.add_space(8.0);
+			egui::CollapsingHeader::new(
+				egui::RichText::new(format!("Variables ({})", vars.len())).strong(),
+			)
+			.id_salt("vars")
+			.default_open(true)
+			.show(ui, |ui| {
+				ui.label(egui::RichText::new(summary).small().weak());
+				if vars.len() > 12 {
+					ui.add(egui::TextEdit::singleline(&mut self.var_filter)
+						.hint_text("find a variable")
+						.desired_width(f32::INFINITY));
+				}
+				let f = self.var_filter.to_lowercase();
+				egui::ScrollArea::vertical()
+					.id_salt("vars-scroll")
+					.max_height(ui.available_height())
+					.show(ui, |ui| {
+						for (name, kind) in vars.iter().filter(|(n, _)| {
+							f.is_empty()
+								|| n.to_lowercase().contains(&f)
+						}) {
+							let r = ui
+								.selectable_label(
+									false,
+									egui::RichText::new(name)
+										.monospace(),
+								)
+								.on_hover_text(format!(
+									"{kind} — click to insert"
+								));
+							if r.clicked() {
+								insert =
+									Some((name.clone(), false));
+							}
+						}
+					});
+			});
+		} else {
+			ui.add_space(8.0);
+			ui.label(egui::RichText::new(
+				"No data yet. Use READ to open a file; its variables appear here.",
+			)
+			.small()
+			.weak());
+		}
+		insert
+	}
 
+	/// One block of output: text, a table, a note, an error or a graph.
+	fn show_block(&self, ui: &mut egui::Ui, b: &Block) {
+		match b {
+			Block::Text(t) => {
+				ui.add(egui::Label::new(
+					egui::RichText::new(t.trim_end()).monospace(),
+				)
+				.extend());
+			}
+			Block::Typeout { html: _, plain } => {
+				ui.add(egui::Label::new(
+					egui::RichText::new(plain.trim_end()).monospace(),
+				)
+				.extend());
+			}
+			Block::Frequency(t, plain) => {
+				ui.push_id(t.range.start, |ui| {
+					epi_ui::report(ui, &t.rows, t.missing, plain)
+				});
+			}
+			Block::Error(e) => {
+				ui.colored_label(
+					ui.visuals().error_fg_color,
+					format!("Error: {e}"),
+				);
+			}
+			Block::Note(t) => {
+				ui.add_space(4.0);
+				ui.separator();
+				ui.label(egui::RichText::new(t).small().weak());
+			}
+			Block::Graph(n) => {
+				if let Some(img) = self.graph_image(ui, *n) {
+					let w = ui.available_width().min(900.0);
+					ui.add(img.fit_to_exact_size(egui::vec2(
+						w,
+						w * 480.0 / 900.0,
+					)));
+				}
+			}
+		}
+	}
+
+	/// Centre: the output.
+	fn output_panel(&mut self, ui: &mut egui::Ui) {
 		egui::CentralPanel::default().show(ui, |ui| {
 			ui.horizontal(|ui| {
 				ui.heading("Output");
@@ -1475,61 +1487,65 @@ impl eframe::App for App {
 					);
 					}
 					for b in &self.output {
-						match b {
-							Block::Text(t) => {
-								ui.add(egui::Label::new(
-									egui::RichText::new(
-										t.trim_end(),
-									)
-									.monospace(),
-								)
-								.extend());
-							}
-							Block::Typeout { html: _, plain } => {
-								ui.add(egui::Label::new(
-									egui::RichText::new(
-										plain.trim_end(),
-									)
-									.monospace(),
-								)
-								.extend());
-							}
-							Block::Frequency(t, plain) => {
-								ui.push_id(t.range.start, |ui| {
-									epi_ui::report(
-										ui, &t.rows,
-										t.missing, plain,
-									)
-								});
-							}
-							Block::Error(e) => {
-								ui.colored_label(
-									ui.visuals().error_fg_color,
-									format!("Error: {e}"),
-								);
-							}
-							Block::Note(t) => {
-								ui.add_space(4.0);
-								ui.separator();
-								ui.label(egui::RichText::new(t)
-									.small()
-									.weak());
-							}
-							Block::Graph(n) => {
-								if let Some(img) =
-									self.graph_image(ui, *n)
-								{
-									let w = ui
-										.available_width()
-										.min(900.0);
-									ui.add(img.fit_to_exact_size(egui::vec2(w, w * 480.0 / 900.0)));
-								}
-							}
-						}
+						self.show_block(ui, b);
 					}
 				},
 			);
 		});
+	}
+}
+
+impl eframe::App for App {
+	fn persist_egui_memory(&self) -> bool {
+		self.shot.is_none()
+	}
+
+	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		self.files.set_parent(frame);
+		let ctx = ui.ctx().clone();
+		self.ctx = Some(ctx.clone());
+		if let Some((tag, p)) = self.files.take() {
+			self.file_chosen(tag, p);
+		}
+		if let Some(result) = self.preview.as_ref().and_then(|rx| rx.try_recv().ok()) {
+			self.preview = None;
+			match result {
+				Ok((vars, status)) => {
+					self.vars = vars;
+					self.vars_from_session = false;
+					self.status = status;
+				}
+				Err(message) => self.status = message,
+			}
+		}
+		self.poll_run();
+		if self.running.is_some() {
+			ctx.request_repaint_after(std::time::Duration::from_millis(100));
+		}
+		self.dialog_box(&ctx);
+		self.screenshot_step(&ctx);
+		// Ctrl+Shift+Enter: run the selection; Ctrl+Enter: run all
+		if ctx.input_mut(|i| {
+			i.consume_key(
+				egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+				egui::Key::Enter,
+			)
+		}) {
+			self.run_selection(&ctx);
+		} else if ctx
+			.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter))
+		{
+			self.run();
+		}
+
+		self.commands_panel(ui, &ctx);
+
+		self.editor_panel(ui, &ctx);
+
+		self.dialog_window(&ctx);
+		self.save_window(&ctx);
+
+		self.output_panel(ui);
 	}
 }
 
