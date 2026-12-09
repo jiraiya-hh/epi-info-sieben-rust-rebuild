@@ -231,6 +231,31 @@ fn add_to_group(
 	}
 }
 
+/// A country name or code as an index key; numeric ISO codes lose their
+/// leading zeros.
+fn index_key(field: &str, alias: &str) -> String {
+	let key = key_text(alias.trim_matches(char::from(0)));
+	if field != "ISO_N3" {
+		return key;
+	}
+	key.parse::<u16>().map_or(key, |n| n.to_string())
+}
+
+/// Index `key` to country `i`; a key two countries share leads to neither.
+fn add_country_name(
+	names: &mut std::collections::HashMap<String, Option<usize>>,
+	key: String,
+	i: usize,
+) {
+	names.entry(key)
+		.and_modify(|id| {
+			if *id != Some(i) {
+				*id = None;
+			}
+		})
+		.or_insert(Some(i));
+}
+
 /// Built-in countries: every name and code a country goes by, to its
 /// index (None when two countries share it).
 fn country_index(
@@ -261,20 +286,9 @@ fn country_index(
 			} else {
 				value
 			};
-			let mut key = key_text(alias.trim_matches(char::from(0)));
-			if field == "ISO_N3" {
-				if let Ok(n) = key.parse::<u16>() {
-					key = n.to_string();
-				}
-			}
+			let key = index_key(field, alias);
 			if !key.is_empty() && key != "-99" {
-				names.entry(key)
-					.and_modify(|id| {
-						if *id != Some(i) {
-							*id = None;
-						}
-					})
-					.or_insert(Some(i));
+				add_country_name(&mut names, key, i);
 			}
 		}
 	}
