@@ -258,6 +258,31 @@ pub struct MergeReport {
 	pub not_converted: Vec<(String, usize)>,
 }
 
+/// Copy row `j` of `other` into row `i` of `out`: every non-key field
+/// that has a value. Values that do not fit are counted in `bad` by field.
+fn update_row(
+	out: &mut Dataset,
+	i: usize,
+	other: &Dataset,
+	j: usize,
+	ko: &[String],
+	bad: &mut std::collections::BTreeMap<String, usize>,
+) {
+	for c in &other.columns {
+		if ko.iter().any(|x| x.eq_ignore_ascii_case(&c.name)) || c.data.is_missing(j) {
+			continue;
+		}
+		let dst = out
+			.columns
+			.iter_mut()
+			.find(|x| x.name.eq_ignore_ascii_case(&c.name))
+			.expect("added above");
+		if !set_from(&mut dst.data, i, &c.data, j) {
+			*bad.entry(c.name.clone()).or_default() += 1;
+		}
+	}
+}
+
 /// MERGE: records of `other` update the matching records of `cur` (by key)
 /// and/or are added to it. `keys` pairs (current field, other field).
 pub fn merge(
@@ -305,26 +330,7 @@ pub fn merge(
 					continue;
 				}
 				for &i in targets {
-					for c in &other.columns {
-						if ko.iter()
-							.any(|x| x.eq_ignore_ascii_case(&c.name)) || c
-							.data
-							.is_missing(j)
-						{
-							continue;
-						}
-						let dst = out
-							.columns
-							.iter_mut()
-							.find(|x| {
-								x.name.eq_ignore_ascii_case(&c.name)
-							})
-							.expect("added above");
-						if !set_from(&mut dst.data, i, &c.data, j) {
-							*bad.entry(c.name.clone()).or_default() +=
-								1;
-						}
-					}
+					update_row(&mut out, i, other, j, &ko, &mut bad);
 				}
 				report.updated += targets.len();
 			}
