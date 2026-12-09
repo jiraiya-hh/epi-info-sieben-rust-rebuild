@@ -197,6 +197,36 @@ impl App {
 		.inner
 	}
 
+	/// One recent project: Enter, Analysis and Dashboard buttons, then its
+	/// name and folder. Returns the tool clicked (its place in TOOLS).
+	fn recent_row(ui: &mut egui::Ui, p: &Path) -> Option<usize> {
+		ui.horizontal(|ui| {
+			let name = p
+				.file_name()
+				.map(|n| n.to_string_lossy().to_string())
+				.unwrap_or_default();
+			let folder =
+				p.parent().map(|d| d.display().to_string()).unwrap_or_default();
+			let mut go = None;
+			if ui.button("Enter")
+				.on_hover_text("Enter data or design the forms")
+				.clicked()
+			{
+				go = Some(0);
+			}
+			if ui.button("Analysis").clicked() {
+				go = Some(1);
+			}
+			if ui.button("Dashboard").clicked() {
+				go = Some(2);
+			}
+			ui.label(egui::RichText::new(name).strong());
+			ui.label(egui::RichText::new(folder).weak().small());
+			go
+		})
+		.inner
+	}
+
 	/// A big button: title over a short line.
 	fn tile(ui: &mut egui::Ui, t: &Tool, width: f32) -> bool {
 		let mut job = egui::text::LayoutJob::default();
@@ -304,21 +334,9 @@ impl eframe::App for App {
 				}
 				let mut go: Option<(usize, PathBuf)> = None;
 				for p in &self.recent {
-					ui.horizontal(|ui| {
-						let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-						let folder = p.parent().map(|d| d.display().to_string()).unwrap_or_default();
-						if ui.button("Enter").on_hover_text("Enter data or design the forms").clicked() {
-							go = Some((0, p.clone()));
-						}
-						if ui.button("Analysis").clicked() {
-							go = Some((1, p.clone()));
-						}
-						if ui.button("Dashboard").clicked() {
-							go = Some((2, p.clone()));
-						}
-						ui.label(egui::RichText::new(name).strong());
-						ui.label(egui::RichText::new(folder).weak().small());
-					});
+					if let Some(i) = Self::recent_row(ui, p) {
+						go = Some((i, p.clone()));
+					}
 				}
 				if let Some((i, p)) = go {
 					self.start(&TOOLS[i], Some(&p));
