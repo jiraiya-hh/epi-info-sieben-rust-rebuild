@@ -101,6 +101,30 @@ pub struct GroupTest {
 	pub p: f64,
 }
 
+/// Add one event time to the observed − expected sums `u` and variances
+/// `v` of the log-rank (weight 1) and Wilcoxon (weight `n`) tests. `d` and
+/// `risk` are the deaths and the number at risk in each kept group; `n` and
+/// `dt` are the totals over all groups.
+fn add_event_time(
+	u: &mut [Vec<f64>; 2],
+	v: &mut [Vec<Vec<f64>>; 2],
+	(d, risk): (&[f64], &[f64]),
+	n: f64,
+	dt: f64,
+) {
+	let g = d.len();
+	let var_f = if n > 1.0 { dt * (n - dt) / (n * n * (n - 1.0)) } else { 0.0 };
+	for (w, weight) in [(0, 1.0), (1, n)] {
+		for a in 0..g {
+			u[w][a] += weight * (d[a] - risk[a] * dt / n);
+			for b in 0..g {
+				let delta = if a == b { n } else { 0.0 };
+				v[w][a][b] += weight * weight * risk[a] * (delta - risk[b]) * var_f;
+			}
+		}
+	}
+}
+
 /// Log-rank and Wilcoxon (Gehan–Breslow) tests of equal survival across
 /// groups `group[i]` in `0..groups`; `None` with fewer than two groups.
 pub fn compare(
@@ -146,18 +170,7 @@ pub fn compare(
 		let n: f64 = risk.iter().sum();
 		let dt: f64 = d.iter().sum();
 		if dt > 0.0 {
-			let var_f = if n > 1.0 { dt * (n - dt) / (n * n * (n - 1.0)) } else { 0.0 };
-			for (w, weight) in [(0, 1.0), (1, n)] {
-				for a in 0..g {
-					u[w][a] += weight * (d[a] - risk[a] * dt / n);
-					for b in 0..g {
-						let delta = if a == b { n } else { 0.0 };
-						v[w][a][b] += weight
-							* weight * risk[a] * (delta - risk
-							[b]) * var_f;
-					}
-				}
-			}
+			add_event_time(&mut u, &mut v, (&d[..g], &risk[..g]), n, dt);
 		}
 		for k in 0..groups {
 			risk[k] -= left[k];

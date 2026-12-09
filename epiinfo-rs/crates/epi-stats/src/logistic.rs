@@ -279,6 +279,33 @@ pub(crate) fn newton(
 /// A log-likelihood with its gradient and information matrix.
 type LikDerivs = (f64, Vec<f64>, Vec<Vec<f64>>);
 
+/// Add one record (weight `r`, covariates `xi`) to the derivatives of the
+/// size-`j` subset sum: `dk[j]` (first) and `ek[j]` (second, lower half),
+/// built from those of size `j - 1`.
+fn add_subset_derivs(
+	r: f64,
+	xi: &[f64],
+	j: usize,
+	bk: &[f64],
+	dk: &mut [Vec<f64>],
+	ek: &mut [Vec<Vec<f64>>],
+) {
+	let k = xi.len();
+	let rb = r * bk[j - 1];
+	for a in 0..k {
+		for c in 0..=a {
+			let v = r
+				* (ek[j - 1][a][c]
+					+ xi[a] * dk[j - 1][c] + xi[c] * dk[j - 1][a]
+					+ xi[a] * xi[c] * bk[j - 1]);
+			ek[j][a][c] += v;
+		}
+	}
+	for a in 0..k {
+		dk[j][a] += r * dk[j - 1][a] + xi[a] * rb;
+	}
+}
+
 /// Conditional log-likelihood of `b` over the informative `sets`, with its
 /// gradient and information when `want_derivs`.
 fn clogit_eval(
@@ -313,20 +340,14 @@ fn clogit_eval(
 			for j in (1..=top).rev() {
 				let rb = r[idx] * bk[j - 1];
 				if want_derivs {
-					for a in 0..k {
-						for c in 0..=a {
-							let v = r[idx]
-								* (ek[j - 1][a][c]
-									+ xi[a] * dk[j - 1][c] + xi[c]
-									* dk[j - 1][a] + xi[a]
-									* xi[c] * bk
-									[j - 1]);
-							ek[j][a][c] += v;
-						}
-					}
-					for a in 0..k {
-						dk[j][a] += r[idx] * dk[j - 1][a] + xi[a] * rb;
-					}
+					add_subset_derivs(
+						r[idx],
+						&xi[..k],
+						j,
+						&bk,
+						&mut dk,
+						&mut ek,
+					);
 				}
 				bk[j] += rb;
 			}
