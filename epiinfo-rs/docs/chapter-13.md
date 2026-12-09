@@ -13,7 +13,7 @@ The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the 
 | 13-6 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-7 | CLEAR | Works | Clears named fields. |
 | 13-9 | COMMENTS | Works | Skips text inside /* … */ comments. |
-| 13-10 | DEFINE | Partial | Recognizes variable names in Enter check code. GLOBAL and PERMANENT lifetimes are implemented in Classic Analysis (see 13-35), not in Enter. |
+| 13-10 | DEFINE | Works | Defines variables in Enter check code: STANDARD resets on each new record, GLOBAL keeps its value across records and related forms for the session, and PERMANENT is read and written from the same permanent-variables.json as Analysis. `DEFINE name = expression` evaluates and stores the value. |
 | 13-13 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
 | 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. |
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
@@ -36,7 +36,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-31 | CANCEL SELECT / SORT | Works | Clears the selection or restores the original row order. |
 | 13-32 | CLOSEOUT | Works | Stops writing to the current output file. |
 | 13-33 | COXPH | Partial | Fits a Cox model. Time functions are missing. |
-| 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions; Epi Info 7 uses EpiInfo.Config.xml). |
+| 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions, shared with Enter; Epi Info 7 uses EpiInfo.Config.xml). `DEFINE name = expression` evaluates and stores the value. |
 | 13-37 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
 | 13-38 | DEFINE GROUPVAR | Works | Groups source fields for LIST, WRITE, FREQ, TABLES and MEANS. Nested groups expand once per field. |
 | 13-39 | DELETE FILE / TABLES | Works | Deletes named files, wildcard matches with a fixed extension, session tables and ordinary SQLite tables, after a Yes/No unless RUNSILENT. Kept safer on purpose: the open data source is never deleted, and form-project tables are deleted only in Designer (Epi Info 7 allows both from Analysis). Quote file paths. |

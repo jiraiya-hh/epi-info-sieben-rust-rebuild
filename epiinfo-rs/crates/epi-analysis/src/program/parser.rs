@@ -116,7 +116,7 @@ pub enum Stmt {
     Beep,
     DefineGroup { name: String, fields: Vec<String> },
     DefineObject { name: String, class: String },
-    Define { name: String, kind: Option<String>, scope: DefineScope },
+    Define { name: String, kind: Option<String>, scope: DefineScope, expr: Option<Expr> },
     Assign { name: String, expr: Expr },
     If { cond: Expr, then: Vec<Located>, otherwise: Vec<Located> },
     Recode { from: String, to: String, rules: Vec<(RecodeFrom, Expr)> },
@@ -1310,7 +1310,8 @@ impl Parser {
                     self.end_line()?;
                     return Ok(Stmt::DefineObject { name, class });
                 }
-                // optional scope, then type
+                // optional scope, then type; then either an optional prompt
+                // ("text" or (text)) or an expression after '='.
                 let scope = if self.is_kw("STANDARD") {
                     self.pos += 1;
                     DefineScope::Standard
@@ -1327,8 +1328,28 @@ impl Parser {
                     Some(Token { tok: Tok::Ident(s), .. }) => Some(s.to_ascii_uppercase()),
                     _ => None,
                 };
-                self.rest_of_line();
-                Ok(Stmt::Define { name, kind, scope })
+                if kind.is_some() {
+                    self.pos += 1;
+                }
+                // optional prompt after the type
+                if matches!(self.peek(), Some(Token { tok: Tok::Str(_), .. })) {
+                    self.pos += 1;
+                } else if self.is_op("(") {
+                    while !self.at_eol() {
+                        if matches!(self.next(), Some(Tok::Op(")"))) {
+                            break;
+                        }
+                    }
+                }
+                if self.is_op("=") {
+                    self.pos += 1;
+                    let expr = self.expr()?;
+                    self.end_line()?;
+                    Ok(Stmt::Define { name, kind, scope, expr: Some(expr) })
+                } else {
+                    self.rest_of_line();
+                    Ok(Stmt::Define { name, kind, scope, expr: None })
+                }
             }
             "ASSIGN" | "LET" => {
                 let name = self.ident("a variable name")?;
@@ -1735,10 +1756,10 @@ TYPEOUT "Done"
     #[test]
     fn parses_define_scopes() {
         let p = parse("DEFINE X GLOBAL NUMERIC\nDEFINE Y PERMANENT TEXTINPUT\nDEFINE Z STANDARD NUMERIC\nDEFINE W NUMERIC\n").unwrap();
-        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global } if name == "X" && k == "NUMERIC"));
-        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent } if name == "Y" && k == "TEXTINPUT"));
-        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "Z" && k == "NUMERIC"));
-        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard } if name == "W" && k == "NUMERIC"));
+        assert!(matches!(&p[0].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Global, .. } if name == "X" && k == "NUMERIC"));
+        assert!(matches!(&p[1].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Permanent, .. } if name == "Y" && k == "TEXTINPUT"));
+        assert!(matches!(&p[2].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "Z" && k == "NUMERIC"));
+        assert!(matches!(&p[3].stmt, Stmt::Define { name, kind: Some(k), scope: DefineScope::Standard, .. } if name == "W" && k == "NUMERIC"));
     }
 
     #[test]

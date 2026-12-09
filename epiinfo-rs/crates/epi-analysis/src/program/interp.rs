@@ -8,6 +8,7 @@
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
 use super::parser::{BinOp, DefineScope, Expr, Located, RecodeFrom, RunPgm, Stmt, TypeoutStyle};
+use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
@@ -601,7 +602,7 @@ impl Session {
                 self.groups.insert(name.to_ascii_uppercase(), members);
             }
             Stmt::DefineObject { name, class } => self.objects.define(name, class).map_err(fail)?,
-            Stmt::Define { name, kind, scope } => {
+            Stmt::Define { name, kind, scope, expr } => {
                 // STANDARD works on the current data; GLOBAL / PERMANENT live in
                 // the memory region and need no record.
                 if *scope == DefineScope::Standard {
@@ -610,8 +611,28 @@ impl Session {
                 if self.groups.contains_key(&name.to_ascii_uppercase()) || self.data.as_ref().is_some_and(|d| d.column(name).is_some()) {
                     return Err(fail(format!("\"{name}\" already exists")));
                 }
-                match scope {
-                    DefineScope::Standard => {
+                match (scope, expr) {
+                    (DefineScope::Standard, Some(e)) => {
+                        self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.defined.push((name.clone(), kind.clone()));
+                        let mut e = e.clone();
+                        self.objects.bind(&mut e).map_err(fail)?;
+                        let (vals, notes) = {
+                            let d = self.data(line)?;
+                            let sel = self.selection();
+                            let mut notes = std::collections::BTreeSet::new();
+                            let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
+                            for i in 0..d.rows() {
+                                if sel[i] && mask[i] {
+                                    vals[i] = Some(eval_with_notes(&e, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|m| fail(m))?);
+                                }
+                            }
+                            (vals, notes)
+                        };
+                        self.store(name, vals).map_err(fail)?;
+                        for message in notes { self.say(format!("{name}: {message}\n")); }
+                    }
+                    (DefineScope::Standard, None) => {
                         self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
                         self.defined.push((name.clone(), kind.clone()));
                         // an empty column of the declared kind
@@ -619,7 +640,18 @@ impl Session {
                         let data = empty_column(kind.as_deref(), n);
                         self.data.as_mut().expect("checked").set_column(Column::new(name.clone(), data));
                     }
-                    DefineScope::Global | DefineScope::Permanent => {
+                    (DefineScope::Global | DefineScope::Permanent, Some(e)) => {
+                        self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.global_kinds.push((name.clone(), kind.clone()));
+                        self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+                        self.globals.push((name.clone(), Val::Missing));
+                        if *scope == DefineScope::Permanent {
+                            self.permanent.retain(|n| !n.eq_ignore_ascii_case(name));
+                            self.permanent.push(name.clone());
+                        }
+                        self.assign_global(name, e, mask).map_err(fail)?;
+                    }
+                    (DefineScope::Global | DefineScope::Permanent, None) => {
                         self.global_kinds.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
                         self.global_kinds.push((name.clone(), kind.clone()));
                         self.globals.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
@@ -1654,77 +1686,6 @@ fn typeout_html(text: &str, style: &TypeoutStyle) -> String {
         inner = font.replacen("{0}", &inner, 1);
     }
     format!("{}{}", inner.replacen("{0}", &esc(text), 1), "<BR/>")
-}
-
-/// The folder small per-user files live in: the portable app's Data/settings,
-/// else the system settings folder (the same logic as epi-ui's settings).
-fn settings_dir() -> Option<PathBuf> {
-    Some(if let Some(h) = std::env::var_os("EPIINFO_HOME").filter(|x| !x.is_empty()) {
-        PathBuf::from(h).join("settings")
-    } else if cfg!(windows) {
-        PathBuf::from(std::env::var_os("APPDATA")?).join("EpiInfo-rs")
-    } else if cfg!(target_os = "macos") {
-        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support/EpiInfo-rs")
-    } else {
-        match std::env::var_os("XDG_CONFIG_HOME").filter(|x| !x.is_empty()) {
-            Some(c) => PathBuf::from(c).join("epiinfo-rs"),
-            None => PathBuf::from(std::env::var_os("HOME")?).join(".config/epiinfo-rs"),
-        }
-    })
-}
-
-fn permanent_file() -> Option<PathBuf> {
-    settings_dir().map(|d| d.join("permanent-variables.json"))
-}
-
-fn val_to_json(v: &Val) -> serde_json::Value {
-    match v {
-        Val::Num(x) => serde_json::json!({"t": "number", "v": x}),
-        Val::Text(s) => serde_json::json!({"t": "text", "v": s}),
-        Val::Bool(b) => serde_json::json!({"t": "yesno", "v": b}),
-        Val::Date(d) => serde_json::json!({"t": "date", "v": d.days}),
-        Val::DateTime(t) => serde_json::json!({"t": "datetime", "v": t.seconds}),
-        Val::Missing => serde_json::json!({"t": "missing"}),
-    }
-}
-
-fn val_from_json(v: &serde_json::Value) -> Option<Val> {
-    match v.get("t")?.as_str()? {
-        "number" => v.get("v")?.as_f64().map(Val::Num),
-        "text" => v.get("v")?.as_str().map(|s| Val::Text(s.to_string())),
-        "yesno" => v.get("v")?.as_bool().map(Val::Bool),
-        "date" => v.get("v")?.as_i64().map(|d| Val::Date(Date { days: d as i32 })),
-        "datetime" => v.get("v")?.as_i64().map(|s| Val::DateTime(DateTime { seconds: s })),
-        "missing" => Some(Val::Missing),
-        _ => None,
-    }
-}
-
-fn load_permanents() -> std::collections::BTreeMap<String, (Option<String>, Val)> {
-    let Some(path) = permanent_file() else { return Default::default(); };
-    let Ok(text) = std::fs::read_to_string(&path) else { return Default::default(); };
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { return Default::default(); };
-    let Some(obj) = json.as_object() else { return Default::default(); };
-    obj.iter().filter_map(|(name, entry)| {
-        let kind = entry.get("kind").and_then(|k| k.as_str().map(str::to_string));
-        let value = entry.get("value").and_then(val_from_json)?;
-        Some((name.clone(), (kind, value)))
-    }).collect()
-}
-
-fn save_permanent_file(map: &std::collections::BTreeMap<String, (Option<String>, Val)>) -> Result<(), String> {
-    let Some(path) = permanent_file() else { return Ok(()); };
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    let entries: serde_json::Map<String, serde_json::Value> = map.iter().map(|(name, (kind, value))| {
-        (name.clone(), serde_json::json!({"kind": kind, "value": val_to_json(value)}))
-    }).collect();
-    let text = serde_json::to_string_pretty(&serde_json::Value::Object(entries)).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, &text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(())
 }
 
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.
