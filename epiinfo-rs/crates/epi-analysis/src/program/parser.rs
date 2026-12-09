@@ -185,8 +185,8 @@ pub enum Stmt {
     RunPgm(RunPgm),
     Quit,
     CancelSort,
-    /// DELETE * | DELETE condition [PERMANENT]
-    Delete { cond: Option<Expr>, permanent: bool },
+    /// DELETE * | DELETE condition [PERMANENT] [RUNSILENT] [SAVEDATA]
+    Delete { cond: Option<Expr>, permanent: bool, silent: bool, savedata: bool },
     /// UNDELETE * | UNDELETE condition
     Undelete(Option<Expr>),
     /// READ TableName: a table made in this session (SUMMARIZE ... TO)
@@ -1349,15 +1349,19 @@ impl Parser {
                 } else {
                     Some(self.expr()?)
                 };
-                let mut permanent = false;
+                let (mut permanent, mut silent, mut savedata) = (false, false, false);
                 while !self.at_eol() {
                     if self.is_kw("PERMANENT") {
                         permanent = true;
+                    } else if self.is_kw("RUNSILENT") {
+                        silent = true;
+                    } else if self.is_kw("SAVEDATA") {
+                        savedata = true;
                     }
                     self.pos += 1;
                 }
                 self.skip_newlines();
-                Ok(if del { Stmt::Delete { cond, permanent } } else { Stmt::Undelete(cond) })
+                Ok(if del { Stmt::Delete { cond, permanent, silent, savedata } } else { Stmt::Undelete(cond) })
             }
             "MERGE" | "RELATE" => self.merge_relate(line, cmd.eq_ignore_ascii_case("MERGE")),
             "READ" => {

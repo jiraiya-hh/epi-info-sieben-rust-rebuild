@@ -1,6 +1,69 @@
 //! Chapter 13 file and table deletion. Resolve targets before asking for confirmation.
 use epi_data::db::Db;
+use epi_data::project::DeletedRows;
 use std::path::{Path, PathBuf};
+
+/// Quote an identifier for SQLite.
+pub(super) fn quote(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+/// The timestamp for backup file names (local wall time, no separators).
+fn stamp() -> String {
+    let t = epi_data::DateTime::local_now();
+    let (y, m, d) = t.date().ymd();
+    let (h, mi, s) = t.time();
+    format!("{y:04}{m:02}{d:02}-{h:02}{mi:02}{s:02}")
+}
+
+/// Copy `file` to `<stem>.backup-<stamp>.<ext>` beside it. Returns the backup
+/// path.
+pub(super) fn backup_sqlite(file: &Path) -> Result<PathBuf, String> {
+    let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("db");
+    let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("data");
+    let name = format!("{stem}.backup-{}.{ext}", stamp());
+    let backup = file.with_file_name(name);
+    // SQLite's own consistent snapshot (safe even if another program is
+    // writing); a plain file copy if that is not possible.
+    let snapshot = epi_data::db::Db::sqlite(file)
+        .and_then(|db| db.exec("VACUUM INTO ?1", &[epi_data::db::Val::Text(backup.to_string_lossy().into_owned())]))
+        .is_ok();
+    if !snapshot || !backup.exists() {
+        std::fs::copy(file, &backup).map_err(|e| format!("{}: {e}", backup.display()))?;
+    }
+    Ok(backup)
+}
+
+/// Write each table's rows as a CSV file in `dir` (a backup). Returns the
+/// files written.
+pub(super) fn backup_csvs(dir: &Path, tables: &[DeletedRows]) -> Result<Vec<PathBuf>, String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let stamp = stamp();
+    let mut files = Vec::new();
+    for t in tables {
+        let safe = t.table.replace(['/', '\\'], "_");
+        let path = dir.join(format!("{safe}-{stamp}.csv"));
+        let mut text = String::new();
+        text.push_str(&csv_line(&t.columns));
+        text.push('\n');
+        for row in &t.rows {
+            let cells: Vec<String> = row.iter().map(|v| v.text().unwrap_or_default()).collect();
+            text.push_str(&csv_line(&cells));
+            text.push('\n');
+        }
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        files.push(path);
+    }
+    Ok(files)
+}
+
+fn csv_line(cells: &[String]) -> String {
+    cells
+        .iter()
+        .map(|c| if c.contains([',', '"', '\n', '\r']) { format!("\"{}\"", c.replace('"', "\"\"")) } else { c.clone() })
+        .collect::<Vec<_>>()
+        .join(",")
+}
 
 pub(super) fn files(base: &Path, pattern: &str, active: Option<&Path>) -> Result<Vec<PathBuf>, String> {
     let target = epi_data::resolve(base, pattern);

@@ -128,7 +128,7 @@ fn delete_undelete_sort() {
     assert!(s.output.contains("UNDELETE: 2 record(s) back"));
     run(&mut s, "DELETE ILL = (-) PERMANENT\n").unwrap();
     assert_eq!(s.data.as_ref().unwrap().rows(), 2);
-    assert!(s.output.contains("the file is unchanged until WRITE"));
+    assert!(s.output.contains("this file type is read-only here; use WRITE to save the change"));
 }
 
 #[test]
@@ -274,4 +274,113 @@ fn delete_files_and_tables_protects_the_open_source() {
     db.batch("DROP TABLE IF EXISTS Test; CREATE TABLE Test (ID INTEGER)").unwrap();
     run(&mut s,"DELETE TABLES {sample.db}:Test RUNSILENT").unwrap();
     assert!(!db.has_table("Test").unwrap());
+}
+
+fn project_field(name: &str, kind: epi_data::project::FieldType) -> epi_data::project::FieldDef {
+    epi_data::project::FieldDef::new(name, name, kind)
+}
+
+fn project_value(name: &str, value: epi_data::project::FieldValue) -> (String, epi_data::project::FieldValue) {
+    (name.to_string(), value)
+}
+
+#[test]
+fn delete_records_project_marks_and_undeletes() {
+    use epi_data::project::{FieldType, FieldValue, Project};
+    use epi_analysis::program::Asker;
+    let dir = tmp().join("delete-records");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("cases.db");
+    let _ = std::fs::remove_file(&path);
+    let mut p = Project::create(&path, "Outbreak").unwrap();
+    let f = p.add_form("Cases").unwrap();
+    let page = f.pages[0].page_id;
+    p.add_field("Cases", page, &project_field("Name", FieldType::Text)).unwrap();
+    p.add_field("Cases", page, &project_field("Age", FieldType::Number)).unwrap();
+    let f = p.form("Cases").unwrap();
+    p.save(&f, None, &[project_value("Name", FieldValue::Text("A".into())), project_value("Age", FieldValue::Number(10.0))]).unwrap();
+    p.save(&f, None, &[project_value("Name", FieldValue::Text("B".into())), project_value("Age", FieldValue::Number(30.0))]).unwrap();
+    drop(p);
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    let prompts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let keep = prompts.clone();
+    s.asker = Some(Asker(Box::new(move |ask| { keep.lock().unwrap().push(ask.prompt.clone()); Some("Yes".into()) })));
+    run(&mut s, &format!("READ {{{}}}:Cases\nDELETE AGE >= 20\n", path.display())).unwrap();
+    assert!(s.output.contains("1 record(s) marked deleted in Cases"), "{}", s.output);
+    assert!(prompts.lock().unwrap()[0].contains("mark 1 record(s) as deleted in Cases? UNDELETE restores them"), "{:?}", prompts.lock().unwrap());
+
+    let p = Project::open(&path).unwrap();
+    let f = p.form("Cases").unwrap();
+    assert_eq!(p.records(&f).unwrap().iter().filter(|r| r.deleted).count(), 1);
+    drop(p);
+
+    run(&mut s, "UNDELETE *\n").unwrap();
+    assert!(s.output.contains("UNDELETE: 1 record(s) back"), "{}", s.output);
+    let p = Project::open(&path).unwrap();
+    let f = p.form("Cases").unwrap();
+    assert_eq!(p.records(&f).unwrap().iter().filter(|r| r.deleted).count(), 0);
+}
+
+#[test]
+fn delete_records_project_permanent_cascades_and_backs_up() {
+    use epi_data::project::{FieldType, FieldValue, Project};
+    let dir = tmp().join("delete-permanent");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("household.db");
+    let _ = std::fs::remove_file(&path);
+    let mut p = Project::create(&path, "Survey").unwrap();
+    let h = p.add_form("Household").unwrap();
+    let m = p.add_form("Members").unwrap();
+    p.add_field("Household", h.pages[0].page_id, &project_field("Village", FieldType::Text)).unwrap();
+    p.add_field("Members", m.pages[0].page_id, &project_field("Name", FieldType::Text)).unwrap();
+    let mut people = project_field("People", FieldType::Related);
+    people.related = Some("Members".into());
+    p.add_field("Household", h.pages[0].page_id, &people).unwrap();
+    let h = p.form("Household").unwrap();
+    let m = p.form("Members").unwrap();
+    let a = p.save(&h, None, &[project_value("Village", FieldValue::Text("Loikaw".into()))]).unwrap();
+    let b = p.save(&h, None, &[project_value("Village", FieldValue::Text("Demoso".into()))]).unwrap();
+    for (name, parent) in [("Mya", &a), ("Hla", &a), ("Aung", &b)] {
+        let id = p.save(&m, None, &[project_value("Name", FieldValue::Text(name.into()))]).unwrap();
+        p.set_parent(&m, &id, parent).unwrap();
+    }
+    drop(p);
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    run(&mut s, &format!("READ {{{}}}:Household\nDELETE Village = \"Loikaw\" PERMANENT RUNSILENT\n", path.display())).unwrap();
+    assert!(s.output.contains("removed 1 record(s)"), "{}", s.output);
+    assert!(s.output.contains("(and 2 related record(s))"), "{}", s.output);
+    assert!(s.output.contains("Backup:"), "{}", s.output);
+    let backed = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("household.backup-"));
+    assert!(backed, "no backup file in {}", dir.display());
+
+    let p = Project::open(&path).unwrap();
+    let h = p.form("Household").unwrap();
+    let m = p.form("Members").unwrap();
+    assert_eq!(p.records(&h).unwrap().len(), 1);
+    assert_eq!(p.records(&m).unwrap().len(), 1);
+}
+
+#[test]
+fn delete_records_plain_table_permanent_backs_up() {
+    use epi_data::db::Val;
+    let dir = tmp().join("delete-plain");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("plain.db");
+    let _ = std::fs::remove_file(&path);
+    let db = epi_data::db::Db::sqlite(&path).unwrap();
+    db.batch("CREATE TABLE T (A INTEGER, B TEXT)").unwrap();
+    db.exec("INSERT INTO T VALUES (?1, ?2)", &[Val::Int(1), Val::Text("x".into())]).unwrap();
+    db.exec("INSERT INTO T VALUES (?1, ?2)", &[Val::Int(2), Val::Text("y".into())]).unwrap();
+    drop(db);
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    run(&mut s, &format!("READ {{{}}}:T\nDELETE A = 1 PERMANENT RUNSILENT\n", path.display())).unwrap();
+    assert!(s.output.contains("removed 1 record(s)"), "{}", s.output);
+    assert!(s.output.contains("Backup:"), "{}", s.output);
+    let db = epi_data::db::Db::sqlite(&path).unwrap();
+    assert_eq!(db.value("SELECT COUNT(*) FROM T", &[]).unwrap().int(), Some(1));
+    let backed = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("plain.backup-"));
+    assert!(backed, "no backup file in {}", dir.display());
 }

@@ -12,6 +12,7 @@ use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
+use epi_data::db::{Db, Val as DbVal};
 use std::path::{Path, PathBuf};
 
 /// A value during evaluation.
@@ -35,6 +36,13 @@ impl std::fmt::Display for RunError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "line {}: {}", self.line, self.message)
     }
+}
+
+/// A source the current READ can write back to. Everything else (Access,
+/// project .prj files, CSV and Excel) stays read-only here.
+enum WriteTarget {
+    Project { file: PathBuf, form: String },
+    Table { file: PathBuf, table: String },
 }
 
 /// The state of an Analysis session.
@@ -400,6 +408,119 @@ impl Session {
         match self.asker.as_mut().and_then(|a| (a.0)(&ask)) {
             Some(v) if matches!(v.to_ascii_lowercase().as_str(), "yes" | "y" | "1" | "(+)" | "true") => Ok(()),
             _ => Err("Deletion cancelled.".into()),
+        }
+    }
+
+    /// Where DELETE / UNDELETE may write: a SQLite or PostgreSQL Epi Info
+    /// project form, or a plain SQLite table. `None` keeps the session-only
+    /// behaviour (read-only sources).
+    fn write_target(&self) -> Option<WriteTarget> {
+        let file = self.source_file.clone()?;
+        let loc = file.to_string_lossy().to_string();
+        let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        let is_sqlite = matches!(ext.as_str(), "db" | "sqlite" | "sqlite3");
+        if !is_sqlite && !epi_data::db::is_url(&loc) {
+            return None;
+        }
+        let what = self.last_read.as_ref().and_then(|(_, w)| w.clone());
+        let forms = epi_data::sqlite::list_forms(&file).ok()?;
+        let is_form = what.as_ref().is_some_and(|w| forms.iter().any(|f| f.eq_ignore_ascii_case(w)))
+            || (what.is_none() && forms.len() == 1);
+        if is_form {
+            let form = what.or_else(|| forms.first().cloned())?;
+            return Some(WriteTarget::Project { file, form });
+        }
+        // Plain tables are written only for SQLite files; a PostgreSQL
+        // database without an Epi Info project stays read-only here.
+        if !is_sqlite {
+            return None;
+        }
+        let tables = epi_data::sqlite::list_tables(&file).ok()?;
+        let is_table = what.as_ref().is_some_and(|w| tables.iter().any(|t| t.eq_ignore_ascii_case(w)))
+            || (what.is_none() && tables.len() == 1);
+        if is_table {
+            let table = what.or_else(|| tables.first().cloned())?;
+            return Some(WriteTarget::Table { file, table });
+        }
+        None
+    }
+
+    /// The `UniqueKey` of each record `hit` selects (project forms only).
+    fn project_keys(&self, d: &Dataset, hit: &[bool]) -> Result<Vec<i64>, String> {
+        let Some(col) = d.column("UniqueKey") else { return Err("the open data has no UniqueKey column to match records by".into()) };
+        let ColumnData::Number(v) = &col.data else { return Err("the UniqueKey column is not numeric".into()) };
+        let mut out = Vec::new();
+        for (i, keep) in hit.iter().enumerate() {
+            if *keep {
+                out.push(v[i].map(|x| x as i64).ok_or_else(|| "a record is missing its UniqueKey".to_string())?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// `(row, UniqueKey)` for every record `cond` matches (UNDELETE).
+    fn row_keys_matching(&self, d: &Dataset, cond: &Option<Expr>) -> Result<Vec<(usize, i64)>, String> {
+        let Some(col) = d.column("UniqueKey") else { return Err("the open data has no UniqueKey column to match records by".into()) };
+        let ColumnData::Number(v) = &col.data else { return Err("the UniqueKey column is not numeric".into()) };
+        let mut out = Vec::new();
+        for i in 0..d.rows() {
+            let ok = match cond {
+                None => true,
+                Some(e) => truthy(&eval(e, d, i)?),
+            };
+            if ok {
+                out.push((i, v[i].map(|x| x as i64).ok_or_else(|| "a record is missing its UniqueKey".to_string())?));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The SQLite `rowid` of each record `hit` selects, in the same full-table
+    /// scan order `epi_data::sqlite::read_table` used.
+    fn table_rowids(&self, file: &Path, table: &str, d: &Dataset, hit: &[bool]) -> Result<Vec<i64>, String> {
+        let db = Db::sqlite(file).map_err(|e| e.to_string())?;
+        let actual = db.table(table).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
+        let rows = db.rows(&format!("SELECT rowid FROM {}", super::delete::quote(&actual)), &[]).map_err(|e| e.to_string())?;
+        if rows.len() != d.rows() {
+            return Err("the table changed since READ; READ it again before DELETE".into());
+        }
+        let mut out = Vec::new();
+        for (i, keep) in hit.iter().enumerate() {
+            if *keep {
+                out.push(rows[i][0].int().ok_or_else(|| "a row is missing its rowid".to_string())?);
+            }
+        }
+        Ok(out)
+    }
+
+    fn mark_session(&mut self, hit: &[bool]) {
+        let n = self.data.as_ref().map_or(0, |d| d.rows());
+        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+        for (x, keep) in del.iter_mut().zip(hit) {
+            *x |= *keep;
+        }
+        self.deleted = Some(del);
+    }
+
+    /// Keep every record `hit` did not remove, as the current data.
+    fn apply_permanent(&mut self, d: &Dataset, hit: &[bool]) {
+        let keep: Vec<usize> = (0..d.rows()).filter(|&i| !hit[i]).collect();
+        let kept = d.take_rows(&keep);
+        let names = self.read_names.clone();
+        self.new_data(kept);
+        self.read_names = names;
+    }
+
+    /// Back up before a permanent project delete: the whole SQLite file, or
+    /// the rows about to go as CSVs under the settings folder for PostgreSQL.
+    fn backup_before_delete(&self, file: &Path, proj: &epi_data::project::Project, plan: &epi_data::project::CascadePlan) -> Result<String, String> {
+        if proj.is_shared() {
+            let dir = super::permanent::settings_dir().map(|d| d.join("backups")).ok_or_else(|| "no settings folder to write the backup into".to_string())?;
+            let rows = proj.cascade_backup_rows(plan).map_err(|e| e.to_string())?;
+            let files = super::delete::backup_csvs(&dir, &rows)?;
+            Ok(files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "))
+        } else {
+            Ok(super::delete::backup_sqlite(file)?.display().to_string())
         }
     }
 
@@ -1395,44 +1516,124 @@ impl Session {
                 }
                 self.say(format!("DELETE TABLES {name} completed.\n"));
             }
-            Stmt::Delete { cond, permanent } => {
-                let d = self.data(line)?;
+            Stmt::Delete { cond, permanent, silent, savedata: _ } => {
+                let d = self.data(line)?.clone();
                 let n = d.rows();
                 let sel = self.selection();
                 let hit: Vec<bool> = match cond {
                     None => sel.clone(),
-                    Some(e) => (0..n).map(|i| Ok(sel[i] && truthy(&eval(e, d, i)?))).collect::<Result<_, String>>().map_err(|m| fail(m))?,
+                    Some(e) => (0..n).map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?))).collect::<Result<_, String>>().map_err(|m| fail(m))?,
                 };
                 let count = hit.iter().filter(|x| **x).count();
-                if *permanent {
-                    let keep: Vec<usize> = (0..n).filter(|&i| !hit[i]).collect();
-                    let kept = d.take_rows(&keep);
-                    let names = self.read_names.clone();
-                    self.new_data(kept);
-                    self.read_names = names;
-                    self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left); the file is unchanged until WRITE\n", n - count));
-                } else {
-                    let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
-                    for (x, h) in del.iter_mut().zip(&hit) {
-                        *x |= h;
+                match self.write_target() {
+                    Some(WriteTarget::Project { file, form }) => {
+                        let keys = self.project_keys(&d, &hit).map_err(fail)?;
+                        let mut proj = epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                        let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
+                        let display = self.data_name.clone().unwrap_or_else(|| form.clone());
+                        if *permanent {
+                            let plan = proj.cascade_plan(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                            let (nrec, nrel) = (plan.records, plan.related);
+                            if nrec > 0 {
+                                self.confirm_delete(format!("DELETE will permanently remove {nrec} record(s) from {display} (and {nrel} related record(s)). A backup is saved first. Delete?"), *silent).map_err(fail)?;
+                                let backup = self.backup_before_delete(&file, &proj, &plan).map_err(fail)?;
+                                proj.cascade_execute(&plan).map_err(|e| fail(e.to_string()))?;
+                                self.apply_permanent(&d, &hit);
+                                self.say(format!("\n  DELETE PERMANENT: removed {nrec} record(s) from {display} (and {nrel} related record(s)). Backup: {backup}\n"));
+                            } else {
+                                self.say(format!("\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"));
+                            }
+                        } else {
+                            if keys.is_empty() {
+                                self.say(format!("\n  DELETE: 0 record(s) marked deleted in {form} (UNDELETE restores them)\n"));
+                            } else {
+                                self.confirm_delete(format!("mark {count} record(s) as deleted in {form}? UNDELETE restores them"), *silent).map_err(fail)?;
+                                proj.set_deleted_keys(&f, &keys, true).map_err(|e| fail(e.to_string()))?;
+                                self.mark_session(&hit);
+                                self.say(format!("\n  DELETE: {count} record(s) marked deleted in {form} (UNDELETE restores them)\n"));
+                            }
+                        }
                     }
-                    self.deleted = Some(del);
-                    self.say(format!("\n  DELETE: {count} record(s) marked deleted (left out from now on; UNDELETE brings them back)\n"));
+                    Some(WriteTarget::Table { file, table }) => {
+                        let display = self.data_name.clone().unwrap_or_else(|| format!("{}:{table}", file.display()));
+                        if *permanent {
+                            let rowids = self.table_rowids(&file, &table, &d, &hit).map_err(fail)?;
+                            if rowids.is_empty() {
+                                self.say(format!("\n  DELETE PERMANENT: 0 record(s) removed from {display}\n"));
+                            } else {
+                                self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
+                                let backup = super::delete::backup_sqlite(&file).map_err(fail)?;
+                                let db = Db::sqlite(&file).map_err(|e| fail(e.to_string()))?;
+                                let actual = db.table(&table).map_err(|e| fail(e.to_string()))?.ok_or_else(|| fail("Unknown table.".into()))?;
+                                let tx = db.begin().map_err(|e| fail(e.to_string()))?;
+                                for chunk in rowids.chunks(500) {
+                                    let marks: Vec<String> = (1..=chunk.len()).map(|k| format!("?{k}")).collect();
+                                    let params: Vec<DbVal> = chunk.iter().map(|r| DbVal::Int(*r)).collect();
+                                    db.exec(&format!("DELETE FROM {} WHERE rowid IN ({})", super::delete::quote(&actual), marks.join(", ")), &params).map_err(|e| fail(e.to_string()))?;
+                                }
+                                tx.commit().map_err(|e| fail(e.to_string()))?;
+                                self.apply_permanent(&d, &hit);
+                                self.say(format!("\n  DELETE PERMANENT: removed {} record(s) from {display}. Backup: {}\n", rowids.len(), backup.display()));
+                            }
+                        } else {
+                            self.mark_session(&hit);
+                            self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session (the table has no RECSTATUS column); use PERMANENT to remove them from the file\n"));
+                        }
+                    }
+                    None => {
+                        if *permanent {
+                            let keep: Vec<usize> = (0..n).filter(|&i| !hit[i]).collect();
+                            let kept = d.take_rows(&keep);
+                            let names = self.read_names.clone();
+                            self.new_data(kept);
+                            self.read_names = names;
+                            self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left)\n  this file type is read-only here; use WRITE to save the change\n", n - count));
+                        } else {
+                            self.mark_session(&hit);
+                            self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session\n  this file type is read-only here; use WRITE to save the change\n"));
+                        }
+                    }
                 }
             }
             Stmt::Undelete(cond) => {
-                let d = self.data(line)?;
+                let d = self.data(line)?.clone();
                 let n = d.rows();
-                let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
-                let mut count = 0;
-                for i in 0..n {
-                    if del[i] && cond.as_ref().map_or(Ok(true), |e| eval(e, d, i).map(|v| truthy(&v))).map_err(|m| fail(m))? {
-                        del[i] = false;
-                        count += 1;
+                match self.write_target() {
+                    Some(WriteTarget::Project { file, form }) => {
+                        let pairs = self.row_keys_matching(&d, cond).map_err(fail)?;
+                        let mut proj = epi_data::project::Project::open(&file).map_err(|e| fail(e.to_string()))?;
+                        let f = proj.form(&form).map_err(|e| fail(e.to_string()))?;
+                        let keys: Vec<i64> = pairs.iter().map(|(_, k)| *k).collect();
+                        let marked = proj.marked_deleted_keys(&f, &keys).map_err(|e| fail(e.to_string()))?;
+                        if !marked.is_empty() {
+                            proj.set_deleted_keys(&f, &marked, false).map_err(|e| fail(e.to_string()))?;
+                        }
+                        let marked: std::collections::HashSet<i64> = marked.into_iter().collect();
+                        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+                        for (i, k) in &pairs {
+                            if marked.contains(k) {
+                                del[*i] = false;
+                            }
+                        }
+                        self.deleted = Some(del);
+                        self.say(format!("\n  UNDELETE: {} record(s) back\n", marked.len()));
+                    }
+                    target => {
+                        let mut del = self.deleted.clone().unwrap_or_else(|| vec![false; n]);
+                        let mut count = 0;
+                        for i in 0..n {
+                            if del[i] && cond.as_ref().map_or(Ok(true), |e| eval(e, &d, i).map(|v| truthy(&v))).map_err(|m| fail(m))? {
+                                del[i] = false;
+                                count += 1;
+                            }
+                        }
+                        self.deleted = Some(del);
+                        self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
+                        if target.is_none() {
+                            self.say("\n  this file type is read-only here; use WRITE to save the change\n");
+                        }
                     }
                 }
-                self.deleted = Some(del);
-                self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
             }
             Stmt::MapAreas { agg, var, key, shapes, feature_key, denominator, title, background, points } => {
                 let cur = self.current(line)?;
