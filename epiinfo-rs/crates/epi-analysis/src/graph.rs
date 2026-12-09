@@ -143,6 +143,117 @@ fn split(
 	Ok((names, idx))
 }
 
+/// Bin index per record and each bin's label.
+type Bins = (Vec<usize>, Vec<String>);
+
+/// Bins of plain numbers, `interval.count` wide.
+fn number_bins(
+	vals: &[f64],
+	lo: f64,
+	hi: f64,
+	interval: Interval,
+	start_at: Option<f64>,
+) -> Result<Bins, GraphError> {
+	let w = interval.count as f64;
+	let base = start_at.unwrap_or((lo / w).floor() * w).min(lo);
+	let n = ((hi - base) / w).floor() as usize + 1;
+	if n > MAX_BINS {
+		return Err(GraphError::TooManyIntervals(n));
+	}
+	let fmt = |x: f64| {
+		if x.fract() == 0.0 {
+			format!("{}", x as i64)
+		} else {
+			format!("{x}")
+		}
+	};
+	let labels = (0..n)
+		.map(|k| {
+			if w == 1.0 {
+				fmt(base + k as f64)
+			} else {
+				format!(
+					"{}–{}",
+					fmt(base + k as f64 * w),
+					fmt(base + (k + 1) as f64 * w)
+				)
+			}
+		})
+		.collect();
+	Ok((vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(), labels))
+}
+
+/// Bins of whole months (or years, which start in January).
+fn month_bins(
+	vals: &[f64],
+	lo: f64,
+	hi: f64,
+	interval: Interval,
+	start_at: Option<f64>,
+) -> Result<Bins, GraphError> {
+	let month = |s: f64| {
+		let (y, m, _) = DateTime { seconds: s as i64 }.date().ymd();
+		y * 12 + m as i32 - 1
+	};
+	let per = interval.count as i32 * if interval.unit == Unit::Years { 12 } else { 1 };
+	let m0 = start_at.map_or(month(lo), month).min(month(lo));
+	let m0 = if interval.unit == Unit::Years { m0 - m0.rem_euclid(12) } else { m0 };
+	let n = ((month(hi) - m0) / per) as usize + 1;
+	if n > MAX_BINS {
+		return Err(GraphError::TooManyIntervals(n));
+	}
+	let labels = (0..n)
+		.map(|k| {
+			let m = m0 + k as i32 * per;
+			if interval.unit == Unit::Years {
+				format!("{}", m.div_euclid(12))
+			} else {
+				format!("{}-{:02}", m.div_euclid(12), m.rem_euclid(12) + 1)
+			}
+		})
+		.collect();
+	Ok((vals.iter().map(|v| ((month(*v) - m0) / per) as usize).collect(), labels))
+}
+
+/// Bins of minutes, hours, days or weeks.
+fn clock_bins(
+	vals: &[f64],
+	lo: f64,
+	hi: f64,
+	interval: Interval,
+	start_at: Option<f64>,
+) -> Result<Bins, GraphError> {
+	let unit_s = match interval.unit {
+		Unit::Minutes => 60.0,
+		Unit::Hours => 3600.0,
+		Unit::Days => 86_400.0,
+		_ => 7.0 * 86_400.0,
+	};
+	let w = unit_s * interval.count as f64;
+	// whole minutes/hours/days; weeks start on the first day
+	let floor_unit = if interval.unit == Unit::Weeks { 86_400.0 } else { unit_s };
+	let base = start_at.unwrap_or((lo / floor_unit).floor() * floor_unit).min(lo);
+	let n = ((hi - base) / w).floor() as usize + 1;
+	if n > MAX_BINS {
+		return Err(GraphError::TooManyIntervals(n));
+	}
+	let label = |s: f64| {
+		let dt = DateTime { seconds: s as i64 };
+		match interval.unit {
+			Unit::Days | Unit::Weeks => dt.date().to_string(),
+			_ => {
+				let (_, m, d) = dt.date().ymd();
+				let (h, mi, _) = dt.time();
+				format!("{m:02}-{d:02} {h:02}:{mi:02}")
+			}
+		}
+	};
+	Ok((
+		vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(),
+		(0..n).map(|k| label(base + k as f64 * w)).collect(),
+	))
+}
+
 /// Epidemic curve of `var`, optionally stacked by `by`. Without an
 /// interval: 1 day for dates; for date-times 1 hour when the records span
 /// under 3 days, else 1 day; 1 for numbers.
@@ -197,87 +308,12 @@ pub fn epi_curve(
 	});
 
 	// bin index per record, and each bin's label
-	let (bin_of, labels): (Vec<usize>, Vec<String>) = if !is_time {
-		let w = interval.count as f64;
-		let base = start_at.unwrap_or((lo / w).floor() * w).min(lo);
-		let n = ((hi - base) / w).floor() as usize + 1;
-		if n > MAX_BINS {
-			return Err(GraphError::TooManyIntervals(n));
-		}
-		let fmt = |x: f64| {
-			if x.fract() == 0.0 {
-				format!("{}", x as i64)
-			} else {
-				format!("{x}")
-			}
-		};
-		let labels = (0..n)
-			.map(|k| {
-				if w == 1.0 {
-					fmt(base + k as f64)
-				} else {
-					format!(
-						"{}–{}",
-						fmt(base + k as f64 * w),
-						fmt(base + (k + 1) as f64 * w)
-					)
-				}
-			})
-			.collect();
-		(vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(), labels)
+	let (bin_of, labels) = if !is_time {
+		number_bins(&vals, lo, hi, interval, start_at)?
 	} else if matches!(interval.unit, Unit::Months | Unit::Years) {
-		let month = |s: f64| {
-			let (y, m, _) = DateTime { seconds: s as i64 }.date().ymd();
-			y * 12 + m as i32 - 1
-		};
-		let per = interval.count as i32 * if interval.unit == Unit::Years { 12 } else { 1 };
-		let m0 = start_at.map_or(month(lo), month).min(month(lo));
-		let m0 = if interval.unit == Unit::Years { m0 - m0.rem_euclid(12) } else { m0 };
-		let n = ((month(hi) - m0) / per) as usize + 1;
-		if n > MAX_BINS {
-			return Err(GraphError::TooManyIntervals(n));
-		}
-		let labels = (0..n)
-			.map(|k| {
-				let m = m0 + k as i32 * per;
-				if interval.unit == Unit::Years {
-					format!("{}", m.div_euclid(12))
-				} else {
-					format!("{}-{:02}", m.div_euclid(12), m.rem_euclid(12) + 1)
-				}
-			})
-			.collect();
-		(vals.iter().map(|v| ((month(*v) - m0) / per) as usize).collect(), labels)
+		month_bins(&vals, lo, hi, interval, start_at)?
 	} else {
-		let unit_s = match interval.unit {
-			Unit::Minutes => 60.0,
-			Unit::Hours => 3600.0,
-			Unit::Days => 86_400.0,
-			_ => 7.0 * 86_400.0,
-		};
-		let w = unit_s * interval.count as f64;
-		// whole minutes/hours/days; weeks start on the first day
-		let floor_unit = if interval.unit == Unit::Weeks { 86_400.0 } else { unit_s };
-		let base = start_at.unwrap_or((lo / floor_unit).floor() * floor_unit).min(lo);
-		let n = ((hi - base) / w).floor() as usize + 1;
-		if n > MAX_BINS {
-			return Err(GraphError::TooManyIntervals(n));
-		}
-		let label = |s: f64| {
-			let dt = DateTime { seconds: s as i64 };
-			match interval.unit {
-				Unit::Days | Unit::Weeks => dt.date().to_string(),
-				_ => {
-					let (_, m, d) = dt.date().ymd();
-					let (h, mi, _) = dt.time();
-					format!("{m:02}-{d:02} {h:02}:{mi:02}")
-				}
-			}
-		};
-		(
-			vals.iter().map(|v| ((v - base) / w).floor() as usize).collect(),
-			(0..n).map(|k| label(base + k as f64 * w)).collect(),
-		)
+		clock_bins(&vals, lo, hi, interval, start_at)?
 	};
 	let (names, part) = split(data, by, &rows)?;
 	let mut series: Vec<Series> = names
