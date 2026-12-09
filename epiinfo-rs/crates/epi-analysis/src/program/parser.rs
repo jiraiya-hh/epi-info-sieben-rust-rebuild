@@ -522,7 +522,7 @@ fn file_extensions(filter: &str) -> Vec<String> {
 			exts.push(e);
 		}
 	};
-	for part in filter.split(|c: char| matches!(c, ';' | '|' | ',')) {
+	for part in filter.split([';', '|', ',']) {
 		for word in part.split_whitespace() {
 			let word = word.trim_matches(|c: char| c == '(' || c == ')' || c == '"');
 			if let Some(rest) = word.strip_prefix("*.") {
@@ -2520,6 +2520,22 @@ impl Parser {
 	}
 }
 
+/// Source text of a token run, for output labels: `LN(STIME)`, `STIME - 10`.
+fn tokens_text(toks: &[Token]) -> String {
+	let mut out = String::new();
+	for t in toks {
+		match &t.tok {
+			Tok::Op(o @ ("(" | ")")) => out.push_str(o),
+			Tok::Op(",") => out.push_str(", "),
+			Tok::Op(o) => out.push_str(&format!(" {o} ")),
+			Tok::Ident(v) => out.push_str(v),
+			Tok::Num(v) => out.push_str(&v.to_string()),
+			other => out.push_str(&describe(other)),
+		}
+	}
+	out.trim().to_string()
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -2634,20 +2650,4 @@ TYPEOUT "Done"
 			matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1"))
 		);
 	}
-}
-
-/// Source text of a token run, for output labels: `LN(STIME)`, `STIME - 10`.
-fn tokens_text(toks: &[Token]) -> String {
-	let mut out = String::new();
-	for t in toks {
-		match &t.tok {
-			Tok::Op(o @ ("(" | ")")) => out.push_str(o),
-			Tok::Op(",") => out.push_str(", "),
-			Tok::Op(o) => out.push_str(&format!(" {o} ")),
-			Tok::Ident(v) => out.push_str(v),
-			Tok::Num(v) => out.push_str(&v.to_string()),
-			other => out.push_str(&describe(other)),
-		}
-	}
-	out.trim().to_string()
 }

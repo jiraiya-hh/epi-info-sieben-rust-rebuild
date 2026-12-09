@@ -2215,14 +2215,14 @@ fn cc_moved(
 /// Where a GOTO points: (field, page). A field name, a page name, a
 /// relative page (+1, -1) or a page number.
 fn goto_target(e: &Entry, t: &str) -> (Option<usize>, Option<usize>) {
-	let field = e.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(&t));
+	let field = e.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(t));
 	let target_page = match field {
 		Some(i) => e.form.pages.iter().position(|p| p.page_id == e.form.fields[i].page_id),
 		None => {
 			e.form.pages
 				.iter()
-				.position(|p| p.name.eq_ignore_ascii_case(&t))
-				.or_else(|| goto_relative_page(e.form.pages.len(), e.page, &t))
+				.position(|p| p.name.eq_ignore_ascii_case(t))
+				.or_else(|| goto_relative_page(e.form.pages.len(), e.page, t))
 				.or_else(|| {
 					// a signed offset that lands outside the form stays put
 					if t.starts_with('+') || t.starts_with('-') {

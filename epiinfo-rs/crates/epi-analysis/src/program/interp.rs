@@ -411,9 +411,10 @@ impl Session {
 						.global_kind(name)
 						.and_then(|k| kind_from_define(&k))
 						.unwrap_or_else(|| val_kind(v));
-					let data = build(kind, &[v.clone()]).unwrap_or_else(|_| {
-						ColumnData::Text(vec![Some(show(v))])
-					});
+					let data = build(kind, std::slice::from_ref(v))
+						.unwrap_or_else(|_| {
+							ColumnData::Text(vec![Some(show(v))])
+						});
 					Column::new(name.clone(), data)
 				})
 				.collect(),
@@ -1132,7 +1133,7 @@ impl Session {
 				let mut sel = self.selection();
 				for (i, keep) in sel.iter_mut().enumerate() {
 					if *keep {
-						*keep = truthy(&eval(e, d, i).map_err(|m| fail(m))?);
+						*keep = truthy(&eval(e, d, i).map_err(&fail)?);
 					}
 				}
 				let n = sel.iter().filter(|x| **x).count();
@@ -1367,12 +1368,12 @@ impl Session {
 				let r = crate::matched::match_analysis(
 					&cur, exposure, outcome, match_vars,
 				)
-				.map_err(|m| fail(m))?;
+				.map_err(&fail)?;
 				self.say(report::matched(&r));
 			}
 			Stmt::Dialog { prompt, var, kind, title } => {
 				self.dialog(prompt, var.as_deref(), kind, title.as_deref())
-					.map_err(|m| fail(m))?;
+					.map_err(&fail)?;
 			}
 			Stmt::Set(opts) => self.cmd_set(s.line, opts)?,
 			Stmt::Hide { vars, except, hide } => {
@@ -1382,7 +1383,7 @@ impl Session {
 			Stmt::Display { what, filter, file, out_table } => {
 				let (out, listing) = self
 					.display_listing(what, filter, file.as_deref())
-					.map_err(|m| fail(m))?;
+					.map_err(fail)?;
 				self.say(out);
 				if let Some(to) = out_table {
 					let rows = listing.rows();
@@ -1594,9 +1595,9 @@ impl Session {
 			vals[i] = Some(eval_with_notes(&expr, d, i, &mut |s| {
 				notes.insert(s.to_owned());
 			})
-			.map_err(|m| fail(m))?);
+			.map_err(&fail)?);
 		}
-		self.store(name, vals).map_err(|m| fail(m))?;
+		self.store(name, vals).map_err(fail)?;
 		for message in notes {
 			self.say(format!("{name}: {message}\n"));
 		}
@@ -1620,7 +1621,7 @@ impl Session {
 			let mut t_mask = vec![false; d.rows()];
 			let mut f_mask = vec![false; d.rows()];
 			for i in (0..d.rows()).filter(|&i| mask[i]) {
-				if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
+				if truthy(&eval(cond, d, i).map_err(&fail)?) {
 					t_mask[i] = true;
 				} else {
 					f_mask[i] = true;
@@ -1674,15 +1675,14 @@ impl Session {
 				let hit = match lhs {
 					RecodeFrom::Else => !matches!(v, Val::Missing),
 					RecodeFrom::Value(e) => {
-						equal(&v, &eval(e, d, i).map_err(|m| fail(m))?)
+						equal(&v, &eval(e, d, i).map_err(&fail)?)
 							.unwrap_or(false)
 					}
 					RecodeFrom::Range(lo, hi) => {
 						let ge = match lo {
 							Some(e) => compare(
 								&v,
-								&eval(e, d, i)
-									.map_err(|m| fail(m))?,
+								&eval(e, d, i).map_err(&fail)?,
 							)
 							.is_some_and(|o| o.is_ge()),
 							None => !matches!(v, Val::Missing),
@@ -1690,8 +1690,7 @@ impl Session {
 						let le = match hi {
 							Some(e) => compare(
 								&v,
-								&eval(e, d, i)
-									.map_err(|m| fail(m))?,
+								&eval(e, d, i).map_err(&fail)?,
 							)
 							.is_some_and(|o| o.is_le()),
 							None => !matches!(v, Val::Missing),
@@ -1700,14 +1699,14 @@ impl Session {
 					}
 				};
 				if hit {
-					out = Some(eval(rhs, d, i).map_err(|m| fail(m))?);
+					out = Some(eval(rhs, d, i).map_err(&fail)?);
 					break;
 				}
 			}
 			// Unmatched values stay as they were when recoding in place.
 			vals[i] = Some(out.unwrap_or(if same { v } else { Val::Missing }));
 		}
-		self.store(to, vals).map_err(|m| fail(m))?;
+		self.store(to, vals).map_err(fail)?;
 		Ok(())
 	}
 
@@ -1741,11 +1740,11 @@ impl Session {
 		}
 		let cur = self.current(line)?;
 		let before = cur.rows();
-		let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
 			self.say(n);
 		}
-		let groups = strata_groups(cur, strata.as_deref()).map_err(|m| fail(m))?;
+		let groups = strata_groups(cur, strata.as_deref()).map_err(&fail)?;
 		for (label, part) in groups {
 			if let Some(l) = label {
 				self.say(format!(
@@ -1816,7 +1815,7 @@ impl Session {
 		}
 		let cur = self.current(line)?;
 		let before = cur.rows();
-		let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
 			self.say(n);
 		}
@@ -1875,8 +1874,8 @@ impl Session {
 		weight: &Option<String>,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let cur = weighted(self.current(line)?, weight).map_err(|m| fail(m))?;
-		let t = crate::combine::summarize(&cur, aggs, strata).map_err(|m| fail(m))?;
+		let cur = weighted(self.current(line)?, weight).map_err(&fail)?;
+		let t = crate::combine::summarize(&cur, aggs, strata).map_err(fail)?;
 		let note = if strata.is_empty() {
 			String::new()
 		} else {
@@ -1901,10 +1900,9 @@ impl Session {
 		mode: &crate::combine::MergeMode,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let other = self.source(source).map_err(|m| fail(m))?;
+		let other = self.source(source).map_err(&fail)?;
 		let cur = self.data(line)?.clone();
-		let (d, r) =
-			crate::combine::merge(&cur, &other, keys, *mode).map_err(|m| fail(m))?;
+		let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(fail)?;
 		let mut note = format!(
 			"\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
 			r.updated,
@@ -1933,15 +1931,15 @@ impl Session {
 		all: &bool,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let other = self.source(source).map_err(|m| fail(m))?;
+		let other = self.source(source).map_err(&fail)?;
 		let prefix = std::path::Path::new(&source.path)
 			.file_stem()
 			.map(|s| s.to_string_lossy().to_string())
 			.unwrap_or_else(|| "related".into());
 		let prefix = source.what.clone().unwrap_or(prefix);
 		let cur = self.data(line)?.clone();
-		let (d, r) = crate::combine::relate(&cur, &other, keys, *all, &prefix)
-			.map_err(|m| fail(m))?;
+		let (d, r) =
+			crate::combine::relate(&cur, &other, keys, *all, &prefix).map_err(fail)?;
 		self.say(format!(
 			"\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
 			r.matched,
@@ -2044,15 +2042,15 @@ impl Session {
 			.unwrap_or_else(|| vec![var.to_string()]);
 		let cur = self.current(line)?;
 		let before = cur.rows();
-		let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
 			self.say(n);
 		}
 		let mut results = Vec::new();
 		for field in &fields {
 			// STRATAVAR: one report per stratum, as FREQ does
-			for (label, part) in strata_groups(cur.clone(), strata.as_deref())
-				.map_err(|m| fail(m))?
+			for (label, part) in
+				strata_groups(cur.clone(), strata.as_deref()).map_err(&fail)?
 			{
 				if let Some(l) = &label {
 					self.say(format!(
@@ -2139,7 +2137,7 @@ impl Session {
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let before = cur.rows();
-		let cur = weighted(cur, weight).map_err(|m| fail(m))?;
+		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
 			self.say(n);
 		}
@@ -2203,7 +2201,7 @@ impl Session {
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		// WEIGHTVAR: frequency weights, as for FREQ and TABLES
-		let cur = weighted(cur, &g.weight).map_err(|m| fail(m))?;
+		let cur = weighted(cur, &g.weight).map_err(&fail)?;
 		use crate::graph::CountChart;
 		let kind = g.kind.to_ascii_lowercase().replace([' ', '-'], "");
 		let count_chart = match kind.as_str() {
@@ -2312,7 +2310,7 @@ impl Session {
 		)
 		.map_err(|e| fail(e.to_string()))?;
 		if time_fns.iter().any(Option::is_some) {
-			self.say("\n  (Extended Cox model: a term with a time function is multiplied by it at each failure time.)".to_string());
+			self.say("\n  (Extended Cox model: a term with a time function is multiplied by it at each failure time.)");
 		}
 		if let Some(w) = weight {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
@@ -2577,7 +2575,7 @@ impl Session {
 			Some(e) => (0..n)
 				.map(|i| Ok(sel[i] && truthy(&eval(e, &d, i)?)))
 				.collect::<Result<_, String>>()
-				.map_err(|m| fail(m))?,
+				.map_err(&fail)?,
 		};
 		let count = hit.iter().filter(|x| **x).count();
 		match self.write_target() {
@@ -2708,7 +2706,7 @@ impl Session {
 							.map_or(Ok(true), |e| {
 								eval(e, &d, i).map(|v| truthy(&v))
 							})
-							.map_err(|m| fail(m))?
+							.map_err(&fail)?
 					{
 						del[i] = false;
 						count += 1;
@@ -2759,7 +2757,7 @@ impl Session {
 			title.as_deref(),
 			*background,
 		)
-		.map_err(|m| fail(m))?;
+		.map_err(&fail)?;
 		// a second layer: the records as points on top
 		if let Some((la, lo, g)) = points {
 			let (top, _) = crate::map::point_map(
@@ -2772,7 +2770,7 @@ impl Session {
 				false,
 				false,
 			)
-			.map_err(|m| fail(m))?;
+			.map_err(fail)?;
 			crate::map::add_points(&mut chart, top);
 		}
 		let mut t = format!(
@@ -2845,7 +2843,7 @@ impl Session {
 			*background,
 			*cluster,
 		)
-		.map_err(|m| fail(m))?;
+		.map_err(fail)?;
 		let (n, k) = match &chart.kind {
 			epi_graph::Kind::Map(m) => {
 				(m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
@@ -2913,7 +2911,7 @@ impl Session {
 				"(-)" => self.settings.no = vals[0].clone(),
 				"(.)" => self.settings.missing = vals[0].clone(),
 				"IGNORE" | "SELECT" | "FREQGRAPH" | "HYPERLINKS" | "SHOWPROMPTS" | "TABLES" | "USEBROWSER" => {
-					onoff(&key)?;
+					onoff(key)?;
 					notes.push(key.clone());
 				}
 				_ => return Err(fail(format!("SET has no option {key} (PROCESS, DELETED, MISSING, PERCENTS, STATISTICS, YN, (+), (-), (.))"))),
@@ -3115,8 +3113,7 @@ impl Session {
 				let mut notes = std::collections::BTreeSet::new();
 				let v = eval_with_notes(&expr, d, i, &mut |s| {
 					notes.insert(s.to_owned());
-				})
-				.map_err(|e| e)?;
+				})?;
 				(v, notes)
 			}
 			None => {

@@ -97,10 +97,10 @@ impl<T: Clone + Into<Val>> From<&Option<T>> for Val {
 	}
 }
 
-/// `vals![a, b]`: statement parameters.
+/// `vals![a, b]`: statement parameters, as an array (borrow it: `&vals![a]`).
 #[macro_export]
 macro_rules! vals {
-	($($v:expr),* $(,)?) => { vec![$($crate::db::Val::from($v)),*] };
+	($($v:expr),* $(,)?) => { [$($crate::db::Val::from($v)),*] };
 }
 
 enum Backend {

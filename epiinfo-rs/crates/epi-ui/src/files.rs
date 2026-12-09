@@ -159,24 +159,6 @@ fn resolve(base: &Path, p: &str) -> PathBuf {
 	base.join(p)
 }
 
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn start_folders() {
-		let tmp = std::env::temp_dir();
-		let f = tmp.join("x.csv");
-		assert_eq!(start_dir(&f.display().to_string()), tmp);
-		assert_eq!(start_dir(&format!("{{{}}}", f.display())), tmp);
-		let home = PathBuf::from(std::env::var_os("HOME").unwrap());
-		let s = start_dir("");
-		assert!(s == home.join("Documents/EpiInfo") || s == home);
-		assert_eq!(file_name("~/a/b/report.pgm", "x.pgm"), "report.pgm");
-		assert_eq!(file_name("", "x.pgm"), "x.pgm");
-	}
-}
-
 /// Open a file with the computer's own program for it (a web page in the
 /// browser, a folder in the file manager).
 pub fn open_with_desktop(path: &Path) -> String {
@@ -196,5 +178,23 @@ pub fn open_with_desktop(path: &Path) -> String {
 	{
 		Ok(_) => format!("Opened {}", path.display()),
 		Err(e) => format!("Could not open {} ({program}: {e})", path.display()),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn start_folders() {
+		let tmp = std::env::temp_dir();
+		let f = tmp.join("x.csv");
+		assert_eq!(start_dir(&f.display().to_string()), tmp);
+		assert_eq!(start_dir(&format!("{{{}}}", f.display())), tmp);
+		let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+		let s = start_dir("");
+		assert!(s == home.join("Documents/EpiInfo") || s == home);
+		assert_eq!(file_name("~/a/b/report.pgm", "x.pgm"), "report.pgm");
+		assert_eq!(file_name("", "x.pgm"), "x.pgm");
 	}
 }

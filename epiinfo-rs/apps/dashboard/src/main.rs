@@ -472,8 +472,8 @@ impl App {
 		if let Some(a) = card_header(ui, card, i, n) {
 			action = Some(a);
 		}
-		if card.kind == Kind::Map {
-			if ui.checkbox(
+		if card.kind == Kind::Map
+			&& ui.checkbox(
 				&mut card.background,
 				"Show street background (OpenStreetMap, uses internet)",
 			)
@@ -481,9 +481,8 @@ impl App {
 				"Downloads tiles for this map area. Tiles stay cached for 30 days.",
 			)
 			.changed()
-			{
-				self.dirty = true;
-			}
+		{
+			self.dirty = true;
 		}
 		if self.editing == Some(i) {
 			let attrs = if card.kind == Kind::Map

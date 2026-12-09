@@ -1692,7 +1692,7 @@ mod tests {
 		let recovery = dest.with_extension("json");
 		crate::recovery::keep_in(&recovery, &pending);
 		assert!(!child.save().unwrap());
-		assert_eq!(get(&child, "WeightPounds"), "invalid");
+		assert_eq!(get(child, "WeightPounds"), "invalid");
 		assert_eq!(child.project.load(&child.form, &record).unwrap(), prior);
 		assert_eq!(crate::recovery::read_in(&recovery), Some(pending));
 		std::fs::remove_file(recovery).unwrap();

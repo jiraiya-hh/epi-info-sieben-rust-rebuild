@@ -207,7 +207,7 @@ pub fn who2007(
 	oedema: bool,
 ) -> Result<Score, Missing> {
 	let tables = who2007_tables()?;
-	if months >= 0. && months < 61. {
+	if (0. ..61.).contains(&months) {
 		return Err(Missing::UseWho2006);
 	}
 	let (series, last, lo, hi, restricted) = match indicator {

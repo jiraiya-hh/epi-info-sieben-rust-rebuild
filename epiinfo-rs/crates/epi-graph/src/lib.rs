@@ -682,17 +682,6 @@ fn draw_map(
 	}
 }
 
-#[cfg(test)]
-mod b64 {
-	#[test]
-	fn base64_matches_rfc4648() {
-		assert_eq!(super::base64(b""), "");
-		assert_eq!(super::base64(b"f"), "Zg==");
-		assert_eq!(super::base64(b"fo"), "Zm8=");
-		assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
-	}
-}
-
 pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
 	let p = if theme == Theme::Dark { &DARK } else { &LIGHT };
 	let mut o = String::new();
@@ -1221,5 +1210,16 @@ fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points
 	let (r, op) = if points.len() > 500 { (3.0, 0.5) } else { (4.0, 0.85) };
 	for &(x, y) in points {
 		writeln!(o, r#"<circle cx="{:.2}" cy="{:.2}" r="{r}" fill="{}" fill-opacity="{op}" stroke="{}" stroke-width="1.5"><title>({}, {})</title></circle>"#, sx(x), sy(y), colour(p, 0), p.surface, fmt_tick(x), fmt_tick(y)).unwrap();
+	}
+}
+
+#[cfg(test)]
+mod b64 {
+	#[test]
+	fn base64_matches_rfc4648() {
+		assert_eq!(super::base64(b""), "");
+		assert_eq!(super::base64(b"f"), "Zg==");
+		assert_eq!(super::base64(b"fo"), "Zm8=");
+		assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
 	}
 }

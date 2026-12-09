@@ -262,15 +262,14 @@ impl Draft {
 				}
 				(d.lower, d.upper) = (opt(&self.lower), opt(&self.upper));
 			}
-			FieldType::Text | FieldType::Uppercase | FieldType::Multiline => {
-				if !self.max_length.trim().is_empty() {
-					d.max_length =
-						Some(self.max_length.trim().parse().map_err(
-							|_| {
-								"the maximum length must be a whole number".to_string()
-							},
-						)?);
-				}
+			FieldType::Text | FieldType::Uppercase | FieldType::Multiline
+				if !self.max_length.trim().is_empty() =>
+			{
+				d.max_length =
+					Some(self.max_length.trim().parse().map_err(|_| {
+						"the maximum length must be a whole number"
+							.to_string()
+					})?);
 			}
 			_ => {}
 		}
@@ -1478,12 +1477,12 @@ fn draft_buttons(
 			discard(e, d);
 		}
 		if ui.button("Delete field").clicked() {
-			let used = e.project.values_in(&form, id).unwrap_or(0);
+			let used = e.project.values_in(form, id).unwrap_or(0);
 			if used > 0 {
 				// it holds data: ask before removing it with its data
 				d.ask = Some(Ask::DeleteFieldData(id, d.draft.name.clone(), used));
 			} else {
-				d.message = match e.project.delete_field(&form, id) {
+				d.message = match e.project.delete_field(form, id) {
 					Ok(()) => {
 						d.open(Draft::new_field());
 						"Field deleted".into()
@@ -1503,9 +1502,9 @@ fn draft_buttons(
 fn form_tools(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 	ui.label(egui::RichText::new(format!("Form {}", form.name)).strong());
 	if ui.small_button("Data dictionary").on_hover_text("Every field, its question, type, choices and rules, as a web page to read, print or share").clicked() {
-		let rules = e.project.rules(&form).unwrap_or_default();
+		let rules = e.project.rules(form).unwrap_or_default();
 		let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-		let html = crate::dictionary::html(&project, &form, &rules);
+		let html = crate::dictionary::html(&project, form, &rules);
 		let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-dictionary.html", project, form.name));
 		if let Some(dir) = out.parent() {
 			let _ = std::fs::create_dir_all(dir);
@@ -1516,13 +1515,13 @@ fn form_tools(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 		};
 	}
 	if ui.small_button("Print blank form").on_hover_text("The form on paper: answer lines, ☐ boxes for choices, skip rules written out; opens in the browser to print").clicked() {
-		let rules = e.project.rules(&form).unwrap_or_default();
+		let rules = e.project.rules(form).unwrap_or_default();
 		let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
 		let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-form.html", project, form.name));
 		if let Some(dir) = out.parent() {
 			let _ = std::fs::create_dir_all(dir);
 		}
-		d.message = match std::fs::write(&out, crate::printform::html(&project, &form, &rules)) {
+		d.message = match std::fs::write(&out, crate::printform::html(&project, form, &rules)) {
 			Ok(()) => format!("{} (print it from the browser)", epi_ui::files::open_with_desktop(&out)),
 			Err(err) => format!("Could not save the form: {err}"),
 		};

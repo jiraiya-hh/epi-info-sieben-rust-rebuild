@@ -467,7 +467,7 @@ impl App {
 			let range = typed.range.clone();
 			pieces.push((range, Piece::Typeout(typed.html)));
 		}
-		pieces.sort_by(|a, b| a.0.start.cmp(&b.0.start));
+		pieces.sort_by_key(|a| a.0.start);
 		for (range, piece) in pieces {
 			append_output(&mut self.output, &session.output[start..range.start]);
 			match piece {

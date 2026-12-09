@@ -272,8 +272,7 @@ pub fn fisher_simulated(table: &[Vec<u64>], b: u32, seed: u64) -> f64 {
 	// Column label of each person, shuffled; the first rows[0] go to row 0, etc.
 	let mut people: Vec<usize> = (0..c)
 		.flat_map(|j| {
-			std::iter::repeat(j)
-				.take(table.iter().map(|row| row[j]).sum::<u64>() as usize)
+			std::iter::repeat_n(j, table.iter().map(|row| row[j]).sum::<u64>() as usize)
 		})
 		.collect();
 	let mut rng = SplitMix64(seed);

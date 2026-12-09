@@ -176,7 +176,7 @@ pub fn homogeneity(strata: &[TwoByTwo], mh_or: f64) -> Homogeneity {
 
 	// Woolf: inverse-variance weighted spread of the log ratios.
 	let woolf = |ratio_and_weight: &dyn Fn(&TwoByTwo) -> (f64, f64)| -> f64 {
-		let rw: Vec<(f64, f64)> = strata.iter().map(|s| ratio_and_weight(s)).collect();
+		let rw: Vec<(f64, f64)> = strata.iter().map(ratio_and_weight).collect();
 		let pooled = rw.iter().map(|(r, w)| w * r.ln()).sum::<f64>()
 			/ rw.iter().map(|(_, w)| w).sum::<f64>();
 		rw.iter().map(|(r, w)| w * (r.ln() - pooled).powi(2)).sum()

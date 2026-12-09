@@ -1695,7 +1695,7 @@ impl Project {
 			&vals![record],
 		)?;
 		for v in values {
-			let mut p = vals![new_guid(), new_guid(), record];
+			let mut p = vals![new_guid(), new_guid(), record].to_vec();
 			p.extend(v);
 			self.db.exec(&format!("INSERT INTO {} (UniqueRowId, GlobalRecordId, FKEY, {}) VALUES (?1, ?2, ?3, {})", q(&actual), cols.join(", "), marks.join(", ")), &p)?;
 		}

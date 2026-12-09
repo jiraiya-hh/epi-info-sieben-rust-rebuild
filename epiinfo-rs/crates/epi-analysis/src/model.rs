@@ -224,7 +224,7 @@ fn is_categorical(c: &epi_data::Column, rows: &[usize], discrete: bool) -> bool 
 	let mut levels: Vec<Key> = Vec::new();
 	for &i in rows {
 		let k = key(&c.data, i);
-		if !levels.iter().any(|l| *l == k) {
+		if !levels.contains(&k) {
 			levels.push(k);
 		}
 	}
