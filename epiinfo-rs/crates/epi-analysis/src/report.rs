@@ -358,6 +358,12 @@ pub fn strata(st: &StratifiedTables) -> String {
 	strata_with(st, Show::default())
 }
 
+/// "value (lower - upper)", with Undefined for a missing number.
+fn estimate_text(e: &Estimate) -> String {
+	let g = |v: Option<f64>| v.map(num).unwrap_or_else(|| "Undefined".into());
+	format!("{} ({} - {})", g(e.value), g(e.lower), g(e.upper))
+}
+
 pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 	let mut o = String::new();
 	for (label, t) in &st.strata {
@@ -372,12 +378,7 @@ pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 		));
 		if t.is_two_by_two() && show.statistics {
 			if let Ok(TableStats::TwoByTwo(r)) = t.stats(0.95) {
-				let f = |e: &Estimate| {
-					let g = |v: Option<f64>| {
-						v.map(num).unwrap_or_else(|| "Undefined".into())
-					};
-					format!("{} ({} - {})", g(e.value), g(e.lower), g(e.upper))
-				};
+				let f = estimate_text;
 				writeln!(
 					o,
 					"  Odds ratio {}    Risk ratio {}",
