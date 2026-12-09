@@ -150,16 +150,9 @@ pub enum Scope {
 	Both,
 }
 
-/// [`read_form`], choosing deleted, undeleted or all records.
-pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset, DataError> {
-	let conn = open(path)?;
-	let view_id: i64 = conn
-		.value("SELECT ViewId FROM metaViews WHERE lower(Name) = lower(?1)", &vals![form])?
-		.int()
-		.ok_or_else(|| {
-			DataError::Format(format!("no form called \"{form}\" in this project"))
-		})?;
-
+/// The form's fields in page and tab order, and its base data table
+/// /// (the fields' DataTableName, or the form's name if unset).
+fn form_fields(conn: &Db, view_id: i64, form: &str) -> Result<(String, Vec<Field>), DataError> {
 	// Older or hand-made projects may lack some metaFields columns: use NULL.
 	let meta_cols = conn.columns("metaFields")?;
 	let optional = |c: &str| -> Result<String, DataError> {
@@ -180,11 +173,11 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 	let rows: Vec<Row> = conn
 		.rows(
 			&format!(
-				"SELECT f.Name, f.FieldTypeId, f.PageId, {dtn}, {src}, {txt}, {list} FROM metaFields f
+					"SELECT f.Name, f.FieldTypeId, f.PageId, {dtn}, {src}, {txt}, {list} FROM metaFields f
              LEFT JOIN metaPages p ON p.PageId = f.PageId
              WHERE f.ViewId = ?1 AND f.PageId IS NOT NULL
              ORDER BY p.Position, f.TabIndex, f.FieldId"
-			),
+				),
 			&vals![view_id],
 		)?
 		.into_iter()
@@ -209,12 +202,75 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 	for (name, ty, page, _, src, txt, list) in rows {
 		let Some(kind) = field_kind(ty) else { continue };
 		let labels = match ty {
-			19 => comment_legal_labels(&conn, src.as_deref(), txt.as_deref())?,
+			19 => comment_legal_labels(conn, src.as_deref(), txt.as_deref())?,
 			12 => list.as_deref().map(option_labels),
 			_ => None,
 		};
 		fields.push(Field { name, kind, table: format!("{base}{page}"), labels });
 	}
+	Ok((base, fields))
+}
+
+/// Reads each page table once and places its values by GlobalRecordId:
+/// /// one column of `n` values per field, keyed by lower-case field name.
+fn page_values(
+	conn: &Db,
+	fields: &[Field],
+	row_of: &HashMap<&str, usize>,
+	n: usize,
+) -> Result<HashMap<String, Vec<Value>>, DataError> {
+	let mut by_table: HashMap<&str, Vec<&Field>> = HashMap::new();
+	for f in fields {
+		by_table.entry(f.table.as_str()).or_default().push(f);
+	}
+	let mut values: HashMap<String, Vec<Value>> = HashMap::new();
+	for (table, fs) in by_table {
+		let Some(actual) = conn.table(table)? else { continue };
+		// the columns as stored (names match ignoring case)
+		let stored = conn.columns(&actual)?;
+		let cols: Vec<String> = fs
+			.iter()
+			.map(|f| {
+				ident(stored
+					.iter()
+					.find(|c| c.eq_ignore_ascii_case(&f.name))
+					.unwrap_or(&f.name))
+			})
+			.collect();
+		let mut out: Vec<Vec<Value>> = vec![vec![Value::Null; n]; fs.len()];
+		for row in conn.rows(
+			&format!(
+				"SELECT GlobalRecordId, {} FROM {}",
+				cols.join(", "),
+				ident(&actual)
+			),
+			&[],
+		)? {
+			let gid = row[0].text().unwrap_or_default();
+			if let Some(&i) = row_of.get(gid.as_str()) {
+				for (k, col) in out.iter_mut().enumerate() {
+					col[i] = row[k + 1].clone();
+				}
+			}
+		}
+		for (f, col) in fs.iter().zip(out) {
+			values.insert(f.name.to_ascii_lowercase(), col);
+		}
+	}
+	Ok(values)
+}
+
+/// [`read_form`], choosing deleted, undeleted or all records.
+pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset, DataError> {
+	let conn = open(path)?;
+	let view_id: i64 = conn
+		.value("SELECT ViewId FROM metaViews WHERE lower(Name) = lower(?1)", &vals![form])?
+		.int()
+		.ok_or_else(|| {
+			DataError::Format(format!("no form called \"{form}\" in this project"))
+		})?;
+
+	let (base, fields) = form_fields(&conn, view_id, form)?;
 
 	// A data table dropped by DELETE TABLES (the form's design stays): put
 	// it back empty, as Enter does on opening the form, and read 0 records.
@@ -267,44 +323,7 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 	let n = records.len();
 
 	// Read each page table once, then place values by GlobalRecordId.
-	let mut by_table: HashMap<&str, Vec<&Field>> = HashMap::new();
-	for f in &fields {
-		by_table.entry(f.table.as_str()).or_default().push(f);
-	}
-	let mut values: HashMap<String, Vec<Value>> = HashMap::new();
-	for (table, fs) in by_table {
-		let Some(actual) = conn.table(table)? else { continue };
-		// the columns as stored (names match ignoring case)
-		let stored = conn.columns(&actual)?;
-		let cols: Vec<String> = fs
-			.iter()
-			.map(|f| {
-				ident(stored
-					.iter()
-					.find(|c| c.eq_ignore_ascii_case(&f.name))
-					.unwrap_or(&f.name))
-			})
-			.collect();
-		let mut out: Vec<Vec<Value>> = vec![vec![Value::Null; n]; fs.len()];
-		for row in conn.rows(
-			&format!(
-				"SELECT GlobalRecordId, {} FROM {}",
-				cols.join(", "),
-				ident(&actual)
-			),
-			&[],
-		)? {
-			let gid = row[0].text().unwrap_or_default();
-			if let Some(&i) = row_of.get(gid.as_str()) {
-				for (k, col) in out.iter_mut().enumerate() {
-					col[i] = row[k + 1].clone();
-				}
-			}
-		}
-		for (f, col) in fs.iter().zip(out) {
-			values.insert(f.name.to_ascii_lowercase(), col);
-		}
-	}
+	let mut values = page_values(&conn, &fields, &row_of, n)?;
 
 	let mut columns = vec![Column::new(
 		"UniqueKey",
