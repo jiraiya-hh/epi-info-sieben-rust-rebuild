@@ -1505,16 +1505,23 @@ impl Session {
                     if *keep { return Err(fail("SAVEDATA needs a stored table.".into())); }
                     self.confirm_delete(name.clone(), *silent).map_err(fail)?;
                     self.tables.retain(|(t,_)| !t.eq_ignore_ascii_case(name));
+                    self.say(format!("DELETE TABLES {name} completed.\n"));
                 } else {
                     let db = path.as_ref().map(|p| epi_data::resolve(&self.base_dir,p)).or_else(|| self.source_file.clone()).ok_or_else(|| fail("Choose a database file.".into()))?;
-                    if self.source_file.as_ref().is_some_and(|p| p.canonicalize().ok() == db.canonicalize().ok())
-                        && self.last_read.as_ref().is_none_or(|(_,t)| t.as_ref().is_none_or(|t| t.eq_ignore_ascii_case(name))) {
-                        return Err(fail("The open data table is in use.".into()));
+                    // CDC's DELETE TABLES drops the named table with no guard
+                    // against it being the source currently open in Analysis
+                    // (Rule_Delete_Table_Long), so follow it here.
+                    if *keep {
+                        self.confirm_delete(format!("{}: {name} (keep rows, remove RECSTATUS)",db.display()), *silent).map_err(fail)?;
+                        let out = super::delete::table(&db,name,*keep).map_err(fail)?;
+                        self.say(format!("DELETE TABLES {} completed.\n", out.name));
+                    } else {
+                        let info = super::delete::table_info(&db,name).map_err(fail)?;
+                        self.confirm_delete(format!("DELETE TABLES will permanently remove {} ({} records) from {}. A backup is saved first. Delete?", info.name, info.records, db.display()), *silent).map_err(fail)?;
+                        let out = super::delete::table(&db,name,*keep).map_err(fail)?;
+                        self.say(format!("DELETE TABLES removed {} ({} records) from {}. Backup: {}\n", out.name, out.records, db.display(), out.backup));
                     }
-                    self.confirm_delete(format!("{}: {name}{}",db.display(),if *keep { " (keep rows, remove RECSTATUS)" } else { "" }), *silent).map_err(fail)?;
-                    super::delete::table(&db,name,*keep).map_err(fail)?;
                 }
-                self.say(format!("DELETE TABLES {name} completed.\n"));
             }
             Stmt::Delete { cond, permanent, silent, savedata: _ } => {
                 let d = self.data(line)?.clone();

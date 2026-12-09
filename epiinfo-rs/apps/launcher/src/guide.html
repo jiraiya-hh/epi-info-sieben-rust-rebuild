@@ -96,7 +96,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Enter and Analysis share three offline functions. EPIWEEK(date) gives the epidemiological week. EPIYEARWEEK(date) includes the week’s year. Sunday starts the week by default. Use 2 as the second argument for Monday. NEWGUID() creates a unique ID.</p>
 
 <p>In a saved program, EXECUTE opens a local file or runs a program after you approve it. Put paths and arguments in separate quotes. Use WAITFOREXIT to wait for the program to finish. PRINTOUT opens Analysis output in your browser so you can print it with the browser's Print. BEEP plays the desktop alert.</p>
-<p>DELETE "old.csv" removes a file. DELETE TABLES {backup.db}:OldTable removes an ordinary SQLite table. Both ask first. RUNSILENT skips the question. Use Designer for form project tables.</p>
+<p>DELETE "old.csv" removes a file. DELETE TABLES {backup.db}:OldTable removes a table, including a project form's data table, after a warning; a backup is saved first. RUNSILENT skips the question. The form definition stays in the project.</p>
 
 <h2 id="statcalc">StatCalc</h2>
 <p>Calculators for summary numbers: sample size for a survey, a cohort or a case-control study; 2×2 tables with strata; chi-square for trend; Poisson; binomial; matched pairs. Results change as you type.</p>

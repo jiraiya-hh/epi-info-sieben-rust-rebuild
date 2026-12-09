@@ -284,6 +284,77 @@ fn project_value(name: &str, value: epi_data::project::FieldValue) -> (String, e
     (name.to_string(), value)
 }
 
+fn project_with_records(dir: &std::path::Path, file: &str, form: &str, n: usize) -> PathBuf {
+    use epi_data::project::{FieldType, FieldValue, Project};
+    let path = dir.join(file);
+    let _ = std::fs::remove_file(&path);
+    let mut p = Project::create(&path, "Survey").unwrap();
+    let f = p.add_form(form).unwrap();
+    let page = f.pages[0].page_id;
+    p.add_field(form, page, &project_field("Name", FieldType::Text)).unwrap();
+    let f = p.form(form).unwrap();
+    for i in 0..n {
+        p.save(&f, None, &[project_value("Name", FieldValue::Text(format!("R{i}")))]).unwrap();
+    }
+    drop(p);
+    path
+}
+
+#[test]
+fn delete_tables_project_form_warns_backs_up_and_drops_data_only() {
+    use epi_analysis::program::Asker;
+    let dir = tmp().join("delete-tables-project");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = project_with_records(&dir, "cases.db", "Cases", 2);
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    let prompts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let keep = prompts.clone();
+    s.asker = Some(Asker(Box::new(move |ask| { keep.lock().unwrap().push(ask.prompt.clone()); Some("Yes".into()) })));
+    run(&mut s, &format!("DELETE TABLES {{{}}}:Cases\n", path.display())).unwrap();
+
+    let asked = prompts.lock().unwrap();
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert!(asked[0].contains("DELETE TABLES will permanently remove Cases (2 records) from"), "{asked:?}");
+    assert!(asked[0].contains("A backup is saved first. Delete?"), "{asked:?}");
+    assert!(s.output.contains("removed Cases (2 records) from"), "{}", s.output);
+    assert!(s.output.contains("Backup:"), "{}", s.output);
+
+    // The data table is gone; the form definition (metadata) stays.
+    let db = epi_data::db::Db::sqlite(&path).unwrap();
+    assert!(!db.has_table("Cases").unwrap());
+    assert!(db.has_table("metaViews").unwrap());
+    let backed = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().contains("cases.backup-"));
+    assert!(backed, "no backup file in {}", dir.display());
+}
+
+#[test]
+fn delete_tables_project_form_runsilent_logs() {
+    let dir = tmp().join("delete-tables-silent");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = project_with_records(&dir, "cases.db", "Cases", 1);
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    run(&mut s, &format!("DELETE TABLES {{{}}}:Cases RUNSILENT\n", path.display())).unwrap();
+    assert!(s.output.contains("DELETE TABLES removed Cases (1 records) from"), "{}", s.output);
+    assert!(s.output.contains("Backup:"), "{}", s.output);
+    let db = epi_data::db::Db::sqlite(&path).unwrap();
+    assert!(!db.has_table("Cases").unwrap());
+}
+
+#[test]
+fn delete_tables_open_source_follows_cdc() {
+    let dir = tmp().join("delete-tables-open-source");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = project_with_records(&dir, "cases.db", "Cases", 2);
+
+    let mut s = epi_analysis::program::Session::new(dir.clone());
+    run(&mut s, &format!("READ {{{}}}:Cases\nDELETE TABLES {{{}}}:Cases RUNSILENT\n", path.display(), path.display())).unwrap();
+    assert!(s.output.contains("removed Cases (2 records) from"), "{}", s.output);
+    let db = epi_data::db::Db::sqlite(&path).unwrap();
+    assert!(!db.has_table("Cases").unwrap());
+}
+
 #[test]
 fn delete_records_project_marks_and_undeletes() {
     use epi_data::project::{FieldType, FieldValue, Project};

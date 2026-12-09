@@ -91,23 +91,67 @@ pub(super) fn files(base: &Path, pattern: &str, active: Option<&Path>) -> Result
     Ok(paths)
 }
 
-/// Work only on ordinary SQLite tables. Project forms and their backing tables
-/// have relationships that must be handled by the Form Designer.
-pub(super) fn table(path: &Path, name: &str, keep: bool) -> Result<(), String> {
-    if !path.is_file() { return Err("Choose an existing SQLite database.".into()); }
-    let db = Db::sqlite(path).map_err(|e| e.to_string())?;
-    let tx = db.begin().map_err(|e| e.to_string())?;
-    if db.has_table("metaViews").map_err(|e| e.to_string())? {
-        return Err("Use Designer to change tables in a form project.".into());
+/// What we know about a table before the warning: its name as stored and its
+/// record count.
+pub(super) struct TableInfo {
+    pub name: String,
+    pub records: i64,
+}
+
+/// What a table delete left behind, for the one-line report.
+pub(super) struct TableOutcome {
+    pub name: String,
+    pub records: i64,
+    pub backup: String,
+}
+
+fn open_db(path: &Path) -> Result<Db, String> {
+    let loc = path.to_string_lossy().to_string();
+    if epi_data::db::is_url(&loc) {
+        Db::postgres(&loc).map_err(|e| e.to_string())
+    } else {
+        if !path.is_file() { return Err("Choose an existing SQLite database.".into()); }
+        Db::sqlite(path).map_err(|e| e.to_string())
     }
+}
+
+/// Describe a table by its name as stored, with its record count, for the
+/// warning shown before deletion.
+pub(super) fn table_info(path: &Path, name: &str) -> Result<TableInfo, String> {
+    let db = open_db(path)?;
     let name = db.table(name).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
-    let quoted = format!("\"{}\"", name.replace('"', "\"\""));
+    let quoted = quote(&name);
+    let records = db.value(&format!("SELECT COUNT(*) FROM {quoted}"), &[]).map_err(|e| e.to_string())?.int().unwrap_or(0);
+    Ok(TableInfo { name, records })
+}
+
+/// Back up and delete a table, or keep its rows and drop RECSTATUS. A project
+/// form's data table is a plain table too: Epi Info 7 drops the named table
+/// and leaves the form definition (metadata) alone, so follow it. SQLite is
+/// backed up as a whole file beside it; PostgreSQL exports the table as a CSV
+/// in the settings backups folder.
+pub(super) fn table(path: &Path, name: &str, keep: bool) -> Result<TableOutcome, String> {
+    let db = open_db(path)?;
+    let name = db.table(name).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
+    let quoted = quote(&name);
+    let records = db.value(&format!("SELECT COUNT(*) FROM {quoted}"), &[]).map_err(|e| e.to_string())?.int().unwrap_or(0);
     if keep {
         if db.columns(&name).map_err(|e| e.to_string())?.iter().any(|c| c.eq_ignore_ascii_case("RECSTATUS")) {
             db.batch(&format!("ALTER TABLE {quoted} DROP COLUMN RECSTATUS")).map_err(|e| e.to_string())?;
         }
-    } else {
-        db.batch(&format!("DROP TABLE {quoted}")).map_err(|e| e.to_string())?;
+        return Ok(TableOutcome { name, records, backup: String::new() });
     }
-    tx.commit().map_err(|e| e.to_string())
+    let backup = if db.is_pg() {
+        let dir = super::permanent::settings_dir().map(|d| d.join("backups")).ok_or_else(|| "no settings folder to write the backup into".to_string())?;
+        let columns = db.columns(&name).map_err(|e| e.to_string())?;
+        let rows = db.rows(&format!("SELECT * FROM {quoted}"), &[]).map_err(|e| e.to_string())?;
+        let files = backup_csvs(&dir, &[DeletedRows { table: name.clone(), columns, rows }])?;
+        files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
+    } else {
+        backup_sqlite(path)?.display().to_string()
+    };
+    let tx = db.begin().map_err(|e| e.to_string())?;
+    db.batch(&format!("DROP TABLE {quoted}")).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(TableOutcome { name, records, backup })
 }
