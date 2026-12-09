@@ -86,3 +86,31 @@ fn numbers_files_and_counts() {
     assert_eq!(at("EXISTS(\"/no/such/file\")", 0), Val::Bool(false));
     assert!(matches!(at(&format!("FILEDATE(\"{here}\")"), 0), Val::DateTime(_)));
 }
+
+#[test]
+fn poisson_limits_match_r() {
+    // R: poisson.test(x)$conf.int
+    for (x, lcl, ucl) in [(0.0, 0.0, 3.688879454), (3.0, 0.6186721229, 8.76727307), (12.0, 6.200575109, 20.96158505), (100.0, 81.36399125, 121.6267938)] {
+        assert!((num(&format!("POISSONLCL({x})"), 0) - lcl).abs() < 1e-8, "LCL {x}");
+        assert!((num(&format!("POISSONUCL({x})"), 0) - ucl).abs() < 1e-7, "UCL {x}");
+    }
+    assert_eq!(at("POISSONLCL(2.5)", 0), Val::Missing);
+}
+
+/// CDC runs ASSIGN with GROUPROWINDEX / LAGVALUE forward over the records,
+/// each looking at the record before (in SORT order).
+#[test]
+fn grouprowindex_and_lagvalue_follow_sort_order() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("functions-lag");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("v.csv"), "PID,VISIT\n1,2024-01-05\n2,2024-01-10\n1,2024-03-05\n1,2024-02-05\n2,2024-02-10\n").unwrap();
+    let mut s = epi_analysis::program::Session::new(dir);
+    let p = epi_analysis::program::parse(
+        "READ {v.csv}\nSORT PID VISIT\nDEFINE N NUMERIC\nASSIGN N = GROUPROWINDEX(PID)\nDEFINE P NUMERIC\nASSIGN P = LAGVALUE(PID)\nLIST PID VISIT N P\n",
+    )
+    .unwrap();
+    s.run(&p).unwrap();
+    let rows: Vec<Vec<&str>> = s.output.lines().filter(|l| l.trim_start().starts_with(['1', '2'])).map(|l| l.split_whitespace().collect()).collect();
+    let got: Vec<(&str, &str, &str)> = rows.iter().map(|r| (r[0], r[2], r[3])).collect();
+    assert_eq!(got, [("1", "1", "(.)"), ("1", "2", "1"), ("1", "3", "1"), ("2", "1", "1"), ("2", "2", "2")], "{}", s.output);
+}

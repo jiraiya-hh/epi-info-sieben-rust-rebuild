@@ -944,12 +944,17 @@ impl Session {
                 self.objects.bind(&mut expr).map_err(fail)?;
                 let d = self.data(line)?;
                 let sel = self.selection();
+                // in SORT order when sorted, so "previous record" is the one listed before
+                let order: Vec<usize> = match &self.order { Some(o) if o.len() == d.rows() => o.clone(), _ => (0..d.rows()).collect() };
+                let rows: Vec<usize> = order.into_iter().filter(|&i| sel[i] && mask[i]).collect();
+                // LAGVALUE / GROUPROWINDEX look at the previous record ASSIGN
+                // processes (CDC's PreceedingDataRow): worked out in one pass
+                let with_previous = previous_row_columns(&mut expr, d, &rows).map_err(fail)?;
+                let d = with_previous.as_ref().unwrap_or(d);
                 let mut notes = std::collections::BTreeSet::new();
                 let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
-                for i in 0..d.rows() {
-                    if sel[i] && mask[i] {
-                        vals[i] = Some(eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|m| fail(m))?);
-                    }
+                for &i in &rows {
+                    vals[i] = Some(eval_with_notes(&expr, d, i, &mut |s| { notes.insert(s.to_owned()); }).map_err(|m| fail(m))?);
                 }
                 self.store(name, vals).map_err(|m| fail(m))?;
                 for message in notes { self.say(format!("{name}: {message}\n")); }
@@ -2323,6 +2328,20 @@ pub fn eval_with_notes(e: &Expr, d: &Dataset, i: usize, note: &mut dyn FnMut(&st
             let branch = if truthy(&eval_with_notes(condition, d, i, note)?) { yes } else { no };
             eval_with_notes(branch, d, i, note)?
         }
+        // outside ASSIGN (which works these out in one pass): the record before
+        Expr::Call(f, args) if f.eq_ignore_ascii_case("LAGVALUE") && args.len() == 1 => {
+            if i == 0 { Val::Missing } else { eval_with_notes(&args[0], d, i - 1, note)? }
+        }
+        Expr::Call(f, args) if f.eq_ignore_ascii_case("GROUPROWINDEX") && args.len() == 1 => {
+            let here = eval_with_notes(&args[0], d, i, note)?;
+            let mut k = 1.0;
+            let mut j = i;
+            while j > 0 && equal(&eval_with_notes(&args[0], d, j - 1, note)?, &here) == Some(true) {
+                k += 1.0;
+                j -= 1;
+            }
+            Val::Num(k)
+        }
         Expr::Call(f, args) => {
             let vals: Vec<Val> = args.iter().map(|a| eval_with_notes(a, d, i, note)).collect::<Result<_, _>>()?;
             call(f, &vals, note)?
@@ -2498,6 +2517,11 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
             let (lo, hi) = if a.len() == 2 { (n(&a[0])?.trunc(), n(&a[1])?.trunc()) } else { (0.0, n(&a[0])?.trunc()) };
             if hi <= lo { Val::Num(lo) } else { Val::Num(lo + (random_unit() * (hi - lo)).floor()) }
         }
+        "POISSONLCL" | "POISSONUCL" => {
+            // CDC Rule_POISSON?CL_Func: exact limits from chi-square (CDC bisects its own approximation)
+            argc(1)?;
+            poisson_limit(n(&a[0])?, f == "POISSONUCL").map_or(Val::Missing, Val::Num)
+        }
         "COS" | "SIN" | "TAN" => {
             argc(1)?;
             let x = n(&a[0])?;
@@ -2622,6 +2646,88 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
         "SYSTEMTIME" => Val::DateTime(DateTime::local_now()),
         other => return Err(format!("{other}() is not a function this version knows")),
     })
+}
+
+/// LAGVALUE(var) and GROUPROWINDEX(var) inside an ASSIGN: CDC evaluates them
+/// against the previous record ASSIGN processed (PreceedingDataRow). Each call
+/// with a variable argument becomes a column worked out in one pass over
+/// `rows`; the expression is rewritten to read it. `None` when the expression
+/// has neither function.
+fn previous_row_columns(expr: &mut Expr, d: &Dataset, rows: &[usize]) -> Result<Option<Dataset>, String> {
+    fn walk(e: &mut Expr, found: &mut Vec<(String, String)>) {
+        match e {
+            Expr::Call(f, args) if (f.eq_ignore_ascii_case("LAGVALUE") || f.eq_ignore_ascii_case("GROUPROWINDEX")) && args.len() == 1 => {
+                if let Expr::Var(v) = &args[0] {
+                    let col = format!("\u{1}{}\u{1}{}", f.to_ascii_uppercase(), v.to_ascii_uppercase());
+                    found.push((f.to_ascii_uppercase(), v.clone()));
+                    *e = Expr::Var(col);
+                }
+            }
+            Expr::Call(_, args) => args.iter_mut().for_each(|a| walk(a, found)),
+            Expr::Neg(x) | Expr::Not(x) => walk(x, found),
+            Expr::Bin(_, a, b) => {
+                walk(a, found);
+                walk(b, found);
+            }
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    walk(expr, &mut found);
+    if found.is_empty() {
+        return Ok(None);
+    }
+    let mut out = d.clone();
+    for (f, v) in found {
+        let col = d.column(&v).ok_or_else(|| format!("there is no variable called \"{v}\""))?;
+        let name = format!("\u{1}{f}\u{1}{}", v.to_ascii_uppercase());
+        if out.column(&name).is_some() {
+            continue;
+        }
+        let mut values: Vec<Option<Val>> = vec![None; d.rows()];
+        let mut prev: Option<usize> = None;
+        for &i in rows {
+            let here = value_of(&col.data, i);
+            values[i] = Some(match (f.as_str(), prev) {
+                ("LAGVALUE", Some(p)) => value_of(&col.data, p),
+                ("LAGVALUE", None) => Val::Missing,
+                // same value as the previous record: one more in the run; else 1
+                (_, Some(p)) if equal(&value_of(&col.data, p), &here) == Some(true) => match &values[p] {
+                    Some(Val::Num(k)) => Val::Num(k + 1.0),
+                    _ => Val::Num(1.0),
+                },
+                _ => Val::Num(1.0),
+            });
+            prev = Some(i);
+        }
+        let data = build(val_kind_of(&values), &values.into_iter().map(|v| v.unwrap_or(Val::Missing)).collect::<Vec<_>>())?;
+        out.columns.push(Column { name, data, labels: None });
+    }
+    Ok(Some(out))
+}
+
+/// The column kind for a set of computed values (the first non-missing one).
+fn val_kind_of(values: &[Option<Val>]) -> epi_data::Kind {
+    values.iter().flatten().find(|v| !matches!(v, Val::Missing)).map_or(epi_data::Kind::Number, val_kind)
+}
+
+/// Exact 95% Poisson limit for a count (POISSONLCL/POISSONUCL): the
+/// chi-square quantile over 2, as R's poisson.test.
+fn poisson_limit(x: f64, upper: bool) -> Option<f64> {
+    if x < 0.0 || x.fract() != 0.0 {
+        return None;
+    }
+    if !upper && x == 0.0 {
+        return Some(0.0);
+    }
+    let (df, target) = if upper { (2.0 * (x + 1.0), 0.025) } else { (2.0 * x, 0.975) };
+    // chi2_sf falls as the limit grows: bisect for sf(limit) = target
+    let (mut lo, mut hi) = (0.0_f64, df.max(1.0) * 4.0 + 50.0);
+    for _ in 0..200 {
+        let mid = (lo + hi) / 2.0;
+        if epi_stats::dist::chi2_sf(mid, df) > target { lo = mid } else { hi = mid }
+    }
+    Some((lo + hi) / 4.0)
 }
 
 /// A number in [0, 1) for RND (no seed to set; different on every call).
