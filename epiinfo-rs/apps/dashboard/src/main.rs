@@ -425,82 +425,11 @@ impl App {
 					continue;
 				}
 				if r.how == model::How::Conditional {
-					let mut drop_row = None;
-					egui::Grid::new(("cond-rows", k)).num_columns(3).spacing([8.0, 4.0]).min_col_width(140.0).show(ui, |ui| {
-						ui.label(egui::RichText::new("When (the first that holds)").weak());
-						ui.label(egui::RichText::new("Value").weak());
-						ui.label("");
-						ui.end_row();
-						for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
-							changed |= ui.add(egui::TextEdit::singleline(c).hint_text("e.g. AGE < 5 AND ILL = (+)").desired_width(260.0)).lost_focus();
-							changed |= ui.add(egui::TextEdit::singleline(v).desired_width(140.0)).lost_focus();
-							if ui.small_button("✕").clicked() {
-								drop_row = Some(j);
-							}
-							ui.end_row();
-						}
-					});
-					if let Some(j) = drop_row {
-						r.rows.remove(j);
-						changed = true;
-					}
-					ui.horizontal(|ui| {
-						if ui.small_button("+ Condition").clicked() {
-							r.rows.push(Default::default());
-						}
-						ui.label("Otherwise");
-						changed |= ui.add(egui::TextEdit::singleline(&mut r.otherwise).hint_text("(left empty)").desired_width(140.0)).lost_focus();
-					});
+					changed |= conditional_rows(ui, k, r);
 					ui.separator();
 					continue;
 				}
-				let mut drop_row = None;
-				egui::Grid::new(("recode-rows", k)).num_columns(4).spacing([8.0, 4.0]).min_col_width(90.0).show(ui, |ui| {
-					ui.label(egui::RichText::new("From").weak());
-					ui.label(egui::RichText::new("To (not included)").weak());
-					ui.label(egui::RichText::new("New value").weak());
-					ui.label("");
-					ui.end_row();
-					for (j, (f, t, v)) in r.rows.iter_mut().enumerate() {
-						changed |= ui.add(egui::TextEdit::singleline(f).desired_width(90.0)).lost_focus();
-						changed |= ui.add(egui::TextEdit::singleline(t).desired_width(90.0)).lost_focus();
-						changed |= ui.add(egui::TextEdit::singleline(v).desired_width(140.0)).lost_focus();
-						if ui.small_button("✕").clicked() {
-							drop_row = Some(j);
-						}
-						ui.end_row();
-					}
-				});
-				if let Some(j) = drop_row {
-					r.rows.remove(j);
-					changed = true;
-				}
-				ui.horizontal(|ui| {
-					if ui.small_button("+ Row").clicked() {
-						r.rows.push(Default::default());
-					}
-					ui.separator();
-					let (a, b, c) = self.fill.entry(k).or_insert_with(|| ("0".into(), "65".into(), "5".into()));
-					ui.label("Fill ranges from");
-					ui.add(egui::TextEdit::singleline(a).desired_width(44.0));
-					ui.label("to");
-					ui.add(egui::TextEdit::singleline(b).desired_width(44.0));
-					ui.label("by");
-					ui.add(egui::TextEdit::singleline(c).desired_width(36.0));
-					if ui.small_button("Fill").on_hover_text("Rows 0-4, 5-9, … and one for the rest (65+)").clicked() {
-						match (a.trim().parse::<f64>(), b.trim().parse::<f64>(), c.trim().parse::<f64>()) {
-							(Ok(x), Ok(y), Ok(z)) => match r.fill_ranges(x, y, z) {
-								Ok(()) => changed = true,
-								Err(e) => self.status = e,
-							},
-							_ => self.status = "Fill ranges needs three numbers.".into(),
-						}
-					}
-				});
-				ui.horizontal(|ui| {
-					ui.label("Any other value becomes");
-					changed |= ui.add(egui::TextEdit::singleline(&mut r.otherwise).hint_text("(left empty)").desired_width(140.0)).lost_focus();
-				});
+				changed |= range_rows(ui, k, r, &mut self.fill, &mut self.status);
 				ui.separator();
 			}
 			if ui.button("+ New recoded variable").clicked() {
@@ -1393,6 +1322,133 @@ fn main() -> eframe::Result {
 			Ok(Box::new(app))
 		}),
 	)
+}
+
+/// A conditional recode's rows: the first condition that holds gives the value.
+fn conditional_rows(ui: &mut egui::Ui, k: usize, r: &mut model::Recode) -> bool {
+	let mut changed = false;
+	let mut drop_row = None;
+	egui::Grid::new(("cond-rows", k))
+		.num_columns(3)
+		.spacing([8.0, 4.0])
+		.min_col_width(140.0)
+		.show(ui, |ui| {
+			ui.label(egui::RichText::new("When (the first that holds)").weak());
+			ui.label(egui::RichText::new("Value").weak());
+			ui.label("");
+			ui.end_row();
+			for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
+				changed |= ui
+					.add(egui::TextEdit::singleline(c)
+						.hint_text("e.g. AGE < 5 AND ILL = (+)")
+						.desired_width(260.0))
+					.lost_focus();
+				changed |= ui
+					.add(egui::TextEdit::singleline(v).desired_width(140.0))
+					.lost_focus();
+				if ui.small_button("✕").clicked() {
+					drop_row = Some(j);
+				}
+				ui.end_row();
+			}
+		});
+	if let Some(j) = drop_row {
+		r.rows.remove(j);
+		changed = true;
+	}
+	ui.horizontal(|ui| {
+		if ui.small_button("+ Condition").clicked() {
+			r.rows.push(Default::default());
+		}
+		ui.label("Otherwise");
+		changed |= ui
+			.add(egui::TextEdit::singleline(&mut r.otherwise)
+				.hint_text("(left empty)")
+				.desired_width(140.0))
+			.lost_focus();
+	});
+	changed
+}
+
+/// A range recode's rows, the "Fill ranges" helper and the value for anything else.
+fn range_rows(
+	ui: &mut egui::Ui,
+	k: usize,
+	r: &mut model::Recode,
+	fill: &mut std::collections::HashMap<usize, (String, String, String)>,
+	status: &mut String,
+) -> bool {
+	let mut changed = false;
+	let mut drop_row = None;
+	egui::Grid::new(("recode-rows", k))
+		.num_columns(4)
+		.spacing([8.0, 4.0])
+		.min_col_width(90.0)
+		.show(ui, |ui| {
+			ui.label(egui::RichText::new("From").weak());
+			ui.label(egui::RichText::new("To (not included)").weak());
+			ui.label(egui::RichText::new("New value").weak());
+			ui.label("");
+			ui.end_row();
+			for (j, (f, t, v)) in r.rows.iter_mut().enumerate() {
+				changed |= ui
+					.add(egui::TextEdit::singleline(f).desired_width(90.0))
+					.lost_focus();
+				changed |= ui
+					.add(egui::TextEdit::singleline(t).desired_width(90.0))
+					.lost_focus();
+				changed |= ui
+					.add(egui::TextEdit::singleline(v).desired_width(140.0))
+					.lost_focus();
+				if ui.small_button("✕").clicked() {
+					drop_row = Some(j);
+				}
+				ui.end_row();
+			}
+		});
+	if let Some(j) = drop_row {
+		r.rows.remove(j);
+		changed = true;
+	}
+	ui.horizontal(|ui| {
+		if ui.small_button("+ Row").clicked() {
+			r.rows.push(Default::default());
+		}
+		ui.separator();
+		let (a, b, c) =
+			fill.entry(k).or_insert_with(|| ("0".into(), "65".into(), "5".into()));
+		ui.label("Fill ranges from");
+		ui.add(egui::TextEdit::singleline(a).desired_width(44.0));
+		ui.label("to");
+		ui.add(egui::TextEdit::singleline(b).desired_width(44.0));
+		ui.label("by");
+		ui.add(egui::TextEdit::singleline(c).desired_width(36.0));
+		if ui.small_button("Fill")
+			.on_hover_text("Rows 0-4, 5-9, … and one for the rest (65+)")
+			.clicked()
+		{
+			match (
+				a.trim().parse::<f64>(),
+				b.trim().parse::<f64>(),
+				c.trim().parse::<f64>(),
+			) {
+				(Ok(x), Ok(y), Ok(z)) => match r.fill_ranges(x, y, z) {
+					Ok(()) => changed = true,
+					Err(e) => *status = e,
+				},
+				_ => *status = "Fill ranges needs three numbers.".into(),
+			}
+		}
+	});
+	ui.horizontal(|ui| {
+		ui.label("Any other value becomes");
+		changed |= ui
+			.add(egui::TextEdit::singleline(&mut r.otherwise)
+				.hint_text("(left empty)")
+				.desired_width(140.0))
+			.lost_focus();
+	});
+	changed
 }
 
 #[cfg(test)]
