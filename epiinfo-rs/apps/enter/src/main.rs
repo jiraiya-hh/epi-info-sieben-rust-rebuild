@@ -685,6 +685,65 @@ impl App {
 		});
 	}
 
+	/// "Back to" the record that opened this child form, if any. True
+	/// when the user went back.
+	fn back_bar(&mut self, ui: &mut egui::Ui, name: &str) -> bool {
+		let Some(b) = self.trail.last() else { return false };
+		let mut back = false;
+		ui.horizontal(|ui| {
+			back = ui
+				.button(format!("◀ Back to {}", b.form))
+				.on_hover_text(
+					"Save and return to the record that opened this form",
+				)
+				.clicked();
+			ui.label(egui::RichText::new(format!("{name} of {}", b.title)).weak());
+		});
+		if back {
+			self.go_back();
+			return true;
+		}
+		false
+	}
+
+	/// The More menu: this form in the Dashboard, Map or Line list, and Print.
+	fn more_menu(&mut self, ui: &mut egui::Ui) {
+		let local = !epi_data::db::is_url(&self.path);
+		let why = if local {
+			""
+		} else {
+			" (for a project file; on a server, open it from the Dashboard)"
+		};
+		if ui.add_enabled(local, egui::Button::new("Dashboard"))
+			.on_hover_text(format!("Open this form in the Dashboard{why}"))
+			.clicked()
+		{
+			self.open_in("Dashboard", &[]);
+		}
+		if ui.add_enabled(local, egui::Button::new("Map"))
+			.on_hover_text(format!("Map this form's records{why}"))
+			.clicked()
+		{
+			self.open_in("Map", &["--map"]);
+		}
+		if ui.add_enabled(local, egui::Button::new("Line list"))
+			.on_hover_text(format!("All records in a table, in the Dashboard{why}"))
+			.clicked()
+		{
+			self.open_in("Line list", &["--list"]);
+		}
+		ui.menu_button("Print", |ui| {
+			if ui.button("This record").clicked() {
+				self.print(false);
+				ui.close();
+			}
+			if ui.button("All records").clicked() {
+				self.print(true);
+				ui.close();
+			}
+		});
+	}
+
 	fn record_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(e) = &self.entry else { return };
 		let (pos, deleted, changed, n, name) = (
@@ -694,20 +753,8 @@ impl App {
 			e.records.len(),
 			e.form.name.clone(),
 		);
-		if let Some(b) = self.trail.last() {
-			let mut back = false;
-			ui.horizontal(|ui| {
-				back = ui
-					.button(format!("◀ Back to {}", b.form))
-					.on_hover_text("Save and return to the record that opened this form")
-					.clicked();
-				ui.label(egui::RichText::new(format!("{name} of {}", b.title))
-					.weak());
-			});
-			if back {
-				self.go_back();
-				return;
-			}
+		if self.back_bar(ui, &name) {
+			return;
 		}
 		ui.horizontal_wrapped(|ui| {
 			ui.label(egui::RichText::new(&name).strong());
@@ -735,46 +782,7 @@ impl App {
 				self.toggle_find();
 			}
 			// as Epi Info 7's Enter toolbar: this form in the other tools
-			ui.menu_button("More", |ui| {
-				let local = !epi_data::db::is_url(&self.path);
-				let why = if local {
-					""
-				} else {
-					" (for a project file; on a server, open it from the Dashboard)"
-				};
-				if ui.add_enabled(local, egui::Button::new("Dashboard"))
-					.on_hover_text(format!(
-						"Open this form in the Dashboard{why}"
-					))
-					.clicked()
-				{
-					self.open_in("Dashboard", &[]);
-				}
-				if ui.add_enabled(local, egui::Button::new("Map"))
-					.on_hover_text(format!("Map this form's records{why}"))
-					.clicked()
-				{
-					self.open_in("Map", &["--map"]);
-				}
-				if ui.add_enabled(local, egui::Button::new("Line list"))
-					.on_hover_text(format!(
-						"All records in a table, in the Dashboard{why}"
-					))
-					.clicked()
-				{
-					self.open_in("Line list", &["--list"]);
-				}
-				ui.menu_button("Print", |ui| {
-					if ui.button("This record").clicked() {
-						self.print(false);
-						ui.close();
-					}
-					if ui.button("All records").clicked() {
-						self.print(true);
-						ui.close();
-					}
-				});
-			});
+			ui.menu_button("More", |ui| self.more_menu(ui));
 			if ui.button("New").on_hover_text("New record (Ctrl+N)").clicked() {
 				self.act("New record", |e| e.go(Position::New));
 			}
