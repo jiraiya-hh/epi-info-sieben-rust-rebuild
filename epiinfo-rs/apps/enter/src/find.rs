@@ -498,34 +498,30 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
 					ui.label("");
 					ui.end_row();
 					for h in &f.hits {
-						if ui.link(format!(
-							"{}{}",
-							h.number,
-							if h.deleted { " (deleted)" } else { "" }
-						))
-						.on_hover_text("Open this record")
-						.clicked()
-						{
+						if hit_row(ui, h) {
 							act = Action::Open(h.global_id.clone());
 						}
-						for c in &h.cells {
-							let short: String =
-								c.chars().take(40).collect();
-							ui.label(if c.chars().count() > 40 {
-								format!("{short}…")
-							} else {
-								short
-							});
-						}
-						if ui.small_button("Open").clicked() {
-							act = Action::Open(h.global_id.clone());
-						}
-						ui.end_row();
 					}
 				});
 		});
 	}
 	act
+}
+
+/// One found record: its number, its cells (cut at 40 characters) and
+/// Open. True when the number or Open is clicked.
+fn hit_row(ui: &mut egui::Ui, h: &Hit) -> bool {
+	let mut open = ui
+		.link(format!("{}{}", h.number, if h.deleted { " (deleted)" } else { "" }))
+		.on_hover_text("Open this record")
+		.clicked();
+	for c in &h.cells {
+		let short: String = c.chars().take(40).collect();
+		ui.label(if c.chars().count() > 40 { format!("{short}…") } else { short });
+	}
+	open |= ui.small_button("Open").clicked();
+	ui.end_row();
+	open
 }
 
 #[cfg(test)]

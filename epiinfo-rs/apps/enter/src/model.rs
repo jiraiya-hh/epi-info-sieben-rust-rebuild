@@ -818,23 +818,28 @@ impl Entry {
 			.collect()
 	}
 
+	/// The record `g`'s pictures, by field position.
+	fn load_photos(&mut self, g: &str) {
+		if !self.form.fields.iter().any(|f| f.def.kind == FieldType::Image) {
+			return;
+		}
+		let Ok(vals) = self.project.load(&self.form, g) else { return };
+		for (i, f) in self.form.fields.iter().enumerate() {
+			if let Some((_, FieldValue::Image(b))) =
+				vals.iter().find(|(n, _)| *n == f.def.name)
+			{
+				self.photos.insert(i, b.clone());
+			}
+		}
+	}
+
 	/// Refresh the record counts shown on related-form buttons, and the
 	/// record's pictures.
 	pub fn count_children(&mut self) {
 		let gid = self.current_id();
 		self.photos.clear();
 		if let Some(g) = &gid {
-			if self.form.fields.iter().any(|f| f.def.kind == FieldType::Image) {
-				if let Ok(vals) = self.project.load(&self.form, g) {
-					for (i, f) in self.form.fields.iter().enumerate() {
-						if let Some((_, FieldValue::Image(b))) =
-							vals.iter().find(|(n, _)| *n == f.def.name)
-						{
-							self.photos.insert(i, b.clone());
-						}
-					}
-				}
-			}
+			self.load_photos(g);
 		}
 		self.child_counts = self
 			.form
