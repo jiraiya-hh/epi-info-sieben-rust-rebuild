@@ -222,8 +222,7 @@ pub fn cox_extended(
 	confidence: f64,
 	g: Option<&dyn Fn(f64) -> Vec<f64>>,
 ) -> Result<CoxFit, crate::logistic::FitError> {
-	let wt = |i: usize| weights.map_or(1.0, |w| w[i]);
-	use crate::logistic::{invert, newton, solve, FitError, LogisticFit, Term};
+	use crate::logistic::{invert, newton, solve, FitError, LogisticFit};
 	let n = time.len();
 	let k = names.len();
 	if n == 0 || k == 0 {
@@ -236,6 +235,7 @@ pub fn cox_extended(
 	// by stratum, then time descending: risk sets accumulate as we go
 	let mut order: Vec<usize> = (0..n).collect();
 	order.sort_by(|&a, &b| st(a).cmp(&st(b)).then(time[b].total_cmp(&time[a])));
+	let data = CoxData { time, event, x, weights, strata, order, k };
 
 	// time-dependent: g at each distinct event time, computed once
 	let gtab: Option<Vec<(f64, Vec<f64>)>> = g.map(|g| {
@@ -244,139 +244,9 @@ pub fn cox_extended(
 		ts.dedup();
 		ts.into_iter().map(|t| (t, g(t))).collect()
 	});
-	let eval_tv = |b: &[f64],
-	               derivs: bool,
-	               gt: &[(f64, Vec<f64>)]|
-	 -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-		let (mut ll, mut g, mut h) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
-		for (t, gm) in gt {
-			let mut ss: Vec<usize> =
-				(0..n).filter(|&i| event[i] && time[i] == *t).map(st).collect();
-			ss.sort_unstable();
-			ss.dedup();
-			for s in ss {
-				let risk: Vec<usize> =
-					(0..n).filter(|&i| st(i) == s && time[i] >= *t).collect();
-				let z: Vec<Vec<f64>> = risk
-					.iter()
-					.map(|&i| x[i].iter().zip(gm).map(|(a, c)| a * c).collect())
-					.collect();
-				let eta: Vec<f64> = z
-					.iter()
-					.map(|zi| zi.iter().zip(b).map(|(a, c)| a * c).sum())
-					.collect();
-				let m = eta.iter().copied().fold(f64::MIN, f64::max);
-				let (mut s0, mut s1, mut s2) =
-					(0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
-				let mut d = 0.0;
-				for (r_i, &i) in risk.iter().enumerate() {
-					let r = wt(i) * (eta[r_i] - m).exp();
-					s0 += r;
-					if derivs {
-						for a in 0..k {
-							s1[a] += r * z[r_i][a];
-							for c in 0..=a {
-								s2[a][c] +=
-									r * z[r_i][a] * z[r_i][c];
-							}
-						}
-					}
-					if event[i] && time[i] == *t {
-						d += wt(i);
-						ll += wt(i) * (eta[r_i] - m);
-						if derivs {
-							for a in 0..k {
-								g[a] += wt(i) * z[r_i][a];
-							}
-						}
-					}
-				}
-				ll -= d * s0.ln();
-				if derivs {
-					for a in 0..k {
-						g[a] -= d * s1[a] / s0;
-						for c in 0..=a {
-							h[a][c] += d
-								* (s2[a][c] / s0
-									- s1[a] * s1[c]
-										/ (s0 * s0));
-						}
-					}
-				}
-			}
-		}
-		for a in 0..k {
-			for c in a + 1..k {
-				h[a][c] = h[c][a];
-			}
-		}
-		(ll, g, h)
-	};
-	let eval_ph = |b: &[f64], derivs: bool| -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-		let eta: Vec<f64> =
-			(0..n).map(|i| x[i].iter().zip(b).map(|(a, c)| a * c).sum()).collect();
-		let m = eta.iter().copied().fold(f64::MIN, f64::max);
-		let (mut ll, mut g, mut h) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
-		let mut j = 0;
-		while j < n {
-			// one stratum
-			let s = st(order[j]);
-			let (mut s0, mut s1, mut s2) = (0.0, vec![0.0; k], vec![vec![0.0; k]; k]);
-			while j < n && st(order[j]) == s {
-				let t = time[order[j]];
-				// everyone tied at t joins the risk set first
-				let start = j;
-				while j < n && st(order[j]) == s && time[order[j]] == t {
-					let i = order[j];
-					let r = wt(i) * (eta[i] - m).exp();
-					s0 += r;
-					if derivs {
-						for a in 0..k {
-							s1[a] += r * x[i][a];
-							for c in 0..=a {
-								s2[a][c] += r * x[i][a] * x[i][c];
-							}
-						}
-					}
-					j += 1;
-				}
-				let deaths: Vec<usize> = order[start..j]
-					.iter()
-					.copied()
-					.filter(|&i| event[i])
-					.collect();
-				if deaths.is_empty() {
-					continue;
-				}
-				let d: f64 = deaths.iter().map(|&i| wt(i)).sum();
-				ll += deaths.iter().map(|&i| wt(i) * (eta[i] - m)).sum::<f64>()
-					- d * s0.ln();
-				if derivs {
-					for a in 0..k {
-						g[a] += deaths
-							.iter()
-							.map(|&i| wt(i) * x[i][a])
-							.sum::<f64>() - d * s1[a] / s0;
-						for c in 0..=a {
-							h[a][c] += d
-								* (s2[a][c] / s0
-									- s1[a] * s1[c]
-										/ (s0 * s0));
-						}
-					}
-				}
-			}
-		}
-		for a in 0..k {
-			for c in a + 1..k {
-				h[a][c] = h[c][a];
-			}
-		}
-		(ll, g, h)
-	};
 	let eval = |b: &[f64], derivs: bool| match &gtab {
-		Some(gt) => eval_tv(b, derivs, gt),
-		None => eval_ph(b, derivs),
+		Some(gt) => data.eval_tv(b, derivs, gt),
+		None => data.eval_ph(b, derivs),
 	};
 	let loglik = |b: &[f64]| eval(b, false).0;
 	let grad_info = |b: &[f64]| {
@@ -394,23 +264,7 @@ pub fn cox_extended(
 		converged = false;
 		vec![vec![f64::NAN; k]; k]
 	});
-	let z_crit = normal_quantile(0.5 + confidence / 2.0);
-	let terms = (0..k)
-		.map(|j| {
-			let se = cov[j][j].abs().sqrt();
-			let z = b[j] / se;
-			Term {
-				name: names[j].clone(),
-				coef: b[j],
-				se,
-				z,
-				p: 2.0 * crate::dist::normal_sf(z.abs()),
-				odds_ratio: b[j].exp(),
-				lower: (b[j] - z_crit * se).exp(),
-				upper: (b[j] + z_crit * se).exp(),
-			}
-		})
-		.collect();
+	let terms = cox_terms(&b, &cov, names, confidence);
 	let df = k as f64;
 	let lr = -2.0 * (ll0 - ll);
 	let score =
@@ -425,4 +279,233 @@ pub fn cox_extended(
 		score: (score, df, chi2_sf(score, df)),
 		n,
 	})
+}
+
+/// One row per term: coefficient, SE, z, p and the hazard ratio with its limits.
+fn cox_terms(
+	b: &[f64],
+	cov: &[Vec<f64>],
+	names: &[String],
+	confidence: f64,
+) -> Vec<crate::logistic::Term> {
+	let z_crit = normal_quantile(0.5 + confidence / 2.0);
+	(0..b.len())
+		.map(|j| {
+			let se = cov[j][j].abs().sqrt();
+			let z = b[j] / se;
+			crate::logistic::Term {
+				name: names[j].clone(),
+				coef: b[j],
+				se,
+				z,
+				p: 2.0 * crate::dist::normal_sf(z.abs()),
+				odds_ratio: b[j].exp(),
+				lower: (b[j] - z_crit * se).exp(),
+				upper: (b[j] + z_crit * se).exp(),
+			}
+		})
+		.collect()
+}
+
+/// Log-likelihood, gradient and information matrix.
+type Derivs = (f64, Vec<f64>, Vec<Vec<f64>>);
+
+/// What a Cox fit works on.
+struct CoxData<'a> {
+	time: &'a [f64],
+	event: &'a [bool],
+	x: &'a [Vec<f64>],
+	weights: Option<&'a [f64]>,
+	strata: Option<&'a [usize]>,
+	/// By stratum, then time descending.
+	order: Vec<usize>,
+	/// Number of terms.
+	k: usize,
+}
+
+/// Running sums over a risk set: Σr, Σr·z and Σr·z·zᵀ (lower triangle).
+struct RiskSums {
+	s0: f64,
+	s1: Vec<f64>,
+	s2: Vec<Vec<f64>>,
+}
+
+impl RiskSums {
+	fn new(k: usize) -> Self {
+		RiskSums { s0: 0.0, s1: vec![0.0; k], s2: vec![vec![0.0; k]; k] }
+	}
+
+	/// One more person, with relative risk `r` and covariates `z`.
+	fn add(&mut self, r: f64, z: &[f64], derivs: bool) {
+		self.s0 += r;
+		if !derivs {
+			return;
+		}
+		for a in 0..self.s1.len() {
+			self.s1[a] += r * z[a];
+			for c in 0..=a {
+				self.s2[a][c] += r * z[a] * z[c];
+			}
+		}
+	}
+
+	/// Add the share of `d` deaths to the information matrix `h`.
+	fn information(&self, d: f64, h: &mut [Vec<f64>]) {
+		let (s0, s1, s2) = (self.s0, &self.s1, &self.s2);
+		for a in 0..s1.len() {
+			for c in 0..=a {
+				h[a][c] += d * (s2[a][c] / s0 - s1[a] * s1[c] / (s0 * s0));
+			}
+		}
+	}
+}
+
+/// Copy the lower triangle of `h` to the upper.
+fn symmetrize(h: &mut [Vec<f64>]) {
+	let k = h.len();
+	for a in 0..k {
+		for c in a + 1..k {
+			h[a][c] = h[c][a];
+		}
+	}
+}
+
+impl CoxData<'_> {
+	fn wt(&self, i: usize) -> f64 {
+		self.weights.map_or(1.0, |w| w[i])
+	}
+
+	fn st(&self, i: usize) -> usize {
+		self.strata.map_or(0, |s| s[i])
+	}
+
+	fn zero(&self) -> Derivs {
+		(0.0, vec![0.0; self.k], vec![vec![0.0; self.k]; self.k])
+	}
+
+	/// Time-dependent terms: covariates times g(t) at each event time.
+	fn eval_tv(&self, b: &[f64], derivs: bool, gt: &[(f64, Vec<f64>)]) -> Derivs {
+		let n = self.time.len();
+		let mut acc = self.zero();
+		for (t, gm) in gt {
+			let mut ss: Vec<usize> = (0..n)
+				.filter(|&i| self.event[i] && self.time[i] == *t)
+				.map(|i| self.st(i))
+				.collect();
+			ss.sort_unstable();
+			ss.dedup();
+			for s in ss {
+				self.tv_risk_set(b, derivs, (*t, gm), s, &mut acc);
+			}
+		}
+		symmetrize(&mut acc.2);
+		acc
+	}
+
+	/// The risk set of stratum `s` at event time `t`, covariates times `gm`.
+	fn tv_risk_set(
+		&self,
+		b: &[f64],
+		derivs: bool,
+		(t, gm): (f64, &[f64]),
+		s: usize,
+		acc: &mut Derivs,
+	) {
+		let (ll, g, h) = acc;
+		let n = self.time.len();
+		let risk: Vec<usize> =
+			(0..n).filter(|&i| self.st(i) == s && self.time[i] >= t).collect();
+		let z: Vec<Vec<f64>> = risk
+			.iter()
+			.map(|&i| self.x[i].iter().zip(gm).map(|(a, c)| a * c).collect())
+			.collect();
+		let eta: Vec<f64> =
+			z.iter().map(|zi| zi.iter().zip(b).map(|(a, c)| a * c).sum()).collect();
+		let m = eta.iter().copied().fold(f64::MIN, f64::max);
+		let mut sums = RiskSums::new(self.k);
+		let mut d = 0.0;
+		for (r_i, &i) in risk.iter().enumerate() {
+			let r = self.wt(i) * (eta[r_i] - m).exp();
+			sums.add(r, &z[r_i], derivs);
+			if !(self.event[i] && self.time[i] == t) {
+				continue;
+			}
+			d += self.wt(i);
+			*ll += self.wt(i) * (eta[r_i] - m);
+			if derivs {
+				for a in 0..self.k {
+					g[a] += self.wt(i) * z[r_i][a];
+				}
+			}
+		}
+		*ll -= d * sums.s0.ln();
+		if derivs {
+			for a in 0..self.k {
+				g[a] -= d * sums.s1[a] / sums.s0;
+			}
+			sums.information(d, h);
+		}
+	}
+
+	/// Proportional hazards: one pass down `order`, stratum by stratum.
+	fn eval_ph(&self, b: &[f64], derivs: bool) -> Derivs {
+		let n = self.time.len();
+		let eta: Vec<f64> =
+			(0..n).map(|i| self.x[i].iter().zip(b).map(|(a, c)| a * c).sum()).collect();
+		let m = eta.iter().copied().fold(f64::MIN, f64::max);
+		let mut acc = self.zero();
+		let mut j = 0;
+		while j < n {
+			j = self.ph_stratum(&eta, m, derivs, j, &mut acc);
+		}
+		symmetrize(&mut acc.2);
+		acc
+	}
+
+	/// The stratum starting at `order[j]`; returns where the next one starts.
+	fn ph_stratum(
+		&self,
+		eta: &[f64],
+		m: f64,
+		derivs: bool,
+		mut j: usize,
+		acc: &mut Derivs,
+	) -> usize {
+		let (ll, g, h) = acc;
+		let (n, order) = (self.time.len(), &self.order);
+		let s = self.st(order[j]);
+		let mut sums = RiskSums::new(self.k);
+		while j < n && self.st(order[j]) == s {
+			let t = self.time[order[j]];
+			// everyone tied at t joins the risk set first
+			let start = j;
+			while j < n && self.st(order[j]) == s && self.time[order[j]] == t {
+				let i = order[j];
+				let r = self.wt(i) * (eta[i] - m).exp();
+				sums.add(r, &self.x[i], derivs);
+				j += 1;
+			}
+			let deaths: Vec<usize> = order[start..j]
+				.iter()
+				.copied()
+				.filter(|&i| self.event[i])
+				.collect();
+			if deaths.is_empty() {
+				continue;
+			}
+			let d: f64 = deaths.iter().map(|&i| self.wt(i)).sum();
+			*ll += deaths.iter().map(|&i| self.wt(i) * (eta[i] - m)).sum::<f64>()
+				- d * sums.s0.ln();
+			if derivs {
+				for a in 0..self.k {
+					g[a] += deaths
+						.iter()
+						.map(|&i| self.wt(i) * self.x[i][a])
+						.sum::<f64>() - d * sums.s1[a] / sums.s0;
+				}
+				sums.information(d, h);
+			}
+		}
+		j
+	}
 }
