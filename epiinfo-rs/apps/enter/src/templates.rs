@@ -102,6 +102,80 @@ impl Template {
 		.unwrap_or_default()
 	}
 
+	/// One field of a template file.
+	fn field_from_json(f: &Value) -> Result<FieldDef, String> {
+		let s = |x: &Value, k: &str| x.get(k).and_then(Value::as_str).map(str::to_string);
+		let b = |x: &Value, k: &str| x.get(k).and_then(Value::as_bool).unwrap_or(false);
+		let kind = s(f, "type")
+			.as_deref()
+			.and_then(kind_from)
+			.ok_or("a field of unknown type")?;
+		let mut d = FieldDef::new(
+			&s(f, "name").unwrap_or_default(),
+			&s(f, "question").unwrap_or_default(),
+			kind,
+		);
+		(d.required, d.read_only, d.repeat_last) =
+			(b(f, "required"), b(f, "read_only"), b(f, "repeat_last"));
+		(d.lower, d.upper, d.related, d.mirror_of) =
+			(s(f, "lower"), s(f, "upper"), s(f, "related"), s(f, "mirror_of"));
+		d.unique = b(f, "unique");
+		d.group_columns = f
+			.get("group_columns")
+			.and_then(Value::as_u64)
+			.filter(|n| (1..=3).contains(n))
+			.map(|n| n as usize);
+		d.max_length = f.get("max_length").and_then(Value::as_u64).map(|m| m as u32);
+		d.choices = f
+			.get("choices")
+			.and_then(Value::as_array)
+			.map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
+			.unwrap_or_default();
+		d.grid = f
+			.get("grid")
+			.and_then(Value::as_array)
+			.map(|cols| {
+				cols.iter()
+					.map(|c| epi_data::project::GridColumn {
+						name: s(c, "name").unwrap_or_default(),
+						text: s(c, "heading").unwrap_or_default(),
+						kind: s(c, "type")
+							.as_deref()
+							.and_then(kind_from)
+							.unwrap_or(FieldType::Text),
+						choices: c
+							.get("choices")
+							.and_then(Value::as_array)
+							.map(|a| {
+								a.iter().filter_map(|x| {
+									x.as_str()
+										.map(str::to_string)
+								})
+								.collect()
+							})
+							.unwrap_or_default(),
+					})
+					.collect()
+			})
+			.unwrap_or_default();
+		d.code_table = f
+			.get("code_table")
+			.and_then(Value::as_array)
+			.map(|rows| {
+				rows.iter()
+					.filter_map(Value::as_array)
+					.map(|r| {
+						r.iter().filter_map(|c| {
+							c.as_str().map(str::to_string)
+						})
+						.collect()
+					})
+					.collect()
+			})
+			.unwrap_or_default();
+		Ok(d)
+	}
+
 	pub fn from_json(text: &str) -> Result<Template, String> {
 		let v: Value = serde_json::from_str(text)
 			.map_err(|e| format!("not a template file: {e}"))?;
@@ -109,93 +183,12 @@ impl Template {
 			return Err("not an Epi Info template file".into());
 		}
 		let s = |x: &Value, k: &str| x.get(k).and_then(Value::as_str).map(str::to_string);
-		let b = |x: &Value, k: &str| x.get(k).and_then(Value::as_bool).unwrap_or(false);
 		let mut t =
 			Template { name: s(&v, "name").unwrap_or_default(), ..Default::default() };
 		for p in v.get("pages").and_then(Value::as_array).into_iter().flatten() {
 			let mut fields = Vec::new();
 			for f in p.get("fields").and_then(Value::as_array).into_iter().flatten() {
-				let kind = s(f, "type")
-					.as_deref()
-					.and_then(kind_from)
-					.ok_or("a field of unknown type")?;
-				let mut d = FieldDef::new(
-					&s(f, "name").unwrap_or_default(),
-					&s(f, "question").unwrap_or_default(),
-					kind,
-				);
-				(d.required, d.read_only, d.repeat_last) =
-					(b(f, "required"), b(f, "read_only"), b(f, "repeat_last"));
-				(d.lower, d.upper, d.related, d.mirror_of) = (
-					s(f, "lower"),
-					s(f, "upper"),
-					s(f, "related"),
-					s(f, "mirror_of"),
-				);
-				d.unique = b(f, "unique");
-				d.group_columns = f
-					.get("group_columns")
-					.and_then(Value::as_u64)
-					.filter(|n| (1..=3).contains(n))
-					.map(|n| n as usize);
-				d.max_length = f
-					.get("max_length")
-					.and_then(Value::as_u64)
-					.map(|m| m as u32);
-				d.choices = f
-					.get("choices")
-					.and_then(Value::as_array)
-					.map(|a| {
-						a.iter().filter_map(|c| {
-							c.as_str().map(str::to_string)
-						})
-						.collect()
-					})
-					.unwrap_or_default();
-				d.grid =
-					f.get("grid")
-						.and_then(Value::as_array)
-						.map(|cols| {
-							cols.iter()
-								.map(|c| {
-									epi_data::project::GridColumn {
-								name: s(c, "name").unwrap_or_default(),
-								text: s(c, "heading").unwrap_or_default(),
-								kind: s(c, "type")
-									.as_deref()
-									.and_then(kind_from)
-									.unwrap_or(FieldType::Text),
-								choices: c
-									.get("choices")
-									.and_then(Value::as_array)
-									.map(|a| {
-										a.iter()
-											.filter_map(|x| x.as_str().map(str::to_string))
-											.collect()
-									})
-									.unwrap_or_default(),
-							}
-								})
-								.collect()
-						})
-						.unwrap_or_default();
-				d.code_table = f
-					.get("code_table")
-					.and_then(Value::as_array)
-					.map(|rows| {
-						rows.iter()
-							.filter_map(Value::as_array)
-							.map(|r| {
-								r.iter().filter_map(|c| {
-									c.as_str()
-										.map(str::to_string)
-								})
-								.collect()
-							})
-							.collect()
-					})
-					.unwrap_or_default();
-				fields.push(d);
+				fields.push(Self::field_from_json(f)?);
 			}
 			t.pages.push((s(p, "name").unwrap_or_else(|| "Page".into()), fields));
 		}
@@ -326,142 +319,143 @@ pub fn apply(
 
 /// Ready-made templates (offered with the user's own).
 pub fn builtin() -> Vec<Template> {
-	let f = |name: &str, q: &str, k: FieldType| FieldDef::new(name, q, k);
-	let with = |mut d: FieldDef, g: &dyn Fn(&mut FieldDef)| {
-		g(&mut d);
-		d
-	};
-	let rule = |field: &str, kind: RuleKind, e: &str, m: &str| Rule {
-		field: field.into(),
-		kind,
-		expression: e.into(),
-		message: m.into(),
-	};
-	vec![
-		Template {
-			name: "Interview".into(),
-			pages: vec![(
-				"Interview".into(),
-				vec![
-					with(
-						f("Interviewer", "Interviewer", FieldType::Text),
-						&|d| d.repeat_last = true,
+	vec![interview(), demographics(), symptoms(), location()]
+}
+
+/// A field of kind `k`.
+fn field(name: &str, q: &str, k: FieldType) -> FieldDef {
+	FieldDef::new(name, q, k)
+}
+
+/// `d` changed by `g`.
+fn with(mut d: FieldDef, g: &dyn Fn(&mut FieldDef)) -> FieldDef {
+	g(&mut d);
+	d
+}
+
+/// A check-code rule on `field`.
+fn rule(field: &str, kind: RuleKind, e: &str, m: &str) -> Rule {
+	Rule { field: field.into(), kind, expression: e.into(), message: m.into() }
+}
+
+/// The Interview template.
+fn interview() -> Template {
+	Template {
+		name: "Interview".into(),
+		pages: vec![(
+			"Interview".into(),
+			vec![
+				with(field("Interviewer", "Interviewer", FieldType::Text), &|d| {
+					d.repeat_last = true
+				}),
+				with(
+					field(
+						"InterviewDate",
+						"Date of interview",
+						FieldType::Date,
 					),
-					with(
-						f(
-							"InterviewDate",
-							"Date of interview",
-							FieldType::Date,
-						),
-						&|d| d.required = true,
-					),
-					with(
-						f("Consent", "Consent given?", FieldType::YesNo),
-						&|d| d.required = true,
-					),
-				],
-			)],
-			rules: vec![rule("InterviewDate", RuleKind::Default, "SYSTEMDATE", "")],
-		},
-		Template {
-			name: "Demographics".into(),
-			pages: vec![(
-				"Person".into(),
-				vec![
-					f("FullName", "Name", FieldType::Text),
-					with(f("Sex", "Sex", FieldType::CommentLegal), &|d| {
-						d.choices =
-							vec!["1- Male".into(), "2- Female".into()]
-					}),
-					f("DOB", "Date of birth", FieldType::Date),
-					with(
-						f("AgeYears", "Age (years)", FieldType::Number),
-						&|d| {
-							(d.lower, d.upper) = (
-								Some("0".into()),
-								Some("120".into()),
-							)
-						},
-					),
-					with(
-						f("Village", "Village / ward", FieldType::Text),
-						&|d| d.repeat_last = true,
-					),
-					f("Phone", "Phone", FieldType::Phone),
-				],
-			)],
-			rules: vec![rule(
-				"AgeYears",
-				RuleKind::Calculate,
-				"YEARS(DOB, SYSTEMDATE)",
-				"",
-			)],
-		},
-		Template {
-			name: "Symptoms".into(),
-			pages: vec![(
-				"Symptoms".into(),
-				vec![
-					f("Fever", "Fever", FieldType::YesNo),
-					f("Cough", "Cough", FieldType::YesNo),
-					f("Diarrhoea", "Diarrhoea", FieldType::YesNo),
-					f("Vomiting", "Vomiting", FieldType::YesNo),
-					f("Rash", "Rash", FieldType::YesNo),
-					f("Onset", "Date of first symptom", FieldType::Date),
-				],
-			)],
-			rules: vec![
-				rule(
-					"Onset",
-					RuleKind::ShowIf,
-					"Fever = (+) OR Cough = (+) OR Diarrhoea = (+) OR Vomiting = (+) OR Rash = (+)",
-					"",
+					&|d| d.required = true,
 				),
-				rule(
-					"Onset",
-					RuleKind::Check,
-					"Onset <= SYSTEMDATE",
-					"The date of first symptom cannot be in the future",
+				with(field("Consent", "Consent given?", FieldType::YesNo), &|d| {
+					d.required = true
+				}),
+			],
+		)],
+		rules: vec![rule("InterviewDate", RuleKind::Default, "SYSTEMDATE", "")],
+	}
+}
+
+/// The Demographics template.
+fn demographics() -> Template {
+	Template {
+		name: "Demographics".into(),
+		pages: vec![(
+			"Person".into(),
+			vec![
+				field("FullName", "Name", FieldType::Text),
+				with(field("Sex", "Sex", FieldType::CommentLegal), &|d| {
+					d.choices = vec!["1- Male".into(), "2- Female".into()]
+				}),
+				field("DOB", "Date of birth", FieldType::Date),
+				with(field("AgeYears", "Age (years)", FieldType::Number), &|d| {
+					(d.lower, d.upper) = (Some("0".into()), Some("120".into()))
+				}),
+				with(field("Village", "Village / ward", FieldType::Text), &|d| {
+					d.repeat_last = true
+				}),
+				field("Phone", "Phone", FieldType::Phone),
+			],
+		)],
+		rules: vec![rule("AgeYears", RuleKind::Calculate, "YEARS(DOB, SYSTEMDATE)", "")],
+	}
+}
+
+/// The Symptoms template.
+fn symptoms() -> Template {
+	Template {
+		name: "Symptoms".into(),
+		pages: vec![(
+			"Symptoms".into(),
+			vec![
+				field("Fever", "Fever", FieldType::YesNo),
+				field("Cough", "Cough", FieldType::YesNo),
+				field("Diarrhoea", "Diarrhoea", FieldType::YesNo),
+				field("Vomiting", "Vomiting", FieldType::YesNo),
+				field("Rash", "Rash", FieldType::YesNo),
+				field("Onset", "Date of first symptom", FieldType::Date),
+			],
+		)],
+		rules: vec![
+			rule(
+				"Onset",
+				RuleKind::ShowIf,
+				"Fever = (+) OR Cough = (+) OR Diarrhoea = (+) OR Vomiting = (+) OR Rash = (+)",
+				"",
+			),
+			rule(
+				"Onset",
+				RuleKind::Check,
+				"Onset <= SYSTEMDATE",
+				"The date of first symptom cannot be in the future",
+			),
+		],
+	}
+}
+
+/// The Location template.
+fn location() -> Template {
+	Template {
+		name: "Location".into(),
+		pages: vec![(
+			"Location".into(),
+			vec![
+				field("Address", "Address", FieldType::Multiline),
+				with(
+					field(
+						"Latitude",
+						"Latitude (−90 to 90)",
+						FieldType::Number,
+					),
+					&|d| {
+						(d.lower, d.upper) =
+							(Some("-90".into()), Some("90".into()))
+					},
+				),
+				with(
+					field(
+						"Longitude",
+						"Longitude (−180 to 180)",
+						FieldType::Number,
+					),
+					&|d| {
+						(d.lower, d.upper) =
+							(Some("-180".into()), Some("180".into()))
+					},
 				),
 			],
-		},
-		Template {
-			name: "Location".into(),
-			pages: vec![(
-				"Location".into(),
-				vec![
-					f("Address", "Address", FieldType::Multiline),
-					with(
-						f(
-							"Latitude",
-							"Latitude (−90 to 90)",
-							FieldType::Number,
-						),
-						&|d| {
-							(d.lower, d.upper) = (
-								Some("-90".into()),
-								Some("90".into()),
-							)
-						},
-					),
-					with(
-						f(
-							"Longitude",
-							"Longitude (−180 to 180)",
-							FieldType::Number,
-						),
-						&|d| {
-							(d.lower, d.upper) = (
-								Some("-180".into()),
-								Some("180".into()),
-							)
-						},
-					),
-				],
-			)],
-			rules: Vec::new(),
-		},
-	]
+		)],
+		rules: Vec::new(),
+	}
 }
 
 /// The folder for the user's own templates.
@@ -500,6 +494,41 @@ fn heading_name(h: &str, taken: &[String]) -> String {
 		return n.to_string();
 	}
 	crate::design::name_from_question(n, taken)
+}
+
+/// A line list: one field per column, its type from the column's values
+/// (text with 2 to 12 repeated values becomes a list of legal values).
+fn from_line_list(d: &epi_data::Dataset, name: &str) -> Template {
+	let mut taken: Vec<String> = Vec::new();
+	let mut fields = Vec::new();
+	for c in &d.columns {
+		let fname = heading_name(&c.name, &taken);
+		taken.push(fname.clone());
+		let kind = match &c.data {
+			epi_data::ColumnData::Number(_) => FieldType::Number,
+			epi_data::ColumnData::YesNo(_) => FieldType::YesNo,
+			epi_data::ColumnData::Date(_) => FieldType::Date,
+			epi_data::ColumnData::DateTime(_) => FieldType::DateTime,
+			epi_data::ColumnData::Text(_) => FieldType::Text,
+		};
+		let mut def = FieldDef::new(&fname, c.name.trim(), kind);
+		if kind == FieldType::Text {
+			let mut vals: Vec<String> = (0..d.rows())
+				.filter_map(|i| c.data.display(i))
+				.map(|s| s.trim().to_string())
+				.filter(|s| !s.is_empty())
+				.collect();
+			let n = vals.len();
+			vals.sort();
+			vals.dedup();
+			if (2..=12).contains(&vals.len()) && n >= 2 * vals.len() {
+				def.kind = FieldType::LegalValues;
+				def.choices = vals;
+			}
+		}
+		fields.push(def);
+	}
+	Template { name: name.into(), pages: vec![("Page 1".into(), fields)], rules: Vec::new() }
 }
 
 /// A form from a spreadsheet. A design sheet (a "Question" and a "Type"
@@ -591,43 +620,7 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
 		return Ok((Template { name: name.into(), pages, rules }, true));
 	}
 	// a line list
-	let mut taken: Vec<String> = Vec::new();
-	let mut fields = Vec::new();
-	for c in &d.columns {
-		let fname = heading_name(&c.name, &taken);
-		taken.push(fname.clone());
-		let kind = match &c.data {
-			epi_data::ColumnData::Number(_) => FieldType::Number,
-			epi_data::ColumnData::YesNo(_) => FieldType::YesNo,
-			epi_data::ColumnData::Date(_) => FieldType::Date,
-			epi_data::ColumnData::DateTime(_) => FieldType::DateTime,
-			epi_data::ColumnData::Text(_) => FieldType::Text,
-		};
-		let mut def = FieldDef::new(&fname, c.name.trim(), kind);
-		if kind == FieldType::Text {
-			let mut vals: Vec<String> = (0..d.rows())
-				.filter_map(|i| c.data.display(i))
-				.map(|s| s.trim().to_string())
-				.filter(|s| !s.is_empty())
-				.collect();
-			let n = vals.len();
-			vals.sort();
-			vals.dedup();
-			if (2..=12).contains(&vals.len()) && n >= 2 * vals.len() {
-				def.kind = FieldType::LegalValues;
-				def.choices = vals;
-			}
-		}
-		fields.push(def);
-	}
-	Ok((
-		Template {
-			name: name.into(),
-			pages: vec![("Page 1".into(), fields)],
-			rules: Vec::new(),
-		},
-		false,
-	))
+	Ok((from_line_list(d, name), false))
 }
 
 /// Bring a line list's rows into the form made from it (same order of
