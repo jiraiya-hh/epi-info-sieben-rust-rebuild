@@ -2343,6 +2343,87 @@ fn field_widget(
 	choice
 }
 
+/// The grid's table: headings, then one row each with a ✕ to remove it.
+fn grid_table(
+	ui: &mut egui::Ui,
+	key: (&str, usize),
+	d: &epi_data::project::FieldDef,
+	rows: &mut [Vec<String>],
+	changed: &mut bool,
+	remove: &mut Option<usize>,
+) {
+	egui::Grid::new(("grid", key.0, key.1))
+		.num_columns(d.grid.len() + 1)
+		.spacing([8.0, 4.0])
+		.striped(true)
+		.show(ui, |ui| {
+			for c in &d.grid {
+				ui.label(egui::RichText::new(&c.text).small().strong());
+			}
+			ui.label("");
+			ui.end_row();
+			for (r, row) in rows.iter_mut().enumerate() {
+				for (c, cell) in d.grid.iter().zip(row.iter_mut()) {
+					let before = cell.clone();
+					grid_cell(ui, key, r, c, cell);
+					*changed |= *cell != before;
+				}
+				if ui.small_button("✕").on_hover_text("Remove this row").clicked()
+				{
+					*remove = Some(r);
+				}
+				ui.end_row();
+			}
+		});
+}
+
+/// Yes and No as two buttons; clicking the chosen one clears it.
+fn yes_no(ui: &mut egui::Ui, cell: &mut String) {
+	ui.horizontal(|ui| {
+		for v in ["Yes", "No"] {
+			if ui.selectable_label(cell.as_str() == v, v).clicked() {
+				*cell = if cell.as_str() == v { String::new() } else { v.into() };
+			}
+		}
+	});
+}
+
+/// One cell of a grid row: Yes/No buttons, a list of choices, or a box.
+fn grid_cell(
+	ui: &mut egui::Ui,
+	key: (&str, usize),
+	r: usize,
+	c: &epi_data::project::GridColumn,
+	cell: &mut String,
+) {
+	match c.kind {
+		FieldType::YesNo => yes_no(ui, cell),
+		FieldType::LegalValues if !c.choices.is_empty() => {
+			egui::ComboBox::from_id_salt(("gridc", key.0, key.1, r, &c.name))
+				.width(120.0)
+				.selected_text(if cell.is_empty() {
+					"…".to_string()
+				} else {
+					cell.clone()
+				})
+				.show_ui(ui, |ui| {
+					ui.selectable_value(cell, String::new(), "(blank)");
+					for ch in &c.choices {
+						ui.selectable_value(cell, ch.clone(), ch);
+					}
+				});
+		}
+		k => {
+			let (w, hint) = match k {
+				FieldType::Number => (70.0, ""),
+				FieldType::Date => (100.0, "YYYY-MM-DD"),
+				_ => (140.0, ""),
+			};
+			ui.add_sized([w, 20.0], egui::TextEdit::singleline(cell).hint_text(hint));
+		}
+	}
+}
+
 /// A Grid field: a small table — a row per item, + Row, ✕ to remove.
 fn grid_widget(
 	ui: &mut egui::Ui,
@@ -2359,84 +2440,7 @@ fn grid_widget(
 		egui::ScrollArea::horizontal().id_salt(("grid-scroll", key.0, key.1)).show(
 			ui,
 			|ui| {
-				egui::Grid::new(("grid", key.0, key.1))
-					.num_columns(n + 1)
-					.spacing([8.0, 4.0])
-					.striped(true)
-					.show(ui, |ui| {
-						for c in &d.grid {
-							ui.label(egui::RichText::new(&c.text)
-								.small()
-								.strong());
-						}
-						ui.label("");
-						ui.end_row();
-						for (r, row) in rows.iter_mut().enumerate() {
-							for (c, cell) in
-								d.grid.iter().zip(row.iter_mut())
-							{
-								let before = cell.clone();
-								match c.kind {
-									FieldType::YesNo => {
-										ui.horizontal(
-											|ui| {
-												for v in ["Yes", "No"] {
-											if ui.selectable_label(cell.as_str() == v, v).clicked()
-											{
-												*cell = if cell.as_str() == v {
-													String::new()
-												} else {
-													v.into()
-												};
-											}
-										}
-											},
-										);
-									}
-									FieldType::LegalValues
-										if !c.choices
-											.is_empty(
-											) =>
-									{
-										egui::ComboBox::from_id_salt((
-										"gridc", key.0, key.1, r, &c.name,
-									))
-									.width(120.0)
-									.selected_text(if cell.is_empty() {
-										"…".to_string()
-									} else {
-										cell.clone()
-									})
-									.show_ui(ui, |ui| {
-										ui.selectable_value(cell, String::new(), "(blank)");
-										for ch in &c.choices {
-											ui.selectable_value(cell, ch.clone(), ch);
-										}
-									});
-									}
-									k => {
-										let (w, hint) = match k {
-										FieldType::Number => (70.0, ""),
-										FieldType::Date => (100.0, "YYYY-MM-DD"),
-										_ => (140.0, ""),
-									};
-										ui.add_sized(
-										[w, 20.0],
-										egui::TextEdit::singleline(cell).hint_text(hint),
-									);
-									}
-								}
-								changed |= *cell != before;
-							}
-							if ui.small_button("✕")
-								.on_hover_text("Remove this row")
-								.clicked()
-							{
-								remove = Some(r);
-							}
-							ui.end_row();
-						}
-					});
+				grid_table(ui, key, d, &mut rows, &mut changed, &mut remove);
 			},
 		);
 		if ui.small_button("+ Row").clicked() {
