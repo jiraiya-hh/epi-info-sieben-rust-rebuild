@@ -228,6 +228,22 @@ impl Panel {
 		rows
 	}
 
+	/// One indicator's z-score, percentile and plausibility, or why it has
+	/// none. NCHS 1977 scores are not checked for plausibility.
+	fn result_cells(ui: &mut egui::Ui, result: &Result<Score, Missing>, assessed: bool) {
+		match result {
+			Ok(score) => {
+				let (z, p, status) = display(score);
+				ui.label(z);
+				ui.label(p);
+				ui.label(if assessed { status } else { "Not assessed" });
+			}
+			Err(reason) => {
+				ui.label(reason.message());
+			}
+		}
+	}
+
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.heading("Nutritional anthropometry");
 		ui.horizontal_wrapped(|ui| {
@@ -308,28 +324,14 @@ impl Panel {
 			ui.end_row();
 			for (name, result) in rows {
 				ui.label(name);
-				match result {
-					Ok(score) => {
-						let (z, p, status) = display(&score);
-						ui.label(z);
-						ui.label(p);
-						ui.label(
-							if self.reference == Reference::Nchs1977 {
-								"Not assessed"
-							} else {
-								status
-							},
-						);
-					}
-					Err(reason) => {
-						ui.label(reason.message());
-					}
-				}
+				let assessed = self.reference != Reference::Nchs1977;
+				Self::result_cells(ui, &result, assessed);
 				ui.end_row();
 			}
 		});
 	}
 }
+
 fn display(s: &Score) -> (String, String, &'static str) {
 	(
 		format!("{:.2}", s.z),

@@ -182,22 +182,7 @@ impl eframe::App for StatCalcApp {
 				ui.add_space(8.0);
 				ui.heading("StatCalc");
 				ui.label(egui::RichText::new("Epi Info, rebuilt in Rust").weak());
-				let mut group = "";
-				for calc in Calculator::ALL {
-					if calc.group() != group {
-						group = calc.group();
-						ui.add_space(12.0);
-						ui.label(egui::RichText::new(group)
-							.small()
-							.strong());
-						ui.separator();
-					}
-					if ui.selectable_label(self.current == calc, calc.label())
-						.clicked()
-					{
-						self.current = calc;
-					}
-				}
+				calculator_list(ui, &mut self.current);
 			});
 		});
 
@@ -218,6 +203,22 @@ impl eframe::App for StatCalcApp {
 				Calculator::AnthStat => self.anthstat.ui(ui),
 			});
 		});
+	}
+}
+
+/// The calculators under their group headings; a click picks one.
+fn calculator_list(ui: &mut egui::Ui, current: &mut Calculator) {
+	let mut group = "";
+	for calc in Calculator::ALL {
+		if calc.group() != group {
+			group = calc.group();
+			ui.add_space(12.0);
+			ui.label(egui::RichText::new(group).small().strong());
+			ui.separator();
+		}
+		if ui.selectable_label(*current == calc, calc.label()).clicked() {
+			*current = calc;
+		}
 	}
 }
 
