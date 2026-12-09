@@ -143,7 +143,7 @@ cargo-1.97 run -p launcher
 
 ## 4. Where we stand against the user guide
 
-Coverage in v0.1.8. ✅ covered · ◐ partial · ✗ not built · — outside the desktop project
+Coverage in v0.1.9. ✅ covered · ◐ partial · ✗ not built · — outside the desktop project
 
 | Guide chapter | Status | What works and what’s missing |
 |---|---|---|
