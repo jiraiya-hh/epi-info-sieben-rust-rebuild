@@ -273,20 +273,32 @@ impl Session {
 			.into_iter()
 			.flatten()
 		{
-			let mut dir = proj.parent();
-			while let Some(d) = dir {
-				for try_path in
-					std::iter::once(path).chain(without_projects.as_deref())
-				{
-					let candidate = epi_data::resolve(d, try_path);
-					if candidate.exists() {
-						return candidate;
-					}
-				}
-				dir = d.parent();
+			let tries: Vec<&str> =
+				std::iter::once(path).chain(without_projects.as_deref()).collect();
+			if let Some(found) = find_upwards(proj, &tries) {
+				return found;
 			}
 		}
 		p
+	}
+
+	/// "there is no variable called X": add "Did you mean Y?" when exactly
+	/// one variable starts with X.
+	fn suggest_name(&self, error: &mut RunError) {
+		let Some(data) = &self.data else { return };
+		let Some(name) = error
+			.message
+			.strip_prefix("there is no variable called \"")
+			.and_then(|s| s.strip_suffix('"'))
+		else {
+			return;
+		};
+		let prefix = name.to_lowercase();
+		let mut matches =
+			data.columns.iter().filter(|c| c.name.to_lowercase().starts_with(&prefix));
+		if let (Some(column), None) = (matches.next(), matches.next()) {
+			error.message.push_str(&format!(". Did you mean {}?", column.name));
+		}
 	}
 
 	/// Run statements; stops at the first error.
@@ -297,25 +309,7 @@ impl Session {
 			}
 			let all = self.selection();
 			if let Err(mut error) = self.exec(s, &all) {
-				if let (Some(data), Some(name)) = (
-					&self.data,
-					error.message
-						.strip_prefix("there is no variable called \"")
-						.and_then(|s| s.strip_suffix('"')),
-				) {
-					let prefix = name.to_lowercase();
-					let mut matches = data.columns.iter().filter(|c| {
-						c.name.to_lowercase().starts_with(&prefix)
-					});
-					if let (Some(column), None) =
-						(matches.next(), matches.next())
-					{
-						error.message.push_str(&format!(
-							". Did you mean {}?",
-							column.name
-						));
-					}
-				}
+				self.suggest_name(&mut error);
 				return Err(error);
 			}
 		}
@@ -1625,25 +1619,16 @@ impl Session {
 			let d = self.data(line)?;
 			let mut t_mask = vec![false; d.rows()];
 			let mut f_mask = vec![false; d.rows()];
-			for i in 0..d.rows() {
-				if mask[i] {
-					if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
-						t_mask[i] = true;
-					} else {
-						f_mask[i] = true;
-					}
+			for i in (0..d.rows()).filter(|&i| mask[i]) {
+				if truthy(&eval(cond, d, i).map_err(|m| fail(m))?) {
+					t_mask[i] = true;
+				} else {
+					f_mask[i] = true;
 				}
 			}
 			for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
 				for st in block {
-					if !matches!(
-						st.stmt,
-						Stmt::Assign { .. }
-							| Stmt::If { .. } | Stmt::Recode { .. }
-							| Stmt::Define { .. }
-					) {
-						return Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) });
-					}
+					per_record_command(st)?;
 					self.exec(st, m)?;
 				}
 			}
@@ -3676,6 +3661,31 @@ pub(super) fn like(text: &str, pat: &str) -> bool {
 /// Evaluate an expression for record `i`.
 pub fn eval(e: &Expr, d: &Dataset, i: usize) -> Result<Val, String> {
 	eval_with_notes(e, d, i, &mut |_| {})
+}
+
+/// The first of `tries` that exists, looked for from `proj`'s folder up to
+/// the top.
+fn find_upwards(proj: &Path, tries: &[&str]) -> Option<PathBuf> {
+	let mut dir = proj.parent();
+	while let Some(d) = dir {
+		let found = tries.iter().map(|t| epi_data::resolve(d, t)).find(|c| c.exists());
+		if found.is_some() {
+			return found;
+		}
+		dir = d.parent();
+	}
+	None
+}
+
+/// Commands that can run record by record inside an IF on a data field.
+fn per_record_command(st: &Located) -> Result<(), RunError> {
+	if matches!(
+		st.stmt,
+		Stmt::Assign { .. } | Stmt::If { .. } | Stmt::Recode { .. } | Stmt::Define { .. }
+	) {
+		return Ok(());
+	}
+	Err(RunError { line: st.line, message: format!("{} cannot run inside IF when the condition uses a data field; to work on some records, use SELECT before it (e.g. SELECT AGE > 50)", command_name(&st.stmt)) })
 }
 
 /// `e` on each row where `rows` says true (None elsewhere), with the notes
