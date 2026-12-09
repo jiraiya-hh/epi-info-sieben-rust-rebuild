@@ -1134,6 +1134,51 @@ impl Parser {
 		self.skip_newlines();
 	}
 
+	/// TYPEOUT's `(BOLD, ITALIC, UNDERLINE)` after the "(", up to ")".
+	fn typeout_effects(&mut self, style: &mut TypeoutStyle) {
+		while !self.at_eol() {
+			if self.is_op(",") {
+				self.pos += 1;
+				continue;
+			}
+			if self.is_op(")") {
+				self.pos += 1;
+				break;
+			}
+			let note = match self.next() {
+				Some(Tok::Ident(word)) => {
+					let upper = word.to_ascii_uppercase();
+					if matches!(upper.as_str(), "BOLD" | "ITALIC" | "UNDERLINE")
+					{
+						style.effects.push(upper);
+						continue;
+					}
+					word
+				}
+				Some(t) => describe(&t),
+				None => break,
+			};
+			style.notes.push(format!("{note} is not a TYPEOUT effect; ignored"));
+		}
+	}
+
+	/// TEXTFONT's colour and size, after the word TEXTFONT.
+	fn typeout_textfont(&mut self, style: &mut TypeoutStyle) {
+		let mut got = false;
+		if let Some(Token { tok: Tok::Ident(s) | Tok::Hex(s), .. }) = self.peek() {
+			style.color = Some(s.clone());
+			self.pos += 1;
+			got = true;
+		}
+		if let Some(size) = self.typeout_size() {
+			style.size = Some(size);
+			got = true;
+		}
+		if !got {
+			style.notes.push("TEXTFONT needs a colour or a size".into());
+		}
+	}
+
 	/// TYPEOUT's optional `(BOLD, ITALIC, UNDERLINE)` effects and
 	/// `TEXTFONT colour size`. Anything else is kept as a note.
 	fn typeout_style(&mut self) -> TypeoutStyle {
@@ -1141,52 +1186,10 @@ impl Parser {
 		while !self.at_eol() {
 			if self.is_op("(") {
 				self.pos += 1;
-				while !self.at_eol() {
-					if self.is_op(",") {
-						self.pos += 1;
-						continue;
-					}
-					if self.is_op(")") {
-						self.pos += 1;
-						break;
-					}
-					match self.next() {
-						Some(Tok::Ident(word)) => {
-							let upper = word.to_ascii_uppercase();
-							match upper.as_str() {
-								"BOLD" | "ITALIC" | "UNDERLINE" => style.effects.push(upper),
-								_ => style
-									.notes
-									.push(format!("{word} is not a TYPEOUT effect; ignored")),
-							}
-						}
-						Some(t) => style.notes.push(format!(
-							"{} is not a TYPEOUT effect; ignored",
-							describe(&t)
-						)),
-						None => break,
-					}
-				}
+				self.typeout_effects(&mut style);
 			} else if self.is_kw("TEXTFONT") {
 				self.pos += 1;
-				let mut got = false;
-				if matches!(
-					self.peek().map(|t| &t.tok),
-					Some(Tok::Ident(_) | Tok::Hex(_))
-				) {
-					if let Some(Tok::Ident(s) | Tok::Hex(s)) = self.next() {
-						style.color = Some(s);
-						got = true;
-					}
-				}
-				if let Some(size) = self.typeout_size() {
-					style.size = Some(size);
-					got = true;
-				}
-				if !got {
-					style.notes
-						.push("TEXTFONT needs a colour or a size".into());
-				}
+				self.typeout_textfont(&mut style);
 			} else {
 				if let Some(t) = self.next() {
 					style.notes.push(format!(
@@ -1425,6 +1428,31 @@ impl Parser {
 		Ok(Stmt::Execute(crate::desktop::Launch { targets, wait }))
 	}
 
+	/// At `OUTTABLE =` (DISPLAY's output table option).
+	fn is_outtable(&self) -> bool {
+		self.is_kw("OUTTABLE")
+			&& matches!(self.toks.get(self.pos + 1).map(|t| &t.tok), Some(Tok::Op("=")))
+	}
+
+	/// DISPLAY DBVARIABLES' variable names, up to OUTTABLE or the line's end.
+	/// `place` finishes the error for anything else ("after LIST").
+	fn display_vars(&mut self, line: usize, place: &str) -> Result<Vec<String>, ParseError> {
+		let mut vars = Vec::new();
+		while !self.at_eol() && !self.is_outtable() {
+			match self.next() {
+				Some(Tok::Ident(v)) => vars.push(v),
+				Some(t) => {
+					return Err(self.err_at(
+						line,
+						format!("unexpected {} {place}", describe(&t)),
+					))
+				}
+				None => break,
+			}
+		}
+		Ok(vars)
+	}
+
 	/// DISPLAY (one arm of `statement`).
 	fn parse_display(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let what = self.ident("DBVARIABLES, TABLES or DBVIEWS")?.to_ascii_uppercase();
@@ -1434,13 +1462,6 @@ impl Parser {
 				"DISPLAY needs DBVARIABLES, TABLES or DBVIEWS".into(),
 			));
 		}
-		let is_outtable = |p: &Parser| {
-			p.is_kw("OUTTABLE")
-				&& matches!(
-					p.toks.get(p.pos + 1).map(|t| &t.tok),
-					Some(Tok::Op("="))
-				)
-		};
 		let mut filter = DisplayFilter::All;
 		let mut file = None;
 		if what == "DBVARIABLES" {
@@ -1452,42 +1473,15 @@ impl Parser {
 				filter = DisplayFilter::FieldVar;
 			} else if self.is_kw("LIST") {
 				self.pos += 1;
-				let mut vars = Vec::new();
-				while !self.at_eol() && !is_outtable(self) {
-					match self.next() {
-						Some(Tok::Ident(v)) => vars.push(v),
-						Some(t) => {
-							return Err(self.err_at(
-								line,
-								format!(
-									"unexpected {} after LIST",
-									describe(&t)
-								),
-							))
-						}
-						None => break,
-					}
-				}
-				filter = DisplayFilter::List(vars);
+				filter =
+					DisplayFilter::List(self.display_vars(line, "after LIST")?);
 			} else {
-				let mut vars = Vec::new();
-				while !self.at_eol() && !is_outtable(self) {
-					match self.next() {
-						Some(Tok::Ident(v)) => vars.push(v),
-						Some(t) => {
-							return Err(self.err_at(
-								line,
-								format!("unexpected {} in DISPLAY DBVARIABLES", describe(&t)),
-							))
-						}
-						None => break,
-					}
-				}
+				let vars = self.display_vars(line, "in DISPLAY DBVARIABLES")?;
 				if !vars.is_empty() {
 					filter = DisplayFilter::List(vars);
 				}
 			}
-		} else if !self.at_eol() && !is_outtable(self) {
+		} else if !self.at_eol() && !self.is_outtable() {
 			match self.next() {
 				Some(Tok::Brace(p)) | Some(Tok::Str(p)) | Some(Tok::Ident(p)) => {
 					file = Some(p)
@@ -1505,7 +1499,7 @@ impl Parser {
 			}
 		}
 		let mut out_table = None;
-		if is_outtable(self) {
+		if self.is_outtable() {
 			self.pos += 2;
 			out_table = Some(self.ident("the output table name")?);
 		}
@@ -2170,21 +2164,7 @@ impl Parser {
 			if self.peek().is_none() {
 				return Err(self.err_at(line, "RECODE has no END".into()));
 			}
-			let lhs = if self.is_kw("ELSE") {
-				self.pos += 1;
-				RecodeFrom::Else
-			} else {
-				let lo = self.recode_bound("LOVALUE")?;
-				if self.is_op("-") {
-					self.pos += 1;
-					let hi = self.recode_bound("HIVALUE")?;
-					RecodeFrom::Range(lo, hi)
-				} else {
-					RecodeFrom::Value(lo.ok_or_else(|| {
-						self.err("LOVALUE needs a range, e.g. LOVALUE - 10")
-					})?)
-				}
-			};
+			let lhs = self.recode_from()?;
 			self.expect_op("=")?;
 			rules.push((lhs, self.expr()?));
 			self.end_line()?;
@@ -2230,6 +2210,24 @@ impl Parser {
 		};
 		self.skip_newlines();
 		Ok(stmt)
+	}
+
+	/// A RECODE rule's left side: ELSE, a value, or a range `lo - hi`.
+	fn recode_from(&mut self) -> Result<RecodeFrom, ParseError> {
+		if self.is_kw("ELSE") {
+			self.pos += 1;
+			return Ok(RecodeFrom::Else);
+		}
+		let lo = self.recode_bound("LOVALUE")?;
+		if !self.is_op("-") {
+			let lo = lo.ok_or_else(|| {
+				self.err("LOVALUE needs a range, e.g. LOVALUE - 10")
+			})?;
+			return Ok(RecodeFrom::Value(lo));
+		}
+		self.pos += 1;
+		let hi = self.recode_bound("HIVALUE")?;
+		Ok(RecodeFrom::Range(lo, hi))
 	}
 
 	fn recode_bound(&mut self, open_kw: &str) -> Result<Option<Expr>, ParseError> {
