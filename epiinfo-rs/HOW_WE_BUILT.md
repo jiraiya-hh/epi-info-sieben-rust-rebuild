@@ -230,8 +230,10 @@ and total ran together. A test now checks the spacing, rounding and tied modes.
   nothing typed lost: save as people move on, keep a recovery copy, log
   any stop.
 - Look at it with `--screenshot`, light and dark.
-- Follow the [coding style](DEVELOPING.md#coding-style): `rustfmt` layout,
-  tabs 8 wide, short functions that do one thing. New code adds no
+- Follow the [Linux kernel coding style](https://www.kernel.org/doc/html/latest/process/coding-style.html) as closely as Rust
+  allows, so a person can review and maintain the code (details in
+  [DEVELOPING.md](DEVELOPING.md#coding-style)): `rustfmt` layout, tabs 8
+  wide, short functions that do one thing. New code adds no
   `clippy` warnings.
 - Update the README in plain words, without clutter.
 - When a result differs from Epi Info 7, check with R and sort it: bug

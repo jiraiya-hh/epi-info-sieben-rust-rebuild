@@ -144,10 +144,10 @@ The CDC and R results are saved in the repository, so tests need neither.
 
 ## Coding style
 
-We follow the spirit of the Linux kernel coding style
-(`Documentation/process/coding-style.rst`). As the kernel does for its own
-Rust code, `rustfmt` handles the layout (`rustfmt.toml`). One rule we take
-from the C guide on purpose: **tabs, 8 wide**. Deep code then runs off the
+We follow the [Linux kernel coding style](https://www.kernel.org/doc/html/latest/process/coding-style.html) as closely as Rust allows,
+so that a person can read, review and maintain any part of the code. As
+the kernel does for its own Rust code, `rustfmt` handles the layout
+(`rustfmt.toml`). One rule we take from the C guide on purpose: **tabs, 8 wide**. Deep code then runs off the
 right edge and is visibly hard to read — the sign to split it. Lines stay at
 100 columns.
 
