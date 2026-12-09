@@ -1330,7 +1330,9 @@ fn expression_row(ui: &mut egui::Ui, r: &mut model::Recode) -> bool {
 }
 
 /// A recoded variable's first row: its name, how it is made, its source
-/// and Delete. Returns (changed, Delete clicked).
+/// A recoded variable's first rows: its name and Delete, how it is made,
+/// then its source and "holds numbers". Short rows, so they fit the side
+/// panel. Returns (changed, Delete clicked).
 fn recode_header(
 	ui: &mut egui::Ui,
 	k: usize,
@@ -1346,12 +1348,17 @@ fn recode_header(
 				.hint_text("e.g. AgeGroup")
 				.desired_width(130.0))
 			.lost_focus();
+		delete = ui.small_button("Delete").clicked();
+	});
+	ui.horizontal(|ui| {
 		for h in model::How::ALL {
 			if ui.selectable_label(r.how == h, h.label()).clicked() && r.how != h {
 				r.how = h;
 				changed = true;
 			}
 		}
+	});
+	ui.horizontal(|ui| {
 		if r.how == model::How::Ranges {
 			ui.label("from");
 			let own: Vec<String> = vars
@@ -1362,39 +1369,43 @@ fn recode_header(
 			changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
 		}
 		changed |= ui.checkbox(&mut r.numeric, "holds numbers").changed();
-		delete = ui.small_button("Delete").clicked();
 	});
 	(changed, delete)
+}
+
+/// A recode row's new value with its ✕ beside it, in one grid cell.
+/// Returns (value edited, ✕ clicked).
+fn value_and_drop(ui: &mut egui::Ui, v: &mut String, width: f32) -> (bool, bool) {
+	ui.horizontal(|ui| {
+		let edited =
+			ui.add(egui::TextEdit::singleline(v).desired_width(120.0)).lost_focus();
+		(edited, ui.small_button("✕").clicked())
+	})
+	.inner
 }
 
 /// A conditional recode's rows: the first condition that holds gives the value.
 fn conditional_rows(ui: &mut egui::Ui, k: usize, r: &mut model::Recode) -> bool {
 	let mut changed = false;
 	let mut drop_row = None;
-	egui::Grid::new(("cond-rows", k))
-		.num_columns(3)
-		.spacing([8.0, 4.0])
-		.min_col_width(140.0)
-		.show(ui, |ui| {
-			ui.label(egui::RichText::new("When (the first that holds)").weak());
-			ui.label(egui::RichText::new("Value").weak());
-			ui.label("");
-			ui.end_row();
-			for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
-				changed |= ui
-					.add(egui::TextEdit::singleline(c)
-						.hint_text("e.g. AGE < 5 AND ILL = (+)")
-						.desired_width(260.0))
-					.lost_focus();
-				changed |= ui
-					.add(egui::TextEdit::singleline(v).desired_width(140.0))
-					.lost_focus();
-				if ui.small_button("✕").clicked() {
-					drop_row = Some(j);
-				}
-				ui.end_row();
+	egui::Grid::new(("cond-rows", k)).num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+		ui.label(egui::RichText::new("When (the first that holds)").weak());
+		ui.label(egui::RichText::new("Value").weak());
+		ui.end_row();
+		for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
+			changed |= ui
+				.add(egui::TextEdit::singleline(c)
+					.hint_text("e.g. AGE < 5 AND ILL = (+)")
+					.desired_width(220.0))
+				.lost_focus();
+			let (edited, drop) = value_and_drop(ui, v, 120.0);
+			changed |= edited;
+			if drop {
+				drop_row = Some(j);
 			}
-		});
+			ui.end_row();
+		}
+	});
 	if let Some(j) = drop_row {
 		r.rows.remove(j);
 		changed = true;
@@ -1424,26 +1435,24 @@ fn range_rows(
 	let mut changed = false;
 	let mut drop_row = None;
 	egui::Grid::new(("recode-rows", k))
-		.num_columns(4)
+		.num_columns(3)
 		.spacing([8.0, 4.0])
-		.min_col_width(90.0)
+		.min_col_width(80.0)
 		.show(ui, |ui| {
 			ui.label(egui::RichText::new("From").weak());
 			ui.label(egui::RichText::new("To (not included)").weak());
 			ui.label(egui::RichText::new("New value").weak());
-			ui.label("");
 			ui.end_row();
 			for (j, (f, t, v)) in r.rows.iter_mut().enumerate() {
 				changed |= ui
-					.add(egui::TextEdit::singleline(f).desired_width(90.0))
+					.add(egui::TextEdit::singleline(f).desired_width(80.0))
 					.lost_focus();
 				changed |= ui
 					.add(egui::TextEdit::singleline(t).desired_width(90.0))
 					.lost_focus();
-				changed |= ui
-					.add(egui::TextEdit::singleline(v).desired_width(140.0))
-					.lost_focus();
-				if ui.small_button("✕").clicked() {
+				let (edited, drop) = value_and_drop(ui, v, 90.0);
+				changed |= edited;
+				if drop {
 					drop_row = Some(j);
 				}
 				ui.end_row();
@@ -1453,11 +1462,10 @@ fn range_rows(
 		r.rows.remove(j);
 		changed = true;
 	}
+	if ui.small_button("+ Row").clicked() {
+		r.rows.push(Default::default());
+	}
 	ui.horizontal(|ui| {
-		if ui.small_button("+ Row").clicked() {
-			r.rows.push(Default::default());
-		}
-		ui.separator();
 		let (a, b, c) =
 			fill.entry(k).or_insert_with(|| ("0".into(), "65".into(), "5".into()));
 		ui.label("Fill ranges from");
