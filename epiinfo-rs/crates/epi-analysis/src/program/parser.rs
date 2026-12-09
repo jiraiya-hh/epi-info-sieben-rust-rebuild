@@ -1767,6 +1767,36 @@ impl Parser {
 		Ok(Stmt::Match { exposure, outcome, match_vars })
 	}
 
+	/// The DIALOG kind named by `word` (NUMERIC, YN, DBVALUES ...).
+	fn dialog_kind(&mut self, line: usize, word: &str) -> Result<DialogKind, ParseError> {
+		Ok(match word {
+			"NUMERIC" => DialogKind::Number,
+			"TEXTINPUT" => DialogKind::Text,
+			"YN" => DialogKind::YesNo,
+			"DATEFORMAT" => DialogKind::Date,
+			"DATETIMEFORMAT" => DialogKind::DateTime,
+			"TIMEFORMAT" => DialogKind::Time,
+			"DBVARIABLES" => DialogKind::Variables,
+			"DBVIEWS" => DialogKind::Forms,
+			"DATABASES" | "READ" => DialogKind::File { write: false, extensions: Vec::new() },
+			"WRITE" => DialogKind::File { write: true, extensions: Vec::new() },
+			"DBVALUES" => {
+				// DBVALUES table variable: the variable's values
+				let a = self.ident("a table and a variable after DBVALUES")?;
+				let b = match self.peek() {
+					Some(Token { tok: Tok::Ident(b), .. }) if !b.eq_ignore_ascii_case("TITLETEXT") => {
+						let b = b.clone();
+						self.pos += 1;
+						b
+					}
+					_ => a.clone(),
+				};
+				DialogKind::Values { table: a, variable: b }
+			}
+			_ => return Err(self.err_at(line, format!("DIALOG: unknown kind {word} (NUMERIC, TEXTINPUT, YN, DATEFORMAT, DBVALUES, DBVARIABLES, READ, WRITE or a list of \"choices\")"))),
+		})
+	}
+
 	/// DIALOG (one arm of `statement`).
 	fn parse_dialog(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let prompt = match self.next() {
@@ -1797,32 +1827,7 @@ impl Parser {
 				if let Some(w) = word {
 					self.pos += 1;
 					let word = w.to_ascii_uppercase();
-					kind = match word.as_str() {
-						"NUMERIC" => DialogKind::Number,
-						"TEXTINPUT" => DialogKind::Text,
-						"YN" => DialogKind::YesNo,
-						"DATEFORMAT" => DialogKind::Date,
-						"DATETIMEFORMAT" => DialogKind::DateTime,
-						"TIMEFORMAT" => DialogKind::Time,
-						"DBVARIABLES" => DialogKind::Variables,
-						"DBVIEWS" => DialogKind::Forms,
-						"DATABASES" | "READ" => DialogKind::File { write: false, extensions: Vec::new() },
-						"WRITE" => DialogKind::File { write: true, extensions: Vec::new() },
-						"DBVALUES" => {
-							// DBVALUES table variable: the variable's values
-							let a = self.ident("a table and a variable after DBVALUES")?;
-							let b = match self.peek() {
-								Some(Token { tok: Tok::Ident(b), .. }) if !b.eq_ignore_ascii_case("TITLETEXT") => {
-									let b = b.clone();
-									self.pos += 1;
-									b
-								}
-								_ => a.clone(),
-							};
-							DialogKind::Values { table: a, variable: b }
-						}
-						_ => return Err(self.err_at(line, format!("DIALOG: unknown kind {word} (NUMERIC, TEXTINPUT, YN, DATEFORMAT, DBVALUES, DBVARIABLES, READ, WRITE or a list of \"choices\")"))),
-					};
+					kind = self.dialog_kind(line, &word)?;
 					// a mask or file filter in quotes
 					let filter = match self.peek() {
 						Some(Token { tok: Tok::Str(f), .. }) => {
