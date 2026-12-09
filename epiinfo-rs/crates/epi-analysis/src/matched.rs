@@ -67,6 +67,39 @@ fn binary(c: &ColumnData, i: usize, name: &str) -> Result<Option<bool>, String> 
 	})
 }
 
+/// A matched set: its key and each record's (case, exposed).
+type MatchSet = (Vec<String>, Vec<(bool, bool)>);
+
+/// Mantel-Haenszel odds ratio over the sets, with the RGB-variance 95%
+/// limits; `None` when there are no discordant-control sets.
+fn mantel_haenszel(sets: &[MatchSet]) -> Option<(f64, Option<(f64, f64)>)> {
+	let (mut rs, mut ss, mut pr, mut psqr, mut qs) = (0.0, 0.0, 0.0, 0.0, 0.0);
+	for (_, r) in sets {
+		let n = r.len() as f64;
+		let c = |case: bool, ex: bool| {
+			r.iter().filter(|x| **x == (case, ex)).count() as f64
+		};
+		let (a, b, cc, d) =
+			(c(true, true), c(true, false), c(false, true), c(false, false));
+		let (p, q, rr, s) = ((a + d) / n, (b + cc) / n, a * d / n, b * cc / n);
+		rs += rr;
+		ss += s;
+		pr += p * rr;
+		psqr += p * s + q * rr;
+		qs += q * s;
+	}
+	(ss > 0.0).then(|| {
+		let or = rs / ss;
+		let ci = (rs > 0.0).then(|| {
+			let v = pr / (2.0 * rs * rs)
+				+ psqr / (2.0 * rs * ss) + qs / (2.0 * ss * ss);
+			let h = 1.959963984540054 * v.sqrt(); // qnorm(0.975), as R
+			((or.ln() - h).exp(), (or.ln() + h).exp())
+		});
+		(or, ci)
+	})
+}
+
 pub fn match_analysis(
 	data: &Dataset,
 	exposure: &str,
@@ -82,7 +115,7 @@ pub fn match_analysis(
 		return Err("MATCH needs MATCHVAR = the variable naming each matched set".into());
 	}
 	// sets in order of first appearance: (key, [(case, exposed)])
-	let mut sets: Vec<(Vec<String>, Vec<(bool, bool)>)> = Vec::new();
+	let mut sets: Vec<MatchSet> = Vec::new();
 	let mut missing = 0;
 	for i in 0..data.rows() {
 		let key: Option<Vec<String>> = m.iter().map(|c| c.data.display(i)).collect();
@@ -131,32 +164,7 @@ pub fn match_analysis(
 		(t, r)
 	});
 
-	// Mantel-Haenszel over sets, RGB variance
-	let (mut rs, mut ss, mut pr, mut psqr, mut qs) = (0.0, 0.0, 0.0, 0.0, 0.0);
-	for (_, r) in &sets {
-		let n = r.len() as f64;
-		let c = |case: bool, ex: bool| {
-			r.iter().filter(|x| **x == (case, ex)).count() as f64
-		};
-		let (a, b, cc, d) =
-			(c(true, true), c(true, false), c(false, true), c(false, false));
-		let (p, q, rr, s) = ((a + d) / n, (b + cc) / n, a * d / n, b * cc / n);
-		rs += rr;
-		ss += s;
-		pr += p * rr;
-		psqr += p * s + q * rr;
-		qs += q * s;
-	}
-	let mh = (ss > 0.0).then(|| {
-		let or = rs / ss;
-		let ci = (rs > 0.0).then(|| {
-			let v = pr / (2.0 * rs * rs)
-				+ psqr / (2.0 * rs * ss) + qs / (2.0 * ss * ss);
-			let h = 1.959963984540054 * v.sqrt(); // qnorm(0.975), as R
-			((or.ln() - h).exp(), (or.ln() + h).exp())
-		});
-		(or, ci)
-	});
+	let mh = mantel_haenszel(&sets);
 
 	let (mut y, mut x, mut set) = (Vec::new(), Vec::new(), Vec::new());
 	for (k, (_, r)) in sets.iter().enumerate() {
