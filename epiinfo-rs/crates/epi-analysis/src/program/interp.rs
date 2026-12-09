@@ -1518,22 +1518,8 @@ impl Session {
 				let (vals, notes) = {
 					let d = self.data(line)?;
 					let sel = self.selection();
-					let mut notes = std::collections::BTreeSet::new();
-					let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
-					for i in 0..d.rows() {
-						if sel[i] && mask[i] {
-							vals[i] = Some(eval_with_notes(
-								&e,
-								d,
-								i,
-								&mut |s| {
-									notes.insert(s.to_owned());
-								},
-							)
-							.map_err(|m| fail(m))?);
-						}
-					}
-					(vals, notes)
+					let rows = (0..d.rows()).map(|i| sel[i] && mask[i]);
+					eval_rows(&e, d, rows).map_err(fail)?
 				};
 				self.store(name, vals).map_err(fail)?;
 				for message in notes {
@@ -3690,6 +3676,24 @@ pub(super) fn like(text: &str, pat: &str) -> bool {
 /// Evaluate an expression for record `i`.
 pub fn eval(e: &Expr, d: &Dataset, i: usize) -> Result<Val, String> {
 	eval_with_notes(e, d, i, &mut |_| {})
+}
+
+/// `e` on each row where `rows` says true (None elsewhere), with the notes
+/// the evaluation made (each once).
+fn eval_rows(
+	e: &Expr,
+	d: &Dataset,
+	rows: impl Iterator<Item = bool>,
+) -> Result<(Vec<Option<Val>>, std::collections::BTreeSet<String>), String> {
+	let mut notes = std::collections::BTreeSet::new();
+	let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
+	for (i, _) in rows.enumerate().filter(|(_, on)| *on) {
+		let v = eval_with_notes(e, d, i, &mut |s| {
+			notes.insert(s.to_owned());
+		})?;
+		vals[i] = Some(v);
+	}
+	Ok((vals, notes))
 }
 
 /// Retain missing-value explanations when a caller can show them to the user.
