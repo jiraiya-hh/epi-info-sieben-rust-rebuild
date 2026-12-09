@@ -867,32 +867,7 @@ pub fn sheet_box(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) -> Option<S
 		ui.horizontal(|ui| {
 			if ui.button("Make the form").clicked() {
 				let name = plan.form_name.trim().to_string();
-				let r = e
-					.project
-					.add_form(&name)
-					.map_err(|x| x.to_string())
-					.and_then(|f| {
-						let n = crate::templates::apply(
-							&mut e.project,
-							&name,
-							f.pages[0].page_id,
-							&plan.template,
-						)?;
-						let rows = if plan.bring_rows && !plan.design {
-							crate::templates::import_rows(
-								&mut e.project,
-								&name,
-								&plan.data,
-							)?
-						} else {
-							0
-						};
-						Ok(if rows > 0 {
-							format!("Form {name} made: {n} fields, {rows} records")
-						} else {
-							format!("Form {name} made: {n} fields")
-						})
-					});
+				let r = make_sheet_form(&mut e.project, &name, plan);
 				made = Some((name, r));
 			}
 			if ui.button("Cancel").clicked() {
@@ -1408,19 +1383,43 @@ fn kind_group(ui: &mut egui::Ui, d: &mut Designer, form: &Form) {
 	ui.end_row();
 }
 
+/// The other forms as buttons; a click names the one to open.
+fn pick_form(ui: &mut egui::Ui, related: &mut String, others: &[String]) {
+	for f in others {
+		if ui.selectable_label(related.eq_ignore_ascii_case(f), f).clicked() {
+			*related = f.clone();
+		}
+	}
+}
+
+/// Make the form a spreadsheet plan describes: its fields from the
+/// template, and the sheet's records when asked. Returns the message.
+fn make_sheet_form(
+	project: &mut epi_data::project::Project,
+	name: &str,
+	plan: &SheetPlan,
+) -> Result<String, String> {
+	let f = project.add_form(name).map_err(|x| x.to_string())?;
+	let n = crate::templates::apply(project, name, f.pages[0].page_id, &plan.template)?;
+	let rows = if plan.bring_rows && !plan.design {
+		crate::templates::import_rows(project, name, &plan.data)?
+	} else {
+		0
+	};
+	Ok(if rows > 0 {
+		format!("Form {name} made: {n} fields, {rows} records")
+	} else {
+		format!("Form {name} made: {n} fields")
+	})
+}
+
 /// Rows for Related fields.
 fn kind_related(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 	ui.label("Opens form");
 	ui.vertical(|ui| {
 		let others: Vec<String> = e.project.form_names().unwrap_or_default().into_iter().filter(|f| !f.eq_ignore_ascii_case(&form.name)).collect();
 		if !others.is_empty() {
-			ui.horizontal_wrapped(|ui| {
-				for f in &others {
-					if ui.selectable_label(d.draft.related.eq_ignore_ascii_case(f), f).clicked() {
-						d.draft.related = f.clone();
-					}
-				}
-			});
+			ui.horizontal_wrapped(|ui| pick_form(ui, &mut d.draft.related, &others));
 		}
 		ui.add(egui::TextEdit::singleline(&mut d.draft.related).hint_text("or a new form, e.g. Members").desired_width(220.0));
 		let t = d.draft.related.trim();
