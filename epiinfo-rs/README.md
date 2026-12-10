@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Crash logs include the operating system, backtrace and current Analysis command.
 - Hover over an Analysis command to see what it does and an example.
 - In Enter, tab to a list and type a letter to pick a choice. Type it again for the next match.
 

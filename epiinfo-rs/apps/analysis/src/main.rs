@@ -353,6 +353,7 @@ impl App {
 		if let Some(l) = &label {
 			self.output.push(Block::Note(format!("Ran {l}")));
 		}
+		session.command_context = Some(epi_ui::crash::replace_command);
 		session.frequency_output = Some(Vec::new());
 		session.typeout_output = Some(Vec::new());
 		let before = session.output.len();

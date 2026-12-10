@@ -98,6 +98,7 @@ pub struct Session {
 	/// Answers DIALOG questions (the Analysis window shows a box); without
 	/// it, DIALOG messages are printed and questions stop the program.
 	pub asker: Option<Asker>,
+	pub command_context: Option<fn(&'static str) -> &'static str>,
 	/// Values DIALOG set: kept as variables across READs.
 	globals: Vec<(String, Val)>,
 	/// Declared kinds for GLOBAL / PERMANENT variables, kept beside `globals`.
@@ -1135,6 +1136,16 @@ impl Session {
 	}
 
 	fn exec(&mut self, s: &Located, mask: &[bool]) -> Result<(), RunError> {
+		let Some(context) = self.command_context else {
+			return self.exec_statement(s, mask);
+		};
+		let previous = context(command_name(&s.stmt));
+		let result = self.exec_statement(s, mask);
+		context(previous);
+		result
+	}
+
+	fn exec_statement(&mut self, s: &Located, mask: &[bool]) -> Result<(), RunError> {
 		use Stmt::*;
 		let line = s.line;
 		let fail = |message: String| RunError { line, message };
@@ -3269,7 +3280,7 @@ impl Session {
 }
 
 /// The EI7 command a statement came from, for error messages.
-fn command_name(s: &Stmt) -> &str {
+fn command_name(s: &Stmt) -> &'static str {
 	match s {
 		Stmt::Read { .. } => "READ",
 		Stmt::Select(_) => "SELECT",
@@ -3320,7 +3331,7 @@ fn command_name(s: &Stmt) -> &str {
 		Stmt::List { .. } => "LIST",
 		Stmt::Sort { .. } => "SORT",
 		Stmt::Typeout { .. } => "TYPEOUT",
-		Stmt::Unsupported { command, .. } => command,
+		Stmt::Unsupported { .. } => "UNSUPPORTED",
 	}
 }
 

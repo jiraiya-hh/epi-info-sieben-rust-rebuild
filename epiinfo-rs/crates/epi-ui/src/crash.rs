@@ -6,11 +6,20 @@
 
 use std::io::Write;
 
+thread_local! {
+	static COMMAND: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") };
+}
+
+pub fn replace_command(name: &'static str) -> &'static str {
+	COMMAND.replace(name)
+}
+
 /// Call first thing in main.
 pub fn install(program: &'static str) {
 	let before = std::panic::take_hook();
 	std::panic::set_hook(Box::new(move |info| {
-		let _ = write(program, &info.to_string());
+		let location = info.location().map(|loc| loc.to_string()).unwrap_or_default();
+		let _ = write(program, &location);
 		before(info);
 	}));
 }
@@ -32,7 +41,17 @@ fn write_to(path: &std::path::Path, program: &str, what: &str) -> std::io::Resul
 		std::fs::create_dir_all(d)?;
 	}
 	let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
-	writeln!(f, "{} {} {}: {what}", now_utc(), program, env!("CARGO_PKG_VERSION"))?;
+	let trace = std::backtrace::Backtrace::force_capture();
+	let entry = format!(
+		"{} {} {}: {what}\nOS: {} {}\nCommand: {}\nBacktrace:\n{trace}\n",
+		now_utc(),
+		program,
+		env!("CARGO_PKG_VERSION"),
+		std::env::consts::OS,
+		std::env::consts::ARCH,
+		COMMAND.get()
+	);
+	f.write_all(entry.as_bytes())?;
 	Ok(())
 }
 
@@ -71,7 +90,13 @@ mod tests {
 		super::write_to(&f, "enter", "panicked at src/main.rs:1:1: boom").unwrap();
 		super::write_to(&f, "enter", "second").unwrap();
 		let text = std::fs::read_to_string(&f).unwrap();
-		assert_eq!(text.lines().count(), 2);
+		assert_eq!(text.matches("Backtrace:\n").count(), 2);
+		assert!(text.contains(env!("CARGO_PKG_VERSION")));
+		assert!(text.contains(&format!(
+			"OS: {} {}",
+			std::env::consts::OS,
+			std::env::consts::ARCH
+		)));
 		assert!(text.contains(" enter ") && text.contains("boom"), "{text}");
 		let _ = std::fs::remove_dir_all(&dir);
 	}
