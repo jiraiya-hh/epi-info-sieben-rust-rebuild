@@ -1378,7 +1378,7 @@ fn recode_header(
 fn value_and_drop(ui: &mut egui::Ui, v: &mut String, width: f32) -> (bool, bool) {
 	ui.horizontal(|ui| {
 		let edited =
-			ui.add(egui::TextEdit::singleline(v).desired_width(120.0)).lost_focus();
+			ui.add(egui::TextEdit::singleline(v).desired_width(width)).lost_focus();
 		(edited, ui.small_button("✕").clicked())
 	})
 	.inner
