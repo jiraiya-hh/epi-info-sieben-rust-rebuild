@@ -151,3 +151,24 @@ fn simulated_fisher_agrees_with_exact() {
 	assert!(fallback_checked >= 5);
 	assert!(bad.is_empty(), "{} outside Monte Carlo error:\n{}", bad.len(), bad.join("\n"));
 }
+
+/// The exact test sums in a fixed order: the same table gives the same
+/// p-value to the last bit, every run.
+#[test]
+fn fisher_exact_is_repeatable_to_the_bit() {
+	let mut bad = Vec::new();
+	let mut checked = 0;
+	// small tables keep the test quick; each still runs the network algorithm
+	for (t, _) in parse(include_str!("fixtures/mxn_oracle.csv")) {
+		if t.iter().flatten().sum::<u64>() > 60 {
+			continue;
+		}
+		checked += 1;
+		let (first, again) = (fisher_exact(&t), fisher_exact(&t));
+		if first.map(f64::to_bits) != again.map(f64::to_bits) {
+			bad.push(format!("{t:?}: {first:?} then {again:?}"));
+		}
+	}
+	assert!(checked > 20, "only {checked} small tables");
+	assert!(bad.is_empty(), "{} tables differ between runs:\n{}", bad.len(), bad.join("\n"));
+}

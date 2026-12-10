@@ -15,7 +15,7 @@
 //! none of it counts. Only the groups in between are expanded further.
 
 use crate::dist::chi2_sf;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Pearson chi-square for an M x N table.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -85,7 +85,9 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 	let mut start = rows.clone();
 	start.sort_unstable();
 	// stage: remaining row totals → list of (past ln weight, ln total mass of paths)
-	let mut stage: HashMap<Vec<u64>, Vec<(f64, f64)>> = HashMap::new();
+	// Ordered maps: the sums run in the same order every time, so the
+	// p-value is the same to the last bit on every run.
+	let mut stage: BTreeMap<Vec<u64>, Vec<(f64, f64)>> = BTreeMap::new();
 	stage.insert(start, vec![(0.0, 0.0)]);
 	let mut p_total = f64::NEG_INFINITY;
 	let mut work = 0usize;
@@ -96,7 +98,7 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 		// Paths into each next node, merged on arrival: equal past weights
 		// (to 1e-9) share one bucket, so memory grows with distinct weights,
 		// not with the number of partial tables.
-		let mut next: HashMap<Vec<u64>, HashMap<i64, (f64, f64)>> = HashMap::new();
+		let mut next: BTreeMap<Vec<u64>, BTreeMap<i64, (f64, f64)>> = BTreeMap::new();
 		let mut stored = 0usize;
 		for (remaining, paths) in stage {
 			// Exact most / least probable ways to finish from this node.
@@ -318,7 +320,7 @@ fn transpose(t: &[Vec<u64>]) -> Vec<Vec<u64>> {
 
 /// Add weight `w` (log) to the bucket entry of probability `p` (log),
 /// keyed by `p` rounded to 1e-9; true when the entry is new.
-fn add_to_bucket(bucket: &mut HashMap<i64, (f64, f64)>, p: f64, w: f64) -> bool {
+fn add_to_bucket(bucket: &mut BTreeMap<i64, (f64, f64)>, p: f64, w: f64) -> bool {
 	let q = (p * 1e9).round() as i64;
 	match bucket.get_mut(&q) {
 		Some(e) => {
