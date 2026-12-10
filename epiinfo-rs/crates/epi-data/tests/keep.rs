@@ -1,0 +1,101 @@
+//! Backup, bringing in records from another laptop's copy, and the
+//! readable (labelled) records for Excel.
+
+use epi_data::project::{FieldDef, FieldType, FieldValue, Project};
+
+fn text(s: &str) -> FieldValue {
+	FieldValue::Text(s.into())
+}
+
+/// A fresh folder for one test (SQLite files: backup needs a file).
+fn dir(name: &str) -> std::path::PathBuf {
+	let d = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("keep-tests").join(name);
+	let _ = std::fs::remove_dir_all(&d);
+	std::fs::create_dir_all(&d).unwrap();
+	d
+}
+
+#[test]
+fn backup_merge_and_readable_records() {
+	let dir = dir("merge");
+	let a_path = dir.join("clinic.db");
+	let mut a = Project::create(&a_path, "Clinic").unwrap();
+	let form = a.add_form("Patients").unwrap();
+	let page = form.pages[0].page_id;
+	let mut id = FieldDef::new("PatientID", "Patient ID", FieldType::Text);
+	id.unique = true;
+	a.add_field("Patients", page, &id).unwrap();
+	a.add_field("Patients", page, &FieldDef::new("Ill", "Ill", FieldType::YesNo)).unwrap();
+	let mut sex = FieldDef::new("Sex", "Sex", FieldType::Option);
+	sex.choices = vec!["Male".into(), "Female".into()];
+	a.add_field("Patients", page, &sex).unwrap();
+	let form = a.form("Patients").unwrap();
+	let shared = a
+		.save(
+			&form,
+			None,
+			&[("PatientID".into(), text("P1")), ("Ill".into(), FieldValue::Bool(true))],
+		)
+		.unwrap();
+
+	// laptop B starts from a backup of A
+	assert!(a.last_backup().unwrap().is_none());
+	let b_path = dir.join("laptop-b.db");
+	a.backup_to(&b_path).unwrap();
+	assert!(a.last_backup().unwrap().is_some());
+	assert!(a.backup_to(&b_path).is_err(), "never overwrites a file");
+
+	// each laptop adds a record; B also edits the shared one, later
+	a.save(&form, None, &[("PatientID".into(), text("A2"))]).unwrap();
+	let mut b = Project::open(&b_path).unwrap();
+	let bform = b.form("Patients").unwrap();
+	b.save(
+		&bform,
+		None,
+		&[("PatientID".into(), text("B2")), ("Sex".into(), FieldValue::Choice(1))],
+	)
+	.unwrap();
+	std::thread::sleep(std::time::Duration::from_millis(1100));
+	b.save(&bform, Some(&shared), &[("Ill".into(), FieldValue::Bool(false))]).unwrap();
+
+	let r = a.merge_from(&b).unwrap();
+	let m = &r.forms[0];
+	assert_eq!((m.added, m.updated, m.kept), (1, 1, 0), "{}", r.summary());
+	assert!(m.clashes.is_empty());
+	// the same file again adds nothing
+	let again = a.merge_from(&b).unwrap();
+	assert_eq!((again.forms[0].added, again.forms[0].updated), (0, 0));
+	assert_eq!(again.forms[0].kept, 2, "B holds P1 and B2");
+
+	let form = a.form("Patients").unwrap();
+	let d = a.readable_dataset(&form).unwrap();
+	assert_eq!(d.rows(), 3);
+	let col = |n: &str| {
+		let c = d.column(n).unwrap();
+		(0..d.rows()).map(|i| c.data.display(i).unwrap_or_default()).collect::<Vec<_>>()
+	};
+	assert_eq!(col("PatientID"), ["P1", "A2", "B2"]);
+	assert_eq!(col("Ill"), ["No", "", ""], "B's later edit won");
+	assert_eq!(col("Sex"), ["", "", "Female"]);
+}
+
+#[test]
+fn merge_leaves_out_a_clashing_id_and_says_so() {
+	let dir = dir("repeats");
+	let mut a = Project::create(&dir.join("a.db"), "A").unwrap();
+	let form = a.add_form("Patients").unwrap();
+	let mut id = FieldDef::new("PatientID", "Patient ID", FieldType::Text);
+	id.unique = true;
+	a.add_field("Patients", form.pages[0].page_id, &id).unwrap();
+	let b_path = dir.join("b.db");
+	a.backup_to(&b_path).unwrap();
+	let form = a.form("Patients").unwrap();
+	a.save(&form, None, &[("PatientID".into(), text("X1"))]).unwrap();
+	let mut b = Project::open(&b_path).unwrap();
+	let bform = b.form("Patients").unwrap();
+	b.save(&bform, None, &[("PatientID".into(), text("X1"))]).unwrap();
+	let r = a.merge_from(&b).unwrap();
+	assert_eq!(r.forms[0].added, 0);
+	assert_eq!(r.forms[0].clashes, ["PatientID X1"], "{}", r.summary());
+	assert!(r.summary().contains("check for duplicates"));
+}

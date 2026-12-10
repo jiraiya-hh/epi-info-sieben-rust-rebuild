@@ -1,0 +1,367 @@
+//! Keeping a project's data safe and moving it about, for field teams:
+//! a dated backup copy, records brought in from a copy of the project on
+//! another laptop, and the records as people read them (for Excel).
+
+use super::*;
+use crate::{Column, ColumnData, Dataset};
+use std::collections::HashMap;
+
+/// When each backup was made and where it went (one row per backup).
+const BACKUPS: &str =
+	"CREATE TABLE IF NOT EXISTS metaBackups (Time TEXT NOT NULL, Location TEXT NOT NULL);";
+
+/// What bringing in records did to one form.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FormMerge {
+	pub form: String,
+	/// Records this project did not have.
+	pub added: usize,
+	/// Records both have, where the other copy was saved later.
+	pub updated: usize,
+	/// Records both have, where this copy is as new or newer.
+	pub kept: usize,
+	/// Fields only the other copy has (or of another type): not brought in.
+	pub fields_left_out: Vec<String>,
+	/// Records left out because a unique field's value (an ID) is already
+	/// used by another record here, e.g. "PatientID X1": the same person
+	/// entered on two laptops. Still in the other file; resolve by hand.
+	pub clashes: Vec<String>,
+}
+
+/// What bringing in records did, form by form.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MergeReport {
+	pub forms: Vec<FormMerge>,
+	/// Forms only the other copy has: not brought in.
+	pub forms_left_out: Vec<String>,
+}
+
+impl MergeReport {
+	/// One plain paragraph for the person who pressed the button.
+	pub fn summary(&self) -> String {
+		let mut parts: Vec<String> = self
+			.forms
+			.iter()
+			.map(|f| {
+				let mut s = format!(
+					"{}: {} added, {} updated, {} already here",
+					f.form, f.added, f.updated, f.kept
+				);
+				if !f.fields_left_out.is_empty() {
+					s += &format!(
+						" (left out: {})",
+						f.fields_left_out.join(", ")
+					);
+				}
+				if !f.clashes.is_empty() {
+					s += &format!(
+						". Not brought in, the ID is already used here (check for duplicates): {}",
+						f.clashes.join(", ")
+					);
+				}
+				s
+			})
+			.collect();
+		if !self.forms_left_out.is_empty() {
+			parts.push(format!(
+				"Forms not in this project, left out: {}",
+				self.forms_left_out.join(", ")
+			));
+		}
+		parts.join(". ")
+	}
+}
+
+/// How a record was saved: deleted mark, parent link, who and when.
+struct SaveInfo {
+	status: i64,
+	fkey: Option<String>,
+	first_who: Option<String>,
+	first_time: Option<String>,
+	last_who: Option<String>,
+	last_time: Option<String>,
+}
+
+fn opt(v: &Option<String>) -> Val {
+	v.as_ref().map_or(Val::Null, |s| Val::Text(s.clone()))
+}
+
+/// The other copy was saved later than this one.
+fn newer(theirs: &Option<String>, mine: &Option<String>) -> bool {
+	let at = |t: &Option<String>| t.as_deref().and_then(crate::DateTime::parse);
+	match (at(theirs), at(mine)) {
+		(Some(a), Some(b)) => a.seconds > b.seconds,
+		(Some(_), None) => true,
+		_ => false,
+	}
+}
+
+/// A value as a person reads it: Yes/No, an option's or list's label.
+fn readable(def: &FieldDef, v: &FieldValue) -> Option<String> {
+	Some(match v {
+		FieldValue::Missing | FieldValue::Image(_) => return None,
+		FieldValue::Bool(b) => if *b { "Yes" } else { "No" }.to_string(),
+		FieldValue::Choice(i) => {
+			def.choices.get(*i as usize).cloned().unwrap_or_else(|| i.to_string())
+		}
+		FieldValue::Text(t) if def.kind == FieldType::CommentLegal => def
+			.choices
+			.iter()
+			.find(|c| comment_code(c) == t)
+			.cloned()
+			.unwrap_or_else(|| t.clone()),
+		FieldValue::Text(t) => t.clone(),
+		FieldValue::Number(x) => crate::number_text(*x),
+		FieldValue::Date(d) => d.to_string(),
+		FieldValue::DateTime(d) => d.to_string(),
+	})
+}
+
+impl Project {
+	/// Copy the whole project to `to`, a new file. The copy is consistent
+	/// even while the project is open (SQLite VACUUM INTO), and the time
+	/// is remembered as the last backup.
+	pub fn backup_to(&self, to: &Path) -> Result<(), DataError> {
+		if self.db.is_pg() {
+			return Err(DataError::Format(
+				"a project on a server is backed up on the server (pg_dump)".into(),
+			));
+		}
+		if to.exists() {
+			return Err(DataError::Format(format!(
+				"{} already exists; choose another name",
+				to.display()
+			)));
+		}
+		let target = to.display().to_string().replace('\'', "''");
+		self.db.batch(&format!("VACUUM INTO '{target}'"))?;
+		self.db.batch(BACKUPS)?;
+		self.db.exec(
+			"INSERT INTO metaBackups (Time, Location) VALUES (?1, ?2)",
+			&vals![now_text(), to.display().to_string()],
+		)?;
+		Ok(())
+	}
+
+	/// When the project was last backed up; None if never.
+	pub fn last_backup(&self) -> Result<Option<crate::DateTime>, DataError> {
+		if self.db.table("metaBackups")?.is_none() {
+			return Ok(None);
+		}
+		let times = self.db.rows("SELECT Time FROM metaBackups", &[])?;
+		Ok(times.iter()
+			.filter_map(|r| r[0].text().and_then(|t| crate::DateTime::parse(&t)))
+			.max_by_key(|d| d.seconds))
+	}
+
+	/// Bring in the records of `other`, a copy of this project used on
+	/// another laptop. Forms match by name, records by GlobalRecordId (so
+	/// bringing in the same file twice adds nothing); a record both have
+	/// takes the copy saved last. All or nothing: one transaction.
+	pub fn merge_from(&self, other: &Project) -> Result<MergeReport, DataError> {
+		let mine = self.form_names()?;
+		let mut report = MergeReport::default();
+		let tx = self.db.begin()?;
+		for name in other.form_names()? {
+			let Some(here) = mine.iter().find(|m| m.eq_ignore_ascii_case(&name)) else {
+				report.forms_left_out.push(name);
+				continue;
+			};
+			let (to, from) = (self.form(here)?, other.form(&name)?);
+			report.forms.push(self.merge_form(&to, other, &from)?);
+		}
+		tx.commit()?;
+		Ok(report)
+	}
+
+	fn merge_form(
+		&self,
+		to: &Form,
+		other: &Project,
+		from: &Form,
+	) -> Result<FormMerge, DataError> {
+		let mut m = FormMerge { form: to.name.clone(), ..Default::default() };
+		let mut common = Vec::new();
+		for f in from.fields.iter().filter(|f| f.def.kind.has_data()) {
+			match to.field(&f.def.name) {
+				Some(t) if t.def.kind == f.def.kind => {
+					common.push(t.def.name.clone())
+				}
+				_ => m.fields_left_out.push(f.def.name.clone()),
+			}
+		}
+		let ours: HashMap<String, SaveInfo> = self.save_info(to)?.into_iter().collect();
+		let values = other.load_all(from)?;
+		for (gid, info) in other.save_info(from)? {
+			let vals: Vec<(String, FieldValue)> = values
+				.get(&gid)
+				.into_iter()
+				.flatten()
+				.filter_map(|(n, v)| {
+					let n = common
+						.iter()
+						.find(|c| c.eq_ignore_ascii_case(n))?;
+					Some((n.clone(), v.clone()))
+				})
+				.collect();
+			if let Some(clash) = self.unique_clash(to, &gid, &vals)? {
+				m.clashes.push(clash);
+				continue;
+			}
+			match ours.get(&gid) {
+				None => {
+					self.insert_copy(to, &gid, &info)?;
+					self.write_values(to, &gid, &vals)?;
+					m.added += 1;
+				}
+				Some(mine) if newer(&info.last_time, &mine.last_time) => {
+					self.write_values(to, &gid, &vals)?;
+					self.set_save_info(to, &gid, &info)?;
+					m.updated += 1;
+				}
+				Some(_) => m.kept += 1,
+			}
+		}
+		Ok(m)
+	}
+
+	/// Each record's save details, in entry order.
+	fn save_info(&self, form: &Form) -> Result<Vec<(String, SaveInfo)>, DataError> {
+		let rows = self.db.rows(
+			&format!(
+				"SELECT GlobalRecordId, COALESCE(RECSTATUS, 1), FKEY, FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime FROM {} ORDER BY UniqueKey",
+				q(&form.name)
+			),
+			&[],
+		)?;
+		Ok(rows.iter()
+			.map(|r| {
+				(
+					txt(&r[0]),
+					SaveInfo {
+						status: r[1].int().unwrap_or(1),
+						fkey: r[2].text(),
+						first_who: r[3].text(),
+						first_time: r[4].text(),
+						last_who: r[5].text(),
+						last_time: r[6].text(),
+					},
+				)
+			})
+			.collect())
+	}
+
+	/// A record from the other copy: same GlobalRecordId, parent link and
+	/// save details, a new place at the end; empty page rows for values.
+	fn insert_copy(&self, form: &Form, gid: &str, s: &SaveInfo) -> Result<(), DataError> {
+		self.db.exec(
+			&format!(
+				"INSERT INTO {0} (UniqueKey, RECSTATUS, GlobalRecordId, FKEY, FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime)
+                 VALUES ((SELECT COALESCE(MAX(UniqueKey), 0) + 1 FROM {0}), ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+				q(&form.name)
+			),
+			&[
+				Val::Int(s.status),
+				Val::Text(gid.to_string()),
+				opt(&s.fkey),
+				opt(&s.first_who),
+				opt(&s.first_time),
+				opt(&s.last_who),
+				opt(&s.last_time),
+			],
+		)?;
+		for p in &form.pages {
+			self.db.exec(
+				&format!(
+					"INSERT INTO {} (GlobalRecordId) VALUES (?1)",
+					q(&form.page_table(p.page_id))
+				),
+				&vals![gid],
+			)?;
+		}
+		Ok(())
+	}
+
+	fn set_save_info(&self, form: &Form, gid: &str, s: &SaveInfo) -> Result<(), DataError> {
+		self.db.exec(
+			&format!(
+				"UPDATE {} SET RECSTATUS = ?1, LastSaveLogonName = ?2, LastSaveTime = ?3 WHERE GlobalRecordId = ?4",
+				q(&form.name)
+			),
+			&[Val::Int(s.status), opt(&s.last_who), opt(&s.last_time), Val::Text(gid.to_string())],
+		)?;
+		Ok(())
+	}
+
+	/// A unique field whose value another record here already has
+	/// ("PatientID X1"), if any.
+	fn unique_clash(
+		&self,
+		form: &Form,
+		gid: &str,
+		vals: &[(String, FieldValue)],
+	) -> Result<Option<String>, DataError> {
+		for (name, v) in vals {
+			let (Some(f), FieldValue::Text(text)) = (form.field(name), v) else {
+				continue;
+			};
+			if !f.def.unique || text.trim().is_empty() {
+				continue;
+			}
+			let used =
+				self.db.value(
+					&format!(
+						"SELECT COUNT(*) FROM {} WHERE {} = ?1 AND GlobalRecordId <> ?2",
+						q(&form.page_table(f.page_id)),
+						q(name)
+					),
+					&vals![text, gid],
+				)?
+				.int()
+				.unwrap_or(0);
+			if used > 0 {
+				return Ok(Some(format!("{name} {text}")));
+			}
+		}
+		Ok(None)
+	}
+
+	/// The form's records (deleted ones left out) as people read them:
+	/// Yes/No, option and list labels, numbers and dates; one column per
+	/// field, in form order. For an Excel file to send on.
+	pub fn readable_dataset(&self, form: &Form) -> Result<Dataset, DataError> {
+		let all = self.load_all(form)?;
+		let recs: Vec<_> = self.records(form)?.into_iter().filter(|r| !r.deleted).collect();
+		let value = |r: &RecordId, name: &str| {
+			all.get(&r.global_id)
+				.and_then(|v| v.iter().find(|(n, _)| n == name))
+				.map_or(FieldValue::Missing, |(_, v)| v.clone())
+		};
+		let fields = form
+			.fields
+			.iter()
+			.filter(|f| f.def.kind.has_data() && f.def.kind != FieldType::Image);
+		let columns = fields
+			.map(|f| {
+				let name = &f.def.name;
+				let data = match f.def.kind {
+					FieldType::Number => ColumnData::Number(
+						recs.iter()
+							.map(|r| match value(r, name) {
+								FieldValue::Number(x) => Some(x),
+								_ => None,
+							})
+							.collect(),
+					),
+					_ => ColumnData::Text(
+						recs.iter()
+							.map(|r| readable(&f.def, &value(r, name)))
+							.collect(),
+					),
+				};
+				Column::new(name.clone(), data)
+			})
+			.collect();
+		Ok(Dataset { columns })
+	}
+}

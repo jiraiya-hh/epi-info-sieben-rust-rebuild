@@ -814,6 +814,9 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 /// A field's lists as stored: (List, SourceTableName, column).
 type StoredLists = (Option<String>, Option<String>, Option<String>);
 
+mod keep;
+pub use keep::{FormMerge, MergeReport};
+
 pub struct Project {
 	/// The file, or the postgresql:// address.
 	pub path: PathBuf,
@@ -1874,8 +1877,20 @@ impl Project {
 				g
 			}
 		};
+		self.write_values(form, &gid, values)?;
+		Ok(gid)
+	}
+
+	/// Store `values` in an existing record's page rows (no checks: the
+	/// caller has checked them, or copies them from another project).
+	fn write_values(
+		&self,
+		form: &Form,
+		gid: &str,
+		values: &[(String, FieldValue)],
+	) -> Result<(), DataError> {
 		for (name, v) in values {
-			let f = form.field(name).expect("checked above");
+			let Some(f) = form.field(name) else { continue };
 			if !f.def.kind.has_data() {
 				continue;
 			}
@@ -1899,7 +1914,7 @@ impl Project {
 					q(&form.page_table(f.page_id)),
 					q(&f.def.name)
 				),
-				&[val, Val::Text(gid.clone())],
+				&[val, Val::Text(gid.to_string())],
 			)?;
 			if n == 0 {
 				return Err(DataError::Format(format!(
@@ -1908,7 +1923,7 @@ impl Project {
 				)));
 			}
 		}
-		Ok(gid)
+		Ok(())
 	}
 
 	/// A record's values, field by field (fields with data only).
