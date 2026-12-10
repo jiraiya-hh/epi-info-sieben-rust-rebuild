@@ -735,6 +735,13 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 			};
 			let _ = e.reload();
 		}
+		if ui.button("+ Case classification").on_hover_text("A list field CaseClass: Confirmed, Probable, Suspected, Not a case").clicked() && leave(e, d) {
+			d.message = match form.pages.get(d.page) {
+				Some(p) => add_case_class(e, &form, p.page_id).unwrap_or_else(|err| err.to_string()),
+				None => "Add a page first".into(),
+			};
+			let _ = e.reload();
+		}
 	});
 	ui.add_space(6.0);
 	let head = if d.templates_open { "▾ Templates" } else { "▸ Templates" };
@@ -988,6 +995,24 @@ fn add_gps(e: &mut Entry, form: &Form, page_id: i64) -> Result<String, epi_data:
 		e.project.add_field(&form.name, page_id, &d)?;
 	}
 	Ok(format!("Latitude{s} and Longitude{s} added"))
+}
+
+/// The case classification of an outbreak: one list field (the choices
+/// can be edited like any list).
+pub const CASE_CLASSES: [&str; 4] = ["Confirmed", "Probable", "Suspected", "Not a case"];
+
+fn add_case_class(e: &mut Entry, form: &Form, page_id: i64) -> Result<String, epi_data::DataError> {
+	if form.field("CaseClass").is_some() {
+		return Ok("CaseClass is already on this form".into());
+	}
+	let mut d = epi_data::project::FieldDef::new(
+		"CaseClass",
+		"Case classification",
+		FieldType::LegalValues,
+	);
+	d.choices = CASE_CLASSES.iter().map(|c| c.to_string()).collect();
+	e.project.add_field(&form.name, page_id, &d)?;
+	Ok("CaseClass added: Confirmed, Probable, Suspected, Not a case. In Analysis: FREQ CaseClass, or SELECT CaseClass = \"Confirmed\"".into())
 }
 
 /// A grid's columns from lines like "Dose (mg): number" or "Frequency:
@@ -1821,6 +1846,29 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn case_classification_field() {
+		let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let path = dir.join("caseclass.db");
+		let _ = std::fs::remove_file(&path);
+		crate::model::create_demo(&path).unwrap();
+		let mut e =
+			Entry::open(epi_data::project::Project::open(&path).unwrap(), "Outbreak")
+				.unwrap();
+		let form = e.form.clone();
+		let page = form.pages[0].page_id;
+		assert!(add_case_class(&mut e, &form, page)
+			.unwrap()
+			.starts_with("CaseClass added"));
+		let form = e.project.form("Outbreak").unwrap();
+		let f = form.field("CaseClass").unwrap();
+		assert_eq!(f.def.kind, FieldType::LegalValues);
+		assert_eq!(f.def.choices, CASE_CLASSES);
+		assert!(add_case_class(&mut e, &form, page).unwrap().contains("already"));
+	}
 
 	#[test]
 	fn starts_as_adds_quotes_to_plain_text() {
