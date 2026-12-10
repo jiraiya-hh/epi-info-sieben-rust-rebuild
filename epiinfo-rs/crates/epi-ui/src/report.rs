@@ -23,15 +23,27 @@ pub fn clean_exit(program: &str) {
 	}
 }
 
+/// GitHub refuses issue links much over 8 KB, so the body is cut until the
+/// encoded link fits (a backtrace grows about threefold when encoded).
+fn issue_url(title: &str, body: &str) -> String {
+	let mut keep = 6000;
+	loop {
+		let mut url = url::Url::parse(
+			"https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/issues/new",
+		)
+		.unwrap();
+		url.query_pairs_mut()
+			.append_pair("title", title)
+			.append_pair("body", &body.chars().take(keep).collect::<String>());
+		if url.as_str().len() <= 8000 || keep == 0 {
+			return url.into();
+		}
+		keep = keep * 3 / 4;
+	}
+}
+
 fn issue(ctx: &egui::Context, title: &str, body: &str) {
-	let mut url = url::Url::parse(
-		"https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/issues/new",
-	)
-	.unwrap();
-	url.query_pairs_mut()
-		.append_pair("title", title)
-		.append_pair("body", &body.chars().take(6000).collect::<String>());
-	ctx.open_url(egui::OpenUrl::new_tab(url.as_str()));
+	ctx.open_url(egui::OpenUrl::new_tab(issue_url(title, body)));
 }
 
 pub fn problem(ctx: &egui::Context) {
@@ -86,4 +98,15 @@ pub fn bar(ui: &mut egui::Ui, program: &str) {
 		});
 	});
 	ctx.data_mut(|d| d.insert_temp(id, open));
+}
+
+#[cfg(test)]
+mod tests {
+	#[test]
+	fn issue_link_fits_github() {
+		let body = "at epi_ui::crash::write_to (src/crash.rs:41)\n".repeat(500);
+		let url = super::issue_url("Crash", &body);
+		assert!(url.len() <= 8000);
+		assert!(url.contains("body=at+epi_ui"));
+	}
 }
