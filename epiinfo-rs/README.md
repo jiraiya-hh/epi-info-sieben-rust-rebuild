@@ -216,6 +216,10 @@ Added here: COXPH with STRATAVAR fits a stratified model, COXPH time
 functions (`AGE :LN(STIME):`) fit the extended Cox model (checked against R
 `coxph(tt = )`), and MATCH and MAP run as commands.
 
+Not planned, because Epi Info 7 does not have them either: Tukey pairwise
+comparisons after MEANS, and one overall test for a categorical term in
+REGRESS (compare two models instead). Use R for these.
+
 ## Licence
 
 Our Rust code is available under **either** the MIT licence
