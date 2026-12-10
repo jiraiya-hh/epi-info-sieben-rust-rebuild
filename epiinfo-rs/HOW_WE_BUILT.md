@@ -55,7 +55,7 @@ first, with errors shown beside the field.
 Code is read far more often than it is written. Someone who has never seen
 a file should be able to follow it, change it and trust the change. We
 follow the [Linux kernel coding
-style](https://www.kernel.org/doc/html/latest/process/coding-style.html) as
+style](https://www.kernel.org/doc/Documentation/process/coding-style.rst) as
 closely as Rust allows, because it was written for exactly that: many
 people maintaining code for a long time.
 

@@ -122,7 +122,7 @@ results bit for bit before and after (`f64::to_bits`).
 ## Coding style
 
 We follow the [Linux kernel coding
-style](https://www.kernel.org/doc/html/latest/process/coding-style.html) as
+style](https://www.kernel.org/doc/Documentation/process/coding-style.rst) as
 closely as Rust allows, so anyone can read, review and maintain any part.
 As the kernel does for its own Rust, `rustfmt` handles the layout
 (`rustfmt.toml`).
