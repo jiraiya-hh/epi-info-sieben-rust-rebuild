@@ -83,6 +83,10 @@ fn open_guide() -> String {
 struct App {
 	recent: Vec<PathBuf>,
 	status: String,
+	/// When `status` said a tool was started (cleared a few seconds later).
+	started_at: Option<std::time::Instant>,
+	/// The tools this window started, by program name, while they run.
+	children: Vec<(&'static str, std::process::Child)>,
 	files: epi_ui::files::FileWindow,
 	shot: Option<Shot>,
 }
@@ -100,6 +104,8 @@ impl App {
 		App {
 			recent: epi_ui::recent::list(),
 			status: String::new(),
+			started_at: None,
+			children: Vec::new(),
 			files: Default::default(),
 			shot: shot.map(|path| Shot {
 				path,
@@ -115,10 +121,24 @@ impl App {
 		if let Some(f) = file {
 			args.push(f.display().to_string());
 		}
-		self.status = match epi_ui::launch::launch(t.exe, t.mac_app, &args) {
-			Ok(()) => format!("Opening {}…", t.title),
+		// a tool already open (and no project to give it): don't start a
+		// second copy that hides behind the first
+		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
+		if file.is_none() && self.children.iter().any(|(exe, _)| *exe == t.exe) {
+			self.status = format!("{} is already open: look for its window.", t.title);
+			self.started_at = Some(std::time::Instant::now());
+			return;
+		}
+		self.status = match epi_ui::launch::launch_child(t.exe, t.mac_app, &args) {
+			Ok(child) => {
+				if let Some(c) = child {
+					self.children.push((t.exe, c));
+				}
+				format!("Started {}. Its window opens in a moment.", t.title)
+			}
 			Err(e) => e,
 		};
+		self.started_at = Some(std::time::Instant::now());
 	}
 
 	fn screenshot_step(&mut self, ctx: &egui::Context) {
@@ -331,6 +351,16 @@ impl eframe::App for App {
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		let ctx = ui.ctx().clone();
 		self.screenshot_step(&ctx);
+		// "Started …" is news for a few seconds, then the line clears
+		if let Some(at) = self.started_at {
+			let left = std::time::Duration::from_secs(6).saturating_sub(at.elapsed());
+			if left.is_zero() {
+				self.status.clear();
+				self.started_at = None;
+			} else {
+				ctx.request_repaint_after(left);
+			}
+		}
 		self.files.set_parent(frame);
 		if let Some((_, f)) = self.files.take() {
 			self.start(&TOOLS[0], Some(&f));

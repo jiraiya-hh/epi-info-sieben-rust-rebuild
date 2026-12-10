@@ -8,6 +8,16 @@ use std::path::Path;
 /// Windows folder, ~/.local/bin, a .app's own folder), then beside this
 /// .app on macOS (`mac_app`, e.g. "Epi Info Dashboard"), then the PATH.
 pub fn launch(exe: &str, mac_app: &str, args: &[String]) -> Result<(), String> {
+	launch_child(exe, mac_app, args).map(|_| ())
+}
+
+/// As [`launch`], keeping the started process when there is one (not when
+/// macOS `open` starts it), so the caller can tell whether it still runs.
+pub fn launch_child(
+	exe: &str,
+	mac_app: &str,
+	args: &[String],
+) -> Result<Option<std::process::Child>, String> {
 	let me = std::env::current_exe().map_err(|e| e.to_string())?;
 	let here = me.parent().map(Path::to_path_buf).unwrap_or_default();
 	let beside = here.join(format!("{exe}{}", std::env::consts::EXE_SUFFIX));
@@ -37,8 +47,11 @@ pub fn launch(exe: &str, mac_app: &str, args: &[String]) -> Result<(), String> {
 	spawn(std::process::Command::new(exe).args(args), exe)
 }
 
-fn spawn(cmd: &mut std::process::Command, name: &str) -> Result<(), String> {
-	cmd.spawn().map(|_| ()).map_err(|e| {
+fn spawn(
+	cmd: &mut std::process::Command,
+	name: &str,
+) -> Result<Option<std::process::Child>, String> {
+	cmd.spawn().map(Some).map_err(|e| {
 		format!("Could not start {name}: {e}. Is it in the same folder as this program?")
 	})
 }
