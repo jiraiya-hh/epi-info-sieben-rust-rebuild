@@ -42,7 +42,8 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <ul>
 <li><b>Templates</b>: blocks of questions saved once and added to any form.</li>
 <li><b>From a spreadsheet</b>: a list of questions, or a line list whose columns become fields.</li>
-<li><b>Import</b> an Epi Info 7 project (<code>.mdb</code>): its forms, fields and records are copied into a new project.</li>
+<li><b>Import</b> an Epi Info 7 project: choose its <code>.mdb</code>, <code>.accdb</code> or <code>.prj</code> with <b>Open…</b>. Its forms, fields and records are copied into a new project; the original is not changed.</li>
+<li><b>+ GPS location</b> adds Latitude and Longitude; <b>+ Case classification</b> adds Confirmed, Probable, Suspected and Not a case.</li>
 </ul>
 <p><b>Print blank form</b> gives the form on paper, with boxes for choices and the skip rules written out. <b>Data dictionary</b> lists every field.</p>
 
@@ -55,7 +56,8 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <tr><td>Page Down / Page Up</td><td>Next / previous record</td></tr>
 <tr><td>Ctrl+F</td><td>Find records</td></tr>
 </table>
-<p>Errors show in red beside the field; nothing is saved half-way.</p>
+<p>Errors show in red beside the field; nothing is saved half-way. Leaving a record that isn't saved, for the Dashboard or the designer, asks first: Save, Don't save or Cancel.</p>
+<p>Type dates the way you write them. Choose the order in <b>Display → Typing dates</b> (DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD). The box shows the date in words, such as "10 Dec 2026", so you can see it was read right.</p>
 <h3>Find</h3>
 <p>Pick fields, type what to look for, press Enter. All the fields must match. In one field:</p>
 <pre>Smith OR Doe        either one
@@ -64,6 +66,10 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 (+)  (-)  (.)       yes, no, missing</pre>
 <h3>From the toolbar</h3>
 <p><b>Dashboard</b>, <b>Map</b> and <b>Line list</b> open this form in the Dashboard. <b>Print</b> gives this record, or all records, on paper.</p>
+<h3>Keep your data safe (More)</h3>
+<p><b>Back up project</b> writes a dated copy of the whole project. Keep one off the laptop, on a USB stick. A note reminds you when there has been no backup for a week.</p>
+<p><b>Bring in records</b> adds the records from a copy of this project used on another laptop. Doing it twice adds nothing; where both copies have a record, the one saved last wins. A backup is made first. A record whose ID is already used here is left out and named, so you can check it.</p>
+<p><b>Export to Excel</b> writes this form's records to an Excel file, with Yes/No and list words instead of codes.</p>
 <h3>Nothing typed is lost</h3>
 <p>If Enter closes before a record is saved, it offers the record back the next time it opens. If a program stops on a bug, it writes what happened to a log in its settings folder.</p>
 <h3>Several people at once</h3>
@@ -78,6 +84,7 @@ MEANS AGE ILL
 GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p><b>Run all</b> starts fresh (⌘+Return on Mac, Ctrl+Enter elsewhere). <b>Run selection</b> runs the highlighted lines or the current line using the loaded data. In SELECT, choose a variable to insert it in the condition. Variables shows the current record count after SELECT.</p>
 <p>Choose <b>SUMMARIZE</b> to count records, group them, or average a numeric variable. Drag the divider below Variables to see more fields. FREQ shows a table per variable with exact 95% limits. Open <b>Plain text</b> for the classic report, which uses Wilson limits from 300 records.</p>
+<p>For an outbreak, list the foods before the outcome: <code>TABLES Beansprouts Icecream Freshcelery ILL</code>. You get each 2×2 table, then one attack-rate table for all the foods, with risk ratios.</p>
 <p>For a box plot, choose a numeric variable and optionally a group. The line inside each box marks the median. Whiskers reach the outermost observations within 1.5 times the interquartile range of the hinges. Points beyond them are plotted separately.</p>
 <p>A program can be saved, run again on new data, and shared. <b>Save as web page</b> keeps the results as one page to read, print or send.</p>
 <p>Results are checked against CDC's code and R. Where they differ from Epi Info 7, the README lists both numbers and the reason.</p>

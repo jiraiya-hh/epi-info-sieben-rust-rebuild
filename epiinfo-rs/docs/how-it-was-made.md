@@ -12,7 +12,7 @@ kept to Epi Info 7's way of doing things, and where the limits are.
 
 ## Who did what
 
-**The user01** — a public-health practitioner, not a programmer — set the
+**The owner**, a public-health practitioner, not a programmer — set the
 direction and made every decision that mattered: rebuild Epi Info 7 rather
 than invent something new; keep it independent of CDC and say so plainly;
 local and offline first; simple, fast data entry; what is in scope and what
@@ -112,10 +112,10 @@ and its sample projects as test data.
 
 The 645-page Epi Info 7 User Guide and the Quick Start Guide were read for
 intent; CDC's C# and VB.NET in `cdc-epi-info-7/` were the specification for
-exact behaviour. The principles — tools for health workers without an IT
+exact behaviour. The principles (tools for health workers without an IT
 background, the form designs the database, check code protects the data,
-the tools work as one, every number checked — are set out in
-[HOW_WE_BUILT.md](../HOW_WE_BUILT.md#1-what-epi-info-7-is-for); differences
+the tools work as one, every number checked) are set out in
+[HOW_WE_BUILT.md](../HOW_WE_BUILT.md#1-how-it-runs-epi-infos-way); differences
 from Epi Info 7 are listed in the [README](../README.md#where-results-differ-from-epi-info-7).
 
 ## Limits
@@ -125,13 +125,13 @@ from Epi Info 7 are listed in the [README](../README.md#where-results-differ-fro
   checked cases work; they cannot show there are no bugs.
 - **Not validated for clinical or programme use.** No health authority,
   and not CDC, has reviewed it. Check important results another way.
-- **Field testing is thin.** One owner on Linux and one tester on a Mac.
-  The Windows build has been built and unzipped, not used in the field. The
-  speed comparison with Epi Info 7 has not been measured yet.
-- **Not all of Epi Info 7.** About three-quarters of the whole suite by our
-  rough estimate; Web Survey and Android are left out on purpose; GEOCODE,
-  QUIT, value-asking DIALOG, dot density, zones and translations are open.
-  The percentages are judgement, not measurement.
+- **Field testing is thin.** One owner on Linux and one tester on a Mac,
+  who checked the numbers on Epi Info 7's EColi project. The Windows build
+  has been built, not used in the field. The speed comparison with Epi Info
+  7 has not been measured yet.
+- **Not all of Epi Info 7.** Web Survey and Android are left out on
+  purpose. GEOCODE (an online service), dot density, zones, the Data
+  Packager and translations are not built.
 - **Reviews were sometimes sampled** to save usage, not complete readings of
   every line.
 - **Work paused** whenever an agent hit its usage limit; schedules resumed

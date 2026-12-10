@@ -1521,6 +1521,7 @@ name = "epi-ui"
 version = "0.1.9"
 dependencies = [
  "eframe",
+ "epi-data",
  "raw-window-handle",
  "rfd",
 ]

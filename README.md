@@ -1,27 +1,34 @@
 # Epi Info Sieben
 
-Epi Info Sieben is an independent Rust rebuild of Epi Info 7 for public health workers. Design forms, enter records and analyse data offline on Windows, macOS and Linux.
+Epi Info 7, rebuilt in Rust for public-health workers. Design forms, enter
+records and analyse data, offline, on Windows, macOS and Linux.
 
-[Download Epi Info Sieben](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest) · [Mac installation](epiinfo-rs/packaging/macos/README.txt) · [User guide](epiinfo-rs/apps/launcher/src/guide.html)
+[Download](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest) · [Mac installation](epiinfo-rs/packaging/macos/README.txt) · [User guide](epiinfo-rs/apps/launcher/src/guide.html)
 
-> **Independent project — not CDC.** This is an independent rebuild. It is not
-> made, endorsed, reviewed or supported by the U.S. Centers for Disease Control
-> and Prevention (CDC). CDC has no connection with it and no responsibility for
-> it; please do not contact CDC about it. Epi Info™ is a trademark of CDC, used
-> here only to say where this work comes from. CDC's official Epi Info is at
-> <https://www.cdc.gov/epiinfo>.
+> **Independent project — not CDC.** This is an independent rebuild. It is
+> not made, endorsed, reviewed or supported by the U.S. Centers for Disease
+> Control and Prevention (CDC). CDC has no connection with it and no
+> responsibility for it; please do not contact CDC about it. Epi Info™ is a
+> trademark of CDC, used here only to say where this work comes from. CDC's
+> official Epi Info is at <https://www.cdc.gov/epiinfo>.
 
-## Where it stands in v0.1.9
+## What it does
 
-- **Field work.** Design a form, register patients and record linked visits. Check code can ask questions, find duplicates (AUTOSEARCH, ISUNIQUE) and close the form.
-- **Analysis.** Open Epi Info 7 projects (`.prj`, `.mdb`, `.accdb`) and run their programs; CDC's sample programs run from start to end. Count cases, compare groups, and make charts and maps.
-- **Nutrition.** Score a single visit in StatCalc or chart a child’s growth across visits in Dashboard. Historical records can use the NCHS growth reference.
-- **Command coverage.** Every command in chapter 13 works, including Cox time functions; the checklist records any limits. Every function and operator in chapter 14 works. [Command checklist](epiinfo-rs/docs/chapter-13.md) · [Function checklist](epiinfo-rs/docs/chapter-14.md).
-- **Scope.** Left out on purpose: Web Survey, the Android companion, server databases (SQL Server, MySQL, MongoDB, REDCap — use its CSV export), writing Access .mdb and .accdb files and Windows DLL calls. Data Packager may come later.
+- **Collect data.** Design a form, enter records, link visits to patients.
+  Check code catches mistakes as they are typed.
+- **Keep it safe.** Nothing typed is lost. One-click backups; records from
+  several laptops brought together without duplicates.
+- **Analyse.** Open Epi Info 7 projects and run their programs: counts,
+  2×2 tables and attack rates, means, regression, survival, charts and maps.
+- **Nutrition and StatCalc.** Growth z-scores and all eight calculators.
 
-A tester checked Analysis and StatCalc on an Apple Silicon Mac running macOS 15.7 with v0.1.6. On a 120-record dataset, the results they checked agreed with R to the displayed precision.
+Every number is checked against CDC's own code and against R. Where a
+result differs from Epi Info 7, the README says why.
 
-[Release notes](epiinfo-rs/README.md) · [Coverage by chapter](epiinfo-rs/HOW_WE_BUILT.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How it was made](epiinfo-rs/docs/how-it-was-made.md)
+Left out on purpose: Web Survey and the Android companion. This is a local,
+offline tool.
+
+[Release notes](epiinfo-rs/README.md) · [Feature check](epiinfo-rs/docs/feature-check.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How it is made](epiinfo-rs/HOW_WE_BUILT.md)
 
 The Rust rebuild lives in `epiinfo-rs/`. CDC’s original source is in `cdc-epi-info-7/` for reference. Its original README follows.
 
