@@ -761,6 +761,11 @@ pub fn parse_time(t: &str) -> Option<String> {
 pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 	let t = text.trim();
 	if t.is_empty() {
+		// a checkbox not ticked is No, as Epi Info 7 stores it (0, never
+		// empty); every other kind left empty is missing
+		if kind == FieldType::Checkbox {
+			return Ok(FieldValue::Bool(false));
+		}
 		return Ok(FieldValue::Missing);
 	}
 	match kind {

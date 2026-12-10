@@ -1379,6 +1379,23 @@ End-Field
 	}
 
 	#[test]
+	fn ecoli_fever_warning_fires() {
+		let f = form(&[("FeverTemp", FieldType::Number), ("Fever", FieldType::Checkbox)]);
+		let code = "Field FeverTemp\n\tAfter\n\t\tIF NOT FeverTemp = (.) AND Fever = (-) THEN\n\t\t\tDIALOG \"Warning: fever\"\n\t\tEND-IF\n\tEnd-After\nEnd-Field";
+		let p = parse(code, "Case");
+		assert!(p.problems.is_empty(), "{:?}", p.problems);
+		for fever in ["", "false", "0"] {
+			let mut buf = vec!["102".to_string(), fever.to_string()];
+			let mut vars = Vec::new();
+			let fx = run_on(&p, &Scope::Field("FeverTemp".into()), When::After, &f, &mut buf, &mut vars);
+			assert_eq!(fx.dialogs.len(), 1, "Fever = {fever:?}: {:?}", fx.problems);
+		}
+		let mut buf = vec!["102".to_string(), "true".to_string()];
+		let fx = run_on(&p, &Scope::Field("FeverTemp".into()), When::After, &f, &mut buf, &mut Vec::new());
+		assert!(fx.dialogs.is_empty());
+	}
+
+	#[test]
 	fn a_block_written_twice_runs_the_last_one() {
 		let f = form(&[("Age", FieldType::Number), ("Note", FieldType::Text)]);
 		let code =
