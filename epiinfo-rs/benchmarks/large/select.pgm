@@ -1,0 +1,3 @@
+READ {large.csv}
+SELECT Age > 40
+FREQ Village

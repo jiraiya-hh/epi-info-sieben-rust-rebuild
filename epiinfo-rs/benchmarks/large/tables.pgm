@@ -1,0 +1,2 @@
+READ {large.csv}
+TABLES Sex Ill
