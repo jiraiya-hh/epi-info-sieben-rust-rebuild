@@ -248,8 +248,8 @@ fn page_values(
 		)? {
 			let gid = row[0].text().unwrap_or_default();
 			if let Some(&i) = row_of.get(gid.as_str()) {
-				for (k, col) in out.iter_mut().enumerate() {
-					col[i] = row[k + 1].clone();
+				for (col, value) in out.iter_mut().zip(row.into_iter().skip(1)) {
+					col[i] = value;
 				}
 			}
 		}

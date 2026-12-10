@@ -65,3 +65,10 @@ Find reads the search and result fields and keeps the original record
 numbers. Dashboard keeps a copy of the raw data between refreshes and
 runs all three cards again. The copy costs memory while the dashboard is
 open. Changes to the file timestamp or selected table trigger a new read.
+
+On 11 December, a timed Dashboard open on the same project took 12.82 s.
+Fetching the 47 fields from SQLite took 4.61 s. Placing those values in
+columns and converting their field types took another 4.05 s. Reading
+SQLite values directly and moving them into columns cut the fetch to
+3.20 s and the full open to 11.10 s. The three cards produced identical
+text. These are single debug-build runs, excluding window drawing.

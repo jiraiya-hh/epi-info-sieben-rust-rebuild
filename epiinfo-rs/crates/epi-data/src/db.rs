@@ -350,11 +350,11 @@ impl Db {
 				let n = st.column_count();
 				let rows = st
 					.query_map(rusqlite::params_from_iter(p), |r| {
-						(0..n).map(|i| {
-							r.get::<_, rusqlite::types::Value>(i)
-								.map(from_lite)
-						})
-						.collect::<Result<Vec<_>, _>>()
+						let mut row = Vec::with_capacity(n);
+						for i in 0..n {
+							row.push(from_lite(r.get_ref(i)?.into()));
+						}
+						Ok(row)
 					})
 					.map_err(sqlerr)?
 					.collect::<Result<Vec<_>, _>>()

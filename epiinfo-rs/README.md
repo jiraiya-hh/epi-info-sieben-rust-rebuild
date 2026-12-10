@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Dashboard opens large SQLite projects faster.
 - Find reads fewer fields in Enter, and Dashboard refresh reuses data from an unchanged local file.
 - Analysis reuses the READ dialog preview when the file and selected table still match.
 - After a crash, view and copy the report or open a GitHub issue draft. Launcher Help also offers Report a problem.
