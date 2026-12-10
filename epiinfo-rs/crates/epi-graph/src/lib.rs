@@ -276,9 +276,12 @@ fn fmt_tick(v: f64) -> String {
 	}
 }
 
+/// Corner radius of a bar's data end.
+const BAR_RADIUS: f64 = 4.0;
+
 /// A rectangle with the top corners rounded (data end), square at the base.
-fn top_rounded(o: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, fill: &str, tip: &str) {
-	let r = r.min(w / 2.0).min(h);
+fn top_rounded(o: &mut String, x: f64, y: f64, w: f64, h: f64, fill: &str, tip: &str) {
+	let r = BAR_RADIUS.min(w / 2.0).min(h);
 	if h <= 0.0 || w <= 0.0 {
 		return;
 	}
@@ -296,8 +299,8 @@ fn top_rounded(o: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, fill: &st
 }
 
 /// A horizontal bar rounded at its right (data) end.
-fn right_rounded(o: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64, fill: &str, tip: &str) {
-	let r = r.min(h / 2.0).min(w);
+fn right_rounded(o: &mut String, x: f64, y: f64, w: f64, h: f64, fill: &str, tip: &str) {
+	let r = BAR_RADIUS.min(h / 2.0).min(w);
 	if h <= 0.0 || w <= 0.0 {
 		return;
 	}
@@ -362,6 +365,14 @@ impl Frame {
 	}
 }
 
+/// The y axis: from `lo` to `top` in steps of `step`, ticks as % if `percent`.
+struct YScale {
+	lo: f64,
+	top: f64,
+	step: f64,
+	percent: bool,
+}
+
 /// Title, legend, y grid with ticks, axis titles. Returns the plot frame.
 fn chrome(
 	o: &mut String,
@@ -369,12 +380,10 @@ fn chrome(
 	p: &Palette,
 	width: f64,
 	height: f64,
-	y_lo: f64,
-	y_top: f64,
-	y_step: f64,
+	y: YScale,
 	names: &[String],
-	percent: bool,
 ) -> Frame {
+	let YScale { lo: y_lo, top: y_top, step: y_step, percent } = y;
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
 	let top = header(o, c, p, width, names);
 	let ticks: Vec<f64> = (0..)
@@ -727,7 +736,15 @@ fn draw_epi_curve(
 		(0..bins.len()).map(|i| series.iter().map(|s| s.values[i]).sum()).collect();
 	let (step, top) = nice_axis(totals.iter().copied().fold(0.0, f64::max), 6);
 	let names: Vec<String> = series.iter().map(|s| s.name.clone()).collect();
-	let f = chrome(o, c, p, width, height, 0.0, top, step, &names, false);
+	let f = chrome(
+		o,
+		c,
+		p,
+		width,
+		height,
+		YScale { lo: 0.0, top, step, percent: false },
+		&names,
+	);
 	let slot = f.w() / bins.len().max(1) as f64;
 	let gap = if slot > 6.0 { 2.0 } else { 0.0 };
 	for (i, bin) in bins.iter().enumerate() {
@@ -747,7 +764,7 @@ fn draw_epi_curve(
 				format!("{bin}: {}", fmt_tick(v))
 			};
 			if Some(k) == last {
-				top_rounded(o, x, y - h, slot - gap, h, 4.0, colour(p, k), &tip);
+				top_rounded(o, x, y - h, slot - gap, h, colour(p, k), &tip);
 			} else {
 				plain_rect(
 					o,
@@ -785,7 +802,15 @@ fn draw_columns(
 	};
 	let (step, top) = nice_axis(max, 6);
 	let names: Vec<String> = series.iter().map(|s| s.name.clone()).collect();
-	let f = chrome(o, c, p, width, height, 0.0, top, step, &names, false);
+	let f = chrome(
+		o,
+		c,
+		p,
+		width,
+		height,
+		YScale { lo: 0.0, top, step, percent: false },
+		&names,
+	);
 	let slot = f.w() / n as f64;
 	let bars = if stacked { 1 } else { series.len().max(1) };
 	// ≤ 24px per bar; the rest of the slot is air
@@ -808,7 +833,7 @@ fn draw_columns(
 					continue;
 				}
 				if Some(k) == last {
-					top_rounded(o, x0, y - h, bw, h, 4.0, colour(p, k), &tip);
+					top_rounded(o, x0, y - h, bw, h, colour(p, k), &tip);
 				} else {
 					plain_rect(
 						o,
@@ -828,7 +853,6 @@ fn draw_columns(
 					f.bottom - h,
 					bw,
 					h,
-					4.0,
 					colour(p, k),
 					&tip,
 				);
@@ -854,7 +878,15 @@ fn draw_steps(
 		if (ymax - 1.0).abs() < 1e-12 { (0.25, 1.0) } else { nice_axis(ymax, 5) };
 	let names: Vec<String> = series.iter().map(|s| s.name.clone()).collect();
 	let percent = (ytop - 1.0).abs() < 1e-12;
-	let f = chrome(o, c, p, width, height, 0.0, ytop, ystep, &names, percent);
+	let f = chrome(
+		o,
+		c,
+		p,
+		width,
+		height,
+		YScale { lo: 0.0, top: ytop, step: ystep, percent },
+		&names,
+	);
 	let xmax = series
 		.iter()
 		.flat_map(|s| s.points.iter().chain(&s.marks).map(|q| q.0))
@@ -969,7 +1001,6 @@ fn draw_bars(
 				y0 + k as f64 * (bh + 2.0),
 				w,
 				bh,
-				4.0,
 				colour(p, k),
 				&tip,
 			);
@@ -996,7 +1027,15 @@ fn draw_lines(
 	};
 	let (step, top) = nice_axis(max, 6);
 	let names: Vec<String> = series.iter().map(|s| s.name.clone()).collect();
-	let f = chrome(o, c, p, width, height, 0.0, top, step, &names, false);
+	let f = chrome(
+		o,
+		c,
+		p,
+		width,
+		height,
+		YScale { lo: 0.0, top, step, percent: false },
+		&names,
+	);
 	let slot = f.w() / n.max(1) as f64;
 	let sx = |i: usize| f.left + slot * (i as f64 + 0.5);
 	let sy = |v: f64| f.bottom - v / top * f.h();
@@ -1112,7 +1151,7 @@ fn draw_box_plot(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), group
 		values.fold(f64::NEG_INFINITY, f64::max),
 		6,
 	);
-	let f = chrome(o, c, p, width, height, lo, hi, step, &[], false);
+	let f = chrome(o, c, p, width, height, YScale { lo, top: hi, step, percent: false }, &[]);
 	let y = |v: f64| f.bottom - (v - lo) / (hi - lo) * f.h();
 	let slot = f.w() / groups.len().max(1) as f64;
 	let half_width = (slot * 0.3).min(40.0);
@@ -1168,7 +1207,15 @@ fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points
 	} else {
 		["Visits", "5th percentile", "Median", "95th percentile"].map(String::from).to_vec()
 	};
-	let f = chrome(o, c, p, width, height, y0, y1, ystep, &names, false);
+	let f = chrome(
+		o,
+		c,
+		p,
+		width,
+		height,
+		YScale { lo: y0, top: y1, step: ystep, percent: false },
+		&names,
+	);
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
 	let sx = |x: f64| f.left + (x - x0) / (x1 - x0) * f.w();
 	let sy = |y: f64| f.bottom - (y - y0) / (y1 - y0) * f.h();

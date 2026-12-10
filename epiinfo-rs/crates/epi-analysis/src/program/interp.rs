@@ -2677,12 +2677,9 @@ impl Session {
 			&cur,
 			a,
 			var,
-			key,
-			&path,
-			feature_key,
 			denominator.as_deref(),
-			title.as_deref(),
-			*background,
+			crate::map::AreaJoin { key, shapes: &path, feature_key },
+			crate::map::MapLook { title: title.as_deref(), background: *background },
 		)
 		.map_err(&fail)?;
 		// a second layer: the records as points on top
@@ -2693,8 +2690,7 @@ impl Session {
 				lo,
 				g.as_deref(),
 				None,
-				None,
-				false,
+				crate::map::MapLook::default(),
 				false,
 			)
 			.map_err(fail)?;
@@ -2757,8 +2753,7 @@ impl Session {
 			lon,
 			group.as_deref(),
 			path.as_deref(),
-			title.as_deref(),
-			*background,
+			crate::map::MapLook { title: title.as_deref(), background: *background },
 			*cluster,
 		)
 		.map_err(fail)?;

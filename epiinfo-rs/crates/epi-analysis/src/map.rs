@@ -317,17 +317,34 @@ fn agg_value(agg: Agg, rate: bool, a: &[f64; 5]) -> f64 {
 	}
 }
 
+/// How a map looks: its title (None: one made from the command) and
+/// whether street tiles go behind it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MapLook<'a> {
+	pub title: Option<&'a str>,
+	pub background: bool,
+}
+
+/// How records meet areas: the data's `key` column matches the areas'
+/// `feature_key` attribute in the `shapes` file.
+#[derive(Debug, Clone, Copy)]
+pub struct AreaJoin<'a> {
+	pub key: &'a str,
+	pub shapes: &'a Path,
+	pub feature_key: &'a str,
+}
+
+/// Areas shaded by `agg`(`var`), per `denominator` if given.
 pub fn area_map(
 	data: &Dataset,
 	agg: Agg,
 	var: &str,
-	key: &str,
-	shapes: &Path,
-	feature_key: &str,
 	denominator: Option<&str>,
-	title: Option<&str>,
-	background: bool,
+	join: AreaJoin,
+	look: MapLook,
 ) -> Result<(Chart, MapSummary), String> {
+	let AreaJoin { key, shapes, feature_key } = join;
+	let MapLook { title, background } = look;
 	let col = |n: &str| {
 		data.column(n).ok_or_else(|| format!("there is no variable called \"{n}\""))
 	};
@@ -434,10 +451,10 @@ pub fn point_map(
 	lon: &str,
 	group: Option<&str>,
 	shapes: Option<&Path>,
-	title: Option<&str>,
-	background: bool,
+	look: MapLook,
 	cluster: bool,
 ) -> Result<(Chart, MapSummary), String> {
+	let MapLook { title, background } = look;
 	let col = |n: &str| {
 		data.column(n).ok_or_else(|| format!("there is no variable called \"{n}\""))
 	};
