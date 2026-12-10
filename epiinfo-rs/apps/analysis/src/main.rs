@@ -138,6 +138,8 @@ struct App {
 	/// What the dialogs offer: the dataset's variables and values.
 	vars: Vars,
 	preview: Option<Receiver<Result<(Vars, String), String>>>,
+	/// The last file READ, for the next READ dialog.
+	last_read: String,
 	vars_from_session: bool,
 	/// The session of the last run: running a selection continues it
 	/// (data read, records selected, sorted), as in Epi Info.
@@ -202,6 +204,7 @@ impl App {
 			dialog: None,
 			vars: Vars::default(),
 			preview: None,
+			last_read: String::new(),
 			vars_from_session: false,
 			session: None,
 			var_filter: String::new(),
@@ -403,6 +406,13 @@ impl App {
 			}
 		}
 		let Ok((session, result, vars)) = run.done.try_recv() else { return };
+		// the file read: offered next time, and on the start window's list
+		if let Some(f) = session.source_file() {
+			self.last_read = f.display().to_string();
+			if !cfg!(test) {
+				epi_ui::recent::add(f);
+			}
+		}
 		let run = self.running.take().expect("running");
 		self.asking = None;
 		self.vars_from_session = vars.is_some();
@@ -666,6 +676,15 @@ impl App {
 			s.store(ctx, id);
 		}
 		ctx.memory_mut(|m| m.request_focus(id));
+	}
+
+	/// A new READ dialog starts from the last file read.
+	fn start_read_from_last(&mut self) {
+		if let Some(Dialog::Read(r)) = &mut self.dialog {
+			if r.path.is_empty() {
+				r.path.clone_from(&self.last_read);
+			}
+		}
 	}
 
 	fn preview_read(&mut self, ctx: &egui::Context, r: &dialogs::ReadD) {
@@ -1092,7 +1111,11 @@ impl App {
 					insert = self.variables_list(ui);
 				});
 			egui::ScrollArea::vertical().id_salt("commands-scroll").show(ui, |ui| {
+				let was_open = self.dialog.is_some();
 				command_tree(ui, &mut self.dialog, &mut insert);
+				if !was_open {
+					self.start_read_from_last();
+				}
 				if let Some((t, own_line)) = insert {
 					self.insert(ctx, &t, own_line);
 				}

@@ -1052,6 +1052,11 @@ impl Session {
 		)
 	}
 
+	/// The file the data were last READ from, if any.
+	pub fn source_file(&self) -> Option<&Path> {
+		self.source_file.as_deref()
+	}
+
 	/// The records of a MERGE / RELATE source.
 	fn source(&self, src: &super::parser::Source) -> Result<Dataset, String> {
 		if src.file {
