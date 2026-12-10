@@ -572,7 +572,7 @@ pub fn scatter(data: &Dataset, x: &str, y: &str) -> Result<(Chart, u64), GraphEr
 			title: format!("{y} by {x}"),
 			x_title: x.to_string(),
 			y_title: y.to_string(),
-			kind: Kind::Scatter { points },
+			kind: Kind::Scatter { points, line: None },
 		},
 		missing,
 	))

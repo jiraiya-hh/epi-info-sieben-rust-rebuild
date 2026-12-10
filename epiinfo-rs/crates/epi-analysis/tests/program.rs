@@ -658,3 +658,16 @@ fn attack_rate_table_after_several_exposures() {
 	assert!(table.lines().any(|l| l.trim_start().starts_with("Sex ")), "{table}");
 	assert!(table.contains("Left out (not two values): Age"), "{table}");
 }
+
+#[test]
+fn regress_residual_plots() {
+	let dir = setup("residuals");
+	let s = run(&dir, "READ {outbreak.csv}\nREGRESS Age = ID NOINTERCEPT RESIDUALS\n");
+	assert_eq!(s.graphs.len(), 2);
+	let s = run(&dir, "READ {outbreak.csv}\nREGRESS Age = ID RESIDUALS WEIGHTVAR=ID\n");
+	assert!(s.graphs.is_empty());
+	assert!(s
+		.output
+		.lines()
+		.any(|line| line == "Residual plots are not drawn with WEIGHTVAR."));
+}

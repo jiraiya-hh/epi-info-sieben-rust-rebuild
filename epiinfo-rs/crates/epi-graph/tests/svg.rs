@@ -126,7 +126,7 @@ fn bars_lines_area_scatter() {
 	);
 	assert_eq!(area.matches(r#"fill-opacity="0.85""#).count(), 2); // stacked areas
 	let sc = svg(
-		&chart(Kind::Scatter { points: vec![(-2.0, 5.0), (3.0, 7.5)] }),
+		&chart(Kind::Scatter { points: vec![(-2.0, 5.0), (3.0, 7.5)], line: None }),
 		Theme::Dark,
 		900.0,
 		480.0,

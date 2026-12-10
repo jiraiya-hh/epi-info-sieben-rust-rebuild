@@ -78,6 +78,7 @@ pub enum Kind {
 	},
 	/// Points on two numeric axes.
 	Scatter {
+		line: Option<(f64, f64)>,
 		points: Vec<(f64, f64)>,
 	},
 	Growth {
@@ -715,7 +716,7 @@ pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
 		Kind::Pie { slices } => draw_pie(&mut o, c, p, (width, height), slices),
 		Kind::BoxPlot { groups } => draw_box_plot(&mut o, c, p, (width, height), groups),
 		Kind::Map(m) => draw_map(&mut o, c, p, m, theme == Theme::Dark, width, height),
-		Kind::Scatter { points } | Kind::Growth { points, .. } => {
+		Kind::Scatter { points, .. } | Kind::Growth { points, .. } => {
 			draw_scatter(&mut o, c, p, (width, height), points)
 		}
 	}
@@ -1201,6 +1202,14 @@ fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points
 	let (ylo, yhi) =
 		(ys.clone().fold(f64::INFINITY, f64::min), ys.fold(f64::NEG_INFINITY, f64::max));
 	let (x0, xstep, x1) = nice_range(xlo, xhi, 8);
+	let line = match c.kind {
+		Kind::Scatter { line, .. } => line,
+		_ => None,
+	};
+	let (ylo, yhi) = match line {
+		Some((b, 0.0)) => (ylo.min(b), yhi.max(b)),
+		_ => (ylo, yhi),
+	};
 	let (y0, ystep, y1) = nice_range(ylo, yhi, 6);
 	let names = if curves.is_empty() {
 		Vec::new()
@@ -1229,6 +1238,10 @@ fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points
 			fmt_tick(k)
 		)
 		.unwrap();
+	}
+	if let Some((b, m)) = line {
+		writeln!(o, r##"<defs><clipPath id="scatter-plot"><rect x="{}" y="{}" width="{}" height="{}"/></clipPath></defs><line clip-path="url(#scatter-plot)" x1="{}" y1="{}" x2="{}" y2="{}" stroke="{}"/>"##,
+			f.left, f.top, f.w(), f.h(), f.left, sy(b + m*x0), f.right, sy(b + m*x1), p.muted).unwrap();
 	}
 	if !curves.is_empty() {
 		let mut line = |points: Vec<String>, index| {

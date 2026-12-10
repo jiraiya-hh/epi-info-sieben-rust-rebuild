@@ -1255,8 +1255,14 @@ impl Session {
 			KmSurvival(spec) => self.cmd_km_survival(line, spec)?,
 			Graph(g) => self.cmd_graph(line, g)?,
 			CoxPh(spec) => self.cmd_cox_ph(line, spec)?,
-			Regress { outcome, terms, confidence, weight, intercept } => self
-				.cmd_regress(line, outcome, terms, confidence, weight, intercept)?,
+			Regress { outcome, terms, confidence, weight, intercept, residuals } => {
+				let result = self.cmd_regress(
+					line, outcome, terms, confidence, weight, intercept,
+				)?;
+				if *residuals {
+					self.draw_residuals(&result, weight.is_some());
+				}
+			}
 			List { vars, except } => self.cmd_list(line, vars, except)?,
 			Sort { keys } if keys.is_empty() => self.cancel_sort(),
 			Sort { keys } => self.cmd_sort(line, keys)?,
@@ -2327,7 +2333,7 @@ impl Session {
 			chart.y_title = t.clone();
 		}
 		let n = match &chart.kind {
-			epi_graph::Kind::Scatter { points } => points.len(),
+			epi_graph::Kind::Scatter { points, .. } => points.len(),
 			_ => 0,
 		};
 		let note = if missing > 0 {
@@ -2483,7 +2489,7 @@ impl Session {
 		confidence: &f64,
 		weight: &Option<String>,
 		intercept: &bool,
-	) -> Result<(), RunError> {
+	) -> Result<crate::RegressResult, RunError> {
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let r = if *intercept {
@@ -2508,7 +2514,17 @@ impl Session {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
 		self.say(report::regress(&r, *confidence));
-		Ok(())
+		Ok(r)
+	}
+
+	fn draw_residuals(&mut self, result: &crate::RegressResult, weighted: bool) {
+		if weighted {
+			self.say("Residual plots are not drawn with WEIGHTVAR.\n");
+			return;
+		}
+		for chart in result.residual_plots() {
+			self.add_graph(chart);
+		}
 	}
 
 	/// Sort command (one arm of `exec`).

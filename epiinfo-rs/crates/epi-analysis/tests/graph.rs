@@ -86,7 +86,7 @@ fn count_chart_kinds_and_scatter() {
 	));
 	let (sc, missing) = scatter(&d, "SURVTIME", "CENSORED").unwrap();
 	assert_eq!(missing, 1);
-	let Kind::Scatter { points } = sc.kind else { panic!() };
+	let Kind::Scatter { points, .. } = sc.kind else { panic!() };
 	assert_eq!(points.len(), 41);
 	assert!(scatter(&d, "TREATMENT", "SURVTIME").is_err());
 }

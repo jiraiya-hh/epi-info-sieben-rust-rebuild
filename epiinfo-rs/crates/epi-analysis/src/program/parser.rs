@@ -314,6 +314,7 @@ pub enum Stmt {
 		confidence: f64,
 		weight: Option<String>,
 		intercept: bool,
+		residuals: bool,
 	},
 	List {
 		vars: Vec<String>,
@@ -638,22 +639,8 @@ impl Parser {
 			))
 		}
 	}
-	/// LOGISTIC ILL = VANILLA (AGEGROUP) VANILLA*SEX PVALUE=95%, and
-	/// REGRESS with the same terms and options
-	fn model(&mut self, line: usize, cmd: &str) -> Result<Stmt, ParseError> {
-		let outcome = self.ident("the outcome variable")?;
-		self.expect_op("=")?;
-		let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) =
-			(Vec::new(), 0.95, None, None, true);
-		while !self.at_eol() {
-			let opt = [
-				"PVALUE",
-				"NOINTERCEPT",
-				"MATCHVAR",
-				"WEIGHTVAR",
-				"TITLETEXT",
-				"OUTTABLE",
-			]
+	fn model_option(&self) -> Option<&'static str> {
+		["PVALUE", "NOINTERCEPT", "MATCHVAR", "WEIGHTVAR", "TITLETEXT", "OUTTABLE"]
 			.into_iter()
 			.find(|o| {
 				self.is_kw(o)
@@ -662,7 +649,26 @@ impl Parser {
 							self.toks.get(self.pos + 1),
 							Some(Token { tok: Tok::Op("="), .. })
 						))
-			});
+			})
+	}
+	/// LOGISTIC ILL = VANILLA (AGEGROUP) VANILLA*SEX PVALUE=95%, and
+	/// REGRESS with the same terms and options
+	fn model(&mut self, line: usize, cmd: &str) -> Result<Stmt, ParseError> {
+		let outcome = self.ident("the outcome variable")?;
+		self.expect_op("=")?;
+		let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) =
+			(Vec::new(), 0.95, None, None, true);
+		let mut residuals = false;
+		while !self.at_eol() {
+			if self.is_kw("RESIDUALS") {
+				if cmd != "REGRESS" {
+					return Err(self.err("RESIDUALS requires REGRESS"));
+				}
+				self.pos += 1;
+				residuals = true;
+				continue;
+			}
+			let opt = self.model_option();
 			match opt {
 				Some("NOINTERCEPT") if matches!(cmd, "LOGISTIC" | "REGRESS") => {
 					self.pos += 1;
@@ -724,7 +730,7 @@ impl Parser {
 			));
 		}
 		Ok(if cmd == "REGRESS" {
-			Stmt::Regress { outcome, terms, confidence, weight, intercept }
+			Stmt::Regress { outcome, terms, confidence, weight, intercept, residuals }
 		} else {
 			Stmt::Logistic(LogisticSpec {
 				outcome,

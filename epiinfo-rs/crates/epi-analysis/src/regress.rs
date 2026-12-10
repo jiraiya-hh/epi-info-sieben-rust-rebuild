@@ -12,6 +12,8 @@ use epi_stats::linear::LinearFit;
 pub struct RegressResult {
 	pub outcome: String,
 	pub fit: LinearFit,
+	pub fitted: Vec<f64>,
+	pub residuals: Vec<f64>,
 	/// Records left out because a value is missing.
 	pub missing: u64,
 	/// Set when NOINTERCEPT coded the first categorical term with every level.
@@ -76,5 +78,58 @@ fn fit(
 		intercept,
 	)
 	.map_err(ModelError::Linear)?;
-	Ok(RegressResult { outcome: out.name.clone(), fit, missing: d.missing, note: d.note })
+	let constant = if intercept { fit.terms.last().unwrap().coef } else { 0.0 };
+	let fitted: Vec<f64> =
+		d.x.iter()
+			.map(|row| {
+				row.iter()
+					.zip(&fit.terms)
+					.fold(constant, |sum, (x, term)| sum + x * term.coef)
+			})
+			.collect();
+	let residuals = y.iter().zip(&fitted).map(|(y, fitted)| y - fitted).collect();
+	Ok(RegressResult {
+		outcome: out.name.clone(),
+		fit,
+		fitted,
+		residuals,
+		missing: d.missing,
+		note: d.note,
+	})
+}
+
+impl RegressResult {
+	pub fn residual_plots(&self) -> [epi_graph::Chart; 2] {
+		let scatter = |title: &str, x: &str, y: &str, points, slope| epi_graph::Chart {
+			title: title.into(),
+			x_title: x.into(),
+			y_title: y.into(),
+			kind: epi_graph::Kind::Scatter { points, line: Some((0.0, slope)) },
+		};
+		let raw = self.fitted.iter().copied().zip(self.residuals.iter().copied()).collect();
+		let mut sorted = self.residuals.clone();
+		sorted.sort_by(f64::total_cmp);
+		let n = sorted.len() as f64;
+		let a = if n <= 10.0 { 0.375 } else { 0.5 };
+		let sigma = self.fit.residual_ms.sqrt();
+		let qq = sorted
+			.into_iter()
+			.enumerate()
+			.filter(|_| sigma > 0.0)
+			.map(|(i, r)| {
+				let p = (i as f64 + 1.0 - a) / (n + 1.0 - 2.0 * a);
+				(epi_stats::dist::normal_quantile(p), r / sigma)
+			})
+			.collect();
+		[
+			scatter("Residuals vs fitted", "Fitted", "Residual", raw, 0.0),
+			scatter(
+				"Normal Q–Q plot of residuals",
+				"Normal quantile",
+				"Standardized residual",
+				qq,
+				1.0,
+			),
+		]
+	}
 }
