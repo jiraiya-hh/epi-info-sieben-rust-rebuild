@@ -222,15 +222,182 @@ impl Project {
 		let mut report = MergeReport::default();
 		let tx = self.db.begin()?;
 		for name in other.form_names()? {
-			let Some(here) = mine.iter().find(|m| m.eq_ignore_ascii_case(&name)) else {
-				report.forms_left_out.push(name);
-				continue;
+			let from = other.form(&name)?;
+			let to = if let Some(here) =
+				mine.iter().find(|m| m.eq_ignore_ascii_case(&name))
+			{
+				self.form(here)?
+			} else {
+				let linked = other.db.value("SELECT COUNT(*) FROM metaFields WHERE RelatedViewId = ?1 OR (ViewId = ?1 AND FieldTypeId = 20)", &vals![from.view_id])?.int();
+				if linked != Some(0) {
+					report.forms_left_out.push(name);
+					continue;
+				}
+				let shell = self.create_form(&name)?;
+				self.copy_design(other, &from, &shell)?;
+				self.form(&name)?
 			};
-			let (to, from) = (self.form(here)?, other.form(&name)?);
 			report.forms.push(self.merge_form(&to, other, &from)?);
 		}
 		tx.commit()?;
 		Ok(report)
+	}
+
+	/// Keep design properties, replacing only IDs and table references made here.
+	fn copy_properties(
+		&self,
+		other: &Project,
+		table: &str,
+		id: &str,
+		pair: (i64, i64),
+		skip: &[&str],
+	) -> Result<(), DataError> {
+		let source =
+			other.db.table(table)?
+				.ok_or_else(|| DataError::Format(format!("missing {table}")))?;
+		let dest =
+			self.db.table(table)?
+				.ok_or_else(|| DataError::Format(format!("missing {table}")))?;
+		let available = self.db.columns(&dest)?;
+		let mut cols = Vec::new();
+		let mut sets = Vec::new();
+		for c in other.db.columns(&source)? {
+			if c.eq_ignore_ascii_case(id)
+				|| skip.iter().any(|n| c.eq_ignore_ascii_case(n))
+			{
+				continue;
+			}
+			let local = available
+				.iter()
+				.find(|s| s.eq_ignore_ascii_case(&c))
+				.ok_or_else(|| {
+					DataError::Format(format!(
+						"cannot copy {table}.{c} into this project"
+					))
+				})?;
+			cols.push(q(&c));
+			sets.push(format!("{} = ?{}", q(local), cols.len()));
+		}
+		let sql = format!("SELECT {} FROM {} WHERE {id} = ?1", cols.join(", "), q(&source));
+		let mut row = other.db.row(&sql, &vals![pair.0])?.ok_or_else(|| {
+			DataError::Format(format!("missing {table} row {}", pair.0))
+		})?;
+		row.push(Val::Int(pair.1));
+		self.db.exec(
+			&format!(
+				"UPDATE {} SET {} WHERE {id} = ?{}",
+				q(&dest),
+				sets.join(", "),
+				row.len()
+			),
+			&row,
+		)?;
+		Ok(())
+	}
+
+	fn copy_design(&self, other: &Project, from: &Form, to: &Form) -> Result<(), DataError> {
+		self.copy_properties(
+			other,
+			"metaViews",
+			"ViewId",
+			(from.view_id, to.view_id),
+			&[],
+		)?;
+		let count =
+			other.db.value(
+				"SELECT COUNT(*) FROM metaFields WHERE ViewId = ?1",
+				&vals![from.view_id],
+			)?
+			.int();
+		if count != Some(from.fields.len() as i64) || from.pages.is_empty() {
+			return Err(DataError::Format(format!(
+				"{} has an unsupported form design",
+				from.name
+			)));
+		}
+		for (i, page) in from.pages.iter().enumerate() {
+			let local = if i == 0 {
+				to.pages[0].page_id
+			} else {
+				self.create_page(&to.name, &page.name)?.page_id
+			};
+			self.copy_properties(
+				other,
+				"metaPages",
+				"PageId",
+				(page.page_id, local),
+				&["ViewId"],
+			)?;
+			for f in from.fields.iter().filter(|f| f.page_id == page.page_id) {
+				self.check_design_tables(to, local, &f.def)?;
+				let added = self.create_field(&to.name, local, &f.def)?;
+				self.copy_properties(
+					other,
+					"metaFields",
+					"FieldId",
+					(f.field_id, added.field_id),
+					&[
+						"PageId",
+						"ViewId",
+						"DataTableName",
+						"SourceTableName",
+						"TextColumnName",
+						"CodeColumnName",
+						"RelatedViewId",
+						"SourceFieldId",
+						"RelateCondition",
+					],
+				)?;
+			}
+		}
+		if other.db.has_table("metaRules")? {
+			self.ensure_rules()?;
+			for r in other.rules(from)? {
+				self.put_rule(
+					to.view_id,
+					&r.field,
+					r.kind,
+					&r.expression,
+					&r.message,
+				)?;
+			}
+		}
+		Ok(())
+	}
+
+	/// The designer replaces generated choice tables. A merge must never replace
+	/// an unrelated table that happens to have the same generated name.
+	fn check_design_tables(
+		&self,
+		form: &Form,
+		page: i64,
+		f: &FieldDef,
+	) -> Result<(), DataError> {
+		let prefix = format!("code{}{}", form.name, f.name);
+		let mut names = Vec::new();
+		if matches!(
+			f.kind,
+			FieldType::Codes | FieldType::LegalValues | FieldType::CommentLegal
+		) {
+			names.push(prefix.clone());
+		}
+		if f.kind == FieldType::Grid {
+			names.push(grid_table(form, page, &f.name));
+			names.extend(f
+				.grid
+				.iter()
+				.filter(|c| c.kind == FieldType::LegalValues)
+				.map(|c| format!("{prefix}{}", c.name)));
+		}
+		for name in names {
+			if self.db.has_table(&name)? {
+				return Err(DataError::Format(format!(
+					"cannot import {}.{}: table {name} already exists",
+					form.name, f.name
+				)));
+			}
+		}
+		Ok(())
 	}
 
 	fn merge_form(

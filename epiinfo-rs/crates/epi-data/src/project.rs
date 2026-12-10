@@ -890,7 +890,7 @@ impl Project {
 		let make = || -> Result<Project, DataError> {
 			let mut project = Project { path: path.to_path_buf(), db };
 			project.db.batch("BEGIN")?;
-			project.db.initializing = true;
+			project.db.in_transaction.set(true);
 			project.db.batch(META)?;
 			let location = if local {
 				path.parent().map(|p| p.display().to_string()).unwrap_or_default()
@@ -903,7 +903,7 @@ impl Project {
 			)?;
 			init(&mut project)?;
 			project.db.batch("COMMIT")?;
-			project.db.initializing = false;
+			project.db.in_transaction.set(false);
 			Ok(project)
 		};
 		let result = make();
@@ -1026,6 +1026,10 @@ impl Project {
 
 	/// Add a form with one page ("Page 1"); its data tables are made.
 	pub fn add_form(&mut self, name: &str) -> Result<Form, DataError> {
+		self.create_form(name)
+	}
+
+	fn create_form(&self, name: &str) -> Result<Form, DataError> {
 		check_name(name).map_err(DataError::Format)?;
 		if self.form_names()?.iter().any(|f| f.eq_ignore_ascii_case(name)) {
 			return Err(DataError::Format(format!(
@@ -1043,12 +1047,16 @@ impl Project {
 			q(name)
 		))?;
 		tx.commit()?;
-		self.add_page(name, "Page 1")?;
+		self.create_page(name, "Page 1")?;
 		self.form(name)
 	}
 
 	/// Add a page at the end of a form.
 	pub fn add_page(&mut self, form: &str, page_name: &str) -> Result<Page, DataError> {
+		self.create_page(form, page_name)
+	}
+
+	fn create_page(&self, form: &str, page_name: &str) -> Result<Page, DataError> {
 		let view: i64 = self.view_id(form)?;
 		let tx = self.db.begin()?;
 		let position = self
@@ -1132,6 +1140,15 @@ impl Project {
 	/// Add a field to a page (at the end of the tab order).
 	pub fn add_field(
 		&mut self,
+		form: &str,
+		page_id: i64,
+		def: &FieldDef,
+	) -> Result<StoredField, DataError> {
+		self.create_field(form, page_id, def)
+	}
+
+	fn create_field(
+		&self,
 		form: &str,
 		page_id: i64,
 		def: &FieldDef,

@@ -9,7 +9,7 @@
 //! PostgreSQL keeps them in lower case, consistently.
 
 use crate::DataError;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 /// A value going in or coming out.
 #[derive(Debug, Clone, PartialEq)]
@@ -112,7 +112,7 @@ enum Backend {
 /// a time), so readers need not be mutable.
 pub struct Db {
 	b: RefCell<Backend>,
-	pub(crate) initializing: bool,
+	pub(crate) in_transaction: Cell<bool>,
 }
 
 fn sqlerr(e: impl std::fmt::Display) -> DataError {
@@ -247,7 +247,7 @@ impl Db {
 	/// Open a SQLite file.
 	pub fn sqlite(path: &std::path::Path) -> Result<Db, DataError> {
 		let c = rusqlite::Connection::open(path).map_err(sqlerr)?;
-		Ok(Db { initializing: false, b: RefCell::new(Backend::Sqlite(c)) })
+		Ok(Db { in_transaction: Cell::new(false), b: RefCell::new(Backend::Sqlite(c)) })
 	}
 
 	/// Open a SQLite file for reading only.
@@ -258,7 +258,7 @@ impl Db {
 			F::SQLITE_OPEN_READ_ONLY | F::SQLITE_OPEN_NO_MUTEX,
 		)
 		.map_err(sqlerr)?;
-		Ok(Db { initializing: false, b: RefCell::new(Backend::Sqlite(c)) })
+		Ok(Db { in_transaction: Cell::new(false), b: RefCell::new(Backend::Sqlite(c)) })
 	}
 
 	/// Connect to PostgreSQL: postgresql://user:password@host:port/database
@@ -295,7 +295,7 @@ impl Db {
 		let c = cfg.connect(postgres::NoTls).map_err(|e| {
 			DataError::Sql(format!("could not connect to the database: {e}"))
 		})?;
-		Ok(Db { initializing: false, b: RefCell::new(Backend::Pg(c)) })
+		Ok(Db { in_transaction: Cell::new(false), b: RefCell::new(Backend::Pg(c)) })
 	}
 
 	/// A file path or a postgresql:// address.
@@ -423,8 +423,10 @@ impl Db {
 
 	/// Start a transaction: it is rolled back unless `commit` is called.
 	pub fn begin(&self) -> Result<Tx<'_>, DataError> {
-		self.batch(if self.initializing { "SAVEPOINT design_step" } else { "BEGIN" })?;
-		Ok(Tx { db: self, done: false })
+		let nested = self.in_transaction.get();
+		self.batch(if nested { "SAVEPOINT design_step" } else { "BEGIN" })?;
+		self.in_transaction.set(true);
+		Ok(Tx { db: self, nested, done: false })
 	}
 
 	/// The tables of the database (as named there).
@@ -467,12 +469,14 @@ impl Db {
 /// An open transaction (see [`Db::begin`]).
 pub struct Tx<'a> {
 	db: &'a Db,
+	nested: bool,
 	done: bool,
 }
 
 impl Tx<'_> {
 	pub fn commit(mut self) -> Result<(), DataError> {
-		self.db.batch(if self.db.initializing { "RELEASE design_step" } else { "COMMIT" })?;
+		self.db.batch(if self.nested { "RELEASE design_step" } else { "COMMIT" })?;
+		self.db.in_transaction.set(self.nested);
 		self.done = true;
 		Ok(())
 	}
@@ -481,11 +485,12 @@ impl Tx<'_> {
 impl Drop for Tx<'_> {
 	fn drop(&mut self) {
 		if !self.done {
-			let _ = self.db.batch(if self.db.initializing {
+			let _ = self.db.batch(if self.nested {
 				"ROLLBACK TO design_step; RELEASE design_step"
 			} else {
 				"ROLLBACK"
 			});
+			self.db.in_transaction.set(self.nested);
 		}
 	}
 }

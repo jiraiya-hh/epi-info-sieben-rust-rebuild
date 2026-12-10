@@ -118,3 +118,25 @@ fn merge_leaves_out_a_clashing_id_and_says_so() {
 	assert_eq!(r.forms[0].clashes, ["PatientID X1"], "{}", r.summary());
 	assert!(r.summary().contains("check for duplicates"));
 }
+
+#[test]
+fn bring_in_a_form_with_its_design() {
+	let d = dir("missing-form");
+	let a = Project::create(&d.join("a.db"), "A").unwrap();
+	let mut b = Project::create(&d.join("b.db"), "B").unwrap();
+	let form = b.add_form("Visits").unwrap();
+	b.rename_page(form.pages[0].page_id, "Exam").unwrap();
+	let page = b.add_page("Visits", "History").unwrap();
+	let mut f = FieldDef::new("Town", "Home town", FieldType::LegalValues);
+	f.choices = vec!["Inle".into()];
+	b.add_field("Visits", page.page_id, &f).unwrap();
+	let form = b.form("Visits").unwrap();
+	let gid = b.save(&form, None, &[("Town".into(), text("Inle"))]).unwrap();
+	assert_eq!(a.merge_from(&b).unwrap().forms[0].added, 1);
+	let local = a.form("Visits").unwrap();
+	assert_eq!(local.pages[0].name, "Exam");
+	assert_eq!(local.pages[1].name, "History");
+	assert_eq!(local.field("Town").unwrap().def.choices, ["Inle"]);
+	assert_eq!(a.load(&local, &gid).unwrap(), b.load(&form, &gid).unwrap());
+	assert_eq!(a.merge_from(&b).unwrap().forms[0].kept, 1);
+}
