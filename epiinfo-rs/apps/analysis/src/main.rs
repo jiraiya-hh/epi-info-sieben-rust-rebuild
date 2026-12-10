@@ -1271,7 +1271,8 @@ impl App {
 			}
 			Block::Graph(n) => {
 				if let Some(img) = self.graph_image(ui, *n) {
-					let w = ui.available_width().min(900.0);
+					// the visible pane, not the scrollable width
+					let w = (ui.clip_rect().width() - 24.0).clamp(240.0, 900.0);
 					ui.add(img.fit_to_exact_size(egui::vec2(
 						w,
 						w * 480.0 / 900.0,

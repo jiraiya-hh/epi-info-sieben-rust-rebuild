@@ -624,7 +624,7 @@ pub fn table(g: &Graph) -> String {
 				"  Group   Lower whisker   Q1   Median   Q3   Upper whisker   Outliers\n",
 			);
 			for g in groups {
-				let [lo, q1, median, q3, hi] = g.five;
+				let [lo, q1, median, q3, hi] = g.five.map(epi_data::number_text);
 				writeln!(
 					out,
 					"  {}   {lo}   {q1}   {median}   {q3}   {hi}   {}",

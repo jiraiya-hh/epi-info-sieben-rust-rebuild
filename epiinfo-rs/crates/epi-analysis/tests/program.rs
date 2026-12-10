@@ -630,3 +630,15 @@ fn recode_on_one_line() {
 	assert_eq!(texts(&one, "B"), texts(&many, "B"));
 	assert!(texts(&one, "B").iter().any(Option::is_some));
 }
+
+/// A box plot by STRATAVAR alone draws the groups side by side in one chart.
+#[test]
+fn box_plot_strata_in_one_chart() {
+	let dir = setup("box1");
+	let s = run(&dir, "READ {outbreak.csv}\nGRAPH Age GRAPHTYPE=\"Box Plot\" STRATAVAR=Ill\n");
+	assert_eq!(s.graphs.len(), 1);
+	let epi_graph::Kind::BoxPlot { groups } = &s.graphs[0].kind else {
+		panic!("not a box plot")
+	};
+	assert!(groups.len() >= 2, "{} groups", groups.len());
+}

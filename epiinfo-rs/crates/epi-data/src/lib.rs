@@ -99,7 +99,7 @@ impl ColumnData {
 	/// without trailing zeros; `None` when missing.
 	pub fn display(&self, row: usize) -> Option<String> {
 		match self {
-			ColumnData::Number(v) => v[row].map(fmt_number),
+			ColumnData::Number(v) => v[row].map(number_text),
 			ColumnData::Text(v) => v[row].clone(),
 			ColumnData::YesNo(v) => {
 				v[row].map(|b| if b { "Yes" } else { "No" }.to_string())
@@ -112,7 +112,7 @@ impl ColumnData {
 
 /// A number as Epi Info 7 (.NET) prints it: at most 15 significant digits,
 /// so binary noise such as 3.0000000000000004 shows as 3.
-fn fmt_number(x: f64) -> String {
+pub fn number_text(x: f64) -> String {
 	let x = if x.is_finite() && x != 0.0 {
 		format!("{x:.14e}").parse::<f64>().unwrap_or(x)
 	} else {
@@ -127,17 +127,17 @@ fn fmt_number(x: f64) -> String {
 
 #[cfg(test)]
 mod number_tests {
-	use super::fmt_number;
+	use super::number_text;
 
 	#[test]
 	fn fifteen_significant_digits() {
-		assert_eq!(fmt_number(3.0000000000000004), "3");
-		assert_eq!(fmt_number(6.999999999999999), "7");
-		assert_eq!(fmt_number(3.0454545454545454), "3.04545454545455");
-		assert_eq!(fmt_number(0.1 + 0.2), "0.3");
-		assert_eq!(fmt_number(5.936), "5.936");
-		assert_eq!(fmt_number(-12.5), "-12.5");
-		assert_eq!(fmt_number(1e20), "100000000000000000000");
+		assert_eq!(number_text(3.0000000000000004), "3");
+		assert_eq!(number_text(6.999999999999999), "7");
+		assert_eq!(number_text(3.0454545454545454), "3.04545454545455");
+		assert_eq!(number_text(0.1 + 0.2), "0.3");
+		assert_eq!(number_text(5.936), "5.936");
+		assert_eq!(number_text(-12.5), "-12.5");
+		assert_eq!(number_text(1e20), "100000000000000000000");
 	}
 }
 

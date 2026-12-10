@@ -2192,6 +2192,16 @@ impl Session {
 			}
 			None => None,
 		};
+		// a box plot by STRATAVAR alone: the groups side by side in one
+		// chart, easier to compare than one chart each
+		if kind == "boxplot" && g.by.is_none() && g.strata.is_some() {
+			let side = super::parser::GraphSpec {
+				by: g.strata.clone(),
+				strata: None,
+				..g.clone()
+			};
+			return self.cmd_graph(line, &side);
+		}
 		// one graph per stratum
 		let parts: Vec<(String, Dataset)> = match &g.strata {
 			None => vec![(String::new(), cur)],
