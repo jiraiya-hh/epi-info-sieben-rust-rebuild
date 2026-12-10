@@ -32,6 +32,7 @@ own code, R and CDC's sample projects.
 - From a Mac field test: leaving an unsaved record (Dashboard, Map, Design form) asks Save / Don't save / Cancel instead of saving or refusing silently; an unticked checkbox counts as No, so check code such as EColi's fever warning fires; imported Epi Info 7 forms no longer run off the right edge; Open… imports .mdb/.accdb/.prj and says where the copy went; a fixed field loses its red message.
 - Analysis: one-line RECODE; commands picked on the left never split a line; numbers print with at most 15 significant digits; LOGISTIC/COXPH columns fit their values; graphs fit the pane and a box plot by STRATAVAR shows the groups side by side; the READ dialog remembers the last file.
 - Start window: a tool already open is not started a second time. Making a form from a spreadsheet shows its fields first and uses the name you typed.
+- For field teams (Enter → More): **Back up project** makes a dated copy (on a USB stick if you like), and a note appears when the last backup is a week old or there is none; **Bring in records** adds the records from a copy of the project used on another laptop (matched by record ID, so doing it twice adds nothing; the copy saved last wins; a backup is made first; a record whose ID is already used is left out and named); **Export to Excel** writes the form's records with Yes/No and list labels.
 - Inside: the code follows one style, with no warnings from Rust's checker.
 
 ## Release notes for 0.1.9

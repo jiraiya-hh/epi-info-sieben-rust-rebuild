@@ -78,6 +78,11 @@ struct App {
 	leaving: Option<Leave>,
 	/// Just imported (original, copy): said plainly until closed.
 	imported: Option<(PathBuf, PathBuf)>,
+	/// A result to read and close (backup, records brought in, export).
+	notice: Option<String>,
+	/// Days since the project's last backup (None: never), for the reminder;
+	/// checked when a project opens and after a backup.
+	backup_age: Option<Option<i64>>,
 	/// For a project with no forms: the new form's name.
 	first_form: String,
 	/// A shared project on a PostgreSQL server: the connect form.
@@ -261,6 +266,8 @@ impl App {
 			confirm: None,
 			leaving: None,
 			imported: None,
+			notice: None,
+			backup_age: None,
 			first_form: "Cases".into(),
 			server: Server {
 				host: "localhost".into(),
@@ -310,6 +317,8 @@ impl App {
 			}
 			return;
 		}
+		// another project: check its last backup again
+		self.backup_age = None;
 		if !self.leave_design() {
 			self.status = "Finish or discard the field being edited first.".into();
 			return;
@@ -841,6 +850,44 @@ impl App {
 			self.open_in("Line list", &["--list"]);
 			ui.close();
 		}
+		ui.separator();
+		if ui.add_enabled(local, egui::Button::new("Back up project…"))
+			.on_hover_text("A dated copy of the whole project, e.g. on a USB stick")
+			.clicked()
+		{
+			self.ask_backup(ui.ctx());
+			ui.close();
+		}
+		if ui.add_enabled(local, egui::Button::new("Bring in records…"))
+			.on_hover_text("Add the records from a copy of this project used on another laptop")
+			.clicked()
+		{
+			let start = epi_ui::files::start_dir(&self.path);
+			self.files.show(ui.ctx(), "merge", "Bring in records from another copy", start, epi_ui::files::PROJECT, None);
+			ui.close();
+		}
+		if ui.add_enabled(self.entry.is_some(), egui::Button::new("Export to Excel…"))
+			.on_hover_text(
+				"This form's records as an Excel file, with Yes/No and list labels",
+			)
+			.clicked()
+		{
+			let name = self
+				.entry
+				.as_ref()
+				.map(|e| format!("{}.xlsx", e.form.name))
+				.unwrap_or_default();
+			let start = epi_ui::files::start_dir(&self.path);
+			self.files.show(
+				ui.ctx(),
+				"excel",
+				"Export to Excel",
+				start,
+				("Excel workbook (.xlsx)", &["xlsx"]),
+				Some(&name),
+			);
+			ui.close();
+		}
 		ui.menu_button("Print", |ui| {
 			if ui.button("This record").clicked() {
 				self.print(false);
@@ -849,6 +896,143 @@ impl App {
 			if ui.button("All records").clicked() {
 				self.print(true);
 				ui.close();
+			}
+		});
+	}
+
+	/// The folder backups go to by default (made if needed).
+	fn backup_dir(&self) -> PathBuf {
+		let here = std::env::current_dir().unwrap_or_default();
+		let dir = epi_data::resolve(&here, "~/Documents/EpiInfo/Backups");
+		let _ = std::fs::create_dir_all(&dir);
+		dir
+	}
+
+	/// The project's name with today's date and time, for a backup file.
+	fn dated_name(&self, what: &str) -> String {
+		let stem = Path::new(&self.path)
+			.file_stem()
+			.map(|s| s.to_string_lossy().to_string())
+			.unwrap_or_else(|| "project".into());
+		let now = epi_data::DateTime::local_now().to_string();
+		let stamp: String = now
+			.chars()
+			.take(16)
+			.map(|c| if c == ' ' || c == ':' { '-' } else { c })
+			.collect();
+		format!("{stem}-{what}-{stamp}.db")
+	}
+
+	/// Ask where the backup goes (Backups folder, or a USB stick).
+	fn ask_backup(&mut self, ctx: &egui::Context) {
+		let name = self.dated_name("backup");
+		let dir = self.backup_dir();
+		self.files.show(
+			ctx,
+			"backup",
+			"Back up project",
+			dir,
+			epi_ui::files::PROJECT,
+			Some(&name),
+		);
+	}
+
+	fn backup_to(&mut self, to: &Path) {
+		let Some(e) = &self.entry else { return };
+		self.notice = Some(match e.project.backup_to(to) {
+			Ok(()) => {
+				self.backup_age = Some(Some(0));
+				format!("Backed up to {}. Keep a copy off this laptop too (a USB stick).", to.display())
+			}
+			Err(err) => format!("Not backed up: {err}"),
+		});
+	}
+
+	/// Bring in another copy's records: a backup first, then the merge,
+	/// then what happened, form by form.
+	fn merge_from(&mut self, from: &Path) {
+		if !self.save_current() {
+			return;
+		}
+		let backup = self.backup_dir().join(self.dated_name("before-merge"));
+		let Some(e) = &mut self.entry else { return };
+		let result = epi_data::project::Project::open(from).and_then(|other| {
+			e.project.backup_to(&backup)?;
+			e.project.merge_from(&other)
+		});
+		let _ = e.reload();
+		self.notice = Some(match result {
+			Ok(r) => format!(
+				"{}.\n\nA copy from before was kept: {}",
+				r.summary(),
+				backup.display()
+			),
+			Err(err) => format!("Nothing brought in: {err}"),
+		});
+	}
+
+	fn export_excel(&mut self, to: &Path) {
+		let Some(e) = &self.entry else { return };
+		let written = e.project.readable_dataset(&e.form).and_then(|d| {
+			epi_data::write::write_xlsx(
+				to,
+				Some(&e.form.name),
+				&d,
+				epi_data::write::WriteMode::Replace,
+			)
+		});
+		self.notice = Some(match written {
+			Ok(n) => format!(
+				"{n} record(s) of {} written to {}, with Yes/No and list labels.",
+				e.form.name,
+				to.display()
+			),
+			Err(err) => format!("Not exported: {err}"),
+		});
+	}
+
+	/// A result to read: shown until OK.
+	fn notice_window(&mut self, ctx: &egui::Context) {
+		let Some(text) = self.notice.clone() else { return };
+		let mut ok = false;
+		egui::Window::new("Done")
+			.collapsible(false)
+			.resizable(false)
+			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
+			.show(ctx, |ui| {
+				ui.set_max_width(480.0);
+				ui.label(text);
+				ui.add_space(8.0);
+				ok = ui.button("OK").clicked()
+					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
+			});
+		if ok {
+			self.notice = None;
+		}
+	}
+
+	/// "Last backup: 9 days ago" (or never) once a project has records and
+	/// a week has passed; Back up now.
+	fn backup_reminder(&mut self, ui: &mut egui::Ui) {
+		let Some(e) = &self.entry else { return };
+		if epi_data::db::is_url(&self.path) || e.records.is_empty() {
+			return;
+		}
+		let age = *self.backup_age.get_or_insert_with(|| {
+			let now = std::time::SystemTime::now()
+				.duration_since(std::time::UNIX_EPOCH)
+				.map_or(0, |d| d.as_secs() as i64);
+			e.project.last_backup().ok().flatten().map(|t| (now - t.seconds) / 86_400)
+		});
+		let text = match age {
+			Some(d) if d < 7 => return,
+			Some(d) => format!("Last backup: {d} days ago."),
+			None => "This project has never been backed up.".to_string(),
+		};
+		ui.horizontal(|ui| {
+			ui.label(egui::RichText::new(text).color(ui.visuals().warn_fg_color));
+			if ui.small_button("Back up now").clicked() {
+				self.ask_backup(ui.ctx());
 			}
 		});
 	}
@@ -2989,6 +3173,49 @@ impl App {
 	}
 
 	/// A file was chosen in the file window; `tag` says what for.
+	/// A spreadsheet chosen for a new form: the plan to check before making it.
+	fn sheet_chosen(&mut self, p: &Path) {
+		let name = p
+			.file_stem()
+			.map(|s| s.to_string_lossy().to_string())
+			.unwrap_or_else(|| "Form".into());
+		let taken = self.forms.clone();
+		// the name typed beside the button, else one from the file
+		let typed = self.designer.new_form.trim().to_string();
+		let form_name = if typed.is_empty() {
+			design::name_from_question(&name, &taken)
+		} else {
+			typed
+		};
+		let empty_form = self
+			.entry
+			.as_ref()
+			.filter(|e| e.form.fields.is_empty() && e.records.is_empty())
+			.map(|e| e.form.name.clone());
+		self.designer.message =
+			match epi_data::open(p, None).map_err(|x| x.to_string()).and_then(|data| {
+				templates::from_sheet(&data, &form_name)
+					.map(|(t, design)| (t, design, data))
+			}) {
+				Ok((template, design, data)) => {
+					self.designer.sheet = Some(design::SheetPlan {
+						file: p.to_path_buf(),
+						form_name,
+						template,
+						design,
+						data,
+						bring_rows: true,
+						replace_empty: empty_form.is_some(),
+						empty_form,
+					});
+					"Check the new form below, then press Make the form".into()
+				}
+				Err(err) => {
+					format!("Could not read {}: {err}", p.display())
+				}
+			};
+	}
+
 	fn file_chosen(&mut self, tag: String, p: PathBuf) {
 		let path = p.display().to_string();
 		match tag.as_str() {
@@ -3000,6 +3227,9 @@ impl App {
 				self.import_from = path;
 				self.import_project();
 			}
+			"backup" => self.backup_to(&p),
+			"merge" => self.merge_from(&p),
+			"excel" => self.export_excel(&p),
 			"new" => {
 				self.designer.new_project = path;
 				self.designer.existing = None;
@@ -3043,51 +3273,7 @@ impl App {
 						"The field changed. Choose the file again.".into();
 				}
 			}
-			"sheet" => {
-				let name = p
-					.file_stem()
-					.map(|s| s.to_string_lossy().to_string())
-					.unwrap_or_else(|| "Form".into());
-				let taken = self.forms.clone();
-				// the name typed beside the button, else one from the file
-				let typed = self.designer.new_form.trim().to_string();
-				let form_name = if typed.is_empty() {
-					design::name_from_question(&name, &taken)
-				} else {
-					typed
-				};
-				let empty_form = self
-					.entry
-					.as_ref()
-					.filter(|e| {
-						e.form.fields.is_empty() && e.records.is_empty()
-					})
-					.map(|e| e.form.name.clone());
-				self.designer.message = match epi_data::open(&p, None)
-					.map_err(|x| x.to_string())
-					.and_then(|data| {
-						templates::from_sheet(&data, &form_name)
-							.map(|(t, design)| (t, design, data))
-					}) {
-					Ok((template, design, data)) => {
-						self.designer.sheet = Some(design::SheetPlan {
-							file: p.clone(),
-							form_name,
-							template,
-							design,
-							data,
-							bring_rows: true,
-							replace_empty: empty_form.is_some(),
-							empty_form,
-						});
-						"Check the new form below, then press Make the form"
-							.into()
-					}
-					Err(err) => {
-						format!("Could not read {}: {err}", p.display())
-					}
-				};
-			}
+			"sheet" => self.sheet_chosen(&p),
 			_ => {}
 		}
 	}
@@ -3224,6 +3410,9 @@ impl eframe::App for App {
 				self.imported_note(ui);
 				ui.add_space(4.0);
 			}
+			if self.mode == Mode::Enter {
+				self.backup_reminder(ui);
+			}
 		});
 		egui::Panel::bottom("status").show(ui, |ui| {
 			ui.label(egui::RichText::new(&self.status).weak());
@@ -3238,6 +3427,7 @@ impl eframe::App for App {
 		}
 		self.confirm_window(&ctx);
 		self.leave_window(&ctx);
+		self.notice_window(&ctx);
 		egui::CentralPanel::default().show(ui, |ui| {
 			if self.entry.is_none() {
 				self.welcome(ui);
@@ -3690,6 +3880,41 @@ mod tests {
 		app.open_in("Dashboard", &[]);
 		assert!(matches!(app.leaving, Some(Leave::Open(..))));
 		assert_eq!(app.entry.as_ref().unwrap().records.len(), before);
+	}
+
+	/// Back up, then Excel with labels: both say what they did; the backup
+	/// reminder goes once there is a backup.
+	#[test]
+	fn backup_and_excel_export() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests/keep");
+		let _ = std::fs::remove_dir_all(&dir);
+		std::fs::create_dir_all(&dir).unwrap();
+		let path = dir.join("keep.db");
+		model::create_demo(&path).unwrap();
+		let mut app =
+			App::new(Some(path.display().to_string()), Some("Outbreak".into()), None);
+		let age = |app: &App| app.entry.as_ref().unwrap().project.last_backup().unwrap();
+		assert!(age(&app).is_none());
+		let copy = dir.join("keep-backup.db");
+		app.backup_to(&copy);
+		assert!(copy.is_file() && age(&app).is_some(), "{:?}", app.notice);
+		assert_eq!(app.backup_age, Some(Some(0)));
+		let xlsx = dir.join("Outbreak.xlsx");
+		app.export_excel(&xlsx);
+		assert!(
+			app.notice.as_deref().unwrap().contains("record(s) of Outbreak"),
+			"{:?}",
+			app.notice
+		);
+		let back = epi_data::open(&xlsx, None).unwrap();
+		let n = app.entry.as_ref().unwrap().records.len();
+		assert_eq!(back.rows(), n);
+		let ill = back.column("Ill").unwrap();
+		assert!((0..n).all(|i| matches!(
+			ill.data.display(i).as_deref(),
+			Some("Yes") | Some("No") | None
+		)));
 	}
 
 	/// Last time's unsaved typing comes back on the right record, not yet
