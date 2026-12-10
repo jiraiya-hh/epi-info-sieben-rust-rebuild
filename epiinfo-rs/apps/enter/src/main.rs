@@ -74,6 +74,8 @@ struct App {
 	cc_dialog_frame: u64,
 	/// A permanent removal waiting for Yes.
 	confirm: Option<Confirm>,
+	/// Leaving a record with unsaved changes: ask Save / Don't save / Cancel.
+	leaving: Option<Leave>,
 	/// For a project with no forms: the new form's name.
 	first_form: String,
 	/// A shared project on a PostgreSQL server: the connect form.
@@ -174,6 +176,15 @@ struct Back {
 	title: String,
 }
 
+/// Where the person is going when they leave a record that is not saved.
+#[derive(Debug, Clone, PartialEq)]
+enum Leave {
+	/// Another tool for this form (Dashboard, Map, Line list): its name and arguments.
+	Open(String, Vec<String>),
+	/// The Form Designer.
+	Design,
+}
+
 /// What a confirmation removes, for good.
 #[derive(Debug, Clone, PartialEq)]
 enum Confirm {
@@ -246,6 +257,7 @@ impl App {
 			cc_wait: None,
 			cc_dialog_frame: 0,
 			confirm: None,
+			leaving: None,
 			first_form: "Cases".into(),
 			server: Server {
 				host: "localhost".into(),
@@ -475,6 +487,68 @@ impl App {
 		};
 	}
 
+	/// Leaving a record that is not saved: Save, Don't save, or Cancel.
+	fn leave_window(&mut self, ctx: &egui::Context) {
+		let Some(to) = self.leaving.clone() else { return };
+		let where_to = match &to {
+			Leave::Open(what, _) => format!("opening the {what}"),
+			Leave::Design => "designing the form".to_string(),
+		};
+		let (mut save, mut drop, mut cancel) = (false, false, false);
+		egui::Window::new("This record is not saved")
+			.collapsible(false)
+			.resizable(false)
+			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
+			.show(ctx, |ui| {
+				ui.set_max_width(440.0);
+				ui.label(format!("Save this record before {where_to}?"));
+				if self.status.starts_with("Not saved")
+					|| self.status.starts_with("Could not save")
+				{
+					ui.colored_label(ui.visuals().error_fg_color, &self.status);
+				}
+				ui.add_space(8.0);
+				ui.horizontal(|ui| {
+					save = ui.button("Save").clicked();
+					drop = ui
+						.button("Don't save")
+						.on_hover_text(
+							"Leave the record as it was last saved",
+						)
+						.clicked();
+					cancel = ui.button("Cancel").clicked()
+						|| ui.input(|i| i.key_pressed(egui::Key::Escape));
+				});
+			});
+		if cancel {
+			self.leaving = None;
+			return;
+		}
+		if save && !self.save_current() {
+			return; // the window stays and shows why
+		}
+		if drop {
+			if let Some(e) = &mut self.entry {
+				let at = e.at;
+				if let Err(err) = e.show_record(at) {
+					self.status = format!("Problem: {err}");
+				}
+			}
+		}
+		if save || drop {
+			self.leaving = None;
+			match to {
+				Leave::Open(what, extra) => self.launch_in(&what, &extra),
+				Leave::Design => {
+					self.mode = Mode::Design;
+					if let Some(e) = &mut self.entry {
+						let _ = e.reload();
+					}
+				}
+			}
+		}
+	}
+
 	/// The confirmation box for a permanent removal.
 	fn confirm_window(&mut self, ctx: &egui::Context) {
 		let Some(c) = self.confirm.clone() else { return };
@@ -676,8 +750,17 @@ impl App {
 		let mut to = self.mode;
 		ui.selectable_value(&mut to, Mode::Enter, "Enter data");
 		ui.selectable_value(&mut to, Mode::Design, "Design form");
-		// design → entry: the field being edited is saved first
-		if to != before && self.leave_design() && self.save_current() {
+		// design → entry: the field being edited is saved first;
+		// entry → design with unsaved typing: ask, never refuse silently
+		if to == Mode::Design && before == Mode::Enter {
+			if !self.cc_flush() {
+				// a check-code message is waiting; it says what to do
+			} else if self.entry.as_ref().is_some_and(Entry::changed) {
+				self.leaving = Some(Leave::Design);
+			} else {
+				self.mode = to;
+			}
+		} else if to != before && self.leave_design() && self.save_current() {
 			self.mode = to;
 		}
 		if self.mode == before {
@@ -723,18 +806,21 @@ impl App {
 			.clicked()
 		{
 			self.open_in("Dashboard", &[]);
+			ui.close();
 		}
 		if ui.add_enabled(local, egui::Button::new("Map"))
 			.on_hover_text(format!("Map this form's records{why}"))
 			.clicked()
 		{
 			self.open_in("Map", &["--map"]);
+			ui.close();
 		}
 		if ui.add_enabled(local, egui::Button::new("Line list"))
 			.on_hover_text(format!("All records in a table, in the Dashboard{why}"))
 			.clicked()
 		{
 			self.open_in("Line list", &["--list"]);
+			ui.close();
 		}
 		ui.menu_button("Print", |ui| {
 			if ui.button("This record").clicked() {
@@ -845,16 +931,27 @@ impl App {
 		});
 	}
 
-	/// Open this form in the Dashboard (with `extra`: --map, --list).
-	/// The record being typed is saved first, so it shows there too.
+	/// Open this form in the Dashboard (with `extra`: --map, --list). A
+	/// record with unsaved changes is not saved silently: the person is
+	/// asked first (Save / Don't save / Cancel).
 	fn open_in(&mut self, what: &str, extra: &[&str]) {
-		if !self.save_current() {
+		let extra: Vec<String> = extra.iter().map(|a| a.to_string()).collect();
+		if !self.cc_flush() {
 			return;
 		}
+		if self.entry.as_ref().is_some_and(Entry::changed) {
+			self.leaving = Some(Leave::Open(what.to_string(), extra));
+			return;
+		}
+		self.launch_in(what, &extra);
+	}
+
+	/// Start the Dashboard for this form (the record is saved or left as it was).
+	fn launch_in(&mut self, what: &str, extra: &[String]) {
 		let Some(e) = &self.entry else { return };
-		let mut args: Vec<String> = extra.iter().map(|a| a.to_string()).collect();
+		let mut args: Vec<String> = extra.to_vec();
 		args.extend(["--form".to_string(), e.form.name.clone()]);
-		if extra.contains(&"--map") {
+		if extra.iter().any(|a| a == "--map") {
 			if let Some(&(la, lo)) = model::gps_pairs(&e.form).first() {
 				args.extend([
 					"--points".to_string(),
@@ -3036,6 +3133,7 @@ impl eframe::App for App {
 			});
 		}
 		self.confirm_window(&ctx);
+		self.leave_window(&ctx);
 		egui::CentralPanel::default().show(ui, |ui| {
 			if self.entry.is_none() {
 				self.welcome(ui);
