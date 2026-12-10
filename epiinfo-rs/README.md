@@ -17,6 +17,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_BUILT.md](HOW_WE_BUILT.md).
 
+## Next release notes (draft)
+
+- Hover over an Analysis command to see what it does and an example.
+
 ## Release notes for 0.1.10
 
 For field teams:

@@ -27,75 +27,77 @@ use std::sync::Arc;
 
 /// Command templates, grouped as in Epi Info's command tree. CAPITALS are
 /// for the user to replace.
-const COMMANDS: &[(&str, &[(&str, &str)])] = &[
+type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
+
+const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Data",
 		&[
-			("READ", "READ {data.csv}"),
-			("LIST", "LIST *"),
-			("SELECT", "SELECT <variable> > 18"),
-			("SORT", "SORT <variable>"),
-			("DEFINE", "DEFINE <new_variable> NUMERIC"),
-			("ASSIGN", "ASSIGN <new_variable> = <variable> * 2"),
-			("RECODE", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
-			("IF", "IF <variable> >= 15 THEN\n  ASSIGN <new_variable> = (+)\nELSE\n  ASSIGN <new_variable> = (-)\nEND"),
-			("TYPEOUT", "TYPEOUT \"Note\""),
-			("WRITE", "WRITE REPLACE \"Text\" {out.csv} *"),
-			("SUMMARIZE", "SUMMARIZE N::COUNT() TO Summary"),
-			("MERGE", "MERGE {other.csv} <key>::<key>"),
-			("RELATE", "RELATE {lab.csv} <key>::<related_key>"),
-			("DISPLAY", "DISPLAY DBVARIABLES"),
-			("HIDE", "HIDE <variable>"),
-			("UNHIDE", "UNHIDE *"),
-			("UNDEFINE", "UNDEFINE <new_variable>"),
-			("DELETE", "DELETE <variable> < 0"),
-			("UNDELETE", "UNDELETE *"),
-			("CANCEL SORT", "CANCEL SORT"),
+			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
+			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
+			("SELECT", "Keep records that meet a condition.", "SELECT Age > 18", "SELECT <variable> > 18"),
+			("SORT", "Order the records by a variable.", "SORT Age", "SORT <variable>"),
+			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
+			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
+			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
+			("IF", "Run commands when a condition is true.", "IF Age >= 15 THEN\n  ASSIGN Adult = (+)\nELSE\n  ASSIGN Adult = (-)\nEND", "IF <variable> >= 15 THEN\n  ASSIGN <new_variable> = (+)\nELSE\n  ASSIGN <new_variable> = (-)\nEND"),
+			("TYPEOUT", "Add a note to the output.", "TYPEOUT \"Note\"", "TYPEOUT \"Note\""),
+			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
+			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
+			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID", "MERGE {other.csv} <key>::<key>"),
+			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID", "RELATE {lab.csv} <key>::<related_key>"),
+			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
+			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
+			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
+			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
+			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
+			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
+			("CANCEL SORT", "Return to the original record order.", "CANCEL SORT", "CANCEL SORT"),
 		],
 	),
 	(
 		"Output",
 		&[
-			("ROUTEOUT", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE"),
-			("CLOSEOUT", "CLOSEOUT"),
-			("HEADER", "HEADER 1 \"Report title\""),
-			("DIALOG", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT <variable> <= MAXAGE"),
-			("SET", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\""),
-			("RUNPGM", "RUNPGM {other.pgm}"),
-			("QUIT", "QUIT"),
+			("ROUTEOUT", "Send output to a report file.", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE"),
+			("CLOSEOUT", "Close the report file.", "CLOSEOUT", "CLOSEOUT"),
+			("HEADER", "Set the report heading.", "HEADER 1 \"Report title\"", "HEADER 1 \"Report title\""),
+			("DIALOG", "Ask for a value while the program runs.", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT Age <= MAXAGE", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT <variable> <= MAXAGE"),
+			("SET", "Choose how Analysis handles records and output.", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\"", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\""),
+			("RUNPGM", "Run a saved program.", "RUNPGM {other.pgm}", "RUNPGM {other.pgm}"),
+			("QUIT", "Stop the program.", "QUIT", "QUIT"),
 		],
 	),
 	(
 		"Statistics",
 		&[
-			("FREQ", "FREQ <variable>"),
-			("TABLES", "TABLES <exposure> OUTCOME"),
-			("MEANS", "MEANS <variable> GROUP"),
-			("MATCH", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
-			("MAP (areas)", "MAP COUNT(<key>) <area> :: {~/Documents/EpiInfo/districts.kml} : <map_key>"),
-			("MAP (points)", "MAP POINTS <latitude> <longitude> * <group>"),
+			("FREQ", "Count the records for each value.", "FREQ Age", "FREQ <variable>"),
+			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
+			("MEANS", "Compare group averages.", "MEANS Age Sex", "MEANS <variable> GROUP"),
+			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
+			("MAP (areas)", "Shade areas by their counts.", "MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name", "MAP COUNT(<key>) <area> :: {~/Documents/EpiInfo/districts.kml} : <map_key>"),
+			("MAP (points)", "Plot locations on a map.", "MAP POINTS Latitude Longitude * Village", "MAP POINTS <latitude> <longitude> * <group>"),
 		],
 	),
 	(
 		"Advanced statistics",
 		&[
-			("LOGISTIC", "LOGISTIC OUTCOME = <exposure> <variable>"),
-			("LOGISTIC (matched)", "LOGISTIC <case> = <exposure> MATCHVAR=<matched_set>"),
-			("REGRESS", "REGRESS OUTCOME = PREDICTOR"),
-			("KMSURVIVAL", "KMSURVIVAL TIME = GROUP * STATUS (1)"),
-			("COXPH", "COXPH TIME = TERM * STATUS (1)"),
+			("LOGISTIC", "Model the odds of an outcome.", "LOGISTIC Ill = Milk Age", "LOGISTIC OUTCOME = <exposure> <variable>"),
+			("LOGISTIC (matched)", "Model the odds within matched sets.", "LOGISTIC Ill = Milk MATCHVAR=Pair", "LOGISTIC <case> = <exposure> MATCHVAR=<matched_set>"),
+			("REGRESS", "Fit a linear regression.", "REGRESS Weight = Age", "REGRESS OUTCOME = PREDICTOR"),
+			("KMSURVIVAL", "Estimate survival over time by group.", "KMSURVIVAL Days = Sex * Event (1)", "KMSURVIVAL TIME = GROUP * STATUS (1)"),
+			("COXPH", "Model the hazard of an event over time.", "COXPH Days = Age * Event (1)", "COXPH TIME = TERM * STATUS (1)"),
 		],
 	),
 	(
 		"Graphs",
 		&[
-			("Epi curve", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\""),
-			("Column", "GRAPH <variable> * GROUP GRAPHTYPE=\"Column\""),
-			("Bar", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
-			("Line", "GRAPH <variable> GRAPHTYPE=\"Line\""),
-			("Pie", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
-			("Box Plot", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
-			("Scatter", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
+			("Epi curve", "Plot cases by date of onset.", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\"", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\""),
+			("Column", "Compare groups with vertical bars.", "GRAPH Age * Sex GRAPHTYPE=\"Column\"", "GRAPH <variable> * GROUP GRAPHTYPE=\"Column\""),
+			("Bar", "Compare counts with horizontal bars.", "GRAPH Age GRAPHTYPE=\"Bar\"", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
+			("Line", "Connect values with a line.", "GRAPH Age GRAPHTYPE=\"Line\"", "GRAPH <variable> GRAPHTYPE=\"Line\""),
+			("Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
+			("Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
+			("Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
 		],
 	),
 ];
@@ -1620,12 +1622,18 @@ fn command_tree(
 /// inserts its template when it has none.
 fn command_group(
 	ui: &mut egui::Ui,
-	cmds: &[(&str, &str)],
+	cmds: &[Command<'_>],
 	dialog: &mut Option<Dialog>,
 	insert: &mut Option<(String, bool)>,
 ) {
-	for (label, template) in cmds {
-		if !ui.selectable_label(false, *label).on_hover_text(*template).clicked() {
+	for (label, help, example, template) in cmds {
+		if !ui.selectable_label(false, *label)
+			.on_hover_ui(|ui| {
+				ui.label(*help);
+				ui.monospace(*example);
+			})
+			.clicked()
+		{
 			continue;
 		}
 		match Dialog::for_command(label) {
@@ -1729,6 +1737,15 @@ fn choose_file(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn help_examples_parse() {
+		for (_, commands) in COMMANDS {
+			for (label, _, example, _) in *commands {
+				parse(example).unwrap_or_else(|e| panic!("{label}: {e:?}"));
+			}
+		}
+	}
 
 	const PROG: &str = "READ {a.csv}\nFREQ ILL\nTABLES A B\n\nMEANS AGE";
 
