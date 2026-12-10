@@ -49,6 +49,46 @@ enum WriteTarget {
 	Table { file: PathBuf, table: String },
 }
 
+/// A READ dialog preview, moved into the session when its source still matches.
+#[derive(Debug)]
+pub struct ReadPreview {
+	path: PathBuf,
+	table: Option<String>,
+	modified: Option<std::time::SystemTime>,
+	pub data: Dataset,
+}
+
+impl ReadPreview {
+	fn modified(path: &Path) -> Option<std::time::SystemTime> {
+		let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+		// A PRJ points at another file. SQLite may have newer pages in its WAL.
+		if ext == "prj" {
+			return None;
+		}
+		if matches!(ext.as_str(), "db" | "sqlite" | "sqlite3") {
+			let mut wal = path.as_os_str().to_owned();
+			wal.push("-wal");
+			if Path::new(&wal).exists() {
+				return None;
+			}
+		}
+		path.metadata().ok()?.modified().ok()
+	}
+
+	pub fn open(path: PathBuf, table: Option<String>) -> Result<Self, epi_data::DataError> {
+		let modified = Self::modified(&path);
+		let data = epi_data::open(&path, table.as_deref())?;
+		Ok(Self { path, table, modified, data })
+	}
+
+	fn matches(&self, path: &Path, table: &Option<String>) -> bool {
+		self.path == path
+			&& self.table == *table
+			&& self.modified.is_some()
+			&& self.modified == Self::modified(path)
+	}
+}
+
 /// The state of an Analysis session.
 #[derive(Debug, Default)]
 pub struct Session {
@@ -57,6 +97,7 @@ pub struct Session {
 	/// Folder that relative READ paths start from (the program's folder).
 	pub base_dir: PathBuf,
 	pub data: Option<Dataset>,
+	pub read_preview: Option<ReadPreview>,
 	pub data_name: Option<String>,
 	/// Selected records; `None` = all.
 	pub selected: Option<Vec<bool>>,
@@ -1452,8 +1493,15 @@ impl Session {
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let p = self.read_path(path);
-		let d = epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
-			.map_err(|e| fail(e.to_string()))?;
+		let preview = self.read_preview.take().filter(|r| {
+			self.settings.process == epi_data::sqlite::Scope::Undeleted
+				&& r.matches(&p, what)
+		});
+		let d = match preview {
+			Some(r) => r.data,
+			None => epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
+				.map_err(|e| fail(e.to_string()))?,
+		};
 		self.say(format!(
 			"\n  READ {}{}: {} records, {} variables\n",
 			path,

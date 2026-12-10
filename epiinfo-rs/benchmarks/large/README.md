@@ -34,6 +34,10 @@ What changed:
   Opening and showing the LIST above (run, then the screen drawn) went
   from 5.9 s to 3.0 s, and scrolling it stays smooth.
 
-Not changed: the READ dialog still reads the file to list its variables
-(in the background, so the window does not freeze), and READ then reads
-it again.
+The Analysis READ dialog preview and the following READ took 44.58 s
+before reuse and 22.46 s after (preview alone: 22.49 s and 22.02 s).
+A temporary debug-build test timed the two GUI workers on the generated
+CSV, from opening the preview to receiving the finished Analysis session.
+Both runs returned 287,783 rows. A matching preview saves one full read.
+Remote databases, PRJ pointers and SQLite files with an active WAL are
+read again because the selected file's timestamp cannot track their data.

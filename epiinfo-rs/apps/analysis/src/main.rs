@@ -19,6 +19,9 @@ use eframe::egui;
 
 mod dialogs;
 use dialogs::{Dialog, Vars};
+use epi_analysis::program::interp::ReadPreview;
+
+type PreviewResult = Result<(Vars, String, ReadPreview), String>;
 use epi_analysis::program::{parse, Ask, AskKind, Asker, RunError, Session, Stmt};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -139,7 +142,8 @@ struct App {
 	dialog: Option<Dialog>,
 	/// What the dialogs offer: the dataset's variables and values.
 	vars: Vars,
-	preview: Option<Receiver<Result<(Vars, String), String>>>,
+	preview: Option<Receiver<PreviewResult>>,
+	read_preview: Option<ReadPreview>,
 	/// The last file READ, for the next READ dialog.
 	last_read: String,
 	vars_from_session: bool,
@@ -206,6 +210,7 @@ impl App {
 			dialog: None,
 			vars: Vars::default(),
 			preview: None,
+			read_preview: None,
 			last_read: String::new(),
 			vars_from_session: false,
 			session: None,
@@ -353,6 +358,7 @@ impl App {
 		if let Some(l) = &label {
 			self.output.push(Block::Note(format!("Ran {l}")));
 		}
+		session.read_preview = self.read_preview.take();
 		session.command_context = Some(epi_ui::crash::replace_command);
 		session.frequency_output = Some(Vec::new());
 		session.typeout_output = Some(Vec::new());
@@ -696,21 +702,23 @@ impl App {
 		let (tx, rx) = channel();
 		let wake = ctx.clone();
 		std::thread::spawn(move || {
-			let what = (!part.is_empty()).then_some(part.as_str());
-			let preview = epi_data::open(&path, what)
-				.map(|data| {
+			let what = (!part.is_empty()).then_some(part);
+			let preview = ReadPreview::open(path.clone(), what)
+				.map(|preview| {
+					let data = &preview.data;
 					let status = format!(
 						"{}: {} records, {} variables",
 						path.display(),
 						data.rows(),
 						data.columns.len()
 					);
-					(vars_of(&data), status)
+					(vars_of(data), status, preview)
 				})
 				.map_err(|e| format!("Could not read it: {e}"));
 			let _ = tx.send(preview);
 			wake.request_repaint();
 		});
+		self.read_preview = None;
 		self.preview = Some(rx);
 		self.status = "Reading variables…".into();
 	}
@@ -1062,6 +1070,7 @@ impl App {
 		match tag.as_str() {
 			"open" => {
 				self.preview = None;
+				self.read_preview = None;
 				self.path = path;
 				self.open();
 			}
@@ -1181,6 +1190,7 @@ impl App {
 				.desired_width(220.0));
 			if ui.button("New").clicked() {
 				self.preview = None;
+				self.read_preview = None;
 				self.program.clear();
 				self.path.clear();
 			}
@@ -1391,7 +1401,8 @@ impl eframe::App for App {
 		if let Some(result) = self.preview.as_ref().and_then(|rx| rx.try_recv().ok()) {
 			self.preview = None;
 			match result {
-				Ok((vars, status)) => {
+				Ok((vars, status, preview)) => {
+					self.read_preview = Some(preview);
 					self.vars = vars;
 					self.vars_from_session = false;
 					self.status = status;
