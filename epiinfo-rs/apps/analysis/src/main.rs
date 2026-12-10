@@ -630,8 +630,8 @@ impl App {
 		}
 	}
 
-	/// Insert text at the editor's cursor (or at the end), on its own line
-	/// for commands.
+	/// Insert text at the editor's cursor (or at the end); a command on a
+	/// line of its own after the cursor's line.
 	fn insert(&mut self, ctx: &egui::Context, text: &str, own_line: bool) {
 		let id = editor_id();
 		let state = egui::text_edit::TextEditState::load(ctx, id);
@@ -641,8 +641,15 @@ impl App {
 			.map_or(self.program.chars().count(), |r| {
 				r.primary.index.0.min(self.program.chars().count())
 			});
-		let byte =
+		let mut byte =
 			self.program.char_indices().nth(at).map_or(self.program.len(), |(b, _)| b);
+		// a command goes after the cursor's line, never splitting a word
+		if own_line {
+			byte = self.program[byte..]
+				.find('\n')
+				.map_or(self.program.len(), |n| byte + n + 1);
+		}
+		let at = self.program[..byte].chars().count();
 		let mut piece = text.to_string();
 		if own_line {
 			if byte > 0 && !self.program[..byte].ends_with('\n') {
@@ -1720,6 +1727,26 @@ mod tests {
 		// parsed, the commands keep the editor's line numbers
 		let p = epi_analysis::program::parse(&src).unwrap();
 		assert_eq!(p.iter().map(|l| l.line).collect::<Vec<_>>(), [2, 3]);
+	}
+
+	/// A command clicked on the left goes after the cursor's line, not
+	/// into the middle of a word.
+	#[test]
+	fn command_goes_after_the_cursor_line() {
+		let ctx = egui::Context::default();
+		let mut app = App::new(None, false, None);
+		app.program = "DEFINE ratio NUMERIC\nLIST".into();
+		let mut s = egui::text_edit::TextEditState::default();
+		s.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+			egui::text::CCursor::new(9),
+		)));
+		s.store(&ctx, editor_id());
+		app.insert(&ctx, "TYPEOUT \"Note\"", true);
+		assert_eq!(app.program, "DEFINE ratio NUMERIC\nTYPEOUT \"Note\"\nLIST");
+		// at the very end, without a final newline
+		app.program = "FREQ ILL".into();
+		app.insert(&ctx, "LIST", true);
+		assert!(app.program.starts_with("FREQ ILL\nLIST"), "{:?}", app.program);
 	}
 
 	#[test]
