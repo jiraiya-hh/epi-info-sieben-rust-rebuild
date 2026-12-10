@@ -25,6 +25,7 @@ done
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>LSAppNapIsDisabled</key><true/>
 </dict></plist>
 PLIST
 cp "$bin/epi" "$out/epi"
