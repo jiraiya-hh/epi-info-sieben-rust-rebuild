@@ -29,6 +29,9 @@ own code, R and CDC's sample projects.
 - Enter: the pin picker can show a street map underneath (your choice; it needs the internet once) and accepts more ways of writing WGS84 in a shapefile's `.prj`.
 - Check code: a block written twice runs the last one, as in Epi Info 7.
 - Dashboard recodes fit the side panel; DIALOG shows OK and Cancel in one row.
+- From a Mac field test: leaving an unsaved record (Dashboard, Map, Design form) asks Save / Don't save / Cancel instead of saving or refusing silently; an unticked checkbox counts as No, so check code such as EColi's fever warning fires; imported Epi Info 7 forms no longer run off the right edge; Open… imports .mdb/.accdb/.prj and says where the copy went; a fixed field loses its red message.
+- Analysis: one-line RECODE; commands picked on the left never split a line; numbers print with at most 15 significant digits; LOGISTIC/COXPH columns fit their values; graphs fit the pane and a box plot by STRATAVAR shows the groups side by side; the READ dialog remembers the last file.
+- Start window: a tool already open is not started a second time. Making a form from a spreadsheet shows its fields first and uses the name you typed.
 - Inside: the code follows one style, with no warnings from Rust's checker.
 
 ## Release notes for 0.1.9
