@@ -158,8 +158,10 @@ impl Program {
 		out
 	}
 
+	/// The block for `scope` and `when`. Written twice, the last one counts,
+	/// as in Epi Info 7 (each later block replaces the earlier one).
 	fn block(&self, scope: &Scope, when: When) -> Option<&Block> {
-		self.blocks.iter().find(|b| b.when == when && same_scope(&b.scope, scope))
+		self.blocks.iter().rev().find(|b| b.when == when && same_scope(&b.scope, scope))
 	}
 }
 
@@ -1374,6 +1376,20 @@ End-Field
 			when,
 			&mut Record { form: f, buf, vars, record_count: 0, is_unique: None },
 		)
+	}
+
+	#[test]
+	fn a_block_written_twice_runs_the_last_one() {
+		let f = form(&[("Age", FieldType::Number), ("Note", FieldType::Text)]);
+		let code =
+			"Field Age\n\tAfter\n\t\tASSIGN Note = \"first\"\n\tEnd-After\nEnd-Field\n\
+			Field Age\n\tAfter\n\t\tASSIGN Note = \"second\"\n\tEnd-After\nEnd-Field";
+		let p = parse(code, "Case");
+		assert!(p.problems.is_empty(), "{:?}", p.problems);
+		let mut buf = vec!["30".to_string(), String::new()];
+		let mut vars = Vec::new();
+		run_on(&p, &Scope::Field("Age".into()), When::After, &f, &mut buf, &mut vars);
+		assert_eq!(buf[1], "second");
 	}
 
 	#[test]
