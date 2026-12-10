@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Bring in records connects related forms to their local targets and keeps parent record links.
 - Bring in records adds missing stand-alone forms with their designs and records.
 - Bring in records copies matching grid rows with their parent record and names incompatible grids.
 - Dashboard opens large SQLite projects faster.

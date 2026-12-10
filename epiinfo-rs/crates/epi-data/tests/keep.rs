@@ -140,3 +140,36 @@ fn bring_in_a_form_with_its_design() {
 	assert_eq!(a.load(&local, &gid).unwrap(), b.load(&form, &gid).unwrap());
 	assert_eq!(a.merge_from(&b).unwrap().forms[0].kept, 1);
 }
+
+#[test]
+fn import_related_forms_and_roll_back_on_link_conflict() {
+	let d = dir("linked");
+	let mut a = Project::create(&d.join("a.db"), "A").unwrap();
+	let mut b = Project::create(&d.join("b.db"), "B").unwrap();
+	a.add_form("Other").unwrap();
+	let parent = b.add_form("Household").unwrap();
+	let child = b.add_form("Members").unwrap();
+	let mut link = FieldDef::new("People", "People", FieldType::Related);
+	link.related = Some("Members".into());
+	b.add_field("Household", parent.pages[0].page_id, &link).unwrap();
+	let gid = b.save(&parent, None, &[]).unwrap();
+	let member = b.save(&child, None, &[]).unwrap();
+	b.set_parent(&child, &member, &gid).unwrap();
+	a.merge_from(&b).unwrap();
+	let target = a.form("Household").unwrap();
+	assert_ne!(target.view_id, parent.view_id);
+	assert_eq!(target.field("People").unwrap().def.related, link.related);
+	assert_eq!(a.children("Members", &gid).unwrap(), 1);
+
+	let mut c = Project::create(&d.join("c.db"), "C").unwrap();
+	let target = c.add_form("Household").unwrap();
+	c.add_field(
+		"Household",
+		target.pages[0].page_id,
+		&FieldDef::new("People", "People", FieldType::Text),
+	)
+	.unwrap();
+	assert!(c.merge_from(&b).unwrap_err().to_string().contains("Household.People"));
+	assert_eq!(c.form_names().unwrap(), ["Household"]);
+	assert!(c.load_all(&target).unwrap().is_empty());
+}

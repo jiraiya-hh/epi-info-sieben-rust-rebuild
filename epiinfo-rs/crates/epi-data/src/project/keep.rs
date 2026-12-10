@@ -218,29 +218,66 @@ impl Project {
 	/// bringing in the same file twice adds nothing); a record both have
 	/// takes the copy saved last. All or nothing: one transaction.
 	pub fn merge_from(&self, other: &Project) -> Result<MergeReport, DataError> {
-		let mine = self.form_names()?;
-		let mut report = MergeReport::default();
 		let tx = self.db.begin()?;
-		for name in other.form_names()? {
+		let mine = self.form_names()?;
+		let names = other.form_names()?;
+		let mut report = MergeReport::default();
+		// Make every target view before resolving a Related field by name.
+		for name in &names {
+			if !mine.iter().any(|local| local.eq_ignore_ascii_case(name)) {
+				self.create_form(name)?;
+			}
+		}
+		for name in names {
 			let from = other.form(&name)?;
-			let to = if let Some(here) =
-				mine.iter().find(|m| m.eq_ignore_ascii_case(&name))
-			{
-				self.form(here)?
+			let existing = mine.iter().find(|local| local.eq_ignore_ascii_case(&name));
+			let local = existing.unwrap_or(&name);
+			let to = self.form(local)?;
+			if existing.is_none() {
+				self.copy_design(other, &from, &to)?;
 			} else {
-				let linked = other.db.value("SELECT COUNT(*) FROM metaFields WHERE RelatedViewId = ?1 OR (ViewId = ?1 AND FieldTypeId = 20)", &vals![from.view_id])?.int();
-				if linked != Some(0) {
-					report.forms_left_out.push(name);
-					continue;
-				}
-				let shell = self.create_form(&name)?;
-				self.copy_design(other, &from, &shell)?;
-				self.form(&name)?
-			};
-			report.forms.push(self.merge_form(&to, other, &from)?);
+				self.merge_links(&from, &to)?;
+			}
+			report.forms.push(self.merge_form(&self.form(local)?, other, &from)?);
 		}
 		tx.commit()?;
 		Ok(report)
+	}
+
+	fn merge_links(&self, from: &Form, to: &Form) -> Result<(), DataError> {
+		for link in from.fields.iter().filter(|f| f.def.kind == FieldType::Related) {
+			if let Some(local) = to.field(&link.def.name) {
+				if local.def.kind == FieldType::Related
+					&& local.def
+						.related
+						.as_ref()
+						.zip(link.def.related.as_ref())
+						.is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+				{
+					continue;
+				}
+				return Err(DataError::Format(format!(
+					"{}.{} opens a different form here",
+					to.name, link.def.name
+				)));
+			}
+			let page = from
+				.pages
+				.iter()
+				.find(|p| p.page_id == link.page_id)
+				.and_then(|source| {
+					to.pages.iter()
+						.find(|p| p.name.eq_ignore_ascii_case(&source.name))
+				})
+				.ok_or_else(|| {
+					DataError::Format(format!(
+						"{}.{} needs its original page",
+						to.name, link.def.name
+					))
+				})?;
+			self.create_field(&to.name, page.page_id, &link.def)?;
+		}
+		Ok(())
 	}
 
 	/// Keep design properties, replacing only IDs and table references made here.
@@ -400,6 +437,17 @@ impl Project {
 		Ok(())
 	}
 
+	fn check_linked_clash(&self, from: &Form, gid: &str, clash: &str) -> Result<(), DataError> {
+		for child in from.fields.iter().filter_map(|f| f.def.related.as_deref()) {
+			if self.children(child, gid)? > 0 {
+				return Err(DataError::Format(format!(
+					"{}: {clash} conflicts with a local record and has linked records in {child}", from.name
+				)));
+			}
+		}
+		Ok(())
+	}
+
 	fn merge_form(
 		&self,
 		to: &Form,
@@ -450,6 +498,7 @@ impl Project {
 				})
 				.collect();
 			if let Some(clash) = self.unique_clash(to, &gid, &vals)? {
+				other.check_linked_clash(from, &gid, &clash)?;
 				m.clashes.push(clash);
 				continue;
 			}
@@ -536,10 +585,10 @@ impl Project {
 	fn set_save_info(&self, form: &Form, gid: &str, s: &SaveInfo) -> Result<(), DataError> {
 		self.db.exec(
 			&format!(
-				"UPDATE {} SET RECSTATUS = ?1, LastSaveLogonName = ?2, LastSaveTime = ?3 WHERE GlobalRecordId = ?4",
+				"UPDATE {} SET RECSTATUS = ?1, LastSaveLogonName = ?2, LastSaveTime = ?3, FKEY = ?5 WHERE GlobalRecordId = ?4",
 				q(&form.name)
 			),
-			&[Val::Int(s.status), opt(&s.last_who), opt(&s.last_time), Val::Text(gid.to_string())],
+			&[Val::Int(s.status), opt(&s.last_who), opt(&s.last_time), Val::Text(gid.to_string()), opt(&s.fkey)],
 		)?;
 		Ok(())
 	}
