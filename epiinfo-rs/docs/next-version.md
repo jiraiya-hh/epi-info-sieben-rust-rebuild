@@ -1,35 +1,37 @@
-# Next version (after 0.1.8)
+# Next version (after 0.1.9)
 
 Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorsed it.
 
 Goal: a usable field tool for clinics and community programmes. Work in
 small commits, each tested, as before.
 
-## Done in v0.1.8: Nutritional Anthropometry
+## Status, 10 December 2026
 
-The Dashboard growth chart (one child's visits against the 5th, 50th and
-95th percentiles) and the historical NCHS 1977/78 reference shipped in
-v0.1.8. See the [AnthStat notes](anthstat.md).
+Done since 0.1.9 (not released yet; notes drafted in the README):
 
-## Next round: complete the partial Analysis commands
+- Chapters 13 and 14 of the user guide: no command, function or operator
+  left Partial or Missing ([chapter 13](chapter-13.md), [chapter 14](chapter-14.md)).
+- Performance review on 287,783 records x 47 variables: LIST from over
+  5 minutes to 1.6 s, MEANS / TABLES / stratified FREQ at about 40% of
+  the memory, long results drawn only where on screen
+  ([benchmark](../benchmarks/large/README.md)).
+- Fisher's exact test (M x N) repeatable to the last bit.
+- Loose ends from the 0.1.4 reviews: see section 4.
+- Code style: rustfmt and clippy, no warnings ([DEVELOPING](../DEVELOPING.md#coding-style)).
 
-From the [chapter 13 checklist](chapter-13.md) (24 work, 30 partial). Small
-commits, each checked against the guide and CDC's code:
+Before the next release: the owner's feature check of every tool.
 
-- FREQ: wildcard exclusions. TABLES: several exposures in one command.
-- MEANS: STRATAVAR and OUTTABLE (done). LOGISTIC: NOINTERCEPT. GRAPH: WEIGHTVAR.
-- WRITE: Excel output. Then the remaining partial rows in the checklist
-  (KMSURVIVAL OUTTABLE done; COXPH, REGRESS, LIST, SET, DIALOG and others), one option
-  at a time. DEFINE DLLOBJECT stays out (Windows DLLs).
+Still open:
 
-## Next round: performance review
+- Not yet measured: Dashboard refresh and Enter record-to-record
+  navigation on a large project. The READ dialog reads the file to list
+  its variables (in the background), then READ reads it again.
+- Needs real machines: the Windows and macOS downloads, and the Windows
+  speed comparison (protocol in DEVELOPING.md); see the Mac follow-up below.
+- Later: section 5.
 
-Review the Rust workspace, including shared data readers, statistics, and each desktop tool. Start with the reported Analysis lag.
-
-- Benchmark a release build on synthetic data with 287,783 rows and 47 columns. Include numbers, text, dates and missing values. Record file format, hardware, elapsed time and peak memory.
-- Time file selection, first READ, Run all and Run selection separately. Compare a one-column FREQ before and after SELECT. Check whether the window still responds while the file opens.
-- Trace repeated reads and copies first. The READ dialog loads data to list variables. FREQ constructs the selected dataset twice. Check which other commands share those paths, then inspect Dashboard refresh, Enter navigation and result rendering.
-- Make small fixes where measurements show a cost. Repeat the same benchmarks and compare counts, row order, missing values and statistical results. Record before and after figures and run Gate G.
+The sections below are the plan for 0.1.5 and later, kept as the
+record of what was asked for.
 
 ## 1. Clinic template (ready-made, fully editable)
 
@@ -123,26 +125,24 @@ system), not its look.
 
 ## 4. Small fixes and loose ends
 
-From the reviews of 0.1.4 (all open, none blocking):
+From the reviews of 0.1.4; all closed by December 2026:
 
-- An existing record's opening check-code rules (Record/Page Before) can
-  mark it changed just by viewing it; check what Epi Info 7 does first.
-- Renaming a field does not update a form's own Epi Info check code; warn
-  the designer which lines need attention.
-- Check code: bracketed names in ASSIGN/CLEAR targets; a block written
-  twice (only the first runs); compare with CDC fixtures.
-- Check code not yet run: AUTOSEARCH (useful for duplicate PatientID),
-  QUIT, DIALOG that asks for a value, EXECUTE, GEOCODE (needs a
-  user-chosen provider and consent).
-- Analysis: running a selected line with no data open (no READ yet this
-  session) runs the program's first READ line first, then the selection,
-  and says so; today it stops with "READ required".
-- Dashboard recodes: overlapping ranges (last one wins); compare with
-  Epi Info.
-- Location picker: a street map underneath (opt-in, needs internet once);
-  accept more `.prj` spellings of WGS84 for shapefiles.
-- Run the Windows and macOS downloads on real machines; record the
-  Windows speed comparison (protocol in DEVELOPING.md).
+- Opening rules (Record/Page Before) that change a value mark the record
+  changed: Epi Info 7 does the same (any ASSIGN sets `IsDirty`,
+  GuiMediator.IEnterCheckCode.cs). Viewing alone changes nothing.
+- Renaming a field: the Designer names the check-code lines that still use
+  the old name. A form with records keeps its field names.
+- Check code: bracketed names work in ASSIGN and CLEAR; a block written twice runs
+  the last one, as Epi Info 7's rules replace an earlier block.
+- AUTOSEARCH, QUIT, DIALOG questions and EXECUTE run (0.1.8, 0.1.9).
+  GEOCODE stays out (an online service).
+- Analysis: running a selection with no data open runs the program's
+  first READ, then the selection, and says so.
+- Dashboard recodes: overlapping ranges, the last one wins, as in
+  Rule_Recode.cs.
+- Location picker: an optional street map; WGS84 `.prj` files in ESRI,
+  GDAL, WKT2, proj and EPSG forms.
+- Still open: running the downloads on real Windows and Mac machines.
 
 ## 5. Later
 

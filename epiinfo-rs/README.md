@@ -22,6 +22,15 @@ own code, R and CDC's sample projects.
   [HOW_WE_BUILT.md](HOW_WE_BUILT.md) for how it was made, measured against
   the Epi Info 7 user guide, and what to build next.
 
+## Next release notes (draft, not released yet)
+
+- Long results stay quick: a LIST of every record in a 287,783-record file takes under 2 seconds (it took minutes), commands use far less memory on large files, and the Analysis window draws only the part of a long result on screen ([benchmark](benchmarks/large/README.md)).
+- Fisher's exact test for larger tables gives exactly the same p-value every time it runs.
+- Enter: the pin picker can show a street map underneath (your choice; it needs the internet once) and accepts more ways of writing WGS84 in a shapefile's `.prj`.
+- Check code: a block written twice runs the last one, as in Epi Info 7.
+- Dashboard recodes fit the side panel; DIALOG shows OK and Cancel in one row.
+- Inside: the code follows one style, with no warnings from Rust's checker.
+
 ## Release notes for 0.1.9
 
 - Opens Epi Info 7 projects as they are: `.prj` project files and Access 2007 `.accdb` as well as `.mdb`. CDC's own sample programs run from start to end.
