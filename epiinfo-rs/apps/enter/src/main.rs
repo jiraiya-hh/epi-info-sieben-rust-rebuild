@@ -12,7 +12,7 @@
 
 use eframe::egui;
 use epi_data::project::{comment_code, FieldType, Project};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -76,6 +76,8 @@ struct App {
 	confirm: Option<Confirm>,
 	/// Leaving a record with unsaved changes: ask Save / Don't save / Cancel.
 	leaving: Option<Leave>,
+	/// Just imported (original, copy): said plainly until closed.
+	imported: Option<(PathBuf, PathBuf)>,
 	/// For a project with no forms: the new form's name.
 	first_form: String,
 	/// A shared project on a PostgreSQL server: the connect form.
@@ -258,6 +260,7 @@ impl App {
 			cc_dialog_frame: 0,
 			confirm: None,
 			leaving: None,
+			imported: None,
 			first_form: "Cases".into(),
 			server: Server {
 				host: "localhost".into(),
@@ -294,6 +297,19 @@ impl App {
 	}
 
 	fn open_project(&mut self, form: Option<&str>) {
+		// an Epi Info 7 project: import a copy, then open that
+		let ext = Path::new(self.path.trim()).extension().and_then(|e| e.to_str());
+		if ext.is_some_and(|e| {
+			["mdb", "accdb", "prj"].contains(&e.to_ascii_lowercase().as_str())
+		}) {
+			self.import_from = self.path.trim().to_string();
+			self.path.clone_from(&self.open_path);
+			self.import_project();
+			if let Some(e) = self.import_error.take() {
+				self.status = e;
+			}
+			return;
+		}
 		if !self.leave_design() {
 			self.status = "Finish or discard the field being edited first.".into();
 			return;
@@ -683,13 +699,16 @@ impl App {
 		ui.horizontal_wrapped(|ui| {
 			ui.heading("Enter");
 			ui.add_space(12.0);
-			if ui.button("Open…").on_hover_text("Open a project (.db)").clicked() {
+			if ui.button("Open…")
+				.on_hover_text("Open a project (.db), or an Epi Info 7 project (.mdb, .accdb, .prj) to import")
+				.clicked()
+			{
 				self.files.show(
 					ui.ctx(),
 					"open",
 					"Open a project",
 					epi_ui::files::start_dir(&self.path),
-					epi_ui::files::PROJECT,
+					epi_ui::files::PROJECT_OR_EI7,
 					None,
 				);
 			}
@@ -832,6 +851,27 @@ impl App {
 				ui.close();
 			}
 		});
+	}
+
+	/// After an import: where the copy is, and that the original is unchanged.
+	fn imported_note(&mut self, ui: &mut egui::Ui) {
+		let Some((from, dest)) = &self.imported else { return };
+		let mut close = false;
+		ui.horizontal_wrapped(|ui| {
+			ui.label(format!(
+				"Imported a copy into {}. The original {} was not changed.",
+				dest.display(),
+				from.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+			));
+			if ui.button("Show folder").clicked() {
+				let dir = dest.parent().unwrap_or(dest);
+				self.status = epi_ui::files::open_with_desktop(dir);
+			}
+			close = ui.small_button("✕").on_hover_text("Hide this note").clicked();
+		});
+		if close {
+			self.imported = None;
+		}
 	}
 
 	fn record_bar(&mut self, ui: &mut egui::Ui) {
@@ -1755,6 +1795,7 @@ impl App {
 					from.display(),
 					dest.display()
 				);
+				self.imported = Some((from, dest));
 			}
 			Err(e) => self.import_error = Some(format!("Could not import: {e}")),
 		}
@@ -3157,6 +3198,10 @@ impl eframe::App for App {
 			}
 			if self.offer.is_some() {
 				self.offer_bar(ui);
+				ui.add_space(4.0);
+			}
+			if self.imported.is_some() {
+				self.imported_note(ui);
 				ui.add_space(4.0);
 			}
 		});

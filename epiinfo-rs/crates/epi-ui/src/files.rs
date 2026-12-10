@@ -12,6 +12,9 @@ pub const DATA: (&str, &[&str]) = (
 );
 /// Epi Info projects made here (SQLite).
 pub const PROJECT: (&str, &[&str]) = ("Epi Info project (.db)", &["db"]);
+/// A project, or an Epi Info 7 project to import (Open… in Enter).
+pub const PROJECT_OR_EI7: (&str, &[&str]) =
+	("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]);
 /// Old Epi Info 7 projects (Access) and their project files.
 pub const MDB: (&str, &[&str]) =
 	("Epi Info 7 project (.mdb, .accdb, .prj)", &["mdb", "accdb", "prj"]);
