@@ -25,6 +25,12 @@ pub struct CoxResult {
 	pub missing: u64,
 }
 
+pub struct CoxOptions<'a> {
+	pub strata: &'a [String],
+	pub weight: Option<&'a str>,
+	pub confidence: f64,
+}
+
 pub fn coxph(
 	data: &epi_data::Dataset,
 	time: &str,
@@ -34,22 +40,26 @@ pub fn coxph(
 	strata: &[String],
 	confidence: f64,
 ) -> Result<CoxResult, ModelError> {
-	coxph_weighted(data, time, terms, status, failure, strata, None, confidence)
+	coxph_weighted(
+		data,
+		time,
+		terms,
+		status,
+		failure,
+		CoxOptions { strata, weight: None, confidence },
+	)
 }
 
 /// COXPH ... WEIGHTVAR=: frequency (case) weights.
-#[allow(clippy::too_many_arguments)]
 pub fn coxph_weighted(
 	data: &epi_data::Dataset,
 	time: &str,
 	terms: &[TermSpec],
 	status: &str,
 	failure: &str,
-	strata: &[String],
-	weight: Option<&str>,
-	confidence: f64,
+	options: CoxOptions<'_>,
 ) -> Result<CoxResult, ModelError> {
-	coxph_extended(data, time, terms, &[], status, failure, strata, weight, confidence)
+	coxph_extended(data, time, terms, &[], status, failure, options)
 }
 
 /// A COXPH time function: `AGE :LN(STIME):` — the expression and how it was
@@ -66,7 +76,6 @@ pub struct TimeFunction {
 /// variable. Epi Info 7 reads `:time function:` but never passes it to its
 /// time-dependent likelihood (`EICoxProportionalHazards.vb`: "ToDo ...
 /// ExtendVarList"), so here it is checked against R `coxph(tt = )` instead.
-#[allow(clippy::too_many_arguments)]
 pub fn coxph_extended(
 	data: &epi_data::Dataset,
 	time: &str,
@@ -74,10 +83,9 @@ pub fn coxph_extended(
 	time_fns: &[Option<TimeFunction>],
 	status: &str,
 	failure: &str,
-	strata: &[String],
-	weight: Option<&str>,
-	confidence: f64,
+	options: CoxOptions<'_>,
 ) -> Result<CoxResult, ModelError> {
+	let CoxOptions { strata, weight, confidence } = options;
 	let mut extra: Vec<&str> = vec![status];
 	extra.extend(strata.iter().map(String::as_str));
 	extra.extend(weight);
@@ -122,10 +130,12 @@ pub fn coxph_extended(
 		&t,
 		&ev,
 		&d.x,
-		w.as_deref(),
 		&names,
-		idx.as_deref(),
-		confidence,
+		epi_stats::survival::CoxOptions {
+			weights: w.as_deref(),
+			strata: idx.as_deref(),
+			confidence,
+		},
 		g_dyn,
 	)
 	.map_err(ModelError::Fit)?;

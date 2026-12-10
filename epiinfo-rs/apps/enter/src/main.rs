@@ -1763,10 +1763,10 @@ impl App {
 				&e.form,
 				page_id,
 				&mut e.buf,
-				&e.errors,
-				&shown,
-				&calc,
 				&Extra {
+					errors: &e.errors,
+					shown: &shown,
+					calc: &calc,
 					counts: &e.child_counts,
 					photos: Some(&e.photos),
 					disabled: &e.cc_disabled,
@@ -2127,10 +2127,7 @@ impl App {
 				&e.form,
 				page_id,
 				&mut d.preview,
-				&[],
-				&shown,
-				&calc,
-				&Extra::default(),
+				&Extra { shown: &shown, calc: &calc, ..Default::default() },
 			);
 		};
 		// preview beside the editor when there is room, else below it
@@ -2186,21 +2183,18 @@ fn calculated(
 
 /// The fields of one page as Enter shows them: prompt, input, error.
 /// Fields hidden by a rule are left out; calculated ones cannot be typed in.
-#[allow(clippy::too_many_arguments)]
 fn fields_grid(
 	ui: &mut egui::Ui,
 	id: &str,
 	form: &epi_data::project::Form,
 	page_id: Option<i64>,
 	buf: &mut [String],
-	errors: &[(usize, String)],
-	shown: &[bool],
-	calc: &[bool],
 	extra: &Extra,
 ) -> Option<usize> {
 	let mut clicked = None;
 	let gps = model::gps_pairs(form);
-	let blocks = model::page_blocks(form, page_id, |i| shown.get(i).copied().unwrap_or(true));
+	let blocks =
+		model::page_blocks(form, page_id, |i| extra.shown.get(i).copied().unwrap_or(true));
 	// one grid per block of rows (a group box's rows make one block)
 	let grid = |ui: &mut egui::Ui,
 	            buf: &mut [String],
@@ -2224,9 +2218,7 @@ fn fields_grid(
 				.spacing([16.0, 8.0])
 				.min_col_width(if cols > 2 { 110.0 } else { 150.0 })
 				.show(ui, |ui| {
-					let hit = grid_rows(
-						ui, id, form, rows, buf, errors, calc, extra, &gps,
-					);
+					let hit = grid_rows(ui, id, form, rows, buf, extra, &gps);
 					*clicked = hit.or(*clicked);
 				});
 		}
@@ -2261,15 +2253,12 @@ fn fields_grid(
 
 /// The rows of one grid; the field whose button or choice was pressed
 /// (the last one, if several).
-#[allow(clippy::too_many_arguments)]
 fn grid_rows(
 	ui: &mut egui::Ui,
 	id: &str,
 	form: &epi_data::project::Form,
 	rows: &[Vec<usize>],
 	buf: &mut [String],
-	errors: &[(usize, String)],
-	calc: &[bool],
 	extra: &Extra,
 	gps: &[(usize, usize)],
 ) -> Option<usize> {
@@ -2277,7 +2266,7 @@ fn grid_rows(
 	for row in rows {
 		let multi = row.len() > 1;
 		for &i in row {
-			if cell(ui, id, form, i, buf, errors, calc, extra, gps, multi) {
+			if cell(ui, (id, i), form, buf, extra, gps, multi) {
 				clicked = Some(i);
 			}
 		}
@@ -2398,19 +2387,16 @@ fn related_button(
 
 /// One field in the grid: its prompt and its input (two cells). True if
 /// a related-form button or a choice was pressed.
-#[allow(clippy::too_many_arguments)]
 fn cell(
 	ui: &mut egui::Ui,
-	id: &str,
+	key: (&str, usize),
 	form: &epi_data::project::Form,
-	i: usize,
 	buf: &mut [String],
-	errors: &[(usize, String)],
-	calc: &[bool],
 	extra: &Extra,
 	gps: &[(usize, usize)],
 	narrow: bool,
 ) -> bool {
+	let (id, i) = key;
 	let d = &form.fields[i].def;
 	if d.kind == FieldType::Label {
 		ui.label(egui::RichText::new(&d.prompt).heading());
@@ -2440,7 +2426,7 @@ fn cell(
 		d.kind.label()
 	));
 	let off = extra.disabled.get(i).copied().unwrap_or(false);
-	let error = errors.iter().find(|(k, _)| *k == i).map(|(_, m)| m.clone());
+	let error = extra.errors.iter().find(|(k, _)| *k == i).map(|(_, m)| m.clone());
 	// a longitude: its latitude, for the map link
 	let lat_text = gps.iter().find(|(_, l)| *l == i).and_then(|(la, _)| buf.get(*la).cloned());
 	// a field added this very frame has no value slot yet: it shows next frame
@@ -2450,7 +2436,7 @@ fn cell(
 		ui.label("");
 		return false;
 	};
-	let is_calc = calc.get(i).copied().unwrap_or(false);
+	let is_calc = extra.calc.get(i).copied().unwrap_or(false);
 	let mut choice = false;
 	ui.vertical(|ui| {
 		if d.kind == FieldType::Image {
@@ -3038,6 +3024,9 @@ fn grid_widget(
 /// What the field grid shows beyond the typed values.
 #[derive(Default)]
 struct Extra<'a> {
+	errors: &'a [(usize, String)],
+	shown: &'a [bool],
+	calc: &'a [bool],
 	/// Related-form buttons: linked record counts, per field.
 	counts: &'a [usize],
 	/// Pictures stored in the record, per field.
@@ -4173,9 +4162,6 @@ mod tests {
 						&form,
 						page,
 						&mut buf,
-						&[],
-						&[],
-						&[],
 						&Extra::default(),
 					);
 				});

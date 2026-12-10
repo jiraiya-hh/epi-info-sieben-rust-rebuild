@@ -145,8 +145,6 @@ fn project_rings(f: &Feature, geo: bool) -> Vec<Vec<(f64, f64)>> {
 		.collect()
 }
 
-/// Shaded areas.
-#[allow(clippy::too_many_arguments)]
 /// A map as a chart: just a title, no axes.
 fn map_chart(title: String, plot: MapPlot) -> Chart {
 	Chart { title, x_title: String::new(), y_title: String::new(), kind: Kind::Map(plot) }

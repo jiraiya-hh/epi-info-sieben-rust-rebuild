@@ -19,7 +19,7 @@ pub mod tables;
 mod values;
 pub mod weights;
 
-pub use coxph::{coxph, coxph_extended, coxph_weighted, CoxResult, TimeFunction};
+pub use coxph::{coxph, coxph_extended, coxph_weighted, CoxOptions, CoxResult, TimeFunction};
 pub use freq::{freq, FreqOptions, FreqRow, FreqTable};
 pub use kmsurvival::{kmsurvival, KmResult};
 pub use logistic::{

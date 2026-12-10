@@ -216,7 +216,13 @@ pub fn cox_weighted(
 	strata: Option<&[usize]>,
 	confidence: f64,
 ) -> Result<CoxFit, crate::logistic::FitError> {
-	cox_extended(time, event, x, weights, names, strata, confidence, None)
+	cox_extended(time, event, x, names, CoxOptions { weights, strata, confidence }, None)
+}
+
+pub struct CoxOptions<'a> {
+	pub weights: Option<&'a [f64]>,
+	pub strata: Option<&'a [usize]>,
+	pub confidence: f64,
 }
 
 /// The extended Cox model (time-dependent covariates, as Analysis COXPH's
@@ -224,18 +230,16 @@ pub fn cox_weighted(
 /// at event time `t`: column `a` enters the risk set at `t` as
 /// `x[i][a] * g(t)[a]` (1 for ordinary columns). Same as R
 /// `coxph(..., tt = function(x, t, ...) x * g(t), ties = "breslow")`.
-#[allow(clippy::too_many_arguments)]
 pub fn cox_extended(
 	time: &[f64],
 	event: &[bool],
 	x: &[Vec<f64>],
-	weights: Option<&[f64]>,
 	names: &[String],
-	strata: Option<&[usize]>,
-	confidence: f64,
+	options: CoxOptions<'_>,
 	g: Option<&dyn Fn(f64) -> Vec<f64>>,
 ) -> Result<CoxFit, crate::logistic::FitError> {
 	use crate::logistic::{invert, newton, solve, FitError, LogisticFit};
+	let CoxOptions { weights, strata, confidence } = options;
 	let n = time.len();
 	let k = names.len();
 	if n == 0 || k == 0 {

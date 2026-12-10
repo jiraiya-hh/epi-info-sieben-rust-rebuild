@@ -566,9 +566,11 @@ fn cox_cmd(args: &[String]) -> ExitCode {
 		&terms,
 		status,
 		failure,
-		&strata,
-		weight.as_deref(),
-		conf,
+		epi_analysis::CoxOptions {
+			strata: &strata,
+			weight: weight.as_deref(),
+			confidence: conf,
+		},
 	) {
 		Ok(r) => {
 			print!("{}", report::coxph(&r, conf));

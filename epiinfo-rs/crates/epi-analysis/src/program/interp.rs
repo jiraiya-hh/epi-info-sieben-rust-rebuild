@@ -1134,242 +1134,300 @@ impl Session {
 		}
 	}
 
-	// One long but simple case statement: each arm is a few lines or a call
-	// to its cmd_* method (allowed by the kernel coding style, chapter 6).
-	#[allow(clippy::too_many_lines)]
 	fn exec(&mut self, s: &Located, mask: &[bool]) -> Result<(), RunError> {
+		use Stmt::*;
 		let line = s.line;
 		let fail = |message: String| RunError { line, message };
 		match &s.stmt {
-			Stmt::Read { path, what, .. } => self.cmd_read(s.line, path, what)?,
-			Stmt::Select(None) => {
-				self.selected = None;
-				self.say(format!(
-					"\n  SELECT cancelled: {} records\n",
-					self.rows()
-				));
+			Read { path, what, .. } => self.cmd_read(line, path, what)?,
+			Select(None) => self.cancel_select(),
+			Select(Some(e)) => self.cmd_select(line, e)?,
+			Execute(launch) => self.cmd_execute(line, launch)?,
+			PrintOut(path) => self.cmd_print(line, path.as_deref())?,
+			Beep => self.cmd_beep(),
+			DefineGroup { name, fields } => {
+				self.cmd_define_group(line, name, fields)?
 			}
-			Stmt::Select(Some(e)) => {
-				let d = self.data(line)?;
-				let mut sel = self.selection();
-				for (i, keep) in sel.iter_mut().enumerate() {
-					if *keep {
-						*keep = truthy(&eval(e, d, i).map_err(&fail)?);
-					}
-				}
-				let n = sel.iter().filter(|x| **x).count();
-				self.selected = Some(sel);
-				self.say(format!("\n  SELECT: {n} of {} records\n", self.rows()));
-			}
-			Stmt::Execute(launch) => self.cmd_execute(s.line, launch)?,
-			Stmt::PrintOut(path) => {
-				let file =
-					path.as_ref().map(|p| epi_data::resolve(&self.base_dir, p));
-				crate::desktop::print_report(file.as_deref(), &self.output)
-					.map_err(|err| fail(format!("PRINTOUT: {err}")))?;
-				self.say("Opened in your browser - use Print (Ctrl+P) there.\n");
-			}
-			Stmt::Beep => {
-				if let Err(err) = crate::desktop::beep() {
-					self.say(format!("BEEP: {err}\n"));
-				}
-			}
-			Stmt::DefineGroup { name, fields } => {
-				self.cmd_define_group(s.line, name, fields)?
-			}
-			Stmt::DefineObject { name, class } => {
+			DefineObject { name, class } => {
 				self.objects.define(name, class).map_err(fail)?
 			}
-			Stmt::Define { name, kind, scope, expr } => {
-				self.cmd_define(s.line, mask, name, kind, scope, expr)?
+			Define { name, kind, scope, expr } => {
+				self.cmd_define(line, mask, name, kind, scope, expr)?
 			}
-			Stmt::Assign { name, expr } => self.cmd_assign(s.line, mask, name, expr)?,
-			Stmt::If { cond, then, otherwise } => {
-				self.cmd_if(s.line, mask, cond, then, otherwise)?
+			Assign { name, expr } => self.cmd_assign(line, mask, name, expr)?,
+			If { cond, then, otherwise } => {
+				self.cmd_if(line, mask, cond, then, otherwise)?
 			}
-			Stmt::Recode { from, to, rules } => {
-				self.cmd_recode(s.line, mask, from, to, rules)?
+			Recode { from, to, rules } => {
+				self.cmd_recode(line, mask, from, to, rules)?
 			}
-			Stmt::Freq { vars, except, strata, weight } => {
-				self.cmd_freq(s.line, vars, except, strata, weight)?
+			Freq { vars, except, strata, weight } => {
+				self.cmd_freq(line, vars, except, strata, weight)?
 			}
-			Stmt::Tables(spec) => self.cmd_tables(s.line, mask, spec)?,
-			Stmt::CsFreq { vars, except, design } => {
-				let cur = self.current(line)?;
-				let names = self.freq_names(&cur, vars, except);
-				for v in &names {
-					let r = crate::complex::cs_freq(&cur, v, design, 0.95)
-						.map_err(|e| fail(e.to_string()))?;
-					self.say(report::cs_freq(&r, 0.95));
-				}
+			Tables(spec) => self.cmd_tables(line, mask, spec)?,
+			CsFreq { vars, except, design } => {
+				self.cmd_cs_freq(line, vars, except, design)?
 			}
-			Stmt::CsTables { exposure, outcome, design } => {
-				let cur = self.current(line)?;
-				let r = crate::complex::cs_tables(
-					&cur, exposure, outcome, design, 0.95,
-				)
-				.map_err(|e| fail(e.to_string()))?;
-				self.say(report::cs_tables(&r, 0.95));
+			CsTables { exposure, outcome, design } => {
+				self.cmd_cs_tables(line, exposure, outcome, design)?
 			}
-			Stmt::CsMeans { var, by, design } => {
-				let cur = self.current(line)?;
-				let r = crate::complex::cs_means(
-					&cur,
-					var,
-					by.as_deref(),
-					design,
-					0.95,
-				)
-				.map_err(|e| fail(e.to_string()))?;
-				self.say(report::cs_means(&r, 0.95));
+			CsMeans { var, by, design } => {
+				self.cmd_cs_means(line, var, by.as_deref(), design)?
 			}
-			Stmt::ReadTable(name) => self.cmd_read_table(s.line, name)?,
-			Stmt::Summarize { aggs, to, strata, weight } => {
-				self.cmd_summarize(s.line, aggs, to, strata, weight)?
+			ReadTable(name) => self.cmd_read_table(line, name)?,
+			Summarize { aggs, to, strata, weight } => {
+				self.cmd_summarize(line, aggs, to, strata, weight)?
 			}
-			Stmt::Merge { source, keys, mode } => {
-				self.cmd_merge(s.line, source, keys, mode)?
+			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
+			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
+			Write(spec) => self.cmd_write(line, spec)?,
+			Means { var, by, weight, strata, out } => {
+				self.cmd_means(line, var, by, weight, strata, out)?
 			}
-			Stmt::Relate { source, keys, all } => {
-				self.cmd_relate(s.line, source, keys, all)?
+			Logistic(spec) => self.cmd_logistic(line, spec)?,
+			KmSurvival(spec) => self.cmd_km_survival(line, spec)?,
+			Graph(g) => self.cmd_graph(line, g)?,
+			CoxPh(spec) => self.cmd_cox_ph(line, spec)?,
+			Regress { outcome, terms, confidence, weight, intercept } => self
+				.cmd_regress(line, outcome, terms, confidence, weight, intercept)?,
+			List { vars, except } => self.cmd_list(line, vars, except)?,
+			Sort { keys } if keys.is_empty() => self.cancel_sort(),
+			Sort { keys } => self.cmd_sort(line, keys)?,
+			Typeout { text, style } => self.cmd_typeout(text, style),
+			CancelSort => self.cancel_sort(),
+			Quit => self.cmd_quit(),
+			Header { level, text } => self.cmd_header(*level, text),
+			TypeoutFile { path, style } => self.cmd_typeout_file(line, path, style)?,
+			RouteOut { path, append } => self.cmd_route_out(line, path, *append)?,
+			CloseOut => self.cmd_close_out(),
+			RunPgm(which) => self.cmd_run_pgm(line, which)?,
+			DeleteFile(pattern, silent) => {
+				self.cmd_delete_file(line, pattern, silent)?
 			}
-			Stmt::Write(spec) => self.cmd_write(s.line, spec)?,
-			Stmt::Means { var, by, weight, strata, out } => {
-				self.cmd_means(s.line, var, by, weight, strata, out)?
+			DeleteTable { path, name, silent, keep } => {
+				self.cmd_delete_table(line, path, name, silent, keep)?
 			}
-			Stmt::Logistic(spec) => self.cmd_logistic(s.line, spec)?,
-			Stmt::KmSurvival(spec) => self.cmd_km_survival(s.line, spec)?,
-			Stmt::Graph(g) => self.cmd_graph(s.line, g)?,
-			Stmt::CoxPh(spec) => self.cmd_cox_ph(s.line, spec)?,
-			Stmt::Regress { outcome, terms, confidence, weight, intercept } => self
-				.cmd_regress(
-					s.line, outcome, terms, confidence, weight, intercept,
-				)?,
-			Stmt::List { vars, except } => {
-				let names = self.freq_names(self.data(line)?, vars, except);
-				let wanted: Vec<_> =
-					names.iter().map(|n| Some(n.as_str())).collect();
-				let cur = self.current_of(line, &wanted)?;
-				let cols: Vec<&Column> = names
-					.iter()
-					.map(|v| {
-						cur.column(v).ok_or_else(|| {
-							fail(format!("there is no variable called \"{v}\""))
-						})
-					})
-					.collect::<Result<_, _>>()?;
-				self.say(table_text(&cur, &cols));
+			Delete { cond, permanent, silent, savedata: _ } => {
+				self.cmd_delete(line, cond, permanent, silent)?
 			}
-			Stmt::Sort { keys } if keys.is_empty() => {
-				self.order = None;
-				self.say("\n  SORT cancelled: records in their original order\n");
+			Undelete(cond) => self.cmd_undelete(line, cond)?,
+			MapAreas(spec) => self.cmd_map_areas(line, spec)?,
+			MapPoints(spec) => self.cmd_map_points(line, spec)?,
+			Match { exposure, outcome, match_vars } => {
+				self.cmd_match(line, exposure, outcome, match_vars)?
 			}
-			Stmt::Sort { keys } => self.cmd_sort(s.line, keys)?,
-			Stmt::Typeout { text, style } => {
-				for note in &style.notes {
-					self.say(format!("\n  (TYPEOUT: {note})\n"));
-				}
-				let start = self.output.len();
-				self.say(format!("\n  {text}\n"));
-				if let Some(out) = &mut self.typeout_output {
-					out.push(TypeoutOutput {
-						range: start..self.output.len(),
-						html: typeout_html(text, style),
-					});
-				}
-			}
-			Stmt::CancelSort => {
-				self.order = None;
-				self.say("\n  SORT cancelled: records in their original order\n");
-			}
-			Stmt::Quit => {
-				self.quit = true;
-				self.say("\n  QUIT: the rest of the program is not run\n");
-			}
-			Stmt::Header { level, text } => {
-				let rule = if *level <= 1 { '=' } else { '-' };
-				self.say(format!(
-					"\n  {text}\n  {}\n",
-					rule.to_string().repeat(text.chars().count())
-				));
-			}
-			Stmt::TypeoutFile { path, style } => {
-				self.cmd_typeout_file(s.line, path, style)?
-			}
-			Stmt::RouteOut { path, append } => {
-				let p = epi_data::resolve(&self.base_dir, path);
-				if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty())
-				{
-					std::fs::create_dir_all(dir)
-						.map_err(|e| fail(e.to_string()))?;
-				}
-				if !append {
-					std::fs::write(&p, "").map_err(|e| {
-						fail(format!("{}: {e}", p.display()))
-					})?;
-				}
-				self.say(format!(
-					"\n  ROUTEOUT: output also goes to {}\n",
-					p.display()
-				));
-				self.route = Some(p);
-			}
-			Stmt::CloseOut => {
-				if let Some(p) = self.route.take() {
-					self.say(format!("\n  CLOSEOUT: {} closed\n", p.display()));
-				}
-			}
-			Stmt::RunPgm(which) => self.cmd_run_pgm(s.line, which)?,
-			Stmt::DeleteFile(pattern, silent) => {
-				self.cmd_delete_file(s.line, pattern, silent)?
-			}
-			Stmt::DeleteTable { path, name, silent, keep } => {
-				self.cmd_delete_table(s.line, path, name, silent, keep)?
-			}
-			Stmt::Delete { cond, permanent, silent, savedata: _ } => {
-				self.cmd_delete(s.line, cond, permanent, silent)?
-			}
-			Stmt::Undelete(cond) => self.cmd_undelete(s.line, cond)?,
-			Stmt::MapAreas(spec) => self.cmd_map_areas(s.line, spec)?,
-			Stmt::MapPoints(spec) => self.cmd_map_points(s.line, spec)?,
-			Stmt::Match { exposure, outcome, match_vars } => {
-				let mut vars = vec![Some(exposure.as_str()), Some(outcome)];
-				vars.extend(match_vars.iter().map(|m| Some(m.as_str())));
-				let cur = self.current_of(line, &vars)?;
-				let r = crate::matched::match_analysis(
-					&cur, exposure, outcome, match_vars,
-				)
-				.map_err(&fail)?;
-				self.say(report::matched(&r));
-			}
-			Stmt::Dialog { prompt, var, kind, title } => {
+			Dialog { prompt, var, kind, title } => {
 				self.dialog(prompt, var.as_deref(), kind, title.as_deref())
 					.map_err(&fail)?;
 			}
-			Stmt::Set(opts) => self.cmd_set(s.line, opts)?,
-			Stmt::Hide { vars, except, hide } => {
-				self.cmd_hide(s.line, vars, except, hide)?
+			Set(opts) => self.cmd_set(line, opts)?,
+			Hide { vars, except, hide } => self.cmd_hide(line, vars, except, hide)?,
+			Undefine(names) => self.cmd_undefine(line, names)?,
+			Display { what, filter, file, out_table } => {
+				self.cmd_display(line, what, filter, file, out_table)?
 			}
-			Stmt::Undefine(names) => self.cmd_undefine(s.line, names)?,
-			Stmt::Display { what, filter, file, out_table } => {
-				let (out, listing) = self
-					.display_listing(what, filter, file.as_deref())
-					.map_err(fail)?;
-				self.say(out);
-				if let Some(to) = out_table {
-					let rows = listing.rows();
-					self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
-					self.tables.push((to.clone(), listing));
-					self.say(format!(
-						"\n  OUTTABLE: {rows} row(s) to {to} (READ {to} to use it)\n"
-					));
-				}
+			Unsupported { command, .. } => self.unsupported(command),
+		}
+		Ok(())
+	}
+
+	fn cmd_beep(&mut self) {
+		if let Err(err) = crate::desktop::beep() {
+			self.say(format!("BEEP: {err}\n"));
+		}
+	}
+
+	fn cmd_close_out(&mut self) {
+		if let Some(p) = self.route.take() {
+			self.say(format!("\n  CLOSEOUT: {} closed\n", p.display()));
+		}
+	}
+
+	fn cmd_quit(&mut self) {
+		self.quit = true;
+		self.say("\n  QUIT: the rest of the program is not run\n");
+	}
+
+	fn unsupported(&mut self, command: &str) {
+		self.say(format!("\n  ({command} is not supported yet; skipped)\n"));
+	}
+
+	fn cmd_typeout(&mut self, text: &str, style: &TypeoutStyle) {
+		for note in &style.notes {
+			self.say(format!("\n  (TYPEOUT: {note})\n"));
+		}
+		let start = self.output.len();
+		self.say(format!("\n  {text}\n"));
+		if let Some(out) = &mut self.typeout_output {
+			out.push(TypeoutOutput {
+				range: start..self.output.len(),
+				html: typeout_html(text, style),
+			});
+		}
+	}
+
+	fn cmd_header(&mut self, level: u32, text: &str) {
+		let rule = if level <= 1 { '=' } else { '-' };
+		self.say(format!(
+			"\n  {text}\n  {}\n",
+			rule.to_string().repeat(text.chars().count())
+		));
+	}
+
+	fn cmd_print(&mut self, line: usize, path: Option<&str>) -> Result<(), RunError> {
+		let file = path.map(|p| epi_data::resolve(&self.base_dir, p));
+		crate::desktop::print_report(file.as_deref(), &self.output)
+			.map_err(|err| RunError { line, message: format!("PRINTOUT: {err}") })?;
+		self.say("Opened in your browser - use Print (Ctrl+P) there.\n");
+		Ok(())
+	}
+
+	fn cancel_select(&mut self) {
+		self.selected = None;
+		self.say(format!("\n  SELECT cancelled: {} records\n", self.rows()));
+	}
+
+	fn cancel_sort(&mut self) {
+		self.order = None;
+		self.say("\n  SORT cancelled: records in their original order\n");
+	}
+
+	fn cmd_select(&mut self, line: usize, e: &Expr) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let d = self.data(line)?;
+		let mut sel = self.selection();
+		for (i, keep) in sel.iter_mut().enumerate() {
+			if *keep {
+				*keep = truthy(&eval(e, d, i).map_err(&fail)?);
 			}
-			Stmt::Unsupported { command, .. } => {
-				self.say(format!(
-					"\n  ({command} is not supported yet; skipped)\n"
-				));
-			}
+		}
+		let n = sel.iter().filter(|x| **x).count();
+		self.selected = Some(sel);
+		self.say(format!("\n  SELECT: {n} of {} records\n", self.rows()));
+		Ok(())
+	}
+
+	fn cmd_cs_freq(
+		&mut self,
+		line: usize,
+		vars: &[String],
+		except: &[String],
+		design: &crate::complex::SurveySpec,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let cur = self.current(line)?;
+		let names = self.freq_names(&cur, vars, except);
+		for v in &names {
+			let r = crate::complex::cs_freq(&cur, v, design, 0.95)
+				.map_err(|e| fail(e.to_string()))?;
+			self.say(report::cs_freq(&r, 0.95));
+		}
+		Ok(())
+	}
+
+	fn cmd_cs_means(
+		&mut self,
+		line: usize,
+		var: &str,
+		by: Option<&str>,
+		design: &crate::complex::SurveySpec,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let cur = self.current(line)?;
+		let r = crate::complex::cs_means(&cur, var, by, design, 0.95)
+			.map_err(|e| fail(e.to_string()))?;
+		self.say(report::cs_means(&r, 0.95));
+		Ok(())
+	}
+
+	fn cmd_cs_tables(
+		&mut self,
+		line: usize,
+		exposure: &str,
+		outcome: &str,
+		design: &crate::complex::SurveySpec,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let cur = self.current(line)?;
+		let r = crate::complex::cs_tables(&cur, exposure, outcome, design, 0.95)
+			.map_err(|e| fail(e.to_string()))?;
+		self.say(report::cs_tables(&r, 0.95));
+		Ok(())
+	}
+
+	fn cmd_list(
+		&mut self,
+		line: usize,
+		vars: &[String],
+		except: &[String],
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let names = self.freq_names(self.data(line)?, vars, except);
+		let wanted: Vec<_> = names.iter().map(|n| Some(n.as_str())).collect();
+		let cur = self.current_of(line, &wanted)?;
+		let cols: Vec<&Column> = names
+			.iter()
+			.map(|v| {
+				cur.column(v).ok_or_else(|| {
+					fail(format!("there is no variable called \"{v}\""))
+				})
+			})
+			.collect::<Result<_, _>>()?;
+		self.say(table_text(&cur, &cols));
+		Ok(())
+	}
+
+	fn cmd_route_out(&mut self, line: usize, path: &str, append: bool) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let p = epi_data::resolve(&self.base_dir, path);
+		if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
+			std::fs::create_dir_all(dir).map_err(|e| fail(e.to_string()))?;
+		}
+		if !append {
+			std::fs::write(&p, "")
+				.map_err(|e| fail(format!("{}: {e}", p.display())))?;
+		}
+		self.say(format!("\n  ROUTEOUT: output also goes to {}\n", p.display()));
+		self.route = Some(p);
+		Ok(())
+	}
+
+	fn cmd_match(
+		&mut self,
+		line: usize,
+		exposure: &str,
+		outcome: &str,
+		match_vars: &[String],
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let mut vars = vec![Some(exposure), Some(outcome)];
+		vars.extend(match_vars.iter().map(|m| Some(m.as_str())));
+		let cur = self.current_of(line, &vars)?;
+		let r = crate::matched::match_analysis(&cur, exposure, outcome, match_vars)
+			.map_err(&fail)?;
+		self.say(report::matched(&r));
+		Ok(())
+	}
+
+	fn cmd_display(
+		&mut self,
+		line: usize,
+		what: &str,
+		filter: &DisplayFilter,
+		file: &Option<String>,
+		out_table: &Option<String>,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let (out, listing) =
+			self.display_listing(what, filter, file.as_deref()).map_err(fail)?;
+		self.say(out);
+		if let Some(to) = out_table {
+			let rows = listing.rows();
+			self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
+			self.tables.push((to.clone(), listing));
+			self.say(format!(
+				"\n  OUTTABLE: {rows} row(s) to {to} (READ {to} to use it)\n"
+			));
 		}
 		Ok(())
 	}
@@ -2325,9 +2383,11 @@ impl Session {
 			time_fns,
 			status,
 			failure,
-			strata,
-			weight.as_deref(),
-			*confidence,
+			crate::CoxOptions {
+				strata,
+				weight: weight.as_deref(),
+				confidence: *confidence,
+			},
 		)
 		.map_err(|e| fail(e.to_string()))?;
 		if time_fns.iter().any(Option::is_some) {

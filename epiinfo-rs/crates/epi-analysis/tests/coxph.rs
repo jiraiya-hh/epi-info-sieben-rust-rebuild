@@ -88,9 +88,7 @@ fn time_functions_fixture() {
 		&[None, tf("LN(SURVTIME)")],
 		"CENSORED",
 		"0",
-		&[],
-		None,
-		0.95,
+		epi_analysis::CoxOptions { strata: &[], weight: None, confidence: 0.95 },
 	)
 	.unwrap();
 	assert_eq!(r.fit.terms[1].name, "TREATMENT (Placebo/6-MP) × LN(SURVTIME)");
@@ -107,9 +105,7 @@ fn time_functions_fixture() {
 		&[None, tf("RELAPSE")],
 		"CENSORED",
 		"0",
-		&[],
-		None,
-		0.95,
+		epi_analysis::CoxOptions { strata: &[], weight: None, confidence: 0.95 },
 	)
 	.unwrap_err();
 	assert!(e.to_string().contains("only the time variable"), "{e}");
@@ -135,9 +131,7 @@ fn time_functions_addicts() {
 		&fns,
 		"Status",
 		"1",
-		&[],
-		None,
-		0.95,
+		epi_analysis::CoxOptions { strata: &[], weight: None, confidence: 0.95 },
 	)
 	.unwrap();
 	let want = [
@@ -163,9 +157,7 @@ fn time_functions_addicts() {
 		&fns,
 		"Status",
 		"1",
-		&[],
-		None,
-		0.95,
+		epi_analysis::CoxOptions { strata: &[], weight: None, confidence: 0.95 },
 	)
 	.unwrap();
 	let want = [
