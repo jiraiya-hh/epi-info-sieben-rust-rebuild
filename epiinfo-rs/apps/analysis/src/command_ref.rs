@@ -55,19 +55,75 @@ fn table(html: &mut String, title: &str, column: &str) {
 	writeln!(html, "<h2>{title}</h2><table><thead><tr><th>{column}</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>").unwrap();
 }
 
-fn row(
-	html: &mut String,
-	label: &str,
-	page: Option<&str>,
-	description: &str,
-	example: &str,
-	note: &str,
-) {
-	let guide = page
-		.map(|p| format!(r#"<a href="{PDF}">p. {p}</a>"#))
-		.unwrap_or_else(|| ADDED.into());
+fn guide(page: &str) -> String {
+	format!(r#"<a href="{PDF}">p. {page}</a>"#)
+}
+
+fn row(html: &mut String, label: &str, guide: &str, description: &str, example: &str, note: &str) {
 	let example = escape(example).replace('\n', "&#10;");
 	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td>{}<pre>{example}</pre>{}</td></tr>", escape(label), escape(description), escape(note)).unwrap();
+}
+
+fn function_example(name: &str) -> String {
+	let args = match name {
+		"AND, OR, XOR, NOT" => return "Age >= 18 AND Ill = (+)".into(),
+		n if n.starts_with("Arithmetic") => return "Weight / Height ^ 2".into(),
+		n if n.starts_with("Comparisons") => return "Age >= 18".into(),
+		"LIKE" => return r#"District LIKE "North*""#.into(),
+		"DAY" | "HOUR" | "MONTH" | "YEAR" => "Onset",
+		"DAYS" | "HOURS" | "MINUTES" | "MONTHS" | "SECONDS" | "YEARS" => "Onset, Visit",
+		"ABS" | "EXP" | "LN" | "LOG" | "TRUNC" => "2.5",
+		"EXISTS" | "FILEDATE" => r#""cases.csv""#,
+		"FINDTEXT" => r#""North", District"#,
+		"FORMAT" => r#"Weight, "0.00""#,
+		"NUMTODATE" => "2024, 3, 1",
+		"NUMTOTIME" => "9, 30, 0",
+		"RECORDCOUNT" | "SYSTEMDATE" | "SYSTEMTIME" => return name.into(),
+		"RND" => "1, 7",
+		"ROUND" => "Weight, 1",
+		"SUBSTRING" => "District, 1, 3",
+		"TXTTODATE" => r#""2024-03-01""#,
+		"TXTTONUM" => r#""12.5""#,
+		"UPPERCASE" => "District",
+		n if n.starts_with("COS,") => return "COS(0)".into(),
+		n if n.starts_with("EPIWEEK,") => return "EPIWEEK(Onset)".into(),
+		n if n.starts_with("LAGVALUE,") => {
+			return "ASSIGN Previous = LAGVALUE(Visit)".into()
+		}
+		n if n.starts_with("POISSONLCL,") => return "POISSONLCL(5)".into(),
+		"ISUNIQUE" => "CaseID",
+		n if n.starts_with("SYSTEMLATITUDE,") => return "SYSTEMLATITUDE".into(),
+		_ => panic!("Add an example for {name}"),
+	};
+	format!("{name}({args})")
+}
+
+fn functions(html: &mut String) {
+	table(html, "Functions and operators", "Function or operator");
+	for line in include_str!("../../../docs/chapter-14.md").lines() {
+		let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
+		let (page, name) = match cells.as_slice() {
+			[page, name, "Works", _] => (Some(*page), *name),
+			[name, "Works" | "Left out on purpose", _] => (None, *name),
+			_ => continue,
+		};
+		let note = match name.split(',').next().unwrap() {
+			"FORMAT" => {
+				"System formats use a fixed style regardless of regional settings."
+			}
+			"NUMTOTIME" => "Time-only values are stored as text.",
+			"TXTTODATE" => "Invalid date text gives a missing value.",
+			"COS" => "CURRENTUSER gives the login name without the Windows domain.",
+			"LAGVALUE" => "LAGVALUE keeps the field’s original type.",
+			"POISSONLCL" => "Exact Poisson limits can differ in the last digits.",
+			"ISUNIQUE" => "Same as Epi Info 7 (Enter check code)",
+			"SYSTEMLATITUDE" => "These Android features are unavailable on desktop.",
+			_ => SAME,
+		};
+		let link = page.map(guide).unwrap_or_else(|| "Unlisted in the guide".into());
+		row(html, &name.replace('`', ""), &link, "", &function_example(name), note);
+	}
+	html.push_str("</tbody></table>\n");
 }
 
 fn reference() -> String {
@@ -95,10 +151,12 @@ fn reference() -> String {
 			if page.is_none() && note == SAME {
 				note = "";
 			}
-			row(&mut html, label, page, description, example, note);
+			let link = page.map(guide).unwrap_or_else(|| ADDED.into());
+			row(&mut html, label, &link, description, example, note);
 		}
 		html.push_str("</tbody></table>\n");
 	}
+	functions(&mut html);
 	html.push_str("</html>\n");
 	html
 }

@@ -66,4 +66,46 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">Box Plot</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Show the spread of a variable.<pre>GRAPH Age GRAPHTYPE="Box Plot"</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">Scatter</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Plot pairs of measurements.<pre>GRAPH X Y GRAPHTYPE="Scatter"</pre>Same as Epi Info 7</td></tr>
 </tbody></table>
+<h2>Functions and operators</h2><table><thead><tr><th>Function or operator</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">AND, OR, XOR, NOT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-5</a></td><td><pre>Age &gt;= 18 AND Ill = (+)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Arithmetic: + - * / ^ MOD, &amp; (join text), date + days</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-6</a></td><td><pre>Weight / Height ^ 2</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Comparisons: = &lt;&gt; &lt; &gt; &lt;= &gt;=</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-8</a></td><td><pre>Age &gt;= 18</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">LIKE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-10</a></td><td><pre>District LIKE "North*"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">ABS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-13</a></td><td><pre>ABS(2.5)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">DAY</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-13</a></td><td><pre>DAY(Onset)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">DAYS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-14</a></td><td><pre>DAYS(Onset, Visit)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">EXISTS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-14</a></td><td><pre>EXISTS("cases.csv")</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">EXP</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-15</a></td><td><pre>EXP(2.5)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">FILEDATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-16</a></td><td><pre>FILEDATE("cases.csv")</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">FINDTEXT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-16</a></td><td><pre>FINDTEXT("North", District)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">FORMAT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-17</a></td><td><pre>FORMAT(Weight, "0.00")</pre>System formats use a fixed style regardless of regional settings.</td></tr>
+<tr><th scope="row">HOUR</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-20</a></td><td><pre>HOUR(Onset)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">HOURS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-21</a></td><td><pre>HOURS(Onset, Visit)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">LN</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-21</a></td><td><pre>LN(2.5)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">LOG</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-22</a></td><td><pre>LOG(2.5)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">MINUTES</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-23</a></td><td><pre>MINUTES(Onset, Visit)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">MONTH</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-23</a></td><td><pre>MONTH(Onset)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">MONTHS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-24</a></td><td><pre>MONTHS(Onset, Visit)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">NUMTODATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-24</a></td><td><pre>NUMTODATE(2024, 3, 1)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">NUMTOTIME</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-25</a></td><td><pre>NUMTOTIME(9, 30, 0)</pre>Time-only values are stored as text.</td></tr>
+<tr><th scope="row">RECORDCOUNT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-27</a></td><td><pre>RECORDCOUNT</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">RND</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-28</a></td><td><pre>RND(1, 7)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">ROUND</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-28</a></td><td><pre>ROUND(Weight, 1)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">SECONDS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-29</a></td><td><pre>SECONDS(Onset, Visit)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">SUBSTRING</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-30</a></td><td><pre>SUBSTRING(District, 1, 3)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">SYSTEMDATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-31</a></td><td><pre>SYSTEMDATE</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">SYSTEMTIME</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-32</a></td><td><pre>SYSTEMTIME</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">TRUNC</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-32</a></td><td><pre>TRUNC(2.5)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">TXTTODATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-33</a></td><td><pre>TXTTODATE("2024-03-01")</pre>Invalid date text gives a missing value.</td></tr>
+<tr><th scope="row">TXTTONUM</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-33</a></td><td><pre>TXTTONUM("12.5")</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">UPPERCASE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-34</a></td><td><pre>UPPERCASE(District)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">YEAR</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-35</a></td><td><pre>YEAR(Onset)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">YEARS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 14-35</a></td><td><pre>YEARS(Onset, Visit)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">COS, SIN, TAN, STEP, STRLEN, LINEBREAK, ENVIRON, CURRENTUSER</th><td>Unlisted in the guide</td><td><pre>COS(0)</pre>CURRENTUSER gives the login name without the Windows domain.</td></tr>
+<tr><th scope="row">EPIWEEK, ZSCORE, PFROMZ, SQRT</th><td>Unlisted in the guide</td><td><pre>EPIWEEK(Onset)</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">LAGVALUE, GROUPROWINDEX</th><td>Unlisted in the guide</td><td><pre>ASSIGN Previous = LAGVALUE(Visit)</pre>LAGVALUE keeps the field’s original type.</td></tr>
+<tr><th scope="row">POISSONLCL, POISSONUCL</th><td>Unlisted in the guide</td><td><pre>POISSONLCL(5)</pre>Exact Poisson limits can differ in the last digits.</td></tr>
+<tr><th scope="row">ISUNIQUE</th><td>Unlisted in the guide</td><td><pre>ISUNIQUE(CaseID)</pre>Same as Epi Info 7 (Enter check code)</td></tr>
+<tr><th scope="row">SYSTEMLATITUDE, SYSTEMLONGITUDE, SYSTEMALTITUDE, SYSTEMBARCODE, GETCOORDINATES, SENDSMS</th><td>Unlisted in the guide</td><td><pre>SYSTEMLATITUDE</pre>These Android features are unavailable on desktop.</td></tr>
+</tbody></table>
 </html>
