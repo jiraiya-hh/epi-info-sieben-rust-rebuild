@@ -575,7 +575,10 @@ impl App {
 			return;
 		}
 		shot.frames += 1;
-		if shot.frames >= 8 && !shot.requested {
+		// a street map still downloading: wait for it (at most ~300 frames)
+		let waiting =
+			self.pin.as_ref().is_some_and(pin::Picker::loading) && shot.frames < 300;
+		if shot.frames >= 8 && !shot.requested && !waiting {
 			shot.requested = true;
 			let (path, done, ctx2) =
 				(shot.path.clone(), shot.done.clone(), ctx.clone());
@@ -2968,6 +2971,8 @@ impl eframe::App for App {
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
+		// first, so full-window screens (pin, running) can be captured too
+		self.screenshot_step(&ctx);
 		// closing: save the field being designed, as moving on does; if it
 		// cannot be saved, ask before losing it
 		if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() {
@@ -3000,7 +3005,6 @@ impl eframe::App for App {
 				self.confirm = Some(Confirm::Unsaved(why));
 			}
 		}
-		self.screenshot_step(&ctx);
 		if let Some((tag, p)) = self.files.take() {
 			self.file_chosen(tag, p);
 		}
@@ -3066,6 +3070,7 @@ fn main() -> eframe::Result {
 	let (mut file, mut form, mut shot, mut theme, mut design, mut page) =
 		(None, None, None, None, false, 1usize);
 	let mut find_q: Option<String> = None;
+	let mut pin_at: Option<String> = None;
 	let mut import: Option<String> = None;
 	while let Some(a) = args.next() {
 		match a.as_str() {
@@ -3073,6 +3078,8 @@ fn main() -> eframe::Result {
 			"--design" => design = true,
 			// --find NAME=VALUE: open Find with this search (for screenshots)
 			"--find" => find_q = args.next(),
+			// --pin LAT,LON: the pin picker there with the street map (for screenshots)
+			"--pin" => pin_at = args.next(),
 			// --import old.mdb: bring an Epi Info 7 project in, as Import does
 			"--import" => import = args.next(),
 			"--page" => page = args.next().and_then(|p| p.parse().ok()).unwrap_or(1),
@@ -3139,6 +3146,15 @@ fn main() -> eframe::Result {
 				}
 				f.run(e);
 				app.find = Some(f);
+			}
+			let at = pin_at.as_deref().and_then(|p| p.split_once(','));
+			if let Some((lat, lon)) = at
+				.and_then(|(a, b)| a.trim().parse().ok().zip(b.trim().parse().ok()))
+			{
+				let countries = std::path::Path::new(epi_map::COUNTRIES);
+				app.pin = pin::Picker::open(countries, (0, 0), Some((lat, lon)))
+					.ok()
+					.map(pin::Picker::with_street);
 			}
 			Ok(Box::new(app))
 		}),

@@ -13,9 +13,9 @@ use std::path::PathBuf;
 pub const ATTRIBUTION: &str = "© OpenStreetMap contributors";
 const URL: &str = "https://tile.openstreetmap.org";
 const USER_AGENT: &str = concat!(
-	"EpiInfoRust/",
+	"EpiInfoSieben/",
 	env!("CARGO_PKG_VERSION"),
-	" (Epi Info rebuilt in Rust; desktop analysis maps)"
+	" (independent rebuild of Epi Info 7; desktop maps)"
 );
 const EARTH: f64 = 6_378_137.0 * std::f64::consts::PI; // half the Web Mercator width
 const MAX_TILES: usize = 30;
