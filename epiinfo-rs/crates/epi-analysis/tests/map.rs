@@ -105,8 +105,14 @@ fn street_map_option_and_drawing() {
 		"MAP POINTS LAT LON BACKGROUND=STREETS\nMAP COUNT(ID) V :: {a.kml} : N BACKGROUND = NONE\n",
 	)
 	.unwrap();
-	assert!(matches!(p[0].stmt, Stmt::MapPoints { background: true, .. }));
-	assert!(matches!(p[1].stmt, Stmt::MapAreas { background: false, .. }));
+	assert!(matches!(
+		p[0].stmt,
+		Stmt::MapPoints(epi_analysis::program::MapPointsSpec { background: true, .. })
+	));
+	assert!(matches!(
+		p[1].stmt,
+		Stmt::MapAreas(epi_analysis::program::MapAreasSpec { background: false, .. })
+	));
 	assert!(parse("MAP POINTS LAT LON BACKGROUND=SATELLITE\n")
 		.unwrap_err()
 		.to_string()
@@ -141,9 +147,12 @@ fn layers_and_clusters() {
 	let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
 	let p = parse("READ {cases_gps.csv}\nMAP COUNT(ID) VILLAGE :: {villages.geojson} : name POINTS LAT LON * ILL\nMAP POINTS LAT LON CLUSTER\n").unwrap();
 	assert!(
-		matches!(&p[1].stmt, Stmt::MapAreas { points: Some((la, lo, Some(g))), .. } if la == "LAT" && lo == "LON" && g == "ILL")
+		matches!(&p[1].stmt, Stmt::MapAreas(epi_analysis::program::MapAreasSpec { points: Some((la, lo, Some(g))), .. }) if la == "LAT" && lo == "LON" && g == "ILL")
 	);
-	assert!(matches!(p[2].stmt, Stmt::MapPoints { cluster: true, .. }));
+	assert!(matches!(
+		p[2].stmt,
+		Stmt::MapPoints(epi_analysis::program::MapPointsSpec { cluster: true, .. })
+	));
 	let mut s = Session::new(dir);
 	s.run(&p).unwrap();
 	assert_eq!(s.graphs.len(), 2);

@@ -151,7 +151,10 @@ fn no_intercept_matches_r() {
 	use epi_analysis::program::{parse, Session, Stmt};
 	let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
 	let p = parse("READ {logistic_data.csv}\nLOGISTIC Y = DOSE NOINTERCEPT\n").unwrap();
-	assert!(matches!(&p[1].stmt, Stmt::Logistic { intercept: false, .. }));
+	assert!(matches!(
+		&p[1].stmt,
+		Stmt::Logistic(epi_analysis::program::LogisticSpec { intercept: false, .. })
+	));
 	let d = epi_data::open(&dir.join("logistic_data.csv"), None).unwrap();
 	let t = vec![epi_analysis::TermSpec::parse("DOSE")];
 	let r = epi_analysis::logistic_no_intercept(&d, "Y", &t, None, 0.95).unwrap();

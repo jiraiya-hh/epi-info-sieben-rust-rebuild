@@ -179,13 +179,7 @@ pub enum Stmt {
 		weight: Option<String>,
 	},
 	/// `more`: further exposures (TABLES A B C OUTCOME gives one table each).
-	Tables {
-		exposure: String,
-		outcome: String,
-		strata: Option<String>,
-		weight: Option<String>,
-		more: Vec<String>,
-	},
+	Tables(TablesSpec),
 	/// `strata`: MEANS … STRATAVAR=, one report per stratum.
 	Means {
 		var: String,
@@ -214,23 +208,9 @@ pub enum Stmt {
 	},
 	/// LOGISTIC outcome = terms [PVALUE=95%] [MATCHVAR=set]
 	/// `intercept: false` with NOINTERCEPT.
-	Logistic {
-		outcome: String,
-		terms: Vec<crate::TermSpec>,
-		confidence: f64,
-		match_var: Option<String>,
-		weight: Option<String>,
-		intercept: bool,
-	},
+	Logistic(LogisticSpec),
 	/// KMSURVIVAL time = group * status (failure value)
-	KmSurvival {
-		time: String,
-		group: String,
-		status: String,
-		failure: String,
-		weight: Option<String>,
-		out: Option<String>,
-	},
+	KmSurvival(KmSurvivalSpec),
 	/// GRAPH var [* by] GRAPHTYPE="Epi Curve" [STRATAVAR=x] [INTERVAL="6 Hours"] ...
 	Graph(GraphSpec),
 	/// DISPLAY DBVARIABLES [DEFINE | FIELDVAR | LIST ids | ids]
@@ -251,28 +231,10 @@ pub enum Stmt {
 	},
 	/// MAP COUNT(var) KEY :: {areas} : FEATUREKEY [DENOMINATOR = var] [TITLETEXT = ""]
 	/// `points`: the records on top, a second layer (lat, lon, colour by).
-	MapAreas {
-		agg: String,
-		var: String,
-		key: String,
-		shapes: String,
-		feature_key: String,
-		denominator: Option<String>,
-		title: Option<String>,
-		background: bool,
-		points: Option<(String, String, Option<String>)>,
-	},
+	MapAreas(MapAreasSpec),
 	/// MAP POINTS LAT LON [* GROUP] [:: {areas}] [TITLETEXT = ""]
 	/// `cluster`: nearby records as one circle with their number.
-	MapPoints {
-		lat: String,
-		lon: String,
-		group: Option<String>,
-		shapes: Option<String>,
-		title: Option<String>,
-		background: bool,
-		cluster: bool,
-	},
+	MapPoints(MapPointsSpec),
 	/// MATCH exposure outcome MATCHVAR = set variable(s)
 	Match {
 		exposure: String,
@@ -341,25 +303,9 @@ pub enum Stmt {
 		all: bool,
 	},
 	/// WRITE [REPLACE|APPEND] "Text"|"Epi7" {file}[:table] * [EXCEPT vars] | vars
-	Write {
-		mode: Option<String>,
-		format: String,
-		path: String,
-		table: Option<String>,
-		vars: Vec<String>,
-		except: Vec<String>,
-	},
+	Write(WriteSpec),
 	/// COXPH time = terms * status (failure value) [STRATAVAR=...]
-	CoxPh {
-		time: String,
-		terms: Vec<crate::TermSpec>,
-		time_fns: Vec<Option<crate::TimeFunction>>,
-		status: String,
-		failure: String,
-		strata: Vec<String>,
-		confidence: f64,
-		weight: Option<String>,
-	},
+	CoxPh(CoxPhSpec),
 	/// REGRESS outcome = terms [PVALUE=95%]
 	/// `intercept: false` with NOINTERCEPT.
 	Regress {
@@ -406,6 +352,88 @@ pub struct Source {
 	pub what: Option<String>,
 	/// false: `path` names a session table
 	pub file: bool,
+}
+
+/// TABLES settings: the fields of [`Stmt::Tables`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct TablesSpec {
+	pub exposure: String,
+	pub outcome: String,
+	pub strata: Option<String>,
+	pub weight: Option<String>,
+	pub more: Vec<String>,
+}
+
+/// WRITE settings: the fields of [`Stmt::Write`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct WriteSpec {
+	pub mode: Option<String>,
+	pub format: String,
+	pub path: String,
+	pub table: Option<String>,
+	pub vars: Vec<String>,
+	pub except: Vec<String>,
+}
+
+/// LOGISTIC settings: the fields of [`Stmt::Logistic`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct LogisticSpec {
+	pub outcome: String,
+	pub terms: Vec<crate::TermSpec>,
+	pub confidence: f64,
+	pub match_var: Option<String>,
+	pub weight: Option<String>,
+	pub intercept: bool,
+}
+
+/// KMSURVIVAL settings: the fields of [`Stmt::KmSurvival`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct KmSurvivalSpec {
+	pub time: String,
+	pub group: String,
+	pub status: String,
+	pub failure: String,
+	pub weight: Option<String>,
+	pub out: Option<String>,
+}
+
+/// COXPH settings: the fields of [`Stmt::CoxPh`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoxPhSpec {
+	pub time: String,
+	pub terms: Vec<crate::TermSpec>,
+	pub time_fns: Vec<Option<crate::TimeFunction>>,
+	pub status: String,
+	pub failure: String,
+	pub strata: Vec<String>,
+	pub confidence: f64,
+	pub weight: Option<String>,
+}
+
+/// MAP (areas) settings: the fields of [`Stmt::MapAreas`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapAreasSpec {
+	pub agg: String,
+	pub var: String,
+	pub key: String,
+	pub shapes: String,
+	pub feature_key: String,
+	pub denominator: Option<String>,
+	pub title: Option<String>,
+	pub background: bool,
+	pub points: Option<(String, String, Option<String>)>,
+}
+
+/// MAP POINTS settings: the fields of [`Stmt::MapPoints`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapPointsSpec {
+	pub lat: String,
+	pub lon: String,
+	pub group: Option<String>,
+	pub shapes: Option<String>,
+	pub title: Option<String>,
+	pub background: bool,
+	pub cluster: bool,
 }
 
 /// A GRAPH command's settings.
@@ -698,7 +726,14 @@ impl Parser {
 		Ok(if cmd == "REGRESS" {
 			Stmt::Regress { outcome, terms, confidence, weight, intercept }
 		} else {
-			Stmt::Logistic { outcome, terms, confidence, match_var, weight, intercept }
+			Stmt::Logistic(LogisticSpec {
+				outcome,
+				terms,
+				confidence,
+				match_var,
+				weight,
+				intercept,
+			})
 		})
 	}
 	/// The failure value after a status variable: (1), ("dead"), (+), (-)
@@ -994,7 +1029,7 @@ impl Parser {
 				self.err_at(line, "WRITE needs the variables, or * for all".into())
 			);
 		}
-		Ok(Stmt::Write { mode, format, path, table, vars, except })
+		Ok(Stmt::Write(WriteSpec { mode, format, path, table, vars, except }))
 	}
 
 	/// COXPH SURVIVAL_TIME = CLINIC (DOSE) PRISON * STATUS (1) [STRATAVAR=CLINIC] [PVALUE=95%]
@@ -1070,7 +1105,7 @@ impl Parser {
 		if terms.is_empty() {
 			return Err(self.err_at(line, "COXPH needs at least one term".into()));
 		}
-		Ok(Stmt::CoxPh {
+		Ok(Stmt::CoxPh(CoxPhSpec {
 			time,
 			terms,
 			time_fns,
@@ -1079,7 +1114,7 @@ impl Parser {
 			strata,
 			confidence,
 			weight,
-		})
+		}))
 	}
 
 	/// KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0) [TIMEUNIT="weeks"] ...
@@ -1114,7 +1149,7 @@ impl Parser {
 			self.pos += 1;
 		}
 		self.skip_newlines();
-		Ok(Stmt::KmSurvival { time, group, status, failure, weight, out })
+		Ok(Stmt::KmSurvival(KmSurvivalSpec { time, group, status, failure, weight, out }))
 	}
 
 	/// VAR, or (VAR) to treat a number as categorical
@@ -1543,7 +1578,7 @@ impl Parser {
 				self.double_colon()?;
 				shapes = Some(self.map_file(line)?);
 			}
-			Stmt::MapPoints {
+			Stmt::MapPoints(MapPointsSpec {
 				lat,
 				lon,
 				group,
@@ -1551,14 +1586,22 @@ impl Parser {
 				title: None,
 				background: false,
 				cluster: false,
-			}
+			})
 		} else {
 			self.map_areas(line)?
 		};
 		let opts = self.map_options(line)?;
 		self.skip_newlines();
 		Ok(match stmt {
-			Stmt::MapAreas { agg, var, key, shapes, feature_key, points, .. } => {
+			Stmt::MapAreas(MapAreasSpec {
+				agg,
+				var,
+				key,
+				shapes,
+				feature_key,
+				points,
+				..
+			}) => {
 				if opts.cluster && points.is_none() {
 					return Err(self.err_at(
 						line,
@@ -1566,7 +1609,7 @@ impl Parser {
 							.into(),
 					));
 				}
-				Stmt::MapAreas {
+				Stmt::MapAreas(MapAreasSpec {
 					agg,
 					var,
 					key,
@@ -1576,9 +1619,9 @@ impl Parser {
 					title: opts.title,
 					background: opts.background,
 					points,
-				}
+				})
 			}
-			Stmt::MapPoints { lat, lon, group, shapes, .. } => {
+			Stmt::MapPoints(MapPointsSpec { lat, lon, group, shapes, .. }) => {
 				if opts.denominator.is_some() {
 					return Err(self.err_at(
 						line,
@@ -1586,7 +1629,7 @@ impl Parser {
 							.into(),
 					));
 				}
-				Stmt::MapPoints {
+				Stmt::MapPoints(MapPointsSpec {
 					lat,
 					lon,
 					group,
@@ -1594,7 +1637,7 @@ impl Parser {
 					title: opts.title,
 					background: opts.background,
 					cluster: opts.cluster,
-				}
+				})
 			}
 			other => other,
 		})
@@ -1665,7 +1708,7 @@ impl Parser {
 			self.pos += 1;
 			points = Some(self.map_lat_lon("the latitude variable after POINTS")?);
 		}
-		Ok(Stmt::MapAreas {
+		Ok(Stmt::MapAreas(MapAreasSpec {
 			agg: agg.to_ascii_uppercase(),
 			var,
 			key,
@@ -1675,7 +1718,7 @@ impl Parser {
 			title: None,
 			background: false,
 			points,
-		})
+		}))
 	}
 
 	/// MAP options to the end of the line.
@@ -2319,13 +2362,13 @@ impl Parser {
 						.into(),
 				)),
 				// the last variable is the outcome; each one before it is an exposure
-				([e, rest @ .., o], None) => Ok(Stmt::Tables {
+				([e, rest @ .., o], None) => Ok(Stmt::Tables(TablesSpec {
 					exposure: e.clone(),
 					outcome: o.clone(),
 					strata,
 					weight: fweight,
 					more: rest.to_vec(),
-				}),
+				})),
 				_ => Err(self.err_at(
 					line,
 					"TABLES needs an exposure and an outcome".into(),

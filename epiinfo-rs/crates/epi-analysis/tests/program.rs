@@ -307,7 +307,9 @@ fn complex_sample_options() {
 		matches!(&p[0].stmt, Stmt::CsFreq { design, .. } if design.psu == "P" && design.strata.as_deref() == Some("S") && design.weight.as_deref() == Some("W"))
 	);
 	assert!(matches!(&p[1].stmt, Stmt::CsMeans { by: Some(b), .. } if b == "SEX"));
-	assert!(matches!(&p[2].stmt, Stmt::Tables { weight: Some(w), .. } if w == "W"));
+	assert!(
+		matches!(&p[2].stmt, Stmt::Tables(epi_analysis::program::TablesSpec { weight: Some(w), .. }) if w == "W")
+	);
 }
 
 /// WRITE: selected records and chosen variables out to CSV and to a
@@ -450,7 +452,7 @@ fn tables_with_several_exposures() {
 	let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
 	let p = epi_analysis::program::parse("READ {cases.csv}\nTABLES VILLAGE AGE ILL\n").unwrap();
 	assert!(
-		matches!(&p[1].stmt, epi_analysis::program::Stmt::Tables { exposure, outcome, more, .. } if exposure == "VILLAGE" && outcome == "ILL" && more == &["AGE"])
+		matches!(&p[1].stmt, epi_analysis::program::Stmt::Tables(epi_analysis::program::TablesSpec { exposure, outcome, more, .. }) if exposure == "VILLAGE" && outcome == "ILL" && more == &["AGE"])
 	);
 	let mut s = epi_analysis::program::Session::new(dir);
 	s.run(&p).unwrap();

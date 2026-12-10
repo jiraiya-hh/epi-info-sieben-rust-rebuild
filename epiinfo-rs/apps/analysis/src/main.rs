@@ -370,8 +370,9 @@ impl App {
 				matches!(
 					cmd.stmt,
 					Stmt::Freq { .. }
-						| Stmt::Select(_) | Stmt::Sort { .. } | Stmt::Tables { .. }
-						| Stmt::Means { .. }
+						| Stmt::Select(_) | Stmt::Sort { .. } | Stmt::Tables(
+						epi_analysis::program::TablesSpec { .. }
+					) | Stmt::Means { .. }
 				)
 			});
 		let cached = reuse_vars.then(|| self.vars.clone());

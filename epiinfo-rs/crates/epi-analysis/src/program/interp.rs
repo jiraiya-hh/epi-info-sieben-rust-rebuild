@@ -8,8 +8,9 @@
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
 use super::parser::{
-	BinOp, DefineScope, DisplayFilter, Expr, Located, RecodeFrom, RunPgm, Source, Stmt,
-	TypeoutStyle,
+	BinOp, CoxPhSpec, DefineScope, DisplayFilter, Expr, KmSurvivalSpec, Located, LogisticSpec,
+	MapAreasSpec, MapPointsSpec, RecodeFrom, RunPgm, Source, Stmt, TablesSpec, TypeoutStyle,
+	WriteSpec,
 };
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
@@ -1178,10 +1179,7 @@ impl Session {
 			Stmt::Freq { vars, except, strata, weight } => {
 				self.cmd_freq(s.line, vars, except, strata, weight)?
 			}
-			Stmt::Tables { exposure, outcome, strata, weight, more } => self
-				.cmd_tables(
-					s.line, mask, exposure, outcome, strata, weight, more,
-				)?,
+			Stmt::Tables(spec) => self.cmd_tables(s.line, mask, spec)?,
 			Stmt::CsFreq { vars, except, design } => {
 				let cur = self.current(line)?;
 				let names = self.freq_names(&cur, vars, except);
@@ -1221,40 +1219,14 @@ impl Session {
 			Stmt::Relate { source, keys, all } => {
 				self.cmd_relate(s.line, source, keys, all)?
 			}
-			Stmt::Write { mode, format, path, table, vars, except } => {
-				self.cmd_write(s.line, mode, format, path, table, vars, except)?
-			}
+			Stmt::Write(spec) => self.cmd_write(s.line, spec)?,
 			Stmt::Means { var, by, weight, strata, out } => {
 				self.cmd_means(s.line, var, by, weight, strata, out)?
 			}
-			Stmt::Logistic {
-				outcome,
-				terms,
-				confidence,
-				match_var,
-				weight,
-				intercept,
-			} => self.cmd_logistic(
-				s.line, outcome, terms, confidence, match_var, weight, intercept,
-			)?,
-			Stmt::KmSurvival { time, group, status, failure, weight, out } => self
-				.cmd_km_survival(
-					s.line, time, group, status, failure, weight, out,
-				)?,
+			Stmt::Logistic(spec) => self.cmd_logistic(s.line, spec)?,
+			Stmt::KmSurvival(spec) => self.cmd_km_survival(s.line, spec)?,
 			Stmt::Graph(g) => self.cmd_graph(s.line, g)?,
-			Stmt::CoxPh {
-				time,
-				terms,
-				time_fns,
-				status,
-				failure,
-				strata,
-				confidence,
-				weight,
-			} => self.cmd_cox_ph(
-				s.line, time, terms, time_fns, status, failure, strata, confidence,
-				weight,
-			)?,
+			Stmt::CoxPh(spec) => self.cmd_cox_ph(s.line, spec)?,
 			Stmt::Regress { outcome, terms, confidence, weight, intercept } => self
 				.cmd_regress(
 					s.line, outcome, terms, confidence, weight, intercept,
@@ -1342,33 +1314,8 @@ impl Session {
 				self.cmd_delete(s.line, cond, permanent, silent)?
 			}
 			Stmt::Undelete(cond) => self.cmd_undelete(s.line, cond)?,
-			Stmt::MapAreas {
-				agg,
-				var,
-				key,
-				shapes,
-				feature_key,
-				denominator,
-				title,
-				background,
-				points,
-			} => self.cmd_map_areas(
-				s.line,
-				agg,
-				var,
-				key,
-				shapes,
-				feature_key,
-				denominator,
-				title,
-				background,
-				points,
-			)?,
-			Stmt::MapPoints { lat, lon, group, shapes, title, background, cluster } => {
-				self.cmd_map_points(
-					s.line, lat, lon, group, shapes, title, background, cluster,
-				)?
-			}
+			Stmt::MapAreas(spec) => self.cmd_map_areas(s.line, spec)?,
+			Stmt::MapPoints(spec) => self.cmd_map_points(s.line, spec)?,
 			Stmt::Match { exposure, outcome, match_vars } => {
 				let cur = self.current(line)?;
 				let r = crate::matched::match_analysis(
@@ -1772,25 +1719,24 @@ impl Session {
 		&mut self,
 		line: usize,
 		mask: &[bool],
-		exposure: &str,
-		outcome: &str,
-		strata: &Option<String>,
-		weight: &Option<String>,
-		more: &[String],
+		spec: &TablesSpec,
 	) -> Result<(), RunError> {
+		let TablesSpec { exposure, outcome, strata, weight, more } = spec;
 		let fail = |message: String| RunError { line, message };
 		if !more.is_empty() {
-			for e in std::iter::once(exposure).chain(more.iter().map(String::as_str)) {
+			for e in std::iter::once(exposure.as_str())
+				.chain(more.iter().map(String::as_str))
+			{
 				self.exec(
 					&Located {
 						line,
-						stmt: Stmt::Tables {
+						stmt: Stmt::Tables(TablesSpec {
 							exposure: e.to_string(),
 							outcome: outcome.to_string(),
 							strata: strata.clone(),
 							weight: weight.clone(),
 							more: Vec::new(),
-						},
+						}),
 					},
 					mask,
 				)?;
@@ -1800,18 +1746,18 @@ impl Session {
 		if self.groups.contains_key(&exposure.to_ascii_uppercase())
 			|| self.groups.contains_key(&outcome.to_ascii_uppercase())
 		{
-			for e in self.group_members(&[exposure.to_string()]) {
-				for o in self.group_members(&[outcome.to_string()]) {
+			for e in self.group_members(std::slice::from_ref(exposure)) {
+				for o in self.group_members(std::slice::from_ref(outcome)) {
 					self.exec(
 						&Located {
 							line,
-							stmt: Stmt::Tables {
+							stmt: Stmt::Tables(TablesSpec {
 								exposure: e.clone(),
 								outcome: o,
 								strata: strata.clone(),
 								weight: weight.clone(),
 								more: Vec::new(),
-							},
+							}),
 						},
 						mask,
 					)?;
@@ -1961,16 +1907,8 @@ impl Session {
 	}
 
 	/// Write command (one arm of `exec`).
-	fn cmd_write(
-		&mut self,
-		line: usize,
-		mode: &Option<String>,
-		format: &str,
-		path: &str,
-		table: &Option<String>,
-		vars: &[String],
-		except: &[String],
-	) -> Result<(), RunError> {
+	fn cmd_write(&mut self, line: usize, spec: &WriteSpec) -> Result<(), RunError> {
+		let WriteSpec { mode, format, path, table, vars, except } = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let except = self.group_members(except);
@@ -2085,16 +2023,9 @@ impl Session {
 	}
 
 	/// Logistic command (one arm of `exec`).
-	fn cmd_logistic(
-		&mut self,
-		line: usize,
-		outcome: &str,
-		terms: &[crate::TermSpec],
-		confidence: &f64,
-		match_var: &Option<String>,
-		weight: &Option<String>,
-		intercept: &bool,
-	) -> Result<(), RunError> {
+	fn cmd_logistic(&mut self, line: usize, spec: &LogisticSpec) -> Result<(), RunError> {
+		let LogisticSpec { outcome, terms, confidence, match_var, weight, intercept } =
+			spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let r = match (match_var, weight) {
@@ -2130,16 +2061,8 @@ impl Session {
 	}
 
 	/// KmSurvival command (one arm of `exec`).
-	fn cmd_km_survival(
-		&mut self,
-		line: usize,
-		time: &str,
-		group: &str,
-		status: &str,
-		failure: &str,
-		weight: &Option<String>,
-		out: &Option<String>,
-	) -> Result<(), RunError> {
+	fn cmd_km_survival(&mut self, line: usize, spec: &KmSurvivalSpec) -> Result<(), RunError> {
+		let KmSurvivalSpec { time, group, status, failure, weight, out } = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let before = cur.rows();
@@ -2289,18 +2212,17 @@ impl Session {
 	}
 
 	/// CoxPh command (one arm of `exec`).
-	fn cmd_cox_ph(
-		&mut self,
-		line: usize,
-		time: &str,
-		terms: &[crate::TermSpec],
-		time_fns: &[Option<crate::TimeFunction>],
-		status: &str,
-		failure: &str,
-		strata: &[String],
-		confidence: &f64,
-		weight: &Option<String>,
-	) -> Result<(), RunError> {
+	fn cmd_cox_ph(&mut self, line: usize, spec: &CoxPhSpec) -> Result<(), RunError> {
+		let CoxPhSpec {
+			time,
+			terms,
+			time_fns,
+			status,
+			failure,
+			strata,
+			confidence,
+			weight,
+		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let r = crate::coxph_extended(
@@ -2731,19 +2653,18 @@ impl Session {
 	}
 
 	/// MapAreas command (one arm of `exec`).
-	fn cmd_map_areas(
-		&mut self,
-		line: usize,
-		agg: &str,
-		var: &str,
-		key: &str,
-		shapes: &str,
-		feature_key: &str,
-		denominator: &Option<String>,
-		title: &Option<String>,
-		background: &bool,
-		points: &Option<(String, String, Option<String>)>,
-	) -> Result<(), RunError> {
+	fn cmd_map_areas(&mut self, line: usize, spec: &MapAreasSpec) -> Result<(), RunError> {
+		let MapAreasSpec {
+			agg,
+			var,
+			key,
+			shapes,
+			feature_key,
+			denominator,
+			title,
+			background,
+			points,
+		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let path = if shapes == epi_map::COUNTRIES {
@@ -2819,17 +2740,8 @@ impl Session {
 	}
 
 	/// MapPoints command (one arm of `exec`).
-	fn cmd_map_points(
-		&mut self,
-		line: usize,
-		lat: &str,
-		lon: &str,
-		group: &Option<String>,
-		shapes: &Option<String>,
-		title: &Option<String>,
-		background: &bool,
-		cluster: &bool,
-	) -> Result<(), RunError> {
+	fn cmd_map_points(&mut self, line: usize, spec: &MapPointsSpec) -> Result<(), RunError> {
+		let MapPointsSpec { lat, lon, group, shapes, title, background, cluster } = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let path = shapes.as_ref().map(|s| {
@@ -3225,19 +3137,19 @@ fn command_name(s: &Stmt) -> &str {
 		Stmt::If { .. } => "IF",
 		Stmt::Recode { .. } => "RECODE",
 		Stmt::Freq { .. } => "FREQ",
-		Stmt::Tables { .. } => "TABLES",
+		Stmt::Tables(TablesSpec { .. }) => "TABLES",
 		Stmt::Means { .. } => "MEANS",
 		Stmt::CsFreq { .. } => "FREQ",
 		Stmt::CsTables { .. } => "TABLES",
 		Stmt::CsMeans { .. } => "MEANS",
-		Stmt::Logistic { .. } => "LOGISTIC",
-		Stmt::KmSurvival { .. } => "KMSURVIVAL",
+		Stmt::Logistic(LogisticSpec { .. }) => "LOGISTIC",
+		Stmt::KmSurvival(KmSurvivalSpec { .. }) => "KMSURVIVAL",
 		Stmt::Graph(_) => "GRAPH",
 		Stmt::Display { .. } => "DISPLAY",
 		Stmt::Undefine(_) => "UNDEFINE",
 		Stmt::Hide { .. } => "HIDE",
-		Stmt::MapAreas { .. } => "MAP",
-		Stmt::MapPoints { .. } => "MAP",
+		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
+		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",
 		Stmt::Match { .. } => "MATCH",
 		Stmt::Set(_) => "SET",
 		Stmt::Dialog { .. } => "DIALOG",
@@ -3254,8 +3166,8 @@ fn command_name(s: &Stmt) -> &str {
 		Stmt::Summarize { .. } => "SUMMARIZE",
 		Stmt::Merge { .. } => "MERGE",
 		Stmt::Relate { .. } => "RELATE",
-		Stmt::Write { .. } => "WRITE",
-		Stmt::CoxPh { .. } => "COXPH",
+		Stmt::Write(WriteSpec { .. }) => "WRITE",
+		Stmt::CoxPh(CoxPhSpec { .. }) => "COXPH",
 		Stmt::Regress { .. } => "REGRESS",
 		Stmt::List { .. } => "LIST",
 		Stmt::Sort { .. } => "SORT",

@@ -4,7 +4,9 @@
 //! recodes, SELECT, then the cards) that the Analysis window can also run,
 //! and every number matches Analysis.
 
-use epi_analysis::program::{parse, Session, Stmt};
+use epi_analysis::program::{
+	parse, LogisticSpec, MapAreasSpec, MapPointsSpec, Session, Stmt, TablesSpec,
+};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -315,13 +317,34 @@ impl Card {
 		}
 	}
 
+	/// A map card from MAP (areas), with the points layer if there is one.
+	fn from_map_areas(m: &MapAreasSpec) -> Card {
+		let MapAreasSpec { agg, var, key, shapes, feature_key, background, points, .. } = m;
+		let (lat, lon, point_group) = points
+			.as_ref()
+			.map(|(a, b, g)| (a.clone(), b.clone(), g.clone().unwrap_or_default()))
+			.unwrap_or_default();
+		Card {
+			a: var.clone(),
+			b: key.clone(),
+			file: shapes.clone(),
+			c: feature_key.clone(),
+			agg: agg.clone(),
+			background: *background,
+			lat,
+			lon,
+			point_group,
+			..Card::new(Kind::Map)
+		}
+	}
+
 	/// A card from a command of a saved dashboard (None: not a card).
 	fn from_stmt(s: &Stmt) -> Option<Card> {
 		Some(match s {
 			Stmt::Freq { vars, .. } => {
 				Card { a: vars.join(" "), ..Card::new(Kind::Frequency) }
 			}
-			Stmt::Tables { exposure, outcome, .. } => Card {
+			Stmt::Tables(TablesSpec { exposure, outcome, .. }) => Card {
 				a: exposure.clone(),
 				b: outcome.clone(),
 				..Card::new(Kind::Table)
@@ -334,42 +357,16 @@ impl Card {
 			Stmt::List { vars, .. } => {
 				Card { a: vars.join(" "), ..Card::new(Kind::List) }
 			}
-			Stmt::MapAreas {
-				agg,
-				var,
-				key,
+			Stmt::MapAreas(m) => Card::from_map_areas(m),
+			Stmt::MapPoints(MapPointsSpec {
+				lat,
+				lon,
+				group,
 				shapes,
-				feature_key,
 				background,
-				points,
+				cluster,
 				..
-			} => {
-				let (lat, lon, point_group) = points
-					.as_ref()
-					.map(|(a, b, g)| {
-						(
-							a.clone(),
-							b.clone(),
-							g.clone().unwrap_or_default(),
-						)
-					})
-					.unwrap_or_default();
-				Card {
-					a: var.clone(),
-					b: key.clone(),
-					file: shapes.clone(),
-					c: feature_key.clone(),
-					agg: agg.clone(),
-					background: *background,
-					lat,
-					lon,
-					point_group,
-					..Card::new(Kind::Map)
-				}
-			}
-			Stmt::MapPoints {
-				lat, lon, group, shapes, background, cluster, ..
-			} => Card {
+			}) => Card {
 				a: lat.clone(),
 				b: lon.clone(),
 				c: group.clone().unwrap_or_default(),
@@ -392,9 +389,13 @@ impl Card {
 				interval: g.interval.clone().unwrap_or_default(),
 				..Card::new(Kind::Chart)
 			},
-			Stmt::Logistic {
-				outcome, terms, match_var: None, weight: None, ..
-			} => Card {
+			Stmt::Logistic(LogisticSpec {
+				outcome,
+				terms,
+				match_var: None,
+				weight: None,
+				..
+			}) => Card {
 				a: outcome.clone(),
 				b: terms_text(terms),
 				..Card::new(Kind::Logistic)
