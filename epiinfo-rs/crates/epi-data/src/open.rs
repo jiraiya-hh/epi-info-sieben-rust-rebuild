@@ -188,8 +188,9 @@ fn pick(
 		None if forms.len() == 1 => read_form(&forms[0]),
 		None if forms.is_empty() && tables.len() == 1 => read_table(&tables[0]),
 		None if !forms.is_empty() => Err(DataError::Format(format!(
-			"this project has several forms; choose one: {}",
-			forms.join(", ")
+			"this project has several forms ({}); name one after a colon, e.g. READ {{file}}:{}",
+			forms.join(", "),
+			forms[0]
 		))),
 		None => Err(DataError::Format(format!("choose a table: {}", tables.join(", ")))),
 	}
