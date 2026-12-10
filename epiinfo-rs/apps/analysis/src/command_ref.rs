@@ -151,7 +151,12 @@ fn reference() -> String {
 			if page.is_none() && note == SAME {
 				note = "";
 			}
-			let link = page.map(guide).unwrap_or_else(|| ADDED.into());
+			let link = match (page, label) {
+				(Some(page), _) => guide(page),
+				// In Epi Info 7 but not in the printed chapter 13.
+				(None, "HEADER") => "In Epi Info 7, not in the printed guide".into(),
+				(None, _) => ADDED.into(),
+			};
 			row(&mut html, label, &link, description, example, note);
 		}
 		html.push_str("</tbody></table>\n");
