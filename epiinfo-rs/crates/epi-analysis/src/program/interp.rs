@@ -1761,6 +1761,12 @@ impl Session {
 					mask,
 				)?;
 			}
+			if strata.is_none() {
+				let all: Vec<&str> = std::iter::once(exposure.as_str())
+					.chain(more.iter().map(String::as_str))
+					.collect();
+				self.attack_rate_table(line, &all, outcome, weight)?;
+			}
 			return Ok(());
 		}
 		if self.groups.contains_key(&exposure.to_ascii_uppercase())
@@ -1819,6 +1825,54 @@ impl Session {
 					.for_each(|x| self.settings.yn(x));
 				self.say(report::crosstab_with(&t, self.settings.show()));
 			}
+		}
+		Ok(())
+	}
+
+	/// After TABLES with several exposures: one attack-rate table for all
+	/// of them (the food-specific table of an outbreak), each line from the
+	/// same 2x2 table as above.
+	fn attack_rate_table(
+		&mut self,
+		line: usize,
+		exposures: &[&str],
+		outcome: &str,
+		weight: &Option<String>,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let mut vars: Vec<Option<&str>> = exposures.iter().map(|e| Some(*e)).collect();
+		vars.extend([Some(outcome), weight.as_deref()]);
+		let cur = weighted(self.current_of(line, &vars)?, weight).map_err(&fail)?;
+		let (mut rows, mut left_out, mut ill) = (Vec::new(), Vec::new(), String::new());
+		for e in exposures {
+			let mut t = crosstab(&cur, e, outcome, None)
+				.map_err(|x| fail(x.to_string()))?;
+			if !t.is_two_by_two() {
+				left_out.push(e.to_string());
+				continue;
+			}
+			t.row_labels
+				.iter_mut()
+				.chain(t.col_labels.iter_mut())
+				.for_each(|x| self.settings.yn(x));
+			let Ok(crate::tables::TableStats::TwoByTwo(r)) = t.stats(0.95) else {
+				continue;
+			};
+			let c = &t.counts;
+			ill.clone_from(&t.col_labels[0]);
+			rows.push(report::AttackRow {
+				exposure: e.to_string(),
+				exposed: t.row_labels[0].clone(),
+				ill_exposed: c[0][0],
+				total_exposed: c[0][0] + c[0][1],
+				ill_unexposed: c[1][0],
+				total_unexposed: c[1][0] + c[1][1],
+				risk_ratio: r.risk_ratio,
+				p: r.exact.map_or(r.chi_uncorrected.p, |x| x.fisher_p_two_tailed),
+			});
+		}
+		if !rows.is_empty() {
+			self.say(report::attack_rates(outcome, &ill, &rows, &left_out, 0.95));
 		}
 		Ok(())
 	}

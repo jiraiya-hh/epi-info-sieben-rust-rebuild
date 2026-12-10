@@ -642,3 +642,16 @@ fn box_plot_strata_in_one_chart() {
 	};
 	assert!(groups.len() >= 2, "{} groups", groups.len());
 }
+
+/// TABLES with several exposures ends with one attack-rate table; an
+/// exposure with more than two values is named as left out.
+#[test]
+fn attack_rate_table_after_several_exposures() {
+	let dir = setup("attack");
+	let s = run(&dir, "READ {outbreak.csv}\nTABLES Sex Age Ill\n");
+	let out = &s.output;
+	let at = out.find("Attack rates: Ill = Yes").expect("attack-rate table");
+	let table = &out[at..];
+	assert!(table.lines().any(|l| l.trim_start().starts_with("Sex ")), "{table}");
+	assert!(table.contains("Left out (not two values): Age"), "{table}");
+}
