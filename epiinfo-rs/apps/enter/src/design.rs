@@ -169,7 +169,7 @@ impl Draft {
 				self.check.trim().to_string(),
 				self.check_message.trim().to_string(),
 			),
-			(RuleKind::Default, self.default.trim().to_string(), String::new()),
+			(RuleKind::Default, starts_as(self.kind, &self.default), String::new()),
 		]
 	}
 
@@ -905,6 +905,26 @@ pub fn sheet_box(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) -> Option<S
 			None
 		}
 	}
+}
+
+/// "Starts as" as typed: for a text or list field a plain value (Iris-setosa)
+/// is taken as text, quotes added; quoted text, functions and keywords
+/// stay as they are.
+fn starts_as(kind: FieldType, typed: &str) -> String {
+	let v = typed.trim();
+	let texty =
+		matches!(
+			kind,
+			FieldType::Text
+				| FieldType::Uppercase | FieldType::Multiline
+				| FieldType::LegalValues | FieldType::CommentLegal
+				| FieldType::Codes
+		);
+	let keyword = v.chars().all(|c| c.is_ascii_uppercase() || c == '_');
+	if !texty || v.is_empty() || v.starts_with('"') || v.contains('(') || keyword {
+		return v.to_string();
+	}
+	format!("\"{}\"", v.replace('"', ""))
 }
 
 /// The fields a sheet will make, with their types, before anything is made.
@@ -1801,6 +1821,16 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn starts_as_adds_quotes_to_plain_text() {
+		assert_eq!(starts_as(FieldType::LegalValues, "Iris-setosa"), "\"Iris-setosa\"");
+		assert_eq!(starts_as(FieldType::Text, "\"done\""), "\"done\"");
+		assert_eq!(starts_as(FieldType::Text, "SYSTEMUSER"), "SYSTEMUSER");
+		assert_eq!(starts_as(FieldType::Number, "5"), "5");
+		assert_eq!(starts_as(FieldType::Date, "SYSTEMDATE"), "SYSTEMDATE");
+		assert_eq!(starts_as(FieldType::Text, ""), "");
+	}
 
 	/// An empty first form goes when a spreadsheet form replaces it; a
 	/// form with fields stays.

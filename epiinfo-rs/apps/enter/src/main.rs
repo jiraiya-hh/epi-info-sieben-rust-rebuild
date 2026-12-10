@@ -2553,7 +2553,12 @@ fn field_widget(
 	let w = |x: f32| if narrow { x * 0.6 } else { x };
 	match d.kind {
 		FieldType::Text | FieldType::Uppercase | FieldType::Number => {
-			let w = w(if d.kind == FieldType::Number { 140.0 } else { 360.0 });
+			// a number keeps room for a coordinate (16.674123) even side by side
+			let w = if d.kind == FieldType::Number {
+				w(140.0).max(110.0)
+			} else {
+				w(360.0)
+			};
 			let hint = match (d.kind, &d.lower, &d.upper) {
 				(FieldType::Number, Some(l), Some(u)) => format!("{l} – {u}"),
 				_ => String::new(),
