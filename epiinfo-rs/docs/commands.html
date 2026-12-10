@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Classic Analysis reference · Epi Info Sieben</title><style>
+body { font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: #141413; background: #fcfcfb; max-width: 760px; margin: 32px auto; padding: 0 18px; line-height: 1.55; font-size: 16px; }
+h1 { font-family: 'Noto Sans', sans-serif; font-size: 28px; margin-bottom: 4px; }
+h2 { font-family: 'Noto Sans', sans-serif; font-size: 19px; margin-top: 34px; border-bottom: 1px solid #e1e0d9; padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+code { background: #f0efea; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+pre { background: #f0efea; padding: 10px 12px; border-radius: 6px; font-size: 14px; overflow-x: auto; }
+.note { background: #f4f3ee; border-left: 3px solid #b0aea5; padding: 8px 12px; font-size: 14px; }
+nav a { margin-right: 12px; white-space: nowrap; }
+table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; font-size: 14px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align: top; }
+</style><h1>Classic Analysis reference</h1>
+<h2>Data</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">READ</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-67</a></td><td>Open a dataset.<pre>READ {data.csv}</pre>Use a CSV export for REDCap. SQL Server, MySQL, MongoDB and Web Survey are unavailable.</td></tr>
+<tr><th scope="row">LIST</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-59</a></td><td>Show the records and their values.<pre>LIST *</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">SELECT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-77</a></td><td>Keep records that meet a condition.<pre>SELECT Age &gt; 18</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">SORT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-81</a></td><td>Order the records by a variable.<pre>SORT Age</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">DEFINE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-35</a></td><td>Create a variable.<pre>DEFINE Adult NUMERIC</pre>Permanent variables live in permanent-variables.json.</td></tr>
+<tr><th scope="row">ASSIGN</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-27</a></td><td>Set a variable from a calculation.<pre>ASSIGN AgeInMonths = Age * 12</pre>The epidemic-week and ID objects are built in. Other Windows DLL calls are unavailable.</td></tr>
+<tr><th scope="row">RECODE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-69</a></td><td>Group values into new categories.<pre>RECODE Age TO AgeGroup&#10;  LOVALUE - 14 = "Child"&#10;  15 - HIVALUE = "Adult"&#10;END</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">IF</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-55</a></td><td>Run commands when a condition is true.<pre>IF Age &gt;= 15 THEN&#10;  ASSIGN Adult = (+)&#10;ELSE&#10;  ASSIGN Adult = (-)&#10;END</pre>In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.</td></tr>
+<tr><th scope="row">TYPEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-85</a></td><td>Add a note to the output.<pre>TYPEOUT "Note"</pre>Text styles appear in saved HTML. The window shows plain text.</td></tr>
+<tr><th scope="row">WRITE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-88</a></td><td>Save variables and records to a file.<pre>WRITE REPLACE "Text" {out.csv} *</pre>Access files are read-only. Write to CSV, Excel, SQLite or PostgreSQL.</td></tr>
+<tr><th scope="row">SUMMARIZE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-82</a></td><td>Write summary counts to a table.<pre>SUMMARIZE N::COUNT() TO Summary</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">MERGE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-63</a></td><td>Combine records that share a key.<pre>MERGE {other.csv} ID::ID</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">RELATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-73</a></td><td>Link records from another table.<pre>RELATE {lab.csv} ID::CaseID</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">DISPLAY</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-46</a></td><td>Show the variables in the dataset.<pre>DISPLAY DBVARIABLES</pre>OUTTABLE saves a session table.</td></tr>
+<tr><th scope="row">HIDE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-20</a></td><td>Hide a variable from the output.<pre>HIDE Age</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">UNHIDE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-20</a></td><td>Show hidden variables again.<pre>UNHIDE *</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">UNDEFINE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-86</a></td><td>Remove a defined variable.<pre>UNDEFINE Adult</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">DELETE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-40</a></td><td>Mark matching records as deleted.<pre>DELETE Age &lt; 0</pre>On read-only sources, changes last for the session.</td></tr>
+<tr><th scope="row">UNDELETE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-87</a></td><td>Restore deleted records.<pre>UNDELETE *</pre>On read-only sources, changes last for the session.</td></tr>
+<tr><th scope="row">CANCEL SORT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-31</a></td><td>Return to the original record order.<pre>CANCEL SORT</pre>Same as Epi Info 7</td></tr>
+</tbody></table>
+<h2>Output</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">ROUTEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-75</a></td><td>Send output to a report file.<pre>ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">CLOSEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-32</a></td><td>Close the report file.<pre>CLOSEOUT</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">HEADER</th><td>Added in Sieben</td><td>Set the report heading.<pre>HEADER 1 "Report title"</pre></td></tr>
+<tr><th scope="row">DIALOG</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-40</a></td><td>Ask for a value while the program runs.<pre>DIALOG "Oldest age to include?" MAXAGE NUMERIC TITLETEXT="Filter"&#10;SELECT Age &lt;= MAXAGE</pre>Input masks are ignored. DBVIEWS lists project forms.</td></tr>
+<tr><th scope="row">SET</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-79</a></td><td>Choose how Analysis handles records and output.<pre>SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = "Yes", "No", "(.)"</pre>STATISTICS changes the detail shown by FREQ and TABLES.</td></tr>
+<tr><th scope="row">RUNPGM</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-76</a></td><td>Run a saved program.<pre>RUNPGM {other.pgm}</pre>Reads programs saved in Epi Info 7 projects. Sieben saves new programs as files.</td></tr>
+<tr><th scope="row">QUIT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-66</a></td><td>Stop the program.<pre>QUIT</pre>The Analysis window stays open.</td></tr>
+</tbody></table>
+<h2>Statistics</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">FREQ</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-49</a></td><td>Count the records for each value.<pre>FREQ Age</pre>Code tables show labels by default.</td></tr>
+<tr><th scope="row">TABLES</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-83</a></td><td>Compare an exposure with an outcome.<pre>TABLES Milk Ill</pre>Missing strata are skipped. Fisher and chi-square p-values can differ.</td></tr>
+<tr><th scope="row">MEANS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-61</a></td><td>Compare group averages.<pre>MEANS Age Sex</pre>OUTTABLE saves group summaries.</td></tr>
+<tr><th scope="row">MATCH</th><td>Added in Sieben</td><td>Analyse matched cases and controls.<pre>MATCH Milk Ill MATCHVAR = Pair</pre>Shows exact and mid-p values and keeps zero or infinite odds ratios.</td></tr>
+<tr><th scope="row">MAP (areas)</th><td>Added in Sieben</td><td>Shade areas by their counts.<pre>MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name</pre></td></tr>
+<tr><th scope="row">MAP (points)</th><td>Added in Sieben</td><td>Plot locations on a map.<pre>MAP POINTS Latitude Longitude * Village</pre></td></tr>
+</tbody></table>
+<h2>Advanced statistics</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">LOGISTIC</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-60</a></td><td>Model the odds of an outcome.<pre>LOGISTIC Ill = Milk Age</pre>With NOINTERCEPT, the first categorical predictor keeps every level.</td></tr>
+<tr><th scope="row">LOGISTIC (matched)</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-60</a></td><td>Model the odds within matched sets.<pre>LOGISTIC Ill = Milk MATCHVAR=Pair</pre>Handles more than one case in a matched set.</td></tr>
+<tr><th scope="row">REGRESS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-72</a></td><td>Fit a linear regression. Add RESIDUALS to plot model diagnostics.<pre>REGRESS Weight = Age</pre>With NOINTERCEPT, the first categorical predictor keeps every level.</td></tr>
+<tr><th scope="row">KMSURVIVAL</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-58</a></td><td>Estimate survival over time by group.<pre>KMSURVIVAL Days = Sex * Event (1)</pre>OUTTABLE saves the life table.</td></tr>
+<tr><th scope="row">COXPH</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-33</a></td><td>Model the hazard of an event over time.<pre>COXPH Days = Age * Event (1)</pre>Time functions affect the fitted model.</td></tr>
+</tbody></table>
+<h2>Graphs</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">Epi curve</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Plot cases by date of onset.<pre>GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Days"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Column</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Compare groups with vertical bars.<pre>GRAPH Age * Sex GRAPHTYPE="Column"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Bar</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Compare counts with horizontal bars.<pre>GRAPH Age GRAPHTYPE="Bar"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Line</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Connect values with a line.<pre>GRAPH Age GRAPHTYPE="Line"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Pie</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Show each category as a share of the total.<pre>GRAPH Age GRAPHTYPE="Pie"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Box Plot</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Show the spread of a variable.<pre>GRAPH Age GRAPHTYPE="Box Plot"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">Scatter</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf">p. 13-52</a></td><td>Plot pairs of measurements.<pre>GRAPH X Y GRAPHTYPE="Scatter"</pre>Same as Epi Info 7</td></tr>
+</tbody></table>
+</html>

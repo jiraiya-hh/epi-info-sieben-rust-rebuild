@@ -3,7 +3,7 @@
 Epi Info 7, rebuilt in Rust for public-health workers. Design forms, enter
 records and analyse data, offline, on Windows, macOS and Linux.
 
-[Download](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest) · [Mac installation](epiinfo-rs/packaging/macos/README.txt) · [User guide](epiinfo-rs/apps/launcher/src/guide.html)
+[Download](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest) · [Mac installation](epiinfo-rs/packaging/macos/README.txt) · [User guide](epiinfo-rs/apps/launcher/src/guide.html) · [Command reference](epiinfo-rs/docs/commands.html)
 
 > **Independent project — not CDC.** This is an independent rebuild. It is
 > not made, endorsed, reviewed or supported by the U.S. Centers for Disease

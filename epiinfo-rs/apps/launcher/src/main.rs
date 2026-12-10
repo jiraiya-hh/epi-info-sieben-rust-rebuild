@@ -74,7 +74,11 @@ fn open_guide() -> String {
 	let dir = epi_ui::settings::dir().unwrap_or_else(std::env::temp_dir);
 	let path = dir.join("guide.html");
 	let _ = std::fs::create_dir_all(&dir);
-	match std::fs::write(&path, GUIDE) {
+	let reference = include_str!("../../../docs/commands.html");
+	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
+	match std::fs::write(dir.join("commands.html"), reference)
+		.and_then(|()| std::fs::write(&path, guide))
+	{
 		Ok(()) => epi_ui::files::open_with_desktop(&path),
 		Err(e) => format!("Could not write the guide: {e}"),
 	}

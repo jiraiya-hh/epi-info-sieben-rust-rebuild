@@ -28,6 +28,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
+#[cfg(test)]
+mod command_ref;
+
 /// Command templates, grouped as in Epi Info's command tree. CAPITALS are
 /// for the user to replace.
 type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
