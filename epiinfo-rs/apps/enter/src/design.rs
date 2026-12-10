@@ -424,6 +424,10 @@ pub struct SheetPlan {
 	pub design: bool,
 	pub data: epi_data::Dataset,
 	pub bring_rows: bool,
+	/// The open form when it is still empty (no fields, no records): it can
+	/// be replaced by this one, so no empty form is left behind.
+	pub empty_form: Option<String>,
+	pub replace_empty: bool,
 }
 
 /// Removals that cannot be undone; the app confirms them first.
@@ -863,10 +867,22 @@ pub fn sheet_box(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) -> Option<S
 				format!("Also bring in its {} record(s)", plan.data.rows()),
 			);
 		}
+		sheet_preview(ui, &plan.template);
+		if let Some(empty) = &plan.empty_form {
+			ui.checkbox(
+				&mut plan.replace_empty,
+				format!("Remove the empty form {empty}"),
+			);
+		}
 		ui.horizontal(|ui| {
 			if ui.button("Make the form").clicked() {
 				let name = plan.form_name.trim().to_string();
-				let r = make_sheet_form(&mut e.project, &name, plan);
+				let mut r = make_sheet_form(&mut e.project, &name, plan);
+				if let (Ok(m), Some(empty), true) =
+					(&mut r, &plan.empty_form, plan.replace_empty)
+				{
+					m.push_str(&remove_empty_form(&mut e.project, empty));
+				}
 				made = Some((name, r));
 			}
 			if ui.button("Cancel").clicked() {
@@ -888,6 +904,43 @@ pub fn sheet_box(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) -> Option<S
 			d.message = format!("Could not make the form: {err}");
 			None
 		}
+	}
+}
+
+/// The fields a sheet will make, with their types, before anything is made.
+fn sheet_preview(ui: &mut egui::Ui, t: &crate::templates::Template) {
+	let fields: Vec<_> = t.pages.iter().flat_map(|(_, f)| f).collect();
+	egui::ScrollArea::vertical().max_height(220.0).id_salt("sheet-preview").show(ui, |ui| {
+		egui::Grid::new("sheet-preview-grid")
+			.num_columns(3)
+			.spacing([16.0, 4.0])
+			.striped(true)
+			.show(ui, |ui| {
+				for f in fields {
+					ui.label(&f.name);
+					ui.label(egui::RichText::new(f.kind.label()).weak());
+					ui.label(egui::RichText::new(f.choices.join(", "))
+						.small()
+						.weak());
+					ui.end_row();
+				}
+			});
+	});
+}
+
+/// Remove an empty form (no fields, no records) after its replacement is
+/// made; the note to add to the message.
+fn remove_empty_form(project: &mut epi_data::project::Project, name: &str) -> String {
+	let removed = project.form(name).and_then(|f| {
+		let empty = f.fields.is_empty() && !project.has_records(&f)?;
+		if empty {
+			project.delete_form(&f)?;
+		}
+		Ok(empty)
+	});
+	match removed {
+		Ok(true) => format!("; the empty form {name} was removed"),
+		_ => String::new(),
 	}
 }
 
@@ -1748,6 +1801,31 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// An empty first form goes when a spreadsheet form replaces it; a
+	/// form with fields stays.
+	#[test]
+	fn empty_form_removed_only_when_empty() {
+		let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let path = dir.join("empty-form.db");
+		let _ = std::fs::remove_file(&path);
+		let mut p = epi_data::project::Project::create(&path, "Iris").unwrap();
+		p.add_form("Iris").unwrap();
+		p.add_form("Kept").unwrap();
+		let kept = p.form("Kept").unwrap();
+		p.add_field(
+			"Kept",
+			kept.pages[0].page_id,
+			&FieldDef::new("Age", "Age", FieldType::Number),
+		)
+		.unwrap();
+		assert!(remove_empty_form(&mut p, "Iris").contains("removed"));
+		assert!(p.form("Iris").is_err());
+		assert_eq!(remove_empty_form(&mut p, "Kept"), "");
+		assert!(p.form("Kept").is_ok());
+	}
 
 	/// Lay the demo out like a paper form: Name beside Case ID, a box
 	/// around Age, Sex and Village. (Also writes the sample for screenshots

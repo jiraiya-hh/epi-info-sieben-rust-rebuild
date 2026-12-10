@@ -3044,7 +3044,20 @@ impl App {
 					.map(|s| s.to_string_lossy().to_string())
 					.unwrap_or_else(|| "Form".into());
 				let taken = self.forms.clone();
-				let form_name = design::name_from_question(&name, &taken);
+				// the name typed beside the button, else one from the file
+				let typed = self.designer.new_form.trim().to_string();
+				let form_name = if typed.is_empty() {
+					design::name_from_question(&name, &taken)
+				} else {
+					typed
+				};
+				let empty_form = self
+					.entry
+					.as_ref()
+					.filter(|e| {
+						e.form.fields.is_empty() && e.records.is_empty()
+					})
+					.map(|e| e.form.name.clone());
 				self.designer.message = match epi_data::open(&p, None)
 					.map_err(|x| x.to_string())
 					.and_then(|data| {
@@ -3059,6 +3072,8 @@ impl App {
 							design,
 							data,
 							bring_rows: true,
+							replace_empty: empty_form.is_some(),
+							empty_form,
 						});
 						"Check the new form below, then press Make the form"
 							.into()
@@ -3865,6 +3880,8 @@ mod tests {
 			design,
 			data,
 			bring_rows: true,
+			empty_form: None,
+			replace_empty: false,
 		});
 		let ctx = egui::Context::default();
 		for w in [800.0, 1600.0] {
