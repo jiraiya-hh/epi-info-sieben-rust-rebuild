@@ -746,37 +746,57 @@ fn ratio_fit(
 	note: Option<&str>,
 ) -> String {
 	let mut o = String::new();
-	let w = f.terms.iter().map(|t| t.name.chars().count()).max().unwrap_or(4).max(8) + 2;
 	let pct = format!("{:.0}%", confidence * 100.0);
 	writeln!(o, "\n  {title}").unwrap();
-	writeln!(
-		o,
-		"\n  {:<w$}{:>13}{:>11}{:>11}{:>13}{:>10}{:>13}{:>14}",
+	// each column as wide as its widest value, so a huge odds ratio never
+	// runs into its confidence limits
+	let or = |v: f64| if v.is_nan() { "*".to_string() } else { num(v) };
+	let head: Vec<String> = [
 		"Term",
 		ratio,
-		format!("{pct} C.I."),
+		&format!("{pct} C.I."),
 		"",
 		"Coefficient",
 		"S. E.",
 		"Z-Statistic",
-		"P-Value"
-	)
-	.unwrap();
-	for t in &f.terms {
-		let or = |v: f64| if v.is_nan() { "*".to_string() } else { num(v) };
-		writeln!(
-			o,
-			"  {:<w$}{:>13}{:>11}{:>11}{:>13}{:>10}{:>13}{:>14}",
-			t.name,
-			or(t.odds_ratio),
-			or(t.lower),
-			or(t.upper),
-			num(t.coef),
-			num(t.se),
-			num(t.z),
-			p(t.p)
-		)
-		.unwrap();
+		"P-Value",
+	]
+	.iter()
+	.map(|s| s.to_string())
+	.collect();
+	let rows: Vec<Vec<String>> =
+		f.terms.iter()
+			.map(|t| {
+				vec![
+					t.name.clone(),
+					or(t.odds_ratio),
+					or(t.lower),
+					or(t.upper),
+					num(t.coef),
+					num(t.se),
+					num(t.z),
+					p(t.p),
+				]
+			})
+			.collect();
+	let min = [10, 13, 11, 11, 13, 10, 13, 14];
+	let w: Vec<usize> = (0..head.len())
+		.map(|c| {
+			let widest = rows.iter().map(|r| r[c].chars().count()).max().unwrap_or(0);
+			min[c].max(widest.max(head[c].chars().count()) + 2)
+		})
+		.collect();
+	o.push('\n');
+	for r in std::iter::once(&head).chain(&rows) {
+		o.push_str("  ");
+		for (c, cell) in r.iter().enumerate() {
+			if c == 0 {
+				o.push_str(&format!("{cell:<0$}", w[0]));
+			} else {
+				o.push_str(&format!("{cell:>0$}", w[c]));
+			}
+		}
+		o.push('\n');
 	}
 	if let Some(n) = note {
 		writeln!(o, "  {n}").unwrap();
