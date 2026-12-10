@@ -167,3 +167,5 @@ that comparison.
 Other suggestions for later review include notarization, a disk image and icon,
 recent data files and sheets, locating a moved READ source, and copying results
 as tables.
+
+The launcher keeps a process handle for each open tool. Bringing its window to the front needs platform-specific window activation, and the desktop can decline the request.
