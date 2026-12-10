@@ -24,7 +24,7 @@ fn difference(name: &str) -> &str {
 		"SET" => "STATISTICS changes the detail shown by FREQ and TABLES.",
 		"TYPEOUT" => "Text styles appear in saved HTML. The window shows plain text.",
 		"WRITE" => "Access files are read-only. Write to CSV, Excel, SQLite or PostgreSQL.",
-		"COXPH" => "Time functions affect the fitted model.",
+		"COXPH" => "Time functions such as AGE :LN(STIME): fit an extended Cox model.",
 		"FREQ" => "Code tables show labels by default.",
 		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
@@ -55,8 +55,23 @@ fn table(html: &mut String, title: &str, column: &str) {
 	writeln!(html, "<h2>{title}</h2><table><thead><tr><th>{column}</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>").unwrap();
 }
 
+/// The printed page ("13-72") opens at its place in the full user guide PDF
+/// (645 pages): each chapter starts at a fixed offset.
 fn guide(page: &str) -> String {
-	format!(r#"<a href="{PDF}">p. {page}</a>"#)
+	let at = page.split_once('-').and_then(|(ch, n)| {
+		let n: u32 = n.trim().split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+		let offset = match ch.trim() {
+			"9" => 345,
+			"13" => 510,
+			"14" => 601,
+			_ => return None,
+		};
+		Some(n + offset)
+	});
+	match at {
+		Some(at) => format!(r#"<a href="{PDF}#page={at}">p. {page}</a>"#),
+		None => format!(r#"<a href="{PDF}">p. {page}</a>"#),
+	}
 }
 
 fn row(html: &mut String, label: &str, guide: &str, description: &str, example: &str, note: &str) {
@@ -128,7 +143,7 @@ fn functions(html: &mut String) {
 
 fn reference() -> String {
 	let style = GUIDE.split_once("<style>").unwrap().1.split_once("</style>").unwrap().0;
-	let mut html = format!("<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Classic Analysis reference · Epi Info Sieben</title><style>{style}pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }} td, th {{ vertical-align: top; }}\n</style><h1>Classic Analysis reference</h1>\n");
+	let mut html = format!("<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Classic Analysis reference · Epi Info Sieben</title><style>{style}pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }} td, th {{ vertical-align: top; }}\n</style><h1>Classic Analysis reference</h1>\n<p>Commands and functions work as they do in Epi Info 7. The page number opens the same command in CDC's Epi Info 7 user guide. Where Sieben differs, the last column says how.</p>\n");
 	let mut pages = std::collections::HashMap::new();
 	for line in CH13.lines().filter(|line| line.starts_with("| 13-")) {
 		let mut cells = line.trim_matches('|').split('|').map(str::trim);
@@ -154,7 +169,7 @@ fn reference() -> String {
 			let link = match (page, label) {
 				(Some(page), _) => guide(page),
 				// In Epi Info 7 but not in the printed chapter 13.
-				(None, "HEADER") => "In Epi Info 7, not in the printed guide".into(),
+				(None, "HEADER") => guide("9-60"),
 				(None, _) => ADDED.into(),
 			};
 			row(&mut html, label, &link, description, example, note);
