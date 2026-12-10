@@ -1526,7 +1526,8 @@ impl App {
 				}
 			}
 		}
-		let clicked = egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+		// sideways too: a wide form never hides a field
+		let clicked = egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
 			ui.set_max_width(760.0);
 			e.split_locations();
 			e.calculate();
@@ -1981,26 +1982,29 @@ fn fields_grid(
 	            clicked: &mut Option<usize>,
 	            k: usize,
 	            rows: &[Vec<usize>]| {
-		let cols = rows.iter().map(Vec::len).max().unwrap_or(1) * 2;
-		egui::Grid::new((id, k))
-			.num_columns(cols)
-			.spacing([16.0, 8.0])
-			.min_col_width(if cols > 2 { 110.0 } else { 150.0 })
-			.show(ui, |ui| {
-				for row in rows {
-					let multi = row.len() > 1;
-					// draw every cell; the last one clicked wins
-					*clicked = row.iter().fold(*clicked, |c, &i| {
-						cell(
-							ui, id, form, i, buf, errors, calc, extra,
-							&gps, multi,
-						)
-						.then_some(i)
-						.or(c)
-					});
-					ui.end_row();
-				}
-			});
+		// rows of headings only sit outside the grid, so a long heading
+		// does not widen every field column (imported Epi Info 7 forms ran
+		// off the right edge); the field rows between them share a grid
+		let heading = |row: &Vec<usize>| {
+			row.iter().all(|&i| form.fields[i].def.kind == FieldType::Label)
+		};
+		for (part, rows) in rows.chunk_by(|a, b| heading(a) == heading(b)).enumerate() {
+			if heading(&rows[0]) {
+				headings(ui, form, rows);
+				continue;
+			}
+			let cols = rows.iter().map(Vec::len).max().unwrap_or(1) * 2;
+			egui::Grid::new((id, k, part))
+				.num_columns(cols)
+				.spacing([16.0, 8.0])
+				.min_col_width(if cols > 2 { 110.0 } else { 150.0 })
+				.show(ui, |ui| {
+					let hit = grid_rows(
+						ui, id, form, rows, buf, errors, calc, extra, &gps,
+					);
+					*clicked = hit.or(*clicked);
+				});
+		}
 	};
 	for (k, (g, rows)) in blocks.iter().enumerate() {
 		match g {
@@ -2028,6 +2032,40 @@ fn fields_grid(
 		}
 	}
 	clicked
+}
+
+/// The rows of one grid; the field whose button or choice was pressed
+/// (the last one, if several).
+#[allow(clippy::too_many_arguments)]
+fn grid_rows(
+	ui: &mut egui::Ui,
+	id: &str,
+	form: &epi_data::project::Form,
+	rows: &[Vec<usize>],
+	buf: &mut [String],
+	errors: &[(usize, String)],
+	calc: &[bool],
+	extra: &Extra,
+	gps: &[(usize, usize)],
+) -> Option<usize> {
+	let mut clicked = None;
+	for row in rows {
+		let multi = row.len() > 1;
+		for &i in row {
+			if cell(ui, id, form, i, buf, errors, calc, extra, gps, multi) {
+				clicked = Some(i);
+			}
+		}
+		ui.end_row();
+	}
+	clicked
+}
+
+/// Rows of headings only, each heading on its own line.
+fn headings(ui: &mut egui::Ui, form: &epi_data::project::Form, rows: &[Vec<usize>]) {
+	for &i in rows.iter().flatten() {
+		ui.label(egui::RichText::new(&form.fields[i].def.prompt).heading());
+	}
 }
 
 /// A button per choice; returns the one clicked.
