@@ -20,6 +20,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 ## Next release notes (draft)
 
 - Hover over an Analysis command to see what it does and an example.
+- In Enter, tab to a list and type a letter to pick a choice. Type it again for the next match.
 
 ## Release notes for 0.1.10
 

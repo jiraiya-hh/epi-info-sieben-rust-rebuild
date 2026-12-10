@@ -2645,6 +2645,49 @@ fn date_widget(
 	});
 }
 
+/// Read a typed letter only while this list has keyboard focus.
+fn typed_letter(response: &egui::Response) -> Option<char> {
+	if !response.has_focus() {
+		return None;
+	}
+	response.ctx.input(|input| {
+		input.events.iter().find_map(|event| {
+			let egui::Event::Text(s) = event else { return None };
+			let mut chars = s.chars();
+			let c = chars.next()?;
+			(chars.next().is_none() && c.is_alphanumeric()).then_some(c)
+		})
+	})
+}
+
+/// Search after the current choice and wrap once at the end.
+fn next_choice<'a>(
+	choices: impl Iterator<Item = (usize, &'a str)>,
+	current: Option<usize>,
+	letter: char,
+	comment: bool,
+) -> Option<usize> {
+	let prefix = letter.to_lowercase().to_string();
+	let mut first = None;
+	for (i, value) in choices {
+		let caption = if comment {
+			value.split_once('-').map_or(value, |(_, label)| label.trim())
+		} else {
+			value
+		};
+		if !value.to_lowercase().starts_with(&prefix)
+			&& !caption.to_lowercase().starts_with(&prefix)
+		{
+			continue;
+		}
+		if current.is_none_or(|at| i > at) {
+			return Some(i);
+		}
+		first.get_or_insert(i);
+	}
+	first
+}
+
 /// A list of choices (legal values or comment legal). True when chosen.
 fn legal_widget(
 	ui: &mut egui::Ui,
@@ -2654,7 +2697,7 @@ fn legal_widget(
 ) -> bool {
 	let mut choice = false;
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
-	egui::ComboBox::from_id_salt(("combo", i.0, i.1))
+	let combo = egui::ComboBox::from_id_salt(("combo", i.0, i.1))
 		.width(240.0)
 		.selected_text(shown)
 		.show_ui(ui, |ui| {
@@ -2670,6 +2713,16 @@ fn legal_widget(
 					.clicked();
 			}
 		});
+	if let Some(letter) = typed_letter(&combo.response) {
+		let current = d.choices.iter().position(|c| c == text);
+		let choices = d.choices.iter().map(String::as_str).enumerate();
+		if let Some(i) =
+			next_choice(choices, current, letter, d.kind == FieldType::CommentLegal)
+		{
+			text.clone_from(&d.choices[i]);
+			return true;
+		}
+	}
 	choice
 }
 
@@ -2706,7 +2759,17 @@ fn codes_widget(
 	let mut choice = false;
 	let w = |x: f32| if narrow { x * 0.6 } else { x };
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
-	egui::ComboBox::from_id_salt(("codes", i.0, i.1))
+	let rows = || {
+		let mut seen = std::collections::HashSet::new();
+		d.code_table.iter().skip(1).filter(move |row| {
+			row.first().is_some_and(|v| {
+				!v.trim().is_empty()
+					&& only.is_none_or(|o| o.contains(v))
+					&& seen.insert(v.as_str())
+			})
+		})
+	};
+	let combo = egui::ComboBox::from_id_salt(("codes", i.0, i.1))
 		.width(w(240.0))
 		.selected_text(shown)
 		.show_ui(ui, |ui| {
@@ -2714,15 +2777,8 @@ fn codes_widget(
 			let head = d.code_table.first().cloned().unwrap_or_default();
 			// each choice once (a state has a row per county), and only
 			// those allowed by the field that narrows it
-			let mut seen = std::collections::HashSet::new();
-			for row in d.code_table.iter().skip(1) {
-				let v = row.first().cloned().unwrap_or_default();
-				if v.trim().is_empty()
-					|| !seen.insert(v.clone()) || only
-					.is_some_and(|o| !o.contains(&v))
-				{
-					continue;
-				}
+			for row in rows() {
+				let v = &row[0];
 				// what else this choice fills, as a hint
 				let fills: Vec<String> = head
 					.iter()
@@ -2731,12 +2787,53 @@ fn codes_widget(
 					.map(|(h, c)| format!("{h}: {c}"))
 					.collect();
 				choice |= ui
-					.selectable_value(text, v.clone(), &v)
+					.selectable_value(text, v.clone(), v)
 					.on_hover_text(fills.join(", "))
 					.clicked();
 			}
 		});
+	if let Some(letter) = typed_letter(&combo.response) {
+		let values: Vec<_> = rows().map(|r| r[0].as_str()).collect();
+		let current = values.iter().position(|&v| v == text.as_str());
+		if let Some(i) =
+			next_choice(values.iter().copied().enumerate(), current, letter, false)
+		{
+			*text = values[i].to_owned();
+			return true;
+		}
+	}
 	choice
+}
+
+/// Options display their labels and store their positions, starting at zero.
+fn option_widget(ui: &mut egui::Ui, choices: &[String], text: &mut String) -> bool {
+	let mut changed = false;
+	ui.horizontal_wrapped(|ui| {
+		for (i, label) in choices.iter().enumerate() {
+			let radio = ui.radio(text.parse().ok() == Some(i), label);
+			let index = if radio.clicked() {
+				Some(i)
+			} else {
+				typed_letter(&radio).and_then(|letter| {
+					next_choice(
+						choices.iter().map(String::as_str).enumerate(),
+						text.parse().ok(),
+						letter,
+						false,
+					)
+				})
+			};
+			if let Some(index) = index {
+				*text = index.to_string();
+				changed = true;
+			}
+		}
+		if !text.is_empty() && ui.small_button("clear").clicked() {
+			text.clear();
+			changed = true;
+		}
+	});
+	changed
 }
 
 /// The input for one field; edits `text` (see model::Buffer).
@@ -2793,21 +2890,7 @@ fn field_widget(
 				*text = if on { "Yes".into() } else { "No".into() };
 			}
 		}
-		FieldType::Option => {
-			ui.horizontal_wrapped(|ui| {
-				for (k, c) in d.choices.iter().enumerate() {
-					let ks = k.to_string();
-					if ui.radio(*text == ks, c).clicked() {
-						choice = true;
-						*text = ks;
-					}
-				}
-				if !text.is_empty() && ui.small_button("clear").clicked() {
-					choice = true;
-					text.clear();
-				}
-			});
-		}
+		FieldType::Option => choice |= option_widget(ui, &d.choices, text),
 		FieldType::LegalValues | FieldType::CommentLegal => {
 			choice |= legal_widget(ui, i, d, text)
 		}
@@ -4014,6 +4097,59 @@ mod tests {
 			again.designer.existing.as_deref(),
 			Some(p.display().to_string().as_str())
 		);
+	}
+
+	#[test]
+	fn tab_and_type_in_demo_lists() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let path = dir.join("type-in-demo.db");
+		let _ = std::fs::remove_file(&path);
+		model::create_demo(&path).unwrap();
+		let form = Project::open(&path).unwrap().form("Outbreak").unwrap();
+		for (name, letter, want) in [
+			("Village", "d", "Demoso"),
+			("Sex", "f", "2- Female"),
+			("Outcome", "r", "0"),
+		] {
+			let def = &form.fields.iter().find(|f| f.def.name == name).unwrap().def;
+			let ctx = egui::Context::default();
+			let mut value = String::new();
+			let tab = egui::Event::Key {
+				key: egui::Key::Tab,
+				physical_key: None,
+				pressed: true,
+				repeat: false,
+				modifiers: Default::default(),
+			};
+			for events in [vec![], vec![tab], vec![egui::Event::Text(letter.into())]] {
+				let input = egui::RawInput { events, ..Default::default() };
+				let mut output = ctx.run_ui(input, |ui| {
+					field_widget(
+						ui,
+						("field", 0),
+						def,
+						&mut value,
+						false,
+						None,
+					);
+				});
+				output.textures_delta.clear();
+			}
+			assert_eq!(value, want, "{name}");
+		}
+	}
+
+	#[test]
+	fn repeated_initial_wraps() {
+		let names = ["Aye", "Bo", "Aung"];
+		for (current, want) in [(None, 0), (Some(0), 2), (Some(2), 0)] {
+			assert_eq!(
+				next_choice(names.into_iter().enumerate(), current, 'a', false),
+				Some(want)
+			);
+		}
 	}
 
 	#[test]
