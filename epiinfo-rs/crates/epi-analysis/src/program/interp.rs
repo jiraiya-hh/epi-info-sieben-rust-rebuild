@@ -50,7 +50,7 @@ enum WriteTarget {
 }
 
 /// A READ dialog preview, moved into the session when its source still matches.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ReadPreview {
 	path: PathBuf,
 	table: Option<String>,
@@ -79,6 +79,21 @@ impl ReadPreview {
 		let modified = Self::modified(&path);
 		let data = epi_data::open(&path, table.as_deref())?;
 		Ok(Self { path, table, modified, data })
+	}
+
+	/// Keep the raw data for Dashboard refresh. Each run may recode its own copy.
+	pub fn for_refresh(
+		cache: &mut Option<Self>,
+		path: PathBuf,
+		table: Option<String>,
+	) -> Result<Option<Self>, epi_data::DataError> {
+		if !cache.as_ref().is_some_and(|r| r.matches(&path, &table)) {
+			*cache = None;
+			if Self::modified(&path).is_some() {
+				*cache = Some(Self::open(path, table)?);
+			}
+		}
+		Ok(cache.clone())
 	}
 
 	fn matches(&self, path: &Path, table: &Option<String>) -> bool {

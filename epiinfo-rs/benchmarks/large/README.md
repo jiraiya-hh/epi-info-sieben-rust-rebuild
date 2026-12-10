@@ -41,3 +41,27 @@ CSV, from opening the preview to receiving the finished Analysis session.
 Both runs returned 287,783 rows. A matching preview saves one full read.
 Remote databases, PRJ pointers and SQLite files with an active WAL are
 read again because the selected file's timestamp cannot track their data.
+
+## Enter and Dashboard on a large project
+
+Enter's form-from-spreadsheet code made a one-page Cases form from the
+same CSV. A SQLite transaction filled its base and page tables in CSV
+order, preserving missing values. Temporary debug-build tests timed the
+application methods after setup, without drawing a window. Each column
+shows one run on the same project. Navigation averaged 10 next/previous
+pairs between two saved records. Find searched Village for "Village 001"
+and returned 715 records both times. The three cards were FREQ Sex,
+TABLES Sex Ill and MEANS Weight.
+
+| Action | Before | After |
+|---|---:|---:|
+| Enter open form | 0.590 s | 0.566 s |
+| Enter next/previous, per step | 1.05 ms | 1.05 ms |
+| Enter Find | 43.14 s | 7.62 s |
+| Dashboard open saved dashboard | 12.73 s | 12.85 s |
+| Dashboard refresh | 12.31 s | 3.58 s |
+
+Find reads the search and result fields and keeps the original record
+numbers. Dashboard keeps a copy of the raw data between refreshes and
+runs all three cards again. The copy costs memory while the dashboard is
+open. Changes to the file timestamp or selected table trigger a new read.

@@ -19,6 +19,7 @@ const DEFAULT_FILE: &str = "~/Documents/EpiInfo/dashboard.pgm";
 
 struct App {
 	dash: Dashboard,
+	read_cache: Option<epi_analysis::program::interp::ReadPreview>,
 	/// The dashboard file (open / save), as typed.
 	file: String,
 	results: Option<Results>,
@@ -60,6 +61,7 @@ impl App {
 		let file = if data.is_some() { None } else { file };
 		let mut app = App {
 			dash: Dashboard::default(),
+			read_cache: None,
 			file: file.clone().unwrap_or_else(|| DEFAULT_FILE.into()),
 			results: None,
 			error: None,
@@ -192,7 +194,7 @@ impl App {
 		if self.dash.source.trim().is_empty() {
 			return;
 		}
-		match self.dash.run(&self.base()) {
+		match self.dash.run_cached(&self.base(), &mut self.read_cache) {
 			Ok(r) => {
 				self.status = format!(
 					"{} of {} records{}. Updated {}.",

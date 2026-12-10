@@ -4,6 +4,7 @@
 //! recodes, SELECT, then the cards) that the Analysis window can also run,
 //! and every number matches Analysis.
 
+use epi_analysis::program::interp::ReadPreview;
 use epi_analysis::program::{
 	parse, LogisticSpec, MapAreasSpec, MapPointsSpec, Session, Stmt, TablesSpec,
 };
@@ -1052,9 +1053,22 @@ impl Dashboard {
 	}
 
 	/// Read the data, apply the filter and run every card.
+	#[cfg(test)]
 	pub fn run(&self, base: &Path) -> Result<Results, String> {
+		self.run_cached(base, &mut None)
+	}
+
+	pub fn run_cached(
+		&self,
+		base: &Path,
+		cache: &mut Option<ReadPreview>,
+	) -> Result<Results, String> {
 		let mut s = Session::new(base.to_path_buf());
 		let read = parse(&self.read_line()).map_err(|e| e.to_string())?;
+		let path = epi_data::resolve(base, self.source.trim());
+		let table = (!self.form.trim().is_empty()).then(|| self.form.trim().to_string());
+		s.read_preview =
+			ReadPreview::for_refresh(cache, path, table).map_err(|e| e.to_string())?;
 		s.run(&read).map_err(|e| e.message)?;
 		let total = s.data.as_ref().map_or(0, |d| d.rows());
 		// the recoded variables (one that cannot run is reported, not fatal)
@@ -1163,6 +1177,26 @@ mod tests {
 
 	fn tests_dir() -> PathBuf {
 		PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests")
+	}
+
+	#[test]
+	fn refresh_reads_a_changed_source() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().join("cases.csv");
+		std::fs::write(&path, "Age\n10\n").unwrap();
+		let dash = Dashboard::from_program("READ {cases.csv}\nMEANS Age").unwrap();
+		let mut cache = None;
+		let run = |cache: &mut _| dash.run_cached(dir.path(), cache).unwrap();
+		let first = run(&mut cache);
+		assert_eq!(run(&mut cache).cards[0].text, first.cards[0].text);
+		std::fs::write(&path, "Age\n10\n20\n").unwrap();
+		std::fs::File::options()
+			.write(true)
+			.open(&path)
+			.unwrap()
+			.set_modified(std::time::UNIX_EPOCH)
+			.unwrap();
+		assert_eq!(run(&mut cache).total, 2);
 	}
 
 	#[test]

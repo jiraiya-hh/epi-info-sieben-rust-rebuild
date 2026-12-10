@@ -237,7 +237,19 @@ impl FindView {
 				.filter(|f| f.def.kind.has_data() && f.def.kind != FieldType::Image)
 				.map(|f| f.def.clone())
 				.collect();
-		let all = match e.project.load_all(&e.form) {
+		// the chosen fields, then the first few others, to tell records apart
+		let mut cols: Vec<String> = self.chosen.iter().map(|(n, _)| n.clone()).collect();
+		for f in data.iter().filter(|f| f.kind != FieldType::Grid) {
+			if cols.len() >= 6 {
+				break;
+			}
+			if !cols.iter().any(|c| c.eq_ignore_ascii_case(&f.name)) {
+				cols.push(f.name.clone());
+			}
+		}
+		let mut form = e.form.clone();
+		form.fields.retain(|f| cols.iter().any(|c| c.eq_ignore_ascii_case(&f.def.name)));
+		let all = match e.project.load_all(&form) {
 			Ok(a) => a,
 			Err(err) => {
 				self.message = format!("Could not read the records: {err}");
@@ -252,20 +264,14 @@ impl FindView {
 			})
 			.collect();
 		let found = search(&data, rows, &self.chosen);
-		// the chosen fields, then the first few others, to tell records apart
-		let mut cols: Vec<String> = self.chosen.iter().map(|(n, _)| n.clone()).collect();
-		for f in data.iter().filter(|f| f.kind != FieldType::Grid) {
-			if cols.len() >= 6 {
-				break;
-			}
-			if !cols.iter().any(|c| c.eq_ignore_ascii_case(&f.name)) {
-				cols.push(f.name.clone());
-			}
-		}
-		self.hits = found
+		let found: std::collections::HashSet<_> = found.into_iter().collect();
+		self.hits = e
+			.records
 			.iter()
-			.filter_map(|g| {
-				let k = e.records.iter().position(|r| &r.global_id == g)?;
+			.enumerate()
+			.filter(|(_, r)| found.contains(&r.global_id))
+			.filter_map(|(k, r)| {
+				let g = &r.global_id;
 				let vals = all.get(g)?;
 				let cells = cols
 					.iter()
