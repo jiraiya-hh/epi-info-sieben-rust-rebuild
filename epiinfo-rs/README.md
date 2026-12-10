@@ -15,7 +15,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   ([guide.html](apps/launcher/src/guide.html)).
 - **Check it:** [docs/feature-check.md](docs/feature-check.md), tool by tool.
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
-  [HOW_WE_BUILT.md](HOW_WE_BUILT.md).
+  [PRINCIPLES.md](PRINCIPLES.md).
 
 ## Next release notes (draft)
 

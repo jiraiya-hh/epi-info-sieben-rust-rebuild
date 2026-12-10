@@ -1,4 +1,4 @@
-# How Epi Info Sieben was made
+# Who made Epi Info Sieben, and its limits
 
 > **Independent project — not CDC.** This is an independent rebuild. It is not
 > made, endorsed, reviewed or supported by the U.S. Centers for Disease Control
@@ -100,9 +100,25 @@ Things kept as they were: Epi Info 7's project layout (`metaViews`,
 `metaFields`, page tables), its check code, its Analysis command language,
 and its sample projects as test data.
 
+## The order of the work
+
+One piece at a time, each tested before the next.
+
+| Step | What | How it was checked |
+|---|---|---|
+| 1 | Statistics and StatCalc | CDC's C# on hundreds of cases per function; R |
+| 2 | Reading data: CSV, Excel, SQLite, `.mdb` | All 19 CDC sample projects: 670 tables, 60,578 rows, against mdbtools |
+| 3 | The Analysis language and window | Each command against Epi Info's output and R |
+| 4 | Enter, the Form Designer, check code | Round trips through Epi Info 7's tables; "nothing half-saved" tests |
+| 5 | Dashboard, maps, PostgreSQL | Sample projects; John Snow and Maryland maps; tests on SQLite and PostgreSQL |
+| 6 | Nutrition | WHO and CDC growth references against R's `anthro` |
+| 7 | Downloads and the start window | Builds for Windows, macOS and Linux on every push |
+| 8 | Clean-up | Kernel style throughout; `clippy` from 171 warnings to none |
+| 9 | Field test fixes | A Mac tester's report on real Epi Info 7 data (EColi) |
+
 ## How the work ran
 
-1. **Plan.** A short written plan per batch (`HOW_WE_BUILT.md`,
+1. **Plan.** A short written plan per batch (`PRINCIPLES.md`,
    `docs/next-version.md`, `docs/anthstat.md`), measured against the
    Epi Info 7 user guide chapter by chapter.
 2. **Build in small commits.** One task per commit, in a separate worktree.
@@ -114,7 +130,7 @@ and its sample projects as test data.
 4. **Decide.** Questions of judgement went to the lead and, when they were
    about scope, licences or users, to the owner.
 5. **Release.** Only after review, with all tests passing on SQLite and
-   PostgreSQL, and only when there were at least three fixes or a real
+   PostgreSQL, and only when a whole batch was done or there was a real
    need. GitHub Actions built the Windows, macOS and Linux downloads.
 
 ## How we kept to Epi Info 7's philosophy
@@ -124,7 +140,7 @@ intent; CDC's C# and VB.NET in `cdc-epi-info-7/` were the specification for
 exact behaviour. The principles (tools for health workers without an IT
 background, the form designs the database, check code protects the data,
 the tools work as one, every number checked) are set out in
-[HOW_WE_BUILT.md](../HOW_WE_BUILT.md#1-how-it-runs-epi-infos-way); differences
+[PRINCIPLES.md](../PRINCIPLES.md#1-how-it-runs-epi-infos-way); differences
 from Epi Info 7 are listed in the [README](../README.md#where-results-differ-from-epi-info-7).
 
 ## Limits

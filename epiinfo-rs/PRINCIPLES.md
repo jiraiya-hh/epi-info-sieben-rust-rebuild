@@ -1,4 +1,4 @@
-# How Epi Info Sieben is made
+# Epi Info Sieben: principles
 
 Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or
 endorsed it. Epi Info 7 is the reference.
@@ -6,7 +6,8 @@ endorsed it. Epi Info 7 is the reference.
 This note is for anyone who joins the work. It says what we believe, how we
 make each piece, and what comes next. Two ideas run through it: the
 program should *work* the way Epi Info 7 works, and the code should be
-*written* the way the Linux kernel is written.
+*written* the way the Linux kernel is written. Who did the work, and its
+limits, are in [docs/who-made-it.md](docs/who-made-it.md).
 
 ## 1. How it runs: Epi Info's way
 
@@ -103,41 +104,20 @@ Then: one small commit, every test passing, and a screenshot to look at.
 Every window takes `--screenshot out.png`, so a change is checked by
 looking, not guessing.
 
-## 4. How it was built
-
-One piece at a time, each tested before the next.
-
-| Step | What | How it was checked |
-|---|---|---|
-| 1 | Statistics and StatCalc | CDC's C# on hundreds of cases per function; R |
-| 2 | Reading data: CSV, Excel, SQLite, `.mdb` | All 19 CDC sample projects: 670 tables, 60,578 rows, against mdbtools |
-| 3 | The Analysis language and window | Each command against Epi Info's output and R |
-| 4 | Enter, the Form Designer, check code | Round trips through Epi Info 7's tables; "nothing half-saved" tests |
-| 5 | Dashboard, maps, PostgreSQL | Sample projects; John Snow and Maryland maps; tests on SQLite and PostgreSQL |
-| 6 | Nutrition | WHO and CDC growth references against R's `anthro` |
-| 7 | Downloads and the start window | Builds for Windows, macOS and Linux on every push |
-| 8 | Clean-up | Kernel style throughout; `clippy` from 171 warnings to none |
-| 9 | Field test fixes | A Mac tester's report on real Epi Info 7 data (EColi) |
-
-Who did the work, and its limits, are in
-[docs/how-it-was-made.md](docs/how-it-was-made.md).
-
-## 5. What comes next
+## 4. What comes next
 
 In order of value to a field team:
 
 1. **Testing on real machines.** Windows laptops in particular, and the
    speed comparison with Epi Info 7 (DEVELOPING.md).
-2. **Small help for beginners.** An example beside each Analysis command;
-   choosing from a list by typing its first letter.
-3. **Maps.** Dot density and zones.
-4. **Translations.** Into any language; translators choose which comes first.
+2. **Maps.** Dot density and zones.
+3. **Translations.** Into any language; translators choose which comes first.
 
 The detailed plan is in [docs/next-version.md](docs/next-version.md).
 Left out on purpose: Web Survey and the Android companion, since this is a
 local tool. Maybe later: the Data Packager.
 
-## 6. Rules for anyone working on it
+## 5. Rules for anyone working on it
 
 - Epi Info 7 is the reference. Read the guide and CDC's code first.
 - Decide the check before the code.
