@@ -614,3 +614,19 @@ READ {other.csv}
 	assert_eq!(numbers(&s, "X"), [Some(8.0), Some(8.0)]);
 	assert!(s.data.as_ref().unwrap().column("W").is_none());
 }
+
+/// RECODE written on one line gives the same result as on several lines.
+#[test]
+fn recode_on_one_line() {
+	let dir = setup("recode1");
+	let many = run(
+		&dir,
+		"READ {outbreak.csv}\nRECODE Age TO B\n LOVALUE - 17 = \"young\"\n 18 - HIVALUE = \"old\"\nEND\n",
+	);
+	let one = run(
+		&dir,
+		"READ {outbreak.csv}\nRECODE Age TO B LOVALUE - 17 = \"young\" 18 - HIVALUE = \"old\" END\nFREQ B\n",
+	);
+	assert_eq!(texts(&one, "B"), texts(&many, "B"));
+	assert!(texts(&one, "B").iter().any(Option::is_some));
+}

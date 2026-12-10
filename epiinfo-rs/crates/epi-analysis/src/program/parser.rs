@@ -2213,7 +2213,11 @@ impl Parser {
 			let lhs = self.recode_from()?;
 			self.expect_op("=")?;
 			rules.push((lhs, self.expr()?));
-			self.end_line()?;
+			// rules on one line work too, as in Epi Info 7:
+			// RECODE X TO Y LOVALUE - 2 = "a" 2 - 5 = "b" END
+			if self.at_eol() {
+				self.end_line()?;
+			}
 		}
 		self.pos += 1; // END
 		self.end_line()?;
