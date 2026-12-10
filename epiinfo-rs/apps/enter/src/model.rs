@@ -230,6 +230,8 @@ pub struct Entry {
 	/// What the buffer held when loaded (to know whether it changed).
 	pub saved: Buffer,
 	pub errors: Vec<(usize, String)>,
+	/// The values when `errors` were found: a field's error goes once it changes.
+	errors_at: Buffer,
 	pub page: usize,
 	/// The form's rules, ready to evaluate: (field index, kind, expression, message).
 	pub rules: Vec<(usize, RuleKind, Expr, String)>,
@@ -669,6 +671,7 @@ impl Entry {
 			records,
 			at: Position::New,
 			errors: Vec::new(),
+			errors_at: Vec::new(),
 			page: 0,
 			rules: Vec::new(),
 			rule_problems: Vec::new(),
@@ -752,6 +755,7 @@ impl Entry {
 				Ok(v) => v,
 				Err(errs) => {
 					self.errors = errs;
+					self.errors_at = self.buf.clone();
 					return Ok(None);
 				}
 			};
@@ -1267,6 +1271,13 @@ impl Entry {
 		self.buf != self.saved
 	}
 
+	/// Drop the message of a field once it has been changed (its value is
+	/// checked again on the next save), so no old red message stays.
+	pub fn drop_fixed_errors(&mut self) {
+		let (buf, at) = (&self.buf, &self.errors_at);
+		self.errors.retain(|(i, _)| buf.get(*i) == at.get(*i));
+	}
+
 	/// Save the record being edited (if it changed). On a problem, the
 	/// field errors are kept and `false` returned.
 	pub fn save(&mut self) -> Result<bool, DataError> {
@@ -1292,6 +1303,7 @@ impl Entry {
 			Ok(v) => v,
 			Err(errs) => {
 				self.errors = errs;
+				self.errors_at = self.buf.clone();
 				(
 					self.buf,
 					self.cc_vars,

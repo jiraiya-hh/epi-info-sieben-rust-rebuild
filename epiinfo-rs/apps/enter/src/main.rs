@@ -1549,6 +1549,7 @@ impl App {
 				},
 			)
 		});
+		e.drop_fixed_errors();
 		if let Some(i) = clicked.inner {
 			if e.form.fields[i].def.kind == FieldType::Related {
 				self.open_related(i);
@@ -3554,6 +3555,38 @@ mod tests {
 		let entry = app.entry.as_ref().unwrap();
 		assert_eq!(entry.buf[name], "unsaved name");
 		assert!(!entry.errors.is_empty());
+	}
+
+	/// A required field's message goes once the field is filled in, and
+	/// opening the Dashboard with unsaved typing asks instead of saving.
+	#[test]
+	fn fixed_field_loses_its_message_and_leaving_asks() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let path = dir.join("fixed-message.db");
+		let _ = std::fs::remove_file(&path);
+		model::create_demo(&path).unwrap();
+		let mut app =
+			App::new(Some(path.display().to_string()), Some("Outbreak".into()), None);
+		let e = app.entry.as_mut().unwrap();
+		let before = e.records.len();
+		e.go(Position::New).unwrap();
+		let idx = |e: &Entry, n: &str| {
+			e.form.fields.iter().position(|f| f.def.name == n).unwrap()
+		};
+		let (name, case) = (idx(e, "Name"), idx(e, "CaseID"));
+		e.buf[name] = "half typed".into(); // CaseID is required
+		assert!(!app.save_current());
+		let e = app.entry.as_mut().unwrap();
+		assert!(e.errors.iter().any(|(i, _)| *i == case));
+		e.buf[case] = "z9".into();
+		e.drop_fixed_errors();
+		assert!(!e.errors.iter().any(|(i, _)| *i == case));
+		// More → Dashboard: nothing saved, the question is asked
+		app.open_in("Dashboard", &[]);
+		assert!(matches!(app.leaving, Some(Leave::Open(..))));
+		assert_eq!(app.entry.as_ref().unwrap().records.len(), before);
 	}
 
 	/// Last time's unsaved typing comes back on the right record, not yet

@@ -1387,11 +1387,25 @@ End-Field
 		for fever in ["", "false", "0"] {
 			let mut buf = vec!["102".to_string(), fever.to_string()];
 			let mut vars = Vec::new();
-			let fx = run_on(&p, &Scope::Field("FeverTemp".into()), When::After, &f, &mut buf, &mut vars);
+			let fx = run_on(
+				&p,
+				&Scope::Field("FeverTemp".into()),
+				When::After,
+				&f,
+				&mut buf,
+				&mut vars,
+			);
 			assert_eq!(fx.dialogs.len(), 1, "Fever = {fever:?}: {:?}", fx.problems);
 		}
 		let mut buf = vec!["102".to_string(), "true".to_string()];
-		let fx = run_on(&p, &Scope::Field("FeverTemp".into()), When::After, &f, &mut buf, &mut Vec::new());
+		let fx = run_on(
+			&p,
+			&Scope::Field("FeverTemp".into()),
+			When::After,
+			&f,
+			&mut buf,
+			&mut Vec::new(),
+		);
 		assert!(fx.dialogs.is_empty());
 	}
 
