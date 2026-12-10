@@ -3442,6 +3442,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::report::bar(ui, "enter");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
 		// first, so full-window screens (pin, running) can be captured too
@@ -3640,7 +3641,9 @@ fn main() -> eframe::Result {
 			}
 			Ok(Box::new(app))
 		}),
-	)
+	)?;
+	epi_ui::report::clean_exit("enter");
+	Ok(())
 }
 
 #[cfg(test)]

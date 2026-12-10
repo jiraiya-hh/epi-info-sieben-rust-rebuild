@@ -9,6 +9,7 @@ repository.workspace = true
 rust-version = "1.95"
 
 [dependencies]
+url = "2"
 eframe.workspace = true
 rfd.workspace = true
 epi-data.workspace = true

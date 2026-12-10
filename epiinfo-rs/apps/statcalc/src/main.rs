@@ -171,6 +171,7 @@ impl eframe::App for StatCalcApp {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+		epi_ui::report::bar(ui, "statcalc");
 		self.screenshot_step(&ui.ctx().clone());
 		egui::Panel::left("menu").resizable(false).exact_size(230.0).show(ui, |ui| {
 			egui::Panel::bottom("display-footer").resizable(false).show(ui, |ui| {
@@ -281,5 +282,7 @@ fn main() -> eframe::Result {
 			app.font_sample = font_sample;
 			Ok(Box::new(app))
 		}),
-	)
+	)?;
+	epi_ui::report::clean_exit("statcalc");
+	Ok(())
 }

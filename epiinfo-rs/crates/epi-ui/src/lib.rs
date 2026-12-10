@@ -7,6 +7,7 @@ pub mod fonts;
 pub mod launch;
 pub mod portable;
 pub mod recent;
+pub mod report;
 pub mod settings;
 
 /// Show a result table with numeric columns aligned and its copyable text below.

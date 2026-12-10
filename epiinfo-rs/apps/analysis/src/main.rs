@@ -1381,6 +1381,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::report::bar(ui, "analysis");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
 		self.ctx = Some(ctx.clone());
@@ -1553,7 +1554,9 @@ fn main() -> eframe::Result {
 			}
 			Ok(Box::new(app))
 		}),
-	)
+	)?;
+	epi_ui::report::clean_exit("analysis");
+	Ok(())
 }
 
 /// The DIALOG box's answer part: Yes/No buttons, a list of choices, or a

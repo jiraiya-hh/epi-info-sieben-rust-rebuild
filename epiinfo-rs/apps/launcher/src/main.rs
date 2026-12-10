@@ -175,6 +175,19 @@ impl App {
 		ctx.request_repaint();
 	}
 
+	fn help_menu(&mut self, ui: &mut egui::Ui) {
+		ui.menu_button("Help", |ui| {
+			if ui.button("User guide").clicked() {
+				self.status = open_guide();
+				ui.close();
+			}
+			if ui.button("Report a problem").clicked() {
+				epi_ui::report::problem(ui.ctx());
+				ui.close();
+			}
+		});
+	}
+
 	/// The bottom bar: the status line, then Display and Help on the right.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal(|ui| {
@@ -187,15 +200,7 @@ impl App {
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 				epi_ui::fonts::display_menu(ui);
 				ui.separator();
-				if ui
-					.button("Help")
-					.on_hover_text(
-						"A short guide to every tool (opens in your browser; works offline)",
-					)
-					.clicked()
-				{
-					self.status = open_guide();
-				}
+				self.help_menu(ui);
 			});
 		});
 	}
@@ -349,6 +354,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
 		self.screenshot_step(&ctx);
 		// "Started …" is news for a few seconds, then the line clears
@@ -418,5 +424,7 @@ fn main() -> eframe::Result {
 			}
 			Ok(Box::new(App::new(shot)))
 		}),
-	)
+	)?;
+	epi_ui::report::clean_exit("launcher");
+	Ok(())
 }

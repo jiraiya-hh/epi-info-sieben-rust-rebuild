@@ -1159,6 +1159,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::report::bar(ui, "dashboard");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
 		self.screenshot_step(&ctx);
@@ -1307,7 +1308,9 @@ fn main() -> eframe::Result {
 			}
 			Ok(Box::new(app))
 		}),
-	)
+	)?;
+	epi_ui::report::clean_exit("dashboard");
+	Ok(())
 }
 
 /// The options of a drop-down list, one per line.
