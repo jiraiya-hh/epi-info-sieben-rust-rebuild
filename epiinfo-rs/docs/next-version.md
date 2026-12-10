@@ -146,7 +146,7 @@ From the reviews of 0.1.4; all closed by December 2026:
 
 ## 5. Later
 
-Data Packager (maybe), translations (Burmese first welcome), more
+Data Packager (maybe), translations (into any language; translators choose which first), more
 databases. Web Survey and the Android companion stay out on purpose.
 
 ## Mac field test follow-up

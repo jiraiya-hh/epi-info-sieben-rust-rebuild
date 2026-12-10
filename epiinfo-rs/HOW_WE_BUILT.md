@@ -131,7 +131,7 @@ In order of value to a field team:
 2. **Small help for beginners.** An example beside each Analysis command;
    choosing from a list by typing its first letter.
 3. **Maps.** Dot density and zones.
-4. **Translations.** Burmese first; Spanish and French as Epi Info has.
+4. **Translations.** Into any language; translators choose which comes first.
 
 The detailed plan is in [docs/next-version.md](docs/next-version.md).
 Left out on purpose: Web Survey and the Android companion, since this is a
