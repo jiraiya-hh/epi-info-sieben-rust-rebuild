@@ -110,11 +110,34 @@ impl ColumnData {
 	}
 }
 
+/// A number as Epi Info 7 (.NET) prints it: at most 15 significant digits,
+/// so binary noise such as 3.0000000000000004 shows as 3.
 fn fmt_number(x: f64) -> String {
+	let x = if x.is_finite() && x != 0.0 {
+		format!("{x:.14e}").parse::<f64>().unwrap_or(x)
+	} else {
+		x
+	};
 	if x.fract() == 0.0 && x.abs() < 1e15 {
 		format!("{}", x as i64)
 	} else {
 		format!("{x}")
+	}
+}
+
+#[cfg(test)]
+mod number_tests {
+	use super::fmt_number;
+
+	#[test]
+	fn fifteen_significant_digits() {
+		assert_eq!(fmt_number(3.0000000000000004), "3");
+		assert_eq!(fmt_number(6.999999999999999), "7");
+		assert_eq!(fmt_number(3.0454545454545454), "3.04545454545455");
+		assert_eq!(fmt_number(0.1 + 0.2), "0.3");
+		assert_eq!(fmt_number(5.936), "5.936");
+		assert_eq!(fmt_number(-12.5), "-12.5");
+		assert_eq!(fmt_number(1e20), "100000000000000000000");
 	}
 }
 
