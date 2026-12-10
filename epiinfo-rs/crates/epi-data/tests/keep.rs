@@ -15,6 +15,17 @@ fn dir(name: &str) -> std::path::PathBuf {
 	d
 }
 
+fn add_grid(project: &mut Project, page: i64) {
+	let mut grid = FieldDef::new("Visits", "Visits", FieldType::Grid);
+	grid.grid.push(epi_data::project::GridColumn {
+		name: "Place".into(),
+		text: "Place".into(),
+		kind: FieldType::Text,
+		choices: Vec::new(),
+	});
+	project.add_field("Patients", page, &grid).unwrap();
+}
+
 #[test]
 fn backup_merge_and_readable_records() {
 	let dir = dir("merge");
@@ -29,6 +40,7 @@ fn backup_merge_and_readable_records() {
 	let mut sex = FieldDef::new("Sex", "Sex", FieldType::Option);
 	sex.choices = vec!["Male".into(), "Female".into()];
 	a.add_field("Patients", page, &sex).unwrap();
+	add_grid(&mut a, page);
 	let form = a.form("Patients").unwrap();
 	let shared = a
 		.save(
@@ -58,7 +70,10 @@ fn backup_merge_and_readable_records() {
 	std::thread::sleep(std::time::Duration::from_millis(1100));
 	b.save(&bform, Some(&shared), &[("Ill".into(), FieldValue::Bool(false))]).unwrap();
 
+	let visits = vec![vec!["Clinic".to_string()], vec!["Home".to_string()]];
+	b.save_grid(&bform, "Visits", &shared, &visits).unwrap();
 	let r = a.merge_from(&b).unwrap();
+	assert_eq!(a.grid_rows(&form, "Visits", &shared).unwrap(), visits);
 	let m = &r.forms[0];
 	assert_eq!((m.added, m.updated, m.kept), (1, 1, 0), "{}", r.summary());
 	assert!(m.clashes.is_empty());
@@ -87,15 +102,19 @@ fn merge_leaves_out_a_clashing_id_and_says_so() {
 	let mut id = FieldDef::new("PatientID", "Patient ID", FieldType::Text);
 	id.unique = true;
 	a.add_field("Patients", form.pages[0].page_id, &id).unwrap();
+	add_grid(&mut a, form.pages[0].page_id);
 	let b_path = dir.join("b.db");
 	a.backup_to(&b_path).unwrap();
 	let form = a.form("Patients").unwrap();
-	a.save(&form, None, &[("PatientID".into(), text("X1"))]).unwrap();
+	let local = a.save(&form, None, &[("PatientID".into(), text("X1"))]).unwrap();
+	let visits = vec![vec!["Local".to_string()]];
+	a.save_grid(&form, "Visits", &local, &visits).unwrap();
 	let mut b = Project::open(&b_path).unwrap();
 	let bform = b.form("Patients").unwrap();
 	b.save(&bform, None, &[("PatientID".into(), text("X1"))]).unwrap();
 	let r = a.merge_from(&b).unwrap();
 	assert_eq!(r.forms[0].added, 0);
+	assert_eq!(a.grid_rows(&form, "Visits", &local).unwrap(), visits);
 	assert_eq!(r.forms[0].clashes, ["PatientID X1"], "{}", r.summary());
 	assert!(r.summary().contains("check for duplicates"));
 }

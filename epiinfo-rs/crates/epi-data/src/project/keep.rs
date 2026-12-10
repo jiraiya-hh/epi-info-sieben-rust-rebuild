@@ -72,6 +72,65 @@ impl MergeReport {
 	}
 }
 
+/// SQL for the compatible grid tables of a pair of forms. Grid row IDs and
+/// deletion marks travel with the parent; UniqueKey is local entry order.
+struct GridCopy {
+	read: String,
+	clear: String,
+	insert: String,
+}
+
+impl GridCopy {
+	fn prepare(src: &Db, from: &str, dst: &Db, to: &str) -> Result<Option<Self>, DataError> {
+		let (Some(from), Some(to)) = (src.table(from)?, dst.table(to)?) else {
+			return Ok(None);
+		};
+		let columns = src.columns(&from)?;
+		let target = dst.columns(&to)?;
+		if columns.len() != target.len()
+			|| !columns.iter().any(|c| c.eq_ignore_ascii_case("UniqueKey"))
+		{
+			return Ok(None);
+		}
+		let mut read = Vec::new();
+		let mut write = Vec::new();
+		for name in columns {
+			let Some(dest) = target.iter().find(|s| s.eq_ignore_ascii_case(&name))
+			else {
+				return Ok(None);
+			};
+			if !name.eq_ignore_ascii_case("UniqueKey") {
+				read.push(q(&name));
+				write.push(q(dest));
+			}
+		}
+		let marks =
+			(1..=write.len()).map(|n| format!("?{n}")).collect::<Vec<_>>().join(", ");
+		Ok(Some(Self {
+			read: format!(
+				"SELECT {} FROM {} WHERE FKEY = ?1 ORDER BY UniqueKey",
+				read.join(", "),
+				q(&from)
+			),
+			clear: format!("DELETE FROM {} WHERE FKEY = ?1", q(&to)),
+			insert: format!(
+				"INSERT INTO {} ({}) VALUES ({marks})",
+				q(&to),
+				write.join(", ")
+			),
+		}))
+	}
+
+	fn copy(&self, src: &Db, dst: &Db, gid: &str) -> Result<(), DataError> {
+		let rows = src.rows(&self.read, &vals![gid])?;
+		dst.exec(&self.clear, &vals![gid])?;
+		for row in rows {
+			dst.exec(&self.insert, &row)?;
+		}
+		Ok(())
+	}
+}
+
 /// How a record was saved: deleted mark, parent link, who and when.
 struct SaveInfo {
 	status: i64,
@@ -190,6 +249,25 @@ impl Project {
 				_ => m.fields_left_out.push(f.def.name.clone()),
 			}
 		}
+		let mut grids = Vec::new();
+		for f in from.fields.iter().filter(|f| f.def.kind == FieldType::Grid) {
+			let target = to.field(&f.def.name).filter(|t| {
+				t.def.kind == FieldType::Grid && t.def.grid == f.def.grid
+			});
+			let plan = match target {
+				Some(t) => GridCopy::prepare(
+					&other.db,
+					&grid_table(from, f.page_id, &f.def.name),
+					&self.db,
+					&grid_table(to, t.page_id, &t.def.name),
+				)?,
+				None => None,
+			};
+			match plan {
+				Some(plan) => grids.push(plan),
+				None => m.fields_left_out.push(f.def.name.clone()),
+			}
+		}
 		let ours: HashMap<String, SaveInfo> = self.save_info(to)?.into_iter().collect();
 		let values = other.load_all(from)?;
 		for (gid, info) in other.save_info(from)? {
@@ -219,7 +297,13 @@ impl Project {
 					self.set_save_info(to, &gid, &info)?;
 					m.updated += 1;
 				}
-				Some(_) => m.kept += 1,
+				Some(_) => {
+					m.kept += 1;
+					continue;
+				}
+			}
+			for grid in &grids {
+				grid.copy(&other.db, &self.db, &gid)?;
 			}
 		}
 		Ok(m)
