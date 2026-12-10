@@ -1239,12 +1239,7 @@ impl App {
 	/// One block of output: text, a table, a note, an error or a graph.
 	fn show_block(&self, ui: &mut egui::Ui, b: &Block) {
 		match b {
-			Block::Text(t) => {
-				ui.add(egui::Label::new(
-					egui::RichText::new(t.trim_end()).monospace(),
-				)
-				.extend());
-			}
+			Block::Text(t) => mono_text(ui, t),
 			Block::Typeout { html: _, plain } => {
 				ui.add(egui::Label::new(
 					egui::RichText::new(plain.trim_end()).monospace(),
@@ -1398,6 +1393,41 @@ impl eframe::App for App {
 
 		self.output_panel(ui);
 	}
+}
+
+/// Monospace output. A long result (a LIST of every record) is drawn
+/// 200 lines at a time, and only the parts on screen: the rest just keep
+/// their place, so the window stays quick to scroll.
+fn mono_text(ui: &mut egui::Ui, t: &str) {
+	const CHUNK: usize = 200;
+	let t = t.trim_end();
+	let label = |ui: &mut egui::Ui, s: &str| {
+		ui.add(egui::Label::new(egui::RichText::new(s).monospace()).extend());
+	};
+	if t.len() < 20_000 {
+		label(ui, t);
+		return;
+	}
+	let row = ui.text_style_height(&egui::TextStyle::Monospace);
+	ui.vertical(|ui| {
+		ui.spacing_mut().item_spacing.y = 0.0;
+		let mut rest = t;
+		while !rest.is_empty() {
+			let end = rest
+				.match_indices('\n')
+				.nth(CHUNK - 1)
+				.map_or(rest.len(), |(i, _)| i);
+			let (chunk, tail) = rest.split_at(end);
+			rest = tail.strip_prefix('\n').unwrap_or(tail);
+			let h = chunk.split('\n').count() as f32 * row;
+			let place = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, h));
+			if ui.is_rect_visible(place) {
+				label(ui, chunk);
+			} else {
+				ui.allocate_space(egui::vec2(1.0, h));
+			}
+		}
+	});
 }
 
 fn append_output(blocks: &mut Vec<Block>, output: &str) {
