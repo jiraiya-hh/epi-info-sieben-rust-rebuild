@@ -11,6 +11,7 @@ rust-version = "1.95"
 [dependencies]
 eframe.workspace = true
 rfd.workspace = true
+epi-data.workspace = true
 raw-window-handle = "0.6"
 
 [lints]

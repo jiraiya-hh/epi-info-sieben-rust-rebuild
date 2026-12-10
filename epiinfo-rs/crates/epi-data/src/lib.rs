@@ -16,7 +16,7 @@ pub mod project;
 pub mod sqlite;
 pub mod write;
 
-pub use date::{Date, DateTime};
+pub use date::{Date, DateOrder, DateTime};
 
 /// The values of one variable.
 #[derive(Debug, Clone, PartialEq)]

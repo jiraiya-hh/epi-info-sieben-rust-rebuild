@@ -60,6 +60,103 @@ impl Date {
 	}
 }
 
+/// How people write a date by hand. Projects always store YYYY-MM-DD;
+/// this only decides how a typed 10/12/2026 is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DateOrder {
+	/// 10/12/2026 is 10 December (most of the world).
+	#[default]
+	DayMonthYear,
+	/// 10/12/2026 is 12 October (United States).
+	MonthDayYear,
+	/// Only 2026-12-10.
+	YearMonthDay,
+}
+
+impl DateOrder {
+	pub const ALL: [DateOrder; 3] =
+		[DateOrder::DayMonthYear, DateOrder::MonthDayYear, DateOrder::YearMonthDay];
+
+	/// As shown to people (and as the box's hint).
+	pub fn label(self) -> &'static str {
+		match self {
+			DateOrder::DayMonthYear => "DD/MM/YYYY",
+			DateOrder::MonthDayYear => "MM/DD/YYYY",
+			DateOrder::YearMonthDay => "YYYY-MM-DD",
+		}
+	}
+
+	/// The saved setting's text, and back.
+	pub fn name(self) -> &'static str {
+		match self {
+			DateOrder::DayMonthYear => "dmy",
+			DateOrder::MonthDayYear => "mdy",
+			DateOrder::YearMonthDay => "ymd",
+		}
+	}
+
+	pub fn from_name(s: &str) -> Option<DateOrder> {
+		DateOrder::ALL.into_iter().find(|o| o.name() == s.trim())
+	}
+
+	/// A date typed by hand: YYYY-MM-DD always works; otherwise three
+	/// numbers with / . or - between, in this order, with a 4-digit year
+	/// (so nothing is read while the year is still being typed).
+	pub fn read(self, s: &str) -> Option<Date> {
+		let parts: Vec<&str> = s.trim().split(['/', '.', '-']).collect();
+		let [a, b, c] = parts.as_slice() else { return None };
+		let num = |x: &str| x.parse::<u32>().ok();
+		if a.len() == 4 {
+			return Date::from_ymd(a.parse().ok()?, num(b)?, num(c)?);
+		}
+		if c.len() != 4 {
+			return None;
+		}
+		let (day, month) = match self {
+			DateOrder::DayMonthYear => (a, b),
+			DateOrder::MonthDayYear => (b, a),
+			DateOrder::YearMonthDay => return None,
+		};
+		Date::from_ymd(c.parse().ok()?, num(month)?, num(day)?)
+	}
+}
+
+impl Date {
+	/// "10 Dec 2026": a date nobody can read the wrong way round.
+	pub fn words(self) -> String {
+		const MONTHS: [&str; 12] = [
+			"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+			"Nov", "Dec",
+		];
+		let (y, m, d) = self.ymd();
+		format!("{d} {} {y}", MONTHS[(m - 1) as usize])
+	}
+}
+
+#[cfg(test)]
+mod order_tests {
+	use super::*;
+
+	#[test]
+	fn typed_dates_in_each_order() {
+		let dec10 = Date::from_ymd(2026, 12, 10);
+		assert_eq!(DateOrder::DayMonthYear.read("10/12/2026"), dec10);
+		assert_eq!(DateOrder::DayMonthYear.read("10.12.2026"), dec10);
+		assert_eq!(DateOrder::MonthDayYear.read("12/10/2026"), dec10);
+		assert_eq!(DateOrder::YearMonthDay.read("2026-12-10"), dec10);
+		assert_eq!(DateOrder::DayMonthYear.read("2026-12-10"), dec10);
+		assert_eq!(DateOrder::YearMonthDay.read("10/12/2026"), None);
+		assert_eq!(
+			DateOrder::DayMonthYear.read("10/12/202"),
+			None,
+			"year still being typed"
+		);
+		assert_eq!(DateOrder::DayMonthYear.read("31/02/2026"), None);
+		assert_eq!(dec10.unwrap().words(), "10 Dec 2026");
+		assert_eq!(DateOrder::from_name("mdy"), Some(DateOrder::MonthDayYear));
+	}
+}
+
 /// A date with a time of day, as seconds since 1970-01-01 00:00:00.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DateTime {

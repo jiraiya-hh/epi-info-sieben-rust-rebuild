@@ -33,6 +33,8 @@ own code, R and CDC's sample projects.
 - Analysis: one-line RECODE; commands picked on the left never split a line; numbers print with at most 15 significant digits; LOGISTIC/COXPH columns fit their values; graphs fit the pane and a box plot by STRATAVAR shows the groups side by side; the READ dialog remembers the last file.
 - Start window: a tool already open is not started a second time. Making a form from a spreadsheet shows its fields first and uses the name you typed.
 - For field teams (Enter → More): **Back up project** makes a dated copy (on a USB stick if you like), and a note appears when the last backup is a week old or there is none; **Bring in records** adds the records from a copy of the project used on another laptop (matched by record ID, so doing it twice adds nothing; the copy saved last wins; a backup is made first; a record whose ID is already used is left out and named); **Export to Excel** writes the form's records with Yes/No and list labels.
+- Dates the local way: Display → Typing dates (DD/MM/YYYY by default, or MM/DD/YYYY, or YYYY-MM-DD). A typed 10/12/2026 is stored as 2026-12-10 and shown as "10 Dec 2026" beside the box; projects always store YYYY-MM-DD.
+- Outbreaks: `TABLES Food1 Food2 … ILL` ends with one attack-rate table (ill / total / attack % exposed and not exposed, risk ratio, limits, exact p per food). The Form Designer's **+ Case classification** adds CaseClass (Confirmed, Probable, Suspected, Not a case).
 - Inside: the code follows one style, with no warnings from Rust's checker.
 
 ## Release notes for 0.1.9

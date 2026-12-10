@@ -2609,13 +2609,31 @@ fn date_widget(
 	d: &epi_data::project::FieldDef,
 	text: &mut String,
 ) {
+	let order = epi_ui::fonts::date_order(ui.ctx());
 	ui.horizontal(|ui| {
-		let hint =
-			if d.kind == FieldType::Date { "YYYY-MM-DD" } else { "YYYY-MM-DD HH:MM" };
+		let hint = if d.kind == FieldType::Date {
+			order.label().to_string()
+		} else {
+			format!("{} HH:MM", order.label())
+		};
 		ui.add(egui::TextEdit::singleline(text)
 			.id(id)
 			.desired_width(160.0)
 			.hint_text(hint));
+		// a date typed the local way is stored as YYYY-MM-DD once its year
+		// is complete, and shown in words, so it cannot be misread
+		let (date_part, rest) = text.split_once(' ').unwrap_or((text.as_str(), ""));
+		if let Some(day) = order.read(date_part) {
+			let iso = if rest.is_empty() {
+				day.to_string()
+			} else {
+				format!("{day} {rest}")
+			};
+			if *text != iso {
+				*text = iso;
+			}
+			ui.label(egui::RichText::new(day.words()).weak());
+		}
 		if ui.small_button("Today").clicked() {
 			let now = epi_data::DateTime::local_now();
 			*text = if d.kind == FieldType::Date {

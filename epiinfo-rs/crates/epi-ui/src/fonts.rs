@@ -172,6 +172,14 @@ pub fn display_menu(ui: &mut egui::Ui) {
 			}
 		}
 		ui.separator();
+		ui.label("Typing dates");
+		let now = date_order(ui.ctx());
+		for o in epi_data::DateOrder::ALL {
+			if ui.selectable_label(now == o, o.label()).clicked() {
+				set_date_order(ui.ctx(), o);
+			}
+		}
+		ui.separator();
 		ui.label("Text size");
 		for (name, scale) in SIZES {
 			if ui.selectable_label((ui.ctx().zoom_factor() - scale).abs() < 0.01, name)
@@ -182,6 +190,31 @@ pub fn display_menu(ui: &mut egui::Ui) {
 			}
 		}
 	});
+}
+
+/// How typed dates are read (Display → Typing dates), saved in
+/// settings/date-order; DD/MM/YYYY until chosen.
+pub fn date_order(ctx: &egui::Context) -> epi_data::DateOrder {
+	let id = egui::Id::unique("date-order");
+	if let Some(o) = ctx.data(|d| d.get_temp::<epi_data::DateOrder>(id)) {
+		return o;
+	}
+	let o = crate::settings::dir()
+		.and_then(|dir| std::fs::read_to_string(dir.join("date-order")).ok())
+		.and_then(|s| epi_data::DateOrder::from_name(&s))
+		.unwrap_or_default();
+	ctx.data_mut(|d| d.insert_temp(id, o));
+	o
+}
+
+fn set_date_order(ctx: &egui::Context, o: epi_data::DateOrder) {
+	ctx.data_mut(|d| d.insert_temp(egui::Id::unique("date-order"), o));
+	let Some(dir) = crate::settings::dir() else { return };
+	let saved = std::fs::create_dir_all(&dir)
+		.and_then(|_| std::fs::write(dir.join("date-order"), o.name()));
+	if let Err(err) = saved {
+		eprintln!("Could not remember the date order: {err}");
+	}
 }
 
 /// Keep the chosen text size for next time (settings/text-size).
