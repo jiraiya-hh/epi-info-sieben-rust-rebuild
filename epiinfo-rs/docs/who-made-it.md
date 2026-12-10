@@ -12,12 +12,12 @@ kept to Epi Info 7's way of doing things, and where the limits are.
 
 ## Who did what
 
-**The owner**, a public-health practitioner, not a programmer — set the
+**user01**, a public-health practitioner, not a programmer — set the
 direction and made every decision that mattered: rebuild Epi Info 7 rather
 than invent something new; keep it independent of CDC and say so plainly;
 local and offline first; simple, fast data entry; what is in scope and what
 is left out (Web Survey and Android); how the WHO growth tables ship; the
-name; the look ("simple and clean"); when to release. The owner also tested
+name; the look ("simple and clean"); when to release. user01 also tested
 the programs by hand, sent screenshots of anything that looked wrong, and
 asked the questions a field user would ask. Many features — the clinic
 template, loading lists from a file, the readable interface — began as
@@ -54,7 +54,7 @@ Through it:
 - **schedules** started Codex again when its usage limit reset, overnight if
   needed;
 - **heartbeats** woke Claude at set times to resume or check work;
-- **permission requests** came to Claude or the owner before anything
+- **permission requests** came to Claude or user01 before anything
   outside the agent's own folder was touched;
 - **skills** gave repeatable procedures. Paseo's skills are short written
   instructions an agent loads when it needs them:
@@ -128,7 +128,7 @@ One piece at a time, each tested before the next.
    Claude's work by a separate Claude agent found 18 possible bugs; Codex
    checked them against the code, confirmed most, and fixed them.
 4. **Decide.** Questions of judgement went to the lead and, when they were
-   about scope, licences or users, to the owner.
+   about scope, licences or users, to user01.
 5. **Release.** Only after review, with all tests passing on SQLite and
    PostgreSQL, and only when a whole batch was done or there was a real
    need. GitHub Actions built the Windows, macOS and Linux downloads.
@@ -150,7 +150,7 @@ from Epi Info 7 are listed in the [README](../README.md#where-results-differ-fro
   checked cases work; they cannot show there are no bugs.
 - **Not validated for clinical or programme use.** No health authority,
   and not CDC, has reviewed it. Check important results another way.
-- **Field testing is thin.** One owner on Linux and one tester on a Mac,
+- **Field testing is thin.** user01 on Linux and one tester on a Mac,
   who checked the numbers on Epi Info 7's EColi project. The Windows build
   has been built, not used in the field. The speed comparison with Epi Info
   7 has not been measured yet.
