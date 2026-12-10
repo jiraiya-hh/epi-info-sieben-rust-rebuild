@@ -465,10 +465,13 @@ fn tables_with_several_exposures() {
 	)
 	.unwrap())
 		.unwrap();
-	// the same output as two separate commands (after the READ line)
+	// the same output as two separate commands (after the READ line),
+	// then the attack-rate table for both exposures
 	let tail =
 		|o: &str| o.split_once("variables").map(|(_, t)| t.to_string()).unwrap_or_default();
-	assert_eq!(tail(&both), tail(&one.output));
+	let (both, one) = (tail(&both), tail(&one.output));
+	let extra = both.strip_prefix(one.as_str()).expect("separate tables first");
+	assert!(extra.contains("Attack rates"), "{extra}");
 }
 
 /// MEANS … STRATAVAR=: one report per stratum, the same as selecting each.
