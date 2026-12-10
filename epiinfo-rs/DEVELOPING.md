@@ -6,7 +6,7 @@ this work comes from.
 
 This guide is for anyone who wants to work on the code: where things are,
 how to build and test, how to add a feature, and how we write. Why we work
-this way is in [PRINCIPLES.md](PRINCIPLES.md).
+this way is in [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
 ## What is where
 

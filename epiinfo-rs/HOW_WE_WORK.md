@@ -1,4 +1,4 @@
-# Epi Info Sieben: principles
+# How we work on Epi Info Sieben
 
 Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or
 endorsed it. Epi Info 7 is the reference.
