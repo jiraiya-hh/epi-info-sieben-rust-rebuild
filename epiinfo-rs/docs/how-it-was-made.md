@@ -5,8 +5,8 @@
 > and Prevention (CDC). Epi Info™ is a trademark of CDC, used here only to say
 > where this work comes from.
 
-Epi Info Sieben was written almost entirely by two AI coding agents, Claude
-and Codex, working under one person's direction in late November and
+Epi Info Sieben was written almost entirely by AI coding agents (Claude,
+Codex and, for a stretch, DeepSeek), working under one person's direction in late November and
 early December 2026. This note says who did what, how the work was organised, how we
 kept to Epi Info 7's way of doing things, and where the limits are.
 
@@ -36,7 +36,16 @@ review, and built the offline country maps, nutritional anthropometry, the
 clinic template, the readable interface and later commands. It also reviewed
 Claude's work and sometimes corrected it.
 
-**[Paseo](https://paseo.sh)** connected the two (Claude and Codex). It is a local tool that
+**DeepSeek** (DeepSeek's `deepseek-v4-pro` model, run through
+CodeWhale inside Paseo) took about twenty
+Analysis jobs in December 2026, while Claude's usage was low. It worked
+from short written briefs: reading Epi Info 7 `.prj` and `.accdb`
+projects, RUNPGM, GOTO, IF/THEN/ELSE blocks, DEFINE scopes, SET levels,
+TYPEOUT styles, DIALOG, DISPLAY, EXECUTE, PRINTOUT, DELETE, and an audit of
+the user guide's chapter 13. DeepSeek could edit files but not run
+commands, so Claude ran the tests, reviewed each change and committed it.
+
+**[Paseo](https://paseo.sh)** connected the agents (Claude, Codex and DeepSeek). It is a local tool that
 runs coding agents side by side ([documentation](https://paseo.sh/docs)).
 Through it:
 
