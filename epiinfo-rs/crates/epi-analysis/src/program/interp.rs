@@ -1034,6 +1034,15 @@ impl Session {
 		Ok(subset(d, &rows))
 	}
 
+	/// As [`current`](Self::current), with only the variables a command
+	/// uses (names that are not columns are skipped; the command reports them).
+	fn current_of(&self, line: usize, vars: &[Option<&str>]) -> Result<Dataset, RunError> {
+		let d = self.data(line)?;
+		let rows: Vec<_> = self.current_rows().collect();
+		let names: Vec<&str> = vars.iter().flatten().copied().collect();
+		Ok(d.take(&names, &rows))
+	}
+
 	fn current_rows(&self) -> impl Iterator<Item = usize> + '_ {
 		(0..self.rows()).map(|i| self.order.as_ref().map_or(i, |order| order[i])).filter(
 			|&i| {
@@ -1232,8 +1241,10 @@ impl Session {
 					s.line, outcome, terms, confidence, weight, intercept,
 				)?,
 			Stmt::List { vars, except } => {
-				let cur = self.current(line)?;
-				let names = self.freq_names(&cur, vars, except);
+				let names = self.freq_names(self.data(line)?, vars, except);
+				let wanted: Vec<_> =
+					names.iter().map(|n| Some(n.as_str())).collect();
+				let cur = self.current_of(line, &wanted)?;
 				let cols: Vec<&Column> = names
 					.iter()
 					.map(|v| {
@@ -1317,7 +1328,9 @@ impl Session {
 			Stmt::MapAreas(spec) => self.cmd_map_areas(s.line, spec)?,
 			Stmt::MapPoints(spec) => self.cmd_map_points(s.line, spec)?,
 			Stmt::Match { exposure, outcome, match_vars } => {
-				let cur = self.current(line)?;
+				let mut vars = vec![Some(exposure.as_str()), Some(outcome)];
+				vars.extend(match_vars.iter().map(|m| Some(m.as_str())));
+				let cur = self.current_of(line, &vars)?;
 				let r = crate::matched::match_analysis(
 					&cur, exposure, outcome, match_vars,
 				)
@@ -1691,7 +1704,9 @@ impl Session {
 			}
 			return Ok(());
 		}
-		let cur = self.current(line)?;
+		let mut vars: Vec<Option<&str>> = names.iter().map(|n| Some(n.as_str())).collect();
+		vars.extend([strata.as_deref(), weight.as_deref()]);
+		let cur = self.current_of(line, &vars)?;
 		let before = cur.rows();
 		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
@@ -1765,7 +1780,13 @@ impl Session {
 			}
 			return Ok(());
 		}
-		let cur = self.current(line)?;
+		let vars = [
+			Some(exposure.as_str()),
+			Some(outcome),
+			strata.as_deref(),
+			weight.as_deref(),
+		];
+		let cur = self.current_of(line, &vars)?;
 		let before = cur.rows();
 		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
@@ -1984,7 +2005,9 @@ impl Session {
 			.get(&var.to_ascii_uppercase())
 			.cloned()
 			.unwrap_or_else(|| vec![var.to_string()]);
-		let cur = self.current(line)?;
+		let mut vars: Vec<Option<&str>> = fields.iter().map(|f| Some(f.as_str())).collect();
+		vars.extend([by.as_deref(), weight.as_deref(), strata.as_deref()]);
+		let cur = self.current_of(line, &vars)?;
 		let before = cur.rows();
 		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
@@ -2064,7 +2087,8 @@ impl Session {
 	fn cmd_km_survival(&mut self, line: usize, spec: &KmSurvivalSpec) -> Result<(), RunError> {
 		let KmSurvivalSpec { time, group, status, failure, weight, out } = spec;
 		let fail = |message: String| RunError { line, message };
-		let cur = self.current(line)?;
+		let vars = [Some(time.as_str()), Some(group), Some(status), weight.as_deref()];
+		let cur = self.current_of(line, &vars)?;
 		let before = cur.rows();
 		let cur = weighted(cur, weight).map_err(&fail)?;
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
@@ -3217,17 +3241,21 @@ fn table_text(d: &Dataset, cols: &[&Column]) -> String {
 				.max(c.name.chars().count())
 		})
 		.collect();
-	let mut out = String::from("\n  ");
-	for (c, w) in cols.iter().zip(&w) {
-		out += &format!("{:<w$}  ", c.name);
-	}
-	out = out.trim_end().to_string() + "\n";
-	for r in &text {
-		out += "  ";
-		for (v, w) in r.iter().zip(&w) {
-			out += &format!("{v:<w$}  ");
+	// one line at a time, trimmed on its own (trimming the whole text per
+	// row made a long LIST take minutes)
+	let line = |cells: &mut dyn Iterator<Item = (&str, usize)>| {
+		let mut l = String::from("  ");
+		for (v, w) in cells {
+			l += &format!("{v:<w$}  ");
 		}
-		out = out.trim_end().to_string() + "\n";
+		l.truncate(l.trim_end().len());
+		l.push('\n');
+		l
+	};
+	let mut out = String::from("\n");
+	out += &line(&mut cols.iter().zip(&w).map(|(c, w)| (c.name.as_str(), *w)));
+	for r in &text {
+		out += &line(&mut r.iter().zip(&w).map(|(v, w)| (v.as_str(), *w)));
 	}
 	out
 }

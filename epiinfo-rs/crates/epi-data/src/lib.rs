@@ -144,6 +144,21 @@ pub struct Column {
 }
 
 impl Column {
+	/// The values at `rows`, in that order, with the same name and labels.
+	pub fn take_rows(&self, rows: &[usize]) -> Column {
+		fn pick<T: Clone>(v: &[T], rows: &[usize]) -> Vec<T> {
+			rows.iter().map(|&i| v[i].clone()).collect()
+		}
+		let data = match &self.data {
+			ColumnData::Number(v) => ColumnData::Number(pick(v, rows)),
+			ColumnData::Text(v) => ColumnData::Text(pick(v, rows)),
+			ColumnData::YesNo(v) => ColumnData::YesNo(pick(v, rows)),
+			ColumnData::Date(v) => ColumnData::Date(pick(v, rows)),
+			ColumnData::DateTime(v) => ColumnData::DateTime(pick(v, rows)),
+		};
+		Column { name: self.name.clone(), labels: self.labels.clone(), data }
+	}
+
 	pub fn new(name: impl Into<String>, data: ColumnData) -> Column {
 		Column { name: name.into(), data, labels: None }
 	}
@@ -184,34 +199,19 @@ impl Dataset {
 
 	/// The records `rows`, in that order (a row may repeat).
 	pub fn take_rows(&self, rows: &[usize]) -> Dataset {
-		fn pick<T: Clone>(v: &[T], rows: &[usize]) -> Vec<T> {
-			rows.iter().map(|&i| v[i].clone()).collect()
-		}
+		Dataset { columns: self.columns.iter().map(|c| c.take_rows(rows)).collect() }
+	}
+
+	/// As [`take_rows`](Self::take_rows), keeping only the columns named
+	/// in `names` (ignoring case). A command that uses two variables then
+	/// copies two columns, not the whole file.
+	pub fn take(&self, names: &[&str], rows: &[usize]) -> Dataset {
 		Dataset {
 			columns: self
 				.columns
 				.iter()
-				.map(|c| Column {
-					name: c.name.clone(),
-					labels: c.labels.clone(),
-					data: match &c.data {
-						ColumnData::Number(v) => {
-							ColumnData::Number(pick(v, rows))
-						}
-						ColumnData::Text(v) => {
-							ColumnData::Text(pick(v, rows))
-						}
-						ColumnData::YesNo(v) => {
-							ColumnData::YesNo(pick(v, rows))
-						}
-						ColumnData::Date(v) => {
-							ColumnData::Date(pick(v, rows))
-						}
-						ColumnData::DateTime(v) => {
-							ColumnData::DateTime(pick(v, rows))
-						}
-					},
-				})
+				.filter(|c| names.iter().any(|n| c.name.eq_ignore_ascii_case(n)))
+				.map(|c| c.take_rows(rows))
 				.collect(),
 		}
 	}
