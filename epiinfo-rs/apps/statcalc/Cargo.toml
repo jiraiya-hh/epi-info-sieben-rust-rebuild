@@ -12,12 +12,16 @@ name = "epi-statcalc"
 path = "src/main.rs"
 
 [dependencies]
+csv.workspace = true
 epi-data.workspace = true
 epi-stats.workspace = true
 epi-ui.workspace = true
 # persistence: remember the theme choice between launches.
 eframe = { workspace = true, features = ["persistence"] }
 image.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

@@ -171,7 +171,7 @@ impl eframe::App for StatCalcApp {
 		self.shot.is_none()
 	}
 
-	fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::report::bar(ui, "statcalc");
 		self.screenshot_step(&ui.ctx().clone());
 		if let Some(panel) = &mut self.anthstat {
@@ -215,7 +215,7 @@ impl eframe::App for StatCalcApp {
 				Calculator::PopulationSurvey => self.population_survey.ui(ui),
 				Calculator::Cohort => self.cohort.ui(ui),
 				Calculator::UnmatchedCaseControl => self.case_control.ui(ui),
-				Calculator::ChiSquareForTrend => self.trend.ui(ui),
+				Calculator::ChiSquareForTrend => self.trend.ui(ui, frame),
 				Calculator::Poisson => self.poisson.ui(ui),
 				Calculator::Binomial => self.binomial.ui(ui),
 				Calculator::MatchedPair => self.matched_pair.ui(ui),

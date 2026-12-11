@@ -2,6 +2,8 @@
 //! As in Epi Info, the complete rows from the top are used and each level's
 //! odds ratio is shown against the first level.
 
+mod import;
+
 use crate::widgets::help_label;
 use crate::widgets::{parse, right};
 use eframe::egui::{self, RichText};
@@ -10,16 +12,23 @@ use epi_stats::trend::{chi_square_for_trend, validate, TrendLevel};
 pub struct TrendPanel {
 	/// Score, cases, controls as typed.
 	rows: Vec<[String; 3]>,
+	files: epi_ui::files::FileWindow,
+	error: String,
 }
 
 impl Default for TrendPanel {
 	fn default() -> Self {
-		Self { rows: vec![Default::default(); 5] }
+		Self {
+			rows: vec![Default::default(); 5],
+			files: Default::default(),
+			error: String::new(),
+		}
 	}
 }
 
 impl TrendPanel {
 	pub fn fill_example(&mut self) {
+		self.error.clear();
 		let ex = [(0, 10, 50), (1, 20, 45), (2, 30, 40), (3, 45, 30)];
 		self.rows = vec![Default::default(); 5];
 		for (row, (s, a, b)) in self.rows.iter_mut().zip(ex) {
@@ -50,7 +59,70 @@ impl TrendPanel {
 		Ok(out)
 	}
 
-	pub fn ui(&mut self, ui: &mut egui::Ui) {
+	fn receive(&mut self, ui: &egui::Ui) {
+		let editing = ui
+			.memory(|m| m.focused())
+			.and_then(|id| egui::TextEdit::load_state(ui.ctx(), id))
+			.is_some();
+		let pasted = ui.input_mut(|input| {
+			let index = input.events.iter().position(|event| {
+				matches!(event,
+				egui::Event::Paste(text) if !editing || text.lines().count() > 1)
+			})?;
+			let egui::Event::Paste(text) = input.events.remove(index) else {
+				unreachable!()
+			};
+			Some(text)
+		});
+		let imported = self
+			.files
+			.take()
+			.map(|(_, path)| import::file(&path))
+			.or_else(|| pasted.map(|text| import::paste(&text)));
+		match imported {
+			Some(Ok(rows)) => {
+				self.rows = rows;
+				self.error.clear();
+			}
+			Some(Err(error)) => self.error = error,
+			None => {}
+		}
+	}
+
+	fn buttons(&mut self, ui: &mut egui::Ui) {
+		ui.horizontal(|ui| {
+			if ui.button("Add row").clicked() {
+				self.rows.push(Default::default());
+			}
+			if self.rows.len() > 2 && ui.button("Remove last row").clicked() {
+				self.rows.pop();
+			}
+			if ui.button("Example").clicked() {
+				self.fill_example();
+			}
+			if ui.button("From a file…").clicked() {
+				self.files.show(
+					ui.ctx(),
+					"trend",
+					"Choose trend data",
+					epi_ui::files::start_dir(""),
+					("CSV and spreadsheets", &["csv", "xlsx", "xls", "ods"]),
+					None,
+				);
+			}
+			if ui.button("Clear").clicked() {
+				*self = Self::default();
+			}
+		});
+		ui.weak("Or paste three columns from a spreadsheet: Exposure score, Cases, Controls.");
+		if !self.error.is_empty() {
+			ui.colored_label(ui.visuals().error_fg_color, &self.error);
+		}
+	}
+
+	pub fn ui(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
+		self.files.set_parent(frame);
+		self.receive(ui);
 		ui.add_space(8.0);
 		ui.heading("Chi square for trend");
 		ui.label(
@@ -92,20 +164,7 @@ impl TrendPanel {
 		);
 
 		ui.add_space(8.0);
-		ui.horizontal(|ui| {
-			if ui.button("Add row").clicked() {
-				self.rows.push(Default::default());
-			}
-			if self.rows.len() > 2 && ui.button("Remove last row").clicked() {
-				self.rows.pop();
-			}
-			if ui.button("Example").clicked() {
-				self.fill_example();
-			}
-			if ui.button("Clear").clicked() {
-				*self = Self::default();
-			}
-		});
+		self.buttons(ui);
 		ui.add_space(16.0);
 
 		match (&levels, &result) {

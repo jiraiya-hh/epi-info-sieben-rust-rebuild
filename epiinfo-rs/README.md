@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
 - In StatCalc, hover over a label marked ⓘ for a short explanation.
 - Nutritional anthropometry opens in its own window. StatCalc lists the eight statistics calculators.
 - The Form Designer groups field types into tiles when adding or editing a field.

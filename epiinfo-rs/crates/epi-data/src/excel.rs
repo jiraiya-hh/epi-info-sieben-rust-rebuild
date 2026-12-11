@@ -173,8 +173,8 @@ pub fn list_rows(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), DataErr
 			.collect::<Result<_, _>>()?;
 		return Ok((headers, rows));
 	}
-	if !matches!(ext.as_str(), "xlsx" | "ods") {
-		return Err(DataError::Format("Choose a CSV, XLSX or ODS file".into()));
+	if !matches!(ext.as_str(), "xlsx" | "xls" | "ods") {
+		return Err(DataError::Format("Choose a CSV, XLSX, XLS or ODS file".into()));
 	}
 	let mut wb = open_workbook_auto(path).map_err(err)?;
 	let range = wb.worksheet_range_at(0).ok_or_else(|| err("no sheets"))?.map_err(err)?;
