@@ -17,7 +17,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release notes (draft)
+## Release notes for 0.1.12
 
 - Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
 - In StatCalc, hover over a label marked ⓘ for a short explanation.
