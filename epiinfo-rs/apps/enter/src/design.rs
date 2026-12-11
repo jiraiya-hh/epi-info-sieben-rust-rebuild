@@ -1817,7 +1817,11 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 				d.existing = None;
 				d.create_error = None;
 			}
-			if let Err(err) = project_file_name(&d.project_name) {
+			// Empty is not an error yet: Create just stays off.
+			if let (false, Err(err)) = (
+				d.project_name.trim().is_empty(),
+				project_file_name(&d.project_name),
+			) {
 				ui.colored_label(ui.visuals().error_fg_color, err);
 			}
 		});
