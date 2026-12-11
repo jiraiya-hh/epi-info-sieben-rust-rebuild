@@ -1858,20 +1858,12 @@ impl App {
 				self.path = path;
 				self.open_project(None);
 			}
-			Action::ChooseNew => {
-				let name = epi_ui::files::file_name(
-					&self.designer.new_project,
-					"survey.db",
-				);
-				self.files.show(
-					ui.ctx(),
-					"new",
-					"New project",
-					epi_ui::files::start_dir(&self.designer.new_project),
-					epi_ui::files::PROJECT,
-					Some(&name),
-				);
-			}
+			Action::ChooseFolder => self.files.pick_folder(
+				ui.ctx(),
+				"new",
+				"Choose a project folder",
+				self.designer.new_project.clone(),
+			),
 			Action::None => {}
 		}
 		ui.add_space(18.0);
@@ -2032,6 +2024,7 @@ impl App {
 				self.open_project(Some(form));
 				self.mode = Mode::Design;
 				self.designer = Designer {
+					new_project: self.designer.new_project.clone(),
 					message: format!(
 						"Project made: {shown}. Add fields to {form}.",
 					),
@@ -3322,7 +3315,7 @@ impl App {
 			"merge" => self.merge_from(&p),
 			"excel" => self.export_excel(&p),
 			"new" => {
-				self.designer.new_project = path;
+				self.designer.new_project = p;
 				self.designer.existing = None;
 				self.designer.create_error = None;
 			}

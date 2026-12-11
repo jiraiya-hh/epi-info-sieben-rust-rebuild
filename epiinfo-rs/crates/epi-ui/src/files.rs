@@ -82,22 +82,39 @@ impl FileWindow {
 		filter: (&str, &[&str]),
 		save_as: Option<&str>,
 	) {
-		let (tx, rx) = channel();
-		self.rx = Some(rx);
-		let (tag, title, ctx) = (tag.to_string(), title.to_string(), ctx.clone());
 		let (fname, exts): (String, Vec<String>) =
 			(filter.0.to_string(), filter.1.iter().map(|e| e.to_string()).collect());
 		let save_as = save_as.map(str::to_string);
+		self.choose(ctx, tag, title, start, move |d| {
+			let d = d.add_filter(&fname, &exts);
+			match save_as {
+				Some(name) => d.set_file_name(&name).save_file(),
+				None => d.add_filter("All files", &["*"]).pick_file(),
+			}
+		});
+	}
+
+	pub fn pick_folder(&mut self, ctx: &egui::Context, tag: &str, title: &str, start: PathBuf) {
+		self.choose(ctx, tag, title, start, rfd::FileDialog::pick_folder);
+	}
+
+	fn choose(
+		&mut self,
+		ctx: &egui::Context,
+		tag: &str,
+		title: &str,
+		start: PathBuf,
+		pick: impl FnOnce(rfd::FileDialog) -> Option<PathBuf> + Send + 'static,
+	) {
+		let (tx, rx) = channel();
+		self.rx = Some(rx);
+		let (tag, title, ctx) = (tag.to_string(), title.to_string(), ctx.clone());
 		let mut d = rfd::FileDialog::new();
 		if let Some(p) = &self.parent {
 			d = d.set_parent(p);
 		}
 		std::thread::spawn(move || {
-			let d = d.set_title(&title).set_directory(start).add_filter(&fname, &exts);
-			let got = match save_as {
-				Some(name) => d.set_file_name(&name).save_file(),
-				None => d.add_filter("All files", &["*"]).pick_file(),
-			};
+			let got = pick(d.set_title(&title).set_directory(start));
 			if let Some(p) = got {
 				let _ = tx.send((tag, p));
 			}

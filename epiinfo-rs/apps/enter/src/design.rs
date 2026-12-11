@@ -387,7 +387,8 @@ pub struct Designer {
 	pub page: usize,
 	pub page_name: String,
 	pub new_form: String,
-	pub new_project: String,
+	pub new_project: std::path::PathBuf,
+	pub project_name: String,
 	pub clinic: bool,
 	pub new_project_form: String,
 	pub message: String,
@@ -438,19 +439,19 @@ pub enum Ask {
 	DeleteForm(String),
 }
 
-/// The first project name not taken yet: survey.db, survey2.db, ...
-pub fn free_project_name() -> String {
-	let here = std::env::current_dir().unwrap_or_default();
-	(1..1000)
-		.map(|n| {
-			if n == 1 {
-				"~/Documents/EpiInfo/survey.db".to_string()
-			} else {
-				format!("~/Documents/EpiInfo/survey{n}.db")
-			}
-		})
-		.find(|p| !epi_data::resolve(&here, p).exists())
-		.unwrap_or_else(|| "~/Documents/EpiInfo/new.db".into())
+fn project_file_name(name: &str) -> Result<String, &'static str> {
+	let name = name.trim();
+	if name.is_empty() {
+		return Err("Enter a project name.");
+	}
+	if name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
+		return Err(r#"Leave out / \ : * ? " < > |."#);
+	}
+	if name.to_ascii_lowercase().ends_with(".db") {
+		Ok(name.into())
+	} else {
+		Ok(format!("{name}.db"))
+	}
 }
 
 impl Default for Designer {
@@ -460,7 +461,8 @@ impl Default for Designer {
 			page: 0,
 			page_name: String::new(),
 			new_form: String::new(),
-			new_project: free_project_name(),
+			new_project: epi_ui::files::start_dir(""),
+			project_name: String::new(),
 			clinic: false,
 			new_project_form: "Cases".into(),
 			message: String::new(),
@@ -614,8 +616,8 @@ pub enum Action {
 	NewProject(String, String),
 	/// Open a project that already exists.
 	Open(String),
-	/// Choose the new project's file in the system's save window.
-	ChooseNew,
+	/// Choose the folder for the new project.
+	ChooseFolder,
 }
 
 /// One field in the outline: select it to edit, or move it up or down.
@@ -1806,14 +1808,39 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 	let mut act = Action::None;
 	ui.label(egui::RichText::new("New project").strong());
 	egui::Grid::new("newproj").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-		ui.label("File");
-		ui.horizontal(|ui| {
-			ui.add(egui::TextEdit::singleline(&mut d.new_project)
-				.hint_text("~/Documents/EpiInfo/survey.db")
-				.desired_width(300.0));
-			if ui.button("Choose…").on_hover_text("Pick the folder and name").clicked()
+		ui.label("Name");
+		ui.vertical(|ui| {
+			if ui.add(egui::TextEdit::singleline(&mut d.project_name)
+				.hint_text("e.g. Cholera survey"))
+				.changed()
 			{
-				act = Action::ChooseNew;
+				d.existing = None;
+				d.create_error = None;
+			}
+			if let Err(err) = project_file_name(&d.project_name) {
+				ui.colored_label(ui.visuals().error_fg_color, err);
+			}
+		});
+		ui.end_row();
+		ui.label("Save in");
+		ui.vertical(|ui| {
+			ui.horizontal(|ui| {
+				let folder = epi_data::home()
+					.and_then(|home| d.new_project.strip_prefix(home).ok())
+					.map(|rest| std::path::Path::new("~").join(rest));
+				ui.label(folder
+					.as_ref()
+					.unwrap_or(&d.new_project)
+					.display()
+					.to_string());
+				if ui.button("Change folder…").clicked() {
+					act = Action::ChooseFolder;
+				}
+			});
+			if let Ok(name) = project_file_name(&d.project_name) {
+				ui.label(egui::RichText::new(format!("Saves as {name}"))
+					.small()
+					.weak());
 			}
 		});
 		ui.end_row();
@@ -1832,8 +1859,15 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 		}
 		ui.end_row();
 	});
-	if ui.button("Create").clicked() {
-		act = Action::NewProject(d.new_project.clone(), d.new_project_form.clone());
+	let name = project_file_name(&d.project_name);
+	let create = ui.add_enabled(name.is_ok(), egui::Button::new("Create"));
+	if let Ok(name) = name {
+		if create.clicked() {
+			act = Action::NewProject(
+				d.new_project.join(name).display().to_string(),
+				d.new_project_form.clone(),
+			);
+		}
 	}
 	if let Some(e) = &d.create_error {
 		ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
@@ -1844,7 +1878,7 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 				act = Action::Open(p.clone());
 			}
 			if ui.button("Use a new name").clicked() {
-				d.new_project = free_project_name();
+				d.project_name.clear();
 				d.existing = None;
 				d.create_error = None;
 			}
@@ -1856,6 +1890,17 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn project_file_names() {
+		assert_eq!(project_file_name("Cholera survey"), Ok("Cholera survey.db".into()));
+		assert_eq!(project_file_name("survey.DB"), Ok("survey.DB".into()));
+		assert_eq!(project_file_name("survey.db"), Ok("survey.db".into()));
+		assert!(project_file_name(" ").is_err());
+		for c in r#"/\:*?"<>|"#.chars() {
+			assert!(project_file_name(&format!("a{c}b")).is_err());
+		}
+	}
 
 	#[test]
 	fn case_classification_field() {
