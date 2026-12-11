@@ -109,8 +109,7 @@ system), not its look.
 - Myanmar and other scripts: enough line height; the fallback font sized
   to match.
 - Closer to Epi Info 7's look where it helps (user01, 2026-12-02; see the
-  Quick Start Guide, /home/hein-htet/Documents/HHLN/MyOldProjects/07_EpiInfo7/Evaluation_EpiInfo7QuickStartGuide_022.pdf,
-  pp. 7–21 and ch. 4):
+  Epi Info 7 Quick Start Guide, pp. 7–21 and ch. 4):
   - field-type picker with small icons, as in Epi Info 7's list;
   - group boxes with a title and a chosen number of columns (2–3), like
     the guide's "Demographics" group; no free drag-and-drop placement;
