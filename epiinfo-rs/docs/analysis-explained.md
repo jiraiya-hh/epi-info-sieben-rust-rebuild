@@ -134,6 +134,48 @@ them, save the data with WRITE.
 `NAME::NAME` reads "the NAME here matches the NAME there". The two names can
 differ: `ID::CaseID`.
 
+### How to merge, step by step
+
+1. **READ the main file first.** It is the one you keep; the other file
+   is poured into it.
+2. **Find the shared ID.** Both files need a column that names the same
+   person or place the same way: a case number is best, a name is risky
+   (spelling, capitals, spaces). Check both with DISPLAY DBVARIABLES.
+3. **MERGE the other file**, with the ID columns joined by `::`
+   (here first, there second) and, if you like, a mode:
+
+| Mode | Records in both files | Records only in the other file | Use it for |
+|---|---|---|---|
+| *(none)* | updated from the other file | added | the usual case |
+| `UPDATE` | updated | left out | lab results or corrections for cases you already have |
+| `APPEND` | left as they are | added | a second batch of new cases, such as last week's line list |
+
+4. **Read the MERGE line in the output.** It says how many records were
+   updated and added, and how many records and variables you have now.
+   "0 updated" means the IDs did not match.
+5. **WRITE the result** if you want to keep it. MERGE changes the data in
+   Analysis, not the files on disk.
+
+```
+READ {Sample.mdb}:Oswego
+MERGE {lab.csv} NAME::CaseID UPDATE
+FREQ Lab
+WRITE REPLACE "Text" {oswego-with-lab.csv} *
+```
+
+Here `lab.csv` has a `CaseID` column holding the same names as Oswego's
+`NAME`, and a `Lab` column that is new to Oswego. After the merge, `Lab`
+is a new variable; records with no lab result have it missing.
+
+New columns are added. Where both files have the same column, values from
+the other file replace yours for the matching records. Where the ID needs
+two columns (village and household number), join them with AND:
+`MERGE {visits.csv} Village::Village AND HH::HH`.
+
+**MERGE or RELATE?** MERGE when the other file has at most one row per ID
+(one lab result per case). RELATE when it has many (several visits per
+patient), so each patient is not copied once per visit.
+
 ## 5. Save and report
 
 | Command | What it does | Example | In R |
@@ -279,6 +321,18 @@ The output lists each county with its value and says "16 of 24 areas
 have data". The other eight are on the map but unshaded. If that number
 is 0, the two columns do not match: check spelling, capitals and leading
 zeros (`"01"` is not `1`).
+
+A shapefile works the same way. You do not READ it: READ is for your data,
+and MAP opens the boundary file itself. Name the `.shp`; its `.dbf` and
+`.shx` must sit beside it. Teen births per state in Mexico, from CDC's
+`Sample.mdb` and `MXState.shp`:
+
+```
+READ {Sample.mdb}:MexMap95
+MAP AVG(PerTeenBirths95) STATE :: {MXState.shp} : NAME
+```
+
+"32 of 32 areas have data": every state name matched.
 
 ### Maps of points
 
