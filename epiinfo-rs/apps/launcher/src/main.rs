@@ -45,7 +45,7 @@ const TOOLS: [Tool; 6] = [
 	},
 	Tool {
 		title: "Create maps",
-		what: "Shaded areas or points, on a street map if you like",
+		what: "Shaded areas or points on a street map",
 		exe: "epi-dashboard",
 		mac_app: "Epi Info Dashboard",
 		args: &["--map"],
@@ -102,6 +102,10 @@ struct Shot {
 	requested: bool,
 	done: Arc<AtomicBool>,
 }
+
+/// Widest a start-page tile grows, and the space between tiles.
+const TILE_MAX: f32 = 320.0;
+const TILE_GAP: f32 = 12.0;
 
 impl App {
 	fn new(shot: Option<PathBuf>) -> App {
@@ -212,39 +216,55 @@ impl App {
 	/// The start page: the tools, then the recent projects.
 	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		egui::ScrollArea::vertical().show(ui, |ui| {
-			ui.add_space(12.0);
+			// one centred column, as wide as three tiles
+			let col = ui.available_width().min(3.0 * TILE_MAX + 2.0 * TILE_GAP);
+			let margin = (ui.available_width() - col) / 2.0;
+			ui.horizontal_top(|ui| {
+				ui.add_space(margin);
+				ui.vertical(|ui| {
+					ui.set_width(col);
+					self.home_column(ui, ctx);
+				});
+			});
+		});
+	}
+
+	/// The start page inside its column.
+	fn home_column(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+		ui.add_space(36.0);
+		ui.vertical_centered(|ui| {
 			ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
 			ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · for Windows, Mac and Linux · version {}", env!("CARGO_PKG_VERSION"))).weak());
-			ui.add_space(18.0);
+		});
+		ui.add_space(28.0);
 
-			self.tool_tiles(ui);
+		self.tool_tiles(ui);
 
-			ui.add_space(14.0);
-			ui.horizontal(|ui| {
-				ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
-				if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
-					self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
-				}
-			});
-			ui.separator();
-			if self.recent.is_empty() {
-				ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
-			}
-			let mut go: Option<(usize, PathBuf)> = None;
-			for p in &self.recent {
-				if let Some(i) = Self::recent_row(ui, p) {
-					go = Some((i, p.clone()));
-				}
-			}
-			if let Some((i, p)) = go {
-				self.start(&TOOLS[i], Some(&p));
+		ui.add_space(14.0);
+		ui.horizontal(|ui| {
+			ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
+			if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
+				self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
 			}
 		});
+		ui.separator();
+		if self.recent.is_empty() {
+			ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
+		}
+		let mut go: Option<(usize, PathBuf)> = None;
+		for p in &self.recent {
+			if let Some(i) = Self::recent_row(ui, p) {
+				go = Some((i, p.clone()));
+			}
+		}
+		if let Some((i, p)) = go {
+			self.start(&TOOLS[i], Some(&p));
+		}
 	}
 
 	/// The tools as big buttons, up to three per row; a click starts one.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
-		let gap = 12.0;
+		let gap = TILE_GAP;
 		let cols = if ui.available_width() > 700.0 {
 			3
 		} else if ui.available_width() > 460.0 {
@@ -253,7 +273,7 @@ impl App {
 			1
 		};
 		let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
-			.min(320.0);
+			.min(TILE_MAX);
 		let mut picked = None;
 		for row in TOOLS.chunks(cols) {
 			picked = Self::tile_row(ui, row, width, gap).or(picked);
