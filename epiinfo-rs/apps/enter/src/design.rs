@@ -1246,27 +1246,91 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	});
 }
 
+// Each type supplies its full hover text through FieldType::label.
+const TYPE_GROUPS: &[(&str, &[(FieldType, &str)])] = {
+	use FieldType::*;
+	&[
+		(
+			"Text",
+			&[
+				(Text, "Aa Text"),
+				(Uppercase, "AA Uppercase"),
+				(Multiline, "¶ Multiline"),
+				(Phone, "☎ Phone"),
+			],
+		),
+		(
+			"Numbers",
+			&[
+				(Number, "# Number"),
+				(Date, "◷ Date"),
+				(Time, "◷ Time"),
+				(DateTime, "◷ Date and time"),
+				(AutoId, "# Automatic ID"),
+			],
+		),
+		(
+			"Choices",
+			&[
+				(YesNo, "☑ Yes/No"),
+				(Checkbox, "☑ Checkbox"),
+				(Option, "≡ Option"),
+				(LegalValues, "≡ Legal values"),
+				(CommentLegal, "≡ Comment legal"),
+				(Codes, "≡ Codes"),
+			],
+		),
+		(
+			"Layout",
+			&[
+				(Label, "T Label"),
+				(Group, "▦ Group"),
+				(Grid, "▦ Grid"),
+				(Related, "→ Related form"),
+				(Mirror, "→ Mirror"),
+				(Image, "▣ Photo"),
+			],
+		),
+	]
+};
+
+fn type_tiles(ui: &mut egui::Ui, kind: &mut FieldType, right: f32) {
+	ui.set_width((right - ui.cursor().left()).max(0.0));
+	for &(group, tiles) in TYPE_GROUPS {
+		egui::Frame::group(ui.style()).inner_margin(6).show(ui, |ui| {
+			ui.set_min_width(ui.available_width());
+			type_group(ui, kind, group, tiles);
+		});
+	}
+}
+
+fn type_group(ui: &mut egui::Ui, kind: &mut FieldType, group: &str, tiles: &[(FieldType, &str)]) {
+	ui.horizontal_top(|ui| {
+		ui.allocate_ui_with_layout(
+			egui::vec2(68.0, ui.spacing().interact_size.y),
+			egui::Layout::left_to_right(egui::Align::Center),
+			|ui| {
+				ui.set_min_width(68.0);
+				ui.strong(group);
+			},
+		);
+		ui.horizontal_wrapped(|ui| {
+			for &(field_type, label) in tiles {
+				ui.selectable_value(kind, field_type, label)
+					.on_hover_text(field_type.label());
+			}
+		});
+	});
+}
+
 /// The field's settings: type, question, name and the rows for its type.
 /// True when Enter was pressed in the question box (adds a new field).
 fn draft_grid(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form, new: bool) -> bool {
 	let mut enter_adds = false;
+	let right = ui.max_rect().right().min(ui.clip_rect().right());
 	egui::Grid::new("draft").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 		ui.label("Type");
-		egui::ComboBox::from_id_salt("kind").width(220.0).selected_text(d.draft.kind.label()).show_ui(ui, |ui| {
-			for k in FieldType::ALL {
-				let icon = match k {
-					FieldType::Number | FieldType::AutoId => "#",
-					FieldType::Date | FieldType::Time | FieldType::DateTime => "◷",
-					FieldType::Group | FieldType::Grid => "▦",
-					FieldType::YesNo | FieldType::Checkbox => "☑",
-					FieldType::Related | FieldType::Mirror => "→",
-					FieldType::LegalValues | FieldType::Codes | FieldType::CommentLegal | FieldType::Option => "≡",
-					FieldType::Image => "▣",
-					_ => "Aa",
-				};
-				ui.selectable_value(&mut d.draft.kind, k, format!("{icon}  {}", k.label()));
-			}
-		});
+		ui.vertical(|ui| type_tiles(ui, &mut d.draft.kind, right));
 		ui.end_row();
 		// the question first, as on the paper form; the name follows it
 		ui.label(if d.draft.kind == FieldType::Label { "Text" } else { "Question" });
@@ -1894,6 +1958,22 @@ pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn tiles_cover_each_field_type_once() {
+		let types: Vec<_> = TYPE_GROUPS
+			.iter()
+			.flat_map(|(_, tiles)| tiles.iter().map(|(kind, _)| *kind))
+			.collect();
+		assert_eq!(types.len(), FieldType::ALL.len());
+		for kind in FieldType::ALL {
+			assert_eq!(
+				types.iter().filter(|&&tile| tile == kind).count(),
+				1,
+				"{kind:?}"
+			);
+		}
+	}
 
 	#[test]
 	fn project_file_names() {

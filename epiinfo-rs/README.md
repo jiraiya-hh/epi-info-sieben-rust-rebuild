@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- The Form Designer groups field types into tiles when adding or editing a field.
 - Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.
 - Enter makes a new project from a name and a folder; no more typing a full path. Analysis guide: docs/analysis-explained.md.
 - Analysis explains when to remove angle brackets around a variable name.
