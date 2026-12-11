@@ -58,7 +58,7 @@ impl PopulationSurveyPanel {
 		             help: &str,
 		             value: &mut String,
 		             unit: &str| {
-			ui.label(label).on_hover_text(help);
+			crate::widgets::help_label(ui, label, help);
 			ui.horizontal(|ui| {
 				ui.add(egui::TextEdit::singleline(value)
 					.desired_width(100.0)

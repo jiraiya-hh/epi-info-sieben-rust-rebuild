@@ -129,13 +129,13 @@ impl CohortPanel {
 
 			ui.label(RichText::new("Effect to detect (any one):").weak());
 			ui.end_row();
-			if input(ui, "Risk ratio", "", &mut self.risk_ratio, "") {
+			if input(ui, "Risk ratio", "Risk of the outcome in exposed people divided by risk in unexposed people.", &mut self.risk_ratio, "") {
 				changed = Some(Effect::RiskRatio);
 			}
-			if input(ui, "Odds ratio", "", &mut self.odds_ratio, "") {
+			if input(ui, "Odds ratio", "Odds of the outcome in exposed people divided by the odds in unexposed people.", &mut self.odds_ratio, "") {
 				changed = Some(Effect::OddsRatio);
 			}
-			if input(ui, "% outcome in exposed group", "", &mut self.pct_exposed, "%") {
+			if input(ui, "% outcome in exposed group", "Of every 100 exposed people, how many do you expect to have the outcome?", &mut self.pct_exposed, "%") {
 				changed = Some(Effect::PercentExposed);
 			}
 		});

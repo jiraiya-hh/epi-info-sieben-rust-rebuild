@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- In StatCalc, hover over a label marked ⓘ for a short explanation.
 - Nutritional anthropometry opens in its own window. StatCalc lists the eight statistics calculators.
 - The Form Designer groups field types into tiles when adding or editing a field.
 - Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.

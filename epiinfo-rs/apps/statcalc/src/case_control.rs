@@ -103,11 +103,11 @@ impl CaseControlPanel {
 			);
 			ui.label(RichText::new("Effect to detect (either one):").weak());
 			ui.end_row();
-			if input(ui, "Odds ratio", "", &mut self.odds_ratio, "") {
+			if input(ui, "Odds ratio", "Odds of exposure among cases divided by the odds of exposure among controls.", &mut self.odds_ratio, "") {
 				self.anchor_cases = false;
 				resync = true;
 			}
-			if input(ui, "% of cases exposed", "", &mut self.pct_cases_exposed, "%") {
+			if input(ui, "% of cases exposed", "Of every 100 cases, how many do you expect to have the exposure?", &mut self.pct_cases_exposed, "%") {
 				self.anchor_cases = true;
 				resync = true;
 			}

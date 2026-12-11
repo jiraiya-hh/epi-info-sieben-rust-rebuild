@@ -1,6 +1,7 @@
 //! "Matched pair case-control": a 2 x 2 table of pairs (case exposure ×
 //! control exposure). Only the discordant pairs enter the statistics.
 
+use crate::widgets::help_label;
 use crate::widgets::right;
 use eframe::egui::{self, Align, RichText};
 use epi_stats::matched::{MatchedPairs, MatchedResult};
@@ -49,11 +50,7 @@ impl MatchedPairPanel {
 					ui.label(RichText::new(name).strong());
 					for col in 0..2 {
 						let i = row * 2 + col;
-						ui.add(egui::TextEdit::singleline(
-							&mut self.cells[i],
-						)
-						.desired_width(90.0)
-						.align(egui::Align2::RIGHT_CENTER));
+						pair_cell(ui, &mut self.cells[i], i);
 					}
 					ui.end_row();
 				}
@@ -117,10 +114,14 @@ impl MatchedPairPanel {
 			"20 or more, so the McNemar test can be used."
 		};
 		ui.with_layout(egui::Layout::top_down(Align::Min), |ui| {
-			ui.label(RichText::new(format!(
-				"{d} of {total} pairs are discordant. {advice}"
-			))
-			.weak());
+			help_label(
+				ui,
+				RichText::new(format!(
+					"{d} of {total} pairs are discordant. {advice}"
+				))
+				.weak(),
+				"A pair is discordant when only one person was exposed.",
+			);
 			if pairs.x == 0 || pairs.y == 0 {
 				ui.colored_label(
 					ui.visuals().warn_fg_color,
@@ -129,6 +130,22 @@ impl MatchedPairPanel {
 			}
 		});
 	}
+}
+
+fn pair_cell(ui: &mut egui::Ui, cell: &mut String, i: usize) {
+	let help = [
+		"Count pairs where both people were exposed.",
+		"Count pairs where only the case was exposed.",
+		"Count pairs where only the control was exposed.",
+		"Count pairs where neither person was exposed.",
+	][i];
+	ui.horizontal(|ui| {
+		ui.add(egui::TextEdit::singleline(cell)
+			.desired_width(90.0)
+			.align(egui::Align2::RIGHT_CENTER))
+			.on_hover_text(help);
+		help_label(ui, "", help);
+	});
 }
 
 fn num(v: f64) -> String {
@@ -179,12 +196,16 @@ fn test_rows(ui: &mut egui::Ui, r: &MatchedResult) {
 	right(ui, RichText::new("1-tailed p").strong());
 	right(ui, RichText::new("2-tailed p").strong());
 	ui.end_row();
-	ui.label("McNemar, uncorrected");
+	help_label(
+		ui,
+		"McNemar, uncorrected",
+		"Tests whether exposure was equally often limited to the case or to the control.",
+	);
 	right(ui, format!("{:.4}", r.mcnemar));
 	ui.label("");
 	right(ui, p(r.mcnemar_p));
 	ui.end_row();
-	ui.label("McNemar, corrected");
+	help_label(ui, "McNemar, corrected", "Applies a continuity correction to the test comparing the two kinds of discordant pair.");
 	right(ui, format!("{:.4}", r.mcnemar_corrected));
 	ui.label("");
 	right(ui, p(r.mcnemar_corrected_p));

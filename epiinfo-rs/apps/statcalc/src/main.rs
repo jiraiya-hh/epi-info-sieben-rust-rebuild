@@ -192,6 +192,7 @@ impl eframe::App for StatCalcApp {
 		}
 		egui::Panel::left("menu").resizable(false).exact_size(230.0).show(ui, |ui| {
 			egui::Panel::bottom("display-footer").resizable(false).show(ui, |ui| {
+				ui.label(egui::RichText::new("Help notes (ⓘ) follow CDC's Epi Info 7 user guide, StatCalc chapter.").small().weak());
 				ui.horizontal(|ui| {
 					epi_ui::fonts::display_menu(ui);
 				});
