@@ -38,6 +38,20 @@ fn display_hide_undefine() {
 }
 
 #[test]
+fn display_aligns_the_type_after_long_names() {
+	let mut s = session();
+	let name = "NativeHawaiianOtherPacificIslander";
+	run(&mut s, &format!("READ {{cases.csv}}\nDEFINE {name} NUMERIC\nDISPLAY DBVARIABLES\n"))
+		.unwrap();
+	let header = s.output.lines().find(|s| s.trim_start().starts_with("Variable ")).unwrap();
+	let row = s.output.lines().find(|s| s.trim_start().starts_with(name)).unwrap();
+	let column = header.find("Type").unwrap();
+	assert!(row[..column].ends_with(' '));
+	assert_eq!(row[..column].trim(), name);
+	assert!(row[column..].starts_with("Number"));
+}
+
+#[test]
 fn display_outtable_writes_a_session_table_not_the_source() {
 	let mut s = session();
 	run(&mut s, "READ {cases.csv}\nDISPLAY DBVARIABLES OUTTABLE=Vars\n").unwrap();

@@ -956,12 +956,16 @@ impl Session {
 			.into_iter()
 			.map(|name| self.variable_row(d, name, filter))
 			.collect::<Result<Vec<_>, _>>()?;
+		let width = rows.iter().map(|r| r.0.chars().count() + 1).max().unwrap_or(0).max(24);
 		let mut text = format!(
-			"\n  {:<24}{:<11}{:>8}{:>9}\n",
+			"\n  {:<width$}{:<11}{:>8}{:>9}\n",
 			"Variable", "Type", "Values", "Missing"
 		);
 		for (n, k, v, m, note) in &rows {
-			text.push_str(&format!("  {:<24}{:<11}{:>8}{:>9}  {}\n", n, k, v, m, note));
+			text.push_str(&format!(
+				"  {:<width$}{:<11}{:>8}{:>9}  {}\n",
+				n, k, v, m, note
+			));
 		}
 		let table = Dataset {
 			columns: vec![

@@ -1673,7 +1673,7 @@ fn variable_rows(
 		vars.iter().filter(|(n, _)| filter.is_empty() || n.to_lowercase().contains(filter))
 	{
 		let r = ui
-			.selectable_label(false, egui::RichText::new(name).monospace())
+			.selectable_label(false, name)
 			.on_hover_text(format!("{kind} — click to insert"));
 		if r.clicked() {
 			clicked = Some(name.clone());
