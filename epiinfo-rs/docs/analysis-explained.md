@@ -157,6 +157,28 @@ week, for example. Its result is a table you can READ, chart or WRITE.
 | **RUNPGM** | Runs another saved program. | `RUNPGM {cleaning.pgm}` |
 | **QUIT** | Stops the program here. | `QUIT` |
 
+### DIALOG: ask a question while the program runs
+
+DIALOG works only in the Analysis window, because someone has to answer.
+Run from the command line (`epi run`), it stops with a message.
+
+```
+READ {Sample.mdb}:Oswego
+DIALOG "Oldest age to include?" MAXAGE NUMERIC TITLETEXT="Filter"
+SELECT AGE <= MAXAGE
+FREQ ILL
+```
+
+When the program reaches DIALOG, a box opens in the middle of the window
+with the title "Filter" and the question. Type a number and press **OK** or
+Enter. The answer is stored in `MAXAGE`, and the program goes on.
+**Cancel** stops the program there.
+
+Other kinds of answer: `TEXTINPUT` for text, `YN` for a Yes/No box, `DATEFORMAT`
+for a date. With no variable, `DIALOG "Cleaning done."` just shows a
+message with an OK button. DIALOG makes one program serve many people:
+each user picks the district or age limit without editing the code.
+
 A useful pattern: keep the cleaning steps (DEFINE, RECODE, DELETE) in one
 program and call it with RUNPGM at the top of each analysis program.
 
@@ -205,12 +227,71 @@ All graphs use GRAPH with a `GRAPHTYPE`. `*` adds a second variable to group by.
 | **Line** | A trend over an ordered variable. | `GRAPH AGE GRAPHTYPE="Line"` |
 | **Box Plot** | The spread of a number: median, quartiles and outliers. | `GRAPH AGE GRAPHTYPE="Box Plot"` |
 | **Scatter** | Two numbers against each other. | `GRAPH Birthweight SystolicBlood GRAPHTYPE="Scatter"` |
-| **MAP (areas)** | Shades districts by their counts. Needs a boundary file (KML or shapefile). | `MAP COUNT(ID) District :: {districts.kml} : Name` |
-| **MAP (points)** | Plots each record at its latitude and longitude. | `MAP POINTS Latitude Longitude * Village` |
+| **MAP (areas)** | Shades each district by a count or average. **Needs a boundary file** (see below). | `MAP COUNT(ID) District :: {districts.kml} : Name` |
+| **MAP (points)** | Plots each record at its latitude and longitude. Needs no boundary file, only two number columns. | `MAP POINTS Latitude Longitude` |
 
 In Oswego, 44 of the 46 cases fell ill between 21:00 on 18 April and 02:00
 the next morning: one meal, one source. The case at 15:00, before the
 supper began, is worth a closer look.
+
+### Maps of areas need a boundary file
+
+Your data says *which* district each case is in. It does not say what the
+district looks like. For that, MAP needs a second file holding the outline
+of every district: a **boundary file**. Sieben reads three kinds:
+
+- **KML** (`.kml`), from Google Earth and many ministries of health.
+- **GeoJSON** (`.geojson` or `.json`).
+- **Shapefile** (`.shp`). A shapefile is several files with the same name;
+  keep at least the `.shp` and its `.dbf` in the same folder.
+
+Free boundaries for most countries come from
+[geoBoundaries](https://www.geoboundaries.org) and
+[GADM](https://gadm.org), at country, region and district level. The
+humanitarian [HDX](https://data.humdata.org) site has the official ones
+many health programmes use.
+
+The boundary file has its own table, with a name or code for each area.
+MAP joins your data to it, so one column in each must hold the same
+values, spelled the same way:
+
+```
+MAP COUNT(ID) District :: {districts.kml} : Name
+    ───────── ────────    ───────────────   ────
+    what to   the area    the boundary      the area column
+    shade by  column in   file              in the boundary
+              your data                     file
+```
+
+Not sure what the boundary file's columns are called? Put any name after
+the last `:` and run it. The error lists them: *the map's areas have no
+attribute "Wrong" (they have: name, County_Name, County_Code)*.
+
+A worked example with CDC's sample (`Projects/KML_Example` in Epi Info 7):
+uninsured people per county in Maryland, joined by county code.
+
+```
+READ {ACS_11_1YR_HealthInsurance.xls}
+MAP AVG(ESTIMATE) [GEO.id2] :: {Maryland_Counties.kml} : County_Code
+```
+
+The output lists each county with its value and says "16 of 24 areas
+have data". The other eight are on the map but unshaded. If that number
+is 0, the two columns do not match: check spelling, capitals and leading
+zeros (`"01"` is not `1`).
+
+### Maps of points
+
+`MAP POINTS` needs no boundary file, only latitude and longitude in
+decimal degrees (`51.5133`, not `51° 30′ 48″`). John Snow's 1854 cholera
+deaths in London (`Projects/JohnSnow` in Epi Info 7):
+
+```
+READ {JohnSnow.mdb}
+MAP POINTS Latitude Longitude
+```
+
+Add `* Variable` to colour the points by group: `MAP POINTS Latitude Longitude * Deceased`.
 
 ## Where to go next
 
