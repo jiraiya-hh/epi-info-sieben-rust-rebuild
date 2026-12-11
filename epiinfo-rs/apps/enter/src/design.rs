@@ -628,12 +628,22 @@ fn field_row(
 	f: &StoredField,
 ) {
 	let selected = d.draft.field_id == Some(f.field_id);
+	for (up, sym) in [(false, "↓"), (true, "↑")] {
+		let can = if up { k > 0 } else { k + 1 < fields.len() };
+		if ui.add_enabled(can, egui::Button::new(sym).small()).clicked() {
+			if let Err(err) = e.project.move_field(form, f.field_id, up) {
+				d.message = err.to_string();
+			}
+			let _ = e.reload();
+		}
+	}
+	let text = format!("{}  ·  {}", f.def.name, short(f.def.kind));
 	let r = ui
-		.selectable_label(
-			selected,
-			egui::RichText::new(format!("{}  ·  {}", f.def.name, short(f.def.kind))),
-		)
-		.on_hover_text(f.def.kind.label());
+		.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+			ui.add(egui::Button::selectable(selected, &text).truncate())
+				.on_hover_text(text)
+		})
+		.inner;
 	if r.clicked() && !selected && leave(e, d) {
 		// read again: leaving may just have saved a change
 		let form = e.form.clone();
@@ -645,17 +655,27 @@ fn field_row(
 			d.open(dr);
 		}
 	}
-	ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-		for (up, sym) in [(false, "↓"), (true, "↑")] {
-			let can = if up { k > 0 } else { k + 1 < fields.len() };
-			if ui.add_enabled(can, egui::Button::new(sym).small()).clicked() {
-				if let Err(err) = e.project.move_field(form, f.field_id, up) {
-					d.message = err.to_string();
-				}
-				let _ = e.reload();
-			}
-		}
-	});
+}
+
+fn field_list(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
+	ui.add_space(10.0);
+	ui.label(egui::RichText::new("Fields on this page").strong());
+	let page_id = form.pages.get(d.page).map(|p| p.page_id);
+	let fields: Vec<_> =
+		form.fields.iter().filter(|f| Some(f.page_id) == page_id).cloned().collect();
+	if fields.is_empty() {
+		ui.label(egui::RichText::new("none yet").weak());
+	}
+	for (k, f) in fields.iter().enumerate() {
+		let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+		ui.allocate_ui_with_layout(
+			size,
+			egui::Layout::right_to_left(egui::Align::Center),
+			|ui| {
+				field_row(ui, e, d, (form, &fields), k, f);
+			},
+		);
+	}
 }
 
 /// The left column: pages and their fields.
@@ -711,19 +731,9 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 			}
 		});
 	}
-	ui.add_space(10.0);
-	ui.label(egui::RichText::new("Fields on this page").strong());
-	let page_id = form.pages.get(d.page).map(|p| p.page_id);
-	let fields: Vec<_> =
-		form.fields.iter().filter(|f| Some(f.page_id) == page_id).cloned().collect();
-	if fields.is_empty() {
-		ui.label(egui::RichText::new("none yet").weak());
-	}
-	for (k, f) in fields.iter().enumerate() {
-		ui.horizontal(|ui| field_row(ui, e, d, (&form, &fields), k, f));
-	}
+	field_list(ui, e, d, &form);
 	ui.add_space(6.0);
-	ui.horizontal(|ui| {
+	ui.horizontal_wrapped(|ui| {
 		if ui.button("+ Add field").clicked() && leave(e, d) {
 			d.open(Draft::new_field());
 			d.message = "New field: fill it in, then press Add to page".into();

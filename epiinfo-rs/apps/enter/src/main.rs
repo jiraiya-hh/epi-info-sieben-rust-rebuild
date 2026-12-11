@@ -2134,14 +2134,17 @@ impl App {
 		if ui.available_width() >= 1000.0 {
 			egui::Panel::right("design-preview")
 				.resizable(true)
-				.default_size(380.0)
+				.default_size(ui.available_width() * 0.45)
+				.size_range(240.0..=ui.available_width() - 420.0)
 				.show(ui, |ui| {
-					egui::ScrollArea::vertical()
+					egui::ScrollArea::both()
+						.auto_shrink([false, false])
 						.id_salt("preview-scroll")
 						.show(ui, |ui| preview(ui, e, d));
 				});
 			egui::CentralPanel::default().show(ui, |ui| {
-				egui::ScrollArea::vertical()
+				egui::ScrollArea::both()
+					.auto_shrink([false, false])
 					.id_salt("editor-scroll")
 					.show(ui, |ui| design::editor(ui, e, d));
 			});

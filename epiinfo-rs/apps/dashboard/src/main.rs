@@ -599,7 +599,17 @@ impl App {
 			ui.add_space(30.0);
 			ui.vertical_centered(|ui| {
 				ui.label(egui::RichText::new("No cards yet").heading());
-				ui.label("Press Open… by Data to choose a file, then add cards: + Frequency, + Table, + Chart, + Map …");
+				let loaded = self.results.is_some()
+					&& self.error.is_none() && !self
+					.dash
+					.source
+					.trim()
+					.is_empty();
+				ui.label(if loaded {
+					"Add a card to start: + Frequency, + Table, + Chart, + Map …"
+				} else {
+					"Press Open… by Data to choose a file, then add cards: + Frequency, + Table, + Chart, + Map …"
+				});
 			});
 			return;
 		}
