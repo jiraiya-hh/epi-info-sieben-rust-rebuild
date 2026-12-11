@@ -132,6 +132,7 @@ enum Piece {
 
 struct App {
 	program: String,
+	cleared: Option<(String, String)>,
 	/// The program file (open / save), as typed.
 	path: String,
 	output: Vec<Block>,
@@ -202,6 +203,7 @@ impl App {
 	fn new(file: Option<PathBuf>, run: bool, shot: Option<PathBuf>) -> App {
 		let mut app = App {
 			program: String::new(),
+			cleared: None,
 			path: String::new(),
 			output: Vec::new(),
 			graphs: Vec::new(),
@@ -279,6 +281,7 @@ impl App {
 	fn open(&mut self) {
 		match std::fs::read_to_string(self.path.trim()) {
 			Ok(s) => {
+				self.cleared = None;
 				self.program = s;
 				self.status = format!("Opened {}", self.path.trim());
 			}
@@ -679,6 +682,7 @@ impl App {
 			}
 			piece.push('\n');
 		}
+		self.cleared = None;
 		self.program.insert_str(byte, &piece);
 		if let Some(mut s) = state {
 			let new = at + piece.chars().count();
@@ -1143,7 +1147,20 @@ impl App {
 		});
 	}
 
-	/// The program's Open…, Save and More (Save as…, file name, New).
+	fn clear_program(&mut self) {
+		self.cleared =
+			Some((std::mem::take(&mut self.program), std::mem::take(&mut self.path)));
+		self.preview = None;
+		self.read_preview = None;
+	}
+
+	fn undo_clear(&mut self) {
+		if let Some(saved) = self.cleared.take() {
+			(self.program, self.path) = saved;
+		}
+	}
+
+	/// The program's file and editing buttons.
 	fn file_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		if ui.button("Open…").on_hover_text("Open a program (.pgm)").clicked() {
 			self.files.show(
@@ -1176,6 +1193,12 @@ impl App {
 				self.save();
 			}
 		}
+		if ui.add_enabled(!self.program.is_empty(), egui::Button::new("Clear"))
+			.on_hover_text("Empty the program (Undo brings it back)")
+			.clicked()
+		{
+			self.clear_program();
+		}
 		ui.menu_button("More", |ui| {
 			if ui.button("Save as…").clicked() {
 				let name = epi_ui::files::file_name(&self.path, "analysis.pgm");
@@ -1191,13 +1214,18 @@ impl App {
 			ui.add(egui::TextEdit::singleline(&mut self.path)
 				.hint_text("no file yet")
 				.desired_width(220.0));
-			if ui.button("New").clicked() {
-				self.preview = None;
-				self.read_preview = None;
-				self.program.clear();
-				self.path.clear();
-			}
 		});
+	}
+
+	fn program_status(&mut self, ui: &mut egui::Ui) {
+		if self.cleared.is_some() {
+			ui.label(egui::RichText::new("Program cleared.").small().weak());
+			if ui.link("Undo").clicked() {
+				self.undo_clear();
+			}
+		} else {
+			ui.label(egui::RichText::new(&self.status).weak());
+		}
 	}
 
 	/// Bottom: the toolbar and the program editor.
@@ -1229,18 +1257,22 @@ impl App {
 				ui.separator();
 				self.file_buttons(ui, ctx);
 				ui.separator();
-				ui.label(egui::RichText::new(&self.status).weak());
+				self.program_status(ui);
 			});
 			ui.add_space(4.0);
 			egui::ScrollArea::vertical().id_salt("editor-scroll").show(ui, |ui| {
-				ui.add(egui::TextEdit::multiline(&mut self.program)
+				if ui.add(egui::TextEdit::multiline(&mut self.program)
 					.id(editor_id())
 					.code_editor()
 					.desired_width(f32::INFINITY)
 					.desired_rows(10)
 					.hint_text(
 						"READ {oswego.csv}\nFREQ ILL\nTABLES VANILLA ILL",
-					));
+					))
+				.changed()
+				{
+					self.cleared = None;
+				}
 			});
 		});
 	}
@@ -1755,6 +1787,19 @@ fn choose_file(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn undo_clear_restores_program_and_path() {
+		let mut app = App::new(None, false, None);
+		app.program = "LIST AGE".into();
+		app.path = "survey.pgm".into();
+		app.clear_program();
+		assert!(app.program.is_empty() && app.path.is_empty());
+		app.undo_clear();
+		assert_eq!(app.program, "LIST AGE");
+		assert_eq!(app.path, "survey.pgm");
+		assert!(app.cleared.is_none());
+	}
 
 	#[test]
 	fn help_examples_parse() {

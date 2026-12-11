@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.
 - Enter lets you name a new project and choose the folder where it will be saved.
 - Analysis explains when to remove angle brackets around a variable name.
 - When SELECT gets two variable names, Analysis shows a condition and suggests LIST.
