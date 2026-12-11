@@ -19,7 +19,7 @@ Done since 0.1.9 (not released yet; notes drafted in the README):
 - Loose ends from the 0.1.4 reviews: see section 4.
 - Code style: rustfmt and clippy, no warnings ([DEVELOPING](../DEVELOPING.md#coding-style)).
 
-Before the next release: the owner's feature check of every tool.
+Before the next release: user01's feature check of every tool.
 
 Still open:
 
@@ -108,7 +108,7 @@ system), not its look.
   text view kept.
 - Myanmar and other scripts: enough line height; the fallback font sized
   to match.
-- Closer to Epi Info 7's look where it helps (owner, 2026-12-02; see the
+- Closer to Epi Info 7's look where it helps (user01, 2026-12-02; see the
   Quick Start Guide, /home/hein-htet/Documents/HHLN/MyOldProjects/07_EpiInfo7/Evaluation_EpiInfo7QuickStartGuide_022.pdf,
   pp. 7–21 and ch. 4):
   - field-type picker with small icons, as in Epi Info 7's list;
