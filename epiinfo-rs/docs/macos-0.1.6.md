@@ -1,5 +1,8 @@
 # How to install and use Epi Info Sieben on a Mac
 
+This guide describes v0.1.6. In the current version, choose **Nutritional anthropometry** in the launcher to open its own window. The launcher uses the same StatCalc app bundle for both tools.
+
+
 *A step-by-step guide for everyday users. Tested with version 0.1.6 on macOS 15 (Sequoia), Apple Silicon.*
 
 > **Please note:** Epi Info Sieben is an **independent** rebuild of Epi Info 7. It is **not made or supported by CDC**. The official Epi Info is at https://www.cdc.gov/epiinfo. Check results that matter before relying on them.

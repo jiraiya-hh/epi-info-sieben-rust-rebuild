@@ -16,7 +16,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <h1>Epi Info Sieben — a short guide</h1>
 <p class="note">An independent rebuild of Epi Info 7 in Rust. It is not made, endorsed or supported by the U.S. Centers for Disease Control and Prevention (CDC); please do not contact CDC about it. Epi Info™ is CDC's trademark. CDC's official program and its full user guide are at <a href="https://www.cdc.gov/epiinfo">cdc.gov/epiinfo</a>.</p>
 
-<nav><a href="#start">Start</a><a href="#forms">Forms</a><a href="#enter">Enter data</a><a href="#analysis">Analysis</a><a href="#dashboard">Dashboard</a><a href="#maps">Maps</a><a href="#statcalc">StatCalc</a><a href="#files">Your files</a></nav>
+<nav><a href="#start">Start</a><a href="#forms">Forms</a><a href="#enter">Enter data</a><a href="#analysis">Analysis</a><a href="#dashboard">Dashboard</a><a href="#maps">Maps</a><a href="#statcalc">StatCalc</a><a href="#nutrition">Nutrition</a><a href="#files">Your files</a></nav>
 
 <h2 id="start">Start</h2>
 <p>The start window has a button for each tool. Below them are your recent projects: open one straight into Enter, Analysis or the Dashboard.</p>
@@ -109,9 +109,9 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <h2 id="statcalc">StatCalc</h2>
 <p>Calculators for summary numbers: sample size for a survey, a cohort or a case-control study; 2×2 tables with strata; chi-square for trend; Poisson; binomial; matched pairs. Results change as you type.</p>
 
-<h3>Nutritional anthropometry</h3>
-<p>Choose a reference and sex, then enter age in days or months, or the birth and visit dates. Enter the measured weight and length or height in the displayed units. Select the measurement position and record oedema. Each result shows the z-score, percentile and plausibility flag. A flagged score stays visible for review.</p>
-<p>Nutrition opens the same calculator as StatCalc. Choose NCHS 1977/78 for historical records. It gives weight, length or height for age and weight for length or height. Select how the child was measured. This reference provides no plausibility flags.</p>
+<h2 id="nutrition">Nutritional anthropometry</h2>
+<p>Open Nutritional anthropometry from the start window. Choose a reference and sex, then enter age in days or months, or the birth and visit dates. Enter the measured weight and length or height in the displayed units. Select the measurement position and record oedema. Each result shows the z-score, percentile and plausibility flag. A flagged score stays visible for review.</p>
+<p>Choose NCHS 1977/78 for historical records. It gives weight, length or height for age and weight for length or height. Select how the child was measured. This reference provides no plausibility flags.</p>
 <p>WHO 2007 starts at 61 months. Use WHO 2006 for younger children through day 1856. Before nine months, a standing measurement keeps its recorded value, following anthro 1.1.0. From nine months through day 730, add 0.7 cm to standing height. From day 731, subtract 0.7 cm from recumbent length. The calculator shows the adjusted measurement. CDC age scores use completed-month bins.</p>
 <p>In Dashboard, open the visits data and choose Chart → Growth chart. Choose the reference, indicator and sex. Pick the age in months, the measurement in the units shown, the child ID field and the child. For weight by size, choose the measured length or height in cm. Dots show visits in age order. Lines show the 5th, 50th and 95th percentiles. Save the dashboard to keep your choices.</p>
 <p>For saved Nutrition visits, open the child in Enter and choose Enter Measurement Data. Enter and Analysis accept <code>ZSCORE("CDC 2000", "BMI", BMI, AgeMonths, Gender)</code> and <code>PFROMZ(BMIZ)</code>. Sex codes are 1 for male and 2 for female. A missing score can mean an unavailable measurement, sex or reference row.</p>

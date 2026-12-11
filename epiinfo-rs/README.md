@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Nutritional anthropometry opens in its own window. StatCalc lists the eight statistics calculators.
 - The Form Designer groups field types into tiles when adding or editing a field.
 - Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.
 - Enter makes a new project from a name and a folder; no more typing a full path. Analysis guide: docs/analysis-explained.md.
@@ -143,8 +144,10 @@ projects, and Help, offline.
 charts, maps, line lists and regression, refreshing as data come in;
 recodes such as age groups; growth charts.
 
-**StatCalc** (`epi-statcalc`): all eight calculators, and nutrition
-(z-scores and percentiles by WHO 2006, WHO 2007, CDC 2000 or NCHS).
+**StatCalc** (`epi-statcalc`): all eight statistics calculators.
+
+**Nutritional anthropometry** (`epi-statcalc --anthstat`) shows z-scores and
+percentiles by WHO 2006, WHO 2007, CDC 2000 or NCHS.
 
 Left out on purpose, since this is a local, offline tool: web surveys and
 the Android app; server databases other than PostgreSQL (read REDCap's CSV

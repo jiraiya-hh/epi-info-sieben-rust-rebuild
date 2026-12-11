@@ -55,7 +55,7 @@ const TOOLS: [Tool; 6] = [
 		what: "Child growth scores for one visit",
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
-		args: &["--open", "9"],
+		args: &["--anthstat"],
 	},
 	Tool {
 		title: "StatCalc",
@@ -89,7 +89,7 @@ struct App {
 	status: String,
 	/// When `status` said a tool was started (cleared a few seconds later).
 	started_at: Option<std::time::Instant>,
-	/// The tools this window started, by program name, while they run.
+	/// The tools this window started while they run.
 	children: Vec<(&'static str, std::process::Child)>,
 	files: epi_ui::files::FileWindow,
 	shot: Option<Shot>,
@@ -131,8 +131,10 @@ impl App {
 		}
 		// a tool already open (and no project to give it): don't start a
 		// second copy that hides behind the first
+		// Nutrition has its own window but shares the StatCalc executable.
+		let key = if t.args == ["--anthstat"] { "anthstat" } else { t.exe };
 		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
-		if file.is_none() && self.children.iter().any(|(exe, _)| *exe == t.exe) {
+		if file.is_none() && self.children.iter().any(|(running, _)| *running == key) {
 			self.status = format!("{} is already open: look for its window.", t.title);
 			self.started_at = Some(std::time::Instant::now());
 			return;
@@ -140,7 +142,7 @@ impl App {
 		self.status = match epi_ui::launch::launch_child(t.exe, t.mac_app, &args) {
 			Ok(child) => {
 				if let Some(c) = child {
-					self.children.push((t.exe, c));
+					self.children.push((key, c));
 				}
 				format!("Started {}. Its window opens in a moment.", t.title)
 			}
