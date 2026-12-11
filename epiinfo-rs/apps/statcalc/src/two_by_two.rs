@@ -408,9 +408,9 @@ fn method_help(name: &str) -> &'static str {
 	match name {
 		"Mid-p exact" => "Counts half the probability of the observed table when calculating the exact tail probability.",
 		"Fisher exact" => "Uses exact table probabilities with the row and column totals held fixed.",
-		"Taylor series" => "Approximates how much the estimate varies to calculate its confidence limits.",
-		"Chi-square, Mantel-Haenszel" => "Tests whether exposure and outcome are associated using the table margins.",
-		"Chi-square, corrected (Yates)" => "Adjusts for whole-number counts when comparing observed counts with expected counts.",
+		"Taylor series" => "A quick approximate way to get the confidence limits; fine unless counts are small.",
+		"Chi-square, Mantel-Haenszel" => "Almost the same as the uncorrected chi-square (multiplied by (n − 1)/n); the form Epi Info uses across strata.",
+		"Chi-square, corrected (Yates)" => "A more cautious chi-square for small counts: a continuity correction makes the p-value larger.",
 		"Adjusted odds ratio (MH)" | "Adjusted risk ratio (MH)" => "Combines comparisons within strata to account for the grouping factor.",
 		"Mantel–Haenszel summary, uncorrected" | "Mantel–Haenszel summary, corrected" => "Tests for an association between exposure and outcome after accounting for strata.",
 		_ => "",
