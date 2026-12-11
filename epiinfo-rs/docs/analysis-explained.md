@@ -1,0 +1,220 @@
+# Analysis commands, explained
+
+Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorsed it.
+
+This page explains what each Analysis command is for, in plain words, with
+an example you can run. For the exact syntax and how each command differs
+from Epi Info 7, see the [command reference](commands.html).
+
+The examples use CDC's sample project `Sample.mdb`, which comes with
+Epi Info 7 (in `Projects/Sample`). Its **Oswego** form is a real outbreak:
+75 people at a church supper in Oswego, New York, in April 1940; 46 fell ill.
+Every example on this page was run in Sieben and gives the result shown.
+
+If you know R, the last column of each table names the nearest tidyverse
+or base-R function.
+
+## Before you start: the templates
+
+Clicking a command in the left panel puts a template into the program, for
+example:
+
+```
+DEFINE <new_variable> NUMERIC
+```
+
+The parts in angle brackets are for you to replace, **brackets included**:
+
+```
+DEFINE AgeMonths NUMERIC
+```
+
+Square brackets are different. They belong around a variable name that has
+spaces or symbols in it, and they stay: `[Age in years]`.
+
+If one line has a mistake, Analysis runs none of the program and says which
+line to fix. To try a few lines at a time, select them and press
+**Run selection**.
+
+## A whole analysis in nine lines
+
+```
+READ {Sample.mdb}:Oswego
+FREQ ILL
+TABLES VANILLA ILL
+TABLES VANILLA ILL STRATAVAR=SEX
+MEANS AGE ILL
+GRAPH DATEONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Hours"
+DEFINE AgeGroup TEXTINPUT
+RECODE AGE TO AgeGroup LOVALUE - 14 = "Child" 15 - HIVALUE = "Adult" END
+TABLES AgeGroup ILL
+```
+
+That is the usual order of an outbreak investigation: open the data, count
+the cases, test each exposure, check for confounding, describe the people
+and draw the epidemic curve. In Oswego, 43 of 54 people who ate vanilla ice
+cream fell ill, against 3 of 21 who did not: a risk ratio of 5.6.
+
+The sections below take the commands one group at a time.
+
+## 1. Open and look
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **READ** | Opens a dataset: CSV, Excel, SQLite, an Epi Info project (.mdb, .accdb, .db). Every program starts here. After `:` comes the form, table or sheet. | `READ {Sample.mdb}:Oswego` | `read_csv()`, `read_excel()` |
+| **LIST** | Shows the records as a table. `*` shows every variable; names show only those. | `LIST NAME AGE SEX ILL` | `View()`, `select()` |
+| **DISPLAY** | Shows facts *about* the data: each variable's type, how many values it has and how many are missing. | `DISPLAY DBVARIABLES` | `str()`, `glimpse()` |
+
+Run DISPLAY first on any new file. It tells you the exact variable names to
+type and warns you about missing values before they surprise you.
+
+## 2. Choose the records
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **SELECT** | Keeps the records where a condition is true. Every command after it uses only those records. | `SELECT SEX = "Female"` | `filter()` |
+| **CANCEL SELECT** | Brings all the records back. | `CANCEL SELECT` | undo the `filter()` |
+| **SORT** | Puts the records in order. | `SORT AGE` | `arrange()` |
+| **CANCEL SORT** | Returns to the original order. | `CANCEL SORT` | |
+| **DELETE** | Marks records as deleted, for example impossible values. Later commands skip them. | `DELETE AGE < 0` | `filter(!(...))` |
+| **UNDELETE** | Brings deleted records back. | `UNDELETE *` | |
+
+SELECT takes a **condition**, not a list of variables: `SELECT AGE >= 15`,
+`SELECT ILL = (+)`, `SELECT District = "North" AND AGE < 5`. Text values go
+in quotes and must match the data exactly: in Oswego, SEX holds `"Female"`,
+not `"F"`. `(+)` and `(-)` mean Yes and No.
+
+SELECT is how you restrict an analysis to a subgroup, such as one district,
+under-fives or cases only. It changes nothing in the file. DELETE marks
+records as bad data; on files Sieben can only read, the mark lasts until you
+close Analysis.
+
+## 3. Make and change variables
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **DEFINE** | Creates a new, empty variable. Give it a type: `NUMERIC`, `TEXTINPUT`, `YN` or `DATEFORMAT`. | `DEFINE AgeMonths NUMERIC` | a new column |
+| **ASSIGN** | Fills a variable from a calculation. | `ASSIGN AgeMonths = AGE * 12` | `mutate()` |
+| **RECODE** | Turns values into groups, such as ages into age bands. | see below | `cut()`, `case_when()` |
+| **IF** | Runs commands only for the records that meet a condition. | see below | `if_else()` |
+| **UNDEFINE** | Removes a variable you made. | `UNDEFINE AgeMonths` | `select(-x)` |
+| **HIDE** | Leaves a variable out of `LIST *` and other `*` lists. The data stays. | `HIDE CODE_RW` | |
+| **UNHIDE** | Shows hidden variables again. | `UNHIDE *` | |
+
+The order is always **DEFINE first, then fill it**:
+
+```
+DEFINE AgeGroup TEXTINPUT
+RECODE AGE TO AgeGroup
+  LOVALUE - 14 = "Child"
+  15 - HIVALUE = "Adult"
+END
+```
+
+```
+DEFINE Elderly YN
+IF AGE >= 60 THEN
+  ASSIGN Elderly = (+)
+ELSE
+  ASSIGN Elderly = (-)
+END
+```
+
+`LOVALUE` and `HIVALUE` mean "the lowest" and "the highest" value in the
+data. Variables made this way last until you READ another file. To keep
+them, save the data with WRITE.
+
+## 4. Combine datasets
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **MERGE** | Copies values from another file into matching records, and adds records that have no match. Both files need a shared ID. | `MERGE {lab.csv} NAME::NAME` | `left_join()`, `rows_upsert()` |
+| **RELATE** | Links another table to this one by an ID, without changing either file. Use it for one patient with many visits or lab tests. | `RELATE {lab.csv} NAME::NAME` | a join for the session |
+
+`NAME::NAME` reads "the NAME here matches the NAME there". The two names can
+differ: `ID::CaseID`.
+
+## 5. Save and report
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **WRITE** | Saves the records you have now, with your new variables, to CSV, Excel, SQLite or PostgreSQL. `REPLACE` overwrites; `APPEND` adds. | `WRITE REPLACE "Text" {oswego-clean.csv} NAME AGE SEX ILL AgeGroup` | `write_csv()` |
+| **SUMMARIZE** | Collapses the records into one row per group, with counts, means or sums, and stores it as a new table. | `SUMMARIZE Cases::COUNT() AvgAge::AVG(AGE) TO BySex STRATAVAR=SEX` | `group_by() \|> summarise()` |
+| **TYPEOUT** | Writes your own text into the output, such as a heading or a note. | `TYPEOUT "Oswego church supper, April 1940"` | `cat()` |
+| **ROUTEOUT** | Sends the output to a web page as well as the window. | `ROUTEOUT {report.html} REPLACE` | `sink()` |
+| **CLOSEOUT** | Finishes that web page. | `CLOSEOUT` | `sink()` |
+| **HEADER** | Sets the heading for the next piece of output. | `HEADER 1 "Oswego outbreak"` | |
+
+SUMMARIZE turns a line list into a summary table: cases per district per
+week, for example. Its result is a table you can READ, chart or WRITE.
+
+## 6. Control the program
+
+| Command | What it does | Example |
+|---|---|---|
+| **SET** | Changes how Analysis treats records and output: whether missing values count, whether percents show, how much detail FREQ and TABLES give. | `SET PERCENTS = ON MISSING = OFF` |
+| **DIALOG** | Asks the person running the program for a value. | `DIALOG "Oldest age to include?" MAXAGE NUMERIC` |
+| **RUNPGM** | Runs another saved program. | `RUNPGM {cleaning.pgm}` |
+| **QUIT** | Stops the program here. | `QUIT` |
+
+A useful pattern: keep the cleaning steps (DEFINE, RECODE, DELETE) in one
+program and call it with RUNPGM at the top of each analysis program.
+
+## 7. Describe and compare
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **FREQ** | Counts the records for each value, with percents and 95% confidence limits. | `FREQ ILL` | `table()`, `janitor::tabyl()` |
+| **TABLES** | Cross-tabulates an exposure (first) against an outcome (second). For a 2×2 table it gives the risk ratio, odds ratio, chi-square and Fisher exact test. | `TABLES VANILLA ILL` | `epitools::riskratio()` |
+| **TABLES … STRATAVAR=** | The same table within each level of a third variable, plus a Mantel-Haenszel summary. Use it to check for confounding or effect modification. | `TABLES VANILLA ILL STRATAVAR=SEX` | `mantelhaen.test()` |
+| **MEANS** | Mean, median and spread of a number, overall or by group, with a t-test, ANOVA and Kruskal-Wallis. | `MEANS AGE ILL` | `summary()`, `t.test()` |
+| **MATCH** | Analysis for matched case-control data: McNemar test and the matched odds ratio. | `MATCH Exposed Case MATCHVAR = Pair` | `mcnemar.test()` |
+
+Put the exposure first and the outcome second in TABLES and MATCH.
+
+In Oswego, `TABLES VANILLA ILL` gives a risk ratio of 5.57 (95% CI 1.94 to
+16.03). Stratified by sex, the Mantel-Haenszel odds ratio is 37.6 against a
+crude 23.5, and the Breslow-Day test (p = 0.37) shows no clear difference
+between the sexes. Sex does not explain the vanilla ice cream effect.
+
+## 8. Models
+
+| Command | What it does | Example | In R |
+|---|---|---|---|
+| **LOGISTIC** | Logistic regression: the odds of a Yes/No outcome, adjusted for several exposures at once. | `LOGISTIC ILL = VANILLA AGE` | `glm(family = binomial)` |
+| **LOGISTIC … MATCHVAR=** | Conditional logistic regression for matched sets. | `LOGISTIC Case = Exposed MATCHVAR=Pair` | `survival::clogit()` |
+| **REGRESS** | Linear regression for a numeric outcome. Add `RESIDUALS` to check the fit. | `REGRESS SystolicBlood = Birthweight AgeInDays` | `lm()` |
+| **KMSURVIVAL** | Kaplan-Meier survival curves by group, with log-rank test. The number in brackets is the value that means "the event happened". | `KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0)` | `survfit()`, `survdiff()` |
+| **COXPH** | Cox proportional-hazards model: the hazard ratio, adjusted for other terms. | `COXPH SURVTIME = TREATMENT * CENSORED (0)` | `coxph()` |
+
+The outcome goes on the left of `=`. In Oswego, vanilla ice cream keeps an
+odds ratio of 22.5 after adjusting for age. REGRESS runs on the
+BabyBloodPressure form; KMSURVIVAL and COXPH on LEUKEM2, where placebo
+patients relapse 4.5 times as fast as those on 6-MP.
+
+## 9. Graphs and maps
+
+All graphs use GRAPH with a `GRAPHTYPE`. `*` adds a second variable to group by.
+
+| Graph | Use it for | Example |
+|---|---|---|
+| **Epi curve** | Cases by date or time of onset: the shape shows a point source, a continuing source or person-to-person spread. | `GRAPH DATEONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Hours"` |
+| **Column** | Comparing counts across groups, upright bars. | `GRAPH SEX * ILL GRAPHTYPE="Column"` |
+| **Bar** | The same, lying down; better for long labels. | `GRAPH SEX GRAPHTYPE="Bar"` |
+| **Pie** | Shares of a whole, for a few categories. | `GRAPH SEX GRAPHTYPE="Pie"` |
+| **Line** | A trend over an ordered variable. | `GRAPH AGE GRAPHTYPE="Line"` |
+| **Box Plot** | The spread of a number: median, quartiles and outliers. | `GRAPH AGE GRAPHTYPE="Box Plot"` |
+| **Scatter** | Two numbers against each other. | `GRAPH Birthweight SystolicBlood GRAPHTYPE="Scatter"` |
+| **MAP (areas)** | Shades districts by their counts. Needs a boundary file (KML or shapefile). | `MAP COUNT(ID) District :: {districts.kml} : Name` |
+| **MAP (points)** | Plots each record at its latitude and longitude. | `MAP POINTS Latitude Longitude * Village` |
+
+In Oswego, 44 of the 46 cases fell ill between 21:00 on 18 April and 02:00
+the next morning: one meal, one source. The case at 15:00, before the
+supper began, is worth a closer look.
+
+## Where to go next
+
+- The [command reference](commands.html): every command and function, with
+  the page in CDC's Epi Info 7 user guide and any difference in Sieben.
+- CDC's [Epi Info 7 user guide](https://stacks.cdc.gov/view/cdc/40256),
+  chapters 13 (commands) and 14 (functions).
