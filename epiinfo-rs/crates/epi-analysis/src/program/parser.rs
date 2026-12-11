@@ -615,7 +615,21 @@ impl Parser {
 			Err(self.err(format!("expected '{op}'")))
 		}
 	}
+	fn check_placeholder(&self) -> Result<(), ParseError> {
+		if self.is_op("<") {
+			let mut rest = self.toks[self.pos + 1..].iter().map(|t| &t.tok);
+			if let (Some(Tok::Ident(name)), Some(Tok::Op(">"))) =
+				(rest.next(), rest.next())
+			{
+				return Err(self.err(format!(
+					"remove the < > around {name}: they mark where to type a name"
+				)));
+			}
+		}
+		Ok(())
+	}
 	fn ident(&mut self, what: &str) -> Result<String, ParseError> {
+		self.check_placeholder()?;
 		match self.next() {
 			Some(Tok::Ident(s)) => Ok(s),
 			_ => {
@@ -2529,6 +2543,7 @@ impl Parser {
 	}
 
 	fn atom(&mut self) -> Result<Expr, ParseError> {
+		self.check_placeholder()?;
 		match self.next() {
 			Some(Tok::Num(n)) => Ok(Expr::Num(n)),
 			Some(Tok::Str(s)) => Ok(Expr::Str(s)),
@@ -2595,6 +2610,24 @@ fn tokens_text(toks: &[Token]) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn angle_brackets_around_names() {
+		for (src, name) in [
+			("DEFINE <x> NUMERIC", "x"),
+			("ASSIGN <x> = 1", "x"),
+			("ASSIGN Hello = <[Age]> * 2", "Age"),
+		] {
+			assert_eq!(
+				parse(src).unwrap_err().message,
+				format!(
+				"remove the < > around {name}: they mark where to type a name"
+			)
+			);
+		}
+		parse("SELECT Age < 5").unwrap();
+		parse("SELECT Age > 5").unwrap();
+	}
 
 	#[test]
 	fn parses_a_typical_program() {

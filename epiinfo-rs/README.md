@@ -17,6 +17,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next release notes (draft)
+
+- Analysis explains when to remove angle brackets around a variable name.
+
 ## Release notes for 0.1.11
 
 For field teams:
