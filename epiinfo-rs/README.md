@@ -17,20 +17,44 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release notes (draft)
+## Release notes for 0.1.11
 
-- REGRESS accepts RESIDUALS to draw residuals vs fitted and normal Q–Q plots.
+For field teams:
 
-- Bring in records connects related forms to their local targets and keeps parent record links.
-- Bring in records adds missing stand-alone forms with their designs and records.
-- Bring in records copies matching grid rows with their parent record and names incompatible grids.
-- Dashboard opens large SQLite projects faster.
-- Find reads fewer fields in Enter, and Dashboard refresh reuses data from an unchanged local file.
-- Analysis reuses the READ dialog preview when the file and selected table still match.
-- After a crash, view and copy the report or open a GitHub issue draft. Launcher Help also offers Report a problem.
-- Crash logs include the operating system, backtrace and current Analysis command.
-- Hover over an Analysis command to see what it does and an example.
-- In Enter, tab to a list and type a letter to pick a choice. Type it again for the next match.
+- **Bring in records** now handles whole projects. Forms that exist only in
+  the other copy come across with their records. Grid rows join their
+  parent record. Linked forms keep their links. It all happens in one step,
+  so a problem leaves the project as it was.
+- **Pick lists:** tab to a list and type a letter to pick a choice; type it
+  again for the next match.
+- **Faster on large projects:** Find in Enter takes seconds, not most of a
+  minute; the Dashboard refreshes and opens faster; Analysis reuses the
+  READ preview instead of reading the file twice.
+
+For analysis:
+
+- `REGRESS … RESIDUALS` draws residuals against fitted values and a normal
+  Q–Q plot, to check the model.
+- Hover over a command in Analysis to see what it does, with an example.
+- A **command reference** puts every Analysis command and function beside
+  Epi Info 7, says where they differ, and links to the page in CDC's guide
+  ([docs/commands.html](docs/commands.html)).
+
+Tidier screens:
+
+- The start window sits in the middle of the screen.
+- The Form Designer's three columns no longer overlap; long field names end
+  in "…".
+- Enter shows one notice at a time, and the path box shows the file name
+  (the full path on hover).
+- The Dashboard's two Open buttons are now "Open…" (data) and
+  "Open dashboard…".
+
+If something goes wrong:
+
+- After a crash, the next start offers the report to read or copy, or a
+  GitHub issue draft. Help → Report a problem does the same. The report
+  holds where the program failed, not your data.
 
 ## Release notes for 0.1.10
 
@@ -78,16 +102,6 @@ Also:
 - The pin picker can show a street map underneath (your choice).
 - The code follows one style throughout, with no warnings from Rust's
   checker.
-
-## Release notes for 0.1.9
-
-- Opens Epi Info 7 projects as they are: `.prj` project files and Access 2007 `.accdb` as well as `.mdb`. CDC's own sample programs run from start to end.
-- Every Classic Analysis command in the user guide's chapter 13 now works: RUNPGM from a project, IF blocks with any command, DEFINE scopes, TYPEOUT styles, SET STATISTICS levels, DISPLAY OUTTABLE and more. Every function and operator in chapter 14 works too ([chapter 14 checklist](docs/chapter-14.md)).
-- COXPH time functions (`AGE :LN(STIME):`) fit the extended Cox model, in commands and in the COXPH dialog (Extended terms); checked against R `coxph(tt = )`.
-- DELETE works as in Epi Info 7, with a clear warning and a backup copy made first.
-- Enter's check code can ask questions (DIALOG), close the form (QUIT) and check for duplicates (ISUNIQUE); all 26 coded CDC sample forms are read in full.
-- Matched pairs show both the exact and the mid-p exact value; results that differ from Epi Info 7 are listed in one table, each with the reason.
-- Our own code is now under MIT or Apache-2.0; CDC-derived parts stay Apache-2.0.
 
 Earlier releases: [docs/release-notes.md](docs/release-notes.md).
 

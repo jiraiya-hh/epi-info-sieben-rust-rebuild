@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/epi-stats", "crates/epi-data", "crates/epi-analysis", "crates/epi-graph", "crates/epi-ui", "apps/epi-cli", "apps/statcalc", "apps/analysis", "apps/enter", "apps/dashboard", "crates/epi-map", "apps/launcher"]
 
 [workspace.package]
-version = "0.1.10"
+version = "0.1.11"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild"
