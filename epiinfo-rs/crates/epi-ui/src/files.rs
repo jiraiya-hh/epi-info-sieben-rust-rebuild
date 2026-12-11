@@ -132,6 +132,29 @@ pub fn start_dir(file: &str) -> PathBuf {
 	}
 }
 
+/// Keep the full path in the edit buffer. At rest, paint just the file name.
+pub fn project_path(ui: &mut egui::Ui, path: &mut String, width: f32) -> egui::Response {
+	let id = ui.make_persistent_id("project-path");
+	let compact = !path.is_empty() && !ui.memory(|m| m.has_focus(id));
+	let edit = egui::TextEdit::singleline(path)
+		.id(id)
+		.desired_width(width)
+		.hint_text("or type a path and press Enter");
+	let edit = if compact { edit.text_color(egui::Color32::TRANSPARENT) } else { edit };
+	let output = edit.show(ui);
+	if compact {
+		let name = file_name(path, path);
+		ui.painter().with_clip_rect(output.text_clip_rect).text(
+			output.text_clip_rect.left_center(),
+			egui::Align2::LEFT_CENTER,
+			name,
+			egui::TextStyle::Body.resolve(ui.style()),
+			ui.visuals().text_color(),
+		);
+	}
+	output.response.response.on_hover_text(path.as_str())
+}
+
 /// The file name part of what is typed (for a save window).
 pub fn file_name(file: &str, default: &str) -> String {
 	Path::new(file.trim())

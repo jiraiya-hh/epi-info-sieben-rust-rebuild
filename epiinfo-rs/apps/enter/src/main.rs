@@ -721,9 +721,7 @@ impl App {
 					None,
 				);
 			}
-			let r = ui.add(egui::TextEdit::singleline(&mut self.path)
-				.hint_text("or type a path and press Enter")
-				.desired_width(260.0));
+			let r = epi_ui::files::project_path(ui, &mut self.path, 260.0);
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_project(None);
 			}
@@ -3503,8 +3501,7 @@ impl eframe::App for App {
 			if self.imported.is_some() {
 				self.imported_note(ui);
 				ui.add_space(4.0);
-			}
-			if self.mode == Mode::Enter {
+			} else if self.mode == Mode::Enter {
 				self.backup_reminder(ui);
 			}
 		});

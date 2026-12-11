@@ -214,7 +214,7 @@ impl App {
 		egui::ScrollArea::vertical().show(ui, |ui| {
 			ui.add_space(12.0);
 			ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
-			ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · version {}", env!("CARGO_PKG_VERSION"))).weak());
+			ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · for Windows, Mac and Linux · version {}", env!("CARGO_PKG_VERSION"))).weak());
 			ui.add_space(18.0);
 
 			self.tool_tiles(ui);

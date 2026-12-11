@@ -298,9 +298,7 @@ impl App {
 				let ctx = ui.ctx().clone();
 				self.choose(&ctx, "data");
 			}
-			let r = ui.add(egui::TextEdit::singleline(&mut self.dash.source)
-				.hint_text("or type a path and press Enter")
-				.desired_width(220.0));
+			let r = epi_ui::files::project_path(ui, &mut self.dash.source, 220.0);
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_data();
 			}
@@ -352,8 +350,7 @@ impl App {
 				self.recoding = !self.recoding;
 			}
 			ui.separator();
-			ui.label("Dashboard");
-			if ui.button("Open…").on_hover_text("Open a saved dashboard (.pgm)").clicked() {
+			if ui.button("Open dashboard…").on_hover_text("Open a saved dashboard (.pgm)").clicked() {
 				let ctx = ui.ctx().clone();
 				self.choose(&ctx, "open");
 			}
