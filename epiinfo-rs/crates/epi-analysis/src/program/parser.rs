@@ -1347,6 +1347,16 @@ impl Parser {
 			"READ" => self.parse_read(line),
 			"SELECT" => {
 				let e = if self.at_eol() { None } else { Some(self.expr()?) };
+				if matches!(e, Some(Expr::Var(_)))
+					&& matches!(
+						self.peek().map(|t| &t.tok),
+						Some(Tok::Ident(_))
+					) && !self.is_kw("ELSE") && !self.is_kw("END")
+				{
+					return Err(self.err(
+						r#"SELECT needs a condition, such as SELECT SEX = "Female". To show variables, use LIST."#,
+					));
+				}
 				self.end_line()?;
 				Ok(Stmt::Select(e))
 			}
@@ -2627,6 +2637,16 @@ mod tests {
 		}
 		parse("SELECT Age < 5").unwrap();
 		parse("SELECT Age > 5").unwrap();
+	}
+
+	#[test]
+	fn select_with_two_names() {
+		let err = parse("LIST A\nSELECT A [Second field]").unwrap_err();
+		assert_eq!(err.line, 2);
+		assert_eq!(
+			err.message,
+			r#"SELECT needs a condition, such as SELECT SEX = "Female". To show variables, use LIST."#
+		);
 	}
 
 	#[test]

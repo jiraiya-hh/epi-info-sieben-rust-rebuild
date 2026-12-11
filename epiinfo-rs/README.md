@@ -20,6 +20,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 ## Next release notes (draft)
 
 - Analysis explains when to remove angle brackets around a variable name.
+- When SELECT gets two variable names, Analysis shows a condition and suggests LIST.
 
 ## Release notes for 0.1.11
 
