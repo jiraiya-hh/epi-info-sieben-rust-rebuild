@@ -217,16 +217,14 @@ impl App {
 
 	/// The start page: the tools, then the recent projects.
 	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		egui::ScrollArea::vertical().show(ui, |ui| {
-			// one centred column, as wide as three tiles
-			let col = ui.available_width().min(3.0 * TILE_MAX + 2.0 * TILE_GAP);
-			let margin = (ui.available_width() - col) / 2.0;
-			ui.horizontal_top(|ui| {
-				ui.add_space(margin);
-				ui.vertical(|ui| {
-					ui.set_width(col);
-					self.home_column(ui, ctx);
-				});
+		// one centred column, as wide as three tiles
+		let col = ui.available_width().min(3.0 * TILE_MAX + 2.0 * TILE_GAP);
+		let margin = (ui.available_width() - col) / 2.0;
+		ui.horizontal_top(|ui| {
+			ui.add_space(margin);
+			ui.vertical(|ui| {
+				ui.set_width(col);
+				self.home_column(ui, ctx);
 			});
 		});
 	}
@@ -253,6 +251,10 @@ impl App {
 		if self.recent.is_empty() {
 			ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
 		}
+		egui::ScrollArea::vertical().show(ui, |ui| self.recent_projects(ui));
+	}
+
+	fn recent_projects(&mut self, ui: &mut egui::Ui) {
 		let mut go: Option<(usize, PathBuf)> = None;
 		for p in &self.recent {
 			if let Some(i) = Self::recent_row(ui, p) {
@@ -276,10 +278,14 @@ impl App {
 		};
 		let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
 			.min(TILE_MAX);
+		let compact = ui.available_height()
+			< (84.0 + gap + 5.0) * TOOLS.len().div_ceil(cols) as f32 + 110.0;
 		let mut picked = None;
 		for row in TOOLS.chunks(cols) {
-			picked = Self::tile_row(ui, row, width, gap).or(picked);
-			ui.add_space(gap);
+			picked = Self::tile_row(ui, row, width, gap, compact).or(picked);
+			if !compact {
+				ui.add_space(gap);
+			}
 		}
 		if let Some(t) = picked {
 			self.start(t, None);
@@ -292,12 +298,20 @@ impl App {
 		row: &'static [Tool],
 		width: f32,
 		gap: f32,
+		compact: bool,
 	) -> Option<&'static Tool> {
 		ui.horizontal(|ui| {
 			ui.spacing_mut().item_spacing.x = gap;
 			let mut picked = None;
 			for t in row {
-				if Self::tile(ui, t, width) {
+				let clicked = if compact {
+					ui.add_sized([width, 24.0], egui::Button::new(t.title))
+						.on_hover_text(t.what)
+						.clicked()
+				} else {
+					Self::tile(ui, t, width)
+				};
+				if clicked {
 					picked = Some(t);
 				}
 			}

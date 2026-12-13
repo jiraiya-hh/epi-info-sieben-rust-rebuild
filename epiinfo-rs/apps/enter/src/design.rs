@@ -1,6 +1,5 @@
 //! Design mode: make a project and forms, add pages and fields, change
-//! them, with a live preview. A plain list of fields per page (no
-//! drag-and-drop): simple and tidy. Once a form has records, a field's
+//! them, with a live preview and optional page placement. Once a form has records, a field's
 //! name and type are locked and fields with data cannot be deleted
 //! (epi_data::project explains why when asked).
 
@@ -383,6 +382,13 @@ impl Draft {
 
 /// Design state.
 pub struct Designer {
+	pub arrange: bool,
+	pub show_preview: bool,
+	pub new_position: Option<(i64, egui::Pos2)>,
+	pub snap: bool,
+	pub tabs: super::canvas::Tabs,
+	pub clipboard: Option<FieldDef>,
+	pub history: super::canvas::History,
 	pub draft: Draft,
 	pub page: usize,
 	pub page_name: String,
@@ -457,6 +463,13 @@ fn project_file_name(name: &str) -> Result<String, &'static str> {
 impl Default for Designer {
 	fn default() -> Self {
 		Designer {
+			arrange: true,
+			show_preview: false,
+			new_position: None,
+			snap: true,
+			tabs: Default::default(),
+			clipboard: None,
+			history: Default::default(),
 			draft: Draft::new_field(),
 			page: 0,
 			page_name: String::new(),
@@ -485,6 +498,7 @@ impl Default for Designer {
 impl Designer {
 	/// Start editing a field (or a new one); remember it as it was.
 	pub fn open(&mut self, draft: Draft) {
+		self.new_position = None;
 		self.original = draft.field_id.map(|_| Draft { focus: false, ..draft.clone() });
 		self.draft = draft;
 	}
@@ -519,11 +533,16 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 				.get(d.page)
 				.map(|p| p.page_id)
 				.ok_or("add a page first")?;
-			place(&form, page_id, None, d.draft.beside, &mut def);
+			if let Some((_, pos)) = d.new_position.filter(|(id, _)| *id == page_id) {
+				crate::canvas::place_new(&form, &mut def, pos, d.snap);
+			} else {
+				place(&form, page_id, None, d.draft.beside, &mut def);
+			}
 			let f = make_target(e, &def)
 				.and_then(|_| e.project.add_field(&form.name, page_id, &def))
 				.and_then(|f| save_rules(e, &f.def.name, &d.draft).map(|_| f))
 				.map_err(|err| err.to_string())?;
+			d.arrange |= d.new_position.is_some();
 			// the next question, same type, cursor ready
 			d.open(Draft { kind: def.kind, ..Draft::new_field() });
 			format!("{} added. Next question:", f.def.name)
@@ -693,20 +712,24 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 			d.open(Draft::new_field());
 		}
 	}
-	ui.horizontal(|ui| {
-		if ui.small_button("+ Page").clicked() {
-			let n = form.pages.len() + 1;
-			match e.project.add_page(&form.name, &format!("Page {n}")) {
-				Ok(_) => {
-					d.page = form.pages.len();
-					d.message = format!("Page {n} added");
+	ui.collapsing("Page options", |ui| {
+		ui.horizontal(|ui| {
+			if ui.small_button("+ Page").clicked() {
+				let n = form.pages.len() + 1;
+				match e.project.add_page(&form.name, &format!("Page {n}")) {
+					Ok(_) => {
+						d.page = form.pages.len();
+						d.message = format!("Page {n} added");
+					}
+					Err(err) => d.message = err.to_string(),
 				}
-				Err(err) => d.message = err.to_string(),
+				let _ = e.reload();
 			}
-			let _ = e.reload();
-		}
-		if let Some(p) = form.pages.get(d.page) {
-			if ui.small_button("Delete page").clicked() {
+			if let Some(p) = form
+				.pages
+				.get(d.page)
+				.filter(|_| ui.small_button("Delete page").clicked())
+			{
 				d.message = match e.project.delete_page(&form, p.page_id) {
 					Ok(()) => {
 						d.page = d.page.saturating_sub(1);
@@ -716,30 +739,37 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 				};
 				let _ = e.reload();
 			}
+		});
+		if let Some(p) = form.pages.get(d.page) {
+			ui.horizontal(|ui| {
+				if d.page_name.is_empty() {
+					d.page_name = p.name.clone();
+				}
+				ui.add(egui::TextEdit::singleline(&mut d.page_name)
+					.desired_width(140.0));
+				if ui.small_button("Rename").clicked() {
+					d.message = match e
+						.project
+						.rename_page(p.page_id, &d.page_name)
+					{
+						Ok(()) => "Page renamed".into(),
+						Err(err) => err.to_string(),
+					};
+					let _ = e.reload();
+				}
+			});
 		}
 	});
-	if let Some(p) = form.pages.get(d.page) {
-		ui.horizontal(|ui| {
-			if d.page_name.is_empty() {
-				d.page_name = p.name.clone();
-			}
-			ui.add(egui::TextEdit::singleline(&mut d.page_name).desired_width(140.0));
-			if ui.small_button("Rename").clicked() {
-				d.message = match e.project.rename_page(p.page_id, &d.page_name) {
-					Ok(()) => "Page renamed".into(),
-					Err(err) => err.to_string(),
-				};
-				let _ = e.reload();
-			}
-		});
-	}
 	field_list(ui, e, d, &form);
 	ui.add_space(6.0);
 	ui.horizontal_wrapped(|ui| {
 		if ui.button("+ Add field").clicked() && leave(e, d) {
 			d.open(Draft::new_field());
+			d.arrange = false;
+			d.show_preview = false;
 			d.message = "New field: fill it in, then press Add to page".into();
 		}
+		ui.menu_button("More fields", |ui| {
 		if ui.button("+ GPS location").on_hover_text("Two number fields, Latitude (−90 to 90) and Longitude (−180 to 180); in Enter a pasted location or map link fills both").clicked() && leave(e, d) {
 			d.message = match form.pages.get(d.page) {
 				Some(p) => add_gps(e, &form, p.page_id).unwrap_or_else(|err| err.to_string()),
@@ -754,6 +784,7 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 			};
 			let _ = e.reload();
 		}
+		});
 	});
 	ui.add_space(6.0);
 	let head = if d.templates_open { "▾ Templates" } else { "▸ Templates" };
@@ -1253,46 +1284,73 @@ const TYPE_GROUPS: &[(&str, &[(FieldType, &str)])] = {
 		(
 			"Text",
 			&[
-				(Text, "Aa Text"),
-				(Uppercase, "AA Uppercase"),
-				(Multiline, "¶ Multiline"),
-				(Phone, "☎ Phone"),
+				(Text, "Text"),
+				(Uppercase, "Uppercase"),
+				(Multiline, "Multiline"),
+				(Phone, "Phone"),
 			],
 		),
 		(
 			"Numbers",
 			&[
-				(Number, "# Number"),
-				(Date, "◷ Date"),
-				(Time, "◷ Time"),
-				(DateTime, "◷ Date and time"),
-				(AutoId, "# Automatic ID"),
+				(Number, "Number"),
+				(Date, "Date"),
+				(Time, "Time"),
+				(DateTime, "Date and time"),
+				(AutoId, "Automatic ID"),
 			],
 		),
 		(
 			"Choices",
 			&[
-				(YesNo, "☑ Yes/No"),
-				(Checkbox, "☑ Checkbox"),
-				(Option, "≡ Option"),
-				(LegalValues, "≡ Legal values"),
-				(CommentLegal, "≡ Comment legal"),
-				(Codes, "≡ Codes"),
+				(YesNo, "Yes/No"),
+				(Checkbox, "Checkbox"),
+				(Option, "Option"),
+				(LegalValues, "Legal values"),
+				(CommentLegal, "Comment legal"),
+				(Codes, "Codes"),
 			],
 		),
 		(
 			"Layout",
 			&[
-				(Label, "T Label"),
-				(Group, "▦ Group"),
-				(Grid, "▦ Grid"),
-				(Related, "→ Related form"),
-				(Mirror, "→ Mirror"),
-				(Image, "▣ Photo"),
+				(Label, "Label"),
+				(Group, "Group"),
+				(Grid, "Grid"),
+				(Related, "Related form"),
+				(Mirror, "Mirror"),
+				(Image, "Photo"),
 			],
 		),
 	]
 };
+
+/// Each square in the picker artwork uses the original numeric field type ID.
+fn field_icon(ui: &egui::Ui, kind: FieldType) -> egui::Image<'static> {
+	let id = egui::Id::unique("field-type-artwork");
+	let cached = ui.data(|data| data.get_temp::<egui::TextureHandle>(id));
+	let texture = cached.unwrap_or_else(|| {
+		let icon = eframe::icon_data::from_png_bytes(include_bytes!(
+			"../assets/field-types.png"
+		))
+		.expect("bundled field picker artwork");
+		let pixels = egui::ColorImage::from_rgba_unmultiplied(
+			[icon.width as usize, icon.height as usize],
+			&icon.rgba,
+		);
+		let texture =
+			ui.ctx().load_texture("field-types", pixels, egui::TextureOptions::LINEAR);
+		ui.data_mut(|data| data.insert_temp(id, texture.clone()));
+		texture
+	});
+	let end = kind as i64 as f32;
+	let [width, height] = texture.size();
+	let slots = (width / height) as f32;
+	egui::Image::new((texture.id(), egui::Vec2::splat(24.0))).uv(egui::Rect::from_min_max(
+		egui::pos2((end - 1.0) / slots, 0.0),
+		egui::pos2(end / slots, 1.0),
+	))
+}
 
 fn type_tiles(ui: &mut egui::Ui, kind: &mut FieldType, right: f32) {
 	ui.set_width((right - ui.cursor().left()).max(0.0));
@@ -1316,7 +1374,8 @@ fn type_group(ui: &mut egui::Ui, kind: &mut FieldType, group: &str, tiles: &[(Fi
 		);
 		ui.horizontal_wrapped(|ui| {
 			for &(field_type, label) in tiles {
-				ui.selectable_value(kind, field_type, label)
+				let icon = field_icon(ui, field_type);
+				ui.selectable_value(kind, field_type, (icon, label))
 					.on_hover_text(field_type.label());
 			}
 		});

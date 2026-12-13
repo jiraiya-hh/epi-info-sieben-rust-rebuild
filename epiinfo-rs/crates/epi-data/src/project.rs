@@ -164,6 +164,8 @@ impl FieldType {
 /// A field as designed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldDef {
+	/// Prompt coordinates on a manually arranged page (left, top).
+	pub prompt_position: Option<(f64, f64)>,
 	pub name: String,
 	pub prompt: String,
 	pub kind: FieldType,
@@ -213,6 +215,7 @@ pub struct GridColumn {
 impl FieldDef {
 	pub fn new(name: &str, prompt: &str, kind: FieldType) -> FieldDef {
 		FieldDef {
+			prompt_position: None,
 			name: name.into(),
 			prompt: prompt.into(),
 			kind,
@@ -340,6 +343,8 @@ pub struct StoredField {
 	pub field_id: i64,
 	pub page_id: i64,
 	pub tab_index: i64,
+	/// Original row on the designer canvas when a custom tab sequence is assigned.
+	pub layout_index: Option<i64>,
 	pub def: FieldDef,
 }
 
@@ -352,6 +357,8 @@ pub struct Page {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Form {
+	pub paper: (i64, i64),
+	pub landscape: bool,
 	pub view_id: i64,
 	pub name: String,
 	/// Pages in order.
@@ -841,7 +848,7 @@ const META: &str = "CREATE TABLE metaDbInfo (ProjectId TEXT NOT NULL, ProjectLoc
         ShouldReturnToParent INTEGER NOT NULL DEFAULT 0, SourceTableName TEXT, CodeColumnName TEXT, TextColumnName TEXT,
         Sort INTEGER NOT NULL DEFAULT 0, IsExclusiveTable INTEGER NOT NULL DEFAULT 0, DataTableName TEXT, SourceFieldId INTEGER,
         FieldTypeId INTEGER NOT NULL, RelatedViewId INTEGER, List TEXT, BackgroundColor INTEGER, ViewId INTEGER NOT NULL, PageId INTEGER,
-        IsEncrypted INTEGER NOT NULL DEFAULT 0);";
+        IsEncrypted INTEGER NOT NULL DEFAULT 0, ManualPlacement INTEGER, LayoutIndex INTEGER);";
 
 const RULES: &str = "CREATE TABLE IF NOT EXISTS metaRules (ViewId INTEGER NOT NULL, FieldName TEXT NOT NULL COLLATE NOCASE, Kind TEXT NOT NULL,
        Expression TEXT NOT NULL, Message TEXT, PRIMARY KEY (ViewId, FieldName, Kind));";
@@ -949,12 +956,21 @@ impl Project {
 			let _ = std::fs::remove_file(dest);
 		})?;
 		p.upgrade()?;
+		// Access projects already carry explicit canvas positions.
+		p.db.exec("UPDATE metaFields SET ManualPlacement = 1 WHERE ControlLeftPositionPercentage IS NOT NULL AND ControlTopPositionPercentage IS NOT NULL", &[])?;
 		Ok(p)
 	}
 
 	/// Bring an older project up to what entry needs: every form's base
 	/// table gets the save-time columns.
 	fn upgrade(&self) -> Result<(), DataError> {
+		let columns = self.db.columns("metaFields")?;
+		if !columns.iter().any(|c| c.eq_ignore_ascii_case("LayoutIndex")) {
+			self.db.batch("ALTER TABLE metaFields ADD COLUMN LayoutIndex INTEGER")?;
+		}
+		if !columns.iter().any(|c| c.eq_ignore_ascii_case("ManualPlacement")) {
+			self.db.batch("ALTER TABLE metaFields ADD COLUMN ManualPlacement INTEGER")?;
+		}
 		for f in self.form_names()? {
 			let cols = self.db.columns(&f)?;
 			let has = |c: &str| cols.iter().any(|x| x.eq_ignore_ascii_case(c));
@@ -1170,22 +1186,15 @@ impl Project {
 		check_choices(def)?;
 		let related_id = self.related_view(&f, def)?;
 		check_links(&f, def)?;
-		let tab: i64 =
-			f.fields.iter()
-				.filter(|x| x.page_id == page_id)
-				.map(|x| x.tab_index + 1)
-				.max()
-				.unwrap_or(1);
+		let page_fields = || f.fields.iter().filter(|x| x.page_id == page_id);
+		let tab = page_fields().map(|x| x.tab_index + 1).max().unwrap_or(1);
 		// no position given: below the page's last field
 		let mut def = def.clone();
-		if def.top <= 0.0 {
-			def.top =
-				f.fields.iter()
-					.filter(|x| x.page_id == page_id)
-					.map(|x| x.def.top)
-					.fold(0.0, f64::max) + 0.05;
+		if def.prompt_position.is_none() && def.top <= 0.0 {
+			def.top = page_fields().map(|x| x.def.top).fold(0.0, f64::max) + 0.05;
 		}
 		let def = &def;
+		let (px, py) = def.prompt_position.unwrap_or(((def.left - 0.25).max(0.0), def.top));
 		let tx = self.db.begin()?;
 		// lists: option fields keep theirs in List; legal values and comment
 		// legal in a code table, as Epi Info does
@@ -1195,9 +1204,9 @@ impl Project {
                 ControlTopPositionPercentage, ControlLeftPositionPercentage, ControlHeightPercentage, ControlWidthPercentage,
                 TabIndex, PromptFontFamily, PromptFontStyle, PromptFontSize, PromptTopPositionPercentage, PromptLeftPositionPercentage,
                 IsRequired, IsReadOnly, MaxLength, Lower, Upper, SourceTableName, CodeColumnName, TextColumnName,
-                DataTableName, FieldTypeId, List, ViewId, PageId, ShouldRepeatLast)
-             VALUES (?1, ?2, ?3, 'Noto Sans', 'Regular', 10, ?4, ?5, ?6, ?7, ?8, 'Noto Sans', 'Regular', 10, ?4, ?9,
-                ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
+                DataTableName, FieldTypeId, List, ViewId, PageId, ShouldRepeatLast, ManualPlacement)
+             VALUES (?1, ?2, ?3, 'Noto Sans', 'Regular', 10, ?4, ?5, ?6, ?7, ?8, 'Noto Sans', 'Regular', 10, ?23, ?9,
+                ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?24)",
 			&vals![
 				format!("{{{}}}", new_guid().to_uppercase()),
 				&def.name,
@@ -1207,7 +1216,7 @@ impl Project {
 				def.height,
 				def.width,
 				tab,
-				(def.left - 0.25).max(0.0),
+				px,
 				def.required,
 				def.read_only,
 				def.max_length,
@@ -1220,7 +1229,9 @@ impl Project {
 				list,
 				f.view_id,
 				page_id,
-				def.repeat_last
+				def.repeat_last,
+				py,
+				def.prompt_position.is_some()
 			],
 			"FieldId",
 		)?;
@@ -1247,7 +1258,13 @@ impl Project {
 		}
 		tx.commit()?;
 		self.store_fills(&f.name, field_id, def)?;
-		Ok(StoredField { field_id, page_id, tab_index: tab, def: def.clone() })
+		Ok(StoredField {
+			field_id,
+			page_id,
+			tab_index: tab,
+			layout_index: None,
+			def: def.clone(),
+		})
 	}
 
 	/// One metaFields row (as `form` selects it) as a field; `None` for a
@@ -1295,7 +1312,11 @@ impl Project {
 			field_id: r[0].int().unwrap_or(0),
 			page_id: r[1].int().unwrap_or(0),
 			tab_index: r[2].int().unwrap_or(0),
+			layout_index: r[25].int(),
 			def: FieldDef {
+				prompt_position: (r[22].int() == Some(1)).then(|| {
+					(r[23].real().unwrap_or(0.0), r[24].real().unwrap_or(0.0))
+				}),
 				name: txt(&r[3]),
 				prompt: txt(&r[4]),
 				kind,
@@ -1345,9 +1366,18 @@ impl Project {
 	/// A form's pages and fields.
 	pub fn form(&self, name: &str) -> Result<Form, DataError> {
 		let view_id = self.view_id(name)?;
-		let fname = txt(&self
-			.db
-			.value("SELECT Name FROM metaViews WHERE ViewId = ?1", &vals![view_id])?);
+		let setup = self.db.rows(
+			"SELECT Name, Width, Height, Orientation FROM metaViews WHERE ViewId = ?1",
+			&vals![view_id],
+		)?;
+		let row = setup
+			.first()
+			.ok_or_else(|| DataError::Format("Form no longer exists".into()))?;
+		let fname = txt(&row[0]);
+		let dimension =
+			|n: usize, fallback| row[n].int().filter(|&v| v > 0).unwrap_or(fallback);
+		let paper = (dimension(1, 780), dimension(2, 1016));
+		let landscape = txt(&row[3]).eq_ignore_ascii_case("landscape");
 		let pages = self
 			.db
 			.rows(
@@ -1367,7 +1397,7 @@ impl Project {
                     COALESCE(f.ControlTopPositionPercentage, 0), COALESCE(f.ControlLeftPositionPercentage, 0),
                     COALESCE(f.ControlWidthPercentage, 0.3), COALESCE(f.ControlHeightPercentage, 0.04),
                     (SELECT v.Name FROM metaViews v WHERE v.ViewId = f.RelatedViewId), COALESCE(f.ShouldRepeatLast, 0), f.RelateCondition,
-                    (SELECT s.Name FROM metaFields s WHERE s.FieldId = f.SourceFieldId)
+                    (SELECT s.Name FROM metaFields s WHERE s.FieldId = f.SourceFieldId), f.ManualPlacement, f.PromptLeftPositionPercentage, f.PromptTopPositionPercentage, f.LayoutIndex
              FROM metaFields f JOIN metaPages p ON p.PageId = f.PageId
              WHERE f.ViewId = ?1 ORDER BY p.Position, f.TabIndex, f.FieldId",
 			&vals![view_id],
@@ -1390,7 +1420,7 @@ impl Project {
 			}
 		}
 		name_code_columns(&mut fields);
-		let form = Form { view_id, name: fname, pages, fields };
+		let form = Form { view_id, name: fname, pages, fields, paper, landscape };
 		self.ensure_data_tables(&form)?;
 		Ok(form)
 	}
@@ -2246,7 +2276,8 @@ impl Project {
 		self.db.exec(
 			"UPDATE metaFields SET Name = ?1, PromptText = ?2, FieldTypeId = ?3, IsRequired = ?4, IsReadOnly = ?5, MaxLength = ?6,
                 Lower = ?7, Upper = ?8, List = ?9, SourceTableName = ?10, CodeColumnName = ?11, TextColumnName = ?11, ShouldRepeatLast = ?13,
-                ControlTopPositionPercentage = ?14, ControlLeftPositionPercentage = ?15 WHERE FieldId = ?12",
+                ControlTopPositionPercentage = CASE WHEN ManualPlacement = 1 THEN ControlTopPositionPercentage ELSE ?14 END,
+                ControlLeftPositionPercentage = CASE WHEN ManualPlacement = 1 THEN ControlLeftPositionPercentage ELSE ?15 END WHERE FieldId = ?12",
 			&vals![&def.name, &def.prompt, def.kind as i64, def.required, def.read_only, def.max_length, &def.lower, &def.upper, list, source, column, field_id, def.repeat_last, def.top, def.left],
 		)?;
 		tx.commit()?;
@@ -2345,6 +2376,83 @@ impl Project {
 		Ok(())
 	}
 
+	/// Epi Info keeps one paper size and orientation for all pages of a form.
+	pub fn set_paper(
+		&self,
+		form: &mut Form,
+		size: (i64, i64),
+		landscape: bool,
+	) -> Result<(), DataError> {
+		let orientation = if landscape { "Landscape" } else { "Portrait" };
+		let count = self.db.exec("UPDATE metaViews SET Width = ?1, Height = ?2, Orientation = ?3 WHERE ViewId = ?4",
+			&vals![size.0, size.1, orientation, form.view_id])?;
+		if count != 1 {
+			return Err(DataError::Format("Form no longer exists".into()));
+		}
+		form.paper = size;
+		form.landscape = landscape;
+		Ok(())
+	}
+
+	/// Save just the design coordinates. Tab order and record values are separate.
+	pub fn position_field(
+		&self,
+		field: &mut StoredField,
+		prompt: (f64, f64),
+		control: (f64, f64),
+	) -> Result<(), DataError> {
+		self.position_and_size(field, prompt, control, (field.def.width, field.def.height))
+	}
+
+	pub fn position_and_size(
+		&self,
+		field: &mut StoredField,
+		prompt: (f64, f64),
+		control: (f64, f64),
+		size: (f64, f64),
+	) -> Result<(), DataError> {
+		if ![size.0, size.1].iter().all(|x| x.is_finite() && *x > 0.0 && *x <= 1.0) {
+			return Err(DataError::Format("Invalid field size".into()));
+		}
+		if ![prompt.0, prompt.1, control.0, control.1]
+			.into_iter()
+			.all(|n| (0.0..=1.0).contains(&n))
+		{
+			return Err(DataError::Format("Position is outside the page".into()));
+		}
+		let count = self.db.exec(
+			"UPDATE metaFields SET ManualPlacement = 1, PromptLeftPositionPercentage = ?1,
+			 PromptTopPositionPercentage = ?2, ControlLeftPositionPercentage = ?3,
+			 ControlTopPositionPercentage = ?4, ControlWidthPercentage = ?7, ControlHeightPercentage = ?8 WHERE FieldId = ?5 AND PageId = ?6",
+			&vals![prompt.0, prompt.1, control.0, control.1, field.field_id, field.page_id, size.0, size.1],
+		)?;
+		if count != 1 {
+			return Err(DataError::Format(
+				"The field no longer exists on this page".into(),
+			));
+		}
+		(field.def.width, field.def.height) = size;
+		field.def.prompt_position = Some(prompt);
+		(field.def.left, field.def.top) = control;
+		Ok(())
+	}
+
+	/// Restore just the canvas geometry, including a legacy field's automatic position.
+	pub fn restore_layout(&self, target: &StoredField) -> Result<(), DataError> {
+		let f = &target.def;
+		let (px, py) = f.prompt_position.unwrap_or(((f.left - 0.25).max(0.0), f.top));
+		let n = self.db.exec("UPDATE metaFields SET ManualPlacement = ?1, PromptLeftPositionPercentage = ?2,
+			PromptTopPositionPercentage = ?3, ControlLeftPositionPercentage = ?4, ControlTopPositionPercentage = ?5,
+			ControlWidthPercentage = ?6, ControlHeightPercentage = ?7 WHERE FieldId = ?8 AND PageId = ?9",
+			&vals![i64::from(f.prompt_position.is_some()), px, py, f.left, f.top, f.width, f.height, target.field_id, target.page_id])?;
+		if n != 1 {
+			return Err(DataError::Format(
+				"Field no longer exists on this page".into(),
+			));
+		}
+		Ok(())
+	}
+
 	/// Move a field one place up or down within its page.
 	pub fn move_field(
 		&mut self,
@@ -2371,12 +2479,57 @@ impl Project {
 		};
 		let Some(j) = j else { return Ok(()) };
 		on_page.swap(i, j);
+		self.write_tab_order(f.page_id, &on_page, false)
+	}
+
+	/// Move one field to a numbered position, preserving the order of its neighbours.
+	pub fn set_tab_position(
+		&mut self,
+		form: &Form,
+		field: &StoredField,
+		position: usize,
+	) -> Result<(), DataError> {
+		let mut ids: Vec<_> = form
+			.fields
+			.iter()
+			.filter(|f| f.page_id == field.page_id)
+			.map(|f| f.field_id)
+			.collect();
+		let old = ids
+			.iter()
+			.position(|id| *id == field.field_id)
+			.ok_or_else(|| DataError::Format("Field no longer exists".into()))?;
+		if position >= ids.len() {
+			return Err(DataError::Format("Tab position is outside the page".into()));
+		}
+		ids.remove(old);
+		ids.insert(position, field.field_id);
+		self.write_tab_order(field.page_id, &ids, true)
+	}
+
+	fn write_tab_order(
+		&mut self,
+		page: i64,
+		on_page: &[i64],
+		preserve_layout: bool,
+	) -> Result<(), DataError> {
 		let tx = self.db.begin()?;
-		for (k, id) in on_page.iter().enumerate() {
+		if preserve_layout {
 			self.db.exec(
-				"UPDATE metaFields SET TabIndex = ?1 WHERE FieldId = ?2",
-				&vals![k as i64 + 1, *id],
+				"UPDATE metaFields SET LayoutIndex = COALESCE(TabIndex, 0) WHERE PageId = ?1 AND LayoutIndex IS NULL",
+				&vals![page],
 			)?;
+		}
+		for (k, id) in on_page.iter().enumerate() {
+			let count = self.db.exec(
+				"UPDATE metaFields SET TabIndex = ?1 WHERE FieldId = ?2 AND PageId = ?3",
+				&vals![k as i64 + 1, *id, page],
+			)?;
+			if count != 1 {
+				return Err(DataError::Format(
+					"Field no longer exists on this page".into(),
+				));
+			}
 		}
 		tx.commit()?;
 		Ok(())

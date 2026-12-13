@@ -27,6 +27,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <h2 id="forms">Make a form</h2>
 <p>Press <b>Create forms and enter data</b>, then <b>New project</b>. Give the file a name and the first form a name, such as <code>Cases</code>. Press <b>Create</b>.</p>
 <p>The Form Designer opens. Type a question and press Enter: the field's name is made from it, and the cursor is ready for the next question. Choose the type first if it is not text — a number, a date, yes/no, a list.</p>
+<p>In the designer’s <b>Page</b> view, right-click a blank spot and choose <b>New Field</b> to create a field there. To position a saved field, select the field in the outline and click where its question should start. Drag the question to move the whole field. Drag the entry box to adjust it independently, or hold Shift and drag the question alone. The dots show the alignment grid. Page setup sets the paper size and orientation for every page of this form. Turn off <b>Snap to grid</b> for finer placement. Enter uses the saved positions. Fields you have not placed appear below in their usual layout.</p>
 <h3>There is no "save the form"</h3>
 <p>As in Epi Info 7, the project saves as you go. A new question is saved when it is added; a changed field is saved when you move to another field, to Enter data, or close. If a change cannot be saved yet, the designer says why and asks before you lose it.</p>
 <h3>Clinic registration and visits</h3>
@@ -34,6 +35,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <p>AgeYears and AgeMonths describe age on RegistrationDate. Supply the birth date when known. Otherwise enter the reported age and its unit. For children under two, use months when known. For babies under one month, use days. Converting a reported age in days gives an estimate using 30.4375 days per month and 365.25 days per year. For age at a later visit, use DateOfBirth and VisitDate in Analysis after relating the forms.</p>
 <p>Choose the head village, sub-village and village. For an unlisted place, choose <b>Other / new village</b> and type its name. Count VillageID for place reports. Enter the clinical diagnosis as written and choose DiagnosisCode for disease counts. The example lists can be replaced with your programme’s own.</p>
 <h3>Load list choices</h3>
+<p>To see the order in which Tab visits fields, right-click the designer page and choose <b>Tabs → Show Tab Order</b>. Choose <b>Start New Tab Order</b> and click the fields in entry order. To change part of the sequence, choose <b>Continue Tab Order</b>, click the field to continue after, then click the next fields. Choose <b>Done</b> when finished. Each page has its own order.</p>
 <p>Select a list or Codes field in Designer and choose <b>Load from file…</b>. The first row holds headings. For a workbook, use the first sheet. Match the columns, check the preview, choose <b>Add to choices</b>, then save the field. Loading again keeps existing entries.</p>
 <h3>Rules</h3>
 <p>Open <b>Rules</b> under a field: <i>show only if</i> (skip questions that do not apply), <i>calculated as</i>, <i>check</i> (with a message), and <i>starts as</i> (a value for new records).</p>
@@ -107,7 +109,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>DELETE "old.csv" removes a file. DELETE TABLES {backup.db}:OldTable removes a table, including a project form's data table, after a warning; a backup is saved first. RUNSILENT skips the question. The form definition stays in the project.</p>
 
 <h2 id="statcalc">StatCalc</h2>
-<p>Calculators for summary numbers: sample size for a survey, a cohort or a case-control study; 2×2 tables with strata; chi-square for trend; Poisson; binomial; matched pairs. Results change as you type. Hover over ⓘ for a short note in plain words based on the StatCalc chapter of CDC’s Epi Info 7 user guide.</p>
+<p>Calculators for summary numbers: sample size for a survey, a cohort or a case-control study; 2×2 tables with strata; chi-square for trend; Poisson; binomial; matched pairs. Results change as you type. Hover over a statistical term for a short note in plain words based on the StatCalc chapter of CDC’s Epi Info 7 user guide.</p>
 
 <h2 id="nutrition">Nutritional anthropometry</h2>
 <p>Open Nutritional anthropometry from the start window. Choose a reference and sex, then enter age in days or months, or the birth and visit dates. Enter the measured weight and length or height in the displayed units. Select the measurement position and record oedema. Each result shows the z-score, percentile and plausibility flag. A flagged score stays visible for review.</p>

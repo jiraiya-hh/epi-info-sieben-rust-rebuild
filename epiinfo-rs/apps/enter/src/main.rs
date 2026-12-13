@@ -8,7 +8,7 @@
 //! next record. Errors show in red under their field and stop the save.
 //! What is entered reads straight into Analysis (READ {file.db}:Form).
 //!
-//!   epi-enter [project.db] [--form NAME] [--page N] [--design] [--theme light|dark] [--screenshot out.png]
+//!   epi-enter [project.db] [--form NAME] [--page N] [--design | --tab-order] [--theme light|dark] [--screenshot out.png]
 
 use eframe::egui;
 use epi_data::project::{comment_code, FieldType, Project};
@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+mod canvas;
 mod checkcode;
 mod clinic;
 mod design;
@@ -373,6 +374,17 @@ impl App {
 	fn open_form_in(&mut self, p: Project, form: &str) {
 		match Entry::open(p, form) {
 			Ok(e) => {
+				if self.open_path != self.path
+					|| self.entry
+						.as_ref()
+						.is_none_or(|old| old.form.name != e.form.name)
+				{
+					self.designer = Designer {
+						snap: self.designer.snap,
+						new_project: self.designer.new_project.clone(),
+						..Designer::default()
+					};
+				}
 				self.open_path.clone_from(&self.path);
 				self.status =
 					format!("{}: {} records", e.form.name, e.records.len());
@@ -2079,7 +2091,6 @@ impl App {
 		if let Some(name) = self.designer.switch_to.take() {
 			self.open_project(Some(&name));
 			self.mode = Mode::Design;
-			self.designer.page = 0;
 		}
 		let Some(e) = &mut self.entry else { return };
 		let d = &mut self.designer;
@@ -2090,10 +2101,36 @@ impl App {
 		egui::Panel::left("design-outline").resizable(true).default_size(250.0).show(
 			ui,
 			|ui| {
+				ui.horizontal(|ui| {
+					if ui.selectable_label(d.arrange && !d.show_preview, "Page")
+						.clicked() && design::leave(e, d)
+					{
+						d.arrange = true;
+						d.show_preview = false;
+					}
+					if ui.selectable_label(
+						!d.arrange && !d.show_preview,
+						"Properties",
+					)
+					.clicked()
+					{
+						d.arrange = false;
+						d.show_preview = false;
+					}
+					if ui.selectable_label(d.show_preview, "Preview").clicked()
+						&& design::leave(e, d)
+					{
+						d.show_preview = true;
+					}
+				});
 				egui::ScrollArea::vertical()
 					.show(ui, |ui| design::outline(ui, e, d));
 			},
 		);
+		if d.arrange && !d.show_preview {
+			canvas::designer(ui, e, d);
+			return;
+		}
 		if d.preview.len() != e.form.fields.len() {
 			d.preview = vec![String::new(); e.form.fields.len()];
 		}
@@ -2121,37 +2158,18 @@ impl App {
 				&Extra { shown: &shown, calc: &calc, ..Default::default() },
 			);
 		};
-		// preview beside the editor when there is room, else below it
-		if ui.available_width() >= 1000.0 {
-			egui::Panel::right("design-preview")
-				.resizable(true)
-				.default_size(ui.available_width() * 0.45)
-				.size_range(240.0..=ui.available_width() - 420.0)
-				.show(ui, |ui| {
-					egui::ScrollArea::both()
-						.auto_shrink([false, false])
-						.id_salt("preview-scroll")
-						.show(ui, |ui| preview(ui, e, d));
-				});
-			egui::CentralPanel::default().show(ui, |ui| {
-				egui::ScrollArea::both()
-					.auto_shrink([false, false])
-					.id_salt("editor-scroll")
-					.show(ui, |ui| design::editor(ui, e, d));
-			});
-		} else {
-			egui::CentralPanel::default().show(ui, |ui| {
-				egui::ScrollArea::vertical().id_salt("editor-scroll").show(
-					ui,
-					|ui| {
-						design::editor(ui, e, d);
-						ui.add_space(16.0);
-						ui.separator();
+		egui::CentralPanel::default().show(ui, |ui| {
+			egui::ScrollArea::both().id_salt(("design-panel", d.show_preview)).show(
+				ui,
+				|ui| {
+					if d.show_preview {
 						preview(ui, e, d);
-					},
-				);
-			});
-		}
+					} else {
+						design::editor(ui, e, d);
+					}
+				},
+			);
+		});
 	}
 }
 
@@ -2187,8 +2205,22 @@ fn fields_grid(
 ) -> Option<usize> {
 	let mut clicked = None;
 	let gps = model::gps_pairs(form);
-	let blocks =
-		model::page_blocks(form, page_id, |i| extra.shown.get(i).copied().unwrap_or(true));
+	let custom =
+		form.fields.iter().any(|f| Some(f.page_id) == page_id && f.layout_index.is_some());
+	if custom
+		|| form.fields
+			.iter()
+			.any(|f| Some(f.page_id) == page_id && f.def.prompt_position.is_some())
+	{
+		clicked = canvas::entry(ui, id, form, page_id, buf, extra, &gps);
+		if custom {
+			return clicked;
+		}
+	}
+	let blocks = model::page_blocks(form, page_id, |i| {
+		form.fields[i].def.prompt_position.is_none()
+			&& extra.shown.get(i).copied().unwrap_or(true)
+	});
 	// one grid per block of rows (a group box's rows make one block)
 	let grid = |ui: &mut egui::Ui,
 	            buf: &mut [String],
@@ -2354,7 +2386,6 @@ fn mirror_cell(
 	d: &epi_data::project::FieldDef,
 ) {
 	// another field's answer, shown again (not typed, not stored)
-	ui.label(if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() });
 	let src = d
 		.mirror_of
 		.as_deref()
@@ -2371,7 +2402,6 @@ fn related_button(
 	i: usize,
 ) -> bool {
 	let title = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
-	ui.label("");
 	let n = extra.counts.get(i).copied().unwrap_or(0);
 	let target = d.related.clone().unwrap_or_default();
 	ui.button(egui::RichText::new(format!("{title} ({n}) →")).strong())
@@ -2390,19 +2420,20 @@ fn cell(
 	gps: &[(usize, usize)],
 	narrow: bool,
 ) -> bool {
-	let (id, i) = key;
+	let (_, i) = key;
 	let d = &form.fields[i].def;
-	if d.kind == FieldType::Label {
-		ui.label(egui::RichText::new(&d.prompt).heading());
-		ui.label("");
-		return false;
-	}
-	if d.kind == FieldType::Mirror {
-		mirror_cell(ui, form, buf, d);
-		return false;
+	cell_prompt(ui, d, extra, i);
+	cell_input(ui, key, form, buf, extra, gps, narrow)
+}
+
+fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra, i: usize) {
+	if matches!(d.kind, FieldType::Label | FieldType::Group) {
+		ui.heading(&d.prompt);
+		return;
 	}
 	if d.kind == FieldType::Related {
-		return related_button(ui, d, extra, i);
+		ui.label("");
+		return;
 	}
 	let prompt = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
 	let prompt = if d.required { format!("{prompt} *") } else { prompt };
@@ -2419,6 +2450,31 @@ fn cell(
 		d.name,
 		d.kind.label()
 	));
+}
+
+fn cell_input(
+	ui: &mut egui::Ui,
+	key: (&str, usize),
+	form: &epi_data::project::Form,
+	buf: &mut [String],
+	extra: &Extra,
+	gps: &[(usize, usize)],
+	narrow: bool,
+) -> bool {
+	let (id, i) = key;
+	let d = &form.fields[i].def;
+	match d.kind {
+		FieldType::Label | FieldType::Group => {
+			ui.label("");
+			return false;
+		}
+		FieldType::Mirror => {
+			mirror_cell(ui, form, buf, d);
+			return false;
+		}
+		FieldType::Related => return related_button(ui, d, extra, i),
+		_ => {}
+	}
 	let off = extra.disabled.get(i).copied().unwrap_or(false);
 	let error = extra.errors.iter().find(|(k, _)| *k == i).map(|(_, m)| m.clone());
 	// a longitude: its latitude, for the map link
@@ -2737,7 +2793,9 @@ fn codes_widget(
 	only: Option<&[String]>,
 ) -> bool {
 	let mut choice = false;
-	let w = |x: f32| if narrow { x * 0.6 } else { x };
+	let placed = d.prompt_position.is_some().then(|| ui.available_size());
+	let w = |x: f32| placed.map_or(if narrow { x * 0.6 } else { x }, |size| size.x);
+
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
 	let rows = || {
 		let mut seen = std::collections::HashSet::new();
@@ -2829,7 +2887,9 @@ fn field_widget(
 	let id = egui::Id::unique(("field", key.0, key.1));
 	let i = key;
 	// side by side: inputs take less room
-	let w = |x: f32| if narrow { x * 0.6 } else { x };
+	let placed = d.prompt_position.is_some().then(|| ui.available_size());
+	let w = |x: f32| placed.map_or(if narrow { x * 0.6 } else { x }, |size| size.x);
+	let minimum = placed.unwrap_or(egui::Vec2::ZERO);
 	match d.kind {
 		FieldType::Text | FieldType::Uppercase | FieldType::Number => {
 			// a number keeps room for a coordinate (16.674123) even side by side
@@ -2847,6 +2907,7 @@ fn field_widget(
 				.font(font)
 				.id(id)
 				.desired_width(w)
+				.min_size(minimum)
 				.hint_text(hint));
 			if d.kind == FieldType::Uppercase && text.chars().any(|c| c.is_lowercase())
 			{
@@ -2859,7 +2920,8 @@ fn field_widget(
 				.font(font)
 				.id(id)
 				.desired_width(w(360.0))
-				.desired_rows(3));
+				.min_size(minimum)
+				.desired_rows(if placed.is_some() { 1 } else { 3 }));
 		}
 		FieldType::Date | FieldType::DateTime => date_widget(ui, id, d, text),
 		FieldType::YesNo => choice |= ui.horizontal(|ui| yes_no_toggle(ui, text)).inner,
@@ -3282,6 +3344,8 @@ impl App {
 					.map(|(t, design)| (t, design, data))
 			}) {
 				Ok((template, design, data)) => {
+					self.designer.arrange = false;
+					self.designer.show_preview = false;
 					self.designer.sheet = Some(design::SheetPlan {
 						file: p.to_path_buf(),
 						form_name,
@@ -3537,6 +3601,20 @@ impl eframe::App for App {
 	}
 }
 
+fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_picker: bool) {
+	if let Some(e) = &mut app.entry {
+		e.page = page.saturating_sub(1).min(e.form.pages.len().saturating_sub(1));
+	}
+	if let Some(e) = app.entry.as_ref().filter(|_| design || tab_order || field_picker) {
+		app.mode = Mode::Design;
+		app.designer.page = e.page;
+		app.designer.arrange = !field_picker;
+		if let Some(page) = e.form.pages.get(e.page).filter(|_| tab_order) {
+			app.designer.tabs.show_on(page.page_id);
+		}
+	}
+}
+
 fn main() -> eframe::Result {
 	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
@@ -3547,11 +3625,15 @@ fn main() -> eframe::Result {
 		(None, None, None, None, false, 1usize);
 	let mut find_q: Option<String> = None;
 	let mut pin_at: Option<String> = None;
+	let mut tab_order = false;
+	let mut field_picker = false;
 	let mut import: Option<String> = None;
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--form" => form = args.next(),
 			"--design" => design = true,
+			"--tab-order" => tab_order = true,
+			"--field-picker" => field_picker = true,
 			// --find NAME=VALUE: open Find with this search (for screenshots)
 			"--find" => find_q = args.next(),
 			// --pin LAT,LON: the pin picker there with the street map (for screenshots)
@@ -3600,16 +3682,7 @@ fn main() -> eframe::Result {
 					app.open_project(Some(f));
 				}
 			}
-			if let Some(e) = &mut app.entry {
-				e.page = page.saturating_sub(1).min(e
-					.form
-					.pages
-					.len()
-					.saturating_sub(1));
-			}
-			if design && app.entry.is_some() {
-				app.mode = Mode::Design;
-			}
+			start_page(&mut app, page, design, tab_order, field_picker);
 			if let (Some(q), Some(e)) = (&find_q, &app.entry) {
 				let mut f = find::FindView::default();
 				for part in q.split(';') {
@@ -3642,6 +3715,38 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn switching_among_many_forms_restores_each_layout() {
+		let path = std::env::temp_dir()
+			.join(format!("sieben-forms-{}.db", std::process::id()));
+		let mut project = Project::create(&path, "Study").unwrap();
+		for n in 0..48 {
+			let mut form = project.add_form(&format!("Visit{n:02}")).unwrap();
+			if n == 47 {
+				project.set_paper(&mut form, (780, 1104), true).unwrap();
+			}
+		}
+		drop(project);
+		let mut app =
+			App::new(Some(path.display().to_string()), Some("Visit47".into()), None);
+		app.mode = Mode::Design;
+		assert_eq!(app.forms.len(), 48);
+		app.designer.new_position = Some((1, egui::Pos2::ZERO));
+		for name in ["Visit00", "Visit24", "Visit47"] {
+			app.open_project(Some(name));
+			let form = &app.entry.as_ref().unwrap().form;
+			assert_eq!(form.name, name);
+			assert_eq!(form.landscape, name == "Visit47");
+			assert_eq!(
+				form.paper,
+				if name == "Visit47" { (780, 1104) } else { (780, 1016) }
+			);
+			assert!(app.designer.new_position.is_none());
+		}
+		drop(app);
+		std::fs::remove_file(path).unwrap();
+	}
 
 	// RunTimeView.NextRecord loads before running Record Before; Assign
 	// marks the view dirty and UnRollRecord saves it on departure.

@@ -1901,6 +1901,8 @@ mod tests {
 			FieldDef::new("CountyFIPS", "", FieldType::Text),
 		];
 		let form = Form {
+			paper: (780, 1016),
+			landscape: false,
 			view_id: 1,
 			name: "F".into(),
 			pages: vec![Page { page_id: 1, name: "P".into(), position: 0 }],
@@ -1908,6 +1910,7 @@ mod tests {
 				.into_iter()
 				.enumerate()
 				.map(|(k, d)| StoredField {
+					layout_index: None,
 					field_id: k as i64,
 					page_id: 1,
 					tab_index: k as i64,

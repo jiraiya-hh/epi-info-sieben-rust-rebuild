@@ -54,15 +54,11 @@ pub fn input(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, uni
 	changed
 }
 
-/// Keep the mark and its label in one hover target and one grid cell.
+/// Show the note when the pointer rests on the label.
 pub fn help_label(ui: &mut egui::Ui, label: impl Into<RichText>, help: &str) {
-	let label = label.into();
-	if help.is_empty() {
-		ui.label(label);
-	} else {
-		let text =
-			egui::WidgetText::concat(ui, [label, RichText::new(" ⓘ").small().weak()]);
-		ui.label(text).on_hover_text(help);
+	let response = ui.label(label.into());
+	if !help.is_empty() {
+		response.on_hover_text(help);
 	}
 }
 

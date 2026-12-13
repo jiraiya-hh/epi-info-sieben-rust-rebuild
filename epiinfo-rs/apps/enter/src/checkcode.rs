@@ -1267,6 +1267,8 @@ mod tests {
 
 	fn form(fields: &[(&str, FieldType)]) -> Form {
 		Form {
+			paper: (780, 1016),
+			landscape: false,
 			view_id: 1,
 			name: "Case".into(),
 			pages: vec![Page { page_id: 1, name: "One".into(), position: 0 }],
@@ -1274,6 +1276,7 @@ mod tests {
 				.iter()
 				.enumerate()
 				.map(|(k, (n, t))| StoredField {
+					layout_index: None,
 					field_id: k as i64 + 1,
 					page_id: 1,
 					tab_index: k as i64,

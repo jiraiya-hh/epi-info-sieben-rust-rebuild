@@ -67,13 +67,7 @@ impl PopulationSurveyPanel {
 			});
 			ui.end_row();
 		};
-		field(
-			ui,
-			"Population size",
-			"Number of people the sample is drawn from.",
-			&mut self.population,
-			"",
-		);
+		field(ui, "Population size", "", &mut self.population, "");
 		field(
 			ui,
 			"Expected frequency",
