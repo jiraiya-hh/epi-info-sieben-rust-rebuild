@@ -114,7 +114,10 @@ struct Shot {
 }
 
 /// Widest a start-page tile grows, and the space between tiles.
-const TILE_MAX: f32 = 320.0;
+const TILE_MAX: f32 = 380.0;
+/// Room at the left for the "ANALYZE DATA" label, as Epi Info 7 has it.
+const BAND_LABEL: f32 = 96.0;
+const TILE_H: f32 = 122.0;
 const TILE_GAP: f32 = 12.0;
 
 impl App {
@@ -227,8 +230,8 @@ impl App {
 
 	/// The start page: the tools, then the recent projects.
 	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		// one centred column, as wide as three tiles
-		let col = ui.available_width().min(3.0 * TILE_MAX + 2.0 * TILE_GAP);
+		// one centred column: the band's label, then two tiles
+		let col = ui.available_width().min(BAND_LABEL + 2.0 * TILE_MAX + TILE_GAP);
 		let margin = (ui.available_width() - col) / 2.0;
 		ui.horizontal_top(|ui| {
 			ui.add_space(margin);
@@ -276,50 +279,77 @@ impl App {
 		}
 	}
 
-	/// The tools as big buttons, up to three per row; a click starts one.
+	/// The tools as Epi Info 7 lays them out: two columns (Create Forms,
+	/// Enter Data; Create Maps, StatCalc), nutrition below, then a shaded
+	/// "ANALYZE DATA" band with Classic and Visual Dashboard.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let gap = TILE_GAP;
-		let cols = if ui.available_width() > 700.0 {
-			3
-		} else if ui.available_width() > 460.0 {
-			2
-		} else {
-			1
-		};
-		let width = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
-			.min(TILE_MAX);
-		let compact = ui.available_height()
-			< (84.0 + gap + 5.0) * TOOLS.len().div_ceil(cols) as f32 + 110.0;
+		let width =
+			((ui.available_width() - BAND_LABEL - gap) / 2.0).clamp(150.0, TILE_MAX);
+		// a short window: plain buttons instead of tiles
+		let compact = ui.available_height() < 3.0 * (TILE_H + gap) + 64.0 + 150.0;
+		let tall = if compact { 28.0 } else { TILE_H };
 		let mut picked = None;
-		for row in TOOLS.chunks(cols) {
-			picked = Self::tile_row(ui, row, width, gap, compact).or(picked);
-			if !compact {
-				ui.add_space(gap);
-			}
+		for row in [[0, 1], [4, 5]] {
+			ui.horizontal(|ui| {
+				ui.add_space(BAND_LABEL);
+				picked = Self::tile_row(ui, &row, width, tall, compact).or(picked);
+			});
+			ui.add_space(gap);
 		}
+		ui.horizontal(|ui| {
+			ui.add_space(BAND_LABEL);
+			let size = egui::vec2(2.0 * width + gap, if compact { 28.0 } else { 52.0 });
+			if Self::slim_tile(ui, &TOOLS[6], size) {
+				picked = Some(&TOOLS[6]);
+			}
+		});
+		ui.add_space(gap + 4.0);
+		// the Analyze Data band
+		let band_h = tall + 2.0 * gap;
+		let (band, _) = ui.allocate_exact_size(
+			egui::vec2(ui.available_width(), band_h),
+			egui::Sense::hover(),
+		);
+		ui.painter().rect_filled(
+			band.expand2(egui::vec2(0.0, 2.0)),
+			0.0,
+			ui.visuals().faint_bg_color,
+		);
+		let label =
+			egui::RichText::new("ANALYZE\nDATA").strong().size(15.0).color(accent(ui));
+		ui.put(
+			egui::Rect::from_min_size(band.min, egui::vec2(BAND_LABEL, band_h)),
+			egui::Label::new(label),
+		);
+		let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(
+			egui::Rect::from_min_max(band.min + egui::vec2(BAND_LABEL, gap), band.max),
+		));
+		picked = Self::tile_row(&mut inner, &[2, 3], width, tall, compact).or(picked);
 		if let Some(t) = picked {
 			self.start(t, None);
 		}
 	}
 
-	/// One row of tiles; returns the tool clicked, if any.
+	/// One row of two tiles (places in TOOLS); returns the tool clicked.
 	fn tile_row(
 		ui: &mut egui::Ui,
-		row: &'static [Tool],
+		row: &[usize],
 		width: f32,
-		gap: f32,
+		height: f32,
 		compact: bool,
 	) -> Option<&'static Tool> {
 		ui.horizontal(|ui| {
-			ui.spacing_mut().item_spacing.x = gap;
+			ui.spacing_mut().item_spacing.x = TILE_GAP;
 			let mut picked = None;
-			for t in row {
+			for &i in row {
+				let t = &TOOLS[i];
 				let clicked = if compact {
-					ui.add_sized([width, 24.0], egui::Button::new(t.title))
+					ui.add_sized([width, height], egui::Button::new(t.title))
 						.on_hover_text(t.what)
 						.clicked()
 				} else {
-					Self::tile(ui, t, width)
+					Self::tile(ui, t, i, egui::vec2(width, height))
 				};
 				if clicked {
 					picked = Some(t);
@@ -360,41 +390,202 @@ impl App {
 		.inner
 	}
 
-	/// A big button: title over a short line.
-	fn tile(ui: &mut egui::Ui, t: &Tool, width: f32) -> bool {
-		let mut job = egui::text::LayoutJob::default();
-		let strong = ui.visuals().strong_text_color();
-		let weak = ui.visuals().weak_text_color();
-		job.append(
-			t.title,
-			0.0,
-			egui::TextFormat {
-				font_id: egui::FontId::proportional(19.0),
-				color: strong,
-				..Default::default()
-			},
-		);
-		job.append(
-			&format!("\n{}", t.what),
-			0.0,
-			egui::TextFormat {
-				font_id: egui::FontId::proportional(13.0),
-				color: weak,
-				..Default::default()
-			},
-		);
-		job.wrap.max_width = width - 36.0;
-		job.wrap.max_rows = 3;
-		// drawn by hand so the text sits at the left, the same in every tile
-		let (rect, resp) =
-			ui.allocate_exact_size(egui::vec2(width, 84.0), egui::Sense::click());
+	/// A tile as on Epi Info 7's start page: a round coloured icon, the
+	/// title in capitals, one line saying what it is for.
+	fn tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
+		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
 		let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-		let style = ui.style().interact(&resp);
-		ui.painter().rect_filled(rect, 8.0, style.bg_fill);
-		let galley = ui.fonts_mut(|f| f.layout_job(job));
-		let y = rect.center().y - galley.size().y / 2.0;
-		ui.painter().galley(egui::pos2(rect.left() + 18.0, y), galley, strong);
+		let v = ui.visuals();
+		let fill =
+			if resp.hovered() { v.widgets.hovered.bg_fill } else { v.extreme_bg_color };
+		ui.painter().rect(
+			rect,
+			6.0,
+			fill,
+			v.widgets.noninteractive.bg_stroke,
+			egui::StrokeKind::Inside,
+		);
+		let (color, glyph) = ICONS[i];
+		let centre = egui::pos2(rect.center().x, rect.top() + 30.0);
+		ui.painter().circle_filled(centre, 18.0, color);
+		draw_glyph(ui.painter(), centre, glyph);
+		let title = egui::RichText::new(t.title.to_uppercase())
+			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
+			.size(17.0)
+			.color(accent(ui));
+		let what = egui::RichText::new(t.what).size(13.0).color(v.weak_text_color());
+		let text = egui::Rect::from_min_max(
+			egui::pos2(rect.left() + 12.0, centre.y + 24.0),
+			rect.max - egui::vec2(12.0, 6.0),
+		);
+		let mut child = ui.new_child(
+			egui::UiBuilder::new()
+				.max_rect(text)
+				.layout(egui::Layout::top_down(egui::Align::Center)),
+		);
+		child.spacing_mut().item_spacing.y = 2.0;
+		child.add(egui::Label::new(title).selectable(false).sense(egui::Sense::hover()));
+		child.add(egui::Label::new(what).selectable(false).wrap());
 		resp.clicked()
+	}
+
+	/// A low, wide tile: icon, title and line side by side.
+	fn slim_tile(ui: &mut egui::Ui, t: &Tool, size: egui::Vec2) -> bool {
+		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+		let resp =
+			resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.what);
+		let v = ui.visuals();
+		let fill =
+			if resp.hovered() { v.widgets.hovered.bg_fill } else { v.extreme_bg_color };
+		ui.painter().rect(
+			rect,
+			6.0,
+			fill,
+			v.widgets.noninteractive.bg_stroke,
+			egui::StrokeKind::Inside,
+		);
+		let (color, glyph) = ICONS[6];
+		let centre = egui::pos2(rect.left() + 32.0, rect.center().y);
+		ui.painter().circle_filled(centre, 15.0, color);
+		draw_glyph(ui.painter(), centre, glyph);
+		let font =
+			egui::FontId::new(16.0, egui::FontFamily::Name(epi_ui::fonts::BOLD.into()));
+		let r = ui.painter().text(
+			centre + egui::vec2(28.0, 0.0),
+			egui::Align2::LEFT_CENTER,
+			t.title.to_uppercase(),
+			font,
+			accent(ui),
+		);
+		ui.painter().text(
+			egui::pos2(r.right() + 14.0, centre.y),
+			egui::Align2::LEFT_CENTER,
+			t.what,
+			egui::FontId::proportional(13.0),
+			v.weak_text_color(),
+		);
+		resp.clicked()
+	}
+}
+
+/// The titles' colour: the theme's deep blue (light), a light blue (dark).
+fn accent(ui: &egui::Ui) -> egui::Color32 {
+	ui.visuals().hyperlink_color
+}
+
+/// A small white sign inside each tool's circle.
+#[derive(Clone, Copy)]
+enum Glyph {
+	Form,
+	Enter,
+	Classic,
+	Dashboard,
+	Map,
+	Grid,
+	Growth,
+}
+
+/// Each tool's circle colour (ggthemes Green-Orange-Teal and the theme's
+/// blue, darkened enough for a white sign) and sign, in TOOLS order.
+const ICONS: [(egui::Color32, Glyph); 7] = [
+	(egui::Color32::from_rgb(0x1F, 0x4F, 0x9A), Glyph::Form),
+	(egui::Color32::from_rgb(0xD9, 0x6A, 0x2B), Glyph::Enter),
+	(egui::Color32::from_rgb(0x1F, 0x4F, 0x9A), Glyph::Classic),
+	(egui::Color32::from_rgb(0x1F, 0x4F, 0x9A), Glyph::Dashboard),
+	(egui::Color32::from_rgb(0x1E, 0x7F, 0x8C), Glyph::Map),
+	(egui::Color32::from_rgb(0x3E, 0x8E, 0x41), Glyph::Grid),
+	(egui::Color32::from_rgb(0x7E, 0x8C, 0x1E), Glyph::Growth),
+];
+
+fn draw_glyph(p: &egui::Painter, c: egui::Pos2, g: Glyph) {
+	use egui::{pos2, vec2, Rect, Stroke};
+	let w = egui::Color32::WHITE;
+	let s = Stroke::new(2.0, w);
+	match g {
+		Glyph::Form => {
+			let r = Rect::from_center_size(c, vec2(14.0, 17.0));
+			p.rect_stroke(r, 1.5, s, egui::StrokeKind::Middle);
+			for k in 0..3 {
+				let y = r.top() + 5.0 + 4.0 * k as f32;
+				p.hline(r.left() + 3.0..=r.right() - 3.0, y, Stroke::new(1.5, w));
+			}
+		}
+		Glyph::Enter => {
+			for k in 0..3 {
+				let y = c.y - 5.0 + 5.0 * k as f32;
+				p.hline(c.x - 9.0..=c.x + 1.0, y, s);
+			}
+			p.hline(c.x + 3.0..=c.x + 10.0, c.y + 5.0, s);
+			p.vline(c.x + 6.5, c.y + 1.5..=c.y + 8.5, s);
+		}
+		Glyph::Classic => {
+			p.line(
+				vec![
+					c + vec2(-3.0, -6.0),
+					c + vec2(-9.0, 0.0),
+					c + vec2(-3.0, 6.0),
+				],
+				s,
+			);
+			p.line(
+				vec![c + vec2(3.0, -6.0), c + vec2(9.0, 0.0), c + vec2(3.0, 6.0)],
+				s,
+			);
+		}
+		Glyph::Dashboard => {
+			for (k, h) in [6.0, 11.0, 15.0].into_iter().enumerate() {
+				let x = c.x - 6.0 + 6.0 * k as f32;
+				p.rect_filled(
+					Rect::from_min_max(
+						pos2(x - 1.8, c.y + 7.0 - h),
+						pos2(x + 1.8, c.y + 7.0),
+					),
+					0.5,
+					w,
+				);
+			}
+		}
+		Glyph::Map => {
+			p.circle_stroke(c, 9.0, s);
+			p.add(egui::Shape::convex_polygon(
+				vec![
+					c + vec2(5.0, -5.0),
+					c + vec2(1.5, 1.5),
+					c + vec2(-5.0, 5.0),
+					c + vec2(-1.5, -1.5),
+				],
+				w,
+				Stroke::NONE,
+			));
+		}
+		Glyph::Grid => {
+			for i in 0..3 {
+				for j in 0..3 {
+					let o = c + vec2(
+						-6.0 + 6.0 * i as f32,
+						-6.0 + 6.0 * j as f32,
+					);
+					p.rect_filled(
+						Rect::from_center_size(o, vec2(4.0, 4.0)),
+						0.5,
+						w,
+					);
+				}
+			}
+		}
+		Glyph::Growth => {
+			p.line(
+				vec![
+					c + vec2(-9.0, 6.0),
+					c + vec2(-3.0, 3.0),
+					c + vec2(2.0, -2.0),
+					c + vec2(9.0, -7.0),
+				],
+				s,
+			);
+			p.circle_filled(c + vec2(-3.0, 3.0), 2.0, w);
+			p.circle_filled(c + vec2(2.0, -2.0), 2.0, w);
+		}
 	}
 }
 
@@ -458,7 +649,7 @@ fn main() -> eframe::Result {
 	let options = eframe::NativeOptions {
 		viewport: egui::ViewportBuilder::default()
 			.with_title("Epi Info Sieben")
-			.with_inner_size([1040.0, 640.0])
+			.with_inner_size([960.0, 860.0])
 			.with_min_inner_size([420.0, 420.0]),
 		persist_window: shot.is_none(),
 		persistence_path: epi_ui::portable::settings(&portable, "launcher"),
