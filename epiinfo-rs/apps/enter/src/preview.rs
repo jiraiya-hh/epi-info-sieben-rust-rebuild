@@ -198,7 +198,7 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 					"<div class=\"label\" title=\"{}\" style=\"{}width:{}px;height:auto;{}\">{}</div>\n",
 					esc(&def.name),
 					place(&l.control),
-					crate::canvas::label_wrap(l.control.width()),
+					l.control.width(),
 					font_css(def.control_font.as_ref()),
 					esc(&def.prompt)
 				)

@@ -269,7 +269,8 @@ pub(super) fn font_of(spec: Option<&FontSpec>, text: &str) -> egui::FontId {
 		.map(|f| f.size)
 		.filter(|s| s.is_finite() && *s > 0.0)
 		.unwrap_or(DEFAULT_POINTS);
-	let px = (points * 96.0 / 72.0).clamp(6.0, 96.0) as f32 * zoom();
+	let width = spec.map_or(1.0, |f| family_width(&f.family));
+	let px = (points * 96.0 / 72.0).clamp(6.0, 96.0) as f32 * zoom() * width;
 	let myanmar = text
 		.chars()
 		.any(|c| matches!(c as u32, 0x1000..=0x109f | 0xa9e0..=0xa9ff | 0xaa60..=0xaa7f));
@@ -281,6 +282,26 @@ pub(super) fn font_of(spec: Option<&FontSpec>, text: &str) -> egui::FontId {
 		egui::FontFamily::Proportional
 	};
 	egui::FontId::new(px, family)
+}
+
+/// Sieben draws every family with Noto Sans, whose letters run wider than
+/// the Windows fonts Epi Info 7 forms were laid out in. Drawing a little
+/// smaller keeps each line as long as its designer made it, so text fits
+/// its box as it did in Epi Info 7.
+fn family_width(family: &str) -> f32 {
+	let f = family.to_ascii_lowercase();
+	if f.starts_with("noto") || f.is_empty() || f.contains("courier") || f.contains("verdana") {
+		1.0
+	} else if f.contains("times") || f.contains("calibri") || f.contains("cambria") {
+		0.86
+	} else if f.contains("segoe") {
+		0.91
+	} else if f.contains("arial") || f.contains("helvetica") {
+		0.94
+	} else {
+		// Microsoft Sans Serif, Tahoma and the like
+		0.92
+	}
 }
 
 /// A label's text and a group's title use the control font in Epi Info 7;
@@ -2204,10 +2225,15 @@ fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 	}
 }
 
-/// How wide a label's text may run before it wraps: its stored width with
-/// some slack for the wider font.
-pub(super) fn label_wrap(stored: f32) -> f32 {
-	(stored * 1.15).max(40.0)
+/// How wide a label's text may run: a line that nearly fits its box (a
+/// title) stays whole; longer text wraps at the box's own width, so it never
+/// crosses the box or a group's frame.
+pub(super) fn label_wrap(stored: f32, natural: f32) -> f32 {
+	if natural <= stored * 1.08 {
+		f32::INFINITY
+	} else {
+		stored.max(40.0)
+	}
 }
 
 /// Text at the top left of its place, in the field's font (Bold, Italic).
@@ -2225,11 +2251,12 @@ fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str) {
 		..Default::default()
 	};
 	job.append(text, 0.0, format);
-	// a label wraps inside its box as in Epi Info 7 (a little slack: Noto
-	// Sans runs wider than Segoe UI); a question stays on one line
-	job.wrap.max_width =
-		if def.kind == FieldType::Label { label_wrap(rect.width()) } else { f32::INFINITY };
-	let galley = painter.layout_job(job);
+	// a question stays on one line; a label wraps inside its box
+	let mut galley = painter.layout_job(job.clone());
+	if def.kind == FieldType::Label {
+		job.wrap.max_width = label_wrap(rect.width(), galley.size().x);
+		galley = painter.layout_job(job);
+	}
 	painter.galley(rect.min, galley, ui.visuals().text_color());
 }
 
@@ -2588,6 +2615,16 @@ mod tests {
 	}
 
 	#[test]
+	fn windows_fonts_draw_as_wide_as_in_epi_info_7_and_titles_stay_whole() {
+		let segoe = FontSpec::new("Segoe UI", "Regular", 9.0);
+		let noto = FontSpec::new("Noto Sans", "Regular", 9.0);
+		assert!(font_of(Some(&segoe), "a").size < font_of(Some(&noto), "a").size);
+		// a title a little wider than its box stays on one line; a paragraph wraps at the box
+		assert_eq!(label_wrap(200.0, 210.0), f32::INFINITY);
+		assert_eq!(label_wrap(200.0, 600.0), 200.0);
+	}
+
+	#[test]
 	fn long_label_wraps_in_its_box_and_grips_only_when_selected() {
 		let (path, mut e, page_id) = placed_project("wrap", &[]);
 		let mut def = FieldDef::new(
@@ -2624,7 +2661,7 @@ mod tests {
 		};
 		let shown = texts(&ctx, &mut e, &mut d);
 		let (_, size) = shown.iter().find(|(t, _)| t.starts_with("This view")).unwrap();
-		assert!(size.x <= 0.3 * PAGE.x * 1.15 + 1.0, "{size:?}");
+		assert!(size.x <= 0.3 * PAGE.x + 1.0, "stays inside its box: {size:?}");
 		assert!(size.y > 30.0, "wrapped onto lines: {size:?}");
 		let age_id = e.form.field("Age").unwrap().field_id;
 		let grip = |ctx: &Context| {
@@ -3080,7 +3117,11 @@ mod tests {
 		assert_eq!(age.control_font, def.control_font);
 		assert!(age.prompt_font.as_ref().unwrap().bold()
 			&& age.prompt_font.as_ref().unwrap().italic());
-		assert_eq!(font_of(age.prompt_font.as_ref(), "Age").size, 16.0, "12 pt at 96 dpi");
+		// 12 pt at 96 dpi, drawn as wide as Segoe UI
+		assert_eq!(
+			font_of(age.prompt_font.as_ref(), "Age").size,
+			16.0 * family_width("Segoe UI")
+		);
 		// a new field with Horizontal alignment gets its box to the right
 		let mut new = epi_data::project::FieldDef::new("Town", "Town", FieldType::Text);
 		place_new(
