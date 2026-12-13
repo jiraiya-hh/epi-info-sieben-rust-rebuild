@@ -1228,6 +1228,21 @@ impl Project {
 		self.create_field(form, page_id, def)
 	}
 
+	/// Paste or restore a set of fields as one edit, including their data tables.
+	pub fn add_fields<'a>(
+		&self,
+		form: &str,
+		fields: impl IntoIterator<Item = (i64, &'a FieldDef)>,
+	) -> Result<Vec<StoredField>, DataError> {
+		let tx = self.db.begin()?;
+		let mut made = Vec::new();
+		for (page, def) in fields {
+			made.push(self.create_field(form, page, def)?);
+		}
+		tx.commit()?;
+		Ok(made)
+	}
+
 	fn create_field(
 		&self,
 		form: &str,

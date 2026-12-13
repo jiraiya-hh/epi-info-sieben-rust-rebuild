@@ -2430,7 +2430,7 @@ fn related_button(
 	extra: &Extra,
 	i: usize,
 ) -> bool {
-	let title = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
+	let title = &d.prompt;
 	let n = extra.counts.get(i).copied().unwrap_or(0);
 	let target = d.related.clone().unwrap_or_default();
 	ui.button(egui::RichText::new(format!("{title} ({n}) →")).strong())
@@ -2464,7 +2464,10 @@ fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra
 		ui.label("");
 		return;
 	}
-	let prompt = if d.prompt.is_empty() { d.name.clone() } else { d.prompt.clone() };
+	if d.prompt.is_empty() {
+		return;
+	}
+	let prompt = d.prompt.clone();
 	let prompt = if d.required { format!("{prompt} *") } else { prompt };
 	let font = epi_ui::fonts::entry_font(ui, &prompt);
 	let text_p = if extra.high.get(i).copied().unwrap_or(false) {
@@ -2517,23 +2520,34 @@ fn cell_input(
 	};
 	let is_calc = extra.calc.get(i).copied().unwrap_or(false);
 	let mut choice = false;
-	ui.vertical(|ui| {
-		if d.kind == FieldType::Image {
-			ui.add_enabled_ui(!d.read_only && !off, |ui| {
-				photo_widget(
-					ui,
-					(id, i),
-					text,
-					extra.photos.and_then(|p| p.get(&i)),
-				)
-			});
-		} else {
-			choice = ui
-				.add_enabled_ui(!d.read_only && !is_calc && !off, |ui| {
-					field_widget(ui, (id, i), d, text, narrow, only.as_deref())
-				})
-				.inner;
-		}
+	let box_response = ui
+		.vertical(|ui| {
+			if d.kind == FieldType::Image {
+				ui.add_enabled_ui(!d.read_only && !off, |ui| {
+					photo_widget(
+						ui,
+						(id, i),
+						text,
+						extra.photos.and_then(|p| p.get(&i)),
+					)
+				});
+			} else {
+				choice = ui
+					.add_enabled_ui(!d.read_only && !is_calc && !off, |ui| {
+						field_widget(
+							ui,
+							(id, i),
+							d,
+							text,
+							narrow,
+							only.as_deref(),
+						)
+					})
+					.inner;
+			}
+		})
+		.response;
+	let extras = |ui: &mut egui::Ui| {
 		if is_calc {
 			let by = model::filled_by(form)[i];
 			let note = match by {
@@ -2572,7 +2586,12 @@ fn cell_input(
 		if let Some(m) = error {
 			ui.label(egui::RichText::new(m).small().color(ui.visuals().error_fg_color));
 		}
-	});
+	};
+	if d.prompt_position.is_some() {
+		box_response.on_hover_ui(extras);
+	} else {
+		extras(ui);
+	}
 	choice
 }
 
@@ -2675,15 +2694,16 @@ fn date_widget(
 	text: &mut String,
 ) {
 	let order = epi_ui::fonts::date_order(ui.ctx());
+	let compact = d.prompt_position.is_some();
 	ui.horizontal(|ui| {
 		let hint = if d.kind == FieldType::Date {
 			order.label().to_string()
 		} else {
 			format!("{} HH:MM", order.label())
 		};
-		ui.add(egui::TextEdit::singleline(text)
+		let response = ui.add(egui::TextEdit::singleline(text)
 			.id(id)
-			.desired_width(160.0)
+			.desired_width(if compact { ui.available_width() } else { 160.0 })
 			.hint_text(hint));
 		// a date typed the local way is stored as YYYY-MM-DD once its year
 		// is complete, and shown in words, so it cannot be misread
@@ -2697,9 +2717,24 @@ fn date_widget(
 			if *text != iso {
 				*text = iso;
 			}
-			ui.label(egui::RichText::new(day.words()).weak());
+			if compact {
+				response.clone().on_hover_text(day.words());
+			} else {
+				ui.label(egui::RichText::new(day.words()).weak());
+			}
 		}
-		if ui.small_button("Today").clicked() {
+		let mut today = false;
+		if compact {
+			response.context_menu(|ui| {
+				if ui.button("Today").clicked() {
+					today = true;
+					ui.close();
+				}
+			});
+		} else {
+			today = ui.small_button("Today").clicked();
+		}
+		if today {
 			let now = epi_data::DateTime::local_now();
 			*text = if d.kind == FieldType::Date {
 				now.date().to_string()
@@ -2922,7 +2957,7 @@ fn field_widget(
 	match d.kind {
 		FieldType::Text | FieldType::Uppercase | FieldType::Number => {
 			// a number keeps room for a coordinate (16.674123) even side by side
-			let w = if d.kind == FieldType::Number {
+			let w = if d.kind == FieldType::Number && placed.is_none() {
 				w(140.0).max(110.0)
 			} else {
 				w(360.0)
@@ -2932,12 +2967,17 @@ fn field_widget(
 				_ => String::new(),
 			};
 			let font = epi_ui::fonts::entry_font(ui, text);
-			ui.add(egui::TextEdit::singleline(text)
+			let edit = egui::TextEdit::singleline(text)
 				.font(font)
 				.id(id)
 				.desired_width(w)
 				.min_size(minimum)
-				.hint_text(hint));
+				.hint_text(hint);
+			if placed.is_some() {
+				ui.add(edit.margin(egui::Margin::symmetric(1, 1)));
+			} else {
+				ui.add(edit);
+			}
 			if d.kind == FieldType::Uppercase && text.chars().any(|c| c.is_lowercase())
 			{
 				*text = text.to_uppercase();
@@ -4284,6 +4324,55 @@ mod tests {
 			again.designer.existing.as_deref(),
 			Some(p.display().to_string().as_str())
 		);
+	}
+
+	#[test]
+	fn positioned_fields_keep_date_and_calculation_notes_off_the_page() {
+		let file = std::env::temp_dir()
+			.join(format!("sieben-dense-{}.db", std::process::id()));
+		let mut project = Project::create(&file, "Study").unwrap();
+		let form = project.add_form("Cases").unwrap();
+		let page = form.pages[0].page_id;
+		for (name, kind, x) in
+			[("Date", FieldType::Date, 0.1), ("Age", FieldType::Number, 0.4)]
+		{
+			let mut d = epi_data::project::FieldDef::new(name, name, kind);
+			d.prompt_position = Some((x, 0.1));
+			d.left = x;
+			d.top = 0.2;
+			d.width = if name == "Age" { 0.04 } else { 0.14 };
+			project.add_field("Cases", page, &d).unwrap();
+		}
+		let form = project.form("Cases").unwrap();
+		let mut buf = vec!["1970-02-03".into(), "35".into()];
+		let ctx = egui::Context::default();
+		let mut out = ctx.run_ui(Default::default(), |ui| {
+			fields_grid(
+				ui,
+				"fields",
+				&form,
+				Some(page),
+				&mut buf,
+				&Extra { calc: &[false, true], ..Default::default() },
+			);
+		});
+		out.textures_delta.clear();
+		let texts: Vec<_> = out
+			.shapes
+			.iter()
+			.filter_map(|s| match &s.shape {
+				egui::Shape::Text(t) => Some(t.galley.text()),
+				_ => None,
+			})
+			.collect();
+		assert!(texts.contains(&"35"), "{texts:?}");
+		assert!(!texts
+			.iter()
+			.any(|t| t.contains("calculated")
+				|| t.contains("Today") || t.contains("Feb")));
+		let age = ctx.read_response(field_id(1)).unwrap();
+		assert!(age.rect.width() < 45.0, "{:?}", age.rect);
+		std::fs::remove_file(file).unwrap();
 	}
 
 	#[test]

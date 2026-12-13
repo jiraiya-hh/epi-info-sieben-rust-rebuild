@@ -124,7 +124,7 @@ fn control(def: &FieldDef, tab: i64, laid: &Laid) -> String {
 		}
 		FieldType::Checkbox => {
 			let text = if laid.single {
-				format!(" {}", esc(prompt(def)))
+				format!(" {}", esc(&def.prompt))
 			} else {
 				String::new()
 			};
@@ -161,21 +161,13 @@ fn control(def: &FieldDef, tab: i64, laid: &Laid) -> String {
 		FieldType::Image => format!("<div class=\"photo\" style=\"{style}\">Photo</div>"),
 		FieldType::Related => format!(
 			"<button tabindex=\"{tab}\" style=\"{style}\">{}</button>",
-			esc(prompt(def))
+			esc(&def.prompt)
 		),
 		FieldType::Mirror => format!(
 			"<input {attrs} placeholder=\"= {}\">",
 			esc(def.mirror_of.as_deref().unwrap_or(""))
 		),
 		_ => format!("<input {attrs}>"),
-	}
-}
-
-fn prompt(def: &FieldDef) -> &str {
-	if def.prompt.is_empty() {
-		&def.name
-	} else {
-		&def.prompt
 	}
 }
 
@@ -194,28 +186,31 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 		match def.kind {
 			FieldType::Group => {
 				body += &format!(
-				"<fieldset style=\"{}\"><legend style=\"{}\">{}</legend></fieldset>\n",
+				"<fieldset title=\"{}\" style=\"{}\"><legend style=\"{}\">{}</legend></fieldset>\n",
+				esc(&def.name),
 				place(&l.control),
 				font_css(def.control_font.as_ref()),
-				esc(prompt(def))
+				esc(&def.prompt)
 			)
 			}
 			FieldType::Label => {
 				body += &format!(
-					"<div class=\"label\" style=\"{}{}\">{}</div>\n",
+					"<div class=\"label\" title=\"{}\" style=\"{}width:{}px;height:auto;{}\">{}</div>\n",
+					esc(&def.name),
 					place(&l.control),
+					crate::canvas::label_wrap(l.control.width()),
 					font_css(def.control_font.as_ref()),
-					esc(prompt(def))
+					esc(&def.prompt)
 				)
 			}
 			_ => {
-				if !l.single {
+				if !l.single && !def.prompt.is_empty() {
 					body += &format!(
 						"<div class=\"prompt\" style=\"left:{}px;top:{}px;{}\">{}{}</div>\n",
 						l.prompt.left(),
 						l.prompt.top(),
 						font_css(def.prompt_font.as_ref()),
-						esc(prompt(def)),
+						esc(&def.prompt),
 						if def.required { " *" } else { "" }
 					);
 				}
@@ -231,8 +226,9 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 		.page{{position:relative;box-shadow:0 1px 4px rgba(0,0,0,.3);overflow:hidden}}\n\
 		.page *{{box-sizing:border-box}}\n\
 		.prompt,.label{{position:absolute;white-space:nowrap}}\n\
-		.label{{white-space:pre}}\n\
+		.label{{white-space:pre-wrap}}\n\
 		fieldset{{position:absolute;margin:0;padding:0;border:1px solid #888;border-radius:3px}}\n\
+		legend:empty{{display:none}}
 		legend{{padding:0 3px;margin-left:6px}}\n\
 		input,select,textarea,button{{margin:0;padding:1px 4px;border:1px solid #7a7a7a;background:#fff}}\n\
 		.grid{{overflow:auto;border:1px solid #7a7a7a;background:#fff}} .grid table{{border-collapse:collapse;width:100%}}\n\
