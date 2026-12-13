@@ -405,10 +405,8 @@ impl App {
 			v.widgets.noninteractive.bg_stroke,
 			egui::StrokeKind::Inside,
 		);
-		let (color, glyph) = ICONS[i];
 		let centre = egui::pos2(rect.center().x, rect.top() + 30.0);
-		ui.painter().circle_filled(centre, 18.0, color);
-		draw_glyph(ui.painter(), centre, glyph);
+		tool_icon(ui, i, centre, 18.0);
 		let title = egui::RichText::new(t.title.to_uppercase())
 			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
 			.size(17.0)
@@ -444,10 +442,8 @@ impl App {
 			v.widgets.noninteractive.bg_stroke,
 			egui::StrokeKind::Inside,
 		);
-		let (color, glyph) = ICONS[6];
 		let centre = egui::pos2(rect.left() + 32.0, rect.center().y);
-		ui.painter().circle_filled(centre, 15.0, color);
-		draw_glyph(ui.painter(), centre, glyph);
+		tool_icon(ui, 6, centre, 15.0);
 		let font =
 			egui::FontId::new(16.0, egui::FontFamily::Name(epi_ui::fonts::BOLD.into()));
 		let r = ui.painter().text(
@@ -473,120 +469,51 @@ fn accent(ui: &egui::Ui) -> egui::Color32 {
 	ui.visuals().hyperlink_color
 }
 
-/// A small white sign inside each tool's circle.
-#[derive(Clone, Copy)]
-enum Glyph {
-	Form,
-	Enter,
-	Classic,
-	Dashboard,
-	Map,
-	Grid,
-	Growth,
-}
-
-/// Each tool's circle colour (ggthemes Green-Orange-Teal and the theme's
-/// blue, darkened enough for a white sign) and sign, in TOOLS order.
-const ICONS: [(egui::Color32, Glyph); 7] = [
-	(egui::Color32::from_rgb(0x1F, 0x4F, 0x9A), Glyph::Form),
-	(egui::Color32::from_rgb(0xD9, 0x6A, 0x2B), Glyph::Enter),
-	(egui::Color32::from_rgb(0x1F, 0x4F, 0x9A), Glyph::Classic),
-	(egui::Color32::from_rgb(0x1F, 0x4F, 0x9A), Glyph::Dashboard),
-	(egui::Color32::from_rgb(0x1E, 0x7F, 0x8C), Glyph::Map),
-	(egui::Color32::from_rgb(0x3E, 0x8E, 0x41), Glyph::Grid),
-	(egui::Color32::from_rgb(0x7E, 0x8C, 0x1E), Glyph::Growth),
+/// Epi Info 7's own tile icons (Apache-2.0, see assets/icons/README.md),
+/// in TOOLS order; nutrition, which Epi Info 7 has no tile for, is drawn.
+const CDC_ICONS: [Option<(&str, &[u8])>; 7] = [
+	Some(("bytes://forms.svg", include_bytes!("../assets/icons/forms.svg"))),
+	Some(("bytes://enter.svg", include_bytes!("../assets/icons/enter.svg"))),
+	Some(("bytes://classic.svg", include_bytes!("../assets/icons/classic.svg"))),
+	Some(("bytes://dashboard.svg", include_bytes!("../assets/icons/dashboard.svg"))),
+	Some(("bytes://maps.svg", include_bytes!("../assets/icons/maps.svg"))),
+	Some(("bytes://statcalc.svg", include_bytes!("../assets/icons/statcalc.svg"))),
+	None,
 ];
 
-fn draw_glyph(p: &egui::Painter, c: egui::Pos2, g: Glyph) {
-	use egui::{pos2, vec2, Rect, Stroke};
-	let w = egui::Color32::WHITE;
-	let s = Stroke::new(2.0, w);
-	match g {
-		Glyph::Form => {
-			let r = Rect::from_center_size(c, vec2(14.0, 17.0));
-			p.rect_stroke(r, 1.5, s, egui::StrokeKind::Middle);
-			for k in 0..3 {
-				let y = r.top() + 5.0 + 4.0 * k as f32;
-				p.hline(r.left() + 3.0..=r.right() - 3.0, y, Stroke::new(1.5, w));
-			}
-		}
-		Glyph::Enter => {
-			for k in 0..3 {
-				let y = c.y - 5.0 + 5.0 * k as f32;
-				p.hline(c.x - 9.0..=c.x + 1.0, y, s);
-			}
-			p.hline(c.x + 3.0..=c.x + 10.0, c.y + 5.0, s);
-			p.vline(c.x + 6.5, c.y + 1.5..=c.y + 8.5, s);
-		}
-		Glyph::Classic => {
-			p.line(
-				vec![
-					c + vec2(-3.0, -6.0),
-					c + vec2(-9.0, 0.0),
-					c + vec2(-3.0, 6.0),
-				],
-				s,
-			);
-			p.line(
-				vec![c + vec2(3.0, -6.0), c + vec2(9.0, 0.0), c + vec2(3.0, 6.0)],
-				s,
-			);
-		}
-		Glyph::Dashboard => {
-			for (k, h) in [6.0, 11.0, 15.0].into_iter().enumerate() {
-				let x = c.x - 6.0 + 6.0 * k as f32;
-				p.rect_filled(
-					Rect::from_min_max(
-						pos2(x - 1.8, c.y + 7.0 - h),
-						pos2(x + 1.8, c.y + 7.0),
-					),
-					0.5,
-					w,
-				);
-			}
-		}
-		Glyph::Map => {
-			p.circle_stroke(c, 9.0, s);
-			p.add(egui::Shape::convex_polygon(
-				vec![
-					c + vec2(5.0, -5.0),
-					c + vec2(1.5, 1.5),
-					c + vec2(-5.0, 5.0),
-					c + vec2(-1.5, -1.5),
-				],
-				w,
-				Stroke::NONE,
-			));
-		}
-		Glyph::Grid => {
-			for i in 0..3 {
-				for j in 0..3 {
-					let o = c + vec2(
-						-6.0 + 6.0 * i as f32,
-						-6.0 + 6.0 * j as f32,
-					);
-					p.rect_filled(
-						Rect::from_center_size(o, vec2(4.0, 4.0)),
-						0.5,
-						w,
-					);
-				}
-			}
-		}
-		Glyph::Growth => {
-			p.line(
-				vec![
-					c + vec2(-9.0, 6.0),
-					c + vec2(-3.0, 3.0),
-					c + vec2(2.0, -2.0),
-					c + vec2(9.0, -7.0),
-				],
-				s,
-			);
-			p.circle_filled(c + vec2(-3.0, 3.0), 2.0, w);
-			p.circle_filled(c + vec2(2.0, -2.0), 2.0, w);
-		}
+/// A tool's round icon centred at `centre`: Epi Info 7's where it has one
+/// (white behind its cut-out sign, as on its white tiles), else ours.
+fn tool_icon(ui: &egui::Ui, i: usize, centre: egui::Pos2, radius: f32) {
+	if let Some((uri, bytes)) = CDC_ICONS[i] {
+		ui.painter().circle_filled(centre, radius * 0.8, egui::Color32::WHITE);
+		let rect = egui::Rect::from_center_size(
+			centre,
+			egui::Vec2::splat(radius * 2.0 * 50.0 / 46.0),
+		);
+		egui::Image::from_bytes(uri, bytes).paint_at(ui, rect);
+	} else {
+		growth_icon(ui.painter(), centre, radius);
 	}
+}
+
+/// Nutrition's icon (Epi Info 7 has no tile for it): an olive circle with
+/// a rising growth line, in the same style as Epi Info 7's icons.
+fn growth_icon(p: &egui::Painter, c: egui::Pos2, radius: f32) {
+	use egui::vec2;
+	let w = egui::Color32::WHITE;
+	p.circle_filled(c, radius, egui::Color32::from_rgb(0x7E, 0x8C, 0x1E));
+	let k = radius / 18.0;
+	p.line(
+		vec![
+			c + vec2(-9.0, 6.0) * k,
+			c + vec2(-3.0, 3.0) * k,
+			c + vec2(2.0, -2.0) * k,
+			c + vec2(9.0, -7.0) * k,
+		],
+		egui::Stroke::new(2.0 * k, w),
+	);
+	p.circle_filled(c + vec2(-3.0, 3.0) * k, 2.0 * k, w);
+	p.circle_filled(c + vec2(2.0, -2.0) * k, 2.0 * k, w);
 }
 
 impl eframe::App for App {
@@ -660,6 +587,7 @@ fn main() -> eframe::Result {
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
+			egui_extras::install_image_loaders(&cc.egui_ctx);
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);
 			}

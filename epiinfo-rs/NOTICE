@@ -27,6 +27,12 @@ before relying on them.
 OTHER MATERIAL
 
 - Historical NCHS 1977/78 lookup tables come from the Apache-2.0 Epi Info 7 Community Edition source identified above.
+- The six tile icons on the start window (forms, enter data, maps, StatCalc,
+  classic analysis, dashboard) are copied unchanged from that source
+  (Epi.Windows.Menu/MainWindow.xaml), under the Apache License 2.0. The Epi
+  Info logo, a CDC trademark, is not used.
+- Selawik, Noto Sans and Noto Sans Myanmar fonts: SIL Open Font License 1.1
+  (OFL-Selawik.txt, OFL-Noto.txt).
 - Growth references: WHO-NOTICE.txt and CDC-2000-NOTICE.txt state their terms.
 
 - Fonts: Noto Sans and Noto Sans Myanmar, under the SIL Open Font License 1.1
