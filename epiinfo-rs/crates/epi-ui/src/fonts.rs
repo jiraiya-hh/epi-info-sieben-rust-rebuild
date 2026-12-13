@@ -140,13 +140,18 @@ fn apply_contrast(ctx: &egui::Context, high: bool) {
 		} else {
 			egui::Color32::from_rgb(0, 58, 116)
 		};
+		if !v.dark_mode && !high {
+			warm(v);
+		}
 		v.disabled_alpha = 0.82;
 		v.widgets.active.bg_stroke = egui::Stroke::new(2.0, ink);
 		v.selection.stroke = egui::Stroke::new(2.0, ink);
 		v.warn_fg_color = if v.dark_mode {
 			egui::Color32::LIGHT_YELLOW
-		} else {
+		} else if high {
 			egui::Color32::from_rgb(92, 51, 0)
+		} else {
+			WARM.warn
 		};
 		v.error_fg_color = if v.dark_mode {
 			egui::Color32::LIGHT_RED
@@ -154,6 +159,118 @@ fn apply_contrast(ctx: &egui::Context, high: bool) {
 			egui::Color32::from_rgb(125, 0, 0)
 		};
 	});
+}
+
+/// The light theme's colours: a calm blue-grey from ggthemes' Tableau
+/// "Blue Light" sequential palette (#E5E5E5 to #C4D8F3), near-white text
+/// boxes, a deep blue for links and focus and a dark orange for warnings;
+/// text on each passes WCAG AA.
+pub struct Warm {
+	/// Window background (panels).
+	pub paper: egui::Color32,
+	/// Dialogs and menus.
+	pub window: egui::Color32,
+	/// Text boxes, the form page, output.
+	pub field: egui::Color32,
+	/// Alternate table rows.
+	pub stripe: egui::Color32,
+	/// Lines and borders.
+	pub line: egui::Color32,
+	/// Buttons: resting, under the pointer, pressed.
+	pub button: egui::Color32,
+	pub button_hover: egui::Color32,
+	pub button_down: egui::Color32,
+	/// Selected items (Blue Light's blue end).
+	pub selected: egui::Color32,
+	/// Links and the focus ring (from #0054FF).
+	pub blue: egui::Color32,
+	/// Warnings (from #FF5500).
+	pub warn: egui::Color32,
+}
+
+pub const WARM: Warm = Warm {
+	paper: egui::Color32::from_rgb(0xF4, 0xF7, 0xFB),
+	window: egui::Color32::from_rgb(0xF9, 0xFB, 0xFD),
+	field: egui::Color32::from_rgb(0xFD, 0xFE, 0xFF),
+	stripe: egui::Color32::from_rgb(0xEB, 0xF0, 0xF6),
+	line: egui::Color32::from_rgb(0xD3, 0xDC, 0xE8),
+	button: egui::Color32::from_rgb(0xE7, 0xED, 0xF5),
+	button_hover: egui::Color32::from_rgb(0xDC, 0xE6, 0xF2),
+	button_down: egui::Color32::from_rgb(0xCC, 0xDD, 0xF4),
+	selected: egui::Color32::from_rgb(0xD0, 0xE0, 0xF6),
+	blue: egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
+	warn: egui::Color32::from_rgb(0xA8, 0x43, 0x00),
+};
+
+fn warm(v: &mut egui::Visuals) {
+	let w = &WARM;
+	v.panel_fill = w.paper;
+	v.window_fill = w.window;
+	v.extreme_bg_color = w.field;
+	v.text_edit_bg_color = Some(w.field);
+	v.faint_bg_color = w.stripe;
+	v.code_bg_color = w.stripe;
+	v.window_stroke.color = w.line;
+	v.selection.bg_fill = w.selected;
+	v.hyperlink_color = w.blue;
+	let widgets = &mut v.widgets;
+	widgets.noninteractive.bg_fill = w.paper;
+	widgets.noninteractive.weak_bg_fill = w.paper;
+	widgets.noninteractive.bg_stroke.color = w.line;
+	for (state, fill) in [
+		(&mut widgets.inactive, w.button),
+		(&mut widgets.hovered, w.button_hover),
+		(&mut widgets.active, w.button_down),
+		(&mut widgets.open, w.button_hover),
+	] {
+		state.bg_fill = fill;
+		state.weak_bg_fill = fill;
+	}
+	widgets.inactive.bg_stroke.color = w.line;
+	widgets.hovered.bg_stroke.color = w.blue;
+}
+
+/// Contrast of two colours (WCAG relative luminance).
+pub fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+	let lum = |c: egui::Color32| {
+		let ch = |x: u8| {
+			let x = f32::from(x) / 255.0;
+			if x <= 0.039_28 {
+				x / 12.92
+			} else {
+				((x + 0.055) / 1.055).powf(2.4)
+			}
+		};
+		0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
+	};
+	let (x, y) = (lum(a), lum(b));
+	(x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+#[cfg(test)]
+mod warm_tests {
+	use super::*;
+
+	#[test]
+	fn warm_theme_text_passes_wcag_aa() {
+		let ink = egui::Color32::from_gray(24);
+		for (name, bg) in [
+			("paper", WARM.paper),
+			("field", WARM.field),
+			("stripe", WARM.stripe),
+			("button", WARM.button),
+			("selected", WARM.selected),
+		] {
+			assert!(contrast(ink, bg) >= 7.0, "{name}");
+		}
+		for (name, fg) in [("blue", WARM.blue), ("warn", WARM.warn)] {
+			assert!(
+				contrast(fg, WARM.paper) >= 4.5,
+				"{name}: {}",
+				contrast(fg, WARM.paper)
+			);
+		}
+	}
 }
 
 const SIZES: [(&str, f32); 3] = [("Normal", 1.0), ("Large", 1.2), ("Larger", 1.4)];

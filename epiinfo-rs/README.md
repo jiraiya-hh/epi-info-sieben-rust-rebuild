@@ -31,6 +31,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Tab order: Tabs → Show / Start New / Continue Tab Order, as in Epi Info 7.
 - Fit width draws the page as large as the window allows. Preview opens the
   page in the browser to try it out.
+- A calm light-blue theme in every window, from Tableau's "Blue Light"
+  palette: soft blue-grey backgrounds, near-white text boxes, pale blue
+  selections; all text passes WCAG AA. Dark and high-contrast themes unchanged.
 - The windows' text is in Selawik, with Segoe UI's look as in Epi Info 7;
   Burmese stays in Noto Sans Myanmar.
 - Forms made in Epi Info 7 are drawn in their own fonts: the computer's copy
