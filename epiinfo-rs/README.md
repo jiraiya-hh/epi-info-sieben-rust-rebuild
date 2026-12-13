@@ -41,6 +41,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   PC), else Selawik for Segoe UI (Microsoft's open-source font with the same
   letter widths, bundled under the SIL Open Font License) or Noto Sans sized
   to the same widths. Text fits its boxes as designed.
+- Epi Info 7 Command Buttons work: they are kept, drawn, placed and resized
+  in the Form Designer (a "Button" field type), and a click in Enter runs the
+  button's Click check code (page buttons with GOTO, the HansensDisease hand
+  and foot chart). Group boxes show their stored colour, and check code can
+  colour them (ASSIGN Group = "ff228b22").
 - StatCalc no longer shows hover explanations of terms; labels and results
   only, as in Epi Info 7.
 - Closer to Epi Info 7 everywhere: Classic Analysis lists its commands in

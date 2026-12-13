@@ -257,7 +257,10 @@ fn snapped(page: Rect, set: &[Placement], held: Placement, delta: Vec2, snap: Sn
 }
 
 fn single(kind: FieldType) -> bool {
-	matches!(kind, FieldType::Label | FieldType::Group | FieldType::Related)
+	matches!(
+		kind,
+		FieldType::Label | FieldType::Group | FieldType::Related | FieldType::CommandButton
+	)
 }
 
 /// Epi Info 7 keeps font sizes in points; its canvas is drawn at 96 dpi.
@@ -528,13 +531,28 @@ fn picture(ctx: &egui::Context, bytes: &[u8]) -> Result<egui::TextureHandle, Str
 
 /// A group box: a frame with its title on the top edge, as Windows draws
 /// Epi Info 7's GroupBox.
-fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool) {
+/// An ARGB colour as Epi Info 7 writes it for a group ("ff228b22", as its
+/// check code assigns, or a .NET ARGB number).
+pub(super) fn argb(text: &str) -> Option<u32> {
+	let t = text.trim().trim_start_matches('#');
+	(t.len() == 8).then(|| u32::from_str_radix(t, 16).ok()).flatten().filter(|c| c >> 24 != 0)
+}
+
+fn fill_of(c: u32) -> Color32 {
+	let [a, r, g, b] = c.to_be_bytes();
+	Color32::from_rgba_unmultiplied(r, g, b, a)
+}
+
+fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool, fill: Option<u32>) {
 	let font = title_font(def);
 	let title = &def.prompt;
 	let painter = ui.painter().with_clip_rect(rect.expand(2.0).intersect(ui.clip_rect()));
 	let galley = painter.layout_no_wrap(title.to_string(), font, ui.visuals().text_color());
 	let line_y = rect.top() + if title.is_empty() { 0.0 } else { galley.size().y / 2.0 };
 	let frame = Rect::from_min_max(pos2(rect.left(), line_y), rect.max);
+	if let Some(c) = fill {
+		painter.rect_filled(frame.shrink(1.0), 2.0, fill_of(c));
+	}
 	let stroke = if selected {
 		egui::Stroke::new(2.0, ui.visuals().selection.stroke.color)
 	} else {
@@ -548,6 +566,9 @@ fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool) {
 	let behind = Rect::from_min_size(at - vec2(2.0, 0.0), galley.size() + vec2(4.0, 0.0));
 	let paper = ui.visuals().extreme_bg_color;
 	painter.rect_filled(behind, 0.0, paper);
+	if let Some(c) = fill.filter(|_| line_y <= rect.top()) {
+		painter.rect_filled(behind, 0.0, fill_of(c));
+	}
 	painter.galley(at, galley, ui.visuals().text_color());
 }
 
@@ -2031,6 +2052,7 @@ fn paint_page(
 				Rect::from_min_size(at.control, at.size),
 				&f.def,
 				d.selected.contains(&f.field_id),
+				f.def.background,
 			);
 		}
 	}
@@ -2217,7 +2239,7 @@ fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 	let def = &field.def;
 	let text = def.prompt.as_str();
 	match def.kind {
-		FieldType::Related => {
+		FieldType::Related | FieldType::CommandButton => {
 			let rect = Rect::from_min_size(at.control, at.size);
 			let button = &ui.visuals().widgets.inactive;
 			ui.painter().rect(
@@ -2392,6 +2414,35 @@ fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &FieldDef) {
 	}
 }
 
+/// Enter's group boxes, behind the fields: their stored colour, or the one
+/// check code gave them; the name in a hover. Returns their lowest edge.
+fn entry_groups(
+	ui: &mut Ui,
+	form: &Form,
+	placed: &[(usize, Placement)],
+	buf: &[String],
+	visible: &dyn Fn(usize) -> bool,
+) -> f32 {
+	let mut bottom = f32::MIN;
+	for &(i, at) in placed {
+		let f = &form.fields[i];
+		if f.def.kind == FieldType::Group && visible(i) {
+			let rect = Rect::from_min_size(at.control, at.size);
+			// check code can colour a group: ASSIGN Group = "ff228b22"
+			let fill = buf.get(i).and_then(|v| argb(v)).or(f.def.background);
+			paint_group(ui, rect, &f.def, false, fill);
+			ui.interact(
+				group_handle(rect, &f.def),
+				ui.scope_id().with(("group-name", i)),
+				Sense::hover(),
+			)
+			.on_hover_text(&f.def.name);
+			bottom = bottom.max(rect.bottom());
+		}
+	}
+	bottom
+}
+
 /// The data-entry page laid out as designed: each question and box where
 /// the Form Designer put it, in its stored font, with group boxes and the
 /// page's background.
@@ -2425,20 +2476,7 @@ pub(super) fn entry(
 		(custom || f.def.prompt_position.is_some())
 			&& extra.shown.get(i).copied().unwrap_or(true)
 	};
-	for &(i, at) in &placed {
-		let f = &form.fields[i];
-		if f.def.kind == FieldType::Group && visible(i) {
-			let rect = Rect::from_min_size(at.control, at.size);
-			paint_group(ui, rect, &f.def, false);
-			ui.interact(
-				group_handle(rect, &f.def),
-				ui.scope_id().with(("group-name", i)),
-				Sense::hover(),
-			)
-			.on_hover_text(&f.def.name);
-			bottom = bottom.max(rect.bottom());
-		}
-	}
+	bottom = bottom.max(entry_groups(ui, form, &placed, buf, &visible));
 	for (i, at) in placed {
 		let f = &form.fields[i];
 		if !visible(i) || f.def.kind == FieldType::Group {
@@ -2465,7 +2503,9 @@ pub(super) fn entry(
 			)
 			.on_hover_text(&f.def.name);
 		}
-		if f.def.kind != FieldType::Related && !f.def.prompt.is_empty() {
+		if !matches!(f.def.kind, FieldType::Related | FieldType::CommandButton)
+			&& !f.def.prompt.is_empty()
+		{
 			let (pos, size) = if at.single && f.def.kind == FieldType::Checkbox {
 				// the text beside the box, as Epi Info 7 shows a check box
 				(

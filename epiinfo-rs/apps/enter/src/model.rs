@@ -2001,6 +2001,52 @@ mod tests {
 		assert_eq!(e.cc_out.dialogs, [(String::new(), "Over 100: check".to_string())]);
 	}
 
+	/// Epi Info 7 Command Buttons: kept in the project, and a click runs the
+	/// field's Click block — here the HansensDisease pattern (cycle a value,
+	/// colour its group) and a page button (GOTO 2).
+	#[test]
+	fn command_buttons_run_their_click_code_and_colour_groups() {
+		use crate::checkcode::{Scope, When};
+		use epi_data::project::FieldDef;
+		let path = std::env::temp_dir()
+			.join(format!("sieben-buttons-{}.db", std::process::id()));
+		let _ = std::fs::remove_file(&path);
+		let mut project = Project::create(&path, "Study").unwrap();
+		let form = project.add_form("Hands").unwrap();
+		let page = form.pages[0].page_id;
+		project.add_page("Hands", "Feet").unwrap();
+		for def in [
+			FieldDef::new("Diag", "Diag", FieldType::Text),
+			FieldDef::new("Ring", "", FieldType::Group),
+			FieldDef::new("Dot", "", FieldType::CommandButton),
+			FieldDef::new("NextPage", "Next Page -->", FieldType::CommandButton),
+		] {
+			project.add_field("Hands", page, &def).unwrap();
+		}
+		drop(project);
+		let mut e = Entry::open(Project::open(&path).unwrap(), "Hands").unwrap();
+		let dot = e.form.field("Dot").unwrap();
+		assert_eq!(dot.def.kind, FieldType::CommandButton, "kept on reopening");
+		assert!(!dot.def.kind.has_data());
+		e.cc = crate::checkcode::parse(
+			"Field Dot\n\tClick\n\t\tIF Diag = \"+\" THEN\n\t\t\tASSIGN Diag = \"--\"\n\t\tELSE\n\t\t\tASSIGN Diag = \"+\"\n\t\t\tASSIGN Ring = \"ff228b22\"\n\t\tEND-IF\n\tEnd-Click\nEnd-Field\nField NextPage\n\tClick\n\t\tGOTO 2\n\tEnd-Click\nEnd-Field",
+			"Hands",
+		);
+		e.go(Position::New).unwrap();
+		e.cc_run(&Scope::Field("Dot".into()), When::Click);
+		assert_eq!(get(&e, "Diag"), "+");
+		assert_eq!(
+			crate::canvas::argb(&get(&e, "Ring")),
+			Some(0xff22_8b22),
+			"the group turns green"
+		);
+		e.cc_run(&Scope::Field("Dot".into()), When::Click);
+		assert_eq!(get(&e, "Diag"), "--");
+		e.cc_run(&Scope::Field("NextPage".into()), When::Click);
+		assert_eq!(e.cc_out.goto.as_deref(), Some("2"));
+		std::fs::remove_file(path).unwrap();
+	}
+
 	/// Record After on a save that fails: its change is undone, so the
 	/// retry adds one, not two.
 	#[test]

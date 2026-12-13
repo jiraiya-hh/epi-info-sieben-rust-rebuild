@@ -192,7 +192,7 @@ fn control(def: &FieldDef, tab: i64, laid: &Laid) -> String {
 			format!("<div class=\"grid\" style=\"{style}\"><table><tr>{heads}</tr><tr>{cells}</tr></table></div>")
 		}
 		FieldType::Image => format!("<div class=\"photo\" style=\"{style}\">Photo</div>"),
-		FieldType::Related => format!(
+		FieldType::Related | FieldType::CommandButton => format!(
 			"<button tabindex=\"{tab}\" style=\"{style}\">{}</button>",
 			esc(&def.prompt)
 		),
@@ -219,9 +219,13 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 		match def.kind {
 			FieldType::Group => {
 				body += &format!(
-				"<fieldset title=\"{}\" style=\"{}\"><legend style=\"{}\">{}</legend></fieldset>\n",
+				"<fieldset title=\"{}\" style=\"{}{}\"><legend style=\"{}\">{}</legend></fieldset>\n",
 				esc(&def.name),
 				place(&l.control),
+				def.background.map_or(String::new(), |c| {
+					let [a, r, g, b] = c.to_be_bytes();
+					format!("background:rgba({r},{g},{b},{:.2});", f32::from(a) / 255.0)
+				}),
 				font_css(def.control_font.as_ref()),
 				esc(&def.prompt)
 			)

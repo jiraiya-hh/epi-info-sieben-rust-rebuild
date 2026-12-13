@@ -2484,6 +2484,12 @@ fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra
 	));
 }
 
+/// A Command Button: its click runs its Click check code (via the choice).
+fn command_button(ui: &mut egui::Ui, d: &epi_data::project::FieldDef) -> bool {
+	let size = ui.available_size().max(egui::vec2(16.0, 16.0));
+	ui.add_sized(size, egui::Button::new(d.prompt.as_str())).clicked()
+}
+
 fn cell_input(
 	ui: &mut egui::Ui,
 	key: (&str, usize),
@@ -2505,6 +2511,7 @@ fn cell_input(
 			return false;
 		}
 		FieldType::Related => return related_button(ui, d, extra, i),
+		FieldType::CommandButton => return command_button(ui, d),
 		_ => {}
 	}
 	let off = extra.disabled.get(i).copied().unwrap_or(false);
@@ -3027,6 +3034,7 @@ fn field_widget(
 		| FieldType::Related
 		| FieldType::Image
 		| FieldType::Group
+		| FieldType::CommandButton
 		| FieldType::Mirror => {}
 	}
 	choice

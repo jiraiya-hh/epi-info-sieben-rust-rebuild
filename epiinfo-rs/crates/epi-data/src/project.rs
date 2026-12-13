@@ -41,6 +41,9 @@ pub enum FieldType {
 	Image = 14,
 	/// A button opening another form's records linked to this one (FKEY).
 	Related = 20,
+	/// A button that runs its check code's Click block (Epi Info 7's
+	/// Command Button): no value of its own.
+	CommandButton = 13,
 	/// A time of day, stored as "HH:MM".
 	Time = 8,
 	/// A phone number: digits, spaces, + - ( ).
@@ -79,6 +82,7 @@ impl FieldType {
 			19 => CommentLegal,
 			14 => Image,
 			20 => Related,
+			13 => CommandButton,
 			8 => Time,
 			6 => Phone,
 			25 => AutoId,
@@ -97,6 +101,7 @@ impl FieldType {
 			FieldType::Label
 				| FieldType::Related | FieldType::Group
 				| FieldType::Mirror | FieldType::Grid
+				| FieldType::CommandButton
 		)
 	}
 
@@ -126,6 +131,7 @@ impl FieldType {
 			CommentLegal => "Comment legal (code- meaning)",
 			Image => "Photo / image",
 			Related => "Related form (button)",
+			CommandButton => "Command button (runs check code)",
 			Time => "Time (HH:MM)",
 			Phone => "Phone number",
 			AutoId => "Automatic ID (made for each record)",
@@ -136,7 +142,7 @@ impl FieldType {
 		}
 	}
 
-	pub const ALL: [FieldType; 21] = [
+	pub const ALL: [FieldType; 22] = [
 		FieldType::Text,
 		FieldType::Label,
 		FieldType::Group,
@@ -158,6 +164,7 @@ impl FieldType {
 		FieldType::AutoId,
 		FieldType::Image,
 		FieldType::Related,
+		FieldType::CommandButton,
 	];
 }
 
@@ -199,6 +206,8 @@ pub struct FieldDef {
 	pub grid: Vec<GridColumn>,
 	/// The question's font (Epi Info 7's PromptFont…); `None` = not stored.
 	pub prompt_font: Option<FontSpec>,
+	/// A group box's fill (metaFields.BackgroundColor, .NET ARGB); `None` = none.
+	pub background: Option<u32>,
 	/// The font of what is typed, and of a label's text or a group's title
 	/// (Epi Info 7's ControlFont…).
 	pub control_font: Option<FontSpec>,
@@ -296,6 +305,7 @@ impl FieldDef {
 			grid: Vec::new(),
 			prompt_font: None,
 			control_font: None,
+			background: None,
 		}
 	}
 }
@@ -1354,6 +1364,9 @@ impl Project {
 		} else {
 			field_id
 		};
+		if def.background.is_some() {
+			self.write_fonts(field_id, def)?;
+		}
 		if let Some(r) = related_id {
 			self.db.exec(
 				"UPDATE metaFields SET RelatedViewId = ?1 WHERE FieldId = ?2",
@@ -1488,6 +1501,11 @@ impl Project {
 				related: opt(&r[18]),
 				prompt_font: FontSpec::read(&r[26], &r[27], &r[28]),
 				control_font: FontSpec::read(&r[29], &r[30], &r[31]),
+				// .NET keeps ARGB signed; 0 or a transparent colour = none
+				background: r[32]
+					.int()
+					.map(|c| c as i32 as u32)
+					.filter(|c| c >> 24 != 0),
 			},
 		}))
 	}
@@ -1527,7 +1545,8 @@ impl Project {
                     COALESCE(f.ControlWidthPercentage, 0.3), COALESCE(f.ControlHeightPercentage, 0.04),
                     (SELECT v.Name FROM metaViews v WHERE v.ViewId = f.RelatedViewId), COALESCE(f.ShouldRepeatLast, 0), f.RelateCondition,
                     (SELECT s.Name FROM metaFields s WHERE s.FieldId = f.SourceFieldId), f.ManualPlacement, f.PromptLeftPositionPercentage, f.PromptTopPositionPercentage, f.LayoutIndex,
-                    f.PromptFontFamily, f.PromptFontStyle, f.PromptFontSize, f.ControlFontFamily, f.ControlFontStyle, f.ControlFontSize
+                    f.PromptFontFamily, f.PromptFontStyle, f.PromptFontSize, f.ControlFontFamily, f.ControlFontStyle, f.ControlFontSize,
+                    f.BackgroundColor
              FROM metaFields f JOIN metaPages p ON p.PageId = f.PageId
              WHERE f.ViewId = ?1 ORDER BY p.Position, f.TabIndex, f.FieldId",
 			&vals![view_id],
@@ -2535,6 +2554,12 @@ impl Project {
 
 	/// Store the fonts a field has (those left `None` stay as they are).
 	fn write_fonts(&self, field_id: i64, def: &FieldDef) -> Result<(), DataError> {
+		if let Some(c) = def.background {
+			self.db.exec(
+				"UPDATE metaFields SET BackgroundColor = ?1 WHERE FieldId = ?2",
+				&vals![c as i32 as i64, field_id],
+			)?;
+		}
 		if let Some(f) = &def.prompt_font {
 			self.db.exec(
 				"UPDATE metaFields SET PromptFontFamily = ?1, PromptFontStyle = ?2, PromptFontSize = ?3 WHERE FieldId = ?4",
