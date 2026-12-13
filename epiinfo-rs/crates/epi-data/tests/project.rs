@@ -569,3 +569,39 @@ fn missing_data_tables_come_back_empty() {
 	let d = epi_data::open(&path, Some("Cases")).unwrap();
 	assert_eq!(d.rows(), 1);
 }
+
+/// Format menu storage: a page background (colour and picture), the
+/// default label alignment, a field's fonts and a group's members; read
+/// back as stored. Runs on PostgreSQL too (EPI_PG).
+#[test]
+fn page_background_fonts_alignment_and_group_round_trip() {
+	use epi_data::project::{Background, FontSpec};
+	let path = tmp("format.db");
+	let (mut p, mut form) = outbreak(&path);
+	let page = form.pages[0].page_id;
+	let picture = vec![0x89, b'P', b'N', b'G', 1, 2, 3, 4];
+	let b = Background {
+		color: Some(0xFF11_2233),
+		image: Some(picture),
+		layout: "Stretch".into(),
+	};
+	p.set_background(page, Some(&b)).unwrap();
+	// a second background replaces the first (its picture is not left behind)
+	let b2 = Background { color: None, ..b.clone() };
+	p.set_background(page, Some(&b2)).unwrap();
+	p.set_label_align(&mut form, true).unwrap();
+	let mut age = form.field("Age").unwrap().clone();
+	age.def.prompt_font = Some(FontSpec::new("Segoe UI", "Bold", 11.25));
+	p.update_field(&form, age.field_id, &age.def).unwrap();
+	let mut group = p
+		.add_field("Cases", page, &FieldDef::new("Box", "About you", FieldType::Group))
+		.unwrap();
+	p.set_group_members(&mut group, &["Name".to_string(), "Age".to_string()]).unwrap();
+	let back = Project::open(&path).unwrap().form("Cases").unwrap();
+	assert_eq!(back.pages[0].background.as_ref(), Some(&b2));
+	assert!(back.label_beside);
+	assert_eq!(back.field("Age").unwrap().def.prompt_font.as_ref().unwrap().size, 11.25);
+	assert_eq!(back.field("Box").unwrap().def.choices, vec!["Name", "Age"]);
+	p.set_background(page, None).unwrap();
+	assert_eq!(Project::open(&path).unwrap().form("Cases").unwrap().pages[0].background, None);
+}

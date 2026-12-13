@@ -1903,9 +1903,15 @@ mod tests {
 		let form = Form {
 			paper: (780, 1016),
 			landscape: false,
+			label_beside: false,
 			view_id: 1,
 			name: "F".into(),
-			pages: vec![Page { page_id: 1, name: "P".into(), position: 0 }],
+			pages: vec![Page {
+				page_id: 1,
+				name: "P".into(),
+				position: 0,
+				background: None,
+			}],
 			fields: defs
 				.into_iter()
 				.enumerate()

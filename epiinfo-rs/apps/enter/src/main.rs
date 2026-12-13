@@ -25,6 +25,7 @@ mod find;
 mod list_import;
 mod model;
 mod pin;
+mod preview;
 mod printform;
 mod recovery;
 mod templates;
@@ -381,6 +382,8 @@ impl App {
 				{
 					self.designer = Designer {
 						snap: self.designer.snap,
+						grid: self.designer.grid,
+						zoom: self.designer.zoom,
 						new_project: self.designer.new_project.clone(),
 						..Designer::default()
 					};
@@ -2062,6 +2065,14 @@ impl App {
 				("Choice lists", &["csv", "xlsx", "ods"]),
 				None,
 			),
+			"background" => self.files.show(
+				&ctx,
+				"background",
+				"Choose a background picture",
+				epi_ui::files::start_dir(""),
+				("Picture (PNG, JPEG)", &["png", "jpg", "jpeg", "webp"]),
+				None,
+			),
 			"template" => self.files.show(
 				&ctx,
 				"template",
@@ -3422,6 +3433,18 @@ impl App {
 				}
 			}
 			"sheet" => self.sheet_chosen(&p),
+			"background" => match std::fs::read(&p) {
+				Ok(bytes) => {
+					if let Some(canvas::Format::Background { draft, .. }) =
+						&mut self.designer.format
+					{
+						draft.image = Some(bytes);
+					}
+				}
+				Err(err) => {
+					self.designer.message = format!("{}: {err}", p.display())
+				}
+			},
 			_ => {}
 		}
 	}
@@ -3615,6 +3638,42 @@ fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_p
 	}
 }
 
+/// --select and --format: a selection and an open Format dialog, for
+/// screenshots of the Form Designer.
+fn screenshot_state(app: &mut App, select: Option<&str>, format: Option<&str>) {
+	if let (Some(names), Some(e)) = (select, &app.entry) {
+		app.designer.selected = names
+			.split(',')
+			.filter_map(|n| e.form.field(n.trim()).map(|f| f.field_id))
+			.collect();
+	}
+	app.designer.format = match format {
+		Some("grid") => Some(canvas::Format::Grid),
+		Some("page") => Some(canvas::Format::PageSetup),
+		Some("font") => Some(canvas::Format::Font {
+			input: false,
+			font: epi_data::project::FontSpec::standard(),
+		}),
+		Some("background") => Some(canvas::Format::Background {
+			draft: epi_data::project::Background {
+				color: Some(0xFFFF_F4E0),
+				image: None,
+				layout: "None".into(),
+			},
+			all_pages: false,
+		}),
+		_ => None,
+	};
+}
+
+/// --preview-to OUT.html: a page's browser preview, written without a window.
+fn write_preview(file: &str, form: Option<&str>, page: usize, out: &str) -> Result<(), String> {
+	let project = Project::open(std::path::Path::new(file)).map_err(|e| e.to_string())?;
+	let e = Entry::open(project, form.unwrap_or_default()).map_err(|e| e.to_string())?;
+	let page_id = e.form.pages.get(page.saturating_sub(1)).map_or(0, |p| p.page_id);
+	std::fs::write(out, preview::html(&e.form, page_id)).map_err(|e| e.to_string())
+}
+
 fn main() -> eframe::Result {
 	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
@@ -3628,12 +3687,21 @@ fn main() -> eframe::Result {
 	let mut tab_order = false;
 	let mut field_picker = false;
 	let mut import: Option<String> = None;
+	let mut select: Option<String> = None;
+	let mut format: Option<String> = None;
+	let mut preview_to: Option<String> = None;
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--form" => form = args.next(),
 			"--design" => design = true,
 			"--tab-order" => tab_order = true,
 			"--field-picker" => field_picker = true,
+			// --select A,B: those fields selected on the canvas (for screenshots)
+			"--select" => select = args.next(),
+			// --format grid|page|background|font: that Format dialog open (for screenshots)
+			"--format" => format = args.next(),
+			// --preview-to OUT.html: write the page's browser preview and stop (for checks)
+			"--preview-to" => preview_to = args.next(),
 			// --find NAME=VALUE: open Find with this search (for screenshots)
 			"--find" => find_q = args.next(),
 			// --pin LAT,LON: the pin picker there with the street map (for screenshots)
@@ -3651,6 +3719,10 @@ fn main() -> eframe::Result {
 			}
 			f => file = Some(f.to_string()),
 		}
+	}
+	if let (Some(out), Some(f)) = (&preview_to, &file) {
+		return write_preview(f, form.as_deref(), page, out)
+			.map_err(|e| eframe::Error::AppCreation(e.into()));
 	}
 	let options = eframe::NativeOptions {
 		viewport: egui::ViewportBuilder::default()
@@ -3683,6 +3755,7 @@ fn main() -> eframe::Result {
 				}
 			}
 			start_page(&mut app, page, design, tab_order, field_picker);
+			screenshot_state(&mut app, select.as_deref(), format.as_deref());
 			if let (Some(q), Some(e)) = (&find_q, &app.entry) {
 				let mut f = find::FindView::default();
 				for part in q.split(';') {

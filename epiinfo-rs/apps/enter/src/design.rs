@@ -39,6 +39,10 @@ pub struct Draft {
 	/// Shown beside the previous question (same line on the page).
 	pub beside: bool,
 	pub group_columns: Option<usize>,
+	/// The question's font and the box's (a label's text, a group's title);
+	/// `None` = as stored, or the default fonts for a new field.
+	pub prompt_font: Option<epi_data::project::FontSpec>,
+	pub control_font: Option<epi_data::project::FontSpec>,
 	/// Where the field is on the page (kept as Epi Info keeps it).
 	pub top: f64,
 	pub left: f64,
@@ -137,6 +141,8 @@ impl Draft {
 			focus: true,
 			beside: false,
 			group_columns: None,
+			prompt_font: crate::canvas::default_font(false),
+			control_font: crate::canvas::default_font(true),
 			top: 0.0,
 			left: 0.0,
 		}
@@ -230,6 +236,8 @@ impl Draft {
 			focus: false,
 			top: d.top,
 			left: d.left,
+			prompt_font: d.prompt_font.clone(),
+			control_font: d.control_font.clone(),
 			..Draft::new_field()
 		}
 	}
@@ -371,6 +379,8 @@ impl Draft {
 		d.required = self.required && self.kind.has_data();
 		d.read_only = self.read_only || self.kind == FieldType::AutoId;
 		(d.top, d.left) = (self.top, self.left);
+		d.prompt_font.clone_from(&self.prompt_font);
+		d.control_font.clone_from(&self.control_font);
 		d.repeat_last = self.repeat_last
 			&& self.kind.has_data()
 			&& !matches!(self.kind, FieldType::Image | FieldType::AutoId);
@@ -380,6 +390,40 @@ impl Draft {
 	}
 }
 
+/// Properties' Font buttons, as Epi Info 7's field dialogs: the question's
+/// font (Prompt Font) and the box's (Field Font). A label's text and a
+/// group's title use the second.
+fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) {
+	let single = matches!(draft.kind, FieldType::Label | FieldType::Group | FieldType::Related);
+	egui::CollapsingHeader::new(egui::RichText::new("Fonts").strong())
+		.id_salt(("fonts", draft.field_id))
+		.show(ui, |ui| {
+			egui::Grid::new("field-fonts").num_columns(2).show(ui, |ui| {
+				let rows: &mut [(
+					&str,
+					&mut Option<epi_data::project::FontSpec>,
+				)] = if single {
+					&mut [("Text font", &mut draft.control_font)]
+				} else {
+					&mut [
+						("Prompt font", &mut draft.prompt_font),
+						("Field font", &mut draft.control_font),
+					]
+				};
+				for (label, font) in rows.iter_mut() {
+					ui.label(*label);
+					let mut f = font.clone().unwrap_or_else(
+						epi_data::project::FontSpec::standard,
+					);
+					if crate::canvas::font_picker(ui, label, &mut f) {
+						**font = Some(f);
+					}
+					ui.end_row();
+				}
+			});
+		});
+}
+
 /// Design state.
 pub struct Designer {
 	pub arrange: bool,
@@ -387,8 +431,17 @@ pub struct Designer {
 	pub new_position: Option<(i64, egui::Pos2)>,
 	pub snap: bool,
 	pub tabs: super::canvas::Tabs,
-	pub clipboard: Option<FieldDef>,
+	/// Fields copied or cut on the canvas, for Paste.
+	pub clipboard: Vec<FieldDef>,
 	pub history: super::canvas::History,
+	/// Fields selected on the canvas (by id), as Epi Info 7's selection.
+	pub selected: Vec<i64>,
+	/// Format > Grid Settings.
+	pub grid: super::canvas::GridSettings,
+	/// The Format dialog that is open.
+	pub format: Option<super::canvas::Format>,
+	/// How large the page is drawn: `None` fits the window's width.
+	pub zoom: Option<f32>,
 	pub draft: Draft,
 	pub page: usize,
 	pub page_name: String,
@@ -462,14 +515,20 @@ fn project_file_name(name: &str) -> Result<String, &'static str> {
 
 impl Default for Designer {
 	fn default() -> Self {
+		let grid = super::canvas::GridSettings::load();
 		Designer {
 			arrange: true,
 			show_preview: false,
 			new_position: None,
-			snap: true,
+			snap: grid.1,
 			tabs: Default::default(),
-			clipboard: None,
+			clipboard: Vec::new(),
 			history: Default::default(),
+			selected: Vec::new(),
+			grid: grid.0,
+			format: None,
+			// tests work in Epi Info 7's pixels
+			zoom: if cfg!(test) { Some(1.0) } else { None },
 			draft: Draft::new_field(),
 			page: 0,
 			page_name: String::new(),
@@ -534,7 +593,12 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 				.map(|p| p.page_id)
 				.ok_or("add a page first")?;
 			if let Some((_, pos)) = d.new_position.filter(|(id, _)| *id == page_id) {
-				crate::canvas::place_new(&form, &mut def, pos, d.snap);
+				crate::canvas::place_new(
+					&form,
+					&mut def,
+					pos,
+					crate::canvas::Snap::of(d),
+				);
 			} else {
 				place(&form, page_id, None, d.draft.beside, &mut def);
 			}
@@ -1230,6 +1294,8 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 		.default_open(!new)
 		.show(ui, |ui| rules_ui(ui, &form, &mut d.draft));
 	}
+	ui.add_space(4.0);
+	fonts_ui(ui, &mut d.draft);
 	ui.add_space(8.0);
 	let def = d.draft.def().and_then(|f| match d.draft.rules_problem() {
 		Some(p) => Err(p),

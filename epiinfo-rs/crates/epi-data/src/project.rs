@@ -197,6 +197,64 @@ pub struct FieldDef {
 	pub mirror_of: Option<String>,
 	/// Grid fields: the table's columns, in order.
 	pub grid: Vec<GridColumn>,
+	/// The question's font (Epi Info 7's PromptFont…); `None` = not stored.
+	pub prompt_font: Option<FontSpec>,
+	/// The font of what is typed, and of a label's text or a group's title
+	/// (Epi Info 7's ControlFont…).
+	pub control_font: Option<FontSpec>,
+}
+
+/// A font as Epi Info 7 stores it: family, style ("Regular", "Bold",
+/// "Italic", "Bold, Italic") and size in points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FontSpec {
+	pub family: String,
+	pub style: String,
+	pub size: f64,
+}
+
+impl FieldDef {
+	/// The fonts to store: the field's own, or Sieben's standard one.
+	fn fonts_or_standard(&self) -> (FontSpec, FontSpec) {
+		let or = |f: &Option<FontSpec>| f.clone().unwrap_or_else(FontSpec::standard);
+		(or(&self.prompt_font), or(&self.control_font))
+	}
+}
+
+impl FontSpec {
+	pub fn new(family: &str, style: &str, size: f64) -> FontSpec {
+		FontSpec { family: family.into(), style: style.into(), size }
+	}
+	pub fn bold(&self) -> bool {
+		self.style.to_ascii_lowercase().contains("bold")
+	}
+	pub fn italic(&self) -> bool {
+		self.style.to_ascii_lowercase().contains("italic")
+	}
+	/// What Sieben stores for a new field when nothing else is chosen.
+	pub fn standard() -> FontSpec {
+		FontSpec::new("Noto Sans", "Regular", 10.0)
+	}
+	fn read(family: &Val, style: &Val, size: &Val) -> Option<FontSpec> {
+		let size = size.real().filter(|s| s.is_finite() && *s > 0.0)?;
+		Some(FontSpec {
+			family: family.text().unwrap_or_else(|| "Noto Sans".into()),
+			style: style.text().unwrap_or_else(|| "Regular".into()),
+			size,
+		})
+	}
+}
+
+/// A page's background (Epi Info 7's metaBackgrounds and metaImages):
+/// a colour, an image, or both.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Background {
+	/// 0xAARRGGBB as .NET's Color.ToArgb() keeps it; `None` = the window's colour.
+	pub color: Option<u32>,
+	/// The image file's bytes (PNG, JPEG…).
+	pub image: Option<Vec<u8>>,
+	/// "None" (top left), "Tile", "Stretch" or "Center".
+	pub layout: String,
 }
 
 /// A column of a Grid field.
@@ -236,6 +294,8 @@ impl FieldDef {
 			code_table: Vec::new(),
 			mirror_of: None,
 			grid: Vec::new(),
+			prompt_font: None,
+			control_font: None,
 		}
 	}
 }
@@ -353,12 +413,17 @@ pub struct Page {
 	pub page_id: i64,
 	pub name: String,
 	pub position: i64,
+	/// Set in Format > Background; `None` = plain page.
+	pub background: Option<Background>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Form {
 	pub paper: (i64, i64),
 	pub landscape: bool,
+	/// Page Setup's default prompt alignment: Horizontal puts a new field's
+	/// box to the right of its question, Vertical (the default) below it.
+	pub label_beside: bool,
 	pub view_id: i64,
 	pub name: String,
 	/// Pages in order.
@@ -1103,7 +1168,7 @@ impl Project {
 			&[],
 		)?;
 		tx.commit()?;
-		Ok(Page { page_id, name: page_name.into(), position })
+		Ok(Page { page_id, name: page_name.into(), position, background: None })
 	}
 
 	fn view_id(&self, form: &str) -> Result<i64, DataError> {
@@ -1195,6 +1260,7 @@ impl Project {
 		}
 		let def = &def;
 		let (px, py) = def.prompt_position.unwrap_or(((def.left - 0.25).max(0.0), def.top));
+		let (prompt_font, control_font) = def.fonts_or_standard();
 		let tx = self.db.begin()?;
 		// lists: option fields keep theirs in List; legal values and comment
 		// legal in a code table, as Epi Info does
@@ -1205,7 +1271,7 @@ impl Project {
                 TabIndex, PromptFontFamily, PromptFontStyle, PromptFontSize, PromptTopPositionPercentage, PromptLeftPositionPercentage,
                 IsRequired, IsReadOnly, MaxLength, Lower, Upper, SourceTableName, CodeColumnName, TextColumnName,
                 DataTableName, FieldTypeId, List, ViewId, PageId, ShouldRepeatLast, ManualPlacement)
-             VALUES (?1, ?2, ?3, 'Noto Sans', 'Regular', 10, ?4, ?5, ?6, ?7, ?8, 'Noto Sans', 'Regular', 10, ?23, ?9,
+             VALUES (?1, ?2, ?3, ?25, ?26, ?27, ?4, ?5, ?6, ?7, ?8, ?28, ?29, ?30, ?23, ?9,
                 ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?24)",
 			&vals![
 				format!("{{{}}}", new_guid().to_uppercase()),
@@ -1231,7 +1297,13 @@ impl Project {
 				page_id,
 				def.repeat_last,
 				py,
-				def.prompt_position.is_some()
+				def.prompt_position.is_some(),
+				&control_font.family,
+				&control_font.style,
+				control_font.size,
+				&prompt_font.family,
+				&prompt_font.style,
+				prompt_font.size
 			],
 			"FieldId",
 		)?;
@@ -1314,8 +1386,16 @@ impl Project {
 			tab_index: r[2].int().unwrap_or(0),
 			layout_index: r[25].int(),
 			def: FieldDef {
+				// a check box from Epi Info 7 has no question of its own: its
+				// text is drawn beside the box, so it stands where the box is
 				prompt_position: (r[22].int() == Some(1)).then(|| {
-					(r[23].real().unwrap_or(0.0), r[24].real().unwrap_or(0.0))
+					match (r[23].real(), r[24].real()) {
+						(None, None) if kind == FieldType::Checkbox => (
+							r[15].real().unwrap_or(0.0),
+							r[14].real().unwrap_or(0.0),
+						),
+						(x, y) => (x.unwrap_or(0.0), y.unwrap_or(0.0)),
+					}
 				}),
 				name: txt(&r[3]),
 				prompt: txt(&r[4]),
@@ -1359,6 +1439,8 @@ impl Project {
 				width: r[16].real().unwrap_or(0.3),
 				height: r[17].real().unwrap_or(0.04),
 				related: opt(&r[18]),
+				prompt_font: FontSpec::read(&r[26], &r[27], &r[28]),
+				control_font: FontSpec::read(&r[29], &r[30], &r[31]),
 			},
 		}))
 	}
@@ -1367,7 +1449,7 @@ impl Project {
 	pub fn form(&self, name: &str) -> Result<Form, DataError> {
 		let view_id = self.view_id(name)?;
 		let setup = self.db.rows(
-			"SELECT Name, Width, Height, Orientation FROM metaViews WHERE ViewId = ?1",
+			"SELECT Name, Width, Height, Orientation, LabelAlign FROM metaViews WHERE ViewId = ?1",
 			&vals![view_id],
 		)?;
 		let row = setup
@@ -1378,26 +1460,27 @@ impl Project {
 			|n: usize, fallback| row[n].int().filter(|&v| v > 0).unwrap_or(fallback);
 		let paper = (dimension(1, 780), dimension(2, 1016));
 		let landscape = txt(&row[3]).eq_ignore_ascii_case("landscape");
-		let pages = self
-			.db
-			.rows(
-				"SELECT PageId, Name, Position FROM metaPages WHERE ViewId = ?1 ORDER BY Position",
-				&vals![view_id],
-			)?
-			.iter()
-			.map(|r| Page {
+		let label_beside = txt(&row[4]).eq_ignore_ascii_case("horizontal");
+		let mut pages = Vec::new();
+		for r in self.db.rows(
+			"SELECT PageId, Name, Position, COALESCE(BackgroundId, 0) FROM metaPages WHERE ViewId = ?1 ORDER BY Position",
+			&vals![view_id],
+		)? {
+			pages.push(Page {
 				page_id: r[0].int().unwrap_or(0),
 				name: txt(&r[1]),
 				position: r[2].int().unwrap_or(0),
-			})
-			.collect();
+				background: self.background(r[3].int().unwrap_or(0))?,
+			});
+		}
 		let rows = self.db.rows(
 			"SELECT f.FieldId, f.PageId, COALESCE(f.TabIndex, 0), f.Name, COALESCE(f.PromptText, ''), f.FieldTypeId, f.IsRequired, f.IsReadOnly,
                     f.Lower, f.Upper, f.MaxLength, f.List, f.SourceTableName, f.TextColumnName,
                     COALESCE(f.ControlTopPositionPercentage, 0), COALESCE(f.ControlLeftPositionPercentage, 0),
                     COALESCE(f.ControlWidthPercentage, 0.3), COALESCE(f.ControlHeightPercentage, 0.04),
                     (SELECT v.Name FROM metaViews v WHERE v.ViewId = f.RelatedViewId), COALESCE(f.ShouldRepeatLast, 0), f.RelateCondition,
-                    (SELECT s.Name FROM metaFields s WHERE s.FieldId = f.SourceFieldId), f.ManualPlacement, f.PromptLeftPositionPercentage, f.PromptTopPositionPercentage, f.LayoutIndex
+                    (SELECT s.Name FROM metaFields s WHERE s.FieldId = f.SourceFieldId), f.ManualPlacement, f.PromptLeftPositionPercentage, f.PromptTopPositionPercentage, f.LayoutIndex,
+                    f.PromptFontFamily, f.PromptFontStyle, f.PromptFontSize, f.ControlFontFamily, f.ControlFontStyle, f.ControlFontSize
              FROM metaFields f JOIN metaPages p ON p.PageId = f.PageId
              WHERE f.ViewId = ?1 ORDER BY p.Position, f.TabIndex, f.FieldId",
 			&vals![view_id],
@@ -1420,7 +1503,15 @@ impl Project {
 			}
 		}
 		name_code_columns(&mut fields);
-		let form = Form { view_id, name: fname, pages, fields, paper, landscape };
+		let form = Form {
+			view_id,
+			name: fname,
+			pages,
+			fields,
+			paper,
+			landscape,
+			label_beside,
+		};
 		self.ensure_data_tables(&form)?;
 		Ok(form)
 	}
@@ -2280,6 +2371,7 @@ impl Project {
                 ControlLeftPositionPercentage = CASE WHEN ManualPlacement = 1 THEN ControlLeftPositionPercentage ELSE ?15 END WHERE FieldId = ?12",
 			&vals![&def.name, &def.prompt, def.kind as i64, def.required, def.read_only, def.max_length, &def.lower, &def.upper, list, source, column, field_id, def.repeat_last, def.top, def.left],
 		)?;
+		self.write_fonts(field_id, def)?;
 		tx.commit()?;
 		self.store_fills(&form.name, field_id, def)?;
 		if renamed {
@@ -2392,6 +2484,166 @@ impl Project {
 		form.paper = size;
 		form.landscape = landscape;
 		Ok(())
+	}
+
+	/// Store the fonts a field has (those left `None` stay as they are).
+	fn write_fonts(&self, field_id: i64, def: &FieldDef) -> Result<(), DataError> {
+		if let Some(f) = &def.prompt_font {
+			self.db.exec(
+				"UPDATE metaFields SET PromptFontFamily = ?1, PromptFontStyle = ?2, PromptFontSize = ?3 WHERE FieldId = ?4",
+				&vals![&f.family, &f.style, f.size, field_id],
+			)?;
+		}
+		if let Some(f) = &def.control_font {
+			self.db.exec(
+				"UPDATE metaFields SET ControlFontFamily = ?1, ControlFontStyle = ?2, ControlFontSize = ?3 WHERE FieldId = ?4",
+				&vals![&f.family, &f.style, f.size, field_id],
+			)?;
+		}
+		Ok(())
+	}
+
+	/// Page Setup's default prompt alignment (metaViews.LabelAlign).
+	pub fn set_label_align(&self, form: &mut Form, beside: bool) -> Result<(), DataError> {
+		let align = if beside { "Horizontal" } else { "Vertical" };
+		self.db.exec(
+			"UPDATE metaViews SET LabelAlign = ?1 WHERE ViewId = ?2",
+			&vals![align, form.view_id],
+		)?;
+		form.label_beside = beside;
+		Ok(())
+	}
+
+	/// The fields inside a group box (its List, as Epi Info 7 keeps it).
+	pub fn set_group_members(
+		&self,
+		field: &mut StoredField,
+		members: &[String],
+	) -> Result<(), DataError> {
+		if field.def.kind != FieldType::Group {
+			return Err(DataError::Format(format!(
+				"{} is not a group",
+				field.def.name
+			)));
+		}
+		let mut list = members.join(",");
+		if let Some(n) = field.def.group_columns {
+			list = format!("{list}||columns={n}");
+		}
+		self.db.exec(
+			"UPDATE metaFields SET List = ?1 WHERE FieldId = ?2",
+			&vals![list, field.field_id],
+		)?;
+		field.def.choices = members.to_vec();
+		Ok(())
+	}
+
+	/// Background row `id` (0 = none), with its image.
+	fn background(&self, id: i64) -> Result<Option<Background>, DataError> {
+		if id <= 0 || !self.db.has_table("metaBackgrounds")? {
+			return Ok(None);
+		}
+		let rows = self.db.rows(
+			"SELECT COALESCE(ImageId, 0), ImageLayout, Color FROM metaBackgrounds WHERE BackgroundId = ?1",
+			&vals![id],
+		)?;
+		let Some(r) = rows.first() else { return Ok(None) };
+		let image_id = r[0].int().unwrap_or(0);
+		let image = if image_id > 0 && self.db.has_table("metaImages")? {
+			self.db.rows(
+				"SELECT Image FROM metaImages WHERE ImageId = ?1",
+				&vals![image_id],
+			)?
+			.first()
+			.and_then(|r| match &r[0] {
+				Val::Blob(b) if !b.is_empty() => Some(b.clone()),
+				_ => None,
+			})
+		} else {
+			None
+		};
+		// .NET keeps Color as a signed 32-bit ARGB; 0 means "no colour"
+		let color = r[2].int().filter(|c| *c != 0).map(|c| c as i32 as u32);
+		Ok(Some(Background {
+			color,
+			image,
+			layout: r[1].text().unwrap_or_else(|| "None".into()),
+		}))
+	}
+
+	/// Format > Background for one page: a colour and/or an image, or
+	/// `None` for a plain page. Stored in metaBackgrounds / metaImages as
+	/// Epi Info 7 does, so its Form Designer shows the same page.
+	pub fn set_background(
+		&self,
+		page_id: i64,
+		background: Option<&Background>,
+	) -> Result<(), DataError> {
+		self.db.batch(
+			"CREATE TABLE IF NOT EXISTS metaImages (ImageId INTEGER PRIMARY KEY, Image BLOB, ImageUniqueValue INTEGER);
+			 CREATE TABLE IF NOT EXISTS metaBackgrounds (BackgroundId INTEGER PRIMARY KEY, ImageId INTEGER, ImageLayout TEXT, Color INTEGER);",
+		)?;
+		let tx = self.db.begin()?;
+		let old =
+			self.db.value(
+				"SELECT COALESCE(BackgroundId, 0) FROM metaPages WHERE PageId = ?1",
+				&vals![page_id],
+			)?
+			.int()
+			.unwrap_or(0);
+		if old > 0 {
+			let shared =
+				self.db.value(
+					"SELECT COUNT(*) FROM metaPages WHERE BackgroundId = ?1",
+					&vals![old],
+				)?
+				.int()
+				.unwrap_or(0);
+			if shared <= 1 {
+				self.db.exec(
+					"DELETE FROM metaImages WHERE ImageId = (SELECT ImageId FROM metaBackgrounds WHERE BackgroundId = ?1)",
+					&vals![old],
+				)?;
+				self.db.exec(
+					"DELETE FROM metaBackgrounds WHERE BackgroundId = ?1",
+					&vals![old],
+				)?;
+			}
+		}
+		let mut id = 0;
+		if let Some(b) = background.filter(|b| b.color.is_some() || b.image.is_some()) {
+			// the next id by hand, as Epi Info 7 does (GetMaxBackgroundId):
+			// tables brought in from Access have no key that counts by itself
+			let next = |table: &str, column: &str| -> Result<i64, DataError> {
+				Ok(self
+					.db
+					.value(&format!("SELECT COALESCE(MAX({column}), 0) + 1 FROM {table}"), &[])?
+					.int()
+					.unwrap_or(1))
+			};
+			let image_id = match &b.image {
+				Some(bytes) => {
+					let n = next("metaImages", "ImageId")?;
+					self.db.exec(
+						"INSERT INTO metaImages (ImageId, Image) VALUES (?1, ?2)",
+						&vals![n, bytes.clone()],
+					)?;
+					Some(n)
+				}
+				None => None,
+			};
+			let color = b.color.map(|c| c as i32 as i64);
+			id = next("metaBackgrounds", "BackgroundId")?;
+			self.db.exec(
+				"INSERT INTO metaBackgrounds (BackgroundId, ImageId, ImageLayout, Color) VALUES (?1, ?2, ?3, ?4)",
+				&vals![id, image_id, &b.layout, color],
+			)?;
+		}
+		self.db.exec(
+			"UPDATE metaPages SET BackgroundId = ?1 WHERE PageId = ?2",
+			&vals![id, page_id],
+		)?;
+		tx.commit()
 	}
 
 	/// Save just the design coordinates. Tab order and record values are separate.

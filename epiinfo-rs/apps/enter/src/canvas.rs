@@ -1,31 +1,193 @@
-//! Page coordinates follow the original Form Designer: fractions of the page size.
+//! The Form Designer's page, as Epi Info 7's MakeView canvas: positions are
+//! fractions of the page size, fonts are points at 96 dpi, and a group is a
+//! titled box whose List names the fields inside it.
 use super::{cell_input, cell_prompt, Designer, Entry, Extra};
-use eframe::egui::{self, pos2, vec2, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
-use epi_data::project::{FieldType, Form, StoredField};
+use eframe::egui::{self, pos2, vec2, Color32, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
+use epi_data::project::{Background, FieldDef, FieldType, FontSpec, Form, StoredField};
 
-const GRID: f32 = 8.0;
 #[cfg(test)]
 const PAGE: Vec2 = vec2(780.0, 1016.0);
 const PROMPT: Vec2 = vec2(180.0, 28.0);
 #[cfg(test)]
 const INPUT: Vec2 = vec2(240.0, 28.0);
+/// Space between a question and its box, and between stacked fields.
+const GAP: f32 = 4.0;
 
+thread_local! {
+	/// How large the Designer draws the page (1 = Epi Info 7's pixels).
+	static ZOOM: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
+
+fn zoom() -> f32 {
+	ZOOM.with(std::cell::Cell::get)
+}
+
+/// Draw at `z` until the guard is dropped (then as before).
+struct ZoomGuard(f32);
+
+fn set_zoom(z: f32) -> ZoomGuard {
+	ZoomGuard(ZOOM.with(|c| c.replace(z)))
+}
+
+impl Drop for ZoomGuard {
+	fn drop(&mut self) {
+		ZOOM.with(|c| c.set(self.0));
+	}
+}
+
+/// Work in page pixels (placing, pasting, aligning), whatever the zoom.
+fn unzoomed() -> ZoomGuard {
+	set_zoom(1.0)
+}
+
+/// The Designer's zoom: `None` fits the page to the window's width.
+pub(super) const ZOOMS: &[(&str, Option<f32>)] = &[
+	("Fit width", None),
+	("50%", Some(0.5)),
+	("75%", Some(0.75)),
+	("100%", Some(1.0)),
+	("125%", Some(1.25)),
+	("150%", Some(1.5)),
+	("200%", Some(2.0)),
+];
+
+/// A stored place on the page, on whole pixels (as Windows draws them).
 fn point(page: Rect, (x, y): (f64, f64)) -> Pos2 {
-	page.min + vec2(x as f32 * page.width(), y as f32 * page.height())
+	page.min + vec2(x as f32 * page.width(), y as f32 * page.height()).round()
 }
 
 fn fraction(page: Rect, p: Pos2) -> (f64, f64) {
 	(((p.x - page.left()) / page.width()) as f64, ((p.y - page.top()) / page.height()) as f64)
 }
 
+/// Format > Grid Settings, as Epi Info 7 keeps them: for this computer, not
+/// in the project.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridSettings {
+	pub show: bool,
+	pub size: f32,
+	pub snap_prompt: bool,
+	pub snap_field: bool,
+}
+
+impl Default for GridSettings {
+	fn default() -> Self {
+		GridSettings { show: true, size: 8.0, snap_prompt: true, snap_field: true }
+	}
+}
+
+impl GridSettings {
+	fn file() -> Option<std::path::PathBuf> {
+		(!cfg!(test)).then(epi_ui::settings::dir).flatten().map(|d| d.join("designer-grid"))
+	}
+
+	/// The saved settings (and whether snapping is on), or the defaults.
+	pub fn load() -> (GridSettings, bool) {
+		let mut g = GridSettings::default();
+		let mut snap = true;
+		let text = Self::file()
+			.and_then(|f| std::fs::read_to_string(f).ok())
+			.unwrap_or_default();
+		for line in text.lines() {
+			let Some((k, v)) = line.split_once('=') else { continue };
+			let on = v.trim() == "1";
+			match k.trim() {
+				"show" => g.show = on,
+				"snap" => snap = on,
+				"prompt" => g.snap_prompt = on,
+				"field" => g.snap_field = on,
+				"size" => {
+					if let Ok(n) = v.trim().parse::<f32>() {
+						g.size = n.clamp(2.0, 64.0);
+					}
+				}
+				_ => {}
+			}
+		}
+		(g, snap)
+	}
+
+	fn save(&self, snap: bool) {
+		let Some(file) = Self::file() else { return };
+		let b = |x: bool| if x { 1 } else { 0 };
+		let text = format!(
+			"show={}\nsnap={}\nsize={}\nprompt={}\nfield={}\n",
+			b(self.show),
+			b(snap),
+			self.size,
+			b(self.snap_prompt),
+			b(self.snap_field)
+		);
+		if let Some(dir) = file.parent() {
+			let _ = std::fs::create_dir_all(dir);
+		}
+		let _ = std::fs::write(file, text);
+	}
+}
+
+/// Format > Set Default Prompt Font / Set Default Input Font: the fonts new
+/// fields get (saved for this computer, as Epi Info 7 does).
+pub fn default_font(input: bool) -> Option<FontSpec> {
+	if cfg!(test) {
+		return None;
+	}
+	let name = if input { "designer-input-font" } else { "designer-prompt-font" };
+	let text = std::fs::read_to_string(epi_ui::settings::dir()?.join(name)).ok()?;
+	let mut parts = text.trim().split('|');
+	let family = parts.next()?.to_string();
+	let style = parts.next()?.to_string();
+	let size = parts.next()?.parse().ok()?;
+	Some(FontSpec { family, style, size })
+}
+
+fn save_default_font(input: bool, font: &FontSpec) {
+	let name = if input { "designer-input-font" } else { "designer-prompt-font" };
+	if let Some(dir) = (!cfg!(test)).then(epi_ui::settings::dir).flatten() {
+		let _ = std::fs::create_dir_all(&dir);
+		let _ = std::fs::write(
+			dir.join(name),
+			format!("{}|{}|{}", font.family, font.style, font.size),
+		);
+	}
+}
+
+/// How a move snaps to the grid.
 #[derive(Clone, Copy)]
+pub(super) struct Snap {
+	step: f32,
+	on: bool,
+	prompt: bool,
+	field: bool,
+}
+
+impl Snap {
+	pub(super) fn of(d: &Designer) -> Snap {
+		Snap {
+			step: d.grid.size.max(2.0) * zoom(),
+			on: d.snap,
+			prompt: d.grid.snap_prompt,
+			field: d.grid.snap_field,
+		}
+	}
+
+	fn point(self, page: Rect, p: Pos2) -> Pos2 {
+		let q = p - page.min;
+		page.min + vec2((q.x / self.step).round(), (q.y / self.step).round()) * self.step
+	}
+}
+
+#[derive(Clone, Copy, Debug)]
 struct Placement {
 	prompt: Pos2,
 	control: Pos2,
 	size: Vec2,
+	/// The question's text box.
+	label: Vec2,
+	/// A label, group or related-form button: one box, no separate question.
+	single: bool,
 }
 
-fn control_size(page: Rect, def: &epi_data::project::FieldDef) -> Vec2 {
+fn control_size(page: Rect, def: &FieldDef) -> Vec2 {
 	let dimension = |fraction: f64, length: f32, fallback: f32| {
 		if fraction.is_finite() && fraction > 0.0 {
 			(fraction as f32 * length).clamp(1.0, length)
@@ -33,63 +195,148 @@ fn control_size(page: Rect, def: &epi_data::project::FieldDef) -> Vec2 {
 			fallback.min(length)
 		}
 	};
-	vec2(dimension(def.width, page.width(), 240.0), dimension(def.height, page.height(), 28.0))
+	let z = zoom();
+	vec2(
+		dimension(def.width, page.width(), 240.0 * z),
+		dimension(def.height, page.height(), 28.0 * z),
+	)
+	.round()
 }
 
 impl Placement {
 	fn read(page: Rect, field: &StoredField) -> Option<Self> {
+		let control = point(page, (field.def.left, field.def.top));
+		let prompt = field.def.prompt_position.map(|p| point(page, p));
+		// a check box whose text stands with its box (Epi Info 7's own)
+		let inline = field.def.kind == FieldType::Checkbox && prompt == Some(control);
+		let single = single(field.def.kind) || inline;
 		Some(Self {
-			prompt: point(page, field.def.prompt_position?),
-			control: point(page, (field.def.left, field.def.top)),
+			prompt: if single { control } else { prompt? },
+			control,
 			size: control_size(page, &field.def),
+			label: prompt_size(&field.def),
+			single,
 		})
 	}
 
-	fn shift(self, page: Rect, delta: Vec2, prompt_only: bool, snap: bool) -> Self {
-		let anchor = if prompt_only { self.prompt } else { self.control };
-		let mut target = anchor + delta;
-		if snap {
-			let p = target - page.min;
-			target = page.min
-				+ vec2((p.x / GRID).round() * GRID, (p.y / GRID).round() * GRID);
-		}
-		let mut min = page.min - self.prompt;
-		let mut max = page.max - PROMPT - self.prompt;
-		if !prompt_only {
-			min = min.max(page.min - self.control);
-			max = max.min(page.max - self.size - self.control);
-		}
-		let movement = (target - anchor).max(min).min(max);
-		Self {
-			size: self.size,
-			prompt: self.prompt + movement,
-			control: if prompt_only { self.control } else { self.control + movement },
+	/// Question and box together (a label or group: its box).
+	fn rect(&self) -> Rect {
+		let control = Rect::from_min_size(self.control, self.size);
+		if self.single {
+			control
+		} else {
+			control.union(Rect::from_min_size(self.prompt, self.label))
 		}
 	}
+
+	fn moved(self, by: Vec2) -> Self {
+		Self { prompt: self.prompt + by, control: self.control + by, ..self }
+	}
+
+	/// The field moved by `delta`, snapped to the grid and kept on the page.
+	fn shift(self, page: Rect, delta: Vec2, snap: Snap) -> Self {
+		let by = snapped(page, &[self], self, delta, snap);
+		self.moved(by)
+	}
+}
+
+/// How far a set of fields moves when dragged by `delta`: snapped by the
+/// field held (its question, or its box), and kept on the page as a whole.
+fn snapped(page: Rect, set: &[Placement], held: Placement, delta: Vec2, snap: Snap) -> Vec2 {
+	let mut by = delta;
+	if snap.on && (snap.prompt || snap.field) {
+		let anchor = if snap.prompt && !held.single { held.prompt } else { held.control };
+		by = snap.point(page, anchor + delta) - anchor;
+	}
+	let Some(bounds) = set.iter().map(Placement::rect).reduce(|a, b| a.union(b)) else {
+		return by;
+	};
+	let min = page.min - bounds.min;
+	let max = page.max - bounds.max;
+	vec2(by.x.clamp(min.x, max.x.max(min.x)), by.y.clamp(min.y, max.y.max(min.y)))
 }
 
 fn single(kind: FieldType) -> bool {
 	matches!(kind, FieldType::Label | FieldType::Group | FieldType::Related)
 }
 
-// Match the visible label for short prompts such as "Age".
-fn prompt_width(def: &epi_data::project::FieldDef) -> f32 {
-	let label = if def.prompt.is_empty() { &def.name } else { &def.prompt };
-	(16.0 + 9.0 * label.chars().count() as f32).min(PROMPT.x)
+/// Epi Info 7 keeps font sizes in points; its canvas is drawn at 96 dpi.
+const DEFAULT_POINTS: f64 = 10.0;
+
+/// The font a field's text is drawn in on the page, from the stored font.
+pub(super) fn font_of(spec: Option<&FontSpec>, text: &str) -> egui::FontId {
+	let points = spec
+		.map(|f| f.size)
+		.filter(|s| s.is_finite() && *s > 0.0)
+		.unwrap_or(DEFAULT_POINTS);
+	let px = (points * 96.0 / 72.0).clamp(6.0, 96.0) as f32 * zoom();
+	let myanmar = text
+		.chars()
+		.any(|c| matches!(c as u32, 0x1000..=0x109f | 0xa9e0..=0xa9ff | 0xaa60..=0xaa7f));
+	let family = if spec.is_some_and(FontSpec::bold) {
+		egui::FontFamily::Name(epi_ui::fonts::BOLD.into())
+	} else if myanmar {
+		egui::FontFamily::Name("Myanmar".into())
+	} else {
+		egui::FontFamily::Proportional
+	};
+	egui::FontId::new(px, family)
 }
 
-fn initial(page: Rect, def: &epi_data::project::FieldDef) -> Placement {
-	let offset = if single(def.kind) { 0.0 } else { prompt_width(def) + 8.0 };
+fn prompt_text(def: &FieldDef) -> &str {
+	if def.prompt.is_empty() {
+		&def.name
+	} else {
+		&def.prompt
+	}
+}
+
+/// A label's text and a group's title use the control font in Epi Info 7;
+/// a question uses the prompt font.
+fn title_spec(def: &FieldDef) -> Option<&FontSpec> {
+	if single(def.kind) {
+		def.control_font.as_ref()
+	} else {
+		def.prompt_font.as_ref()
+	}
+}
+
+fn title_font(def: &FieldDef) -> egui::FontId {
+	font_of(title_spec(def), prompt_text(def))
+}
+
+/// About the size the question's text takes on the page (no Ui needed, so
+/// placing a new field can use it too).
+fn prompt_size(def: &FieldDef) -> Vec2 {
+	let px = title_font(def).size;
+	let chars = prompt_text(def).chars().count() as f32;
+	vec2((4.0 + 0.56 * px * chars).clamp(16.0, 420.0), (px * 1.4).ceil() + 2.0)
+}
+
+/// Where a new field goes when its question is put at the page's corner:
+/// the box below the question (Vertical, Epi Info 7's default) or to its
+/// right (Horizontal), as Page Setup says.
+fn initial(page: Rect, def: &FieldDef, beside: bool) -> Placement {
+	let label = prompt_size(def);
+	let offset = if single(def.kind) {
+		Vec2::ZERO
+	} else if beside {
+		vec2(label.x + GAP, 0.0)
+	} else {
+		vec2(0.0, label.y + 2.0)
+	};
 	Placement {
 		prompt: page.min,
-		control: page.min + vec2(offset, 0.0),
+		control: page.min + offset,
 		size: control_size(page, def),
+		label,
+		single: single(def.kind),
 	}
 }
 
 // Pick the closest legal position on one of the four sides of the input.
 fn keep_near(page: Rect, target: Pos2, size: Vec2, box_rect: Rect) -> Pos2 {
-	const GAP: f32 = 48.0;
+	const NEAR: f32 = 48.0;
 	const PAD: f32 = 4.0;
 	let bounds = Rect::from_min_max(page.min, page.max - size);
 	let left = box_rect.left() - size.x;
@@ -97,10 +344,10 @@ fn keep_near(page: Rect, target: Pos2, size: Vec2, box_rect: Rect) -> Pos2 {
 	let right = box_rect.right();
 	let below = box_rect.bottom();
 	let regions = [
-		Rect::from_min_max(pos2(left - GAP, above), pos2(left - PAD, below)),
-		Rect::from_min_max(pos2(right + PAD, above), pos2(right + GAP, below)),
-		Rect::from_min_max(pos2(left, above - GAP), pos2(right, above - PAD)),
-		Rect::from_min_max(pos2(left, below + PAD), pos2(right, below + GAP)),
+		Rect::from_min_max(pos2(left - NEAR, above), pos2(left - PAD, below)),
+		Rect::from_min_max(pos2(right + PAD, above), pos2(right + NEAR, below)),
+		Rect::from_min_max(pos2(left, above - NEAR), pos2(right, above - PAD)),
+		Rect::from_min_max(pos2(left, below + PAD), pos2(right, below + NEAR)),
 	];
 	regions.into_iter()
 		.map(|r| r.intersect(bounds))
@@ -133,39 +380,20 @@ fn page_size(form: &Form) -> Vec2 {
 	}
 }
 
-fn paper_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
-	let mut paper = e.form.paper;
-	let mut landscape = e.form.landscape;
-	let name = PAPERS.iter().find(|(_, s)| *s == paper).map_or("Custom", |(name, _)| *name);
-	ui.menu_button(format!("Page setup · {name}"), |ui| {
-		egui::ComboBox::from_label("Paper size").selected_text(name).show_ui(ui, |ui| {
-			for &(label, dimensions) in PAPERS {
-				ui.selectable_value(&mut paper, dimensions, label);
-			}
-		});
-		ui.horizontal(|ui| {
-			ui.selectable_value(&mut landscape, false, "Portrait");
-			ui.selectable_value(&mut landscape, true, "Landscape");
-		});
-	});
-	if (paper, landscape) != (e.form.paper, e.form.landscape) {
-		if let Err(err) = e.project.set_paper(&mut e.form, paper, landscape) {
-			d.message = err.to_string();
-		}
-	}
-}
-
-pub(super) fn place_new(form: &Form, def: &mut epi_data::project::FieldDef, pos: Pos2, snap: bool) {
+pub(super) fn place_new(form: &Form, def: &mut FieldDef, pos: Pos2, snap: Snap) {
+	let _z = unzoomed();
 	let page = Rect::from_min_size(Pos2::ZERO, page_size(form));
-	let at = initial(page, def).shift(page, pos.to_vec2(), false, snap);
+	let start = initial(page, def, form.label_beside);
+	let at = start.shift(page, pos - start.prompt, snap);
 	def.prompt_position = Some(fraction(page, at.prompt));
 	(def.left, def.top) = fraction(page, at.control);
 }
 
-fn grid_dots(ui: &Ui, page: Rect) {
+fn grid_dots(ui: &Ui, page: Rect, step: f32) {
+	let step = step.max(2.0);
 	let visible = page.intersect(ui.clip_rect());
 	let offset = visible.min - page.min;
-	let first = page.min + vec2((offset.x / GRID).ceil(), (offset.y / GRID).ceil()) * GRID;
+	let first = page.min + vec2((offset.x / step).ceil(), (offset.y / step).ceil()) * step;
 	let color = ui.visuals().weak_text_color().gamma_multiply(0.45);
 	let mut mesh = egui::Mesh::default();
 	let mut y = first.y;
@@ -176,11 +404,110 @@ fn grid_dots(ui: &Ui, page: Rect) {
 				Rect::from_center_size(pos2(x, y), Vec2::splat(1.0)),
 				color,
 			);
-			x += GRID;
+			x += step;
 		}
-		y += GRID;
+		y += step;
 	}
 	ui.painter().add(mesh);
+}
+
+/// The page's background colour and picture, as Epi Info 7 paints them.
+fn paint_background(ui: &Ui, page: Rect, background: Option<&Background>) {
+	let fill = background
+		.and_then(|b| b.color)
+		.map(|c| {
+			let [a, r, g, b] = c.to_be_bytes();
+			Color32::from_rgba_unmultiplied(r, g, b, a.max(1))
+		})
+		.unwrap_or(ui.visuals().extreme_bg_color);
+	ui.painter().rect_filled(page, 0.0, fill);
+	let Some(bytes) = background.and_then(|b| b.image.as_deref()) else { return };
+	let Ok(texture) = picture(ui.ctx(), bytes) else { return };
+	let size = texture.size_vec2() * zoom();
+	let painter = ui.painter().with_clip_rect(page.intersect(ui.clip_rect()));
+	let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+	let draw = |r: Rect| {
+		painter.image(texture.id(), r, uv, Color32::WHITE);
+	};
+	let layout = background.map(|b| b.layout.to_ascii_lowercase()).unwrap_or_default();
+	match layout.as_str() {
+		"stretch" => draw(page),
+		"center" => draw(Rect::from_center_size(page.center(), size)),
+		"tile" if size.x >= 4.0 && size.y >= 4.0 => {
+			let visible = page.intersect(ui.clip_rect());
+			let mut y = page.top()
+				+ ((visible.top() - page.top()) / size.y).floor() * size.y;
+			while y < visible.bottom() {
+				let mut x = page.left();
+				while x < visible.right() {
+					draw(Rect::from_min_size(pos2(x, y), size));
+					x += size.x;
+				}
+				y += size.y;
+			}
+		}
+		_ => draw(Rect::from_min_size(page.min, size)),
+	}
+}
+
+/// A background picture as a texture (kept while the bytes are the same).
+fn picture(ctx: &egui::Context, bytes: &[u8]) -> Result<egui::TextureHandle, String> {
+	use std::hash::{Hash, Hasher};
+	let mut h = std::collections::hash_map::DefaultHasher::new();
+	bytes.hash(&mut h);
+	let id = egui::Id::unique(("page-background", h.finish()));
+	if let Some(r) = ctx.data(|d| d.get_temp::<Result<egui::TextureHandle, String>>(id)) {
+		return r;
+	}
+	let r = image::load_from_memory(bytes)
+		.map_err(|_| "This picture could not be read (PNG or JPEG).".to_string())
+		.map(|img| {
+			let img = if img.width() > 2400 || img.height() > 2400 {
+				img.thumbnail(2400, 2400)
+			} else {
+				img
+			};
+			let rgba = img.to_rgba8();
+			ctx.load_texture(
+				format!("background{}", h.finish()),
+				egui::ColorImage::from_rgba_unmultiplied(
+					[rgba.width() as usize, rgba.height() as usize],
+					rgba.as_raw(),
+				),
+				Default::default(),
+			)
+		});
+	ctx.data_mut(|d| d.insert_temp(id, r.clone()));
+	r
+}
+
+/// A group box: a frame with its title on the top edge, as Windows draws
+/// Epi Info 7's GroupBox.
+fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool) {
+	let font = title_font(def);
+	let title = prompt_text(def);
+	let painter = ui.painter().with_clip_rect(rect.expand(2.0).intersect(ui.clip_rect()));
+	let galley = painter.layout_no_wrap(title.to_string(), font, ui.visuals().text_color());
+	let line_y = rect.top() + galley.size().y / 2.0;
+	let frame = Rect::from_min_max(pos2(rect.left(), line_y), rect.max);
+	let stroke = if selected {
+		egui::Stroke::new(2.0, ui.visuals().selection.stroke.color)
+	} else {
+		egui::Stroke::new(1.0, ui.visuals().weak_text_color())
+	};
+	painter.rect_stroke(frame, 2.0, stroke, egui::StrokeKind::Inside);
+	let at = pos2(rect.left() + 8.0, rect.top());
+	let behind = Rect::from_min_size(at - vec2(2.0, 0.0), galley.size() + vec2(4.0, 0.0));
+	let paper = ui.visuals().extreme_bg_color;
+	painter.rect_filled(behind, 0.0, paper);
+	painter.galley(at, galley, ui.visuals().text_color());
+}
+
+/// The strip of a group box that moves it (its title), as in Epi Info 7.
+fn group_handle(rect: Rect, def: &FieldDef) -> Rect {
+	let h = prompt_size(def).y.max(14.0);
+	let w = prompt_size(def).x.max(40.0).min(rect.width());
+	Rect::from_min_size(rect.min, vec2(w + 16.0, h))
 }
 
 #[derive(Default)]
@@ -241,18 +568,16 @@ fn page_fields(form: &Form, page_id: i64, page: Rect) -> Vec<(usize, Placement)>
 	let mut row = fields
 		.iter()
 		.filter_map(|(_, f)| Placement::read(page, f))
-		.map(|p| (p.prompt.y + PROMPT.y).max(p.control.y + p.size.y))
+		.map(|p| p.rect().bottom())
 		.fold(page.top(), f32::max)
 		+ 12.0;
 	let mut placed: Vec<_> = fields
 		.into_iter()
 		.map(|(i, f)| {
 			let at = Placement::read(page, f).unwrap_or_else(|| {
-				let mut at = initial(page, &f.def);
-				let delta = vec2(12.0, row - page.top());
-				at.prompt += delta;
-				at.control += delta;
-				row += at.size.y.max(PROMPT.y) + 6.0;
+				let mut at = initial(page, &f.def, true);
+				at = at.moved(vec2(12.0, row - page.top()));
+				row += at.size.y.max(at.label.y) + 6.0;
 				at
 			});
 			(i, at)
@@ -260,6 +585,32 @@ fn page_fields(form: &Form, page_id: i64, page: Rect) -> Vec<(usize, Placement)>
 		.collect();
 	placed.sort_by_key(|(i, _)| *i); // register input widgets in saved tab order
 	placed
+}
+
+/// A page as the Designer lays it out, in Epi Info 7's pixels: for each
+/// field its question's box, its own box, and whether it is one box only
+/// (a label, group, related-form button or Epi Info 7 check box).
+pub(super) struct Laid {
+	pub index: usize,
+	pub prompt: Rect,
+	pub control: Rect,
+	pub single: bool,
+}
+
+pub(super) fn page_layout(form: &Form, page_id: i64) -> (Vec2, Vec<Laid>) {
+	let _z = unzoomed();
+	let size = page_size(form);
+	let page = Rect::from_min_size(Pos2::ZERO, size);
+	let laid = page_fields(form, page_id, page)
+		.into_iter()
+		.map(|(index, at)| Laid {
+			index,
+			prompt: Rect::from_min_size(at.prompt, at.label),
+			control: Rect::from_min_size(at.control, at.size),
+			single: at.single,
+		})
+		.collect();
+	(size, laid)
 }
 
 fn tab_marker(ui: &mut Ui, field: &StoredField, place: Placement, editing: bool) -> bool {
@@ -273,9 +624,9 @@ fn tab_marker(ui: &mut Ui, field: &StoredField, place: Placement, editing: bool)
 			field.def.kind,
 			FieldType::Label | FieldType::AutoId | FieldType::Mirror
 		) {
-		egui::Color32::from_rgb(178, 34, 34)
+		Color32::from_rgb(178, 34, 34)
 	} else {
-		egui::Color32::BLACK
+		Color32::BLACK
 	};
 	ui.painter().rect_filled(rect, 0.0, color);
 	ui.painter().text(
@@ -283,30 +634,50 @@ fn tab_marker(ui: &mut Ui, field: &StoredField, place: Placement, editing: bool)
 		egui::Align2::CENTER_CENTER,
 		label,
 		egui::FontId::proportional(14.0),
-		egui::Color32::WHITE,
+		Color32::WHITE,
 	);
 	if !editing {
 		return false;
 	}
 	let control = Rect::from_min_size(place.control, place.size).union(rect);
-	let prompt = Rect::from_min_size(place.prompt, vec2(prompt_width(&field.def), PROMPT.y));
+	let prompt = Rect::from_min_size(place.prompt, place.label);
 	let id = egui::Id::unique(("designer-tab-order", field.page_id, field.field_id));
 	ui.interact(control, id, Sense::click()).clicked()
 		|| ui.interact(prompt, id.with("prompt"), Sense::click()).clicked()
 }
 
+/// One step of Undo / Redo: what the canvas changed.
+#[derive(Clone, Debug)]
+enum Step {
+	/// Fields moved, resized, aligned or regrouped: (before, after).
+	Layout(Vec<(StoredField, StoredField)>),
+	/// Fields pasted or made (as they were made).
+	Added(Vec<StoredField>),
+	/// Empty fields cut or deleted (as they were).
+	Removed(Vec<StoredField>),
+}
+
 #[derive(Default)]
 pub struct History {
-	undo: Vec<(StoredField, StoredField)>,
-	redo: Vec<(StoredField, StoredField)>,
+	undo: Vec<Step>,
+	redo: Vec<Step>,
 }
 
 impl History {
 	fn record(&mut self, before: StoredField, after: &StoredField) {
-		if before != *after {
-			self.undo.push((before, after.clone()));
-			self.redo.clear();
+		self.record_all(vec![(before, after.clone())]);
+	}
+
+	fn record_all(&mut self, pairs: Vec<(StoredField, StoredField)>) {
+		let pairs: Vec<_> = pairs.into_iter().filter(|(a, b)| a != b).collect();
+		if !pairs.is_empty() {
+			self.push(Step::Layout(pairs));
 		}
+	}
+
+	fn push(&mut self, step: Step) {
+		self.undo.push(step);
+		self.redo.clear();
 	}
 
 	fn step(&mut self, e: &mut Entry, redo: bool) -> Result<(), epi_data::DataError> {
@@ -315,16 +686,37 @@ impl History {
 		} else {
 			(&mut self.undo, &mut self.redo)
 		};
-		let Some((before, after)) = from.last() else { return Ok(()) };
-		let (expected, target) = if redo { (before, after) } else { (after, before) };
+		let Some(step) = from.last().cloned() else { return Ok(()) };
 		let fresh = e.project.form(&e.form.name)?;
-		if fresh.field(&expected.def.name) != Some(expected) {
-			return Err(epi_data::DataError::Format(
-				"The field has changed since this action.".into(),
-			));
+		match &step {
+			Step::Layout(pairs) => {
+				let expected = |(before, after): &(StoredField, StoredField)| {
+					if redo {
+						before.clone()
+					} else {
+						after.clone()
+					}
+				};
+				if pairs.iter()
+					.map(expected)
+					.any(|x| fresh.field(&x.def.name) != Some(&x))
+				{
+					return Err(changed());
+				}
+				for (before, after) in pairs {
+					restore(e, if redo { after } else { before })?;
+				}
+			}
+			Step::Added(fields) | Step::Removed(fields) => {
+				let remove = matches!(step, Step::Added(_)) != redo;
+				if remove {
+					remove_again(e, &fresh, fields)?;
+				} else {
+					add_again(e, &fresh, fields)?;
+				}
+			}
 		}
-		e.project.restore_layout(target)?;
-		to.push(from.pop().unwrap());
+		to.push(from.pop().expect("a step"));
 		e.reload()
 	}
 
@@ -333,11 +725,14 @@ impl History {
 			("Undo", egui::Key::Z, false, !self.undo.is_empty()),
 			("Redo", egui::Key::Y, true, !self.redo.is_empty()),
 		] {
-			let clicked = ui.add_enabled(available, egui::Button::new(label)).clicked();
+			let clicked = ui
+				.add_enabled(available, egui::Button::new(label))
+				.on_hover_text(if redo { "Ctrl+Y" } else { "Ctrl+Z" })
+				.clicked();
 			if available
 				&& (clicked
 					|| ui.input_mut(|i| {
-						i.consume_key(egui::Modifiers::CTRL, key)
+						i.consume_key(egui::Modifiers::COMMAND, key)
 					})) {
 				return self.step(e, redo);
 			}
@@ -346,7 +741,60 @@ impl History {
 	}
 }
 
-#[derive(Clone, Copy)]
+fn changed() -> epi_data::DataError {
+	epi_data::DataError::Format("The form has changed since this action.".into())
+}
+
+/// Undo a paste (or redo a cut): take the fields out again, if still empty.
+fn remove_again(
+	e: &mut Entry,
+	fresh: &Form,
+	fields: &[StoredField],
+) -> Result<(), epi_data::DataError> {
+	for f in fields {
+		let now = fresh.field(&f.def.name).ok_or_else(changed)?;
+		if e.project.values_in(fresh, now.field_id)? > 0 {
+			return Err(epi_data::DataError::Format(format!(
+				"{} has data now; it is kept.",
+				f.def.name
+			)));
+		}
+	}
+	for f in fields {
+		let form = e.project.form(&e.form.name)?;
+		if let Some(now) = form.field(&f.def.name) {
+			e.project.delete_field(&form, now.field_id)?;
+		}
+	}
+	Ok(())
+}
+
+/// Undo a cut (or redo a paste): put the fields back as they were.
+fn add_again(
+	e: &mut Entry,
+	fresh: &Form,
+	fields: &[StoredField],
+) -> Result<(), epi_data::DataError> {
+	if fields.iter().any(|f| fresh.field(&f.def.name).is_some()) {
+		return Err(changed());
+	}
+	for f in fields {
+		e.project.add_field(&e.form.name, f.page_id, &f.def)?;
+	}
+	Ok(())
+}
+
+/// Put back a field's place, size and (for a group) the fields inside it.
+fn restore(e: &mut Entry, target: &StoredField) -> Result<(), epi_data::DataError> {
+	e.project.restore_layout(target)?;
+	if target.def.kind == FieldType::Group {
+		let mut now = target.clone();
+		e.project.set_group_members(&mut now, &target.def.choices)?;
+	}
+	Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum FieldAction {
 	Properties,
 	Delete,
@@ -355,9 +803,66 @@ enum FieldAction {
 	Align,
 }
 
-fn field_menu(r: &egui::Response) -> Option<FieldAction> {
+/// What can be done with several selected fields (Epi Info 7's canvas menu).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Arrange {
+	/// Align Selection in Column(s) / Format > Alignment > As Stack.
+	Stack,
+	/// Align Selection on Row / Format > Alignment > As Table.
+	Row,
+	Width(bool),
+	Height(bool),
+	Size(bool),
+	Copy,
+	Cut,
+	Delete,
+	Group,
+}
+
+const ARRANGE_MENU: &[(&str, Arrange)] = &[
+	("Align Selection in Column", Arrange::Stack),
+	("Align Selection on Row", Arrange::Row),
+	("Make Same Width (Use Maximum)", Arrange::Width(true)),
+	("Make Same Width (Use Minimum)", Arrange::Width(false)),
+	("Make Same Height (Use Maximum)", Arrange::Height(true)),
+	("Make Same Height (Use Minimum)", Arrange::Height(false)),
+	("Make Same Size (Use Maximum)", Arrange::Size(true)),
+	("Make Same Size (Use Minimum)", Arrange::Size(false)),
+];
+
+fn arrange_menu(ui: &mut Ui, several: bool) -> Option<Arrange> {
+	let mut chosen = None;
+	for &(label, a) in ARRANGE_MENU {
+		if ui.add_enabled(several, egui::Button::new(label)).clicked() {
+			chosen = Some(a);
+			ui.close();
+		}
+	}
+	ui.separator();
+	for (label, a) in [
+		("Copy", Arrange::Copy),
+		("Cut", Arrange::Cut),
+		("Delete", Arrange::Delete),
+		("Group…", Arrange::Group),
+	] {
+		if ui.button(label).clicked() {
+			chosen = Some(a);
+			ui.close();
+		}
+	}
+	chosen
+}
+
+/// Right-click on a field: its own menu, or the selection's when it is
+/// one of several selected.
+fn field_menu(r: &egui::Response, several: bool) -> (Option<FieldAction>, Option<Arrange>) {
 	let mut action = None;
+	let mut arrange = None;
 	r.context_menu(|ui| {
+		if several {
+			arrange = arrange_menu(ui, true);
+			return;
+		}
 		for (label, value) in [
 			("Properties", FieldAction::Properties),
 			("Delete", FieldAction::Delete),
@@ -371,7 +876,18 @@ fn field_menu(r: &egui::Response) -> Option<FieldAction> {
 			}
 		}
 	});
-	action
+	(action, arrange)
+}
+
+/// The question's place for the page's default alignment: above the box
+/// (Vertical) or to its left (Horizontal).
+fn default_prompt(place: Placement, beside: bool, page: Rect) -> Pos2 {
+	let p = if beside {
+		place.control - vec2(place.label.x + GAP, 0.0)
+	} else {
+		place.control - vec2(0.0, place.label.y + 2.0)
+	};
+	p.max(page.min)
 }
 
 fn apply_field_action(
@@ -392,7 +908,7 @@ fn apply_field_action(
 			d.open(draft);
 			d.arrange = false;
 		}
-		FieldAction::Copy => d.clipboard = Some(f.def.clone()),
+		FieldAction::Copy => d.clipboard = vec![f.def.clone()],
 		FieldAction::Cut | FieldAction::Delete => {
 			let used = e.project.values_in(&e.form, f.field_id)?;
 			let cut = matches!(action, FieldAction::Cut);
@@ -408,18 +924,19 @@ fn apply_field_action(
 				}
 				return Ok(());
 			}
-			let def = f.def.clone();
+			let gone = f.clone();
 			e.project.delete_field(&e.form, f.field_id)?;
 			if cut {
-				d.clipboard = Some(def);
+				d.clipboard = vec![gone.def.clone()];
 			}
+			d.selected.retain(|id| *id != gone.field_id);
+			d.history.push(Step::Removed(vec![gone]));
 			d.open(Draft::new_field());
 			e.reload()?;
 		}
 		FieldAction::Align => {
 			let before = f.clone();
-			let prompt =
-				(at.control - vec2(prompt_width(&f.def) + GRID, 0.0)).max(page.min);
+			let prompt = default_prompt(at, e.form.label_beside, page);
 			e.project.position_field(
 				&mut e.form.fields[i],
 				fraction(page, prompt),
@@ -431,30 +948,376 @@ fn apply_field_action(
 	Ok(())
 }
 
-fn paste(e: &mut Entry, d: &Designer, page_id: i64, pos: Pos2) -> Result<(), epi_data::DataError> {
-	let Some(mut def) = d.clipboard.clone() else { return Ok(()) };
-	let original = def.name.clone();
-	for n in 1.. {
-		def.name = format!("{original}{n}");
-		if e.form.field(&def.name).is_none() {
-			break;
-		}
+/// A free name for a pasted field: Age → Age1, Age2…
+fn free_name(form: &Form, taken: &[String], original: &str) -> String {
+	let stem = original.trim_end_matches(|c: char| c.is_ascii_digit());
+	let stem = if stem.is_empty() { original } else { stem };
+	(1..).map(|n| format!("{stem}{n}"))
+		.find(|n| {
+			form.field(n).is_none() && !taken.iter().any(|t| t.eq_ignore_ascii_case(n))
+		})
+		.expect("a free name")
+}
+
+/// Paste the copied fields with their top-left corner at `pos` (page
+/// coordinates), keeping how they stood to each other. Copies get new names
+/// (Age → Age1) and a pasted group lists the pasted copies.
+fn paste(
+	e: &mut Entry,
+	d: &mut Designer,
+	page_id: i64,
+	pos: Pos2,
+) -> Result<(), epi_data::DataError> {
+	let pos = (pos.to_vec2() / zoom()).to_pos2();
+	let _z = unzoomed();
+	if d.clipboard.is_empty() {
+		return Ok(());
 	}
-	place_new(&e.form, &mut def, pos, d.snap);
-	e.project.add_field(&e.form.name, page_id, &def)?;
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
+	let placed: Vec<Placement> = d
+		.clipboard
+		.iter()
+		.map(|def| {
+			let f = StoredField {
+				field_id: 0,
+				page_id,
+				tab_index: 0,
+				layout_index: None,
+				def: def.clone(),
+			};
+			Placement::read(page, &f)
+				.unwrap_or_else(|| initial(page, def, e.form.label_beside))
+		})
+		.collect();
+	let corner = placed
+		.iter()
+		.map(Placement::rect)
+		.reduce(|a, b| a.union(b))
+		.map_or(Pos2::ZERO, |r| r.min);
+	let by = snapped(page, &placed, placed[0], pos - corner, Snap::of(d));
+	let mut names: Vec<(String, String)> = Vec::new();
+	for def in &d.clipboard {
+		let taken: Vec<String> = names.iter().map(|(_, n)| n.clone()).collect();
+		names.push((def.name.clone(), free_name(&e.form, &taken, &def.name)));
+	}
+	let rename = |n: &str| {
+		names.iter()
+			.find(|(old, _)| old.eq_ignore_ascii_case(n))
+			.map(|(_, new)| new.clone())
+	};
+	let mut made = Vec::new();
+	for (def, at) in d.clipboard.clone().iter().zip(&placed) {
+		let mut def = def.clone();
+		def.name = rename(&def.name).unwrap_or(def.name);
+		if def.kind == FieldType::Group {
+			def.choices = def.choices.iter().filter_map(|m| rename(m)).collect();
+		}
+		let at = at.moved(by);
+		def.prompt_position =
+			Some(fraction(page, if at.single { at.control } else { at.prompt }));
+		(def.left, def.top) = fraction(page, at.control);
+		made.push(e.project.add_field(&e.form.name, page_id, &def)?);
+	}
+	d.selected = made.iter().map(|f| f.field_id).collect();
+	d.history.push(Step::Added(made));
 	e.reload()
 }
 
+/// The selected fields on this page, in tab order, with their places.
+fn selection(e: &Entry, d: &Designer, placed: &[(usize, Placement)]) -> Vec<(usize, Placement)> {
+	placed.iter()
+		.filter(|(i, _)| d.selected.contains(&e.form.fields[*i].field_id))
+		.copied()
+		.collect()
+}
+
+/// Save new places and sizes for some fields as one Undo step, then let
+/// group boxes take in or let go of what was moved.
+fn save_places(
+	e: &mut Entry,
+	d: &mut Designer,
+	page: Rect,
+	page_id: i64,
+	changes: &[(usize, Placement)],
+) -> Result<(), epi_data::DataError> {
+	let mut pairs = Vec::new();
+	for &(i, at) in changes {
+		let before = e.form.fields[i].clone();
+		let prompt = if at.single { at.control } else { at.prompt };
+		let size = (
+			(at.size.x / page.width()).clamp(0.001, 1.0) as f64,
+			(at.size.y / page.height()).clamp(0.001, 1.0) as f64,
+		);
+		e.project.position_and_size(
+			&mut e.form.fields[i],
+			clamp01(fraction(page, prompt)),
+			clamp01(fraction(page, at.control)),
+			size,
+		)?;
+		pairs.push((before, e.form.fields[i].clone()));
+	}
+	let moved: Vec<i64> = changes.iter().map(|(i, _)| e.form.fields[*i].field_id).collect();
+	regroup(e, page, page_id, &moved, &mut pairs)?;
+	d.history.record_all(pairs);
+	Ok(())
+}
+
+fn clamp01((x, y): (f64, f64)) -> (f64, f64) {
+	(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
+}
+
+/// After a move: a field put inside a group box joins it, one taken out
+/// leaves it; a group moved or resized takes the fields now inside it.
+fn regroup(
+	e: &mut Entry,
+	page: Rect,
+	page_id: i64,
+	moved: &[i64],
+	pairs: &mut Vec<(StoredField, StoredField)>,
+) -> Result<(), epi_data::DataError> {
+	let placed = page_fields(&e.form, page_id, page);
+	let rect_of = |i: usize| placed.iter().find(|(k, _)| *k == i).map(|(_, p)| *p);
+	let groups: Vec<usize> = placed
+		.iter()
+		.filter(|(i, _)| e.form.fields[*i].def.kind == FieldType::Group)
+		.map(|(i, _)| *i)
+		.collect();
+	for g in groups {
+		let Some(area) = rect_of(g).map(|p| Rect::from_min_size(p.control, p.size)) else {
+			continue;
+		};
+		let group = &e.form.fields[g];
+		let whole = moved.contains(&group.field_id);
+		let mut members = group.def.choices.clone();
+		for (i, at) in &placed {
+			let f = &e.form.fields[*i];
+			if *i == g || (!whole && !moved.contains(&f.field_id)) {
+				continue;
+			}
+			let inside =
+				area.contains(Rect::from_min_size(at.control, at.size).center());
+			let listed =
+				members.iter().position(|m| m.eq_ignore_ascii_case(&f.def.name));
+			match (inside, listed) {
+				(true, None) => members.push(f.def.name.clone()),
+				(false, Some(k)) => {
+					members.remove(k);
+				}
+				_ => {}
+			}
+		}
+		if members != group.def.choices {
+			let before = group.clone();
+			e.project.set_group_members(&mut e.form.fields[g], &members)?;
+			let after = e.form.fields[g].clone();
+			match pairs.iter_mut().find(|(b, _)| b.field_id == before.field_id) {
+				Some(pair) => pair.1 = after,
+				None => pairs.push((before, after)),
+			}
+		}
+	}
+	Ok(())
+}
+
+/// Fields that move with these: what is inside a moved group, its groups'
+/// insides too.
+fn with_members(form: &Form, ids: &[i64]) -> Vec<i64> {
+	let mut all: Vec<i64> = ids.to_vec();
+	let mut k = 0;
+	while k < all.len() {
+		let group = form
+			.fields
+			.iter()
+			.find(|f| f.field_id == all[k] && f.def.kind == FieldType::Group);
+		let inside: Vec<i64> = group
+			.map(|g| {
+				form.fields
+					.iter()
+					.filter(|f| {
+						f.page_id == g.page_id
+							&& g.def.choices.iter().any(|m| {
+								f.def.name.eq_ignore_ascii_case(m)
+							})
+					})
+					.map(|f| f.field_id)
+					.collect()
+			})
+			.unwrap_or_default();
+		for id in inside {
+			if !all.contains(&id) {
+				all.push(id);
+			}
+		}
+		k += 1;
+	}
+	all
+}
+
+/// Align or size the selection, or copy / cut / delete / group it.
+pub(super) fn arrange(
+	e: &mut Entry,
+	d: &mut Designer,
+	page_id: i64,
+	how: Arrange,
+) -> Result<(), epi_data::DataError> {
+	let _z = unzoomed();
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
+	let placed = page_fields(&e.form, page_id, page);
+	let chosen = selection(e, d, &placed);
+	if chosen.is_empty() {
+		d.message =
+			"Select fields first: drag a box around them, or Ctrl-click each.".into();
+		return Ok(());
+	}
+	let mut changes: Vec<(usize, Placement)> = Vec::new();
+	match how {
+		Arrange::Stack | Arrange::Row => {
+			let mut order = chosen.clone();
+			if how == Arrange::Stack {
+				order.sort_by(|a, b| a.1.rect().top().total_cmp(&b.1.rect().top()));
+			} else {
+				order.sort_by(|a, b| {
+					a.1.rect().left().total_cmp(&b.1.rect().left())
+				});
+			}
+			let first = order[0].1.rect();
+			let mut next = first.min;
+			for (i, at) in order {
+				let r = at.rect();
+				let moved = at.moved(next - r.min);
+				changes.push((i, moved));
+				next = if how == Arrange::Stack {
+					pos2(first.left(), moved.rect().bottom() + 2.0 * GAP)
+				} else {
+					pos2(moved.rect().right() + 4.0 * GAP, first.top())
+				};
+			}
+		}
+		Arrange::Width(max) | Arrange::Height(max) | Arrange::Size(max) => {
+			let pick = |a: f32, b: f32| if max { a.max(b) } else { a.min(b) };
+			let sized: Vec<_> = chosen
+				.iter()
+				.filter(|(i, _)| e.form.fields[*i].def.kind != FieldType::Label)
+				.collect();
+			let Some(target) = sized
+				.iter()
+				.map(|(_, p)| p.size)
+				.reduce(|a, b| vec2(pick(a.x, b.x), pick(a.y, b.y)))
+			else {
+				return Ok(());
+			};
+			for &&(i, at) in &sized {
+				let mut size = at.size;
+				if matches!(how, Arrange::Width(_) | Arrange::Size(_)) {
+					size.x = target.x;
+				}
+				if matches!(how, Arrange::Height(_) | Arrange::Size(_)) {
+					size.y = target.y;
+				}
+				changes.push((i, Placement { size, ..at }));
+			}
+		}
+		Arrange::Copy | Arrange::Cut => {
+			d.clipboard =
+				chosen.iter().map(|(i, _)| e.form.fields[*i].def.clone()).collect();
+			if how == Arrange::Copy {
+				d.message = format!("{} field(s) copied. Right-click the page and choose Paste.", chosen.len());
+				return Ok(());
+			}
+			return remove_selected(e, d, &chosen);
+		}
+		Arrange::Delete => return remove_selected(e, d, &chosen),
+		Arrange::Group => return make_group(e, d, page, page_id, &chosen),
+	}
+	save_places(e, d, page, page_id, &changes)?;
+	e.reload()
+}
+
+/// Cut or delete selected fields that hold no data (one Undo step); fields
+/// with records are left, and named.
+fn remove_selected(
+	e: &mut Entry,
+	d: &mut Designer,
+	chosen: &[(usize, Placement)],
+) -> Result<(), epi_data::DataError> {
+	let mut gone = Vec::new();
+	let mut kept = Vec::new();
+	for (i, _) in chosen {
+		let f = e.form.fields[*i].clone();
+		if e.project.values_in(&e.form, f.field_id)? > 0 {
+			kept.push(f.def.name.clone());
+		} else {
+			gone.push(f);
+		}
+	}
+	for f in &gone {
+		let form = e.project.form(&e.form.name)?;
+		if form.field(&f.def.name).is_some() {
+			e.project.delete_field(&form, f.field_id)?;
+		}
+	}
+	d.selected.clear();
+	if !kept.is_empty() {
+		d.message = format!(
+			"Kept {} (they hold data; remove each one alone to confirm).",
+			kept.join(", ")
+		);
+	}
+	if !gone.is_empty() {
+		d.history.push(Step::Removed(gone));
+	}
+	e.reload()
+}
+
+/// Insert > Group around the selection: a box with a title, listing them.
+fn make_group(
+	e: &mut Entry,
+	d: &mut Designer,
+	page: Rect,
+	page_id: i64,
+	chosen: &[(usize, Placement)],
+) -> Result<(), epi_data::DataError> {
+	let around = chosen
+		.iter()
+		.map(|(_, p)| p.rect())
+		.reduce(|a, b| a.union(b))
+		.expect("a selection");
+	let mut def = FieldDef::new(&free_name(&e.form, &[], "Group"), "Group", FieldType::Group);
+	def.choices = chosen.iter().map(|(i, _)| e.form.fields[*i].def.name.clone()).collect();
+	def.control_font = Some(FontSpec::new("Noto Sans", "Regular", 8.5));
+	let title = prompt_size(&def).y;
+	let area = Rect::from_min_max(
+		around.min - vec2(8.0, title + 4.0),
+		around.max + vec2(8.0, 8.0),
+	)
+	.intersect(page);
+	def.prompt_position = Some(fraction(page, area.min));
+	(def.left, def.top) = fraction(page, area.min);
+	(def.width, def.height) =
+		((area.width() / page.width()) as f64, (area.height() / page.height()) as f64);
+	let made = e.project.add_field(&e.form.name, page_id, &def)?;
+	d.selected = vec![made.field_id];
+	d.history.push(Step::Added(vec![made.clone()]));
+	e.reload()?;
+	if let Some(f) = e.form.field(&made.def.name) {
+		d.open(crate::design::Draft::of(f.field_id, &f.def));
+		d.arrange = false;
+		d.message = "Group made. Type its title (the question) and save.".into();
+	}
+	Ok(())
+}
+
 fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id: i64) {
+	let mut arranged = None;
 	response.context_menu(|ui| {
 		if ui.button("New Field").clicked() && crate::design::leave(e, d) {
 			let pos = ui.data(|m| m.get_temp::<Vec2>(response.id.with("new-field")));
 			d.open(crate::design::Draft::new_field());
-			d.new_position = pos.map(|p| (page_id, p.to_pos2()));
+			d.new_position = pos.map(|p| (page_id, (p / zoom()).to_pos2()));
 			d.arrange = false;
 			ui.close();
 		}
-		if ui.add_enabled(d.clipboard.is_some(), egui::Button::new("Paste")).clicked() {
+		if ui.add_enabled(!d.clipboard.is_empty(), egui::Button::new("Paste")).clicked() {
 			let offset = ui
 				.data(|m| m.get_temp::<Vec2>(response.id.with("new-field")))
 				.unwrap_or_default();
@@ -463,106 +1326,825 @@ fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id
 			}
 			ui.close();
 		}
+		if !d.selected.is_empty() {
+			ui.separator();
+			arranged = arrange_menu(ui, d.selected.len() > 1);
+		}
+		ui.separator();
 		ui.menu_button("Tabs", |ui| d.tabs.menu(ui));
 	});
+	if let Some(how) = arranged {
+		if let Err(err) = arrange(e, d, page_id, how) {
+			d.message = err.to_string();
+		}
+	}
+}
+
+/// A Format menu dialog that is open.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Format {
+	PageSetup,
+	Grid,
+	Background { draft: Background, all_pages: bool },
+	Font { input: bool, font: FontSpec },
+}
+
+fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
+	let mut align = None;
+	let current =
+		e.form.pages
+			.iter()
+			.find(|p| p.page_id == page_id)
+			.and_then(|p| p.background.clone());
+	let several = d.selected.len() > 1;
+	ui.menu_button("Format", |ui| {
+		ui.menu_button("Alignment", |ui| {
+			for (label, how) in
+				[("As Stack", Arrange::Stack), ("As Table", Arrange::Row)]
+			{
+				if ui.add_enabled(several, egui::Button::new(label)).clicked() {
+					align = Some(how);
+					ui.close();
+				}
+			}
+		});
+		let background = current
+			.unwrap_or(Background { layout: "None".into(), ..Default::default() });
+		let font = |input| Format::Font {
+			input,
+			font: default_font(input).unwrap_or_else(FontSpec::standard),
+		};
+		for (label, open) in [
+			("Page Setup…", Format::PageSetup),
+			("Grid Settings…", Format::Grid),
+			("Background…", Format::Background { draft: background, all_pages: false }),
+			("Set Default Prompt Font…", font(false)),
+			("Set Default Input Font…", font(true)),
+		] {
+			if ui.button(label).clicked() {
+				d.format = Some(open);
+				ui.close();
+			}
+		}
+	});
+	if let Some(how) = align {
+		if let Err(err) = arrange(e, d, page_id, how) {
+			d.message = err.to_string();
+		}
+	}
+}
+
+/// Families offered for fonts. Sieben draws every family with Noto Sans
+/// (and Noto Sans Myanmar); the name is kept so Epi Info 7 shows its own.
+const FAMILIES: &[&str] = &[
+	"Noto Sans",
+	"Segoe UI",
+	"Arial",
+	"Microsoft Sans Serif",
+	"Tahoma",
+	"Times New Roman",
+	"Courier New",
+];
+
+/// Choose a font: family, Bold / Italic, size in points. True when changed.
+pub(super) fn font_picker(ui: &mut Ui, id: &str, font: &mut FontSpec) -> bool {
+	let mut changed = false;
+	ui.horizontal(|ui| {
+		egui::ComboBox::from_id_salt(("font-family", id))
+			.selected_text(&font.family)
+			.show_ui(ui, |ui| {
+				let mut list: Vec<&str> = FAMILIES.to_vec();
+				if !list.iter().any(|f| f.eq_ignore_ascii_case(&font.family)) {
+					list.push(&font.family);
+				}
+				for f in list.into_iter().map(str::to_string).collect::<Vec<_>>() {
+					changed |= ui
+						.selectable_value(&mut font.family, f.clone(), f)
+						.changed();
+				}
+			});
+		let (mut bold, mut italic) = (font.bold(), font.italic());
+		let b = ui
+			.toggle_value(&mut bold, egui::RichText::new("B").strong())
+			.on_hover_text("Bold")
+			.changed();
+		let i = ui
+			.toggle_value(&mut italic, egui::RichText::new("I").italics())
+			.on_hover_text("Italic")
+			.changed();
+		if b || i {
+			font.style = match (bold, italic) {
+				(true, true) => "Bold, Italic",
+				(true, false) => "Bold",
+				(false, true) => "Italic",
+				_ => "Regular",
+			}
+			.into();
+			changed = true;
+		}
+		changed |= ui
+			.add(egui::DragValue::new(&mut font.size)
+				.range(6.0..=48.0)
+				.speed(0.25)
+				.suffix(" pt"))
+			.changed();
+	});
+	changed
+}
+
+/// The open Format dialog (Page Setup, Grid Settings, Background, fonts).
+fn format_dialog(ui: &Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
+	let Some(mut open) = d.format.take() else { return };
+	let mut keep = true;
+	let mut done = false;
+	let title = match &open {
+		Format::PageSetup => "Page Setup",
+		Format::Grid => "Grid Settings",
+		Format::Background { .. } => "Background",
+		Format::Font { input: false, .. } => "Default Prompt Font",
+		Format::Font { input: true, .. } => "Default Input Font",
+	};
+	egui::Window::new(title).collapsible(false).resizable(false).open(&mut keep).show(
+		ui.ctx(),
+		|ui| {
+			done = match &mut open {
+				Format::PageSetup => page_setup_ui(ui, e, d),
+				Format::Grid => grid_ui(ui, d),
+				Format::Background { draft, all_pages } => {
+					background_ui(ui, e, d, page_id, draft, all_pages)
+				}
+				Format::Font { input, font } => default_font_ui(ui, *input, font),
+			};
+		},
+	);
+	if keep && !done {
+		d.format = Some(open);
+	}
+}
+
+/// Format > Page Setup: paper, orientation, default label alignment.
+/// True when closed.
+fn page_setup_ui(ui: &mut Ui, e: &mut Entry, d: &mut Designer) -> bool {
+	let mut paper = e.form.paper;
+	let mut landscape = e.form.landscape;
+	let mut beside = e.form.label_beside;
+	egui::Grid::new("page-setup").num_columns(2).show(ui, |ui| {
+		ui.label("Size");
+		paper_combo(ui, &mut paper);
+		ui.end_row();
+		ui.label("Orientation");
+		ui.horizontal(|ui| {
+			ui.selectable_value(&mut landscape, false, "Portrait");
+			ui.selectable_value(&mut landscape, true, "Landscape");
+		});
+		ui.end_row();
+		ui.label("Default label-field alignment");
+		ui.horizontal(|ui| {
+			ui.selectable_value(&mut beside, false, "Vertical")
+				.on_hover_text("The box below its question");
+			ui.selectable_value(&mut beside, true, "Horizontal")
+				.on_hover_text("The box to the right of its question");
+		});
+		ui.end_row();
+	});
+	if (paper, landscape) != (e.form.paper, e.form.landscape) {
+		if let Err(err) = e.project.set_paper(&mut e.form, paper, landscape) {
+			d.message = err.to_string();
+		}
+	}
+	if beside != e.form.label_beside {
+		if let Err(err) = e.project.set_label_align(&mut e.form, beside) {
+			d.message = err.to_string();
+		}
+	}
+	ui.button("Close").clicked()
+}
+
+fn paper_combo(ui: &mut Ui, paper: &mut (i64, i64)) {
+	let name = PAPERS.iter().find(|(_, s)| s == paper).map_or("Custom", |(name, _)| *name);
+	egui::ComboBox::from_id_salt("paper").selected_text(name).show_ui(ui, |ui| {
+		for &(label, dimensions) in PAPERS {
+			ui.selectable_value(paper, dimensions, label);
+		}
+	});
+}
+
+/// Format > Grid Settings (saved for this computer). True when closed.
+fn grid_ui(ui: &mut Ui, d: &mut Designer) -> bool {
+	let before = (d.grid, d.snap);
+	ui.checkbox(&mut d.snap, "Snap to grid");
+	ui.checkbox(&mut d.grid.show, "Show grid");
+	ui.horizontal(|ui| {
+		ui.label("Grid square size");
+		ui.add(egui::DragValue::new(&mut d.grid.size)
+			.range(2.0..=64.0)
+			.speed(1.0)
+			.suffix(" px"));
+	});
+	ui.add_enabled(d.snap, egui::Checkbox::new(&mut d.grid.snap_prompt, "Snap prompt to grid"));
+	ui.add_enabled(
+		d.snap,
+		egui::Checkbox::new(&mut d.grid.snap_field, "Snap entry field to grid"),
+	);
+	if (d.grid, d.snap) != before {
+		d.grid.save(d.snap);
+	}
+	ui.button("Close").clicked()
+}
+
+/// Format > Background: colour, picture and its layout. True when closed.
+fn background_ui(
+	ui: &mut Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	page_id: i64,
+	draft: &mut Background,
+	all_pages: &mut bool,
+) -> bool {
+	egui::Grid::new("background").num_columns(2).show(ui, |ui| {
+		ui.label("Colour");
+		ui.horizontal(|ui| colour_row(ui, draft));
+		ui.end_row();
+		ui.label("Image");
+		ui.horizontal(|ui| {
+			if ui.button("Choose…").clicked() {
+				d.want_file = Some("background");
+			}
+			image_row(ui, draft);
+		});
+		ui.end_row();
+		ui.label("Image layout");
+		ui.horizontal(|ui| {
+			for l in ["None", "Tile", "Stretch", "Center"] {
+				if ui.selectable_label(draft.layout.eq_ignore_ascii_case(l), l)
+					.clicked()
+				{
+					draft.layout = l.into();
+				}
+			}
+		});
+		ui.end_row();
+	});
+	ui.checkbox(all_pages, "Use on every page of this form");
+	let (ok, cancel) = ui
+		.horizontal(|ui| (ui.button("OK").clicked(), ui.button("Cancel").clicked()))
+		.inner;
+	if ok {
+		let pages: Vec<i64> = if *all_pages {
+			e.form.pages.iter().map(|p| p.page_id).collect()
+		} else {
+			vec![page_id]
+		};
+		let saved = pages
+			.into_iter()
+			.try_for_each(|p| e.project.set_background(p, Some(&*draft)));
+		if let Err(err) = saved.and_then(|()| e.reload()) {
+			d.message = err.to_string();
+		}
+	}
+	ok || cancel
+}
+
+fn colour_row(ui: &mut Ui, draft: &mut Background) {
+	let [a, r, g, b] = draft.color.unwrap_or(0xFFFF_FFFF).to_be_bytes();
+	let mut c = Color32::from_rgba_unmultiplied(r, g, b, a);
+	if ui.color_edit_button_srgba(&mut c).changed() {
+		draft.color = Some(u32::from_be_bytes([255, c.r(), c.g(), c.b()]));
+	}
+	if ui.add_enabled(draft.color.is_some(), egui::Button::new("Clear Color")).clicked() {
+		draft.color = None;
+	}
+}
+
+fn image_row(ui: &mut Ui, draft: &mut Background) {
+	if ui.add_enabled(draft.image.is_some(), egui::Button::new("Clear Image")).clicked() {
+		draft.image = None;
+	}
+	let Some(bytes) = &draft.image else { return };
+	match picture(ui.ctx(), bytes) {
+		Ok(t) => {
+			let s = t.size_vec2();
+			ui.label(format!("{} × {} px", s.x, s.y));
+		}
+		Err(err) => {
+			ui.colored_label(ui.visuals().error_fg_color, err);
+		}
+	}
+}
+
+/// Format > Set Default Prompt / Input Font. True when closed.
+fn default_font_ui(ui: &mut Ui, input: bool, font: &mut FontSpec) -> bool {
+	font_picker(ui, "default", font);
+	let _z = unzoomed();
+	let sample = egui::RichText::new("Sample: What is your age?")
+		.font(font_of(Some(font), "Sample"));
+	ui.label(if font.italic() { sample.italics() } else { sample });
+	ui.label(
+		egui::RichText::new(
+			"New fields use this font. Every family is drawn with Noto Sans here; the name is kept for Epi Info 7.",
+		)
+		.small()
+		.weak(),
+	);
+	let (ok, cancel) = ui
+		.horizontal(|ui| (ui.button("OK").clicked(), ui.button("Cancel").clicked()))
+		.inner;
+	if ok {
+		save_default_font(input, font);
+	}
+	ok || cancel
+}
+
+/// A drag in progress on the canvas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Part {
+	/// The question (or a group's title, a label): the whole field moves.
+	Whole,
+	/// The box alone (or, with Shift, the question alone).
+	Control,
+	Prompt,
+	/// A resize grip: (width, height).
+	Resize(bool, bool),
+}
+
+/// What happened to fields this frame.
+#[derive(Default)]
+struct Gestures {
+	/// (field, part, delta so far, released)
+	drag: Option<(usize, Part, Vec2, bool)>,
+	click: Option<(usize, bool)>,
+	double: Option<usize>,
+	action: Option<(usize, FieldAction)>,
+	arrange: Option<Arrange>,
+	tab: Option<usize>,
+}
+
+fn grips(rect: Rect) -> [(Pos2, bool, bool, egui::CursorIcon); 3] {
+	[
+		(rect.right_center(), true, false, egui::CursorIcon::ResizeHorizontal),
+		(rect.center_bottom(), false, true, egui::CursorIcon::ResizeVertical),
+		(rect.max, true, true, egui::CursorIcon::ResizeNwSe),
+	]
+}
+
+/// Give each field its handles: question, box, grips (a group: its title
+/// strip and grips), and gather what the pointer did.
+fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)], g: &mut Gestures) {
+	let editing_tabs = d.tabs.next.is_some();
+	let several = d.selected.len() > 1;
+	// groups first: fields inside them are on top and win the pointer
+	let mut order: Vec<&(usize, Placement)> = placed.iter().collect();
+	order.sort_by_key(|(i, _)| e.form.fields[*i].def.kind != FieldType::Group);
+	for &(i, at) in order {
+		let field = &e.form.fields[i];
+		if editing_tabs {
+			continue;
+		}
+		let id = egui::Id::unique(("designer-field", field.page_id, field.field_id));
+		let parts: Vec<(Rect, Part)> = match field.def.kind {
+			FieldType::Group => vec![(
+				group_handle(Rect::from_min_size(at.control, at.size), &field.def),
+				Part::Whole,
+			)],
+			_ if at.single => {
+				vec![(Rect::from_min_size(at.control, at.size), Part::Whole)]
+			}
+			_ => vec![
+				(Rect::from_min_size(at.control, at.size), Part::Control),
+				(Rect::from_min_size(at.prompt, at.label), Part::Whole),
+			],
+		};
+		for (rect, part) in parts {
+			let r = ui
+				.interact(
+					rect,
+					id.with(format!("{part:?}")),
+					Sense::click_and_drag(),
+				)
+				.on_hover_cursor(egui::CursorIcon::Grab);
+			let selected = d.selected.contains(&field.field_id);
+			let (action, arranged) = field_menu(&r, several && selected);
+			if r.secondary_clicked() && !selected {
+				g.click = Some((i, false));
+			}
+			if let Some(a) = action {
+				g.action = Some((i, a));
+			}
+			if arranged.is_some() {
+				g.arrange = arranged;
+			}
+			if r.double_clicked() {
+				g.double = Some(i);
+			} else if r.clicked() {
+				g.click = Some((
+					i,
+					ui.input(|x| x.modifiers.command || x.modifiers.ctrl),
+				));
+			}
+			let shift = ui.input(|x| x.modifiers.shift);
+			let part = match part {
+				Part::Whole if shift && !at.single => Part::Prompt,
+				p => p,
+			};
+			if let Some(drag) = drag_of(ui, &r, i, part) {
+				g.drag = Some(drag);
+			}
+		}
+		let rect = Rect::from_min_size(at.control, at.size);
+		// grips: on a selected field, or a field under the pointer (a group
+		// only when selected: the pointer is inside it all the time)
+		let show = d.selected.contains(&field.field_id)
+			|| (field.def.kind != FieldType::Group
+				&& ui.rect_contains_pointer(rect.expand(6.0)));
+		for (pos, w, h, cursor) in grips(rect) {
+			let grip = Rect::from_center_size(pos, Vec2::splat(9.0));
+			let r = ui
+				.interact(grip, id.with(("resize", w, h)), Sense::drag())
+				.on_hover_cursor(cursor);
+			if show || r.dragged() {
+				ui.painter().rect_filled(
+					grip.shrink(2.0),
+					0.0,
+					ui.visuals().text_color(),
+				);
+			}
+			if let Some(drag) = drag_of(ui, &r, i, Part::Resize(w, h)) {
+				g.drag = Some(drag);
+			}
+		}
+	}
+}
+
+/// A drag on one handle: how far so far, and whether it was let go. egui
+/// forgets the distance on the frame the button is released, so the last
+/// one is kept.
+fn drag_of(ui: &Ui, r: &egui::Response, i: usize, part: Part) -> Option<(usize, Part, Vec2, bool)> {
+	if r.drag_stopped() {
+		let delta = ui.data_mut(|m| m.remove_temp::<Vec2>(r.id)).or(r.total_drag_delta())?;
+		return Some((i, part, delta, true));
+	}
+	if r.dragged() {
+		let delta = r.total_drag_delta()?;
+		ui.data_mut(|m| m.insert_temp(r.id, delta));
+		return Some((i, part, delta, false));
+	}
+	None
+}
+
+/// Where fields stand while a drag is under way (or when it ends).
+fn dragged_places(
+	e: &Entry,
+	d: &Designer,
+	page: Rect,
+	placed: &[(usize, Placement)],
+	(i, part, delta, _): (usize, Part, Vec2, bool),
+) -> Vec<(usize, Placement)> {
+	let Some(&(_, at)) = placed.iter().find(|(k, _)| *k == i) else { return Vec::new() };
+	let snap = Snap::of(d);
+	let id = e.form.fields[i].field_id;
+	match part {
+		Part::Resize(w, h) => {
+			let mut size = at.size;
+			if w {
+				size.x = (at.size.x + delta.x)
+					.clamp(8.0, page.right() - at.control.x);
+			}
+			if h {
+				size.y = (at.size.y + delta.y)
+					.clamp(8.0, page.bottom() - at.control.y);
+			}
+			if snap.on && snap.field {
+				let far = snap.point(page, at.control + size);
+				size = (far - at.control).max(Vec2::splat(8.0));
+			}
+			vec![(i, Placement { size, ..at })]
+		}
+		Part::Control | Part::Prompt
+			if d.selected.len() <= 1 || !d.selected.contains(&id) =>
+		{
+			let fixed = if part == Part::Prompt {
+				Rect::from_min_size(at.control, at.size)
+			} else {
+				Rect::from_min_size(at.prompt, at.label)
+			};
+			let (origin, size) = if part == Part::Prompt {
+				(at.prompt, at.label)
+			} else {
+				(at.control, at.size)
+			};
+			let mut target = origin + delta;
+			if snap.on
+				&& ((part == Part::Prompt && snap.prompt)
+					|| (part == Part::Control && snap.field))
+			{
+				target = snap.point(page, target);
+			}
+			let pos = keep_near(page, target, size, fixed);
+			let mut next = at;
+			if part == Part::Prompt {
+				next.prompt = pos;
+			} else {
+				next.control = pos;
+			}
+			vec![(i, next)]
+		}
+		_ => {
+			let start: Vec<i64> = if d.selected.contains(&id) {
+				d.selected.clone()
+			} else {
+				vec![id]
+			};
+			let ids = with_members(&e.form, &start);
+			let set: Vec<(usize, Placement)> = placed
+				.iter()
+				.filter(|(k, _)| ids.contains(&e.form.fields[*k].field_id))
+				.copied()
+				.collect();
+			let places: Vec<Placement> = set.iter().map(|(_, p)| *p).collect();
+			let by = snapped(page, &places, at, delta, snap);
+			set.into_iter().map(|(k, p)| (k, p.moved(by))).collect()
+		}
+	}
 }
 
 pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	let Some(page_id) = e.form.pages.get(d.page).map(|p| p.page_id) else { return };
-	ui.horizontal(|ui| {
-		ui.heading(&e.form.pages[d.page].name);
-		if d.tabs.page != Some(page_id) {
-			d.tabs = Tabs { page: Some(page_id), ..Default::default() };
+	let fit = ((ui.available_width() - 24.0) / page_size(&e.form).x).clamp(0.5, 3.0);
+	let z = d.zoom.unwrap_or(fit);
+	if d.tabs.page != Some(page_id) {
+		if d.tabs.page.is_some() {
+			d.selected.clear(); // another page: its own selection
 		}
-		ui.menu_button("Tabs", |ui| d.tabs.menu(ui));
-		paper_menu(ui, e, d);
-		if let Err(err) = d.history.toolbar(ui,e) { d.message = err.to_string(); }
-		ui.checkbox(&mut d.snap, "Snap to grid");
-		ui.label("Right-click to add a field").on_hover_text("Drag a prompt to move the field. Drag the box or Shift-drag the prompt to adjust their spacing.");
-	});
-	if let Some(next) = d.tabs.next {
-		ui.horizontal(|ui| {
-			if d.tabs.anchor {
-				ui.label("Click the number to continue after.");
-			} else {
-				ui.label(format!("Click the field for tab position {}.", next + 1));
-			}
-			if ui.button("Done").clicked() {
-				d.tabs.next = None;
-				d.tabs.anchor = false;
-			}
-		});
+		d.tabs = Tabs { page: Some(page_id), ..Default::default() };
 	}
+	toolbar(ui, e, d, page_id);
+	format_dialog(ui, e, d, page_id);
+	tab_hint(ui, d);
 	if !d.message.is_empty() {
 		ui.label(&d.message);
 	}
+	let _z = set_zoom(z);
 	egui::ScrollArea::both().id_salt("design-page").show(ui, |ui| {
-		let (page, response) = ui.allocate_exact_size(page_size(&e.form), Sense::click());
-		ui.painter().rect_filled(page, 0.0, ui.visuals().extreme_bg_color);
-		grid_dots(ui, page);
-		let mut change = None;
-		let mut selected = None;
-		let mut command = None;
-		for (i, place) in page_fields(&e.form, page_id, page) {
-			let field = &e.form.fields[i];
-			ui.expand_to_include_rect(Rect::from_min_size(place.control, place.size));
-			let (movement, action) =
-				handles(ui, page, field, place, d.snap, d.tabs.next.is_none());
-			if let Some(next) = movement {
-				change = Some((i, next));
-			}
-			if let Some(action) = action {
-				command = Some((i, action, place));
-			}
-			if d.tabs.show
-				&& field.def.kind != FieldType::Group
-				&& tab_marker(ui, field, place, d.tabs.next.is_some())
-			{
-				selected = Some(i);
-			}
+		let (page, response) = ui.allocate_exact_size(
+			(page_size(&e.form) * z).round(),
+			Sense::click_and_drag(),
+		);
+		let background =
+			e.form.pages
+				.iter()
+				.find(|p| p.page_id == page_id)
+				.and_then(|p| p.background.as_ref());
+		paint_background(ui, page, background);
+		if d.grid.show {
+			grid_dots(ui, page, d.grid.size * z);
 		}
-		if let Some((i, action, place)) = command {
-			if let Err(err) = apply_field_action(e, d, i, action, place, page) {
-				d.message = err.to_string();
-			}
-		}
-		if let Some(i) = selected {
-			if let Err(err) = d.tabs.select(e, i) {
-				d.message = err.to_string();
-			}
-		}
-		if let Some(pos) = response.interact_pointer_pos() {
-			if response.secondary_clicked() {
-				ui.data_mut(|m| {
-					m.insert_temp(response.id.with("new-field"), pos - page.min)
-				});
-			}
-			if response.clicked() && d.tabs.next.is_none() {
-				change = place_selected(&e.form, d, page_id, page, pos);
-			}
-		}
+		let placed = page_fields(&e.form, page_id, page);
+		d.selected
+			.retain(|id| placed.iter().any(|(i, _)| e.form.fields[*i].field_id == *id));
+		let mut g = Gestures::default();
+		interact(ui, e, d, &placed, &mut g);
+		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
+		band_select(ui, e, d, &response, &placed);
+		page_click(ui, e, d, &response, page, page_id);
 		page_menu(&response, e, d, page_id);
-		if let Some((i, next)) = change {
-			let before = e.form.fields[i].clone();
-			d.message = match e.project.position_and_size(
-				&mut e.form.fields[i],
-				fraction(page, next.prompt),
-				fraction(page, next.control),
-				(
-					next.size.x as f64 / page.width() as f64,
-					next.size.y as f64 / page.height() as f64,
-				),
-			) {
-				Ok(()) => {
-					d.history.record(before, &e.form.fields[i]);
-					String::new()
-				}
-				Err(err) => err.to_string(),
-			};
+		handle_gestures(e, d, page, page_id, &placed, g);
+	});
+}
+
+fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
+	ui.horizontal(|ui| {
+		ui.heading(&e.form.pages[d.page].name);
+		format_menu(ui, e, d, page_id);
+		ui.menu_button("Tabs", |ui| d.tabs.menu(ui));
+		let label = ZOOMS.iter().find(|(_, v)| *v == d.zoom).map_or("Zoom", |(n, _)| *n);
+		egui::ComboBox::from_id_salt("designer-zoom").selected_text(label).width(90.0).show_ui(ui, |ui| {
+			for &(name, value) in ZOOMS {
+				ui.selectable_value(&mut d.zoom, value, name);
+			}
+		});
+		if ui
+			.button("Preview")
+			.on_hover_text("This page as it will look, in the browser (fields work; Tab follows the tab order)")
+			.clicked()
+		{
+			d.message = crate::preview::open(e, page_id);
+		}
+		if let Err(err) = d.history.toolbar(ui, e) {
+			d.message = err.to_string();
+		}
+		let hint = match d.selected.len() {
+			0 => "Right-click to add a field".to_string(),
+			1 => "1 selected · right-click for more".to_string(),
+			n => format!("{n} selected · right-click to align or size"),
+		};
+		ui.label(hint).on_hover_text(
+			"Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. \
+			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
+		);
+	});
+}
+
+fn tab_hint(ui: &mut Ui, d: &mut Designer) {
+	let Some(next) = d.tabs.next else { return };
+	ui.horizontal(|ui| {
+		if d.tabs.anchor {
+			ui.label("Click the number to continue after.");
+		} else {
+			ui.label(format!("Click the field for tab position {}.", next + 1));
+		}
+		if ui.button("Done").clicked() {
+			d.tabs.next = None;
+			d.tabs.anchor = false;
 		}
 	});
 }
 
+/// Draw the page's fields (where a drag would put them); the field whose
+/// tab number was clicked, when setting the tab order.
+fn paint_page(
+	ui: &mut Ui,
+	e: &Entry,
+	d: &Designer,
+	page: Rect,
+	placed: &[(usize, Placement)],
+	drag: Option<(usize, Part, Vec2, bool)>,
+) -> Option<usize> {
+	let preview = drag.map(|drag| dragged_places(e, d, page, placed, drag)).unwrap_or_default();
+	let shown = |i: usize, at: Placement| {
+		preview.iter().find(|(k, _)| *k == i).map_or(at, |(_, p)| *p)
+	};
+	for &(i, at) in placed {
+		let f = &e.form.fields[i];
+		if f.def.kind == FieldType::Group {
+			let at = shown(i, at);
+			paint_group(
+				ui,
+				Rect::from_min_size(at.control, at.size),
+				&f.def,
+				d.selected.contains(&f.field_id),
+			);
+		}
+	}
+	let mut tab = None;
+	let selection = egui::Stroke::new(1.5, ui.visuals().selection.stroke.color);
+	for &(i, at) in placed {
+		let f = &e.form.fields[i];
+		let at = shown(i, at);
+		ui.expand_to_include_rect(at.rect());
+		if f.def.kind == FieldType::Group {
+			continue;
+		}
+		paint_field(ui, f, at);
+		if d.selected.contains(&f.field_id) {
+			ui.painter().rect_stroke(
+				at.rect().expand(2.0),
+				2.0,
+				selection,
+				egui::StrokeKind::Outside,
+			);
+		}
+		if d.tabs.show && tab_marker(ui, f, at, d.tabs.next.is_some()) {
+			tab = Some(i);
+		}
+	}
+	tab
+}
+
+/// A box drawn on an empty spot selects what it touches (Ctrl adds).
+fn band_select(
+	ui: &Ui,
+	e: &Entry,
+	d: &mut Designer,
+	response: &egui::Response,
+	placed: &[(usize, Placement)],
+) {
+	let band_id = response.id.with("band");
+	if response.drag_started() && d.tabs.next.is_none() {
+		let start =
+			ui.input(|i| i.pointer.press_origin()).or(response.interact_pointer_pos());
+		if let Some(p) = start {
+			ui.data_mut(|m| m.insert_temp(band_id, p));
+		}
+	}
+	let start = ui.data(|m| m.get_temp::<Pos2>(band_id));
+	let (Some(start), Some(now)) = (start, ui.input(|i| i.pointer.interact_pos())) else {
+		return;
+	};
+	let band = Rect::from_two_pos(start, now);
+	if response.dragged() {
+		let color = ui.visuals().selection.stroke.color;
+		let stroke = egui::Stroke::new(1.0, color);
+		ui.painter().rect(
+			band,
+			0.0,
+			color.gamma_multiply(0.12),
+			stroke,
+			egui::StrokeKind::Inside,
+		);
+	}
+	if !response.drag_stopped() {
+		return;
+	}
+	ui.data_mut(|m| m.remove_temp::<Pos2>(band_id));
+	if !ui.input(|i| i.modifiers.command || i.modifiers.ctrl) {
+		d.selected.clear();
+	}
+	for &(i, at) in placed {
+		let f = &e.form.fields[i];
+		let touched = if f.def.kind == FieldType::Group {
+			band.contains_rect(Rect::from_min_size(at.control, at.size))
+		} else {
+			band.intersects(at.rect())
+		};
+		if touched && !d.selected.contains(&f.field_id) {
+			d.selected.push(f.field_id);
+		}
+	}
+}
+
+/// A click on an empty spot: clear the selection (and place the field open
+/// in Properties there, if it has no place yet); a right-click remembers
+/// where, for New Field and Paste.
+fn page_click(
+	ui: &Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	response: &egui::Response,
+	page: Rect,
+	page_id: i64,
+) {
+	let Some(pos) = response.interact_pointer_pos() else { return };
+	if response.secondary_clicked() {
+		ui.data_mut(|m| m.insert_temp(response.id.with("new-field"), pos - page.min));
+	}
+	if !response.clicked() || d.tabs.next.is_some() {
+		return;
+	}
+	d.selected.clear();
+	let Some((i, next)) = place_selected(&e.form, d, page_id, page, pos) else { return };
+	if let Err(err) = save_places(e, d, page, page_id, &[(i, next)]) {
+		d.message = err.to_string();
+	}
+}
+
+fn handle_gestures(
+	e: &mut Entry,
+	d: &mut Designer,
+	page: Rect,
+	page_id: i64,
+	placed: &[(usize, Placement)],
+	g: Gestures,
+) {
+	let mut problem = None;
+	if let Some((i, add)) = g.click {
+		let id = e.form.fields[i].field_id;
+		if add {
+			match d.selected.iter().position(|x| *x == id) {
+				Some(k) => {
+					d.selected.remove(k);
+				}
+				None => d.selected.push(id),
+			}
+		} else {
+			d.selected = vec![id];
+		}
+	}
+	if let Some(i) = g.double {
+		d.selected = vec![e.form.fields[i].field_id];
+		if let Some(&(_, at)) = placed.iter().find(|(k, _)| *k == i) {
+			problem = apply_field_action(e, d, i, FieldAction::Properties, at, page)
+				.err();
+		}
+	}
+	if let Some((i, part, delta, true)) = g.drag {
+		let id = e.form.fields[i].field_id;
+		if !d.selected.contains(&id) {
+			d.selected = vec![id];
+		}
+		if delta != Vec2::ZERO || matches!(part, Part::Resize(..)) {
+			let changes = dragged_places(e, d, page, placed, (i, part, delta, true));
+			problem = save_places(e, d, page, page_id, &changes).err().or(problem);
+		}
+	}
+	if let Some((i, action)) = g.action {
+		d.selected = vec![e.form.fields[i].field_id];
+		if let Some(&(_, at)) = placed.iter().find(|(k, _)| *k == i) {
+			problem = apply_field_action(e, d, i, action, at, page).err().or(problem);
+		}
+	}
+	if let Some(how) = g.arrange {
+		problem = arrange(e, d, page_id, how).err().or(problem);
+	}
+	if let Some(i) = g.tab {
+		problem = d.tabs.select(e, i).err().or(problem);
+	}
+	if let Some(err) = problem {
+		d.message = err.to_string();
+	}
+}
+
+/// Clicking the page puts the field open in Properties there, when it has
+/// no place on the page yet.
 fn place_selected(
 	form: &Form,
 	d: &mut Designer,
@@ -570,148 +2152,89 @@ fn place_selected(
 	page: Rect,
 	pos: Pos2,
 ) -> Option<(usize, Placement)> {
-	let Some((i, field)) =
+	let (i, field) =
 		form.fields.iter().enumerate().find(|(_, f)| {
 			f.page_id == page_id && Some(f.field_id) == d.draft.field_id
-		})
-	else {
-		d.message = "Select a saved field on this page first.".into();
+		})?;
+	if field.def.prompt_position.is_some() {
 		return None;
+	}
+	let start = initial(page, &field.def, form.label_beside);
+	Some((i, start.shift(page, pos - start.prompt, Snap::of(d))))
+}
+
+/// A question's text, a label, or a related-form button, and its box.
+fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
+	let def = &field.def;
+	let text = prompt_text(def);
+	match def.kind {
+		FieldType::Related => {
+			let rect = Rect::from_min_size(at.control, at.size);
+			let button = &ui.visuals().widgets.inactive;
+			ui.painter().rect(
+				rect,
+				2.0,
+				button.bg_fill,
+				button.bg_stroke,
+				egui::StrokeKind::Inside,
+			);
+			let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+			painter.text(
+				rect.center(),
+				egui::Align2::CENTER_CENTER,
+				text,
+				title_font(def),
+				ui.visuals().text_color(),
+			);
+		}
+		FieldType::Label => paint_text(
+			ui,
+			Rect::from_min_size(at.control, at.size.max(at.label)),
+			def,
+			text,
+		),
+		FieldType::Checkbox if at.single => {
+			draw_control(ui, at.control, at.size, def);
+			let side = (at.size.y - 4.0).clamp(8.0, 18.0);
+			let y = at.control.y + (at.size.y - at.label.y) / 2.0;
+			let rect = Rect::from_min_size(
+				pos2(at.control.x + side + 8.0, y),
+				vec2(at.size.x - side - 8.0, at.label.y),
+			);
+			paint_text(ui, rect, def, text);
+		}
+		_ => {
+			paint_text(ui, Rect::from_min_size(at.prompt, at.label), def, text);
+			draw_control(ui, at.control, at.size, def);
+		}
+	}
+}
+
+/// Text at the top left of its place, in the field's font (Bold, Italic).
+fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str) {
+	// not cut to the estimated width: Windows labels grow to fit
+	let painter = ui.painter().clone();
+	let mut job = egui::text::LayoutJob::default();
+	let format = egui::TextFormat {
+		font_id: title_font(def),
+		color: ui.visuals().text_color(),
+		italics: title_spec(def).is_some_and(FontSpec::italic),
+		..Default::default()
 	};
-	let start = Placement::read(page, field).unwrap_or_else(|| initial(page, &field.def));
-	Some((i, start.shift(page, pos - start.prompt, false, d.snap)))
-}
-
-/// The edge and corner grips resize independently of the prompt.
-fn resize(ui: &mut Ui, page: Rect, field: &StoredField, place: Placement) -> Option<(Vec2, bool)> {
-	let rect = Rect::from_min_size(place.control, place.size);
-	let grips = [
-		(rect.right_center(), true, false, egui::CursorIcon::ResizeHorizontal),
-		(rect.center_bottom(), false, true, egui::CursorIcon::ResizeVertical),
-		(rect.max, true, true, egui::CursorIcon::ResizeNwSe),
-	];
-	for (pos, horizontal, vertical, cursor) in grips {
-		let id = ui.scope_id().with(("resize", field.field_id, horizontal, vertical));
-		let grip = Rect::from_center_size(pos, Vec2::splat(9.0));
-		let r = ui.interact(grip, id, Sense::drag()).on_hover_cursor(cursor);
-		if r.dragged() || r.drag_stopped() || ui.rect_contains_pointer(rect.expand(6.0)) {
-			ui.painter().rect_filled(grip.shrink(2.0), 0.0, ui.visuals().text_color());
-		}
-		if r.dragged() || r.drag_stopped() {
-			let pointer = r.interact_pointer_pos()?;
-			let mut size = place.size;
-			if horizontal {
-				size.x = (pointer.x.min(page.right()) - rect.left()).max(8.0);
-			}
-			if vertical {
-				size.y = (pointer.y.min(page.bottom()) - rect.top()).max(8.0);
-			}
-			return Some((size, r.drag_stopped()));
-		}
-	}
-	None
-}
-
-fn handles(
-	ui: &mut Ui,
-	page: Rect,
-	field: &StoredField,
-	place: Placement,
-	snap: bool,
-	drag: bool,
-) -> (Option<Placement>, Option<FieldAction>) {
-	let mut action = None;
-	let prompt = if field.def.prompt.is_empty() { &field.def.name } else { &field.def.prompt };
-	let mut next = place;
-	let mut save = false;
-	let paired = !single(field.def.kind);
-	for prompt_only in [false, true] {
-		if !drag || (prompt_only && !paired) {
-			continue;
-		}
-		let (origin, size) = if prompt_only {
-			(place.prompt, vec2(prompt_width(&field.def), PROMPT.y))
-		} else {
-			(place.control, place.size)
-		};
-		let id = ui.scope_id().with((field.page_id, field.field_id, prompt_only));
-		let r = ui
-			.interact(Rect::from_min_size(origin, size), id, Sense::drag())
-			.on_hover_cursor(egui::CursorIcon::Grab);
-		action = field_menu(&r).or(action);
-		let delta = if r.drag_stopped() {
-			save = true;
-			ui.data_mut(|m| m.remove_temp::<Vec2>(id))
-		} else {
-			r.total_drag_delta().inspect(|d| {
-				ui.data_mut(|m| m.insert_temp(id, *d));
-			})
-		};
-		let Some(delta) = delta else { continue };
-		if !paired || (prompt_only && !ui.input(|i| i.modifiers.shift)) {
-			next = place.shift(page, delta, false, snap);
-			continue;
-		}
-		let fixed = if prompt_only {
-			Rect::from_min_size(place.control, place.size)
-		} else {
-			Rect::from_min_size(place.prompt, vec2(prompt_width(&field.def), PROMPT.y))
-		};
-		let mut target = origin + delta;
-		if snap {
-			let p = target - page.min;
-			target = page.min + vec2((p.x / GRID).round(), (p.y / GRID).round()) * GRID;
-		}
-		let pos = keep_near(page, target, size, fixed);
-		if prompt_only {
-			next.prompt = pos;
-		} else {
-			next.control = pos;
-		}
-	}
-	if let Some((size, released)) = drag.then(|| resize(ui, page, field, place)).flatten() {
-		next.size = size;
-		save = released;
-	}
-
-	if paired {
-		handle(ui, next.prompt, vec2(prompt_width(&field.def), PROMPT.y), prompt);
-		draw_control(ui, next.control, next.size, &field.def);
-	} else {
-		let rect = Rect::from_min_size(next.control, next.size);
-		match field.def.kind {
-			FieldType::Related => {
-				let button = &ui.visuals().widgets.inactive;
-				ui.painter().rect(
-					rect,
-					2.0,
-					button.bg_fill,
-					button.bg_stroke,
-					egui::StrokeKind::Inside,
-				);
-			}
-			FieldType::Group => {
-				ui.painter().rect_stroke(
-					rect,
-					2.0,
-					ui.visuals().widgets.inactive.bg_stroke,
-					egui::StrokeKind::Inside,
-				);
-			}
-			_ => {}
-		}
-		handle(ui, next.control, next.size, prompt);
-	}
-	(save.then_some(next), action)
+	job.append(text, 0.0, format);
+	// a label breaks only where its text does, as Epi Info 7's labels grow
+	job.wrap.max_width = f32::INFINITY;
+	let galley = painter.layout_job(job);
+	painter.galley(rect.min, galley, ui.visuals().text_color());
 }
 
 /// Draw the control face without giving a design click to a data-entry widget.
-fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &epi_data::project::FieldDef) {
+fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &FieldDef) {
 	let rect = Rect::from_min_size(pos, size);
 	let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
 	let stroke = egui::Stroke::new(1.0, ui.visuals().weak_text_color());
 	let ink = ui.visuals().text_color();
-	let font = egui::TextStyle::Body.resolve(ui.style());
+	let font = font_of(def.control_font.as_ref(), "");
 	let outline = |r| {
 		painter.rect(r, 2.0, ui.visuals().panel_fill, stroke, egui::StrokeKind::Inside);
 	};
@@ -724,16 +2247,21 @@ fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &epi_data::project::FieldDe
 			ink,
 		);
 	};
+	let mid = size.y.min(28.0) / 2.0;
 	match def.kind {
 		FieldType::Checkbox => {
-			outline(Rect::from_min_size(pos + vec2(2.0, 5.0), Vec2::splat(18.0)))
+			let side = (size.y - 4.0).clamp(8.0, 18.0);
+			outline(Rect::from_min_size(
+				pos + vec2(2.0, (size.y - side) / 2.0),
+				Vec2::splat(side),
+			))
 		}
 		FieldType::Option => {
 			let mut x = 4.0;
 			for label in &def.choices {
-				painter.circle_stroke(pos + vec2(x + 6.0, 14.0), 6.0, stroke);
+				painter.circle_stroke(pos + vec2(x + 6.0, mid), 6.0, stroke);
 				let r = painter.text(
-					pos + vec2(x + 16.0, 14.0),
+					pos + vec2(x + 16.0, mid),
 					egui::Align2::LEFT_CENTER,
 					label,
 					font.clone(),
@@ -750,20 +2278,20 @@ fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &epi_data::project::FieldDe
 		| FieldType::LegalValues
 		| FieldType::CommentLegal => {
 			outline(rect);
-			let mid = rect.right_center() - vec2(12.0, 0.0);
+			let m = rect.right_center() - vec2(10.0, 0.0);
 			painter.add(egui::Shape::convex_polygon(
-				vec![
-					mid + vec2(-4.0, -2.0),
-					mid + vec2(4.0, -2.0),
-					mid + vec2(0.0, 3.0),
-				],
+				vec![m + vec2(-4.0, -2.0), m + vec2(4.0, -2.0), m + vec2(0.0, 3.0)],
 				ink,
 				egui::Stroke::NONE,
 			));
 		}
 		FieldType::Grid => {
 			outline(rect);
-			painter.hline(rect.x_range(), rect.center().y, stroke);
+			painter.hline(
+				rect.x_range(),
+				rect.top() + mid.min(rect.height() / 2.0),
+				stroke,
+			);
 			for part in 1..3 {
 				painter.vline(
 					pos.x + size.x * part as f32 / 3.0,
@@ -801,19 +2329,9 @@ fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &epi_data::project::FieldDe
 	}
 }
 
-fn handle(ui: &Ui, pos: Pos2, size: Vec2, text: &str) {
-	let rect = Rect::from_min_size(pos, size);
-	let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-
-	painter.text(
-		rect.left_center() + vec2(5.0, 0.0),
-		egui::Align2::LEFT_CENTER,
-		text,
-		egui::TextStyle::Body.resolve(ui.style()),
-		ui.visuals().text_color(),
-	);
-}
-
+/// The data-entry page laid out as designed: each question and box where
+/// the Form Designer put it, in its stored font, with group boxes and the
+/// page's background.
 pub(super) fn entry(
 	ui: &mut Ui,
 	id: &str,
@@ -828,29 +2346,67 @@ pub(super) fn entry(
 	let mut bottom = start.y;
 	let mut clicked = None;
 	let page_id = page_id?;
+	let background = form
+		.pages
+		.iter()
+		.find(|p| p.page_id == page_id)
+		.and_then(|p| p.background.as_ref());
+	if background.is_some() {
+		paint_background(ui, page, background);
+	}
 	let custom = form.fields.iter().any(|f| f.page_id == page_id && f.layout_index.is_some());
-	for (i, place) in page_fields(form, page_id, page) {
+	let placed = page_fields(form, page_id, page);
+	let visible = |i: usize| {
 		let f = &form.fields[i];
-		if (!custom && f.def.prompt_position.is_none())
-			|| !extra.shown.get(i).copied().unwrap_or(true)
-		{
+		(custom || f.def.prompt_position.is_some())
+			&& extra.shown.get(i).copied().unwrap_or(true)
+	};
+	for &(i, at) in &placed {
+		let f = &form.fields[i];
+		if f.def.kind == FieldType::Group && visible(i) {
+			let rect = Rect::from_min_size(at.control, at.size);
+			paint_group(ui, rect, &f.def, false);
+			bottom = bottom.max(rect.bottom());
+		}
+	}
+	for (i, at) in placed {
+		let f = &form.fields[i];
+		if !visible(i) || f.def.kind == FieldType::Group {
 			continue;
 		}
-		let mut child = |pos, size| {
-			ui.new_child(
+		let mut child = |pos, size, font: egui::FontId| {
+			let mut c = ui.new_child(
 				UiBuilder::new()
 					.max_rect(Rect::from_min_size(pos, size))
 					.layout(egui::Layout::top_down(egui::Align::Min)),
-			)
+			);
+			c.style_mut().override_font_id = Some(font);
+			c.spacing_mut().interact_size.y =
+				c.spacing().interact_size.y.min(size.y.max(12.0));
+			c
 		};
 		if f.def.kind != FieldType::Related {
-			let pos = if single(f.def.kind) { place.control } else { place.prompt };
-			let mut prompt = child(pos, PROMPT);
+			let (pos, size) = if at.single && f.def.kind == FieldType::Checkbox {
+				// the text beside the box, as Epi Info 7 shows a check box
+				(
+					at.control + vec2(28.0, 0.0),
+					vec2((at.size.x - 28.0).max(40.0), at.size.y),
+				)
+			} else if at.single {
+				(at.control, at.size.max(at.label))
+			} else {
+				(at.prompt, at.label.max(PROMPT * vec2(0.0, 1.0)))
+			};
+			let mut prompt = child(pos, size + vec2(40.0, 0.0), title_font(&f.def));
 			cell_prompt(&mut prompt, &f.def, extra, i);
 			bottom = bottom.max(prompt.min_rect().bottom());
 		}
-		if !matches!(f.def.kind, FieldType::Label | FieldType::Group) {
-			let mut control = child(place.control, place.size);
+		if f.def.kind != FieldType::Label {
+			let mut control = child(
+				at.control,
+				at.size,
+				font_of(f.def.control_font.as_ref(), ""),
+			);
 			if cell_input(&mut control, (id, i), form, buf, extra, gps, true) {
 				clicked = Some(i);
 			}
@@ -858,6 +2414,7 @@ pub(super) fn entry(
 			ui.expand_to_include_rect(control.min_rect());
 		}
 	}
+	let bottom = if background.is_some() { page.bottom() } else { bottom };
 	ui.advance_cursor_after_rect(Rect::from_min_max(start, pos2(page.right(), bottom)));
 	clicked
 }
@@ -1013,10 +2570,12 @@ mod tests {
 		)
 		.unwrap();
 		let mut e = Entry::open(project, "Cases").unwrap();
-		let mut d = Designer::default();
-		d.clipboard = Some(e.form.fields[0].def.clone());
-		paste(&mut e, &d, page_id, pos2(120.0, 160.0)).unwrap();
-		paste(&mut e, &d, page_id, pos2(210.0, 210.0)).unwrap();
+		let mut d = Designer {
+			clipboard: vec![e.form.fields[0].def.clone()],
+			..Default::default()
+		};
+		paste(&mut e, &mut d, page_id, pos2(120.0, 160.0)).unwrap();
+		paste(&mut e, &mut d, page_id, pos2(210.0, 210.0)).unwrap();
 		assert_ne!(
 			e.form.field("Age1").unwrap().field_id,
 			e.form.field("Age2").unwrap().field_id
@@ -1135,7 +2694,10 @@ mod tests {
 		let (x, y) = moved.def.prompt_position.unwrap();
 		assert!(((x - prompt.0) * PAGE.x as f64 - 30.0).abs() < 0.1);
 		assert!(((moved.def.top - field.def.top) * PAGE.y as f64 - 40.0).abs() < 0.1);
-		let label = click + vec2(prompt_width(&field.def) + 48.0, 50.0);
+		// the box, from where the question now is (it moved with the drag)
+		let page = Rect::from_min_size(Pos2::ZERO, PAGE);
+		let offset = point(page, (moved.def.left, moved.def.top)) - point(page, (x, y));
+		let label = click + vec2(30.0, 40.0) + offset + vec2(10.0, 8.0);
 		gesture(&ctx, &mut e, &mut d, label, label + vec2(20.0, 12.0));
 		let form = Project::open(&path).unwrap().form("Outbreak").unwrap();
 		let saved = form.field("Name").unwrap();
@@ -1167,5 +2729,247 @@ mod tests {
 		let expected =
 			point(Rect::from_min_size(origin, PAGE), (saved.def.left, saved.def.top));
 		assert!(box_rect.min.distance(expected) < 2.0);
+	}
+
+	/// A project with fields placed at (prompt, box) fractions on page 1.
+	fn placed_project(
+		tag: &str,
+		fields: &[(&str, FieldType, (f64, f64))],
+	) -> (std::path::PathBuf, Entry, i64) {
+		use epi_data::project::FieldDef;
+		let path = std::env::temp_dir()
+			.join(format!("sieben-{tag}-{}.db", std::process::id()));
+		let _ = std::fs::remove_file(&path);
+		let mut project = Project::create(&path, "Study").unwrap();
+		let form = project.add_form("Cases").unwrap();
+		let page_id = form.pages[0].page_id;
+		for (name, kind, (x, y)) in fields {
+			let mut def = FieldDef::new(name, name, *kind);
+			def.prompt_position = Some((*x, *y));
+			(def.left, def.top) = (*x, y + 0.03);
+			(def.width, def.height) = (0.2, 0.03);
+			project.add_field("Cases", page_id, &def).unwrap();
+		}
+		(
+			path.clone(),
+			Entry::open(Project::open(&path).unwrap(), "Cases").unwrap(),
+			page_id,
+		)
+	}
+
+	fn ids(e: &Entry, names: &[&str]) -> Vec<i64> {
+		names.iter().map(|n| e.form.field(n).unwrap().field_id).collect()
+	}
+
+	#[test]
+	fn band_selects_then_align_stack_and_same_width_undo() {
+		let (path, mut e, page_id) = placed_project(
+			"band",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Sex", FieldType::Text, (0.4, 0.3)),
+				("Town", FieldType::Text, (0.7, 0.6)),
+			],
+		);
+		let ctx = Context::default();
+		let mut d = Designer { snap: false, ..Default::default() };
+		frame(&ctx, &mut e, &mut d, vec![]);
+		// a box from the page's top left around Age and Sex, not Town
+		let page = ctx
+			.read_response(
+				egui::Id::unique(("designer-field", page_id, ids(&e, &["Age"])[0]))
+					.with("Whole"),
+			)
+			.unwrap()
+			.rect
+			.min - vec2(0.1 * PAGE.x, 0.1 * PAGE.y);
+		let from = page + vec2(4.0, 4.0);
+		let to = page + vec2(0.62 * PAGE.x, 0.40 * PAGE.y);
+		gesture(&ctx, &mut e, &mut d, from, to);
+		let mut chosen = d.selected.clone();
+		chosen.sort();
+		let mut expect = ids(&e, &["Age", "Sex"]);
+		expect.sort();
+		assert_eq!(chosen, expect);
+		arrange(&mut e, &mut d, page_id, Arrange::Stack).unwrap();
+		let age = e.form.field("Age").unwrap().clone();
+		let sex = e.form.field("Sex").unwrap().clone();
+		assert_eq!(
+			age.def.prompt_position.unwrap().0,
+			sex.def.prompt_position.unwrap().0,
+			"same column"
+		);
+		assert!(sex.def.prompt_position.unwrap().1 > age.def.top, "Sex below Age");
+		// make Age wider, then same width (maximum) widens Sex too; undo puts it back
+		let wide = age.def.prompt_position.unwrap();
+		let mut a = age.clone();
+		e.project
+			.position_and_size(&mut a, wide, (age.def.left, age.def.top), (0.5, 0.03))
+			.unwrap();
+		e.reload().unwrap();
+		arrange(&mut e, &mut d, page_id, Arrange::Width(true)).unwrap();
+		assert!((e.form.field("Sex").unwrap().def.width - 0.5).abs() < 1e-6);
+		d.history.step(&mut e, false).unwrap();
+		assert!((e.form.field("Sex").unwrap().def.width - 0.2).abs() < 1e-6);
+		let saved = Project::open(&path).unwrap().form("Cases").unwrap();
+		assert!((saved.field("Sex").unwrap().def.width - 0.2).abs() < 1e-6);
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn group_moves_its_fields_and_takes_in_a_dropped_one() {
+		let (path, mut e, page_id) = placed_project(
+			"group",
+			&[
+				("Milk", FieldType::YesNo, (0.1, 0.2)),
+				("Water", FieldType::YesNo, (0.1, 0.3)),
+				("Ham", FieldType::YesNo, (0.6, 0.6)),
+			],
+		);
+		let mut d = Designer { snap: false, ..Default::default() };
+		d.selected = ids(&e, &["Milk", "Water"]);
+		arrange(&mut e, &mut d, page_id, Arrange::Group).unwrap();
+		let group =
+			e.form.fields
+				.iter()
+				.find(|f| f.def.kind == FieldType::Group)
+				.unwrap()
+				.clone();
+		assert_eq!(group.def.choices, vec!["Milk".to_string(), "Water".to_string()]);
+		let page = Rect::from_min_size(Pos2::ZERO, PAGE);
+		let placed = page_fields(&e.form, page_id, page);
+		let gi = e.form.fields.iter().position(|f| f.field_id == group.field_id).unwrap();
+		d.selected.clear();
+		// drag the group's title 40 px right: Milk and Water go with it
+		let moves = dragged_places(
+			&e,
+			&d,
+			page,
+			&placed,
+			(gi, Part::Whole, vec2(40.0, 0.0), true),
+		);
+		assert_eq!(moves.len(), 3);
+		save_places(&mut e, &mut d, page, page_id, &moves).unwrap();
+		e.reload().unwrap();
+		let milk = e.form.field("Milk").unwrap();
+		assert!((milk.def.left * PAGE.x as f64 - (0.1 * PAGE.x as f64 + 40.0)).abs() < 0.5);
+		// drop Ham inside the box: it joins; take Water out: it leaves
+		let placed = page_fields(&e.form, page_id, page);
+		let g = e.form.fields.iter().find(|f| f.def.kind == FieldType::Group).unwrap();
+		let inside = point(page, (g.def.left, g.def.top)) + vec2(20.0, 30.0);
+		let hi = e.form.fields.iter().position(|f| f.def.name == "Ham").unwrap();
+		let ham = placed.iter().find(|(k, _)| *k == hi).unwrap().1;
+		let wi = e.form.fields.iter().position(|f| f.def.name == "Water").unwrap();
+		let water = placed.iter().find(|(k, _)| *k == wi).unwrap().1;
+		let changes = vec![
+			(hi, ham.moved(inside - ham.control)),
+			(wi, water.moved(vec2(0.0, 500.0))),
+		];
+		save_places(&mut e, &mut d, page, page_id, &changes).unwrap();
+		let saved = Project::open(&path).unwrap().form("Cases").unwrap();
+		let g = saved.fields.iter().find(|f| f.def.kind == FieldType::Group).unwrap();
+		assert_eq!(g.def.choices, vec!["Milk".to_string(), "Ham".to_string()]);
+		// undo puts the list back too
+		d.history.step(&mut e, false).unwrap();
+		let g = e.form.fields.iter().find(|f| f.def.kind == FieldType::Group).unwrap();
+		assert_eq!(g.def.choices, vec!["Milk".to_string(), "Water".to_string()]);
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn paste_several_keeps_layout_renames_group_and_undo_removes() {
+		let (path, mut e, page_id) = placed_project(
+			"paste",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Sex", FieldType::Text, (0.1, 0.2)),
+			],
+		);
+		let mut d = Designer { snap: false, ..Default::default() };
+		d.selected = ids(&e, &["Age", "Sex"]);
+		arrange(&mut e, &mut d, page_id, Arrange::Group).unwrap();
+		d.selected = e.form.fields.iter().map(|f| f.field_id).collect();
+		arrange(&mut e, &mut d, page_id, Arrange::Copy).unwrap();
+		assert_eq!(d.clipboard.len(), 3);
+		paste(&mut e, &mut d, page_id, pos2(300.0, 500.0)).unwrap();
+		let (a, s) = (
+			e.form.field("Age1").unwrap().clone(),
+			e.form.field("Sex1").unwrap().clone(),
+		);
+		let gap = |f: &StoredField| f.def.prompt_position.unwrap().1;
+		assert!(((gap(&s) - gap(&a)) - 0.1).abs() < 1e-3, "kept 0.1 apart");
+		// the copy of Group1 is Group2, and lists the copies
+		let copy = e.form.field("Group2").unwrap();
+		assert!(copy.def.choices.contains(&"Age1".to_string())
+			&& copy.def.choices.contains(&"Sex1".to_string()));
+		assert_eq!(d.selected.len(), 3);
+		d.history.step(&mut e, false).unwrap();
+		assert!(e.form.field("Age1").is_none() && e.form.field("Group2").is_none());
+		d.history.step(&mut e, true).unwrap();
+		assert!(Project::open(&path)
+			.unwrap()
+			.form("Cases")
+			.unwrap()
+			.field("Sex1")
+			.is_some());
+		// delete an empty field, then undo brings it back where it was
+		let before = e.form.field("Sex1").unwrap().def.clone();
+		d.selected = ids(&e, &["Sex1"]);
+		arrange(&mut e, &mut d, page_id, Arrange::Delete).unwrap();
+		assert!(e.form.field("Sex1").is_none());
+		d.history.step(&mut e, false).unwrap();
+		let back = &e.form.field("Sex1").unwrap().def;
+		assert_eq!(
+			(back.left, back.top, back.prompt_position),
+			(before.left, before.top, before.prompt_position)
+		);
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn background_fonts_and_label_align_round_trip() {
+		use epi_data::project::{Background, FontSpec};
+		let (path, mut e, page_id) =
+			placed_project("format", &[("Age", FieldType::Number, (0.1, 0.1))]);
+		let mut png = Vec::new();
+		image::DynamicImage::new_rgba8(4, 3)
+			.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+			.unwrap();
+		let b = Background {
+			color: Some(0xFFFF_EEDD),
+			image: Some(png.clone()),
+			layout: "Tile".into(),
+		};
+		e.project.set_background(page_id, Some(&b)).unwrap();
+		e.project.set_label_align(&mut e.form, true).unwrap();
+		let mut def = e.form.field("Age").unwrap().def.clone();
+		def.prompt_font = Some(FontSpec::new("Segoe UI", "Bold, Italic", 12.0));
+		def.control_font = Some(FontSpec::new("Courier New", "Regular", 9.0));
+		let id = e.form.field("Age").unwrap().field_id;
+		e.project.update_field(&e.form, id, &def).unwrap();
+		let form = Project::open(&path).unwrap().form("Cases").unwrap();
+		assert_eq!(form.pages[0].background.as_ref(), Some(&b));
+		assert!(form.label_beside);
+		let age = &form.field("Age").unwrap().def;
+		assert_eq!(age.prompt_font, def.prompt_font);
+		assert_eq!(age.control_font, def.control_font);
+		assert!(age.prompt_font.as_ref().unwrap().bold()
+			&& age.prompt_font.as_ref().unwrap().italic());
+		assert_eq!(font_of(age.prompt_font.as_ref(), "Age").size, 16.0, "12 pt at 96 dpi");
+		// a new field with Horizontal alignment gets its box to the right
+		let mut new = epi_data::project::FieldDef::new("Town", "Town", FieldType::Text);
+		place_new(
+			&form,
+			&mut new,
+			pos2(100.0, 100.0),
+			Snap { step: 8.0, on: false, prompt: true, field: true },
+		);
+		assert!(new.left > new.prompt_position.unwrap().0);
+		assert!((new.top - new.prompt_position.unwrap().1).abs() < 1e-9);
+		// clearing the background leaves a plain page
+		e.project.set_background(page_id, None).unwrap();
+		let form = Project::open(&path).unwrap().form("Cases").unwrap();
+		assert_eq!(form.pages[0].background, None);
+		std::fs::remove_file(path).unwrap();
 	}
 }

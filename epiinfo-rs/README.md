@@ -17,6 +17,21 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next release (draft)
+
+- The Form Designer's page works like Epi Info 7's: fields keep their
+  stored sizes and fonts, group boxes are drawn with their titles, and the
+  page's background colour or picture shows (in Enter too).
+- Select several fields (drag a box, or Ctrl-click) to move them together,
+  align them in a column or on a row, make them the same size, copy, cut,
+  paste or put a group box around them. Undo and Redo cover these.
+- Format menu: Page Setup (with Vertical / Horizontal label alignment), Grid
+  Settings, Background, default prompt and input fonts. Fonts per field in
+  Properties.
+- Tab order: Tabs → Show / Start New / Continue Tab Order, as in Epi Info 7.
+- Fit width draws the page as large as the window allows. Preview opens the
+  page in the browser to try it out.
+
 ## Release notes for 0.1.12
 
 - Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
