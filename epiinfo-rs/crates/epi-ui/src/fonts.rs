@@ -21,6 +21,16 @@ pub fn entry_font(ui: &egui::Ui, text: &str) -> FontId {
 }
 
 pub fn install(ctx: &egui::Context) {
+	install_with(ctx, false);
+}
+
+/// As `install`, plus the fonts Epi Info 7 forms were designed in (see
+/// `form_fonts`), for the window that draws forms.
+pub fn install_for_forms(ctx: &egui::Context) {
+	install_with(ctx, true);
+}
+
+fn install_with(ctx: &egui::Context, forms: bool) {
 	let mut defs = FontDefinitions::default();
 	for (name, bytes) in [
 		("NotoSans-Regular", &include_bytes!("../assets/fonts/NotoSans-Regular.ttf")[..]),
@@ -57,6 +67,11 @@ pub fn install(ctx: &egui::Context) {
 		FontFamily::Name("Myanmar".into()),
 		with(&["NotoSansMyanmar-Regular", "NotoSans-Regular"]),
 	);
+	if forms {
+		let regular = with(&["NotoSans-Regular", "NotoSansMyanmar-Regular"]);
+		let bold = with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]);
+		crate::form_fonts::add(&mut defs, &regular, &bold);
+	}
 	ctx.set_fonts(defs);
 
 	// Generous sizes for reading results on screen.

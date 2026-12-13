@@ -42,13 +42,41 @@ fn picture_type(bytes: &[u8]) -> &'static str {
 /// CSS for a stored font (any family falls back to Noto Sans / sans-serif).
 fn font_css(spec: Option<&FontSpec>) -> String {
 	let f = spec.cloned().unwrap_or_else(FontSpec::standard);
+	// Segoe UI where it is installed, else Selawik (embedded below)
+	let selawik = if is_segoe(&f.family) { "'Selawik'," } else { "" };
 	format!(
-		"font-family:'{}','Noto Sans','Noto Sans Myanmar',sans-serif;font-size:{}pt;{}{}",
+		"font-family:'{}',{selawik}'Noto Sans','Noto Sans Myanmar',sans-serif;font-size:{}pt;{}{}",
 		esc(&f.family).replace('\'', ""),
 		f.size,
 		if f.bold() { "font-weight:bold;" } else { "" },
 		if f.italic() { "font-style:italic;" } else { "" }
 	)
+}
+
+fn is_segoe(family: &str) -> bool {
+	family.trim().eq_ignore_ascii_case("segoe ui")
+}
+
+/// Selawik inside the page, when a field asks for Segoe UI (SIL OFL 1.1).
+fn selawik_faces(form: &Form) -> String {
+	let used = form.fields.iter().any(|f| {
+		[&f.def.prompt_font, &f.def.control_font]
+			.into_iter()
+			.flatten()
+			.any(|s| is_segoe(&s.family))
+	});
+	if !used {
+		return String::new();
+	}
+	[(epi_ui::form_fonts::SELAWIK, "normal"), (epi_ui::form_fonts::SELAWIK_BOLD, "bold")]
+		.iter()
+		.map(|(bytes, weight)| {
+			format!(
+				"@font-face{{font-family:'Selawik';font-weight:{weight};src:url(data:font/ttf;base64,{})}}\n",
+				base64(bytes)
+			)
+		})
+		.collect()
 }
 
 fn background_css(b: Option<&Background>) -> String {
@@ -220,7 +248,7 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 		}
 	}
 	format!(
-		"<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>{form} · {page} (preview)</title>\n<style>\n\
+		"<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>{form} · {page} (preview)</title>\n<style>\n{faces}\
 		body{{margin:0;padding:16px;background:#e8e8e8;font-family:'Noto Sans',sans-serif}}\n\
 		.note{{margin:0 0 10px;color:#444;font-size:14px}}\n\
 		.page{{position:relative;box-shadow:0 1px 4px rgba(0,0,0,.3);overflow:hidden}}\n\
@@ -241,6 +269,7 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 		w = size.x,
 		h = size.y,
 		bg = background_css(page.and_then(|p| p.background.as_ref())),
+		faces = selawik_faces(form),
 	)
 }
 

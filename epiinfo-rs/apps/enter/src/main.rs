@@ -3801,7 +3801,7 @@ fn main() -> eframe::Result {
 		"EpiInfoEnter",
 		options,
 		Box::new(move |cc| {
-			epi_ui::fonts::install(&cc.egui_ctx);
+			epi_ui::fonts::install_for_forms(&cc.egui_ctx);
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);
 			}

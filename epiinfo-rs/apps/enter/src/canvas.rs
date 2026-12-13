@@ -269,12 +269,19 @@ pub(super) fn font_of(spec: Option<&FontSpec>, text: &str) -> egui::FontId {
 		.map(|f| f.size)
 		.filter(|s| s.is_finite() && *s > 0.0)
 		.unwrap_or(DEFAULT_POINTS);
-	let width = spec.map_or(1.0, |f| family_width(&f.family));
-	let px = (points * 96.0 / 72.0).clamp(6.0, 96.0) as f32 * zoom() * width;
 	let myanmar = text
 		.chars()
 		.any(|c| matches!(c as u32, 0x1000..=0x109f | 0xa9e0..=0xa9ff | 0xaa60..=0xaa7f));
-	let family = if spec.is_some_and(FontSpec::bold) {
+	// the form's own font (this computer's, or Selawik for Segoe UI) at its
+	// true size; otherwise Noto Sans, drawn as wide as that font
+	let own = spec
+		.filter(|_| !myanmar)
+		.and_then(|f| epi_ui::form_fonts::family(&f.family, f.bold()));
+	let width = if own.is_some() { 1.0 } else { spec.map_or(1.0, |f| family_width(&f.family)) };
+	let px = (points * 96.0 / 72.0).clamp(6.0, 96.0) as f32 * zoom() * width;
+	let family = if let Some(own) = own {
+		own
+	} else if spec.is_some_and(FontSpec::bold) {
 		egui::FontFamily::Name(epi_ui::fonts::BOLD.into())
 	} else if myanmar {
 		egui::FontFamily::Name("Myanmar".into())
@@ -292,8 +299,12 @@ fn family_width(family: &str) -> f32 {
 	let f = family.to_ascii_lowercase();
 	if f.starts_with("noto") || f.is_empty() || f.contains("courier") || f.contains("verdana") {
 		1.0
+	} else if f.contains("narrow") || f.contains("condensed") {
+		0.8
 	} else if f.contains("times") || f.contains("calibri") || f.contains("cambria") {
 		0.86
+	} else if f.contains("antiqua") || f.contains("georgia") || f.contains("garamond") {
+		0.9
 	} else if f.contains("segoe") {
 		0.91
 	} else if f.contains("arial") || f.contains("helvetica") {

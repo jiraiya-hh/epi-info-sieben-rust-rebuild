@@ -31,6 +31,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Tab order: Tabs → Show / Start New / Continue Tab Order, as in Epi Info 7.
 - Fit width draws the page as large as the window allows. Preview opens the
   page in the browser to try it out.
+- Forms made in Epi Info 7 are drawn in their own fonts: the computer's copy
+  of Segoe UI, Microsoft Sans Serif, Tahoma… where it has one (every Windows
+  PC), else Selawik for Segoe UI (Microsoft's open-source font with the same
+  letter widths, bundled under the SIL Open Font License) or Noto Sans sized
+  to the same widths. Text fits its boxes as designed.
 - StatCalc no longer shows hover explanations of terms; labels and results
   only, as in Epi Info 7.
 - Closer to Epi Info 7 everywhere: Classic Analysis lists its commands in

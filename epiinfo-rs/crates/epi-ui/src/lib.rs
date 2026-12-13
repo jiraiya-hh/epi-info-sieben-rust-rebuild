@@ -4,6 +4,7 @@
 pub mod crash;
 pub mod files;
 pub mod fonts;
+pub mod form_fonts;
 pub mod launch;
 pub mod portable;
 pub mod recent;
