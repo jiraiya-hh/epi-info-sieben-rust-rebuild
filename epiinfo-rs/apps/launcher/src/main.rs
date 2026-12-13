@@ -80,7 +80,11 @@ const TOOLS: [Tool; 7] = [
 const CREDITS: &[(&str, &str)] = &[
 	(
 		"Epi Info 7, by CDC",
-		"Sieben is an independent rebuild of Epi Info 7 Community Edition by the U.S. Centers for Disease Control and Prevention (Apache License 2.0). Its behaviour, its sample projects and the six icons on this page come from CDC's source. CDC did not make, endorse or support Sieben. Epi Info™ is a CDC trademark; its logo is not used.",
+		"Sieben is an independent rebuild of Epi Info 7 Community Edition by the U.S. Centers for Disease Control and Prevention (Apache License 2.0). Its behaviour and sample projects come from CDC's source. CDC did not make, endorse or support Sieben. Epi Info™ is a CDC trademark; its logo and artwork are not used.",
+	),
+	(
+		"Icons",
+		"The icons on this page are from Lucide (lucide.dev), ISC License; the code icon from Feather, MIT License.",
 	),
 	(
 		"Fonts",
@@ -526,51 +530,52 @@ fn accent(ui: &egui::Ui) -> egui::Color32 {
 	ui.visuals().hyperlink_color
 }
 
-/// Epi Info 7's own tile icons (Apache-2.0, see assets/icons/README.md),
-/// in TOOLS order; nutrition, which Epi Info 7 has no tile for, is drawn.
-const CDC_ICONS: [Option<(&str, &[u8])>; 7] = [
-	Some(("bytes://forms.svg", include_bytes!("../assets/icons/forms.svg"))),
-	Some(("bytes://enter.svg", include_bytes!("../assets/icons/enter.svg"))),
-	Some(("bytes://classic.svg", include_bytes!("../assets/icons/classic.svg"))),
-	Some(("bytes://dashboard.svg", include_bytes!("../assets/icons/dashboard.svg"))),
-	Some(("bytes://maps.svg", include_bytes!("../assets/icons/maps.svg"))),
-	Some(("bytes://statcalc.svg", include_bytes!("../assets/icons/statcalc.svg"))),
-	None,
+/// Each tool's icon: a Lucide symbol (ISC licence, see
+/// assets/icons/README.md) drawn white on a coloured circle, in TOOLS order.
+const ICONS: [(&str, &[u8], egui::Color32); 7] = [
+	(
+		"bytes://forms.svg",
+		include_bytes!("../assets/icons/forms.svg"),
+		egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
+	),
+	(
+		"bytes://enter.svg",
+		include_bytes!("../assets/icons/enter.svg"),
+		egui::Color32::from_rgb(0xD0, 0x5A, 0x22),
+	),
+	(
+		"bytes://classic.svg",
+		include_bytes!("../assets/icons/classic.svg"),
+		egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
+	),
+	(
+		"bytes://dashboard.svg",
+		include_bytes!("../assets/icons/dashboard.svg"),
+		egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
+	),
+	(
+		"bytes://maps.svg",
+		include_bytes!("../assets/icons/maps.svg"),
+		egui::Color32::from_rgb(0x1E, 0x7F, 0x8C),
+	),
+	(
+		"bytes://statcalc.svg",
+		include_bytes!("../assets/icons/statcalc.svg"),
+		egui::Color32::from_rgb(0x3E, 0x8E, 0x41),
+	),
+	(
+		"bytes://nutrition.svg",
+		include_bytes!("../assets/icons/nutrition.svg"),
+		egui::Color32::from_rgb(0x74, 0x80, 0x1C),
+	),
 ];
 
-/// A tool's round icon centred at `centre`: Epi Info 7's where it has one
-/// (white behind its cut-out sign, as on its white tiles), else ours.
+/// A tool's round icon centred at `centre`.
 fn tool_icon(ui: &egui::Ui, i: usize, centre: egui::Pos2, radius: f32) {
-	if let Some((uri, bytes)) = CDC_ICONS[i] {
-		ui.painter().circle_filled(centre, radius * 0.8, egui::Color32::WHITE);
-		let rect = egui::Rect::from_center_size(
-			centre,
-			egui::Vec2::splat(radius * 2.0 * 50.0 / 46.0),
-		);
-		egui::Image::from_bytes(uri, bytes).paint_at(ui, rect);
-	} else {
-		growth_icon(ui.painter(), centre, radius);
-	}
-}
-
-/// Nutrition's icon (Epi Info 7 has no tile for it): an olive circle with
-/// a rising growth line, in the same style as Epi Info 7's icons.
-fn growth_icon(p: &egui::Painter, c: egui::Pos2, radius: f32) {
-	use egui::vec2;
-	let w = egui::Color32::WHITE;
-	p.circle_filled(c, radius, egui::Color32::from_rgb(0x7E, 0x8C, 0x1E));
-	let k = radius / 18.0;
-	p.line(
-		vec![
-			c + vec2(-9.0, 6.0) * k,
-			c + vec2(-3.0, 3.0) * k,
-			c + vec2(2.0, -2.0) * k,
-			c + vec2(9.0, -7.0) * k,
-		],
-		egui::Stroke::new(2.0 * k, w),
-	);
-	p.circle_filled(c + vec2(-3.0, 3.0) * k, 2.0 * k, w);
-	p.circle_filled(c + vec2(2.0, -2.0) * k, 2.0 * k, w);
+	let (uri, bytes, color) = ICONS[i];
+	ui.painter().circle_filled(centre, radius, color);
+	let rect = egui::Rect::from_center_size(centre, egui::Vec2::splat(radius * 1.25));
+	egui::Image::from_bytes(uri, bytes).paint_at(ui, rect);
 }
 
 impl eframe::App for App {

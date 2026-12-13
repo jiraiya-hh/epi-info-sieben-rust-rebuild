@@ -1,5 +1,7 @@
-These six icons are the tile icons of Epi Info 7's start window, copied
-unchanged (path data and colours) from CDC's Epi Info 7 Community Edition,
-cdc-epi-info-7/Epi.Windows.Menu/MainWindow.xaml, under the Apache License,
-Version 2.0 (see ../../../../NOTICE). They are not the Epi Info logo, which is
-a CDC trademark and is not used.
+The seven tile icons on the start window are Lucide icons
+(https://lucide.dev, github.com/lucide-icons/lucide): clipboard-list (forms),
+list-plus (enter), map (maps), calculator (statcalc), code (classic),
+chart-column (dashboard) and ruler (nutrition). Their stroke colour is set to
+white; nothing else is changed. Lucide is under the ISC License; "code" comes
+from the Feather project under the MIT License. Both notices are in
+LICENSE-Lucide.txt, which ships with the downloads.

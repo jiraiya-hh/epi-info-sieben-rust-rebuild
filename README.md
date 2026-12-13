@@ -32,8 +32,10 @@ offline tool.
 
 - **Epi Info 7, by CDC.** Sieben rebuilds Epi Info 7 Community Edition by the
   U.S. Centers for Disease Control and Prevention (Apache License 2.0). Its
-  behaviour, sample projects and the start window's six tile icons come from
-  CDC's source. The Epi Info logo, a CDC trademark, is not used.
+  behaviour and sample projects come from CDC's source. No CDC artwork is
+  used; the Epi Info logo is a CDC trademark.
+- **Icons.** The start window's icons are from [Lucide](https://lucide.dev)
+  (ISC License; the code icon from Feather, MIT License).
 - **Fonts.** Selawik by Microsoft; Noto Sans and Noto Sans Myanmar by Google.
   All under the SIL Open Font License 1.1.
 - **Growth references.** WHO Child Growth Standards and CDC 2000 growth
