@@ -46,13 +46,13 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">MAP (points)</th><td>Added in Sieben</td><td>Plot locations on a map.<pre>MAP POINTS Latitude Longitude * Village</pre></td></tr>
 </tbody></table>
 <h2>Graphs</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
-<tr><th scope="row">Epi curve</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot cases by date of onset.<pre>GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Days"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">Column</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare groups with vertical bars.<pre>GRAPH Age * Sex GRAPHTYPE="Column"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">Bar</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare counts with horizontal bars.<pre>GRAPH Age GRAPHTYPE="Bar"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">Line</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Connect values with a line.<pre>GRAPH Age GRAPHTYPE="Line"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">Pie</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show each category as a share of the total.<pre>GRAPH Age GRAPHTYPE="Pie"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">Box Plot</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show the spread of a variable.<pre>GRAPH Age GRAPHTYPE="Box Plot"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">Scatter</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot pairs of measurements.<pre>GRAPH X Y GRAPHTYPE="Scatter"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Epi Curve</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot cases by date of onset.<pre>GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Days"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Column</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare groups with vertical bars.<pre>GRAPH Age * Sex GRAPHTYPE="Column"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Bar</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare counts with horizontal bars.<pre>GRAPH Age GRAPHTYPE="Bar"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Line</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Connect values with a line.<pre>GRAPH Age GRAPHTYPE="Line"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Pie</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show each category as a share of the total.<pre>GRAPH Age GRAPHTYPE="Pie"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Box Plot</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show the spread of a variable.<pre>GRAPH Age GRAPHTYPE="Box Plot"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Scatter</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot pairs of measurements.<pre>GRAPH X Y GRAPHTYPE="Scatter"</pre>Same as Epi Info 7</td></tr>
 </tbody></table>
 <h2>Advanced Statistics</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">LOGISTIC</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=570">p. 13-60</a></td><td>Model the odds of an outcome.<pre>LOGISTIC Ill = Milk Age</pre>With NOINTERCEPT, the first categorical predictor keeps every level.</td></tr>

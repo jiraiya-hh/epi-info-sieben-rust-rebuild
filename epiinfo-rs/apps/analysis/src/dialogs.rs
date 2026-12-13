@@ -221,6 +221,11 @@ impl Default for GraphD {
 	}
 }
 
+/// "GRAPH Epi Curve" → "Epi Curve" (a bare type is kept as it is).
+fn graph_type(label: &str) -> &str {
+	label.strip_prefix("GRAPH ").unwrap_or(label).trim()
+}
+
 pub const GRAPH_TYPES: [&str; 8] =
 	["Epi Curve", "Column", "Bar", "Line", "Area", "Pie", "Scatter", "Box Plot"];
 const UNITS: [&str; 6] = ["Minutes", "Hours", "Days", "Weeks", "Months", "Years"];
@@ -297,12 +302,11 @@ impl Dialog {
 				mode: "REPLACE",
 				..Default::default()
 			}),
-			g if GRAPH_TYPES.iter().any(|t| t.eq_ignore_ascii_case(g))
-				|| g == "Epi curve" =>
-			{
+			// the list says "GRAPH Column": the type after the command
+			g if GRAPH_TYPES.iter().any(|t| t.eq_ignore_ascii_case(graph_type(g))) => {
 				let kind = GRAPH_TYPES
 					.iter()
-					.find(|t| t.eq_ignore_ascii_case(g))
+					.find(|t| t.eq_ignore_ascii_case(graph_type(g)))
 					.copied()
 					.unwrap_or("Epi Curve");
 				Dialog::Graph(GraphD { kind, ..Default::default() })

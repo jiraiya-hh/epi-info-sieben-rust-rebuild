@@ -85,13 +85,13 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Graphs",
 		&[
-			("Epi curve", "Plot cases by date of onset.", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\"", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\""),
-			("Column", "Compare groups with vertical bars.", "GRAPH Age * Sex GRAPHTYPE=\"Column\"", "GRAPH <variable> * GROUP GRAPHTYPE=\"Column\""),
-			("Bar", "Compare counts with horizontal bars.", "GRAPH Age GRAPHTYPE=\"Bar\"", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
-			("Line", "Connect values with a line.", "GRAPH Age GRAPHTYPE=\"Line\"", "GRAPH <variable> GRAPHTYPE=\"Line\""),
-			("Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
-			("Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
-			("Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
+			("GRAPH Epi Curve", "Plot cases by date of onset.", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\"", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\""),
+			("GRAPH Column", "Compare groups with vertical bars.", "GRAPH Age * Sex GRAPHTYPE=\"Column\"", "GRAPH <variable> * GROUP GRAPHTYPE=\"Column\""),
+			("GRAPH Bar", "Compare counts with horizontal bars.", "GRAPH Age GRAPHTYPE=\"Bar\"", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
+			("GRAPH Line", "Connect values with a line.", "GRAPH Age GRAPHTYPE=\"Line\"", "GRAPH <variable> GRAPHTYPE=\"Line\""),
+			("GRAPH Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
+			("GRAPH Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
+			("GRAPH Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
 		],
 	),
 	(
@@ -1679,13 +1679,16 @@ fn ask_body(
 	(done, enter)
 }
 
-/// The command tree, one collapsible group per kind of command.
+/// The command tree as Epi Info 7 shows it: folders of commands named in
+/// words (Frequencies, Linear Regression…), one Graph entry whose dialog
+/// picks the chart type. The commands themselves stay in capitals, in the
+/// dialogs and the program.
 fn command_tree(
 	ui: &mut egui::Ui,
 	dialog: &mut Option<Dialog>,
 	insert: &mut Option<(String, bool)>,
 ) {
-	for (group, cmds) in COMMANDS {
+	for (group, cmds) in COMMANDS.iter().filter(|(g, _)| *g != "Graphs") {
 		ui.add_space(6.0);
 		egui::CollapsingHeader::new(egui::RichText::new(*group).strong())
 			.id_salt(*group)
@@ -1694,8 +1697,54 @@ fn command_tree(
 	}
 }
 
+/// What Epi Info 7's command tree calls a command (user guide ch. 9).
+fn tree_name(label: &str) -> &str {
+	match label {
+		"READ" => "Read",
+		"RELATE" => "Relate",
+		"WRITE" => "Write (Export)",
+		"MERGE" => "Merge",
+		"DELETE" => "Delete Records",
+		"UNDELETE" => "Undelete Records",
+		"DEFINE" => "Define",
+		"UNDEFINE" => "Undefine",
+		"ASSIGN" => "Assign",
+		"RECODE" => "Recode",
+		"DISPLAY" => "Display",
+		"HIDE" => "Hide",
+		"UNHIDE" => "Unhide",
+		"SELECT" => "Select",
+		"IF" => "If",
+		"SORT" => "Sort",
+		"CANCEL SORT" => "Cancel Sort",
+		"LIST" => "List",
+		"FREQ" => "Frequencies",
+		"TABLES" => "Tables",
+		"MEANS" => "Means",
+		"SUMMARIZE" => "Summarize",
+		"MATCH" => "Match",
+		"MAP (areas)" => "Map (Areas)",
+		"MAP (points)" => "Map (Points)",
+		"LOGISTIC" => "Logistic Regression",
+		"LOGISTIC (matched)" => "Logistic Regression (Matched)",
+		"REGRESS" => "Linear Regression",
+		"KMSURVIVAL" => "Kaplan-Meier Survival",
+		"COXPH" => "Cox Proportional Hazards",
+		"HEADER" => "Header",
+		"TYPEOUT" => "Type",
+		"ROUTEOUT" => "RouteOut",
+		"CLOSEOUT" => "CloseOut",
+		"RUNPGM" => "Run Saved Program",
+		"DIALOG" => "Dialog",
+		"QUIT" => "Quit",
+		"SET" => "Set",
+		other => other,
+	}
+}
+
 /// One group of the command tree: a click opens the command's dialog, or
-/// inserts its template when it has none.
+/// inserts its template when it has none. Statistics has Graph after
+/// Summarize, as in Epi Info 7.
 fn command_group(
 	ui: &mut egui::Ui,
 	cmds: &[Command<'_>],
@@ -1703,18 +1752,24 @@ fn command_group(
 	insert: &mut Option<(String, bool)>,
 ) {
 	for (label, help, example, template) in cmds {
-		if !ui.selectable_label(false, *label)
+		if ui.selectable_label(false, tree_name(label))
 			.on_hover_ui(|ui| {
 				ui.label(*help);
 				ui.monospace(*example);
 			})
 			.clicked()
 		{
-			continue;
+			match Dialog::for_command(label) {
+				Some(d) => *dialog = Some(d),
+				None => *insert = Some((template.to_string(), true)),
+			}
 		}
-		match Dialog::for_command(label) {
-			Some(d) => *dialog = Some(d),
-			None => *insert = Some((template.to_string(), true)),
+		if *label == "SUMMARIZE"
+			&& ui.selectable_label(false, "Graph")
+				.on_hover_text("Draw a chart: epi curve, column, bar, line, pie, box plot or scatter.")
+				.clicked()
+		{
+			*dialog = Dialog::for_command("GRAPH Column");
 		}
 	}
 }
@@ -1825,6 +1880,26 @@ mod tests {
 		assert_eq!(app.program, "LIST AGE");
 		assert_eq!(app.path, "survey.pgm");
 		assert!(app.cleared.is_none());
+	}
+
+	#[test]
+	fn tree_uses_epi_info_7_names_and_graph_opens_its_dialog() {
+		for (group, commands) in COMMANDS.iter().filter(|(g, _)| *g != "Graphs") {
+			for (label, ..) in *commands {
+				let name = tree_name(label);
+				assert!(
+					name != *label || !label.chars().all(|c| !c.is_lowercase()),
+					"{group}: {label} has no Epi Info 7 name"
+				);
+			}
+		}
+		assert_eq!(tree_name("FREQ"), "Frequencies");
+		assert_eq!(tree_name("REGRESS"), "Linear Regression");
+		let (_, graphs) = COMMANDS.iter().find(|(g, _)| *g == "Graphs").unwrap();
+		for (label, ..) in *graphs {
+			assert!(Dialog::for_command(label).is_some(), "{label}");
+		}
+		assert!(Dialog::for_command("GRAPH Column").is_some());
 	}
 
 	#[test]
