@@ -43,6 +43,8 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 			"NotoSansMyanmar-Bold",
 			&include_bytes!("../assets/fonts/NotoSansMyanmar-Bold.ttf")[..],
 		),
+		("Selawik-Regular", crate::form_fonts::SELAWIK),
+		("Selawik-Bold", crate::form_fonts::SELAWIK_BOLD),
 	] {
 		defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
 	}
@@ -51,17 +53,19 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 	let with = |first: &[&str]| -> Vec<String> {
 		first.iter().map(|s| s.to_string()).chain(rest.iter().cloned()).collect()
 	};
+	// The app's text: Selawik (Segoe UI's look, as Epi Info 7 has), then
+	// Noto Sans for signs Selawik lacks and Noto Sans Myanmar for Burmese.
 	defs.families.insert(
 		FontFamily::Proportional,
-		with(&["NotoSans-Regular", "NotoSansMyanmar-Regular"]),
+		with(&["Selawik-Regular", "NotoSans-Regular", "NotoSansMyanmar-Regular"]),
 	);
 	defs.families.insert(
 		FontFamily::Name(HEADING.into()),
-		with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]),
+		with(&["Selawik-Bold", "NotoSans-Bold", "NotoSansMyanmar-Bold"]),
 	);
 	defs.families.insert(
 		FontFamily::Name(BOLD.into()),
-		with(&["NotoSans-Bold", "NotoSansMyanmar-Bold"]),
+		with(&["Selawik-Bold", "NotoSans-Bold", "NotoSansMyanmar-Bold"]),
 	);
 	defs.families.insert(
 		FontFamily::Name("Myanmar".into()),

@@ -31,6 +31,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Tab order: Tabs → Show / Start New / Continue Tab Order, as in Epi Info 7.
 - Fit width draws the page as large as the window allows. Preview opens the
   page in the browser to try it out.
+- The windows' text is in Selawik, with Segoe UI's look as in Epi Info 7;
+  Burmese stays in Noto Sans Myanmar.
 - Forms made in Epi Info 7 are drawn in their own fonts: the computer's copy
   of Segoe UI, Microsoft Sans Serif, Tahoma… where it has one (every Windows
   PC), else Selawik for Segoe UI (Microsoft's open-source font with the same
@@ -220,7 +222,7 @@ StatCalc:
 
 ![StatCalc, Tables (2 x 2)](docs/statcalc-2x2.png)
 
-The windows bundle Noto Sans and Noto Sans Myanmar. Additional scripts use system fonts where available.
+The windows use Selawik (Microsoft's open-source font with Segoe UI's look, SIL Open Font License), with Noto Sans for signs Selawik lacks and Noto Sans Myanmar for Burmese; all three are bundled. Additional scripts use system fonts where available.
 
 Earlier font sample:
 
