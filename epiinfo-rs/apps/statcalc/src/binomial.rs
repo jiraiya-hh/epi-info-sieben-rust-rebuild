@@ -51,27 +51,9 @@ impl BinomialPanel {
 		ui.add_space(12.0);
 
 		egui::Grid::new("binom_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
-			input(
-				ui,
-				"Numerator",
-				"Number with the characteristic, e.g. cases.",
-				&mut self.numerator,
-				"",
-			);
-			input(
-				ui,
-				"Total observations",
-				"Number observed in all.",
-				&mut self.total,
-				"",
-			);
-			input(
-				ui,
-				"Expected percentage",
-				"The standard to compare against.",
-				&mut self.expected,
-				"%",
-			);
+			input(ui, "Numerator", &mut self.numerator, "");
+			input(ui, "Total observations", &mut self.total, "");
+			input(ui, "Expected percentage", &mut self.expected, "%");
 		});
 		ui.add_space(8.0);
 		if ui.button("Reset to example").clicked() {

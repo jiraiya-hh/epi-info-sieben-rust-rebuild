@@ -39,8 +39,8 @@ pub fn confidence_row(ui: &mut egui::Ui, id: &str, value: &mut f64) {
 }
 
 /// A labelled text field row for a grid; returns true if the user changed it.
-pub fn input(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, unit: &str) -> bool {
-	help_label(ui, label, help);
+pub fn input(ui: &mut egui::Ui, label: &str, value: &mut String, unit: &str) -> bool {
+	ui.label(label);
 	let changed = ui
 		.horizontal(|ui| {
 			let r = ui.add(egui::TextEdit::singleline(value)
@@ -52,14 +52,6 @@ pub fn input(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, uni
 		.inner;
 	ui.end_row();
 	changed
-}
-
-/// Show the note when the pointer rests on the label.
-pub fn help_label(ui: &mut egui::Ui, label: impl Into<RichText>, help: &str) {
-	let response = ui.label(label.into());
-	if !help.is_empty() {
-		response.on_hover_text(help);
-	}
 }
 
 /// Right-aligned cell.

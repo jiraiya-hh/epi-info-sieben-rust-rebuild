@@ -2,7 +2,6 @@
 //! as you type. With two or more strata a summary shows crude and adjusted
 //! (Mantel–Haenszel and exact) estimates, as in Epi Info.
 
-use crate::widgets::help_label;
 use eframe::egui::{self, Align, Layout, RichText};
 use epi_stats::stratified::{analyze, StratifiedResults};
 use epi_stats::table2x2::Estimate;
@@ -260,7 +259,7 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 				("Mantel–Haenszel summary, uncorrected", r.mh_chi),
 				("Mantel–Haenszel summary, corrected", r.mh_chi_corrected),
 			] {
-				help_label(ui, name, method_help(name));
+				ui.label(name);
 				right(ui, num(x.value));
 				right(ui, p(x.p));
 				ui.end_row();
@@ -285,11 +284,11 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 
 fn bold_row(ui: &mut egui::Ui, name: &str, e: &Estimate, method: &str) {
 	let f = |v: Option<f64>| v.map(num).unwrap_or_else(|| "Undefined".into());
-	help_label(ui, RichText::new(name).strong(), method_help(name));
+	ui.label(RichText::new(name).strong());
 	right(ui, RichText::new(f(e.value)).strong());
 	right(ui, RichText::new(f(e.lower)).strong());
 	right(ui, RichText::new(f(e.upper)).strong());
-	help_label(ui, RichText::new(method).weak(), method_help(method));
+	ui.label(RichText::new(method).weak());
 	ui.end_row();
 }
 
@@ -367,19 +366,19 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 				("Chi-square, Mantel-Haenszel", r.chi_mantel_haenszel),
 				("Chi-square, corrected (Yates)", r.chi_yates),
 			] {
-				help_label(ui, name, method_help(name));
+				ui.label(name);
 				right(ui, num(x.value));
 				ui.label("");
 				right(ui, p(x.p));
 				ui.end_row();
 			}
 			if let Some(e) = r.exact {
-				help_label(ui, "Mid-p exact", method_help("Mid-p exact"));
+				ui.label("Mid-p exact");
 				ui.label("");
 				right(ui, p(e.midp_one_tailed()));
 				ui.label("");
 				ui.end_row();
-				help_label(ui, "Fisher exact", method_help("Fisher exact"));
+				ui.label("Fisher exact");
 				ui.label("");
 				right(ui, p(e.fisher_p_one_tailed()));
 				right(ui, p(e.fisher_p_two_tailed));
@@ -404,26 +403,13 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	}
 }
 
-fn method_help(name: &str) -> &'static str {
-	match name {
-		"Mid-p exact" => "Counts half the probability of the observed table when calculating the exact tail probability.",
-		"Fisher exact" => "Uses exact table probabilities with the row and column totals held fixed.",
-		"Taylor series" => "A quick approximate way to get the confidence limits; fine unless counts are small.",
-		"Chi-square, Mantel-Haenszel" => "Almost the same as the uncorrected chi-square (multiplied by (n − 1)/n); the form Epi Info uses across strata.",
-		"Chi-square, corrected (Yates)" => "A more cautious chi-square for small counts: a continuity correction makes the p-value larger.",
-		"Adjusted odds ratio (MH)" | "Adjusted risk ratio (MH)" => "Combines comparisons within strata to account for the grouping factor.",
-		"Mantel–Haenszel summary, uncorrected" | "Mantel–Haenszel summary, corrected" => "Tests for an association between exposure and outcome after accounting for strata.",
-		_ => "",
-	}
-}
-
 fn estimate_row(ui: &mut egui::Ui, name: &str, e: &Estimate, method: &str) {
 	let f = |v: Option<f64>| v.map(num).unwrap_or_else(|| "Undefined".into());
-	help_label(ui, name, method_help(name));
+	ui.label(name);
 	right(ui, if name.is_empty() { String::new() } else { f(e.value) });
 	right(ui, f(e.lower));
 	right(ui, f(e.upper));
-	help_label(ui, RichText::new(method).weak(), method_help(method));
+	ui.label(RichText::new(method).weak());
 	ui.end_row();
 }
 

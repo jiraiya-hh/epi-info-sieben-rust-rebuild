@@ -4,7 +4,6 @@
 
 mod import;
 
-use crate::widgets::help_label;
 use crate::widgets::{parse, right};
 use eframe::egui::{self, RichText};
 use epi_stats::trend::{chi_square_for_trend, validate, TrendLevel};
@@ -139,14 +138,10 @@ impl TrendPanel {
 		egui::Grid::new("trend_rows").spacing([12.0, 6.0]).min_col_width(90.0).show(
 			ui,
 			|ui| {
-				for (h, help) in [
-					("Exposure score", "A number showing the level of exposure for this row."),
-					("Cases", "Count people with the outcome at this exposure level."),
-					("Controls", "Count people without the outcome at this exposure level."),
-				] {
-					help_label(ui, RichText::new(h).strong(), help);
+				for h in ["Exposure score", "Cases", "Controls"] {
+					ui.label(RichText::new(h).strong());
 				}
-				help_label(ui, RichText::new("Odds ratio").strong(), "Compares the odds of the outcome at this level with the odds in the first row.");
+				ui.label(RichText::new("Odds ratio").strong());
 				ui.end_row();
 				for (i, row) in self.rows.iter_mut().enumerate() {
 					for cell in row.iter_mut() {
@@ -187,7 +182,7 @@ impl TrendPanel {
 					.striped(true)
 					.spacing([32.0, 6.0])
 					.show(ui, |ui| {
-						help_label(ui, "Chi square for trend", "Tests whether the proportion of cases rises or falls as the exposure score increases.");
+						ui.label("Chi square for trend");
 						right(
 							ui,
 							RichText::new(format!(

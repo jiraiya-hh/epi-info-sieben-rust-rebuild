@@ -41,20 +41,8 @@ impl PoissonPanel {
 		ui.add_space(12.0);
 
 		egui::Grid::new("poisson_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
-			input(
-				ui,
-				"Observed number of events",
-				"e.g. cases of a rare cancer in a town.",
-				&mut self.observed,
-				"",
-			);
-			input(
-				ui,
-				"Expected number of events",
-				"e.g. from national rates × local population.",
-				&mut self.expected,
-				"",
-			);
+			input(ui, "Observed number of events", &mut self.observed, "");
+			input(ui, "Expected number of events", &mut self.expected, "");
 		});
 		ui.add_space(8.0);
 		if ui.button("Reset to example").clicked() {
