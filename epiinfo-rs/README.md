@@ -31,10 +31,13 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Tab order: Tabs → Show / Start New / Continue Tab Order, as in Epi Info 7.
 - Fit width draws the page as large as the window allows. Preview opens the
   page in the browser to try it out.
+- StatCalc no longer shows hover explanations of terms; labels and results
+  only, as in Epi Info 7.
 
 ## Release notes for 0.1.12
 
 - Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
+- In StatCalc, hover over a statistical term for a short explanation.
 - Nutritional anthropometry opens in its own window. StatCalc lists the eight statistics calculators.
 - The Form Designer groups field types into tiles when adding or editing a field.
 - Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.
