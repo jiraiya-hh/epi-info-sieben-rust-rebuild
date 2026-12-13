@@ -1680,15 +1680,15 @@ fn ask_body(
 }
 
 /// The command tree as Epi Info 7 shows it: folders of commands named in
-/// words (Frequencies, Linear Regression…), one Graph entry whose dialog
-/// picks the chart type. The commands themselves stay in capitals, in the
-/// dialogs and the program.
+/// words (Frequencies, Linear Regression…). Graphs has a folder of its own,
+/// one entry per chart type (Epi Info 7 has a single Graph entry). The
+/// commands themselves stay in capitals, in the dialogs and the program.
 fn command_tree(
 	ui: &mut egui::Ui,
 	dialog: &mut Option<Dialog>,
 	insert: &mut Option<(String, bool)>,
 ) {
-	for (group, cmds) in COMMANDS.iter().filter(|(g, _)| *g != "Graphs") {
+	for (group, cmds) in COMMANDS {
 		ui.add_space(6.0);
 		egui::CollapsingHeader::new(egui::RichText::new(*group).strong())
 			.id_salt(*group)
@@ -1738,13 +1738,13 @@ fn tree_name(label: &str) -> &str {
 		"DIALOG" => "Dialog",
 		"QUIT" => "Quit",
 		"SET" => "Set",
-		other => other,
+		// "GRAPH Epi Curve" → "Epi Curve"
+		other => other.strip_prefix("GRAPH ").unwrap_or(other),
 	}
 }
 
 /// One group of the command tree: a click opens the command's dialog, or
-/// inserts its template when it has none. Statistics has Graph after
-/// Summarize, as in Epi Info 7.
+/// inserts its template when it has none.
 fn command_group(
 	ui: &mut egui::Ui,
 	cmds: &[Command<'_>],
@@ -1763,13 +1763,6 @@ fn command_group(
 				Some(d) => *dialog = Some(d),
 				None => *insert = Some((template.to_string(), true)),
 			}
-		}
-		if *label == "SUMMARIZE"
-			&& ui.selectable_label(false, "Graph")
-				.on_hover_text("Draw a chart: epi curve, column, bar, line, pie, box plot or scatter.")
-				.clicked()
-		{
-			*dialog = Dialog::for_command("GRAPH Column");
 		}
 	}
 }
@@ -1898,8 +1891,9 @@ mod tests {
 		let (_, graphs) = COMMANDS.iter().find(|(g, _)| *g == "Graphs").unwrap();
 		for (label, ..) in *graphs {
 			assert!(Dialog::for_command(label).is_some(), "{label}");
+			assert!(!tree_name(label).starts_with("GRAPH"), "{label}");
 		}
-		assert!(Dialog::for_command("GRAPH Column").is_some());
+		assert_eq!(tree_name("GRAPH Box Plot"), "Box Plot");
 	}
 
 	#[test]
