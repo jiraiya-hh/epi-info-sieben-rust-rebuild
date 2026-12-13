@@ -28,6 +28,20 @@ result differs from Epi Info 7, the README says why.
 Left out on purpose: Web Survey and the Android companion. This is a local,
 offline tool.
 
+## Credits
+
+- **Epi Info 7, by CDC.** Sieben rebuilds Epi Info 7 Community Edition by the
+  U.S. Centers for Disease Control and Prevention (Apache License 2.0). Its
+  behaviour, sample projects and the start window's six tile icons come from
+  CDC's source. The Epi Info logo, a CDC trademark, is not used.
+- **Fonts.** Selawik by Microsoft; Noto Sans and Noto Sans Myanmar by Google.
+  All under the SIL Open Font License 1.1.
+- **Growth references.** WHO Child Growth Standards and CDC 2000 growth
+  charts, each under its own terms.
+- **Checked against** R and CDC's own Epi Info 7 code.
+
+Full terms: [NOTICE](epiinfo-rs/NOTICE).
+
 [Release notes](epiinfo-rs/README.md) · [Feature check](epiinfo-rs/docs/feature-check.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How we work](epiinfo-rs/HOW_WE_WORK.md) · [Who made it](epiinfo-rs/docs/who-made-it.md)
 
 The Rust rebuild lives in `epiinfo-rs/`. CDC’s original source is in `cdc-epi-info-7/` for reference. Its original README follows.

@@ -76,6 +76,26 @@ const TOOLS: [Tool; 7] = [
 	},
 ];
 
+/// What the Credits window says (NOTICE has the full terms).
+const CREDITS: &[(&str, &str)] = &[
+	(
+		"Epi Info 7, by CDC",
+		"Sieben is an independent rebuild of Epi Info 7 Community Edition by the U.S. Centers for Disease Control and Prevention (Apache License 2.0). Its behaviour, its sample projects and the six icons on this page come from CDC's source. CDC did not make, endorse or support Sieben. Epi Info™ is a CDC trademark; its logo is not used.",
+	),
+	(
+		"Fonts",
+		"Selawik, by Microsoft, and Noto Sans and Noto Sans Myanmar, by Google: all under the SIL Open Font License 1.1.",
+	),
+	(
+		"Growth references",
+		"WHO Child Growth Standards and the CDC 2000 growth charts, each under its own terms (WHO-NOTICE.txt, CDC-2000-NOTICE.txt).",
+	),
+	(
+		"Checked against",
+		"R and its packages, and CDC's own Epi Info 7 code, for every statistic.",
+	),
+];
+
 /// The short guide, built into the program so it works offline.
 const GUIDE: &str = include_str!("guide.html");
 
@@ -103,6 +123,8 @@ struct App {
 	children: Vec<(&'static str, std::process::Child)>,
 	files: epi_ui::files::FileWindow,
 	shot: Option<Shot>,
+	/// The Credits window is open.
+	credits: bool,
 }
 
 /// `--screenshot out.png`: save the window as PNG, quit.
@@ -134,6 +156,7 @@ impl App {
 				requested: false,
 				done: Arc::new(AtomicBool::new(false)),
 			}),
+			credits: false,
 		}
 	}
 
@@ -224,8 +247,29 @@ impl App {
 				epi_ui::fonts::display_menu(ui);
 				ui.separator();
 				self.help_menu(ui);
+				if ui.button("Credits").clicked() {
+					self.credits = !self.credits;
+				}
 			});
 		});
+	}
+
+	/// Who made what Sieben is built on: CDC's Epi Info 7, the fonts.
+	fn credits_window(&mut self, ctx: &egui::Context) {
+		let mut open = self.credits;
+		egui::Window::new("Credits")
+			.open(&mut open)
+			.collapsible(false)
+			.resizable(false)
+			.default_width(460.0)
+			.show(ctx, |ui| {
+				for (head, body) in CREDITS {
+					ui.label(egui::RichText::new(*head).strong());
+					ui.label(*body);
+					ui.add_space(6.0);
+				}
+			});
+		self.credits = open;
 	}
 
 	/// The start page: the tools, then the recent projects.
@@ -548,6 +592,7 @@ impl eframe::App for App {
 		}
 
 		egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
+		self.credits_window(&ctx);
 
 		egui::CentralPanel::default().show(ui, |ui| self.home(ui, &ctx));
 	}
@@ -559,10 +604,12 @@ fn main() -> eframe::Result {
 	// a stop on a bug is written to logs/launcher.log in the settings folder
 	epi_ui::crash::install("launcher");
 	let mut args = std::env::args().skip(1);
-	let (mut shot, mut theme) = (None, None);
+	let (mut shot, mut theme, mut credits) = (None, None, false);
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--screenshot" => shot = args.next().map(PathBuf::from),
+			// --credits: the Credits window open (for screenshots)
+			"--credits" => credits = true,
 			"--theme" => {
 				theme = match args.next().as_deref() {
 					Some("light") => Some(egui::ThemePreference::Light),
@@ -591,7 +638,9 @@ fn main() -> eframe::Result {
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);
 			}
-			Ok(Box::new(App::new(shot)))
+			let mut app = App::new(shot);
+			app.credits = credits;
+			Ok(Box::new(app))
 		}),
 	)?;
 	epi_ui::report::clean_exit("launcher");
