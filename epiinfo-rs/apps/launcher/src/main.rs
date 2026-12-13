@@ -236,20 +236,22 @@ impl App {
 
 	/// The bottom bar: the status line, then Display and Help on the right.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
-		ui.horizontal(|ui| {
-			ui.label(egui::RichText::new(if self.status.is_empty() {
+		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+			epi_ui::fonts::display_menu(ui);
+			ui.separator();
+			self.help_menu(ui);
+			if ui.button("Credits").clicked() {
+				self.credits = !self.credits;
+			}
+			let status = if self.status.is_empty() {
 				"Independent rebuild — not made or supported by CDC."
 			} else {
 				&self.status
-			})
-			.weak());
-			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-				epi_ui::fonts::display_menu(ui);
-				ui.separator();
-				self.help_menu(ui);
-				if ui.button("Credits").clicked() {
-					self.credits = !self.credits;
-				}
+			};
+			ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+				ui.add(egui::Label::new(egui::RichText::new(status).weak())
+					.truncate())
+					.on_hover_text(status);
 			});
 		});
 	}
@@ -288,12 +290,13 @@ impl App {
 
 	/// The start page inside its column.
 	fn home_column(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		ui.add_space(36.0);
+		let short = ui.available_height() < 500.0;
+		ui.add_space(if short { 4.0 } else { 36.0 });
 		ui.vertical_centered(|ui| {
 			ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
 			ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · for Windows, Mac and Linux · version {}", env!("CARGO_PKG_VERSION"))).weak());
 		});
-		ui.add_space(28.0);
+		ui.add_space(if short { 4.0 } else { 28.0 });
 
 		self.tool_tiles(ui);
 
@@ -328,29 +331,37 @@ impl App {
 	/// "ANALYZE DATA" band with Classic and Visual Dashboard.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let gap = TILE_GAP;
-		let width =
-			((ui.available_width() - BAND_LABEL - gap) / 2.0).clamp(150.0, TILE_MAX);
+		let width = ((ui.available_width() - BAND_LABEL - gap) / 2.0).clamp(1.0, TILE_MAX);
 		// a short window: plain buttons instead of tiles
 		let compact = ui.available_height() < 3.0 * (TILE_H + gap) + 64.0 + 150.0;
 		let tall = if compact { 28.0 } else { TILE_H };
+		let row_gap = if compact { 4.0 } else { gap };
 		let mut picked = None;
 		for row in [[0, 1], [4, 5]] {
 			ui.horizontal(|ui| {
 				ui.add_space(BAND_LABEL);
 				picked = Self::tile_row(ui, &row, width, tall, compact).or(picked);
 			});
-			ui.add_space(gap);
+			ui.add_space(row_gap);
 		}
 		ui.horizontal(|ui| {
 			ui.add_space(BAND_LABEL);
 			let size = egui::vec2(2.0 * width + gap, if compact { 28.0 } else { 52.0 });
-			if Self::slim_tile(ui, &TOOLS[6], size) {
+			let nutrition = &TOOLS[6];
+			let clicked = if compact {
+				ui.add_sized(size, egui::Button::new(nutrition.title))
+					.on_hover_text(nutrition.what)
+					.clicked()
+			} else {
+				Self::slim_tile(ui, nutrition, size)
+			};
+			if clicked {
 				picked = Some(&TOOLS[6]);
 			}
 		});
-		ui.add_space(gap + 4.0);
+		ui.add_space(row_gap + 4.0);
 		// the Analyze Data band
-		let band_h = tall + 2.0 * gap;
+		let band_h = tall + 2.0 * row_gap;
 		let (band, _) = ui.allocate_exact_size(
 			egui::vec2(ui.available_width(), band_h),
 			egui::Sense::hover(),
@@ -366,9 +377,11 @@ impl App {
 			egui::Rect::from_min_size(band.min, egui::vec2(BAND_LABEL, band_h)),
 			egui::Label::new(label),
 		);
-		let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(
-			egui::Rect::from_min_max(band.min + egui::vec2(BAND_LABEL, gap), band.max),
-		));
+		let mut inner =
+			ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
+				band.min + egui::vec2(BAND_LABEL, row_gap),
+				band.max,
+			)));
 		picked = Self::tile_row(&mut inner, &[2, 3], width, tall, compact).or(picked);
 		if let Some(t) = picked {
 			self.start(t, None);
@@ -645,4 +658,47 @@ fn main() -> eframe::Result {
 	)?;
 	epi_ui::report::clean_exit("launcher");
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn compact_launcher_keeps_project_button_and_nutrition_title_in_view() {
+		let ctx = egui::Context::default();
+		epi_ui::fonts::install(&ctx);
+		let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 420.0));
+		let mut app = App::new(None);
+		app.recent.clear();
+		ctx.set_zoom_factor(1.0);
+		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+		let mut output = ctx.run_ui(
+			egui::RawInput { screen_rect: Some(screen), ..Default::default() },
+			|ui| {
+				egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
+				egui::CentralPanel::default().show(ui, |ui| app.home(ui, &ctx));
+			},
+		);
+		output.textures_delta.clear();
+		for label in ["Open a project…", "Nutritional anthropometry", "Visual Dashboard", "None yet. Projects you open in Enter, Analysis or the Dashboard appear here."]
+		{
+			let (rect, clip) = output
+				.shapes
+				.iter()
+				.find_map(|s| match &s.shape {
+					egui::Shape::Text(t)
+						if t.galley.text().eq_ignore_ascii_case(label) =>
+					{
+						Some((t.visual_bounding_rect(), s.clip_rect))
+					}
+					_ => None,
+				})
+				.unwrap_or_else(|| panic!("{label} missing"));
+			assert!(
+				clip.contains_rect(rect) && screen.contains_rect(rect),
+				"{label}: {rect:?} outside {clip:?}"
+			);
+		}
+	}
 }

@@ -275,7 +275,7 @@ impl Project {
 						to.name, link.def.name
 					))
 				})?;
-			self.create_field(&to.name, page.page_id, &link.def)?;
+			self.create_field(&to.name, page.page_id, &link.def, None)?;
 		}
 		Ok(())
 	}
@@ -367,7 +367,7 @@ impl Project {
 			)?;
 			for f in from.fields.iter().filter(|f| f.page_id == page.page_id) {
 				self.check_design_tables(to, local, &f.def)?;
-				let added = self.create_field(&to.name, local, &f.def)?;
+				let added = self.create_field(&to.name, local, &f.def, None)?;
 				self.copy_properties(
 					other,
 					"metaFields",

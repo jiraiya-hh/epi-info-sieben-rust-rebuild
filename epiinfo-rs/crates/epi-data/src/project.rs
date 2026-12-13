@@ -1225,7 +1225,7 @@ impl Project {
 		page_id: i64,
 		def: &FieldDef,
 	) -> Result<StoredField, DataError> {
-		self.create_field(form, page_id, def)
+		self.create_field(form, page_id, def, None)
 	}
 
 	/// Paste or restore a set of fields as one edit, including their data tables.
@@ -1237,18 +1237,27 @@ impl Project {
 		let tx = self.db.begin()?;
 		let mut made = Vec::new();
 		for (page, def) in fields {
-			made.push(self.create_field(form, page, def)?);
+			made.push(self.create_field(form, page, def, None)?);
 		}
 		tx.commit()?;
 		Ok(made)
 	}
 
-	fn create_field(
+	/// Restore a canvas history step with its original field references and navigation order.
+	pub fn restore_fields(&self, form: &str, fields: &[StoredField]) -> Result<(), DataError> {
+		let tx = self.db.begin()?;
+		for field in fields {
+			self.create_field(form, field.page_id, &field.def, Some(field))?;
+		}
+		tx.commit()
+	}
+
+	fn validate_new_field(
 		&self,
 		form: &str,
 		page_id: i64,
 		def: &FieldDef,
-	) -> Result<StoredField, DataError> {
+	) -> Result<(Form, Option<i64>), DataError> {
 		check_name(&def.name).map_err(DataError::Format)?;
 		let f = self.form(form)?;
 		if f.field(&def.name).is_some() {
@@ -1266,11 +1275,25 @@ impl Project {
 		check_choices(def)?;
 		let related_id = self.related_view(&f, def)?;
 		check_links(&f, def)?;
+		Ok((f, related_id))
+	}
+
+	fn create_field(
+		&self,
+		form: &str,
+		page_id: i64,
+		def: &FieldDef,
+		restore: Option<&StoredField>,
+	) -> Result<StoredField, DataError> {
+		let (f, related_id) = self.validate_new_field(form, page_id, def)?;
 		let page_fields = || f.fields.iter().filter(|x| x.page_id == page_id);
-		let tab = page_fields().map(|x| x.tab_index + 1).max().unwrap_or(1);
+		let tab = restore.map_or_else(
+			|| page_fields().map(|x| x.tab_index + 1).max().unwrap_or(1),
+			|f| f.tab_index,
+		);
 		// no position given: below the page's last field
 		let mut def = def.clone();
-		if def.prompt_position.is_none() && def.top <= 0.0 {
+		if restore.is_none() && def.prompt_position.is_none() && def.top <= 0.0 {
 			def.top = page_fields().map(|x| x.def.top).fold(0.0, f64::max) + 0.05;
 		}
 		let def = &def;
@@ -1322,6 +1345,15 @@ impl Project {
 			],
 			"FieldId",
 		)?;
+		// Reconnect older layout steps and mirror references before storing any
+		// dependent metadata. A conflicting primary key rolls the whole restore back.
+		let field_id = if let Some(old) = restore {
+			self.db.exec("UPDATE metaFields SET FieldId = ?1, LayoutIndex = ?2 WHERE FieldId = ?3",
+				&vals![old.field_id, old.layout_index, field_id])?;
+			old.field_id
+		} else {
+			field_id
+		};
 		if let Some(r) = related_id {
 			self.db.exec(
 				"UPDATE metaFields SET RelatedViewId = ?1 WHERE FieldId = ?2",
@@ -1349,7 +1381,7 @@ impl Project {
 			field_id,
 			page_id,
 			tab_index: tab,
-			layout_index: None,
+			layout_index: restore.and_then(|f| f.layout_index),
 			def: def.clone(),
 		})
 	}

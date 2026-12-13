@@ -439,7 +439,25 @@ fn grid_dots(ui: &Ui, page: Rect, step: f32) {
 }
 
 /// The page's background colour and picture, as Epi Info 7 paints them.
-fn paint_background(ui: &Ui, page: Rect, background: Option<&Background>) {
+fn paint_background(ui: &mut Ui, page: Rect, background: Option<&Background>) {
+	// EI7 pictures are laid out on a light sheet unless the author sets a
+	// paper colour. Keep the form legible even when the application is dark.
+	if let Some(bg) = background {
+		let theme =
+			bg.color.map(|argb| {
+				let [_, r, g, b] = argb.to_be_bytes();
+				let rgb = egui::Rgba::from(Color32::from_rgb(r, g, b));
+				if rgb.intensity() < 0.18 {
+					egui::Theme::Dark
+				} else {
+					egui::Theme::Light
+				}
+			})
+			.or_else(|| bg.image.as_ref().map(|_| egui::Theme::Light));
+		if let Some(theme) = theme {
+			*ui.visuals_mut() = ui.ctx().style_of(theme).visuals.clone();
+		}
+	}
 	let fill = background
 		.and_then(|b| b.color)
 		.map(|c| {
@@ -782,7 +800,10 @@ fn remove_again(
 	fields: &[StoredField],
 ) -> Result<(), epi_data::DataError> {
 	for f in fields {
-		let now = fresh.field(&f.def.name).ok_or_else(changed)?;
+		let now = fresh
+			.field(&f.def.name)
+			.filter(|now| now.field_id == f.field_id)
+			.ok_or_else(changed)?;
 		if e.project.values_in(fresh, now.field_id)? > 0 {
 			return Err(epi_data::DataError::Format(format!(
 				"{} has data now; it is kept.",
@@ -808,8 +829,7 @@ fn add_again(
 	if fields.iter().any(|f| fresh.field(&f.def.name).is_some()) {
 		return Err(changed());
 	}
-	e.project.add_fields(&e.form.name, fields.iter().map(|f| (f.page_id, &f.def)))?;
-	Ok(())
+	e.project.restore_fields(&e.form.name, fields)
 }
 
 /// Put back a field's place, size and (for a group) the fields inside it.
@@ -2394,6 +2414,7 @@ pub(super) fn entry(
 		.iter()
 		.find(|p| p.page_id == page_id)
 		.and_then(|p| p.background.as_ref());
+	let window_style = ui.style().clone();
 	if background.is_some() {
 		paint_background(ui, page, background);
 	}
@@ -2479,6 +2500,7 @@ pub(super) fn entry(
 		}
 	}
 	let bottom = if background.is_some() { page.bottom() } else { bottom };
+	ui.set_style(window_style);
 	ui.advance_cursor_after_rect(Rect::from_min_max(start, pos2(page.right(), bottom)));
 	clicked
 }
@@ -3050,6 +3072,35 @@ mod tests {
 	}
 
 	#[test]
+	fn undo_delete_restores_tab_order_and_earlier_layout_history_after_reload() {
+		let (path, mut e, page) = placed_project(
+			"undo-reload-order",
+			&[
+				("First", FieldType::Text, (0.1, 0.1)),
+				("Middle", FieldType::Number, (0.2, 0.2)),
+				("Last", FieldType::Text, (0.3, 0.3)),
+			],
+		);
+		let field = e.form.field("Middle").unwrap().clone();
+		e.project.set_tab_position(&e.form, &field, 0).unwrap();
+		e.reload().unwrap();
+		let original = e.form.field("Middle").unwrap().clone();
+		let mut moved = original.clone();
+		e.project.position_field(&mut moved, (0.4, 0.4), (0.5, 0.4)).unwrap();
+		let mut d = Designer::default();
+		d.history.record(original.clone(), &moved);
+		e.reload().unwrap();
+		d.selected = vec![original.field_id];
+		arrange(&mut e, &mut d, page, Arrange::Delete).unwrap();
+		e.reload().unwrap();
+		d.history.step(&mut e, false).unwrap();
+		assert_eq!(e.form.field("Middle"), Some(&moved));
+		d.history.step(&mut e, false).unwrap();
+		assert_eq!(e.form.field("Middle"), Some(&original));
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
 	fn paste_several_keeps_layout_renames_group_and_undo_removes() {
 		let (path, mut e, page_id) = placed_project(
 			"paste",
@@ -3097,6 +3148,24 @@ mod tests {
 			(before.left, before.top, before.prompt_position)
 		);
 		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn picture_page_uses_dark_ink_in_a_dark_window() {
+		let ctx = Context::default();
+		ctx.set_theme(egui::ThemePreference::Dark);
+		let image = Background { image: Some(vec![]), color: None, layout: "None".into() };
+		ctx.run_ui(RawInput::default(), |ui| {
+			let page = ui.max_rect();
+			assert!(ui.visuals().dark_mode);
+			paint_background(ui, page, Some(&image));
+			assert!(!ui.visuals().dark_mode);
+			let dark = Background { color: Some(0xff101010), ..image.clone() };
+			paint_background(ui, page, Some(&dark));
+			assert!(ui.visuals().dark_mode);
+		})
+		.textures_delta
+		.clear();
 	}
 
 	#[test]

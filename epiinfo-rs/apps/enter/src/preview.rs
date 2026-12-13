@@ -43,18 +43,23 @@ fn picture_type(bytes: &[u8]) -> &'static str {
 fn font_css(spec: Option<&FontSpec>) -> String {
 	let f = spec.cloned().unwrap_or_else(FontSpec::standard);
 	// Segoe UI where it is installed, else Selawik (embedded below)
-	let selawik = if is_segoe(&f.family) { "'Selawik'," } else { "" };
+	let selawik = if segoe_bold(&f.family).is_some() { "'Selawik'," } else { "" };
 	format!(
 		"font-family:'{}',{selawik}'Noto Sans','Noto Sans Myanmar',sans-serif;font-size:{}pt;{}{}",
 		esc(&f.family).replace('\'', ""),
 		f.size,
-		if f.bold() { "font-weight:bold;" } else { "" },
+		if f.bold() || segoe_bold(&f.family) == Some(true) { "font-weight:bold;" } else { "" },
 		if f.italic() { "font-style:italic;" } else { "" }
 	)
 }
 
-fn is_segoe(family: &str) -> bool {
-	family.trim().eq_ignore_ascii_case("segoe ui")
+/// Weight implied by a Segoe UI text face recorded as a family name.
+fn segoe_bold(family: &str) -> Option<bool> {
+	match family.trim().to_ascii_lowercase().as_str() {
+		"segoe ui" | "segoe ui light" | "segoe ui semilight" => Some(false),
+		"segoe ui semibold" | "segoe ui bold" | "segoe ui black" => Some(true),
+		_ => None,
+	}
 }
 
 /// Selawik inside the page, when a field asks for Segoe UI (SIL OFL 1.1).
@@ -63,7 +68,7 @@ fn selawik_faces(form: &Form) -> String {
 		[&f.def.prompt_font, &f.def.control_font]
 			.into_iter()
 			.flatten()
-			.any(|s| is_segoe(&s.family))
+			.any(|s| segoe_bold(&s.family).is_some())
 	});
 	if !used {
 		return String::new();
@@ -287,6 +292,14 @@ pub(super) fn open(e: &Entry, page_id: i64) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn surveillance_semibold_uses_embedded_bold_face() {
+		let css = font_css(Some(&FontSpec::new("Segoe UI Semibold", "Regular", 21.75)));
+		assert!(css.contains("'Segoe UI Semibold','Selawik'"));
+		assert!(css.contains("font-weight:bold;"));
+		assert_eq!(segoe_bold("Segoe UI Symbol"), None);
+	}
 
 	#[test]
 	fn base64_matches_the_standard() {
