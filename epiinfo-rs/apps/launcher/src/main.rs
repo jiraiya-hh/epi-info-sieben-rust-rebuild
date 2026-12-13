@@ -21,10 +21,20 @@ struct Tool {
 	args: &'static [&'static str],
 }
 
-const TOOLS: [Tool; 6] = [
+/// In the order of Epi Info 7's main menu: Create Forms, Enter Data,
+/// Analyze Data (Classic, Visual Dashboard), Create Maps; then StatCalc and
+/// nutrition, which Epi Info 7 keeps in its menus.
+const TOOLS: [Tool; 7] = [
 	Tool {
-		title: "Create forms and enter data",
-		what: "Form Designer and Enter",
+		title: "Create Forms",
+		what: "Form Designer: questions, pages, check code",
+		exe: "epi-enter",
+		mac_app: "Epi Info Enter",
+		args: &["--design"],
+	},
+	Tool {
+		title: "Enter Data",
+		what: "Type records into a form",
 		exe: "epi-enter",
 		mac_app: "Epi Info Enter",
 		args: &[],
@@ -44,18 +54,11 @@ const TOOLS: [Tool; 6] = [
 		args: &[],
 	},
 	Tool {
-		title: "Create maps",
+		title: "Create Maps",
 		what: "Shaded areas or points on a street map",
 		exe: "epi-dashboard",
 		mac_app: "Epi Info Dashboard",
 		args: &["--map"],
-	},
-	Tool {
-		title: "Nutritional anthropometry",
-		what: "Child growth scores for one visit",
-		exe: "epi-statcalc",
-		mac_app: "Epi Info StatCalc",
-		args: &["--anthstat"],
 	},
 	Tool {
 		title: "StatCalc",
@@ -63,6 +66,13 @@ const TOOLS: [Tool; 6] = [
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
 		args: &[],
+	},
+	Tool {
+		title: "Nutritional anthropometry",
+		what: "Child growth scores for one visit",
+		exe: "epi-statcalc",
+		mac_app: "Epi Info StatCalc",
+		args: &["--anthstat"],
 	},
 ];
 
@@ -335,13 +345,13 @@ impl App {
 				.on_hover_text("Enter data or design the forms")
 				.clicked()
 			{
-				go = Some(0);
-			}
-			if ui.button("Analysis").clicked() {
 				go = Some(1);
 			}
-			if ui.button("Dashboard").clicked() {
+			if ui.button("Analysis").clicked() {
 				go = Some(2);
+			}
+			if ui.button("Dashboard").clicked() {
+				go = Some(3);
 			}
 			ui.label(egui::RichText::new(name).strong());
 			ui.label(egui::RichText::new(folder).weak().small());
@@ -409,7 +419,7 @@ impl eframe::App for App {
 		}
 		self.files.set_parent(frame);
 		if let Some((_, f)) = self.files.take() {
-			self.start(&TOOLS[0], Some(&f));
+			self.start(&TOOLS[1], Some(&f));
 		}
 		// the list changes as the other programs open projects: read it
 		// again whenever this window comes back to the front

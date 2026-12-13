@@ -785,6 +785,18 @@ impl App {
 		self.open_project(None);
 	}
 
+	/// Data entry → the Form Designer (Epi Info 7's Edit Form): unsaved
+	/// typing is asked about first, never dropped.
+	fn edit_form(&mut self) {
+		if !self.cc_flush() {
+			// a check-code message is waiting; it says what to do
+		} else if self.entry.as_ref().is_some_and(Entry::changed) {
+			self.leaving = Some(Leave::Design);
+		} else {
+			self.mode = Mode::Design;
+		}
+	}
+
 	/// "Enter data" | "Design form".
 	fn mode_switch(&mut self, ui: &mut egui::Ui) {
 		let before = self.mode;
@@ -794,13 +806,7 @@ impl App {
 		// design → entry: the field being edited is saved first;
 		// entry → design with unsaved typing: ask, never refuse silently
 		if to == Mode::Design && before == Mode::Enter {
-			if !self.cc_flush() {
-				// a check-code message is waiting; it says what to do
-			} else if self.entry.as_ref().is_some_and(Entry::changed) {
-				self.leaving = Some(Leave::Design);
-			} else {
-				self.mode = to;
-			}
+			self.edit_form();
 		} else if to != before && self.leave_design() && self.save_current() {
 			self.mode = to;
 		}
@@ -835,35 +841,42 @@ impl App {
 	}
 
 	/// The More menu: this form in the Dashboard, Map or Line list, and Print.
-	fn more_menu(&mut self, ui: &mut egui::Ui) {
+	/// As Epi Info 7's Enter toolbar: this form in the other tools, then
+	/// Edit Form and the rest under More.
+	fn tool_buttons(&mut self, ui: &mut egui::Ui) {
 		let local = !epi_data::db::is_url(&self.path);
 		let why = if local {
 			""
 		} else {
 			" (for a project file; on a server, open it from the Dashboard)"
 		};
-		if ui.add_enabled(local, egui::Button::new("Dashboard"))
-			.on_hover_text(format!("Open this form in the Dashboard{why}"))
+		for (label, extra, hover) in [
+			(
+				"Line Listing",
+				&["--list"][..],
+				"All records in a table, in the Dashboard",
+			),
+			("Dashboard", &[][..], "Open this form in the Dashboard"),
+			("Map", &["--map"][..], "Map this form's records"),
+		] {
+			if ui.add_enabled(local, egui::Button::new(label))
+				.on_hover_text(format!("{hover}{why}"))
+				.clicked()
+			{
+				self.open_in(label, extra);
+			}
+		}
+		if ui.button("Edit Form")
+			.on_hover_text("Open this form in the Form Designer")
 			.clicked()
 		{
-			self.open_in("Dashboard", &[]);
-			ui.close();
+			self.edit_form();
 		}
-		if ui.add_enabled(local, egui::Button::new("Map"))
-			.on_hover_text(format!("Map this form's records{why}"))
-			.clicked()
-		{
-			self.open_in("Map", &["--map"]);
-			ui.close();
-		}
-		if ui.add_enabled(local, egui::Button::new("Line list"))
-			.on_hover_text(format!("All records in a table, in the Dashboard{why}"))
-			.clicked()
-		{
-			self.open_in("Line list", &["--list"]);
-			ui.close();
-		}
-		ui.separator();
+		ui.menu_button("More", |ui| self.more_menu(ui));
+	}
+
+	fn more_menu(&mut self, ui: &mut egui::Ui) {
+		let local = !epi_data::db::is_url(&self.path);
 		if ui.add_enabled(local, egui::Button::new("Back up project…"))
 			.on_hover_text("A dated copy of the whole project, e.g. on a USB stick")
 			.clicked()
@@ -1086,6 +1099,16 @@ impl App {
 		ui.horizontal_wrapped(|ui| {
 			ui.label(egui::RichText::new(&name).strong());
 			ui.separator();
+			if ui.selectable_label(self.find.is_some(), "Find…")
+				.on_hover_text("Find records (Ctrl+F)")
+				.clicked()
+			{
+				self.toggle_find();
+			}
+			if ui.button("New Record").on_hover_text("New record (Ctrl+N)").clicked() {
+				self.act("New record", |e| e.go(Position::New));
+			}
+			ui.separator();
 			if ui.button("⏮").on_hover_text("First record").clicked() && n > 0 {
 				self.act("First record", |e| e.go(Position::Record(0)));
 			}
@@ -1102,17 +1125,6 @@ impl App {
 				});
 			}
 			ui.separator();
-			if ui.selectable_label(self.find.is_some(), "Find…")
-				.on_hover_text("Find records (Ctrl+F)")
-				.clicked()
-			{
-				self.toggle_find();
-			}
-			// as Epi Info 7's Enter toolbar: this form in the other tools
-			ui.menu_button("More", |ui| self.more_menu(ui));
-			if ui.button("New").on_hover_text("New record (Ctrl+N)").clicked() {
-				self.act("New record", |e| e.go(Position::New));
-			}
 			if ui.add_enabled(changed, egui::Button::new("Save"))
 				.on_hover_text("Save (Ctrl+S); moving to another record saves too")
 				.clicked()
@@ -1123,7 +1135,7 @@ impl App {
 				self.entry.as_ref().map(|e| e.at),
 				Some(Position::Record(_))
 			);
-			let del_label = if deleted { "Restore" } else { "Delete" };
+			let del_label = if deleted { "Undelete" } else { "Delete" };
 			if ui.add_enabled(in_record, egui::Button::new(del_label))
 				.on_hover_text(
 					"Deleted records stay in the file and can be restored",
@@ -1152,6 +1164,8 @@ impl App {
 			{
 				self.confirm = Some(Confirm::AllDeleted(marked));
 			}
+			ui.separator();
+			self.tool_buttons(ui);
 			if changed {
 				ui.label(egui::RichText::new("● not saved")
 					.small()
@@ -1718,27 +1732,31 @@ impl App {
 		}
 	}
 
+	/// The form's pages on the left, as Epi Info 7's Enter shows them; a
+	/// click goes to that page (its check code runs first).
+	fn page_panel(&mut self, ui: &mut egui::Ui) {
+		let Some(e) = &self.entry else { return };
+		ui.add_space(6.0);
+		ui.label(egui::RichText::new(&e.form.name).strong());
+		let mut page = e.page;
+		for (i, p) in e.form.pages.iter().enumerate() {
+			ui.selectable_value(&mut page, i, format!("  {}", p.name));
+		}
+		if page != e.page && self.cc_flush() {
+			if let Some(e) = &mut self.entry {
+				e.page = page;
+			}
+		}
+	}
+
 	fn form_page(&mut self, ui: &mut egui::Ui) {
-		let Some(e) = &mut self.entry else {
+		if self.entry.is_none() {
 			ui.add_space(40.0);
 			ui.vertical_centered(|ui| {
 				ui.label(egui::RichText::new("No form open.").heading());
 				ui.label("Type a project file above and press Open, or press Demo project.");
 			});
 			return;
-		};
-		// pages as tabs
-		if e.form.pages.len() > 1 {
-			let mut page = e.page;
-			ui.horizontal(|ui| {
-				for (i, p) in e.form.pages.iter().enumerate() {
-					ui.selectable_value(&mut page, i, &p.name);
-				}
-			});
-			if page != e.page && self.cc_flush() {
-				self.entry.as_mut().unwrap().page = page;
-			}
-			ui.separator();
 		}
 		let e = self.entry.as_mut().expect("form is open");
 		let page_id = e.form.pages.get(e.page).map(|p| p.page_id);
@@ -3599,6 +3617,12 @@ impl eframe::App for App {
 		self.confirm_window(&ctx);
 		self.leave_window(&ctx);
 		self.notice_window(&ctx);
+		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
+			egui::Panel::left("enter-pages")
+				.resizable(true)
+				.default_size(170.0)
+				.show(ui, |ui| self.page_panel(ui));
+		}
 		egui::CentralPanel::default().show(ui, |ui| {
 			if self.entry.is_none() {
 				self.welcome(ui);

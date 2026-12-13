@@ -332,6 +332,15 @@ impl App {
 				self.dirty = true;
 			}
 			ui.checkbox(&mut self.auto, "every 30 s");
+			// the data's record count, as Epi Info 7's Data Source strip
+			if let Some(r) = self.results.as_ref().filter(|_| self.error.is_none()) {
+				ui.separator();
+				ui.label(if r.shown == r.total {
+					format!("{} records", r.total)
+				} else {
+					format!("{} of {} records (filtered)", r.shown, r.total)
+				});
+			}
 		});
 		// wraps on a narrow window rather than running off the edge
 		ui.horizontal_wrapped(|ui| {
@@ -588,6 +597,28 @@ impl App {
 		}
 	}
 
+	/// Epi Info 7's canvas menu: right-click the dashboard to add a gadget,
+	/// grouped as there.
+	fn gadget_menu(&mut self, ui: &mut egui::Ui) {
+		ui.label(egui::RichText::new("Add Analysis Gadget").strong());
+		let mut chosen = None;
+		for &(group, kinds) in GADGETS {
+			ui.menu_button(group, |ui| {
+				chosen = kinds
+					.iter()
+					.copied()
+					.find(|k| ui.button(k.label()).clicked())
+					.or(chosen);
+			});
+		}
+		if let Some(k) = chosen {
+			self.dash.cards.push(Card::new(k));
+			self.editing = Some(self.dash.cards.len() - 1);
+			self.dirty = true;
+			ui.close();
+		}
+	}
+
 	fn cards(&mut self, ui: &mut egui::Ui) {
 		if let Some(e) = &self.error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
@@ -603,9 +634,9 @@ impl App {
 					.trim()
 					.is_empty();
 				ui.label(if loaded {
-					"Add a card to start: + Frequency, + Table, + Chart, + Map …"
+					"Right-click here to add a gadget (or use + Frequency, + Table, + Chart …)"
 				} else {
-					"Press Open… by Data to choose a file, then add cards: + Frequency, + Table, + Chart, + Map …"
+					"Press Open… by Data to choose a file, then right-click here to add a gadget"
 				});
 			});
 			return;
@@ -1217,6 +1248,13 @@ impl eframe::App for App {
 				});
 		}
 		egui::CentralPanel::default().show(ui, |ui| {
+			// the empty canvas answers a right-click (cards above it win)
+			let canvas = ui.interact(
+				ui.max_rect(),
+				ui.scope_id().with("canvas"),
+				egui::Sense::click(),
+			);
+			canvas.context_menu(|ui| self.gadget_menu(ui));
 			egui::ScrollArea::vertical()
 				.auto_shrink(false)
 				.show(ui, |ui| self.cards(ui));
@@ -1226,6 +1264,15 @@ impl eframe::App for App {
 		}
 	}
 }
+
+/// The canvas menu's groups, as Epi Info 7's Visual Dashboard has them.
+const GADGETS: &[(&str, &[Kind])] = &[
+	("Statistics", &[Kind::Frequency, Kind::Means]),
+	("Tables", &[Kind::Table, Kind::List]),
+	("Advanced Statistics", &[Kind::Logistic, Kind::Linear]),
+	("Charts", &[Kind::Chart]),
+	("Maps", &[Kind::Map]),
+];
 
 fn main() -> eframe::Result {
 	// portable (portable.txt beside the program): everything in Data/
@@ -1517,6 +1564,17 @@ fn range_rows(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn canvas_menu_offers_every_gadget_once() {
+		let mut listed: Vec<Kind> =
+			GADGETS.iter().flat_map(|(_, k)| k.iter().copied()).collect();
+		assert_eq!(listed.len(), Kind::ALL.len());
+		listed.dedup();
+		for k in Kind::ALL {
+			assert!(listed.contains(&k), "{k:?} missing");
+		}
+	}
 
 	#[test]
 	fn opening_an_old_map_requires_a_fresh_choice_for_tiles() {

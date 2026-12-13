@@ -33,6 +33,13 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   page in the browser to try it out.
 - StatCalc no longer shows hover explanations of terms; labels and results
   only, as in Epi Info 7.
+- Closer to Epi Info 7 everywhere: Classic Analysis lists its commands in
+  Epi Info 7's folders (Data, Variables, Select/If, Statistics, Advanced
+  Statistics, Output, User-Defined Commands, User Interaction, Options);
+  right-click the Dashboard to add a gadget, and it shows the record count;
+  Enter lists the pages on the left and its toolbar follows Epi Info 7's
+  (Line Listing, Dashboard, Map, Edit Form); the start window has Create
+  Forms and Enter Data as separate buttons, in Epi Info 7's order.
 
 ## Release notes for 0.1.12
 

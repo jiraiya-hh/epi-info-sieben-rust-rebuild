@@ -25,7 +25,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <p>Open <b>Display</b> in any tool for larger text or high contrast. <b>Auto</b> follows your system theme.</p>
 
 <h2 id="forms">Make a form</h2>
-<p>Press <b>Create forms and enter data</b>, then <b>New project</b>. Give the file a name and the first form a name, such as <code>Cases</code>. Press <b>Create</b>.</p>
+<p>Press <b>Create Forms</b>, then <b>New project</b>. Give the file a name and the first form a name, such as <code>Cases</code>. Press <b>Create</b>.</p>
 <p>The Form Designer opens. Type a question and press Enter: the field's name is made from it, and the cursor is ready for the next question. Choose the type first if it is not text — a number, a date, yes/no, a list.</p>
 <p>In the designer’s <b>Page</b> view the page works like Epi Info 7’s Form Designer. Right-click a blank spot and choose <b>New Field</b> to create a field there. Drag a question to move its field; drag the entry box (or Shift-drag the question) to move one part. Drag the small squares on a selected box to make it wider or taller. Click a field to select it, Ctrl-click to add more, or drag a box around several on a blank spot. Double-click opens <b>Properties</b>. Right-click a field for Properties, Delete, Copy, Cut and Default Prompt Align; with several selected, right-click to align them in a column or on a row, make them the same width, height or size, copy, cut, delete, or put a <b>Group</b> box around them. Drag a group by its title and the fields inside move with it; drop a field inside a group box and it joins the group. <b>Undo</b> and <b>Redo</b> (Ctrl+Z, Ctrl+Y) step back and forward. A field you have not placed yet appears below; select it in the outline and click where its question should start.</p>
 <p>The <b>Format</b> menu has Alignment (As Stack, As Table), <b>Page Setup</b> (paper size, orientation, and whether a new field’s box goes below its question or beside it), <b>Grid Settings</b> (show the grid, snap, square size), <b>Background</b> (a colour and a picture for the page, also on every page if you like) and the default fonts for new questions and boxes. Each field’s own fonts are under <b>Fonts</b> in Properties. <b>Fit width</b> draws the page as large as the window allows; choose 100% to see Epi Info 7’s size. <b>Preview</b> opens the page in the browser, laid out as designed, where you can type and press Tab to try the order; nothing there is saved.</p>
@@ -68,7 +68,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 &lt;10   &gt;4/1/2009     numbers and dates
 (+)  (-)  (.)       yes, no, missing</pre>
 <h3>From the toolbar</h3>
-<p><b>Dashboard</b>, <b>Map</b> and <b>Line list</b> open this form in the Dashboard. <b>Print</b> gives this record, or all records, on paper.</p>
+<p>The toolbar follows Epi Info 7’s: Find, New Record, the record arrows, Save, Delete (or Undelete), then <b>Line Listing</b>, <b>Dashboard</b> and <b>Map</b>, which open this form in the Dashboard, and <b>Edit Form</b>, which opens the Form Designer. The form’s pages are listed on the left; click one to go to it. <b>Print</b> gives this record, or all records, on paper.</p>
 <h3>Keep your data safe (More)</h3>
 <p><b>Back up project</b> writes a dated copy of the whole project. Keep one off the laptop, on a USB stick. A note reminds you when there has been no backup for a week.</p>
 <p><b>Bring in records</b> adds the records from a copy of this project used on another laptop. Doing it twice adds nothing; where both copies have a record, the one saved last wins. A backup is made first. A record whose ID is already used here is left out and named, so you can check it.</p>
@@ -94,7 +94,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Results are checked against CDC's code and R. Where they differ from Epi Info 7, the README lists both numbers and the reason.</p>
 
 <h2 id="dashboard">Visual Dashboard</h2>
-<p>Open the data, then add cards: frequency, table, means, chart, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>
+<p>Open the data, then right-click the empty dashboard and choose a gadget, as in Epi Info 7 (or use the <b>+</b> buttons): frequency, table, means, chart, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>
 <p><b>Defined variables</b> makes new variables: age groups from ranges (Fill ranges makes 0-4, 5-9, …), a formula such as <code>AGE * 12</code>, or values by condition.</p>
 <p>Tick <b>every 30 s</b> to follow data entry live. A saved dashboard is an Analysis program: Analysis can run it too.</p>
 
@@ -102,7 +102,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Choose <b>Built-in countries</b> for an offline shaded map. Select the data column containing country names or ISO codes. Analysis reports how many records matched, had no match or matched more than one country. For example, <code>MAP COUNT(ID) Place :: {builtin:countries} : country</code>.</p>
 <p>To show records over shaded areas, choose latitude and longitude under <b>Records on top</b>. Choose <b>Colour points by</b> for a group legend.</p>
 <p>In Enter, use <b>Place pin</b> beside a coordinate pair. Use the country outlines or choose a local boundary file. Click to preview coordinates. <b>Accept</b> fills both fields for the next save. <b>Cancel</b> keeps the original values.</p>
-<p><b>Create maps</b> opens the Dashboard with a map card. Shade areas (a <code>.kml</code>, <code>.geojson</code> or <code>.shp</code> file of boundaries, and a variable naming each area), or put records as points from latitude and longitude. Click <b>Show street background</b> on the card to fetch street tiles. Tiles stay cached for 30 days. A saved map opens offline.</p>
+<p><b>Create Maps</b> opens the Dashboard with a map card. Shade areas (a <code>.kml</code>, <code>.geojson</code> or <code>.shp</code> file of boundaries, and a variable naming each area), or put records as points from latitude and longitude. Click <b>Show street background</b> on the card to fetch street tiles. Tiles stay cached for 30 days. A saved map opens offline.</p>
 
 <p>Enter and Analysis share three offline functions. EPIWEEK(date) gives the epidemiological week. EPIYEARWEEK(date) includes the week’s year. Sunday starts the week by default. Use 2 as the second argument for Monday. NEWGUID() creates a unique ID.</p>
 

@@ -31,7 +31,8 @@ use std::sync::Arc;
 #[cfg(test)]
 mod command_ref;
 
-/// Command templates, grouped as in Epi Info's command tree. CAPITALS are
+/// Command templates, in the folders and order of Epi Info 7's Classic
+/// Analysis command tree (user guide ch. 9). CAPITALS are
 /// for the user to replace.
 type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
 
@@ -40,58 +41,45 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		"Data",
 		&[
 			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
-			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
-			("SELECT", "Keep records that meet a condition.", "SELECT Age > 18", "SELECT <variable> > 18"),
-			("SORT", "Order the records by a variable.", "SORT Age", "SORT <variable>"),
-			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
-			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
-			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
-			("IF", "Run commands when a condition is true.", "IF Age >= 15 THEN\n  ASSIGN Adult = (+)\nELSE\n  ASSIGN Adult = (-)\nEND", "IF <variable> >= 15 THEN\n  ASSIGN <new_variable> = (+)\nELSE\n  ASSIGN <new_variable> = (-)\nEND"),
-			("TYPEOUT", "Add a note to the output.", "TYPEOUT \"Note\"", "TYPEOUT \"Note\""),
-			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
-			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
-			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID", "MERGE {other.csv} <key>::<key>"),
 			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID", "RELATE {lab.csv} <key>::<related_key>"),
-			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
-			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
-			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
-			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
+			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
+			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID", "MERGE {other.csv} <key>::<key>"),
 			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
 			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
-			("CANCEL SORT", "Return to the original record order.", "CANCEL SORT", "CANCEL SORT"),
 		],
 	),
 	(
-		"Output",
+		"Variables",
 		&[
-			("ROUTEOUT", "Send output to a report file.", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE"),
-			("CLOSEOUT", "Close the report file.", "CLOSEOUT", "CLOSEOUT"),
-			("HEADER", "Set the report heading.", "HEADER 1 \"Report title\"", "HEADER 1 \"Report title\""),
-			("DIALOG", "Ask for a value while the program runs.", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT Age <= MAXAGE", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT <variable> <= MAXAGE"),
-			("SET", "Choose how Analysis handles records and output.", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\"", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\""),
-			("RUNPGM", "Run a saved program.", "RUNPGM {other.pgm}", "RUNPGM {other.pgm}"),
-			("QUIT", "Stop the program.", "QUIT", "QUIT"),
+			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
+			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
+			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
+			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
+			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
+			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
+			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
+		],
+	),
+	(
+		"Select/If",
+		&[
+			("SELECT", "Keep records that meet a condition.", "SELECT Age > 18", "SELECT <variable> > 18"),
+			("IF", "Run commands when a condition is true.", "IF Age >= 15 THEN\n  ASSIGN Adult = (+)\nELSE\n  ASSIGN Adult = (-)\nEND", "IF <variable> >= 15 THEN\n  ASSIGN <new_variable> = (+)\nELSE\n  ASSIGN <new_variable> = (-)\nEND"),
+			("SORT", "Order the records by a variable.", "SORT Age", "SORT <variable>"),
+			("CANCEL SORT", "Return to the original record order.", "CANCEL SORT", "CANCEL SORT"),
 		],
 	),
 	(
 		"Statistics",
 		&[
+			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
 			("FREQ", "Count the records for each value.", "FREQ Age", "FREQ <variable>"),
 			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
 			("MEANS", "Compare group averages.", "MEANS Age Sex", "MEANS <variable> GROUP"),
+			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
 			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
 			("MAP (areas)", "Shade areas by their counts.", "MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name", "MAP COUNT(<key>) <area> :: {~/Documents/EpiInfo/districts.kml} : <map_key>"),
 			("MAP (points)", "Plot locations on a map.", "MAP POINTS Latitude Longitude * Village", "MAP POINTS <latitude> <longitude> * <group>"),
-		],
-	),
-	(
-		"Advanced statistics",
-		&[
-			("LOGISTIC", "Model the odds of an outcome.", "LOGISTIC Ill = Milk Age", "LOGISTIC OUTCOME = <exposure> <variable>"),
-			("LOGISTIC (matched)", "Model the odds within matched sets.", "LOGISTIC Ill = Milk MATCHVAR=Pair", "LOGISTIC <case> = <exposure> MATCHVAR=<matched_set>"),
-			("REGRESS", "Fit a linear regression. Add RESIDUALS to plot model diagnostics.", "REGRESS Weight = Age", "REGRESS OUTCOME = PREDICTOR"),
-			("KMSURVIVAL", "Estimate survival over time by group.", "KMSURVIVAL Days = Sex * Event (1)", "KMSURVIVAL TIME = GROUP * STATUS (1)"),
-			("COXPH", "Model the hazard of an event over time.", "COXPH Days = Age * Event (1)", "COXPH TIME = TERM * STATUS (1)"),
 		],
 	),
 	(
@@ -104,6 +92,44 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
 			("Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
 			("Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
+		],
+	),
+	(
+		"Advanced Statistics",
+		&[
+			("LOGISTIC", "Model the odds of an outcome.", "LOGISTIC Ill = Milk Age", "LOGISTIC OUTCOME = <exposure> <variable>"),
+			("LOGISTIC (matched)", "Model the odds within matched sets.", "LOGISTIC Ill = Milk MATCHVAR=Pair", "LOGISTIC <case> = <exposure> MATCHVAR=<matched_set>"),
+			("REGRESS", "Fit a linear regression. Add RESIDUALS to plot model diagnostics.", "REGRESS Weight = Age", "REGRESS OUTCOME = PREDICTOR"),
+			("KMSURVIVAL", "Estimate survival over time by group.", "KMSURVIVAL Days = Sex * Event (1)", "KMSURVIVAL TIME = GROUP * STATUS (1)"),
+			("COXPH", "Model the hazard of an event over time.", "COXPH Days = Age * Event (1)", "COXPH TIME = TERM * STATUS (1)"),
+		],
+	),
+	(
+		"Output",
+		&[
+			("HEADER", "Set the report heading.", "HEADER 1 \"Report title\"", "HEADER 1 \"Report title\""),
+			("TYPEOUT", "Add a note to the output.", "TYPEOUT \"Note\"", "TYPEOUT \"Note\""),
+			("ROUTEOUT", "Send output to a report file.", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE"),
+			("CLOSEOUT", "Close the report file.", "CLOSEOUT", "CLOSEOUT"),
+		],
+	),
+	(
+		"User-Defined Commands",
+		&[
+			("RUNPGM", "Run a saved program.", "RUNPGM {other.pgm}", "RUNPGM {other.pgm}"),
+		],
+	),
+	(
+		"User Interaction",
+		&[
+			("DIALOG", "Ask for a value while the program runs.", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT Age <= MAXAGE", "DIALOG \"Oldest age to include?\" MAXAGE NUMERIC TITLETEXT=\"Filter\"\nSELECT <variable> <= MAXAGE"),
+			("QUIT", "Stop the program.", "QUIT", "QUIT"),
+		],
+	),
+	(
+		"Options",
+		&[
+			("SET", "Choose how Analysis handles records and output.", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\"", "SET PROCESS = UNDELETED MISSING = OFF PERCENTS = ON STATISTICS = COMPLETE YN = \"Yes\", \"No\", \"(.)\""),
 		],
 	),
 ];
