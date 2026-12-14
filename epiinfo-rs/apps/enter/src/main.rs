@@ -846,8 +846,8 @@ impl App {
 	}
 
 	/// The More menu: this form in the Dashboard, Map or Line list, and Print.
-	/// As Epi Info 7's Enter toolbar: this form in the other tools, then
-	/// Edit Form and the rest under More.
+	/// As Epi Info 7's Enter toolbar: this form in the other tools, then the
+	/// rest under More (Epi Info 7's Edit Form is the Design form switch).
 	fn tool_buttons(&mut self, ui: &mut egui::Ui) {
 		let local = !epi_data::db::is_url(&self.path);
 		let why = if local {
@@ -870,12 +870,6 @@ impl App {
 			{
 				self.open_in(label, extra);
 			}
-		}
-		if ui.button("Edit Form")
-			.on_hover_text("Open this form in the Form Designer")
-			.clicked()
-		{
-			self.edit_form();
 		}
 		ui.menu_button("More", |ui| self.more_menu(ui));
 	}
@@ -1220,9 +1214,13 @@ Backup file: {}",
 		if self.back_bar(ui, &name) {
 			return;
 		}
+		let one_form = self.forms.len() <= 1;
 		ui.horizontal_wrapped(|ui| {
-			ui.label(egui::RichText::new(&name).strong());
-			ui.separator();
+			// with several forms the picker above already names this one
+			if one_form {
+				ui.label(egui::RichText::new(&name).strong());
+				ui.separator();
+			}
 			if ui.selectable_label(
 				self.find.is_some(),
 				(icons::image(ui, Icon::Search, icons::Size::Small), "Find…"),
@@ -1241,7 +1239,7 @@ Backup file: {}",
 			ui.separator();
 			self.record_navigation(ui, &pos, n);
 			ui.separator();
-			if ui.add_enabled(changed, icons::button(ui, Icon::Save, "Save"))
+			if ui.add_enabled(changed, save_button(ui, changed))
 				.on_hover_text("Save (Ctrl+S); moving to another record saves too")
 				.clicked()
 			{
@@ -1858,10 +1856,13 @@ Backup file: {}",
 	fn page_panel(&mut self, ui: &mut egui::Ui) {
 		let Some(e) = &self.entry else { return };
 		ui.add_space(6.0);
-		ui.label(egui::RichText::new(&e.form.name).strong());
+		ui.label(egui::RichText::new("Pages").strong());
+		// one line per page, numbered as in the Form Designer
+		ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
 		let mut page = e.page;
 		for (i, p) in e.form.pages.iter().enumerate() {
-			ui.selectable_value(&mut page, i, format!("  {}", p.name));
+			ui.selectable_value(&mut page, i, format!("{}. {}", i + 1, p.name))
+				.on_hover_text(&p.name);
 		}
 		if page != e.page && self.cc_flush() {
 			if let Some(e) = &mut self.entry {
@@ -2500,6 +2501,19 @@ fn duplicate_rows(ui: &mut egui::Ui, hits: &[find::Hit]) -> Option<usize> {
 		}
 	}
 	selected
+}
+
+/// Save: the window's one filled (primary) button while the record has
+/// unsaved changes, a plain one otherwise.
+fn save_button(ui: &egui::Ui, changed: bool) -> egui::Button<'static> {
+	if !changed {
+		return icons::button(ui, Icon::Save, "Save");
+	}
+	let p = epi_ui::fonts::palette(ui.visuals());
+	let icon = icons::tinted(ui, Icon::Save, icons::Size::Small, p.primary_text);
+	egui::Button::new((icon, egui::RichText::new("Save").color(p.primary_text)))
+		.fill(p.primary)
+		.corner_radius(epi_ui::fonts::RADIUS)
 }
 
 /// Yes and No as toggles: a click picks one, a second click clears it.
