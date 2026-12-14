@@ -144,6 +144,16 @@ const TILE_MAX: f32 = 380.0;
 /// Room at the left for the "ANALYZE DATA" label, as Epi Info 7 has it.
 const BAND_LABEL: f32 = 96.0;
 const TILE_H: f32 = 122.0;
+/// A slim tile in a shorter window: icon, title and line in one row.
+const SLIM_H: f32 = 48.0;
+
+/// How the start window shows its tools, by the room it has.
+#[derive(Clone, Copy, PartialEq)]
+enum Look {
+	Tiles,
+	Slim,
+	Buttons,
+}
 const TILE_GAP: f32 = 12.0;
 
 impl App {
@@ -336,28 +346,42 @@ impl App {
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let gap = TILE_GAP;
 		let width = ((ui.available_width() - BAND_LABEL - gap) / 2.0).clamp(1.0, TILE_MAX);
-		// a short window: plain buttons instead of tiles
-		let compact = ui.available_height() < 3.0 * (TILE_H + gap) + 64.0 + 150.0;
-		let tall = if compact { 28.0 } else { TILE_H };
-		let row_gap = if compact { 4.0 } else { gap };
+		// a shorter window: slim tiles (icon beside the title); only a tiny
+		// one gets plain buttons
+		let room = ui.available_height();
+		let look = if room >= 3.0 * (TILE_H + gap) + 64.0 + 150.0 {
+			Look::Tiles
+		} else if room >= 3.0 * (SLIM_H + 8.0) + 48.0 + 110.0 {
+			Look::Slim
+		} else {
+			Look::Buttons
+		};
+		let compact = look == Look::Buttons;
+		let tall = match look {
+			Look::Tiles => TILE_H,
+			Look::Slim => SLIM_H,
+			Look::Buttons => 28.0,
+		};
+		let row_gap = if look == Look::Tiles { gap } else { 6.0 };
 		let mut picked = None;
 		for row in [[0, 1], [4, 5]] {
 			ui.horizontal(|ui| {
 				ui.add_space(BAND_LABEL);
-				picked = Self::tile_row(ui, &row, width, tall, compact).or(picked);
+				picked = Self::tile_row(ui, &row, width, tall, look).or(picked);
 			});
 			ui.add_space(row_gap);
 		}
 		ui.horizontal(|ui| {
 			ui.add_space(BAND_LABEL);
-			let size = egui::vec2(2.0 * width + gap, if compact { 28.0 } else { 52.0 });
+			let size =
+				egui::vec2(2.0 * width + gap, if compact { 28.0 } else { SLIM_H });
 			let nutrition = &TOOLS[6];
 			let clicked = if compact {
 				ui.add_sized(size, egui::Button::new(nutrition.title))
 					.on_hover_text(nutrition.what)
 					.clicked()
 			} else {
-				Self::slim_tile(ui, nutrition, size)
+				Self::slim_tile(ui, nutrition, 6, size)
 			};
 			if clicked {
 				picked = Some(&TOOLS[6]);
@@ -386,7 +410,7 @@ impl App {
 				band.min + egui::vec2(BAND_LABEL, row_gap),
 				band.max,
 			)));
-		picked = Self::tile_row(&mut inner, &[2, 3], width, tall, compact).or(picked);
+		picked = Self::tile_row(&mut inner, &[2, 3], width, tall, look).or(picked);
 		if let Some(t) = picked {
 			self.start(t, None);
 		}
@@ -398,19 +422,21 @@ impl App {
 		row: &[usize],
 		width: f32,
 		height: f32,
-		compact: bool,
+		look: Look,
 	) -> Option<&'static Tool> {
 		ui.horizontal(|ui| {
 			ui.spacing_mut().item_spacing.x = TILE_GAP;
 			let mut picked = None;
 			for &i in row {
 				let t = &TOOLS[i];
-				let clicked = if compact {
-					ui.add_sized([width, height], egui::Button::new(t.title))
+				let size = egui::vec2(width, height);
+				let clicked = match look {
+					Look::Buttons => ui
+						.add_sized(size, egui::Button::new(t.title))
 						.on_hover_text(t.what)
-						.clicked()
-				} else {
-					Self::tile(ui, t, i, egui::vec2(width, height))
+						.clicked(),
+					Look::Slim => Self::slim_tile(ui, t, i, size),
+					Look::Tiles => Self::tile(ui, t, i, size),
 				};
 				if clicked {
 					picked = Some(t);
@@ -489,7 +515,7 @@ impl App {
 	}
 
 	/// A low, wide tile: icon, title and line side by side.
-	fn slim_tile(ui: &mut egui::Ui, t: &Tool, size: egui::Vec2) -> bool {
+	fn slim_tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
 		let resp =
 			resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.what);
@@ -504,7 +530,7 @@ impl App {
 			egui::StrokeKind::Inside,
 		);
 		let centre = egui::pos2(rect.left() + 32.0, rect.center().y);
-		tool_icon(ui, 6, centre, 15.0);
+		tool_icon(ui, i, centre, 15.0);
 		let font =
 			egui::FontId::new(16.0, egui::FontFamily::Name(epi_ui::fonts::BOLD.into()));
 		let r = ui.painter().text(
@@ -514,13 +540,16 @@ impl App {
 			font,
 			accent(ui),
 		);
-		ui.painter().text(
-			egui::pos2(r.right() + 14.0, centre.y),
-			egui::Align2::LEFT_CENTER,
-			t.what,
+		// the line only when it fits beside the title whole (the hover has it)
+		let line = ui.painter().layout_no_wrap(
+			t.what.to_string(),
 			egui::FontId::proportional(13.0),
 			v.weak_text_color(),
 		);
+		let at = egui::pos2(r.right() + 14.0, centre.y - line.size().y / 2.0);
+		if at.x + line.size().x <= rect.right() - 8.0 {
+			ui.painter().galley(at, line, v.weak_text_color());
+		}
 		resp.clicked()
 	}
 }
