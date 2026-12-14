@@ -565,8 +565,10 @@ impl App {
 		);
 		heading.add(egui::Label::new(title).selectable(false).wrap());
 		let what = egui::RichText::new(t.what).size(epi_ui::fonts::SMALL).color(weak);
+		// a two-line title (Nutritional Anthropometry) pushes the description down
+		let below = (heading.min_rect().bottom() + 6.0).max(rect.top() + 50.0);
 		let text = egui::Rect::from_min_max(
-			egui::pos2(rect.left() + 12.0, rect.top() + 50.0),
+			egui::pos2(rect.left() + 12.0, below),
 			rect.max - egui::vec2(12.0, 8.0),
 		);
 		let mut child = ui.new_child(
