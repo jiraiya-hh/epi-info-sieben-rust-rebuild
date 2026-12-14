@@ -48,13 +48,20 @@ pub fn primary_button(
 		.corner_radius(fonts::RADIUS))
 }
 
-/// Show a result table with numeric columns aligned and its copyable text below.
-pub fn report(ui: &mut eframe::egui::Ui, rows: &[Vec<String>], missing: u64, plain: &str) {
+/// Show a result table with numeric columns aligned and copyable text on right-click.
+pub fn report(
+	ui: &mut eframe::egui::Ui,
+	rows: &[Vec<String>],
+	missing: u64,
+	plain: &str,
+	header_rows: &[usize],
+	tail: &str,
+) {
 	use eframe::egui;
-	egui::Grid::new(ui.next_auto_id()).striped(true).show(ui, |ui| {
+	let table = egui::Grid::new(ui.next_auto_id()).striped(true).show(ui, |ui| {
 		for (r, row) in rows.iter().enumerate() {
 			for (c, cell) in row.iter().enumerate() {
-				if r == 0 {
+				if header_rows.contains(&r) {
 					ui.strong(cell);
 				} else if c == 0 {
 					ui.label(cell);
@@ -68,8 +75,16 @@ pub fn report(ui: &mut eframe::egui::Ui, rows: &[Vec<String>], missing: u64, pla
 			ui.end_row();
 		}
 	});
+	table.response.context_menu(|ui| {
+		if ui.button("Copy as text").clicked() {
+			ui.ctx().copy_text(plain.trim().to_owned());
+			ui.close();
+		}
+	});
 	if missing > 0 {
 		ui.label(format!("{missing} missing, excluded"));
 	}
-	ui.collapsing("Plain text", |ui| ui.monospace(plain.trim()));
+	if !tail.is_empty() {
+		ui.monospace(tail.trim());
+	}
 }

@@ -587,7 +587,7 @@ impl App {
 		label: Option<String>,
 	) {
 		session.asker = None;
-		// "[graph n: title]" lines mark where each graph goes; FREQ and
+		// "[graph n: title]" lines mark where each graph goes; FREQ, MEANS and
 		// TYPEOUT ranges carry their own richer pieces, in the order they ran.
 		let mut start = before;
 		let mut pieces: Vec<(std::ops::Range<usize>, Piece)> = Vec::new();
@@ -1134,6 +1134,13 @@ fn output_html(
 	for b in blocks {
 		match b {
 			Block::Frequency(t, plain) => {
+				if !t.web_table {
+					body.push_str(&format!(
+						"<pre>{}</pre>\n",
+						esc(plain.trim_end())
+					));
+					continue;
+				}
 				body.push_str("<table>");
 				for (i, row) in t.rows.iter().enumerate() {
 					let tag = if i == 0 { "th" } else { "td" };
@@ -1496,7 +1503,14 @@ impl App {
 			}
 			Block::Frequency(t, plain) => {
 				ui.push_id(t.range.start, |ui| {
-					epi_ui::report(ui, &t.rows, t.missing, plain)
+					epi_ui::report(
+						ui,
+						&t.rows,
+						t.missing,
+						plain,
+						&t.header_rows,
+						&t.tail,
+					)
 				});
 			}
 			Block::Error(e) => {
@@ -2249,6 +2263,22 @@ mod tests {
 			html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>"),
 			"{html}"
 		);
+	}
+
+	#[test]
+	fn output_page_keeps_means_as_plain_text() {
+		let table = epi_analysis::report::FrequencyOutput {
+			range: 0..0,
+			rows: Vec::new(),
+			header_rows: Vec::new(),
+			missing: 0,
+			tail: String::new(),
+			web_table: false,
+		};
+		let blocks = [Block::Frequency(table, "AGE\n  Mean < 40\n".into())];
+		let html = output_html("t", &blocks, &[], "");
+		assert!(html.contains("<pre>AGE\n  Mean &lt; 40</pre>"), "{html}");
+		assert!(!html.contains("<table>"));
 	}
 
 	#[test]

@@ -458,12 +458,15 @@ pub fn freq(t: &FreqTable) -> String {
 	freq_with(t, Show::default())
 }
 
-/// Tabular display of a FREQ result. The text report retains the classic limits.
+/// Tabular display of a FREQ or MEANS result. The text report retains the classic limits.
 #[derive(Clone, Debug)]
 pub struct FrequencyOutput {
 	pub range: std::ops::Range<usize>,
 	pub rows: Vec<Vec<String>>,
+	pub header_rows: Vec<usize>,
 	pub missing: u64,
+	pub tail: String,
+	pub web_table: bool,
 }
 
 impl FrequencyOutput {
@@ -509,7 +512,84 @@ impl FrequencyOutput {
 		];
 		total.resize(rows[0].len(), String::new());
 		rows.push(total);
-		Self { range, rows, missing: table.missing }
+		Self {
+			range,
+			rows,
+			header_rows: vec![0],
+			missing: table.missing,
+			tail: String::new(),
+			web_table: true,
+		}
+	}
+
+	pub fn means(range: std::ops::Range<usize>, m: &MeansResult) -> Self {
+		let title = format!(
+			"{} {}",
+			m.variable,
+			m.by.as_deref().map(|b| format!("by {b}")).unwrap_or_default()
+		);
+		let group = m.by.clone().unwrap_or_default();
+		let mut rows = vec![
+			vec![title],
+			vec![
+				group.clone(),
+				"Obs".into(),
+				"Total".into(),
+				"Mean".into(),
+				"Variance".into(),
+				"Std Dev".into(),
+			],
+		];
+		let mut header_rows = vec![0, 1];
+		for (label, d) in &m.groups {
+			rows.push(vec![
+				label.clone(),
+				format!("{:.0}", d.obs),
+				format!("{:.4}", d.total),
+				format!("{:.4}", d.mean),
+				format!("{:.4}", d.variance),
+				format!("{:.4}", d.std_dev),
+			]);
+		}
+		header_rows.push(rows.len());
+		rows.push(vec![
+			group,
+			"Minimum".into(),
+			"25%".into(),
+			"Median".into(),
+			"75%".into(),
+			"Maximum".into(),
+			"Mode".into(),
+		]);
+		for (label, d) in &m.groups {
+			let tie = if d.mode_tied { " (multiple)" } else { "" };
+			rows.push(vec![
+				label.clone(),
+				format!("{}", d.min),
+				format!("{}", d.p25),
+				format!("{}", d.median),
+				format!("{}", d.p75),
+				format!("{}", d.max),
+				format!("{}{tie}", d.mode),
+			]);
+		}
+		if m.tests.is_none() {
+			let d = &m.groups[0].1;
+			rows.push(vec![
+				"T statistic (mean = 0)".into(),
+				num(d.t_zero),
+				"df".into(),
+				format!("{:.0}", d.obs - 1.0),
+				"p".into(),
+				p(d.t_zero_p),
+			]);
+		}
+		let tail = m.tests.map_or_else(String::new, |t| {
+			let mut text = String::new();
+			means_tests(&mut text, m, t);
+			text
+		});
+		Self { range, rows, header_rows, missing: m.missing, tail, web_table: false }
 	}
 }
 
@@ -1412,6 +1492,23 @@ fn displayed_frequency_limits_are_exact_above_the_classic_cutoff() {
 	// R: 100 * binom.test(1, 300)$conf.int.
 	assert_eq!(display.rows[2][4..], ["0.01%", "1.84%"]);
 	assert_eq!(FrequencyOutput::new(0..0, &table, false).rows[0].len(), 4);
+}
+
+#[cfg(test)]
+#[test]
+fn means_display_has_striped_sections_and_the_t_statistic() {
+	let data = epi_data::Dataset {
+		columns: vec![epi_data::Column::new(
+			"Age",
+			epi_data::ColumnData::Number(vec![Some(1.0), Some(2.0), Some(3.0)]),
+		)],
+	};
+	let result = crate::means::means(&data, "Age", None).unwrap();
+	let display = FrequencyOutput::means(0..0, &result);
+	assert_eq!(display.header_rows, [0, 1, 3]);
+	assert_eq!(display.rows.last().unwrap()[0], "T statistic (mean = 0)");
+	assert!(display.tail.is_empty());
+	assert!(!display.web_table);
 }
 
 /// One exposure's line in the attack-rate table: the 2x2 counts and the

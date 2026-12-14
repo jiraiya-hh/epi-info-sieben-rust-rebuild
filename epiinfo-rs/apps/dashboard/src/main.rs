@@ -757,7 +757,7 @@ fn pick(
 	*value != before
 }
 
-/// A card's text result, with its frequency tables drawn as tables.
+/// A card's text result, with its frequency and means tables drawn as tables.
 fn card_text(ui: &mut egui::Ui, i: usize, o: &model::CardOut) {
 	egui::ScrollArea::both().id_salt(("card", i)).max_height(380.0).show(ui, |ui| {
 		let mut start = 0;
@@ -772,6 +772,8 @@ fn card_text(ui: &mut egui::Ui, i: usize, o: &model::CardOut) {
 					&table.rows,
 					table.missing,
 					&o.text[table.range.clone()],
+					&table.header_rows,
+					&table.tail,
 				)
 			});
 			start = table.range.end;

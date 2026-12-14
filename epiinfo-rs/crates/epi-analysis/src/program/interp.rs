@@ -122,7 +122,7 @@ pub struct Session {
 	defined: Vec<(String, Option<String>)>,
 	/// Text output so far.
 	pub output: String,
-	/// Windows opt in to structured frequency tables alongside the plain report.
+	/// Windows opt in to structured FREQ and MEANS tables alongside the plain report.
 	pub frequency_output: Option<Vec<report::FrequencyOutput>>,
 	/// Windows opt in to TYPEOUT formatting alongside the plain report.
 	pub typeout_output: Option<Vec<TypeoutOutput>>,
@@ -2229,7 +2229,14 @@ impl Session {
 				}
 				let m = means(&part, field, by.as_deref())
 					.map_err(|e| fail(e.to_string()))?;
+				let start = self.output.len();
 				self.say(report::means(&m));
+				if let Some(tables) = &mut self.frequency_output {
+					tables.push(report::FrequencyOutput::means(
+						start..self.output.len(),
+						&m,
+					));
+				}
 				results.push((m, label));
 			}
 		}
