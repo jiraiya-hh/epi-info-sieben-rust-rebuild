@@ -1851,6 +1851,124 @@ fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)],
 	}
 }
 
+/// How near (screen px) an edge must come to another field's to snap.
+const NEAR: f32 = 6.0;
+
+/// The rectangles that move with a drag of `part`.
+fn moving_rects(e: &Entry, i: usize, at: Placement, part: Part) -> Vec<Rect> {
+	let control = Rect::from_min_size(at.control, at.size);
+	let prompt = Rect::from_min_size(at.prompt, at.label);
+	let has_prompt = !at.single && !e.form.fields[i].def.prompt.is_empty();
+	match part {
+		Part::Prompt => vec![prompt],
+		Part::Control => vec![control],
+		Part::Whole if has_prompt => vec![control, prompt],
+		Part::Whole => vec![control],
+		Part::Resize(..) => Vec::new(),
+	}
+}
+
+/// Alignment guides while dragging, as in drawing programs: when a left,
+/// right or centre (top, bottom or middle) of the dragged part comes within
+/// a few pixels of another field's, it snaps there. Returns the lines lined
+/// up: (x positions, y positions).
+fn smart_guides(
+	e: &Entry,
+	placed: &[(usize, Placement)],
+	drag: &mut (usize, Part, Vec2, bool),
+	z: f32,
+	snap: bool,
+) -> (Vec<f32>, Vec<f32>) {
+	let (i, part, delta, _) = drag;
+	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == *i) else {
+		return Default::default();
+	};
+	let mine = moving_rects(e, *i, at, *part);
+	if mine.is_empty() {
+		return Default::default();
+	}
+	let others: Vec<Rect> = placed
+		.iter()
+		.filter(|(j, _)| *j != *i)
+		.flat_map(|&(j, a)| moving_rects(e, j, a, Part::Whole))
+		.collect();
+	let xs = |r: &Rect| [r.left(), r.center().x, r.right()];
+	let ys = |r: &Rect| [r.top(), r.center().y, r.bottom()];
+	// with Snap off the lines still show what lines up, but nothing jumps
+	let near = if snap { NEAR * z.max(1.0) } else { 0.0 };
+	let best = |mine: Vec<f32>, theirs: Vec<f32>| {
+		mine.iter()
+			.flat_map(|m| theirs.iter().map(move |t| t - m))
+			.filter(|s| s.abs() <= near)
+			.min_by(|a, b| a.abs().total_cmp(&b.abs()))
+	};
+	let moved = |d: Vec2| mine.iter().map(|r| r.translate(d)).collect::<Vec<_>>();
+	let now = moved(*delta);
+	let theirs_x: Vec<f32> = others.iter().flat_map(xs).collect();
+	let theirs_y: Vec<f32> = others.iter().flat_map(ys).collect();
+	if let Some(s) = best(now.iter().flat_map(xs).collect(), theirs_x.clone()) {
+		delta.x += s;
+	}
+	if let Some(s) = best(now.iter().flat_map(ys).collect(), theirs_y.clone()) {
+		delta.y += s;
+	}
+	let now = moved(*delta);
+	let hit = |mine: Vec<f32>, theirs: &[f32]| {
+		let mut v: Vec<f32> = mine
+			.into_iter()
+			.filter(|m| theirs.iter().any(|t| (t - m).abs() < 0.5))
+			.collect();
+		v.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+		v
+	};
+	(
+		hit(now.iter().flat_map(xs).collect(), &theirs_x),
+		hit(now.iter().flat_map(ys).collect(), &theirs_y),
+	)
+}
+
+/// The guide lines across the page, and a small note by the dragged field:
+/// its name and where it is (or its size while resizing), in page pixels.
+fn paint_guides(
+	ui: &Ui,
+	e: &Entry,
+	page: Rect,
+	placed: &[(usize, Placement)],
+	(xs, ys): &(Vec<f32>, Vec<f32>),
+	(i, part, delta, _): (usize, Part, Vec2, bool),
+	z: f32,
+) {
+	let painter = ui.painter_at(page);
+	let stroke = egui::Stroke::new(1.0, ui.visuals().hyperlink_color);
+	for &x in xs {
+		painter.line_segment([pos2(x, page.top()), pos2(x, page.bottom())], stroke);
+	}
+	for &y in ys {
+		painter.line_segment([pos2(page.left(), y), pos2(page.right(), y)], stroke);
+	}
+	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == i) else { return };
+	let name = &e.form.fields[i].def.name;
+	let control = Rect::from_min_size(at.control, at.size);
+	let (anchor, note) = match part {
+		Part::Resize(..) => {
+			let size = (at.size + delta) / z;
+			(control.max + delta, format!("{name}  {:.0} × {:.0}", size.x, size.y))
+		}
+		_ => {
+			let r = moving_rects(e, i, at, part).first().copied().unwrap_or(control);
+			let p = (r.min + delta - page.min) / z;
+			(r.min + delta, format!("{name}  x {:.0}, y {:.0}", p.x, p.y))
+		}
+	};
+	let font = egui::FontId::proportional(12.0);
+	let galley = painter.layout_no_wrap(note, font, ui.visuals().strong_text_color());
+	let at = anchor + vec2(0.0, -galley.size().y - 6.0);
+	let back = Rect::from_min_size(at, galley.size()).expand(3.0);
+	painter.rect_filled(back, 3.0, ui.visuals().extreme_bg_color);
+	painter.rect_stroke(back, 3.0, stroke, egui::StrokeKind::Outside);
+	painter.galley(at, galley, ui.visuals().strong_text_color());
+}
+
 /// A drag on one handle: how far so far, and whether it was let go. egui
 /// forgets the distance on the frame the button is released, so the last
 /// one is kept.
@@ -1979,7 +2097,11 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 			.retain(|id| placed.iter().any(|(i, _)| e.form.fields[*i].field_id == *id));
 		let mut g = Gestures::default();
 		interact(ui, e, d, &placed, &mut g);
+		let guides = g.drag.as_mut().map(|drag| smart_guides(e, &placed, drag, z, d.snap));
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
+		if let (Some(guides), Some(drag)) = (&guides, g.drag) {
+			paint_guides(ui, e, page, &placed, guides, drag, z);
+		}
 		ghost(ui, d, page, page_id, z);
 		quick_card(ui, e, d, page, page_id, z);
 		band_select(ui, e, d, &response, &placed);
@@ -3173,6 +3295,42 @@ mod tests {
 
 	fn ids(e: &Entry, names: &[&str]) -> Vec<i64> {
 		names.iter().map(|n| e.form.field(n).unwrap().field_id).collect()
+	}
+
+	#[test]
+	fn dragging_near_another_field_snaps_into_line() {
+		let (path, mut e, page_id) = placed_project(
+			"guides",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Sex", FieldType::Text, (0.4, 0.3)),
+			],
+		);
+		let ctx = Context::default();
+		let mut d = Designer { snap: true, zoom: Some(1.0), ..Default::default() };
+		d.grid.snap_prompt = false;
+		d.grid.snap_field = false;
+		frame(&ctx, &mut e, &mut d, vec![]);
+		let age = ctx
+			.read_response(
+				egui::Id::unique(("designer-field", page_id, ids(&e, &["Age"])[0]))
+					.with("Whole"),
+			)
+			.unwrap()
+			.rect
+			.min;
+		// 4 px short of Sex's left edge, and well away vertically
+		let from = age + vec2(2.0, 2.0);
+		let to = from + vec2(0.3 * PAGE.x + 4.0, 0.12 * PAGE.y);
+		gesture(&ctx, &mut e, &mut d, from, to);
+		let x = |n: &str| e.form.field(n).unwrap().def.prompt_position.unwrap().0;
+		assert!(
+			((x("Age") - x("Sex")) * PAGE.x as f64).abs() < 1.0,
+			"Age's question lines up with Sex's: {} vs {}",
+			x("Age"),
+			x("Sex")
+		);
+		let _ = std::fs::remove_file(path);
 	}
 
 	#[test]
