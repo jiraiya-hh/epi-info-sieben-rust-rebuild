@@ -1993,6 +1993,77 @@ fn align_shift(mine: &[Rect], others: &[Rect], across: bool, tol: f32) -> Option
 	best.map(|(d, _)| d)
 }
 
+/// The nearest new position for a resizing field's moving right or bottom edge.
+fn resize_shift(m: &Rect, others: &[Rect], across: bool, tol: f32) -> Option<f32> {
+	let edge = if across { m.right() } else { m.bottom() };
+	let mut best: Option<(f32, f32)> = None;
+	for o in others {
+		let (o0, o1) = span(o, across);
+		let far = (o.center() - m.center()).length_sq();
+		for other in [o0, o1] {
+			let d = other - edge;
+			let better = match best {
+				None => true,
+				Some((bd, bfar)) => {
+					d.abs() < bd.abs() || (d.abs() == bd.abs() && far < bfar)
+				}
+			};
+			if d.abs() <= tol && better {
+				best = Some((d, far));
+			}
+		}
+	}
+	best.map(|(d, _)| d)
+}
+
+/// Resize guides: only the moving edge may snap, to either edge of another field.
+fn resize_guides(
+	at: Placement,
+	others: &[Rect],
+	w: bool,
+	h: bool,
+	delta: &mut Vec2,
+	tol: f32,
+) -> Guides {
+	let resized = |d: Vec2| {
+		let grow = vec2(if w { d.x } else { 0.0 }, if h { d.y } else { 0.0 });
+		Rect::from_min_size(at.control, at.size + grow)
+	};
+	for across in [true, false] {
+		if (across && !w) || (!across && !h) {
+			continue;
+		}
+		if let Some(s) = resize_shift(&resized(*delta), others, across, tol) {
+			if across {
+				delta.x += s;
+			} else {
+				delta.y += s;
+			}
+		}
+	}
+	let m = resized(*delta);
+	let mut guides = Guides::default();
+	for across in [true, false] {
+		if (across && !w) || (!across && !h) {
+			continue;
+		}
+		for o in others {
+			// A zero-width/height rectangle makes line_between consider only
+			// the moving edge, not an unrelated alignment at the fixed edge.
+			let mut edge = m;
+			if across {
+				edge.min.x = m.right();
+				edge.max.x = m.right();
+			} else {
+				edge.min.y = m.bottom();
+				edge.max.y = m.bottom();
+			}
+			guides.lines.extend(line_between(&edge, o, across));
+		}
+	}
+	guides
+}
+
 /// The guide line between `m` and `o` when an edge meets an edge (or a
 /// centre a centre) along x (`across`) or y.
 fn line_between(m: &Rect, o: &Rect, across: bool) -> Option<[Pos2; 2]> {
@@ -2026,18 +2097,21 @@ fn smart_guides(
 	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == *i) else {
 		return Guides::default();
 	};
-	let mine = moving_rects(e, *i, at, *part);
-	if mine.is_empty() {
-		return Guides::default();
-	}
+	let tol = snap.map_or(0.0, |grid| (grid / 2.0 * z).max(2.0));
 	let others: Vec<Rect> = placed
 		.iter()
 		.filter(|(j, _)| *j != *i)
 		.flat_map(|&(j, a)| moving_rects(e, j, a, Part::Whole))
 		.collect();
+	if let Part::Resize(w, h) = *part {
+		return resize_guides(at, &others, w, h, delta, tol);
+	}
+	let mine = moving_rects(e, *i, at, *part);
+	if mine.is_empty() {
+		return Guides::default();
+	}
 	let whole: Vec<Rect> =
 		placed.iter().filter(|(j, _)| *j != *i).map(|(_, a)| a.rect()).collect();
-	let tol = snap.map_or(0.0, |grid| (grid / 2.0 * z).max(2.0));
 	let all = |d: Vec2| mine.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(d);
 	let moved = |d: Vec2| mine.iter().map(|r| r.translate(d)).collect::<Vec<_>>();
 	for across in [true, false] {
@@ -3527,6 +3601,44 @@ mod tests {
 		assert_eq!(align_shift(&[r(52.0, 10.0)], &other, true, 4.0), None);
 		assert_eq!(align_shift(&[r(48.0, 4.0)], &other, true, 4.0), Some(0.0));
 		assert_eq!(align_shift(&[r(2.0, 30.0)], &other, true, 4.0), Some(-2.0));
+	}
+
+	#[test]
+	fn resizing_near_other_edges_snaps_and_draws_guides() {
+		let (path, e, page_id) = placed_project(
+			"resize-guides",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Sex", FieldType::Text, (0.4, 0.3)),
+			],
+		);
+		let placed = page_fields(&e.form, page_id, Rect::from_min_size(Pos2::ZERO, PAGE));
+		let i = e.form.fields.iter().position(|f| f.def.name == "Age").unwrap();
+		let age = placed.iter().find(|(j, _)| *j == i).unwrap().1;
+		let sex =
+			placed.iter().find(|(j, _)| e.form.fields[*j].def.name == "Sex").unwrap().1;
+		let raw = vec2(
+			sex.control.x - age.control.x - age.size.x - 4.0,
+			sex.control.y - age.control.y - age.size.y - 4.0,
+		);
+		let mut drag = (i, Part::Resize(true, true), raw, false);
+		let guides = smart_guides(&e, &placed, &mut drag, 1.0, Some(10.0));
+		assert!((drag.2.x - raw.x - 4.0).abs() < 0.01, "right edge snaps");
+		assert!((drag.2.y - raw.y - 4.0).abs() < 0.01, "bottom edge snaps");
+		assert!(guides
+			.lines
+			.iter()
+			.any(|line| { line.iter().all(|p| (p.x - sex.control.x).abs() < 0.01) }));
+		assert!(guides
+			.lines
+			.iter()
+			.any(|line| { line.iter().all(|p| (p.y - sex.control.y).abs() < 0.01) }));
+
+		let mut off = (i, Part::Resize(true, true), raw, false);
+		let guides = smart_guides(&e, &placed, &mut off, 1.0, None);
+		assert_eq!(off.2, raw, "Snap off leaves the size alone");
+		assert!(guides.lines.is_empty());
+		let _ = std::fs::remove_file(path);
 	}
 
 	#[test]
