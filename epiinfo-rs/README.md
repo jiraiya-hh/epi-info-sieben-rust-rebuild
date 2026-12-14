@@ -21,6 +21,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - Enter opens a form at its first saved record. An empty form opens ready for its first entry.
 - In Classic Analysis, **Print Program** prints the current editor text, including unsaved changes.
+- In Classic Analysis, use **Back**, **Next**, and **History** to revisit output from this session.
+- In StatCalc, right-click a result to print it or save it as a PNG.
 
 ## Release notes for 0.1.13
 

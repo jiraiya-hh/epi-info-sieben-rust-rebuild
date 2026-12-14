@@ -12,6 +12,7 @@ mod cohort;
 mod matched_pair;
 mod poisson;
 mod population_survey;
+mod result_export;
 mod trend;
 mod two_by_two;
 mod widgets;
@@ -82,6 +83,8 @@ struct StatCalcApp {
 	shot: Option<Screenshot>,
 	/// `--font-sample`: show the typography check instead of a calculator.
 	font_sample: bool,
+	result_export: result_export::ResultExport,
+	result_menu_example: bool,
 }
 
 /// `--screenshot out.png`: fill the example, save the window as PNG, quit.
@@ -113,6 +116,8 @@ impl StatCalcApp {
 			binomial: Default::default(),
 			matched_pair: Default::default(),
 			font_sample: false,
+			result_export: Default::default(),
+			result_menu_example: false,
 			shot: shot.map(|path| Screenshot {
 				path,
 				frames: 0,
@@ -204,21 +209,38 @@ impl eframe::App for StatCalcApp {
 			});
 		});
 
+		self.result_export.poll(ui.ctx(), frame);
+		if !self.result_export.status.is_empty() {
+			egui::Panel::bottom("result-export-status").show(ui, |ui| {
+				ui.label(&self.result_export.status);
+			});
+		}
 		egui::CentralPanel::default().show(ui, |ui| {
 			if self.font_sample {
 				epi_ui::fonts::sample(ui);
 				return;
 			}
-			egui::ScrollArea::vertical().show(ui, |ui| match self.current {
-				Calculator::TwoByTwo => self.two_by_two.ui(ui),
-				Calculator::PopulationSurvey => self.population_survey.ui(ui),
-				Calculator::Cohort => self.cohort.ui(ui),
-				Calculator::UnmatchedCaseControl => self.case_control.ui(ui),
-				Calculator::ChiSquareForTrend => self.trend.ui(ui, frame),
-				Calculator::Poisson => self.poisson.ui(ui),
-				Calculator::Binomial => self.binomial.ui(ui),
-				Calculator::MatchedPair => self.matched_pair.ui(ui),
+			let calculator = ui.scope(|ui| {
+				egui::ScrollArea::vertical().show(ui, |ui| match self.current {
+					Calculator::TwoByTwo => self.two_by_two.ui(ui),
+					Calculator::PopulationSurvey => {
+						self.population_survey.ui(ui)
+					}
+					Calculator::Cohort => self.cohort.ui(ui),
+					Calculator::UnmatchedCaseControl => {
+						self.case_control.ui(ui)
+					}
+					Calculator::ChiSquareForTrend => self.trend.ui(ui, frame),
+					Calculator::Poisson => self.poisson.ui(ui),
+					Calculator::Binomial => self.binomial.ui(ui),
+					Calculator::MatchedPair => self.matched_pair.ui(ui),
+				})
 			});
+			self.result_export.menu(
+				&calculator.response,
+				calculator.inner.inner_rect.intersect(ui.clip_rect()),
+				self.result_menu_example,
+			);
 		});
 	}
 }
@@ -251,6 +273,7 @@ fn main() -> eframe::Result {
 	let mut strata_example = false;
 	let mut theme = None;
 	let mut font_sample = false;
+	let mut result_menu_example = false;
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--screenshot" => shot = args.next().map(PathBuf::from),
@@ -258,6 +281,7 @@ fn main() -> eframe::Result {
 			"--strata-example" => strata_example = true,
 			"--anthstat" => nutrition = true,
 			"--font-sample" => font_sample = true,
+			"--result-menu-example" => result_menu_example = true,
 			// --theme light|dark: force a theme (for screenshots).
 			"--theme" => {
 				theme = match args.next().as_deref() {
@@ -303,6 +327,7 @@ fn main() -> eframe::Result {
 				app.two_by_two.fill_strata_example();
 			}
 			app.font_sample = font_sample;
+			app.result_menu_example = result_menu_example && app.shot.is_some();
 			Ok(Box::new(app))
 		}),
 	)?;

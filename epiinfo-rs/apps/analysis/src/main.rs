@@ -135,6 +135,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 ];
 
 /// A piece of output: text, an error, or graph `n` of the last run.
+#[derive(Clone)]
 enum Block {
 	Text(String),
 	Frequency(epi_analysis::report::FrequencyOutput, String),
@@ -156,6 +157,27 @@ enum Piece {
 	Typeout(String),
 }
 
+struct RunInfo {
+	id: u64,
+	/// When the run started, in the computer's local time.
+	started: epi_data::DateTime,
+	first_command: String,
+	source: String,
+}
+
+impl RunInfo {
+	fn title(&self) -> String {
+		let (h, m, s) = self.started.time();
+		format!("{} {h:02}:{m:02}:{s:02}  ·  {}", self.started.date(), self.first_command)
+	}
+}
+
+struct PastOutput {
+	run: RunInfo,
+	blocks: Vec<Block>,
+	graphs: Vec<epi_graph::Chart>,
+}
+
 struct App {
 	program: String,
 	cleared: Option<(String, String)>,
@@ -165,6 +187,10 @@ struct App {
 	graphs: Vec<epi_graph::Chart>,
 	/// Increases with every run, so graph images are never served stale.
 	run_id: u64,
+	latest_run: Option<RunInfo>,
+	history: Vec<PastOutput>,
+	history_example: bool,
+	viewed_run: usize,
 	/// "Oswego: 75 records, 22 variables" and the variables, after a run.
 	dataset: Option<(String, Vec<(String, &'static str)>)>,
 	status: String,
@@ -236,6 +262,10 @@ impl App {
 			output: Vec::new(),
 			graphs: Vec::new(),
 			run_id: 0,
+			latest_run: None,
+			history: Vec::new(),
+			history_example: false,
+			viewed_run: 0,
 			dataset: None,
 			status:
 				"Write a program below, or pick a command on the left. Choose Run all to run it."
@@ -336,6 +366,15 @@ impl App {
 		self.execute(&src, true, None);
 	}
 
+	/// Run a small, non-interactive program for the history example.
+	fn run_history_example(&mut self, source: &str) {
+		self.program = source.into();
+		self.run();
+		let worker = self.running.take().expect("example program started");
+		let (session, result, _) = worker.done.recv().expect("example program finished");
+		self.finish(session, result, worker.before, worker.label);
+	}
+
 	/// Run the selected lines (or the cursor's line) in the current session,
 	/// adding to the output. The lines keep their numbers in error messages.
 	fn run_selection(&mut self, ctx: &egui::Context) {
@@ -372,13 +411,29 @@ impl App {
 			return;
 		}
 		self.preview = None;
+		self.archive_output(!fresh);
 		if fresh {
-			self.output.clear();
 			self.session = None;
 			self.vars_from_session = false;
 		}
 		self.run_id += 1;
-		let program = match parse(src) {
+		let program = parse(src);
+		let first_line = program
+			.as_ref()
+			.ok()
+			.and_then(|commands| commands.first())
+			.and_then(|command| src.lines().nth(command.line.saturating_sub(1)))
+			.or_else(|| src.lines().find(|line| !line.trim().is_empty()));
+		self.latest_run = Some(RunInfo {
+			id: self.run_id,
+			started: epi_data::DateTime::local_now(),
+			first_command: first_line.map_or_else(
+				|| "Empty program".into(),
+				|line| line.trim().chars().take(100).collect(),
+			),
+			source: src.to_owned(),
+		});
+		let program = match program {
 			Ok(p) => p,
 			Err(e) => {
 				self.output.push(Block::Error(format!(
@@ -582,6 +637,26 @@ impl App {
 		self.session = Some(session);
 	}
 
+	/// Keep the displayed results before a new run or Clear changes them.
+	fn archive_output(&mut self, append: bool) {
+		let blocks =
+			if append { self.output.clone() } else { std::mem::take(&mut self.output) };
+		let graphs =
+			if append { self.graphs.clone() } else { std::mem::take(&mut self.graphs) };
+		if let Some(run) = self.latest_run.take() {
+			self.history.push(PastOutput { run, blocks, graphs });
+		}
+		self.viewed_run = self.history.len();
+	}
+
+	fn viewed_output(&self) -> (&[Block], &[epi_graph::Chart], Option<&RunInfo>) {
+		self.history
+			.get(self.viewed_run)
+			.map_or((&self.output, &self.graphs, self.latest_run.as_ref()), |page| {
+				(&page.blocks, &page.graphs, Some(&page.run))
+			})
+	}
+
 	/// Save the output (results and graphs) as a web page that opens in any
 	/// browser and prints: next to the program, or in the working folder.
 	/// Where saved output goes by default, always the same folder so it is
@@ -597,7 +672,7 @@ impl App {
 	/// Save the output as a web page at `written` (as typed: ~ allowed,
 	/// ".html" added when missing, folders created).
 	fn save_output_to(&mut self, written: &str) -> bool {
-		if self.output.is_empty() {
+		if self.viewed_output().0.is_empty() {
 			self.status = "Nothing to save yet: run something first.".into();
 			return false;
 		}
@@ -613,7 +688,8 @@ impl App {
 			.file_stem()
 			.map(|s| s.to_string_lossy().trim_end_matches("-output").to_string())
 			.unwrap_or_else(|| "Analysis output".into());
-		let html = output_html(&title, &self.output, &self.graphs, &self.program);
+		let (blocks, graphs, run) = self.viewed_output();
+		let html = output_html(&title, blocks, graphs, run.map_or("", |run| &run.source));
 		match std::fs::write(&file, html) {
 			Ok(()) => {
 				self.status = format!("Output saved to {}", file.display());
@@ -894,13 +970,17 @@ impl App {
 		ctx.request_repaint();
 	}
 
-	fn graph_image(&self, ui: &egui::Ui, n: usize) -> Option<egui::Image<'static>> {
-		let chart = self.graphs.get(n)?;
+	fn graph_image(
+		ui: &egui::Ui,
+		n: usize,
+		chart: &epi_graph::Chart,
+		run_id: u64,
+	) -> Option<egui::Image<'static>> {
 		let dark = ui.visuals().dark_mode;
 		let theme = if dark { epi_graph::Theme::Dark } else { epi_graph::Theme::Light };
 		let uri = format!(
 			"bytes://graph-{}-{n}-{}.svg",
-			self.run_id,
+			run_id,
 			if dark { "dark" } else { "light" }
 		);
 		// built once: a map with its street tiles is large
@@ -1386,7 +1466,7 @@ impl App {
 	}
 
 	/// One block of output: text, a table, a note, an error or a graph.
-	fn show_block(&self, ui: &mut egui::Ui, b: &Block) {
+	fn show_block(ui: &mut egui::Ui, b: &Block, graphs: &[epi_graph::Chart], run_id: u64) {
 		match b {
 			Block::Text(t) => mono_text(ui, t),
 			Block::Typeout { html: _, plain } => {
@@ -1412,7 +1492,10 @@ impl App {
 				ui.label(egui::RichText::new(t).small().weak());
 			}
 			Block::Graph(n) => {
-				if let Some(img) = self.graph_image(ui, *n) {
+				if let Some(img) = graphs
+					.get(*n)
+					.and_then(|chart| Self::graph_image(ui, *n, chart, run_id))
+				{
 					// the visible pane, not the scrollable width
 					let w = (ui.clip_rect().width() - 24.0).clamp(240.0, 900.0);
 					ui.add(img.fit_to_exact_size(egui::vec2(
@@ -1428,7 +1511,27 @@ impl App {
 	/// saved page and its folder.
 	fn output_header(&mut self, ui: &mut egui::Ui) {
 		ui.heading("Output");
-		if !self.output.is_empty() {
+		let latest = self.history.len();
+		if ui.add_enabled(self.viewed_run > 0, egui::Button::new("Back").small()).clicked()
+		{
+			self.viewed_run -= 1;
+		}
+		if ui.add_enabled(self.viewed_run < latest, egui::Button::new("Next").small())
+			.clicked()
+		{
+			self.viewed_run += 1;
+		}
+		let history_button = ui.button(egui::RichText::new("History").small());
+		let mut popup = egui::Popup::menu(&history_button);
+		if self.history_example {
+			popup = popup.open(true);
+		}
+		popup.show(|ui| {
+			egui::ScrollArea::vertical()
+				.max_height(320.0)
+				.show(ui, |ui| self.history_items(ui));
+		});
+		if !self.viewed_output().0.is_empty() {
 			if ui.small_button("Save as web page")
 				.on_hover_text(
 					"Results and graphs as an .html file, next to the program",
@@ -1437,8 +1540,13 @@ impl App {
 			{
 				self.save_as = Some(self.suggested_output_path());
 			}
-			if ui.small_button("Clear").clicked() {
-				self.output.clear();
+			if ui.add_enabled(
+				self.running.is_none(),
+				egui::Button::new("Clear").small(),
+			)
+			.clicked()
+			{
+				self.archive_output(false);
 			}
 		}
 		if let Some(f) = self.last_saved.clone() {
@@ -1468,25 +1576,46 @@ impl App {
 		}
 	}
 
+	fn history_items(&mut self, ui: &mut egui::Ui) {
+		let runs = self
+			.history
+			.iter()
+			.map(|page| &page.run)
+			.enumerate()
+			.chain(self.latest_run.iter().map(|run| (self.history.len(), run)));
+		if self.history.is_empty() && self.latest_run.is_none() {
+			ui.label("No runs yet.");
+		}
+		for (index, run) in runs.rev() {
+			if ui.selectable_label(index == self.viewed_run, run.title()).clicked() {
+				self.viewed_run = index;
+				ui.close();
+			}
+		}
+	}
+
 	/// Centre: the output.
 	fn output_panel(&mut self, ui: &mut egui::Ui) {
 		egui::CentralPanel::default().show(ui, |ui| {
 			ui.horizontal(|ui| self.output_header(ui));
 			ui.separator();
 			ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-			egui::ScrollArea::both().auto_shrink(false).stick_to_bottom(true).show(
-				ui,
-				|ui| {
-					if self.output.is_empty() {
+			let (blocks, graphs, run) = self.viewed_output();
+			let run_id = run.map_or(0, |run| run.id);
+			egui::ScrollArea::both()
+				.id_salt(run_id)
+				.auto_shrink(false)
+				.stick_to_bottom(true)
+				.show(ui, |ui| {
+					if blocks.is_empty() {
 						ui.label(
 						egui::RichText::new("Results appear here when the program runs.").weak(),
 					);
 					}
-					for b in &self.output {
-						self.show_block(ui, b);
+					for b in blocks {
+						Self::show_block(ui, b, graphs, run_id);
 					}
-				},
-			);
+				});
 		});
 	}
 }
@@ -1623,11 +1752,13 @@ fn main() -> eframe::Result {
 	// a stop on a bug is written to logs/analysis.log in the settings folder
 	epi_ui::crash::install("analysis");
 	let mut args = std::env::args().skip(1);
+	let mut history_example = false;
 	let (mut file, mut run, mut shot, mut theme, mut dialog, mut save_output) =
 		(None, false, None, None, None, false);
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--run" => run = true,
+			"--history-example" => history_example = true,
 			"--dialog" => dialog = args.next(),
 			"--save-output" => save_output = true,
 			"--screenshot" => shot = args.next().map(PathBuf::from),
@@ -1660,6 +1791,12 @@ fn main() -> eframe::Result {
 				cc.egui_ctx.set_theme(t);
 			}
 			let mut app = App::new(file, run, shot);
+			if history_example && app.shot.is_some() && !run {
+				app.run_history_example("TYPEOUT \"First report\"");
+				app.run_history_example("TYPEOUT \"Updated report\"");
+				app.viewed_run = 0;
+				app.history_example = true;
+			}
 			app.dialog = dialog.as_deref().and_then(Dialog::for_command);
 			if dialog.as_deref() == Some("SAVE") {
 				app.save_as = Some(app.suggested_output_path());
@@ -1906,6 +2043,25 @@ fn choose_file(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
+		let mut app = App::new(None, false, None);
+		app.run_history_example("TYPEOUT \"First report\"");
+		app.run_history_example("TYPEOUT \"Second report\"");
+		assert_eq!(app.history.len(), 1);
+		assert_eq!(app.viewed_run, 1);
+		app.viewed_run = 0;
+		let (blocks, _, run) = app.viewed_output();
+		assert!(
+			matches!(blocks, [Block::Typeout { plain, .. }] if plain.contains("First report"))
+		);
+		assert_eq!(run.unwrap().first_command, "TYPEOUT \"First report\"");
+		app.run_history_example("TYPEOUT \"Third report\"");
+		assert_eq!(app.viewed_run, 2);
+		assert_eq!(app.history[1].run.source, "TYPEOUT \"Second report\"");
+		assert_eq!(app.viewed_output().2.unwrap().source, app.program);
+	}
 
 	#[test]
 	fn undo_clear_restores_program_and_path() {
