@@ -921,6 +921,16 @@ impl App {
 			ui.close();
 		}
 		ui.menu_button("Print", |ui| {
+			if ui
+				.button("Blank form (for field collection)")
+				.on_hover_text("Answer lines and ☐ boxes to fill in by hand; type them in here later")
+				.clicked()
+			{
+				if let Some(e) = &self.entry {
+					self.status = design::print_blank(e, &e.form);
+				}
+				ui.close();
+			}
 			if ui.button("This record").clicked() {
 				self.print(false);
 				ui.close();

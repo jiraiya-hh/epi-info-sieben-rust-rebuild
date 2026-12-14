@@ -203,6 +203,20 @@ fn control_size(page: Rect, def: &FieldDef) -> Vec2 {
 	.round()
 }
 
+/// A one-line question beside its box (to its left, overlapping it in
+/// height) stands on the box's middle line, so question and box read as one
+/// row; Designer and Enter both lay fields out through here.
+fn centred(prompt: Pos2, label: Vec2, control: Pos2, size: Vec2) -> Pos2 {
+	let beside = prompt.x + label.x <= control.x + 4.0
+		&& prompt.y < control.y + size.y
+		&& prompt.y + label.y > control.y;
+	if beside && label.y <= size.y + 4.0 {
+		pos2(prompt.x, (control.y + (size.y - label.y) / 2.0).round())
+	} else {
+		prompt
+	}
+}
+
 impl Placement {
 	fn read(page: Rect, field: &StoredField) -> Option<Self> {
 		let control = point(page, (field.def.left, field.def.top));
@@ -210,13 +224,10 @@ impl Placement {
 		// a check box whose text stands with its box (Epi Info 7's own)
 		let inline = field.def.kind == FieldType::Checkbox && prompt == Some(control);
 		let single = single(field.def.kind) || inline;
-		Some(Self {
-			prompt: if single { control } else { prompt? },
-			control,
-			size: control_size(page, &field.def),
-			label: prompt_size(&field.def),
-			single,
-		})
+		let size = control_size(page, &field.def);
+		let label = prompt_size(&field.def);
+		let prompt = if single { control } else { centred(prompt?, label, control, size) };
+		Some(Self { prompt, control, size, label, single })
 	}
 
 	/// Question and box together (a label or group: its box).
@@ -420,23 +431,32 @@ pub(super) fn place_new(form: &Form, def: &mut FieldDef, pos: Pos2, snap: Snap) 
 }
 
 fn grid_dots(ui: &Ui, page: Rect, step: f32) {
+	// faint continuous lines, as draw.io: every 4th a little stronger
 	let step = step.max(2.0);
 	let visible = page.intersect(ui.clip_rect());
-	let offset = visible.min - page.min;
-	let first = page.min + vec2((offset.x / step).ceil(), (offset.y / step).ceil()) * step;
-	let color = ui.visuals().weak_text_color().gamma_multiply(0.45);
+	let weak = ui.visuals().weak_text_color();
+	let (minor, major) = (weak.gamma_multiply(0.12), weak.gamma_multiply(0.25));
 	let mut mesh = egui::Mesh::default();
-	let mut y = first.y;
-	while y <= visible.bottom() {
-		let mut x = first.x;
-		while x <= visible.right() {
-			mesh.add_colored_rect(
-				Rect::from_center_size(pos2(x, y), Vec2::splat(1.0)),
-				color,
-			);
-			x += step;
+	let line = |mesh: &mut egui::Mesh, n: i32, r: Rect| {
+		mesh.add_colored_rect(r, if n % 4 == 0 { major } else { minor });
+	};
+	let mut n = ((visible.left() - page.left()) / step).ceil() as i32;
+	loop {
+		let x = page.left() + n as f32 * step;
+		if x > visible.right() {
+			break;
 		}
-		y += step;
+		line(&mut mesh, n, Rect::from_x_y_ranges(x..=x + 1.0, visible.y_range()));
+		n += 1;
+	}
+	let mut n = ((visible.top() - page.top()) / step).ceil() as i32;
+	loop {
+		let y = page.top() + n as f32 * step;
+		if y > visible.bottom() {
+			break;
+		}
+		line(&mut mesh, n, Rect::from_x_y_ranges(visible.x_range(), y..=y + 1.0));
+		n += 1;
 	}
 	ui.painter().add(mesh);
 }
@@ -2293,6 +2313,16 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	ui.horizontal(|ui| {
 		ui.heading(&e.form.pages[d.page].name);
 		format_menu(ui, e, d, page_id);
+		// the paper in plain sight (Format > Page Setup changes it)
+		let paper = PAPERS.iter().find(|(_, size)| *size == e.form.paper).map_or("Custom", |(n, _)| *n);
+		let turn = if e.form.landscape { "Landscape" } else { "Portrait" };
+		if ui
+			.button(format!("{paper} · {turn}"))
+			.on_hover_text("Page size and orientation (Format > Page Setup)")
+			.clicked()
+		{
+			d.format = Some(Format::PageSetup);
+		}
 		ui.menu_button("Tabs", |ui| d.tabs.menu(ui));
 		let label = ZOOMS.iter().find(|(_, v)| *v == d.zoom).map_or("Zoom", |(n, _)| *n);
 		egui::ComboBox::from_id_salt("designer-zoom").selected_text(label).width(90.0).show_ui(ui, |ui| {
@@ -2788,6 +2818,21 @@ fn ink_at(filled: &[(Rect, Color32)], at: Pos2) -> Option<Color32> {
 /// The data-entry page laid out as designed: each question and box where
 /// the Form Designer put it, in its stored font, with group boxes and the
 /// page's background.
+/// A one-line question beside its box stands on the box's middle line,
+/// measured with the font Enter really draws it in.
+fn on_box_line(ui: &Ui, at: Placement, pos: Pos2, font: &egui::FontId) -> Pos2 {
+	let line = ui.fonts_mut(|x| x.row_height(font));
+	let beside = !at.single
+		&& at.prompt.x + at.label.x <= at.control.x + 4.0
+		&& (at.prompt.y - at.control.y).abs() < at.size.y
+		&& line <= at.size.y + 4.0;
+	if beside {
+		pos2(pos.x, (at.control.y + (at.size.y - line) / 2.0).round())
+	} else {
+		pos
+	}
+}
+
 pub(super) fn entry(
 	ui: &mut Ui,
 	id: &str,
@@ -2866,7 +2911,9 @@ pub(super) fn entry(
 			} else {
 				(at.prompt, at.label.max(PROMPT * vec2(0.0, 1.0)))
 			};
-			let mut prompt = child(ui, pos, size + vec2(40.0, 0.0), title_font(&f.def));
+			let font = title_font(&f.def);
+			let pos = on_box_line(ui, at, pos, &font);
+			let mut prompt = child(ui, pos, size + vec2(40.0, 0.0), font);
 			cell_prompt(&mut prompt, &f.def, extra, i);
 			bottom = bottom.max(prompt.min_rect().bottom());
 		}
