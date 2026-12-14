@@ -12,6 +12,11 @@ const PROMPT: Vec2 = vec2(180.0, 28.0);
 const INPUT: Vec2 = vec2(240.0, 28.0);
 /// Space between a question and its box, and between stacked fields.
 const GAP: f32 = 4.0;
+/// Room between a question and its box: two steps of the 8-point grid
+/// beside it, half a step above it.
+const LABEL_GAP: f32 = 16.0;
+/// draw.io's bright guide blue; clear on a light or a dark page.
+const GUIDE: Color32 = Color32::from_rgb(0x1E, 0x88, 0xE5);
 
 thread_local! {
 	/// How large the Designer draws the page (1 = Epi Info 7's pixels).
@@ -210,8 +215,11 @@ fn centred(prompt: Pos2, label: Vec2, control: Pos2, size: Vec2) -> Pos2 {
 	let beside = prompt.x + label.x <= control.x + 4.0
 		&& prompt.y < control.y + size.y
 		&& prompt.y + label.y > control.y;
-	if beside && label.y <= size.y + 4.0 {
-		pos2(prompt.x, (control.y + (size.y - label.y) / 2.0).round())
+	// a soft snap: only a question already near the line is put on it, so
+	// one moved higher or lower on purpose stays where it was put
+	let line = (control.y + (size.y - label.y) / 2.0).round();
+	if beside && label.y <= size.y + 4.0 && (prompt.y - line).abs() <= 6.0 {
+		pos2(prompt.x, line)
 	} else {
 		prompt
 	}
@@ -362,9 +370,9 @@ fn initial(page: Rect, def: &FieldDef, beside: bool) -> Placement {
 	let offset = if single(def.kind) {
 		Vec2::ZERO
 	} else if beside {
-		vec2(label.x + GAP, 0.0)
+		vec2(label.x + LABEL_GAP, 0.0)
 	} else {
-		vec2(0.0, label.y + 2.0)
+		vec2(0.0, label.y + LABEL_GAP / 4.0)
 	};
 	Placement {
 		prompt: page.min,
@@ -976,9 +984,9 @@ fn field_menu(r: &egui::Response, several: bool) -> (Option<FieldAction>, Option
 /// (Vertical) or to its left (Horizontal).
 fn default_prompt(place: Placement, beside: bool, page: Rect) -> Pos2 {
 	let p = if beside {
-		place.control - vec2(place.label.x + GAP, 0.0)
+		place.control - vec2(place.label.x + LABEL_GAP, 0.0)
 	} else {
-		place.control - vec2(0.0, place.label.y + 2.0)
+		place.control - vec2(0.0, place.label.y + LABEL_GAP / 4.0)
 	};
 	p.max(page.min)
 }
@@ -1999,6 +2007,8 @@ fn line_between(m: &Rect, o: &Rect, across: bool) -> Option<[Pos2; 2]> {
 		.find(|&(k, l)| (mine[k] - theirs[l]).abs() < 0.5)?;
 	let v = mine[k];
 	let (c0, c1) = span(&m.union(*o), !across);
+	// a little past both fields, as draw.io draws them
+	let (c0, c1) = (c0 - 8.0, c1 + 8.0);
 	Some(if across { [pos2(v, c0), pos2(v, c1)] } else { [pos2(c0, v), pos2(c1, v)] })
 }
 
@@ -2069,7 +2079,7 @@ fn paint_guides(
 	z: f32,
 ) {
 	let painter = ui.painter_at(page);
-	let blue = ui.visuals().hyperlink_color;
+	let blue = GUIDE;
 	let stroke = egui::Stroke::new(1.0, blue);
 	for &line in &guides.lines {
 		painter.line_segment(line, stroke);
@@ -2940,8 +2950,9 @@ fn on_box_line(ui: &Ui, at: Placement, pos: Pos2, font: &egui::FontId) -> Pos2 {
 		&& at.prompt.x + at.label.x <= at.control.x + 4.0
 		&& (at.prompt.y - at.control.y).abs() < at.size.y
 		&& line <= at.size.y + 4.0;
-	if beside {
-		pos2(pos.x, (at.control.y + (at.size.y - line) / 2.0).round())
+	let target = (at.control.y + (at.size.y - line) / 2.0).round();
+	if beside && (pos.y - target).abs() <= 8.0 {
+		pos2(pos.x, target)
 	} else {
 		pos
 	}

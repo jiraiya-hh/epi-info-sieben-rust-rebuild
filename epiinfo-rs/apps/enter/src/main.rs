@@ -1981,7 +1981,7 @@ Backup file: {}",
 		ui.label("Press Open… at the top to choose a project, press Demo project to try one, or start a new project:");
 		ui.add_space(12.0);
 		ui.add_space(18.0);
-		ui.label(egui::RichText::new("Import an Epi Info project").strong());
+		epi_ui::section(ui, "Import an Epi Info project");
 		ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
 		ui.horizontal(|ui| {
 			if ui
@@ -2032,7 +2032,7 @@ Backup file: {}",
 	/// A shared project on a PostgreSQL server: several people enter into
 	/// it at once, each on their own computer.
 	fn server_panel(&mut self, ui: &mut egui::Ui) {
-		ui.label(egui::RichText::new("Shared project on a server (PostgreSQL)").strong());
+		epi_ui::section(ui, "Shared project on a server (PostgreSQL)");
 		ui.label(egui::RichText::new("for several people entering at once; the database is made by whoever runs the server").small().weak());
 		let sv = &mut self.server;
 		egui::Grid::new("server").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {

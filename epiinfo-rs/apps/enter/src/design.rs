@@ -1407,7 +1407,7 @@ const TYPE_GROUPS: &[(&str, &[(FieldType, &str)])] = {
 		(
 			"Layout",
 			&[
-				(Label, "Label"),
+				(Label, "Heading / Label"),
 				(Group, "Group"),
 				(Grid, "Grid"),
 				(Related, "Related form"),
@@ -2065,7 +2065,7 @@ fn rules_ui(ui: &mut egui::Ui, form: &Form, d: &mut Draft) {
 /// in Design mode for a new project).
 pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 	let mut act = Action::None;
-	ui.label(egui::RichText::new("New project").strong());
+	epi_ui::section(ui, "New project");
 	egui::Grid::new("newproj").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 		ui.label("Name");
 		ui.vertical(|ui| {
