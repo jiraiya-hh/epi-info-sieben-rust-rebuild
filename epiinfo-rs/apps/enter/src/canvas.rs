@@ -979,7 +979,7 @@ fn apply_field_action(
 				.with_rules(&e.project.rules(&e.form)?);
 			draft.beside = epi_data::project::beside_previous(&e.form, i);
 			d.open(draft);
-			d.arrange = false;
+			d.panel = true;
 		}
 		FieldAction::Copy => d.clipboard = vec![f.def.clone()],
 		FieldAction::Cut | FieldAction::Delete => {
@@ -1375,7 +1375,7 @@ fn make_group(
 	e.reload()?;
 	if let Some(f) = e.form.field(&made.def.name) {
 		d.open(crate::design::Draft::of(f.field_id, &f.def));
-		d.arrange = false;
+		d.panel = true;
 		d.message = "Group made. Type its title (the question) and save.".into();
 	}
 	Ok(())
@@ -1388,7 +1388,7 @@ fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id
 			let pos = ui.data(|m| m.get_temp::<Vec2>(response.id.with("new-field")));
 			d.open(crate::design::Draft::new_field());
 			d.new_position = pos.map(|p| (page_id, (p / zoom()).to_pos2()));
-			d.arrange = false;
+			d.panel = true;
 			ui.close();
 		}
 		if ui.add_enabled(!d.clipboard.is_empty(), egui::Button::new("Paste")).clicked() {
@@ -2011,7 +2011,7 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			1 => "1 selected · right-click for more".to_string(),
 			n => format!("{n} selected · right-click to align or size"),
 		};
-		ui.label(hint).on_hover_text(
+		ui.add(egui::Label::new(hint).truncate()).on_hover_text(
 			"Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. \
 			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
 		);
@@ -2911,12 +2911,15 @@ mod tests {
 			frame(&ctx, &mut e, &mut d, vec![click]);
 		}
 		gesture(&ctx, &mut e, &mut d, pos + vec2(30.0, 12.0), pos + vec2(30.0, 12.0));
-		assert!(!d.arrange);
+		assert!(d.arrange && d.panel, "the page stays in view, Properties beside it");
 		let (_, chosen) = d.new_position.unwrap();
 		d.draft.name = "Village".into();
 		d.draft.prompt = "Home village".into();
 		crate::design::save_draft(&mut e, &mut d).unwrap();
 		assert!(d.arrange);
+		// typing a form fast: the next question waits one row lower
+		let (_, next) = d.new_position.expect("the next question keeps a place");
+		assert_eq!(next, chosen + vec2(0.0, 40.0));
 		let f = e.form.field("Village").unwrap();
 		let (x, y) = f.def.prompt_position.unwrap();
 		assert!((x * PAGE.x as f64 - chosen.x as f64).abs() <= 4.1);

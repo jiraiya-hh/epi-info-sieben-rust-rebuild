@@ -2254,12 +2254,13 @@ Backup file: {}",
 						d.show_preview = false;
 					}
 					if ui.selectable_label(
-						!d.arrange && !d.show_preview,
+						(d.panel || !d.arrange) && !d.show_preview,
 						"Properties",
 					)
 					.clicked()
 					{
-						d.arrange = false;
+						d.arrange = true;
+						d.panel = true;
 						d.show_preview = false;
 					}
 					if ui.selectable_label(d.show_preview, "Preview").clicked()
@@ -2273,6 +2274,9 @@ Backup file: {}",
 			},
 		);
 		if d.arrange && !d.show_preview {
+			if d.panel {
+				properties_panel(ui, e, d);
+			}
 			canvas::designer(ui, e, d);
 			return;
 		}
@@ -2316,6 +2320,36 @@ Backup file: {}",
 			);
 		});
 	}
+}
+
+/// Properties beside the page: new and changed fields are filled in here
+/// while the page stays in view (Epi Info 7's Field Definition, docked).
+fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) {
+	egui::Panel::right("design-properties").resizable(true).default_size(420.0).show(
+		ui,
+		|ui| {
+			ui.horizontal(|ui| {
+				ui.label(egui::RichText::new("Properties").strong());
+				ui.with_layout(
+					egui::Layout::right_to_left(egui::Align::Center),
+					|ui| {
+						if ui.button("Close")
+							.on_hover_text(
+								"Close Properties; the page stays",
+							)
+							.clicked() && design::leave(e, d)
+						{
+							d.panel = false;
+						}
+					},
+				);
+			});
+			ui.separator();
+			egui::ScrollArea::vertical()
+				.id_salt("design-properties-scroll")
+				.show(ui, |ui| design::editor(ui, e, d));
+		},
+	);
 }
 
 /// Which fields are worked out by a rule (not typed).
@@ -3835,7 +3869,7 @@ fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_p
 	if let Some(e) = app.entry.as_ref().filter(|_| design || tab_order || field_picker) {
 		app.mode = Mode::Design;
 		app.designer.page = e.page;
-		app.designer.arrange = !field_picker;
+		app.designer.panel = field_picker;
 		if let Some(page) = e.form.pages.get(e.page).filter(|_| tab_order) {
 			app.designer.tabs.show_on(page.page_id);
 		}

@@ -425,9 +425,14 @@ fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) {
 		});
 }
 
+/// How far below the last quick-added question the next one goes (page px).
+const NEXT_ROW: f32 = 40.0;
+
 /// Design state.
 pub struct Designer {
 	pub arrange: bool,
+	/// Properties open in a panel beside the page (the page stays in view).
+	pub panel: bool,
 	pub show_preview: bool,
 	pub new_position: Option<(i64, egui::Pos2)>,
 	pub snap: bool,
@@ -519,6 +524,7 @@ impl Default for Designer {
 		let grid = super::canvas::GridSettings::load();
 		Designer {
 			arrange: true,
+			panel: false,
 			show_preview: false,
 			new_position: None,
 			snap: grid.1,
@@ -607,9 +613,12 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 				.and_then(|_| e.project.add_field(&form.name, page_id, &def))
 				.and_then(|f| save_rules(e, &f.def.name, &d.draft).map(|_| f))
 				.map_err(|err| err.to_string())?;
-			d.arrange |= d.new_position.is_some();
-			// the next question, same type, cursor ready
+			let next =
+				d.new_position.map(|(pg, p)| (pg, p + egui::vec2(0.0, NEXT_ROW)));
+			d.arrange |= next.is_some();
+			// the next question, same type, cursor ready, one row lower
 			d.open(Draft { kind: def.kind, ..Draft::new_field() });
+			d.new_position = next;
 			format!("{} added. Next question:", f.def.name)
 		}
 		Some(id) => {
@@ -842,7 +851,8 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	ui.horizontal_wrapped(|ui| {
 		if ui.button("+ Add field").clicked() && leave(e, d) {
 			d.open(Draft::new_field());
-			d.arrange = false;
+			d.arrange = true;
+			d.panel = true;
 			d.show_preview = false;
 			d.message = "New field: fill it in, then press Add to page".into();
 		}
