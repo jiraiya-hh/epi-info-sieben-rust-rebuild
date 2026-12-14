@@ -1388,7 +1388,9 @@ fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id
 			let pos = ui.data(|m| m.get_temp::<Vec2>(response.id.with("new-field")));
 			d.open(crate::design::Draft::new_field());
 			d.new_position = pos.map(|p| (page_id, (p / zoom()).to_pos2()));
-			d.panel = true;
+			// a small card at the spot; More… opens the full Properties
+			d.quick = pos.is_some();
+			d.panel = pos.is_none();
 			ui.close();
 		}
 		if ui.add_enabled(!d.clipboard.is_empty(), egui::Button::new("Paste")).clicked() {
@@ -1979,6 +1981,7 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		interact(ui, e, d, &placed, &mut g);
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
 		ghost(ui, d, page, page_id, z);
+		quick_card(ui, e, d, page, page_id, z);
 		band_select(ui, e, d, &response, &placed);
 		page_click(ui, e, d, &response, page, page_id);
 		page_menu(&response, e, d, page_id);
@@ -1989,7 +1992,8 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 /// Where a quick-added question will go: its words (as typed in Properties)
 /// and an outlined box, drawn at the right-clicked spot until it is added.
 fn ghost(ui: &Ui, d: &Designer, page: Rect, page_id: i64, z: f32) {
-	let Some((_, at)) = d.new_position.filter(|(id, _)| *id == page_id && d.panel) else {
+	let Some((_, at)) = d.new_position.filter(|(id, _)| *id == page_id && (d.panel || d.quick))
+	else {
 		return;
 	};
 	if d.draft.field_id.is_some() {
@@ -2022,6 +2026,106 @@ fn ghost(ui: &Ui, d: &Designer, page: Rect, page_id: i64, z: f32) {
 		4.0,
 	);
 	painter.extend(dashed);
+}
+
+/// The quick-add card under a right-clicked spot: type, question, name and
+/// Required. Enter adds the field there and the card moves one row down for
+/// the next question; More… opens every property; Esc or ✕ closes it.
+fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id: i64, z: f32) {
+	if !d.quick || d.panel || d.draft.field_id.is_some() {
+		return;
+	}
+	let Some((_, at)) = d.new_position.filter(|(id, _)| *id == page_id) else {
+		d.quick = false;
+		return;
+	};
+	let anchor = page.min + at.to_vec2() * z + vec2(0.0, 28.0 * z);
+	let (mut add, mut more, mut close) = (false, false, false);
+	egui::Area::new(egui::Id::unique("quick-add"))
+		.order(egui::Order::Foreground)
+		.fixed_pos(anchor)
+		.constrain(true)
+		.show(ui.ctx(), |ui| {
+			egui::Frame::popup(ui.style()).show(ui, |ui| {
+				ui.set_width(300.0);
+				ui.horizontal(|ui| {
+					ui.strong("New field");
+					crate::design::type_button(ui, &mut d.draft.kind);
+					ui.with_layout(
+						egui::Layout::right_to_left(egui::Align::Center),
+						|ui| {
+							close = ui
+								.small_button("✕")
+								.on_hover_text("Close (Esc)")
+								.clicked();
+						},
+					);
+				});
+				let q = ui.add(egui::TextEdit::singleline(&mut d.draft.prompt)
+					.hint_text("Question (Enter adds it)")
+					.desired_width(f32::INFINITY));
+				if std::mem::take(&mut d.draft.focus) {
+					q.request_focus();
+				}
+				if q.changed() && d.draft.name_auto {
+					let taken: Vec<String> =
+						e.form.fields
+							.iter()
+							.map(|f| f.def.name.clone())
+							.collect();
+					d.draft.name = crate::design::name_from_question(
+						&d.draft.prompt,
+						&taken,
+					);
+				}
+				add = q.lost_focus()
+					&& ui.input(|i| i.key_pressed(egui::Key::Enter));
+				ui.horizontal(|ui| {
+					ui.label("Name");
+					let n = ui.add(egui::TextEdit::singleline(
+						&mut d.draft.name,
+					)
+					.hint_text("from the question")
+					.desired_width(130.0));
+					if n.changed() {
+						d.draft.name_auto = d.draft.name.trim().is_empty();
+					}
+					if d.draft.kind.has_data() {
+						ui.checkbox(&mut d.draft.required, "Required");
+					}
+				});
+				ui.horizontal(|ui| {
+					add |= ui.button("Add").clicked();
+					more = ui
+						.button("More…")
+						.on_hover_text(
+							"Every property: lists, rules, fonts",
+						)
+						.clicked();
+				});
+				if !d.message.is_empty() {
+					ui.label(egui::RichText::new(&d.message).small().weak());
+				}
+			});
+		});
+	close |= ui.input(|i| i.key_pressed(egui::Key::Escape));
+	if add {
+		d.message = match crate::design::save_draft(e, d) {
+			Ok(m) => m,
+			Err(m) => {
+				d.draft.focus = true;
+				format!("Not added yet: {m}. More… has every setting.")
+			}
+		};
+	}
+	if more {
+		d.quick = false;
+		d.panel = true;
+	} else if close && crate::design::leave(e, d) {
+		d.quick = false;
+		d.new_position = None;
+		d.open(crate::design::Draft::new_field());
+	}
 }
 
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
@@ -2950,7 +3054,10 @@ mod tests {
 			frame(&ctx, &mut e, &mut d, vec![click]);
 		}
 		gesture(&ctx, &mut e, &mut d, pos + vec2(30.0, 12.0), pos + vec2(30.0, 12.0));
-		assert!(d.arrange && d.panel, "the page stays in view, Properties beside it");
+		assert!(
+			d.arrange && d.quick && !d.panel,
+			"a quick-add card at the spot; the page keeps its room"
+		);
 		let (_, chosen) = d.new_position.unwrap();
 		d.draft.name = "Village".into();
 		d.draft.prompt = "Home village".into();

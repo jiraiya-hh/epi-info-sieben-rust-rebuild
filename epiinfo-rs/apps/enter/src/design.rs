@@ -433,6 +433,8 @@ pub struct Designer {
 	pub arrange: bool,
 	/// Properties open in a panel beside the page (the page stays in view).
 	pub panel: bool,
+	/// The small quick-add card at a right-clicked spot is open.
+	pub quick: bool,
 	pub show_preview: bool,
 	pub new_position: Option<(i64, egui::Pos2)>,
 	pub snap: bool,
@@ -525,6 +527,7 @@ impl Default for Designer {
 		Designer {
 			arrange: true,
 			panel: false,
+			quick: false,
 			show_preview: false,
 			new_position: None,
 			snap: grid.1,
@@ -1446,7 +1449,7 @@ fn field_icon(ui: &egui::Ui, kind: FieldType) -> egui::Image<'static> {
 
 /// One button showing the field's type; it opens the grouped choices, so
 /// the question stays near the top and the page stays in view.
-fn type_button(ui: &mut egui::Ui, kind: &mut FieldType) {
+pub(crate) fn type_button(ui: &mut egui::Ui, kind: &mut FieldType) {
 	let label = TYPE_GROUPS
 		.iter()
 		.flat_map(|(_, tiles)| tiles.iter())

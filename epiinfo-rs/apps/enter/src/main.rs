@@ -3872,7 +3872,7 @@ fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_p
 	if let Some(e) = app.entry.as_ref().filter(|_| design || tab_order || field_picker) {
 		app.mode = Mode::Design;
 		app.designer.page = e.page;
-		app.designer.panel = field_picker;
+		app.designer.quick = field_picker;
 		if field_picker {
 			// as after a right-click → New Field on an empty spot
 			app.designer.new_position =
