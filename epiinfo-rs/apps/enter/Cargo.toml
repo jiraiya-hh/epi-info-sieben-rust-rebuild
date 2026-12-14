@@ -12,6 +12,7 @@ name = "epi-enter"
 path = "src/main.rs"
 
 [dependencies]
+tempfile = "3"
 epi-data.workspace = true
 epi-analysis.workspace = true
 epi-ui.workspace = true

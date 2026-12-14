@@ -10,15 +10,22 @@ use std::collections::HashMap;
 const BACKUPS: &str =
 	"CREATE TABLE IF NOT EXISTS metaBackups (Time TEXT NOT NULL, Location TEXT NOT NULL);";
 
+/// How to handle matching and new GlobalRecordIds when importing one form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportRules {
+	pub update_matches: bool,
+	pub append_new: bool,
+}
+
 /// What bringing in records did to one form.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FormMerge {
 	pub form: String,
 	/// Records this project did not have.
 	pub added: usize,
-	/// Records both have, where the other copy was saved later.
+	/// Matching records overwritten by the selected rule.
 	pub updated: usize,
-	/// Records both have, where this copy is as new or newer.
+	/// Records skipped by the selected rule.
 	pub kept: usize,
 	/// Fields only the other copy has (or of another type): not brought in.
 	pub fields_left_out: Vec<String>,
@@ -26,6 +33,12 @@ pub struct FormMerge {
 	/// used by another record here, e.g. "PatientID X1": the same person
 	/// entered on two laptops. Still in the other file; resolve by hand.
 	pub clashes: Vec<String>,
+}
+
+impl FormMerge {
+	pub fn skipped(&self) -> usize {
+		self.kept + self.clashes.len()
+	}
 }
 
 /// What bringing in records did, form by form.
@@ -238,10 +251,59 @@ impl Project {
 			} else {
 				self.merge_links(&from, &to)?;
 			}
-			report.forms.push(self.merge_form(&self.form(local)?, other, &from)?);
+			report.forms.push(self.merge_form(
+				&self.form(local)?,
+				other,
+				&from,
+				None,
+			)?);
 		}
 		tx.commit()?;
 		Ok(report)
+	}
+
+	/// Run the same record checks and writes as the import, then roll them back.
+	pub fn preview_import(
+		&self,
+		target: &str,
+		source: &Project,
+		form: &str,
+		rules: ImportRules,
+	) -> Result<FormMerge, DataError> {
+		let _tx = self.db.begin()?;
+		self.import_form(target, source, form, rules)
+	}
+
+	/// Keep a backup before applying the preview. If the counts or skipped
+	/// fields/IDs have changed, roll back and require a fresh preview.
+	pub fn apply_import(
+		&self,
+		source: &Project,
+		form: &str,
+		rules: ImportRules,
+		preview: &FormMerge,
+		backup: &Path,
+	) -> Result<FormMerge, DataError> {
+		self.backup_to(backup)?;
+		let tx = self.db.begin()?;
+		let result = self.import_form(&preview.form, source, form, rules)?;
+		if result != *preview {
+			return Err(DataError::Format(
+				"The destination changed. Preview the import again.".into(),
+			));
+		}
+		tx.commit()?;
+		Ok(result)
+	}
+
+	fn import_form(
+		&self,
+		target: &str,
+		source: &Project,
+		form: &str,
+		rules: ImportRules,
+	) -> Result<FormMerge, DataError> {
+		self.merge_form(&self.form(target)?, source, &source.form(form)?, Some(rules))
 	}
 
 	fn merge_links(&self, from: &Form, to: &Form) -> Result<(), DataError> {
@@ -453,6 +515,7 @@ impl Project {
 		to: &Form,
 		other: &Project,
 		from: &Form,
+		rules: Option<ImportRules>,
 	) -> Result<FormMerge, DataError> {
 		let mut m = FormMerge { form: to.name.clone(), ..Default::default() };
 		let mut common = Vec::new();
@@ -483,9 +546,25 @@ impl Project {
 				None => m.fields_left_out.push(f.def.name.clone()),
 			}
 		}
+		if rules.is_some() && common.is_empty() && grids.is_empty() {
+			return Err(DataError::Format(
+				"The forms have no compatible data fields.".into(),
+			));
+		}
 		let ours: HashMap<String, SaveInfo> = self.save_info(to)?.into_iter().collect();
 		let values = other.load_all(from)?;
 		for (gid, info) in other.save_info(from)? {
+			let existing = ours.get(&gid);
+			if rules.is_some_and(|r| {
+				if existing.is_some() {
+					!r.update_matches
+				} else {
+					!r.append_new
+				}
+			}) {
+				m.kept += 1;
+				continue;
+			}
 			let vals: Vec<(String, FieldValue)> = values
 				.get(&gid)
 				.into_iter()
@@ -498,17 +577,22 @@ impl Project {
 				})
 				.collect();
 			if let Some(clash) = self.unique_clash(to, &gid, &vals)? {
-				other.check_linked_clash(from, &gid, &clash)?;
+				if rules.is_none() {
+					other.check_linked_clash(from, &gid, &clash)?;
+				}
 				m.clashes.push(clash);
 				continue;
 			}
-			match ours.get(&gid) {
+			match existing {
 				None => {
 					self.insert_copy(to, &gid, &info)?;
 					self.write_values(to, &gid, &vals)?;
 					m.added += 1;
 				}
-				Some(mine) if newer(&info.last_time, &mine.last_time) => {
+				Some(mine)
+					if rules.is_some()
+						|| newer(&info.last_time, &mine.last_time) =>
+				{
 					self.write_values(to, &gid, &vals)?;
 					self.set_save_info(to, &gid, &info)?;
 					m.updated += 1;

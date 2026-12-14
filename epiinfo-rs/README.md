@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release (draft)
 
+- Every tool has **Help → About** and **Tools → Options** for display, the working folder, and Classic Analysis defaults.
+- In Enter, **More → Import records from Epi Info 7** previews additions, updates, and skips, then backs up the project before importing.
 - Enter opens a form at its first saved record. An empty form opens ready for its first entry.
 - In Classic Analysis, **Print Program** prints the current editor text, including unsaved changes.
 - In Classic Analysis, use **Back**, **Next**, and **History** to revisit output from this session.

@@ -27,6 +27,7 @@ mod model;
 mod pin;
 mod preview;
 mod printform;
+mod record_import;
 mod recovery;
 mod templates;
 use design::{Action, Ask, Designer};
@@ -97,6 +98,7 @@ struct App {
 	/// Import: the old project (.mdb) and its problem, if any.
 	import_from: String,
 	import_error: Option<String>,
+	record_import: Option<record_import::RecordImport>,
 	shot: Option<Screenshot>,
 	/// The system's Open / Save window.
 	files: epi_ui::files::FileWindow,
@@ -280,6 +282,7 @@ impl App {
 			pending: None,
 			import_from: String::new(),
 			import_error: None,
+			record_import: None,
 			shot: shot.map(|path| Screenshot {
 				path,
 				frames: 0,
@@ -768,6 +771,7 @@ impl App {
 			}
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 				epi_ui::fonts::display_menu(ui);
+				epi_ui::options::menus(ui);
 			});
 		});
 	}
@@ -892,6 +896,19 @@ impl App {
 			self.files.show(ui.ctx(), "merge", "Bring in records from another copy", start, epi_ui::files::PROJECT, None);
 			ui.close();
 		}
+		if ui.add_enabled(local, egui::Button::new("Import records from Epi Info 7…"))
+			.clicked()
+		{
+			self.files.show(
+				ui.ctx(),
+				"record-import",
+				"Choose an Epi Info 7 project",
+				epi_ui::files::start_dir(&self.path),
+				epi_ui::files::MDB,
+				None,
+			);
+			ui.close();
+		}
 		if ui.add_enabled(self.entry.is_some(), egui::Button::new("Export to Excel…"))
 			.on_hover_text(
 				"This form's records as an Excel file, with Yes/No and list labels",
@@ -995,6 +1012,84 @@ impl App {
 			),
 			Err(err) => format!("Nothing brought in: {err}"),
 		});
+	}
+
+	fn open_record_import(&mut self, path: &Path, preview: bool) {
+		if !self.save_current() {
+			return;
+		}
+		let Some(entry) = &self.entry else { return };
+		if entry.project.is_shared() {
+			return;
+		}
+		match record_import::RecordImport::open(path, &entry.form.name) {
+			Ok(mut import) => {
+				if preview {
+					import.preview(&entry.project);
+				}
+				self.record_import = Some(import);
+			}
+			Err(err) => {
+				self.notice =
+					Some(format!("Could not open the source project: {err}"))
+			}
+		}
+	}
+
+	fn record_import_window(&mut self, ctx: &egui::Context) {
+		let Some(mut import) = self.record_import.take() else { return };
+		let Some(entry) = &self.entry else { return };
+		match import.ui(ctx, &entry.project) {
+			record_import::Action::Cancel => {}
+			record_import::Action::KeepOpen => self.record_import = Some(import),
+			record_import::Action::Apply => {
+				let dir = self.backup_dir();
+				let name = self.dated_name("before-import");
+				let stem = name.trim_end_matches(".db");
+				let mut backup = dir.join(&name);
+				for n in 2.. {
+					if !backup.exists() {
+						break;
+					}
+					backup = dir.join(format!("{stem}-{n}.db"));
+				}
+				let Some(entry) = &mut self.entry else { return };
+				self.notice = Some(match import.apply(&entry.project, &backup) {
+					Ok(report) => {
+						self.backup_age = Some(Some(0));
+						let refresh = entry.reload().err().map_or_else(
+							String::new,
+							|err| {
+								format!("
+Could not reload the record: {err}")
+							},
+						);
+						format!(
+							"Added {}, updated {}, skipped {}.
+
+Backup: {}{refresh}",
+							report.added,
+							report.updated,
+							report.skipped(),
+							backup.display(),
+						)
+					}
+					Err(err) => {
+						let copy = if backup.is_file() {
+							format!(
+								"
+
+Backup file: {}",
+								backup.display()
+							)
+						} else {
+							String::new()
+						};
+						format!("No records imported: {err}{copy}")
+					}
+				});
+			}
+		}
 	}
 
 	fn export_excel(&mut self, to: &Path) {
@@ -3454,6 +3549,7 @@ impl App {
 			}
 			"backup" => self.backup_to(&p),
 			"merge" => self.merge_from(&p),
+			"record-import" => self.open_record_import(&p, false),
 			"excel" => self.export_excel(&p),
 			"new" => {
 				self.designer.new_project = p;
@@ -3589,6 +3685,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "enter");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
@@ -3606,7 +3703,7 @@ impl eframe::App for App {
 		{
 			return;
 		}
-		let message_open = !self.cc_dialogs.is_empty();
+		let message_open = !self.cc_dialogs.is_empty() || self.record_import.is_some();
 		if message_open {
 			ui.disable();
 		}
@@ -3665,6 +3762,7 @@ impl eframe::App for App {
 		self.confirm_window(&ctx);
 		self.leave_window(&ctx);
 		self.notice_window(&ctx);
+		self.record_import_window(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
 				.resizable(true)
@@ -3712,7 +3810,15 @@ fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_p
 
 /// --select and --format: a selection and an open Format dialog, for
 /// screenshots of the Form Designer.
-fn screenshot_state(app: &mut App, select: Option<&str>, format: Option<&str>) {
+fn screenshot_state(
+	app: &mut App,
+	select: Option<&str>,
+	format: Option<&str>,
+	source: Option<&Path>,
+) {
+	if let Some(source) = source.filter(|_| app.shot.is_some()) {
+		app.open_record_import(source, true);
+	}
 	if let (Some(names), Some(e)) = (select, &app.entry) {
 		app.designer.selected = names
 			.split(',')
@@ -3746,6 +3852,19 @@ fn write_preview(file: &str, form: Option<&str>, page: usize, out: &str) -> Resu
 	std::fs::write(out, preview::html(&e.form, page_id)).map_err(|e| e.to_string())
 }
 
+fn screenshot_find(app: &mut App, query: Option<&str>) {
+	if let (Some(q), Some(e)) = (query, &app.entry) {
+		let mut f = find::FindView::default();
+		for part in q.split(';') {
+			if let Some((n, v)) = part.split_once('=') {
+				f.chosen.push((n.trim().to_string(), v.trim().to_string()));
+			}
+		}
+		f.run(e);
+		app.find = Some(f);
+	}
+}
+
 fn main() -> eframe::Result {
 	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
@@ -3762,6 +3881,7 @@ fn main() -> eframe::Result {
 	let mut select: Option<String> = None;
 	let mut format: Option<String> = None;
 	let mut preview_to: Option<String> = None;
+	let mut preview_import: Option<String> = None;
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--form" => form = args.next(),
@@ -3774,6 +3894,7 @@ fn main() -> eframe::Result {
 			"--format" => format = args.next(),
 			// --preview-to OUT.html: write the page's browser preview and stop (for checks)
 			"--preview-to" => preview_to = args.next(),
+			"--preview-import" => preview_import = args.next(),
 			// --find NAME=VALUE: open Find with this search (for screenshots)
 			"--find" => find_q = args.next(),
 			// --pin LAT,LON: the pin picker there with the street map (for screenshots)
@@ -3827,20 +3948,13 @@ fn main() -> eframe::Result {
 				}
 			}
 			start_page(&mut app, page, design, tab_order, field_picker);
-			screenshot_state(&mut app, select.as_deref(), format.as_deref());
-			if let (Some(q), Some(e)) = (&find_q, &app.entry) {
-				let mut f = find::FindView::default();
-				for part in q.split(';') {
-					if let Some((n, v)) = part.split_once('=') {
-						f.chosen.push((
-							n.trim().to_string(),
-							v.trim().to_string(),
-						));
-					}
-				}
-				f.run(e);
-				app.find = Some(f);
-			}
+			screenshot_state(
+				&mut app,
+				select.as_deref(),
+				format.as_deref(),
+				preview_import.as_deref().map(Path::new),
+			);
+			screenshot_find(&mut app, find_q.as_deref());
 			let at = pin_at.as_deref().and_then(|p| p.split_once(','));
 			if let Some((lat, lon)) = at
 				.and_then(|(a, b)| a.trim().parse().ok().zip(b.trim().parse().ok()))

@@ -173,3 +173,65 @@ fn import_related_forms_and_roll_back_on_link_conflict() {
 	assert_eq!(c.form_names().unwrap(), ["Household"]);
 	assert!(c.load_all(&target).unwrap().is_empty());
 }
+
+#[test]
+fn import_previews_rules_and_backs_up_before_applying() {
+	use epi_data::project::ImportRules;
+
+	let d = dir("import");
+	let mut dest = Project::create(&d.join("dest.db"), "Destination").unwrap();
+	let form = dest.add_form("Patients").unwrap();
+	dest.add_field(
+		"Patients",
+		form.pages[0].page_id,
+		&FieldDef::new("Name", "Name", FieldType::Text),
+	)
+	.unwrap();
+	let form = dest.form("Patients").unwrap();
+	let shared = dest.save(&form, None, &[("Name".into(), text("Original"))]).unwrap();
+	let source_path = d.join("source.db");
+	dest.backup_to(&source_path).unwrap();
+	let mut source = Project::open(&source_path).unwrap();
+	let from = source.form("Patients").unwrap();
+	source.save(&from, Some(&shared), &[("Name".into(), text("Revised"))]).unwrap();
+	source.save(&from, None, &[("Name".into(), text("New"))]).unwrap();
+
+	let both = ImportRules { update_matches: true, append_new: true };
+	for (update_matches, append_new, expected) in [
+		(true, true, (1, 1, 0)),
+		(true, false, (0, 1, 1)),
+		(false, true, (1, 0, 1)),
+		(false, false, (0, 0, 2)),
+	] {
+		let p = dest
+			.preview_import(
+				"Patients",
+				&source,
+				"Patients",
+				ImportRules { update_matches, append_new },
+			)
+			.unwrap();
+		assert_eq!((p.added, p.updated, p.skipped()), expected);
+	}
+	let names = |project: &Project| {
+		let data = project.readable_dataset(&form).unwrap();
+		(0..data.rows())
+			.map(|i| data.column("Name").unwrap().data.display(i).unwrap())
+			.collect::<Vec<_>>()
+	};
+	assert_eq!(names(&dest), ["Original"]);
+	let preview = dest.preview_import("Patients", &source, "Patients", both).unwrap();
+	assert!(dest.apply_import(&source, "Patients", both, &preview, &source_path).is_err());
+	assert_eq!(names(&dest), ["Original"], "backup failure leaves records alone");
+
+	let mut stale = preview.clone();
+	stale.added = 0;
+	assert!(dest.apply_import(&source, "Patients", both, &stale, &d.join("stale.db")).is_err());
+	assert_eq!(names(&dest), ["Original"], "a changed preview rolls back the whole import");
+
+	let backup = d.join("before-import.db");
+	let applied = dest.apply_import(&source, "Patients", both, &preview, &backup).unwrap();
+	assert_eq!(applied, preview);
+	assert_eq!(names(&Project::open(&backup).unwrap()), ["Original"]);
+	assert_eq!(names(&dest), ["Revised", "New"]);
+}

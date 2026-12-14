@@ -240,6 +240,7 @@ impl App {
 
 	fn help_menu(&mut self, ui: &mut egui::Ui) {
 		ui.menu_button("Help", |ui| {
+			epi_ui::options::about_item(ui);
 			if ui.button("User guide").clicked() {
 				self.status = open_guide();
 				ui.close();
@@ -257,6 +258,7 @@ impl App {
 			epi_ui::fonts::display_menu(ui);
 			ui.separator();
 			self.help_menu(ui);
+			epi_ui::options::tools_menu(ui);
 			if ui.button("Credits").clicked() {
 				self.credits = !self.credits;
 			}
@@ -643,6 +645,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
 		self.room_for_tiles(&ctx);
@@ -683,11 +686,14 @@ fn main() -> eframe::Result {
 	epi_ui::crash::install("launcher");
 	let mut args = std::env::args().skip(1);
 	let (mut shot, mut theme, mut credits) = (None, None, false);
+	let (mut about, mut prefs) = (false, false);
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			"--screenshot" => shot = args.next().map(PathBuf::from),
 			// --credits: the Credits window open (for screenshots)
 			"--credits" => credits = true,
+			"--about" => about = true,
+			"--options" => prefs = true,
 			"--theme" => {
 				theme = match args.next().as_deref() {
 					Some("light") => Some(egui::ThemePreference::Light),
@@ -718,6 +724,12 @@ fn main() -> eframe::Result {
 			}
 			let mut app = App::new(shot);
 			app.credits = credits;
+			if about {
+				epi_ui::options::open_about(&cc.egui_ctx);
+			}
+			if prefs {
+				epi_ui::options::open_options(&cc.egui_ctx);
+			}
 			Ok(Box::new(app))
 		}),
 	)?;

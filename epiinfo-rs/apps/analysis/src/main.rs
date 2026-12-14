@@ -245,8 +245,29 @@ struct Screenshot {
 	done: Arc<AtomicBool>,
 }
 
-/// The default folder for saved output.
-const OUTPUT_FOLDER: &str = "~/Documents/EpiInfo";
+fn new_session(base: PathBuf) -> Session {
+	let defaults = epi_ui::settings::Defaults::load();
+	let mut session = Session::new(base);
+	session.settings.yes = defaults.yes;
+	session.settings.no = defaults.no;
+	session.settings.missing = defaults.missing;
+	session.settings.percents = defaults.percents;
+	session.settings.include_missing = defaults.include_missing;
+	use epi_analysis::report::StatisticsLevel;
+	session.settings.statistics = match defaults.statistics.as_str() {
+		"None" => StatisticsLevel::None,
+		"Minimal" => StatisticsLevel::Minimal,
+		"Intermediate" => StatisticsLevel::Intermediate,
+		_ => StatisticsLevel::Complete,
+	};
+	use epi_data::sqlite::Scope;
+	session.settings.process = match defaults.records.as_str() {
+		"Deleted" => Scope::Deleted,
+		"All" => Scope::Both,
+		_ => Scope::Undeleted,
+	};
+	session
+}
 
 /// The editor's id, stable across frames (to read its cursor).
 fn editor_id() -> egui::Id {
@@ -444,7 +465,7 @@ impl App {
 			}
 		};
 		let base = self.base_dir();
-		let mut session = self.session.take().unwrap_or_else(|| Session::new(base));
+		let mut session = self.session.take().unwrap_or_else(|| new_session(base));
 		if let Some(l) = &label {
 			self.output.push(Block::Note(format!("Ran {l}")));
 		}
@@ -666,7 +687,11 @@ impl App {
 			.file_stem()
 			.map(|s| s.to_string_lossy().to_string())
 			.filter(|s| !s.is_empty());
-		format!("{OUTPUT_FOLDER}/{}-output.html", stem.as_deref().unwrap_or("analysis"))
+		epi_ui::settings::Defaults::load()
+			.working_folder()
+			.join(format!("{}-output.html", stem.as_deref().unwrap_or("analysis")))
+			.to_string_lossy()
+			.into_owned()
 	}
 
 	/// Save the output as a web page at `written` (as typed: ~ allowed,
@@ -1247,6 +1272,10 @@ impl App {
 			ui.add_space(8.0);
 			ui.heading("Analysis");
 			ui.label(egui::RichText::new("Epi Info, rebuilt in Rust").weak());
+			ui.horizontal(|ui| {
+				epi_ui::fonts::display_menu(ui);
+				epi_ui::options::menus(ui);
+			});
 			let mut insert = None;
 			let height = ui.available_height();
 			egui::Panel::top(("variables-panel", self.dataset.is_some()))
@@ -1270,11 +1299,6 @@ impl App {
 				if let Some((t, own_line)) = insert {
 					self.insert(ctx, &t, own_line);
 				}
-				ui.add_space(14.0);
-				ui.separator();
-				ui.horizontal(|ui| {
-					epi_ui::fonts::display_menu(ui);
-				});
 			});
 		});
 	}
@@ -1626,6 +1650,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "analysis");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();

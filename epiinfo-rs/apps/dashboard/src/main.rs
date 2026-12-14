@@ -377,6 +377,7 @@ impl App {
 			});
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 				epi_ui::fonts::display_menu(ui);
+				epi_ui::options::menus(ui);
 			});
 		});
 	}
@@ -1199,6 +1200,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "dashboard");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();

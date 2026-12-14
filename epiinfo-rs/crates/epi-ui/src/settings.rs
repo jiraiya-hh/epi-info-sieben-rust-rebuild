@@ -19,3 +19,72 @@ pub fn dir() -> Option<PathBuf> {
 		}
 	})
 }
+
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct Defaults {
+	pub folder: String,
+	pub yes: String,
+	pub no: String,
+	pub missing: String,
+	pub percents: bool,
+	pub include_missing: bool,
+	pub statistics: String,
+	pub records: String,
+}
+
+impl Default for Defaults {
+	fn default() -> Self {
+		Self {
+			folder: "~/Documents/EpiInfo".into(),
+			yes: "Yes".into(),
+			no: "No".into(),
+			missing: "(.)".into(),
+			percents: true,
+			include_missing: false,
+			statistics: "Complete".into(),
+			records: "Undeleted".into(),
+		}
+	}
+}
+
+impl Defaults {
+	pub fn load() -> Self {
+		dir().and_then(|dir| std::fs::read(dir.join("options.json")).ok())
+			.and_then(|bytes| serde_json::from_slice(&bytes).ok())
+			.unwrap_or_default()
+	}
+
+	pub fn working_folder(&self) -> PathBuf {
+		let here = std::env::current_dir().unwrap_or_default();
+		let folder = self.folder.trim();
+		epi_data::resolve(
+			&here,
+			if folder.is_empty() { "~/Documents/EpiInfo" } else { folder },
+		)
+	}
+
+	pub fn save(&self) -> std::io::Result<()> {
+		let dir =
+			dir().ok_or_else(|| std::io::Error::other("settings folder unavailable"))?;
+		std::fs::create_dir_all(&dir)?;
+		std::fs::write(dir.join("options.json"), serde_json::to_vec_pretty(self)?)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::Defaults;
+
+	#[test]
+	fn older_options_keep_defaults_for_new_fields() {
+		let options: Defaults =
+			serde_json::from_str(r#"{"yes":"Present","percents":false}"#).unwrap();
+		assert_eq!(options.yes, "Present");
+		assert!(!options.percents);
+		assert_eq!(options.no, "No");
+		assert_eq!(options.folder, "~/Documents/EpiInfo");
+		let saved = serde_json::to_vec(&options).unwrap();
+		assert_eq!(serde_json::from_slice::<Defaults>(&saved).unwrap().yes, "Present");
+	}
+}

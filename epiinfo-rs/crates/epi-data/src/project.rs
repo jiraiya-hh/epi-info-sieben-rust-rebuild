@@ -897,7 +897,7 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 type StoredLists = (Option<String>, Option<String>, Option<String>);
 
 mod keep;
-pub use keep::{FormMerge, MergeReport};
+pub use keep::{FormMerge, ImportRules, MergeReport};
 
 pub struct Project {
 	/// The file, or the postgresql:// address.

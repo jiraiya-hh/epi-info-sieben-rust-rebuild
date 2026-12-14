@@ -276,56 +276,54 @@ mod warm_tests {
 const SIZES: [(&str, f32); 3] = [("Normal", 1.0), ("Large", 1.2), ("Larger", 1.4)];
 
 pub fn display_menu(ui: &mut egui::Ui) {
-	ui.menu_button("Display", |ui| {
-		ui.label("Theme");
-		for (name, theme) in [
-			("Light", egui::ThemePreference::Light),
-			("Dark", egui::ThemePreference::Dark),
-			("Auto", egui::ThemePreference::System),
-		] {
-			if ui.selectable_label(
-				ui.ctx().options(|o| o.theme_preference == theme),
-				name,
-			)
+	ui.menu_button("Display", display_controls);
+}
+
+pub(crate) fn display_controls(ui: &mut egui::Ui) {
+	ui.label("Theme");
+	for (name, theme) in [
+		("Light", egui::ThemePreference::Light),
+		("Dark", egui::ThemePreference::Dark),
+		("Auto", egui::ThemePreference::System),
+	] {
+		if ui.selectable_label(ui.ctx().options(|o| o.theme_preference == theme), name)
 			.clicked()
-			{
-				ui.ctx().set_theme(theme);
+		{
+			ui.ctx().set_theme(theme);
+		}
+	}
+	let mut high =
+		ui.ctx().data(|d| d.get_temp(egui::Id::unique("high-contrast")).unwrap_or(false));
+	if ui.checkbox(&mut high, "High contrast").changed() {
+		apply_contrast(ui.ctx(), high);
+		if let Some(dir) = crate::settings::dir() {
+			let path = dir.join("high-contrast");
+			if high {
+				let _ = std::fs::create_dir_all(&dir)
+					.and_then(|_| std::fs::write(path, ""));
+			} else {
+				let _ = std::fs::remove_file(path);
 			}
 		}
-		let mut high = ui
-			.ctx()
-			.data(|d| d.get_temp(egui::Id::unique("high-contrast")).unwrap_or(false));
-		if ui.checkbox(&mut high, "High contrast").changed() {
-			apply_contrast(ui.ctx(), high);
-			if let Some(dir) = crate::settings::dir() {
-				let path = dir.join("high-contrast");
-				if high {
-					let _ = std::fs::create_dir_all(&dir)
-						.and_then(|_| std::fs::write(path, ""));
-				} else {
-					let _ = std::fs::remove_file(path);
-				}
-			}
+	}
+	ui.separator();
+	ui.label("Typing dates");
+	let now = date_order(ui.ctx());
+	for o in epi_data::DateOrder::ALL {
+		if ui.selectable_label(now == o, o.label()).clicked() {
+			set_date_order(ui.ctx(), o);
 		}
-		ui.separator();
-		ui.label("Typing dates");
-		let now = date_order(ui.ctx());
-		for o in epi_data::DateOrder::ALL {
-			if ui.selectable_label(now == o, o.label()).clicked() {
-				set_date_order(ui.ctx(), o);
-			}
+	}
+	ui.separator();
+	ui.label("Text size");
+	for (name, scale) in SIZES {
+		if ui.selectable_label((ui.ctx().zoom_factor() - scale).abs() < 0.01, name)
+			.clicked()
+		{
+			ui.ctx().set_zoom_factor(scale);
+			remember_text_size(name);
 		}
-		ui.separator();
-		ui.label("Text size");
-		for (name, scale) in SIZES {
-			if ui.selectable_label((ui.ctx().zoom_factor() - scale).abs() < 0.01, name)
-				.clicked()
-			{
-				ui.ctx().set_zoom_factor(scale);
-				remember_text_size(name);
-			}
-		}
-	});
+	}
 }
 
 /// How typed dates are read (Display → Typing dates), saved in

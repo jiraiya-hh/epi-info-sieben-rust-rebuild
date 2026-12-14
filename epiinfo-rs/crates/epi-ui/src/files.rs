@@ -141,7 +141,7 @@ pub fn start_dir(file: &str) -> PathBuf {
 	if let Some(d) = p.parent().filter(|d| !file.is_empty() && d.is_dir()) {
 		return d.to_path_buf();
 	}
-	let docs = resolve(&here, "~/Documents/EpiInfo");
+	let docs = crate::settings::Defaults::load().working_folder();
 	if docs.is_dir() {
 		docs
 	} else {

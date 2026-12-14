@@ -6,6 +6,7 @@ pub mod files;
 pub mod fonts;
 pub mod form_fonts;
 pub mod launch;
+pub mod options;
 pub mod portable;
 pub mod recent;
 pub mod report;

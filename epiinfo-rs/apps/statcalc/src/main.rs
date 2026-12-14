@@ -177,6 +177,7 @@ impl eframe::App for StatCalcApp {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "statcalc");
 		self.screenshot_step(&ui.ctx().clone());
 		if let Some(panel) = &mut self.anthstat {
@@ -189,6 +190,7 @@ impl eframe::App for StatCalcApp {
 					egui::Layout::right_to_left(egui::Align::Center),
 					|ui| {
 						epi_ui::fonts::display_menu(ui);
+						epi_ui::options::menus(ui);
 					},
 				);
 				egui::ScrollArea::vertical().show(ui, |ui| panel.ui(ui));
@@ -199,6 +201,7 @@ impl eframe::App for StatCalcApp {
 			egui::Panel::bottom("display-footer").resizable(false).show(ui, |ui| {
 				ui.horizontal(|ui| {
 					epi_ui::fonts::display_menu(ui);
+					epi_ui::options::menus(ui);
 				});
 			});
 			egui::ScrollArea::vertical().show(ui, |ui| {

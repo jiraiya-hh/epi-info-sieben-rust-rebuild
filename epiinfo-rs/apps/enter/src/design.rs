@@ -533,7 +533,7 @@ impl Default for Designer {
 			page: 0,
 			page_name: String::new(),
 			new_form: String::new(),
-			new_project: epi_ui::files::start_dir(""),
+			new_project: epi_ui::settings::Defaults::load().working_folder(),
 			project_name: String::new(),
 			clinic: false,
 			new_project_form: "Cases".into(),

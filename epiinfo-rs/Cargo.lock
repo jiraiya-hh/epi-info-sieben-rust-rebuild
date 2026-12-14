@@ -1372,6 +1372,7 @@ dependencies = [
  "epi-ui",
  "image",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1525,6 +1526,8 @@ dependencies = [
  "epi-data",
  "raw-window-handle",
  "rfd",
+ "serde",
+ "serde_json",
  "url",
 ]
 
