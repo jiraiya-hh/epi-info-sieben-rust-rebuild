@@ -1868,24 +1868,24 @@ fn moving_rects(e: &Entry, i: usize, at: Placement, part: Part) -> Vec<Rect> {
 	}
 }
 
-/// Alignment guides while dragging, as in drawing programs: when a left,
-/// right or centre (top, bottom or middle) of the dragged part comes within
-/// a few pixels of another field's, it snaps there. Returns the lines lined
-/// up: (x positions, y positions).
+/// Alignment guides while dragging, as in draw.io: when a left, right or
+/// centre (top, bottom or middle) of the dragged part comes within a few
+/// pixels of another field's, it snaps there (with Snap on). Returns the
+/// guide lines, each running between the two fields that line up.
 fn smart_guides(
 	e: &Entry,
 	placed: &[(usize, Placement)],
 	drag: &mut (usize, Part, Vec2, bool),
 	z: f32,
 	snap: bool,
-) -> (Vec<f32>, Vec<f32>) {
+) -> Vec<[Pos2; 2]> {
 	let (i, part, delta, _) = drag;
 	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == *i) else {
-		return Default::default();
+		return Vec::new();
 	};
 	let mine = moving_rects(e, *i, at, *part);
 	if mine.is_empty() {
-		return Default::default();
+		return Vec::new();
 	}
 	let others: Vec<Rect> = placed
 		.iter()
@@ -1904,69 +1904,108 @@ fn smart_guides(
 	};
 	let moved = |d: Vec2| mine.iter().map(|r| r.translate(d)).collect::<Vec<_>>();
 	let now = moved(*delta);
-	let theirs_x: Vec<f32> = others.iter().flat_map(xs).collect();
-	let theirs_y: Vec<f32> = others.iter().flat_map(ys).collect();
-	if let Some(s) = best(now.iter().flat_map(xs).collect(), theirs_x.clone()) {
+	if let Some(s) =
+		best(now.iter().flat_map(xs).collect(), others.iter().flat_map(xs).collect())
+	{
 		delta.x += s;
 	}
-	if let Some(s) = best(now.iter().flat_map(ys).collect(), theirs_y.clone()) {
+	if let Some(s) =
+		best(now.iter().flat_map(ys).collect(), others.iter().flat_map(ys).collect())
+	{
 		delta.y += s;
 	}
-	let now = moved(*delta);
-	let hit = |mine: Vec<f32>, theirs: &[f32]| {
-		let mut v: Vec<f32> = mine
-			.into_iter()
-			.filter(|m| theirs.iter().any(|t| (t - m).abs() < 0.5))
-			.collect();
-		v.dedup_by(|a, b| (*a - *b).abs() < 0.5);
-		v
-	};
-	(
-		hit(now.iter().flat_map(xs).collect(), &theirs_x),
-		hit(now.iter().flat_map(ys).collect(), &theirs_y),
-	)
+	let mut lines = Vec::new();
+	for m in moved(*delta) {
+		for o in &others {
+			for x in xs(&m) {
+				if xs(o).iter().any(|t| (t - x).abs() < 0.5) {
+					let (top, bottom) =
+						(m.top().min(o.top()), m.bottom().max(o.bottom()));
+					lines.push([pos2(x, top), pos2(x, bottom)]);
+				}
+			}
+			for y in ys(&m) {
+				if ys(o).iter().any(|t| (t - y).abs() < 0.5) {
+					let (left, right) =
+						(m.left().min(o.left()), m.right().max(o.right()));
+					lines.push([pos2(left, y), pos2(right, y)]);
+				}
+			}
+		}
+	}
+	lines
 }
 
-/// The guide lines across the page, and a small note by the dragged field:
-/// its name and where it is (or its size while resizing), in page pixels.
+/// draw.io's helpers: the guide lines, a dashed outline round what is being
+/// dragged, and a dark note by the pointer with X and Y (W and H while
+/// resizing) in page pixels.
 fn paint_guides(
 	ui: &Ui,
 	e: &Entry,
 	page: Rect,
 	placed: &[(usize, Placement)],
-	(xs, ys): &(Vec<f32>, Vec<f32>),
+	lines: &[[Pos2; 2]],
 	(i, part, delta, _): (usize, Part, Vec2, bool),
 	z: f32,
 ) {
 	let painter = ui.painter_at(page);
-	let stroke = egui::Stroke::new(1.0, ui.visuals().hyperlink_color);
-	for &x in xs {
-		painter.line_segment([pos2(x, page.top()), pos2(x, page.bottom())], stroke);
-	}
-	for &y in ys {
-		painter.line_segment([pos2(page.left(), y), pos2(page.right(), y)], stroke);
+	let blue = ui.visuals().hyperlink_color;
+	for &line in lines {
+		painter.line_segment(line, egui::Stroke::new(1.0, blue));
 	}
 	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == i) else { return };
-	let name = &e.form.fields[i].def.name;
 	let control = Rect::from_min_size(at.control, at.size);
-	let (anchor, note) = match part {
-		Part::Resize(..) => {
-			let size = (at.size + delta) / z;
-			(control.max + delta, format!("{name}  {:.0} × {:.0}", size.x, size.y))
+	let (outline, values) = match part {
+		Part::Resize(w, h) => {
+			let grow =
+				vec2(if w { delta.x } else { 0.0 }, if h { delta.y } else { 0.0 });
+			let r = Rect::from_min_size(control.min, control.size() + grow);
+			(r, [("W", r.width() / z), ("H", r.height() / z)])
 		}
 		_ => {
-			let r = moving_rects(e, i, at, part).first().copied().unwrap_or(control);
-			let p = (r.min + delta - page.min) / z;
-			(r.min + delta, format!("{name}  x {:.0}, y {:.0}", p.x, p.y))
+			let rects = moving_rects(e, i, at, part);
+			let r = rects
+				.iter()
+				.fold(Rect::NOTHING, |u, r| u.union(*r))
+				.translate(delta);
+			let p = (r.min - page.min) / z;
+			(r, [("X", p.x), ("Y", p.y)])
 		}
 	};
+	let dashed = egui::Shape::dashed_line(
+		&[
+			outline.left_top(),
+			outline.right_top(),
+			outline.right_bottom(),
+			outline.left_bottom(),
+			outline.left_top(),
+		],
+		egui::Stroke::new(1.0, blue),
+		3.0,
+		3.0,
+	);
+	painter.extend(dashed);
+	// the note: dim letters, bright numbers, on a dark rounded pill
+	let mut job = egui::text::LayoutJob::default();
 	let font = egui::FontId::proportional(12.0);
-	let galley = painter.layout_no_wrap(note, font, ui.visuals().strong_text_color());
-	let at = anchor + vec2(0.0, -galley.size().y - 6.0);
-	let back = Rect::from_min_size(at, galley.size()).expand(3.0);
-	painter.rect_filled(back, 3.0, ui.visuals().extreme_bg_color);
-	painter.rect_stroke(back, 3.0, stroke, egui::StrokeKind::Outside);
-	painter.galley(at, galley, ui.visuals().strong_text_color());
+	for (n, (letter, value)) in values.into_iter().enumerate() {
+		let gap = if n == 0 { "" } else { "   " };
+		job.append(
+			&format!("{gap}{letter} "),
+			0.0,
+			egui::TextFormat::simple(font.clone(), Color32::from_gray(170)),
+		);
+		job.append(
+			&format!("{value:.0}"),
+			0.0,
+			egui::TextFormat::simple(font.clone(), Color32::WHITE),
+		);
+	}
+	let galley = ui.painter().layout_job(job);
+	let pointer = ui.input(|x| x.pointer.latest_pos()).unwrap_or(outline.right_center());
+	let pill = Rect::from_min_size(pointer + vec2(14.0, 10.0), galley.size() + vec2(16.0, 8.0));
+	ui.painter().rect_filled(pill, 6.0, Color32::from_rgba_unmultiplied(40, 42, 48, 235));
+	ui.painter().galley(pill.min + vec2(8.0, 4.0), galley, Color32::WHITE);
 }
 
 /// A drag on one handle: how far so far, and whether it was let go. egui
@@ -2099,7 +2138,7 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		interact(ui, e, d, &placed, &mut g);
 		let guides = g.drag.as_mut().map(|drag| smart_guides(e, &placed, drag, z, d.snap));
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
-		if let (Some(guides), Some(drag)) = (&guides, g.drag) {
+		if let (Some(guides), Some(drag)) = (guides.as_deref(), g.drag) {
 			paint_guides(ui, e, page, &placed, guides, drag, z);
 		}
 		ghost(ui, d, page, page_id, z);
