@@ -15,8 +15,11 @@ const GAP: f32 = 4.0;
 /// Room between a question and its box: two steps of the 8-point grid
 /// beside it, half a step above it.
 const LABEL_GAP: f32 = 16.0;
-/// draw.io's bright guide blue; clear on a light or a dark page.
-const GUIDE: Color32 = Color32::from_rgb(0x1E, 0x88, 0xE5);
+/// draw.io's guide, active-outline, handle and page-guide colours.
+const GUIDE: Color32 = Color32::from_rgb(0x00, 0x88, 0xCF);
+const ACTIVE: Color32 = Color32::from_rgb(0x00, 0xA8, 0xFF);
+const GRIP_FILL: Color32 = Color32::from_rgb(0xCE, 0xE7, 0xFF);
+const PAGE_GUIDE: Color32 = Color32::from_rgb(0xFF, 0xA5, 0x00);
 
 thread_local! {
 	/// How large the Designer draws the page (1 = Epi Info 7's pixels).
@@ -1871,7 +1874,13 @@ fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)],
 			let r = ui
 				.interact(grip, id.with(("resize", w, h)), Sense::drag())
 				.on_hover_cursor(cursor);
-			ui.painter().rect_filled(grip.shrink(2.0), 0.0, ui.visuals().text_color());
+			ui.painter().rect(
+				grip.shrink(2.0),
+				0.0,
+				GRIP_FILL,
+				egui::Stroke::new(1.0, ACTIVE),
+				egui::StrokeKind::Inside,
+			);
 			if let Some(drag) = drag_of(ui, &r, i, Part::Resize(w, h)) {
 				g.drag = Some(drag);
 			}
@@ -1898,6 +1907,7 @@ fn moving_rects(e: &Entry, i: usize, at: Placement, part: Part) -> Vec<Rect> {
 #[derive(Default)]
 struct Guides {
 	lines: Vec<[Pos2; 2]>,
+	page_lines: Vec<[Pos2; 2]>,
 	gaps: Vec<[Pos2; 2]>,
 }
 
@@ -1993,6 +2003,50 @@ fn align_shift(mine: &[Rect], others: &[Rect], across: bool, tol: f32) -> Option
 	best.map(|(d, _)| d)
 }
 
+/// The nearest page alignment, centre first; returns the shift and page coordinate.
+fn page_alignment(mine: &[Rect], page: Rect, across: bool, tol: f32) -> Option<(f32, f32)> {
+	let (p0, p1) = span(&page, across);
+	let centre = (p0 + p1) / 2.0;
+	let mut best: Option<(f32, f32, f32)> = None;
+	for m in mine {
+		let (m0, m1) = span(m, across);
+		let mid = (m0 + m1) / 2.0;
+		let far = (page.center() - m.center()).length_sq();
+		let pairs = [(mid, centre), (m0, p0), (m0, p1), (m1, p0), (m1, p1)];
+		for (a, b) in pairs {
+			let d = b - a;
+			let better = match best {
+				None => true,
+				Some((bd, _, bfar)) => {
+					d.abs() < bd.abs() || (d.abs() == bd.abs() && far < bfar)
+				}
+			};
+			if d.abs() <= tol && better {
+				best = Some((d, b, far));
+			}
+		}
+	}
+	best.map(|(d, at, _)| (d, at))
+}
+
+/// Page matches win a tie with field matches.
+fn prefer_page(field: Option<f32>, page: Option<(f32, f32)>) -> (Option<f32>, Option<f32>) {
+	match (field, page) {
+		(Some(f), Some((p, at))) if p.abs() <= f.abs() => (Some(p), Some(at)),
+		(Some(f), Some(_)) => (Some(f), None),
+		(None, Some((p, at))) => (Some(p), Some(at)),
+		(field, None) => (field, None),
+	}
+}
+
+fn page_line(page: Rect, at: f32, across: bool) -> [Pos2; 2] {
+	if across {
+		[pos2(at, page.top()), pos2(at, page.bottom())]
+	} else {
+		[pos2(page.left(), at), pos2(page.right(), at)]
+	}
+}
+
 /// The nearest new position for a resizing field's moving right or bottom edge.
 fn resize_shift(m: &Rect, others: &[Rect], across: bool, tol: f32) -> Option<f32> {
 	let edge = if across { m.right() } else { m.bottom() };
@@ -2020,6 +2074,7 @@ fn resize_shift(m: &Rect, others: &[Rect], across: bool, tol: f32) -> Option<f32
 fn resize_guides(
 	at: Placement,
 	others: &[Rect],
+	page: Rect,
 	w: bool,
 	h: bool,
 	delta: &mut Vec2,
@@ -2029,20 +2084,29 @@ fn resize_guides(
 		let grow = vec2(if w { d.x } else { 0.0 }, if h { d.y } else { 0.0 });
 		Rect::from_min_size(at.control, at.size + grow)
 	};
+	let mut guides = Guides::default();
 	for across in [true, false] {
 		if (across && !w) || (!across && !h) {
 			continue;
 		}
-		if let Some(s) = resize_shift(&resized(*delta), others, across, tol) {
+		let m = resized(*delta);
+		let edge = if across { m.right() } else { m.bottom() };
+		let page_match = resize_shift(&m, std::slice::from_ref(&page), across, tol)
+			.map(|d| (d, edge + d));
+		let (shift, on_page) =
+			prefer_page(resize_shift(&m, others, across, tol), page_match);
+		if let Some(s) = shift {
 			if across {
 				delta.x += s;
 			} else {
 				delta.y += s;
 			}
 		}
+		if let Some(at) = on_page {
+			guides.page_lines.push(page_line(page, at, across));
+		}
 	}
 	let m = resized(*delta);
-	let mut guides = Guides::default();
 	for across in [true, false] {
 		if (across && !w) || (!across && !h) {
 			continue;
@@ -2089,6 +2153,7 @@ fn line_between(m: &Rect, o: &Rect, across: bool) -> Option<[Pos2; 2]> {
 fn smart_guides(
 	e: &Entry,
 	placed: &[(usize, Placement)],
+	page: Rect,
 	drag: &mut (usize, Part, Vec2, bool),
 	z: f32,
 	snap: Option<f32>,
@@ -2104,7 +2169,7 @@ fn smart_guides(
 		.flat_map(|&(j, a)| moving_rects(e, j, a, Part::Whole))
 		.collect();
 	if let Part::Resize(w, h) = *part {
-		return resize_guides(at, &others, w, h, delta, tol);
+		return resize_guides(at, &others, page, w, h, delta, tol);
 	}
 	let mine = moving_rects(e, *i, at, *part);
 	if mine.is_empty() {
@@ -2114,10 +2179,17 @@ fn smart_guides(
 		placed.iter().filter(|(j, _)| *j != *i).map(|(_, a)| a.rect()).collect();
 	let all = |d: Vec2| mine.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(d);
 	let moved = |d: Vec2| mine.iter().map(|r| r.translate(d)).collect::<Vec<_>>();
+	let mut guides = Guides::default();
 	for across in [true, false] {
-		let shift = equal_gap(&whole, all(*delta), across, tol)
-			.0
-			.or_else(|| align_shift(&moved(*delta), &others, across, tol));
+		let (shift, on_page) =
+			if let Some(gap) = equal_gap(&whole, all(*delta), across, tol).0 {
+				(Some(gap), None)
+			} else {
+				prefer_page(
+					align_shift(&moved(*delta), &others, across, tol),
+					page_alignment(&moved(*delta), page, across, tol),
+				)
+			};
 		if let Some(s) = shift {
 			if across {
 				delta.x += s
@@ -2125,8 +2197,10 @@ fn smart_guides(
 				delta.y += s
 			}
 		}
+		if let Some(at) = on_page {
+			guides.page_lines.push(page_line(page, at, across));
+		}
 	}
-	let mut guides = Guides::default();
 	for across in [true, false] {
 		guides.gaps.extend(equal_gap(&whole, all(*delta), across, 0.5).1);
 	}
@@ -2153,10 +2227,12 @@ fn paint_guides(
 	z: f32,
 ) {
 	let painter = ui.painter_at(page);
-	let blue = GUIDE;
-	let stroke = egui::Stroke::new(1.0, blue);
+	let stroke = egui::Stroke::new(1.0, GUIDE);
 	for &line in &guides.lines {
 		painter.line_segment(line, stroke);
+	}
+	for &line in &guides.page_lines {
+		painter.line_segment(line, egui::Stroke::new(1.0, PAGE_GUIDE));
 	}
 	// equal gaps: |—| marks, as draw.io draws them
 	for &[a, b] in &guides.gaps {
@@ -2192,7 +2268,7 @@ fn paint_guides(
 			outline.left_bottom(),
 			outline.left_top(),
 		],
-		egui::Stroke::new(1.0, blue),
+		egui::Stroke::new(1.0, ACTIVE),
 		3.0,
 		3.0,
 	);
@@ -2312,6 +2388,11 @@ fn dragged_places(
 	}
 }
 
+/// Alt suspends guides, except that Alt+Shift keeps them as draw.io does.
+fn guides_enabled(m: egui::Modifiers) -> bool {
+	!m.alt || m.shift
+}
+
 pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	let Some(page_id) = e.form.pages.get(d.page).map(|p| p.page_id) else { return };
 	let fit = ((ui.available_width() - 24.0) / page_size(&e.form).x).clamp(0.5, 3.0);
@@ -2348,13 +2429,13 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 			.retain(|id| placed.iter().any(|(i, _)| e.form.fields[*i].field_id == *id));
 		let mut g = Gestures::default();
 		interact(ui, e, d, &placed, &mut g);
-		// Alt held: no guides, the field goes exactly where it is put
-		let free = ui.input(|x| x.modifiers.alt);
+		// Alt held: no guides; Alt+Shift keeps them, as draw.io does
+		let free = ui.input(|x| !guides_enabled(x.modifiers));
 		let reach = d.snap.then_some(d.grid.size);
 		let guides =
 			g.drag.as_mut()
 				.filter(|_| !free)
-				.map(|drag| smart_guides(e, &placed, drag, z, reach));
+				.map(|drag| smart_guides(e, &placed, page, drag, z, reach));
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
 		if let (Some(guides), Some(drag)) = (&guides, g.drag) {
 			paint_guides(ui, e, page, &placed, guides, drag, z);
@@ -2593,7 +2674,7 @@ fn paint_page(
 		}
 	}
 	let mut tab = None;
-	let selection = egui::Stroke::new(1.5, ui.visuals().selection.stroke.color);
+	let selection = egui::Stroke::new(1.5, ACTIVE);
 	for &(i, at) in placed {
 		let f = &e.form.fields[i];
 		let at = shown(i, at);
@@ -3150,22 +3231,46 @@ mod tests {
 	use epi_data::project::Project;
 
 	fn frame(ctx: &Context, e: &mut Entry, d: &mut Designer, events: Vec<Event>) {
+		frame_with(ctx, e, d, events, Default::default());
+	}
+
+	fn frame_with(
+		ctx: &Context,
+		e: &mut Entry,
+		d: &mut Designer,
+		events: Vec<Event>,
+		modifiers: egui::Modifiers,
+	) {
 		let screen = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1200.0));
+		// egui 0.37 takes held keys as an event, not a RawInput field
+		let events =
+			std::iter::once(Event::ModifiersChanged(modifiers)).chain(events).collect();
 		let input = RawInput { screen_rect: Some(screen), events, ..Default::default() };
 		ctx.run_ui(input, |ui| designer(ui, e, d)).textures_delta.clear();
 	}
 
 	fn gesture(ctx: &Context, e: &mut Entry, d: &mut Designer, from: Pos2, to: Pos2) {
+		gesture_with(ctx, e, d, from, to, Default::default());
+	}
+
+	fn gesture_with(
+		ctx: &Context,
+		e: &mut Entry,
+		d: &mut Designer,
+		from: Pos2,
+		to: Pos2,
+		modifiers: egui::Modifiers,
+	) {
 		let button = |pos, pressed| Event::PointerButton {
 			pos,
 			button: PointerButton::Primary,
 			pressed,
-			modifiers: Default::default(),
+			modifiers,
 		};
-		frame(ctx, e, d, vec![Event::PointerMoved(from)]);
-		frame(ctx, e, d, vec![button(from, true)]);
-		frame(ctx, e, d, vec![Event::PointerMoved(to)]);
-		frame(ctx, e, d, vec![button(to, false)]);
+		frame_with(ctx, e, d, vec![Event::PointerMoved(from)], modifiers);
+		frame_with(ctx, e, d, vec![button(from, true)], modifiers);
+		frame_with(ctx, e, d, vec![Event::PointerMoved(to)], modifiers);
+		frame_with(ctx, e, d, vec![button(to, false)], modifiers);
 	}
 	#[test]
 	fn tab_order_changes_keyboard_navigation_without_moving_fields() {
@@ -3612,7 +3717,8 @@ mod tests {
 				("Sex", FieldType::Text, (0.4, 0.3)),
 			],
 		);
-		let placed = page_fields(&e.form, page_id, Rect::from_min_size(Pos2::ZERO, PAGE));
+		let page = Rect::from_min_size(Pos2::ZERO, PAGE);
+		let placed = page_fields(&e.form, page_id, page);
 		let i = e.form.fields.iter().position(|f| f.def.name == "Age").unwrap();
 		let age = placed.iter().find(|(j, _)| *j == i).unwrap().1;
 		let sex =
@@ -3622,7 +3728,7 @@ mod tests {
 			sex.control.y - age.control.y - age.size.y - 4.0,
 		);
 		let mut drag = (i, Part::Resize(true, true), raw, false);
-		let guides = smart_guides(&e, &placed, &mut drag, 1.0, Some(10.0));
+		let guides = smart_guides(&e, &placed, page, &mut drag, 1.0, Some(10.0));
 		assert!((drag.2.x - raw.x - 4.0).abs() < 0.01, "right edge snaps");
 		assert!((drag.2.y - raw.y - 4.0).abs() < 0.01, "bottom edge snaps");
 		assert!(guides
@@ -3635,9 +3741,76 @@ mod tests {
 			.any(|line| { line.iter().all(|p| (p.y - sex.control.y).abs() < 0.01) }));
 
 		let mut off = (i, Part::Resize(true, true), raw, false);
-		let guides = smart_guides(&e, &placed, &mut off, 1.0, None);
+		let guides = smart_guides(&e, &placed, page, &mut off, 1.0, None);
 		assert_eq!(off.2, raw, "Snap off leaves the size alone");
 		assert!(guides.lines.is_empty());
+		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn page_centre_snaps_and_returns_a_full_page_orange_line() {
+		let (path, e, page_id) =
+			placed_project("page-guide", &[("Age", FieldType::Number, (0.1, 0.1))]);
+		let page = Rect::from_min_size(Pos2::ZERO, PAGE);
+		let placed = page_fields(&e.form, page_id, page);
+		let i = e.form.fields.iter().position(|f| f.def.name == "Age").unwrap();
+		let at = placed[0].1;
+		let raw = vec2(page.center().x + 2.0 - (at.control.x + at.size.x / 2.0), 0.0);
+		let mut drag = (i, Part::Control, raw, false);
+		let guides = smart_guides(&e, &placed, page, &mut drag, 1.0, Some(10.0));
+		assert_eq!(drag.2.x, raw.x - 2.0, "2 px off centre snaps onto it");
+		assert_eq!(PAGE_GUIDE, Color32::from_rgb(0xFF, 0xA5, 0x00));
+		assert!(guides.page_lines.iter().any(|line| {
+			line.iter().all(|p| p.x == page.center().x)
+				&& line[0].y == page.top() && line[1].y == page.bottom()
+		}));
+		assert_eq!(prefer_page(Some(2.0), Some((-2.0, 40.0))), (Some(-2.0), Some(40.0)));
+		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn alt_shift_keeps_guides_and_shift_drag_moves_only_the_prompt() {
+		assert!(!guides_enabled(egui::Modifiers { alt: true, ..Default::default() }));
+		assert!(guides_enabled(egui::Modifiers {
+			alt: true,
+			shift: true,
+			..Default::default()
+		}));
+		let (path, mut e, page_id) =
+			placed_project("shift-prompt", &[("Age", FieldType::Number, (0.1, 0.1))]);
+		let before = e.form.field("Age").unwrap().def.clone();
+		let ctx = Context::default();
+		let mut d = Designer { snap: false, zoom: Some(1.0), ..Default::default() };
+		frame(&ctx, &mut e, &mut d, vec![]);
+		let from = ctx
+			.read_response(
+				egui::Id::unique(("designer-field", page_id, ids(&e, &["Age"])[0]))
+					.with("Whole"),
+			)
+			.unwrap()
+			.rect
+			.min + vec2(2.0, 2.0);
+		gesture_with(
+			&ctx,
+			&mut e,
+			&mut d,
+			from,
+			// up and right, away from its own box (a question may not cover it)
+			from + vec2(20.0, -10.0),
+			egui::Modifiers { alt: true, shift: true, ..Default::default() },
+		);
+		let after = &e.form.field("Age").unwrap().def;
+		let prompt = after.prompt_position.unwrap();
+		let old_prompt = before.prompt_position.unwrap();
+		assert!((prompt.0 - old_prompt.0 - 20.0 / PAGE.x as f64).abs() < 0.001);
+		assert!(
+			(prompt.1 - old_prompt.1 + 10.0 / PAGE.y as f64).abs() < 0.001,
+			"prompt moved {} px",
+			(prompt.1 - old_prompt.1) * PAGE.y as f64
+		);
+		// the box stays (to well under a pixel: it is stored as a fraction)
+		assert!(((after.left - before.left) * PAGE.x as f64).abs() < 0.5);
+		assert!(((after.top - before.top) * PAGE.y as f64).abs() < 0.5);
 		let _ = std::fs::remove_file(path);
 	}
 
