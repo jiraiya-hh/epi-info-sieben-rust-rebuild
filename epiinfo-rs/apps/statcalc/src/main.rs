@@ -241,7 +241,7 @@ fn calculator_list(ui: &mut egui::Ui, current: &mut Calculator) {
 		if calc.group() != group {
 			group = calc.group();
 			ui.add_space(12.0);
-			ui.label(egui::RichText::new(group).small().strong());
+			epi_ui::section(ui, egui::RichText::new(group).weak());
 			ui.separator();
 		}
 		if ui.selectable_label(*current == calc, calc.label()).clicked() {

@@ -69,7 +69,7 @@ const TOOLS: [Tool; 7] = [
 		args: &[],
 	},
 	Tool {
-		title: "Nutritional anthropometry",
+		title: "Nutritional Anthropometry",
 		what: "Child growth scores for one visit",
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
@@ -144,7 +144,7 @@ struct Shot {
 
 /// Widest a start-page tile grows, and the space between tiles.
 const TILE_MAX: f32 = 380.0;
-/// Room at the left for the "ANALYZE DATA" label, as Epi Info 7 has it.
+/// Extra room in the centred start-page column.
 const BAND_LABEL: f32 = 96.0;
 const TILE_H: f32 = 122.0;
 /// A slim tile in a shorter window: icon, title and line in one row.
@@ -392,10 +392,8 @@ impl App {
 			Look::Buttons
 		};
 		let compact = look == Look::Buttons;
-		let label_width = if compact { 72.0 } else { BAND_LABEL };
-		let width = ((available_width - label_width - gap - ui.spacing().item_spacing.x)
-			/ 2.0)
-		.clamp(1.0, TILE_MAX);
+		let width = ((available_width - gap - ui.spacing().item_spacing.x) / 2.0)
+			.clamp(1.0, TILE_MAX);
 		let tall = match look {
 			Look::Tiles => TILE_H,
 			Look::Slim => SLIM_H,
@@ -405,13 +403,11 @@ impl App {
 		let mut picked = None;
 		for row in [[0, 1], [4, 5]] {
 			ui.horizontal(|ui| {
-				ui.add_space(label_width);
 				picked = Self::tile_row(ui, &row, width, tall, look).or(picked);
 			});
 			ui.add_space(row_gap);
 		}
 		ui.horizontal(|ui| {
-			ui.add_space(label_width);
 			let size =
 				egui::vec2(2.0 * width + gap, if compact { 28.0 } else { SLIM_H });
 			let nutrition = &TOOLS[6];
@@ -428,30 +424,21 @@ impl App {
 		});
 		ui.add_space(row_gap + 4.0);
 		// the Analyze Data band
-		let band_h = tall + 2.0 * row_gap;
-		let (band, _) = ui.allocate_exact_size(
-			egui::vec2(available_width, band_h),
-			egui::Sense::hover(),
-		);
-		ui.painter().rect_filled(
-			band.expand2(egui::vec2(0.0, 2.0)),
-			0.0,
-			ui.visuals().faint_bg_color,
-		);
-		let label = egui::RichText::new("ANALYZE\nDATA")
+		let label = egui::RichText::new("Analyze Data")
 			.heading()
 			.size(if compact { epi_ui::fonts::SMALL } else { epi_ui::fonts::SECTION })
 			.color(accent(ui));
-		ui.put(
-			egui::Rect::from_min_size(band.min, egui::vec2(label_width, band_h)),
-			egui::Label::new(label),
-		);
-		let mut inner =
-			ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
-				band.min + egui::vec2(label_width, row_gap),
-				band.max,
-			)));
-		picked = Self::tile_row(&mut inner, &[2, 3], width, tall, look).or(picked);
+		egui::Frame::new()
+			.fill(ui.visuals().faint_bg_color)
+			.inner_margin(egui::Margin::symmetric(0, 6))
+			.show(ui, |ui| {
+				ui.set_width(available_width);
+				ui.vertical_centered(|ui| {
+					ui.label(label);
+				});
+				ui.add_space(row_gap);
+				picked = Self::tile_row(ui, &[2, 3], width, tall, look).or(picked);
+			});
 		if let Some(t) = picked {
 			self.start(t, None);
 		}
@@ -519,10 +506,11 @@ impl App {
 	}
 
 	/// A tile as on Epi Info 7's start page: a round coloured icon, the
-	/// title in capitals, one line saying what it is for.
+	/// title in Title Case, one line saying what it is for.
 	fn tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-		let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+		let resp =
+			resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.what);
 		let v = ui.visuals();
 		let fill =
 			if resp.hovered() { v.widgets.hovered.bg_fill } else { v.extreme_bg_color };
@@ -535,7 +523,7 @@ impl App {
 		);
 		let centre = egui::pos2(rect.center().x, rect.top() + 30.0);
 		tool_icon(ui, i, centre, 18.0);
-		let title = egui::RichText::new(t.title.to_uppercase())
+		let title = egui::RichText::new(t.title)
 			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
 			.size(epi_ui::fonts::SECTION)
 			.color(accent(ui));
@@ -553,7 +541,7 @@ impl App {
 		);
 		child.spacing_mut().item_spacing.y = 2.0;
 		child.add(egui::Label::new(title).selectable(false).sense(egui::Sense::hover()));
-		child.add(egui::Label::new(what).selectable(false).wrap());
+		child.add(egui::Label::new(what).selectable(false).truncate());
 		resp.clicked()
 	}
 
@@ -579,20 +567,25 @@ impl App {
 		let r = ui.painter().text(
 			centre + egui::vec2(28.0, 0.0),
 			egui::Align2::LEFT_CENTER,
-			t.title.to_uppercase(),
+			t.title,
 			font,
 			accent(ui),
 		);
-		// the line only when it fits beside the title whole (the hover has it)
-		let line = ui.painter().layout_no_wrap(
-			t.what.to_string(),
-			egui::FontId::proportional(13.0),
-			v.weak_text_color(),
+		let weak = v.weak_text_color();
+		let line_rect = egui::Rect::from_min_max(
+			egui::pos2(r.right() + 14.0, rect.top()),
+			egui::pos2(rect.right() - 8.0, rect.bottom()),
 		);
-		let at = egui::pos2(r.right() + 14.0, centre.y - line.size().y / 2.0);
-		if at.x + line.size().x <= rect.right() - 8.0 {
-			ui.painter().galley(at, line, v.weak_text_color());
-		}
+		let mut child = ui.new_child(
+			egui::UiBuilder::new()
+				.max_rect(line_rect)
+				.layout(egui::Layout::left_to_right(egui::Align::Center)),
+		);
+		child.add(egui::Label::new(
+			egui::RichText::new(t.what).size(epi_ui::fonts::SMALL).color(weak),
+		)
+		.selectable(false)
+		.truncate());
 		resp.clicked()
 	}
 }
@@ -743,7 +736,7 @@ mod tests {
 			},
 		);
 		output.textures_delta.clear();
-		for label in ["Open a project…", "Nutritional anthropometry", "Visual Dashboard", "None yet. Projects you open in Enter, Analysis or the Dashboard appear here."]
+		for label in ["Open a project…", "Nutritional Anthropometry", "Visual Dashboard", "None yet. Projects you open in Enter, Analysis or the Dashboard appear here."]
 		{
 			let (rect, clip) = output
 				.shapes

@@ -56,7 +56,7 @@ impl PopulationSurveyPanel {
 		let field = |ui: &mut egui::Ui, label: &str, value: &mut String, unit: &str| {
 			ui.label(label);
 			ui.horizontal(|ui| {
-				ui.add(egui::TextEdit::singleline(value)
+				ui.add(epi_ui::text_box(ui, value)
 					.desired_width(100.0)
 					.align(egui::Align2::RIGHT_CENTER));
 				ui.label(RichText::new(unit).weak());

@@ -60,14 +60,17 @@ impl TwoByTwoPanel {
 		ui.horizontal(|ui| {
 			ui.label("Confidence level:");
 			for c in [0.90, 0.95, 0.99] {
-				ui.radio_value(
+				epi_ui::radio_value(
+					ui,
 					&mut self.confidence,
 					c,
 					format!("{:.0}%", c * 100.0),
 				);
 			}
 			ui.add_space(24.0);
-			if ui.button("Example").on_hover_text("One table: 46, 29, 17, 33").clicked()
+			if epi_ui::primary_button(ui, "Example")
+				.on_hover_text("One table: 46, 29, 17, 33")
+				.clicked()
 			{
 				self.fill_example();
 			}
@@ -166,7 +169,7 @@ fn input_grid(ui: &mut egui::Ui, k: usize, cells: &mut [String; 4], parsed: Opti
 			ui.label(RichText::new(name).strong());
 			for col in 0..2 {
 				let i = row * 2 + col;
-				ui.add(egui::TextEdit::singleline(&mut cells[i])
+				ui.add(epi_ui::text_box(ui, &mut cells[i])
 					.desired_width(cell_w)
 					.align(egui::Align2::RIGHT_CENTER)
 					.hint_text(["a", "b", "c", "d"][i]));
@@ -330,7 +333,7 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 				);
 				estimate_row(
 					ui,
-					"",
+					"Odds ratio (MLE), Fisher",
 					&Estimate {
 						value: None,
 						lower: Some(e.fisher_lower),
@@ -406,7 +409,12 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 fn estimate_row(ui: &mut egui::Ui, name: &str, e: &Estimate, method: &str) {
 	let f = |v: Option<f64>| v.map(num).unwrap_or_else(|| "Undefined".into());
 	ui.label(name);
-	right(ui, if name.is_empty() { String::new() } else { f(e.value) });
+	let value = if name.is_empty() || name == "Odds ratio (MLE), Fisher" {
+		String::new()
+	} else {
+		f(e.value)
+	};
+	right(ui, value);
 	right(ui, f(e.lower));
 	right(ui, f(e.upper));
 	ui.label(RichText::new(method).weak());

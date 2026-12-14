@@ -96,7 +96,7 @@ impl TrendPanel {
 			if self.rows.len() > 2 && ui.button("Remove last row").clicked() {
 				self.rows.pop();
 			}
-			if ui.button("Example").clicked() {
+			if epi_ui::primary_button(ui, "Example").clicked() {
 				self.fill_example();
 			}
 			if ui.button("From a file…").clicked() {
@@ -145,7 +145,7 @@ impl TrendPanel {
 				ui.end_row();
 				for (i, row) in self.rows.iter_mut().enumerate() {
 					for cell in row.iter_mut() {
-						ui.add(egui::TextEdit::singleline(cell)
+						ui.add(epi_ui::text_box(ui, cell)
 							.desired_width(90.0)
 							.align(egui::Align2::RIGHT_CENTER));
 					}

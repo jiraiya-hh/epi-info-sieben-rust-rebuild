@@ -13,6 +13,42 @@ pub mod recent;
 pub mod report;
 pub mod settings;
 
+pub fn text_box<'a>(
+	ui: &eframe::egui::Ui,
+	text: &'a mut dyn eframe::egui::TextBuffer,
+) -> eframe::egui::TextEdit<'a> {
+	use eframe::egui;
+	let palette = fonts::palette(ui.visuals());
+	egui::TextEdit::singleline(text).frame(egui::Frame::group(ui.style())
+		.fill(palette.field)
+		.stroke(egui::Stroke::new(1.0, palette.control_border))
+		.corner_radius(fonts::RADIUS))
+}
+
+pub fn radio_value<Value: PartialEq>(
+	ui: &mut eframe::egui::Ui,
+	current: &mut Value,
+	alternative: Value,
+	text: impl Into<eframe::egui::WidgetText>,
+) -> eframe::egui::Response {
+	use eframe::egui;
+	let selected = *current == alternative;
+	let response = ui.radio_value(current, alternative, text);
+	if selected {
+		let icon = egui::Rect::from_min_size(
+			response.rect.min,
+			egui::vec2(ui.spacing().icon_width, response.rect.height()),
+		);
+		let (small, _) = ui.spacing().icon_rectangles(icon);
+		ui.painter().circle_filled(
+			small.center(),
+			small.width() / 3.0,
+			fonts::palette(ui.visuals()).primary,
+		);
+	}
+	response
+}
+
 pub fn app_bar(
 	ui: &mut eframe::egui::Ui,
 	name: impl Into<eframe::egui::RichText>,

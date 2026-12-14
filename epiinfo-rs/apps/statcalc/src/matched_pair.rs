@@ -128,9 +128,7 @@ impl MatchedPairPanel {
 }
 
 fn pair_cell(ui: &mut egui::Ui, cell: &mut String) {
-	ui.add(egui::TextEdit::singleline(cell)
-		.desired_width(90.0)
-		.align(egui::Align2::RIGHT_CENTER));
+	ui.add(epi_ui::text_box(ui, cell).desired_width(90.0).align(egui::Align2::RIGHT_CENTER));
 }
 
 fn num(v: f64) -> String {

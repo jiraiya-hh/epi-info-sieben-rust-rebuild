@@ -271,7 +271,7 @@ impl Panel {
 		let input = |ui: &mut egui::Ui, label: &str, v: &mut String| {
 			ui.horizontal(|ui| {
 				ui.label(label);
-				ui.add(egui::TextEdit::singleline(v).desired_width(115.));
+				ui.add(epi_ui::text_box(ui, v).desired_width(115.));
 			});
 		};
 		match self.unit {
