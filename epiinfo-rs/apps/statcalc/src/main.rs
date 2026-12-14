@@ -180,34 +180,20 @@ impl eframe::App for StatCalcApp {
 		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "statcalc");
 		self.screenshot_step(&ui.ctx().clone());
+		egui::Panel::top("app-bar").show(ui, |ui| {
+			ui.add_space(6.0);
+			epi_ui::app_bar(ui, "StatCalc", |_| {});
+			ui.add_space(4.0);
+		});
 		if let Some(panel) = &mut self.anthstat {
 			egui::CentralPanel::default().show(ui, |ui| {
-				ui.allocate_ui_with_layout(
-					egui::vec2(
-						ui.available_width(),
-						ui.spacing().interact_size.y,
-					),
-					egui::Layout::right_to_left(egui::Align::Center),
-					|ui| {
-						epi_ui::fonts::display_menu(ui);
-						epi_ui::options::menus(ui);
-					},
-				);
 				egui::ScrollArea::vertical().show(ui, |ui| panel.ui(ui));
 			});
 			return;
 		}
 		egui::Panel::left("menu").resizable(false).exact_size(230.0).show(ui, |ui| {
-			egui::Panel::bottom("display-footer").resizable(false).show(ui, |ui| {
-				ui.horizontal(|ui| {
-					epi_ui::fonts::display_menu(ui);
-					epi_ui::options::menus(ui);
-				});
-			});
 			egui::ScrollArea::vertical().show(ui, |ui| {
 				ui.add_space(8.0);
-				ui.heading("StatCalc");
-				ui.label(egui::RichText::new("Epi Info, rebuilt in Rust").weak());
 				calculator_list(ui, &mut self.current);
 			});
 		});

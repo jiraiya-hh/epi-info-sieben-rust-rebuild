@@ -13,6 +13,23 @@ pub mod recent;
 pub mod report;
 pub mod settings;
 
+pub fn app_bar(
+	ui: &mut eframe::egui::Ui,
+	name: impl Into<eframe::egui::RichText>,
+	left: impl FnOnce(&mut eframe::egui::Ui),
+) {
+	use eframe::egui;
+	ui.horizontal(|ui| {
+		ui.heading(name);
+		ui.add_space(fonts::SPACE_L);
+		left(ui);
+		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+			fonts::display_menu(ui);
+			options::menus(ui);
+		});
+	});
+}
+
 pub fn section(
 	ui: &mut eframe::egui::Ui,
 	text: impl Into<eframe::egui::RichText>,

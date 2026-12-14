@@ -291,9 +291,7 @@ impl App {
 	}
 
 	fn top(&mut self, ui: &mut egui::Ui) {
-		ui.horizontal(|ui| {
-			ui.heading("Dashboard");
-			ui.add_space(12.0);
+		epi_ui::app_bar(ui, "Dashboard", |ui| {
 			ui.label("Data");
 			if ui
 				.button("Open…")
@@ -377,10 +375,6 @@ impl App {
 				if ui.button("Save as web page").clicked() {
 					self.save_page();
 				}
-			});
-			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-				epi_ui::fonts::display_menu(ui);
-				epi_ui::options::menus(ui);
 			});
 		});
 	}

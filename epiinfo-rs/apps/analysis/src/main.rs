@@ -1271,12 +1271,6 @@ impl App {
 	fn commands_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
 			ui.add_space(8.0);
-			ui.heading("Analysis");
-			ui.label(egui::RichText::new("Epi Info, rebuilt in Rust").weak());
-			ui.horizontal(|ui| {
-				epi_ui::fonts::display_menu(ui);
-				epi_ui::options::menus(ui);
-			});
 			let mut insert = None;
 			let height = ui.available_height();
 			egui::Panel::top(("variables-panel", self.dataset.is_some()))
@@ -1409,7 +1403,7 @@ impl App {
 		egui::Panel::bottom("editor").resizable(true).default_size(260.0).show(ui, |ui| {
 			ui.add_space(6.0);
 			ui.horizontal_wrapped(|ui| {
-				ui.label(egui::RichText::new("Program").strong());
+				epi_ui::section(ui, "Program");
 				if ui.add(icons::button(ui, Icon::Play, "Run all"))
 					.on_hover_text(if cfg!(target_os = "macos") {
 						"Run the whole program (⌘+Return)"
@@ -1535,7 +1529,7 @@ impl App {
 	/// "Output", then Save as web page and Clear, then links to the last
 	/// saved page and its folder.
 	fn output_header(&mut self, ui: &mut egui::Ui) {
-		ui.heading("Output");
+		epi_ui::section(ui, "Output");
 		let latest = self.history.len();
 		if ui.add_enabled(self.viewed_run > 0, egui::Button::new("Back").small()).clicked()
 		{
@@ -1691,6 +1685,15 @@ impl eframe::App for App {
 			self.run();
 		}
 
+		egui::Panel::top("app-bar").show(ui, |ui| {
+			ui.add_space(6.0);
+			epi_ui::app_bar(ui, "Analysis", |ui| {
+				if let Some((source, _)) = &self.dataset {
+					ui.label(source);
+				}
+			});
+			ui.add_space(4.0);
+		});
 		self.commands_panel(ui, &ctx);
 
 		self.editor_panel(ui, &ctx);
