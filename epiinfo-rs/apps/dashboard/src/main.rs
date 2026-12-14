@@ -352,14 +352,7 @@ impl App {
 		ui.horizontal_wrapped(|ui| {
 			// one menu instead of a row of eight buttons; right-click adds too
 			ui.menu_button((icons::image(ui, Icon::Plus, icons::Size::Small), "Add card"), |ui| {
-				for k in Kind::ALL {
-					if ui.button(k.label()).clicked() {
-						self.dash.cards.push(Card::new(k));
-						self.editing = Some(self.dash.cards.len() - 1);
-						self.dirty = true;
-						ui.close();
-					}
-				}
+				self.add_card_menu(ui);
 			})
 			.response
 			.on_hover_text("Add a card (or right-click the page)");
@@ -608,6 +601,17 @@ impl App {
 		}
 	}
 
+	/// The toolbar's Add card menu: every card type, one click.
+	fn add_card_menu(&mut self, ui: &mut egui::Ui) {
+		let Some(k) = Kind::ALL.into_iter().find(|k| ui.button(k.label()).clicked()) else {
+			return;
+		};
+		self.dash.cards.push(Card::new(k));
+		self.editing = Some(self.dash.cards.len() - 1);
+		self.dirty = true;
+		ui.close();
+	}
+
 	/// Epi Info 7's canvas menu: right-click the dashboard to add a gadget,
 	/// grouped as there.
 	fn gadget_menu(&mut self, ui: &mut egui::Ui) {
@@ -630,31 +634,38 @@ impl App {
 		}
 	}
 
+	/// No cards yet: what to do next, with Open data… when there is no data.
+	fn empty_page(&mut self, ui: &mut egui::Ui) {
+		let loaded = self.results.is_some()
+			&& self.error.is_none()
+			&& !self.dash.source.trim().is_empty();
+		ui.add_space(30.0);
+		let open = ui
+			.vertical_centered(|ui| {
+				ui.label(egui::RichText::new("No cards yet").heading());
+				if loaded {
+					ui.label("Use Add card above, or right-click here.");
+					return false;
+				}
+				ui.label(
+					"Choose the data first: CSV, Excel or an Epi Info project.",
+				);
+				ui.add_space(epi_ui::fonts::SPACE);
+				epi_ui::primary_button(ui, "Open data…").clicked()
+			})
+			.inner;
+		if open {
+			let ctx = ui.ctx().clone();
+			self.choose(&ctx, "data");
+		}
+	}
+
 	fn cards(&mut self, ui: &mut egui::Ui) {
 		if let Some(e) = &self.error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
 		}
 		if self.dash.cards.is_empty() {
-			ui.add_space(30.0);
-			ui.vertical_centered(|ui| {
-				ui.label(egui::RichText::new("No cards yet").heading());
-				let loaded = self.results.is_some()
-					&& self.error.is_none() && !self
-					.dash
-					.source
-					.trim()
-					.is_empty();
-				if loaded {
-					ui.label("Use Add card above, or right-click here.");
-				} else {
-					ui.label("Choose the data first: CSV, Excel or an Epi Info project.");
-					ui.add_space(epi_ui::fonts::SPACE);
-					if epi_ui::primary_button(ui, "Open data…").clicked() {
-						let ctx = ui.ctx().clone();
-						self.choose(&ctx, "data");
-					}
-				}
-			});
+			self.empty_page(ui);
 			return;
 		}
 		let vars = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
