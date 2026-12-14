@@ -250,8 +250,12 @@ impl App {
 				self.editing = None;
 				self.open_data();
 				if self.error.is_none() {
-					self.status =
-						format!("Opened {}. {}", p.display(), self.status);
+					// the name is enough here; the full path is in the toolbar's box
+					let name = p.file_name().map_or_else(
+						|| p.display().to_string(),
+						|n| n.to_string_lossy().into_owned(),
+					);
+					self.status = format!("Opened {name}. {}", self.status);
 				}
 			}
 			Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
@@ -346,15 +350,19 @@ impl App {
 		});
 		// wraps on a narrow window rather than running off the edge
 		ui.horizontal_wrapped(|ui| {
-			ui.label("Add card:");
-			for k in Kind::ALL {
-				if ui.button(format!("+ {}", k.label())).clicked() {
-					self.dash.cards.push(Card::new(k));
-					self.editing = Some(self.dash.cards.len() - 1);
-					self.dirty = true;
+			// one menu instead of a row of eight buttons; right-click adds too
+			ui.menu_button((icons::image(ui, Icon::Plus, icons::Size::Small), "Add card"), |ui| {
+				for k in Kind::ALL {
+					if ui.button(k.label()).clicked() {
+						self.dash.cards.push(Card::new(k));
+						self.editing = Some(self.dash.cards.len() - 1);
+						self.dirty = true;
+						ui.close();
+					}
 				}
-			}
-			ui.separator();
+			})
+			.response
+			.on_hover_text("Add a card (or right-click the page)");
 			let n = self.dash.recodes.len();
 			let label = if n == 0 { "Defined variables".to_string() } else { format!("Defined variables ({n})") };
 			if ui.selectable_label(self.recoding, label).on_hover_text("New variables made from others, such as age groups (Epi Info's Defined Variables)").clicked() {
@@ -636,11 +644,16 @@ impl App {
 					.source
 					.trim()
 					.is_empty();
-				ui.label(if loaded {
-					"Right-click here to add a gadget (or use + Frequency, + Table, + Chart …)"
+				if loaded {
+					ui.label("Use Add card above, or right-click here.");
 				} else {
-					"Press Open… by Data to choose a file, then right-click here to add a gadget"
-				});
+					ui.label("Choose the data first: CSV, Excel or an Epi Info project.");
+					ui.add_space(epi_ui::fonts::SPACE);
+					if epi_ui::primary_button(ui, "Open data…").clicked() {
+						let ctx = ui.ctx().clone();
+						self.choose(&ctx, "data");
+					}
+				}
 			});
 			return;
 		}
