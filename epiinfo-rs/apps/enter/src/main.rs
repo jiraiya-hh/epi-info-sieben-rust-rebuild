@@ -2878,6 +2878,7 @@ fn date_widget(
 ) {
 	let order = epi_ui::fonts::date_order(ui.ctx());
 	let compact = d.prompt_position.is_some();
+	let size = ui.available_size();
 	ui.horizontal(|ui| {
 		let hint = if d.kind == FieldType::Date {
 			order.label().to_string()
@@ -2887,6 +2888,12 @@ fn date_widget(
 		let response = ui.add(egui::TextEdit::singleline(text)
 			.id(id)
 			.desired_width(if compact { ui.available_width() } else { 160.0 })
+			.min_size(if compact { size } else { egui::Vec2::ZERO })
+			.align(if compact {
+				egui::Align2::LEFT_CENTER
+			} else {
+				egui::Align2::LEFT_TOP
+			})
 			.hint_text(hint));
 		// a date typed the local way is stored as YYYY-MM-DD once its year
 		// is complete, and shown in words, so it cannot be misread
@@ -3155,6 +3162,11 @@ fn field_widget(
 				.id(id)
 				.desired_width(w)
 				.min_size(minimum)
+				.align(if placed.is_some() {
+					egui::Align2::LEFT_CENTER
+				} else {
+					egui::Align2::LEFT_TOP
+				})
 				.hint_text(hint);
 			if placed.is_some() {
 				ui.add(edit.margin(egui::Margin::symmetric(1, 1)));
@@ -4550,18 +4562,21 @@ mod tests {
 		let mut project = Project::create(&file, "Study").unwrap();
 		let form = project.add_form("Cases").unwrap();
 		let page = form.pages[0].page_id;
-		for (name, kind, x) in
-			[("Date", FieldType::Date, 0.1), ("Age", FieldType::Number, 0.4)]
-		{
+		for (name, kind, x) in [
+			("Date", FieldType::Date, 0.1),
+			("Age", FieldType::Number, 0.4),
+			("Notes", FieldType::Multiline, 0.7),
+		] {
 			let mut d = epi_data::project::FieldDef::new(name, name, kind);
 			d.prompt_position = Some((x, 0.1));
 			d.left = x;
 			d.top = 0.2;
 			d.width = if name == "Age" { 0.04 } else { 0.14 };
+			d.height = if name == "Notes" { 0.12 } else { 0.08 };
 			project.add_field("Cases", page, &d).unwrap();
 		}
 		let form = project.form("Cases").unwrap();
-		let mut buf = vec!["1970-02-03".into(), "35".into()];
+		let mut buf = vec!["1970-02-03".into(), "35".into(), "top line".into()];
 		let ctx = egui::Context::default();
 		let mut out = ctx.run_ui(Default::default(), |ui| {
 			fields_grid(
@@ -4570,7 +4585,7 @@ mod tests {
 				&form,
 				Some(page),
 				&mut buf,
-				&Extra { calc: &[false, true], ..Default::default() },
+				&Extra { calc: &[false, true, false], ..Default::default() },
 			);
 		});
 		out.textures_delta.clear();
@@ -4587,6 +4602,32 @@ mod tests {
 			.iter()
 			.any(|t| t.contains("calculated")
 				|| t.contains("Today") || t.contains("Feb")));
+		for (value, i) in [("1970-02-03", 0), ("35", 1)] {
+			let text = out
+				.shapes
+				.iter()
+				.find_map(|s| match &s.shape {
+					egui::Shape::Text(t) if t.galley.text() == value => Some(t),
+					_ => None,
+				})
+				.unwrap();
+			let rect = ctx.read_response(field_id(i)).unwrap().rect;
+			let middle = text.pos.y + text.galley.size().y / 2.0;
+			assert!(
+				(middle - rect.center().y).abs() < 2.0,
+				"{value}: {middle} vs {rect:?}"
+			);
+		}
+		let notes = out
+			.shapes
+			.iter()
+			.find_map(|s| match &s.shape {
+				egui::Shape::Text(t) if t.galley.text() == "top line" => Some(t),
+				_ => None,
+			})
+			.unwrap();
+		let notes_box = ctx.read_response(field_id(2)).unwrap().rect;
+		assert!(notes.pos.y - notes_box.top() < 8.0, "multiline stays at the top");
 		let age = ctx.read_response(field_id(1)).unwrap();
 		assert!(age.rect.width() < 45.0, "{:?}", age.rect);
 		std::fs::remove_file(file).unwrap();
