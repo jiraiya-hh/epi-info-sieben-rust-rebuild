@@ -693,9 +693,8 @@ impl Entry {
 		e.load_rules()?;
 		if e.records.is_empty() {
 			e.apply_defaults();
-		}
-		if !e.records.is_empty() {
-			e.go(Position::Record(e.records.len() - 1))?;
+		} else {
+			e.go(Position::Record(0))?;
 		}
 		e.count_children();
 		Ok(e)
@@ -2142,6 +2141,21 @@ mod tests {
 		let gid = f.hits[0].global_id.clone();
 		e.go_to_id(&gid).unwrap();
 		assert_eq!(get(&e, "Name"), "Cho Cho");
+	}
+
+	#[test]
+	fn reopening_a_form_starts_at_the_first_saved_record() {
+		let mut e = demo("open-first.db");
+		assert_eq!(e.at, Position::New);
+		set(&mut e, "CaseID", "FIRST");
+		assert!(e.go(Position::New).unwrap());
+		set(&mut e, "CaseID", "SECOND");
+		assert!(e.save().unwrap());
+		assert_eq!(e.position_text(), "Record 2 of 2");
+
+		let reopened = Entry::open(e.project, "Outbreak").unwrap();
+		assert_eq!(reopened.position_text(), "Record 1 of 2");
+		assert_eq!(get(&reopened, "CaseID"), "FIRST");
 	}
 
 	#[test]

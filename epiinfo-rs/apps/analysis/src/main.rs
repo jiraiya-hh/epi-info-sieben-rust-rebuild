@@ -186,6 +186,8 @@ struct App {
 	save_as: Option<String>,
 	/// The page saved last, for Open page / Open folder.
 	last_saved: Option<PathBuf>,
+	/// Keep print pages available to the browser until Analysis closes.
+	print_pages: Vec<tempfile::TempPath>,
 	shot: Option<Screenshot>,
 	/// A program running in the background (DIALOG can pause it).
 	running: Option<Running>,
@@ -248,6 +250,7 @@ impl App {
 			var_filter: String::new(),
 			save_as: None,
 			last_saved: None,
+			print_pages: Vec::new(),
 			shot: shot.map(|path| Screenshot {
 				path,
 				frames: 0,
@@ -989,6 +992,30 @@ fn output_file(base: &std::path::Path, written: &str) -> PathBuf {
 	}
 }
 
+fn esc(t: &str) -> String {
+	t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn program_print_page(program: &str, path: &str) -> std::io::Result<tempfile::TempPath> {
+	use std::io::Write;
+	let name = epi_ui::files::file_name(path, "Analysis program");
+	let mut page = tempfile::Builder::new()
+		.prefix("sieben-program-")
+		.suffix(".html")
+		.tempfile_in(epi_data::temp_dir())?;
+	write!(
+		page,
+		r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{0}</title>
+<style>body {{ font: 11pt sans-serif }} h1 {{ font-size: 14pt }}
+pre {{ white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4 }}</style>
+</head><body onload="window.print()"><h1>{0}</h1><pre><code>{1}</code></pre></body></html>"#,
+		esc(&name),
+		esc(program)
+	)?;
+	Ok(page.into_temp_path())
+}
+
 /// The output as a standalone web page: results, graphs (light theme) and
 /// the program at the end.
 fn output_html(
@@ -997,7 +1024,6 @@ fn output_html(
 	graphs: &[epi_graph::Chart],
 	program: &str,
 ) -> String {
-	let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
 	let mut body = String::new();
 	for b in blocks {
 		match b {
@@ -1217,6 +1243,25 @@ impl App {
 				);
 			} else {
 				self.save();
+			}
+		}
+		if ui.add_enabled(
+			!self.program.trim().is_empty(),
+			egui::Button::new("Print Program"),
+		)
+		.on_hover_text("Print the current editor text in your browser")
+		.clicked()
+		{
+			match program_print_page(&self.program, &self.path) {
+				Ok(page) => {
+					self.status = open_with_desktop(&page);
+					self.print_pages.push(page);
+				}
+				Err(e) => {
+					self.status = format!(
+						"Could not prepare the program for printing: {e}"
+					)
+				}
 			}
 		}
 		if ui.add_enabled(!self.program.is_empty(), egui::Button::new("Clear"))
@@ -1974,6 +2019,16 @@ mod tests {
 			output_file(base, "~/Documents/EpiInfo/a"),
 			home.join("Documents/EpiInfo/a.html")
 		);
+	}
+
+	#[test]
+	fn print_page_preserves_the_current_program_as_literal_text() {
+		let program = "\n  TYPEOUT \"</code><script>& é\"\n\tFREQ Age\n";
+		let page = program_print_page(program, "Cases & visits.pgm").unwrap();
+		let html = std::fs::read_to_string(&page).unwrap();
+		assert!(html.contains("<title>Cases &amp; visits.pgm</title>"));
+		assert!(html.contains("<pre><code>\n  TYPEOUT \"&lt;/code&gt;&lt;script&gt;&amp; é\"\n\tFREQ Age\n</code></pre>"));
+		assert!(html.contains("window.print()"));
 	}
 
 	#[test]

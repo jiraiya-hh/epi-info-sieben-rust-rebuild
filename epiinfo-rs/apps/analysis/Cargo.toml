@@ -20,6 +20,7 @@ eframe = { workspace = true, features = ["persistence"] }
 # svg: show the graphs; svg_text: draw their text with the system's fonts
 egui_extras = { workspace = true, features = ["svg", "svg_text", "svg_images"] }
 image.workspace = true
+tempfile = "3"
 
 [lints]
 workspace = true

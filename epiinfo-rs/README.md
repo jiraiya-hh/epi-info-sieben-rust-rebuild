@@ -17,6 +17,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next release (draft)
+
+- Enter opens a form at its first saved record. An empty form opens ready for its first entry.
+- In Classic Analysis, **Print Program** prints the current editor text, including unsaved changes.
+
 ## Release notes for 0.1.13
 
 Forms made in Epi Info 7 now look and work as they did there.
