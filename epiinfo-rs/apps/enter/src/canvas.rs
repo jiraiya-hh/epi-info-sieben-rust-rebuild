@@ -1871,9 +1871,6 @@ fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)],
 	}
 }
 
-/// How near (screen px) an edge must come to another field's to snap.
-const NEAR: f32 = 6.0;
-
 /// The rectangles that move with a drag of `part`.
 fn moving_rects(e: &Entry, i: usize, at: Placement, part: Part) -> Vec<Rect> {
 	let control = Rect::from_min_size(at.control, at.size);
@@ -1888,72 +1885,175 @@ fn moving_rects(e: &Entry, i: usize, at: Placement, part: Part) -> Vec<Rect> {
 	}
 }
 
-/// Alignment guides while dragging, as in draw.io: when a left, right or
-/// centre (top, bottom or middle) of the dragged part comes within a few
-/// pixels of another field's, it snaps there (with Snap on). Returns the
-/// guide lines, each running between the two fields that line up.
+/// What the guides show: alignment lines between fields that line up, and
+/// equal-spacing marks in gaps of the same size.
+#[derive(Default)]
+struct Guides {
+	lines: Vec<[Pos2; 2]>,
+	gaps: Vec<[Pos2; 2]>,
+}
+
+/// One axis of a rectangle: (start, end) along x when `across`, else y.
+fn span(r: &Rect, across: bool) -> (f32, f32) {
+	if across {
+		(r.left(), r.right())
+	} else {
+		(r.top(), r.bottom())
+	}
+}
+
+/// Equal spacing, as draw.io's guides: among fields in the same row (or
+/// column) as `b`, the start for `b` that makes its gap to a neighbour equal
+/// to the next gap along (or centres it between two neighbours), if one is
+/// within `tol`; and the gap marks for where `b` is now.
+fn equal_gap(others: &[Rect], b: Rect, across: bool, tol: f32) -> (Option<f32>, Vec<[Pos2; 2]>) {
+	let (lo, hi) = span(&b, across);
+	let len = hi - lo;
+	let cross = |r: &Rect| span(r, !across);
+	let (c0, c1) = cross(&b);
+	let row: Vec<(f32, f32)> = others
+		.iter()
+		.filter(|r| cross(r).0 <= c1 && cross(r).1 >= c0)
+		.map(|r| span(r, across))
+		.collect();
+	let mut before: Vec<_> = row.iter().copied().filter(|r| r.1 <= lo - 4.0).collect();
+	before.sort_by(|x, y| y.1.total_cmp(&x.1));
+	let mut after: Vec<_> = row.iter().copied().filter(|r| r.0 >= hi + 4.0).collect();
+	after.sort_by(|x, y| x.0.total_cmp(&y.0));
+	// (start for b, the gaps that would be equal)
+	let mut options: Vec<(f32, Vec<(f32, f32)>)> = Vec::new();
+	if let (Some(l), Some(r)) = (before.first(), after.first()) {
+		let start = (l.1 + r.0 - len) / 2.0;
+		options.push((start, vec![(l.1, start), (start + len, r.0)]));
+	}
+	if let [l1, l2, ..] = before[..] {
+		let gap = l1.0 - l2.1;
+		if gap > 0.0 {
+			options.push((l1.1 + gap, vec![(l2.1, l1.0), (l1.1, l1.1 + gap)]));
+		}
+	}
+	if let [r1, r2, ..] = after[..] {
+		let gap = r2.0 - r1.1;
+		if gap > 0.0 {
+			let start = r1.0 - gap - len;
+			options.push((start, vec![(start + len, r1.0), (r1.1, r2.0)]));
+		}
+	}
+	let Some((start, gaps)) = options
+		.into_iter()
+		.filter(|(start, _)| (start - lo).abs() <= tol)
+		.min_by(|x, y| (x.0 - lo).abs().total_cmp(&(y.0 - lo).abs()))
+	else {
+		return (None, Vec::new());
+	};
+	let mid = (c0 + c1) / 2.0;
+	let at = |v: f32| if across { pos2(v, mid) } else { pos2(mid, v) };
+	(Some(start - lo), gaps.into_iter().map(|(x, y)| [at(x), at(y)]).collect())
+}
+
+/// The nearest alignment within `tol` along one axis, as draw.io: edges
+/// meet edges and centres meet centres; on a tie the nearer field wins.
+fn align_shift(mine: &[Rect], others: &[Rect], across: bool, tol: f32) -> Option<f32> {
+	let mut best: Option<(f32, f32)> = None;
+	for m in mine {
+		let (m0, m1) = span(m, across);
+		for o in others {
+			let (o0, o1) = span(o, across);
+			let far = (o.center() - m.center()).length_sq();
+			let pairs = [
+				(m0, o0),
+				(m0, o1),
+				(m1, o0),
+				(m1, o1),
+				((m0 + m1) / 2.0, (o0 + o1) / 2.0),
+			];
+			for (a, b) in pairs {
+				let d = b - a;
+				let better = match best {
+					None => true,
+					Some((bd, bfar)) => {
+						d.abs() < bd.abs()
+							|| (d.abs() == bd.abs() && far < bfar)
+					}
+				};
+				if d.abs() <= tol && better {
+					best = Some((d, far));
+				}
+			}
+		}
+	}
+	best.map(|(d, _)| d)
+}
+
+/// The guide line between `m` and `o` when an edge meets an edge (or a
+/// centre a centre) along x (`across`) or y.
+fn line_between(m: &Rect, o: &Rect, across: bool) -> Option<[Pos2; 2]> {
+	let points = |r: &Rect| {
+		let (a, b) = span(r, across);
+		[a, b, (a + b) / 2.0]
+	};
+	let (mine, theirs) = (points(m), points(o));
+	let (k, _) = (0..3)
+		.flat_map(|k| (0..3).map(move |l| (k, l)))
+		.filter(|&(k, l)| (k == 2) == (l == 2))
+		.find(|&(k, l)| (mine[k] - theirs[l]).abs() < 0.5)?;
+	let v = mine[k];
+	let (c0, c1) = span(&m.union(*o), !across);
+	Some(if across { [pos2(v, c0), pos2(v, c1)] } else { [pos2(c0, v), pos2(c1, v)] })
+}
+
+/// Guides while dragging, after draw.io's: equal spacing first, then edges
+/// and centres; the snap reach is half a grid step at this zoom (2 px at
+/// least), and nothing snaps with Snap off. Returns what to draw.
 fn smart_guides(
 	e: &Entry,
 	placed: &[(usize, Placement)],
 	drag: &mut (usize, Part, Vec2, bool),
 	z: f32,
-	snap: bool,
-) -> Vec<[Pos2; 2]> {
+	snap: Option<f32>,
+) -> Guides {
 	let (i, part, delta, _) = drag;
 	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == *i) else {
-		return Vec::new();
+		return Guides::default();
 	};
 	let mine = moving_rects(e, *i, at, *part);
 	if mine.is_empty() {
-		return Vec::new();
+		return Guides::default();
 	}
 	let others: Vec<Rect> = placed
 		.iter()
 		.filter(|(j, _)| *j != *i)
 		.flat_map(|&(j, a)| moving_rects(e, j, a, Part::Whole))
 		.collect();
-	let xs = |r: &Rect| [r.left(), r.center().x, r.right()];
-	let ys = |r: &Rect| [r.top(), r.center().y, r.bottom()];
-	// with Snap off the lines still show what lines up, but nothing jumps
-	let near = if snap { NEAR * z.max(1.0) } else { 0.0 };
-	let best = |mine: Vec<f32>, theirs: Vec<f32>| {
-		mine.iter()
-			.flat_map(|m| theirs.iter().map(move |t| t - m))
-			.filter(|s| s.abs() <= near)
-			.min_by(|a, b| a.abs().total_cmp(&b.abs()))
-	};
+	let whole: Vec<Rect> =
+		placed.iter().filter(|(j, _)| *j != *i).map(|(_, a)| a.rect()).collect();
+	let tol = snap.map_or(0.0, |grid| (grid / 2.0 * z).max(2.0));
+	let all = |d: Vec2| mine.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(d);
 	let moved = |d: Vec2| mine.iter().map(|r| r.translate(d)).collect::<Vec<_>>();
-	let now = moved(*delta);
-	if let Some(s) =
-		best(now.iter().flat_map(xs).collect(), others.iter().flat_map(xs).collect())
-	{
-		delta.x += s;
-	}
-	if let Some(s) =
-		best(now.iter().flat_map(ys).collect(), others.iter().flat_map(ys).collect())
-	{
-		delta.y += s;
-	}
-	let mut lines = Vec::new();
-	for m in moved(*delta) {
-		for o in &others {
-			for x in xs(&m) {
-				if xs(o).iter().any(|t| (t - x).abs() < 0.5) {
-					let (top, bottom) =
-						(m.top().min(o.top()), m.bottom().max(o.bottom()));
-					lines.push([pos2(x, top), pos2(x, bottom)]);
-				}
-			}
-			for y in ys(&m) {
-				if ys(o).iter().any(|t| (t - y).abs() < 0.5) {
-					let (left, right) =
-						(m.left().min(o.left()), m.right().max(o.right()));
-					lines.push([pos2(left, y), pos2(right, y)]);
-				}
+	for across in [true, false] {
+		let shift = equal_gap(&whole, all(*delta), across, tol)
+			.0
+			.or_else(|| align_shift(&moved(*delta), &others, across, tol));
+		if let Some(s) = shift {
+			if across {
+				delta.x += s
+			} else {
+				delta.y += s
 			}
 		}
 	}
-	lines
+	let mut guides = Guides::default();
+	for across in [true, false] {
+		guides.gaps.extend(equal_gap(&whole, all(*delta), across, 0.5).1);
+	}
+	for m in moved(*delta) {
+		for o in &others {
+			guides.lines.extend([true, false]
+				.into_iter()
+				.filter_map(|x| line_between(&m, o, x)));
+		}
+	}
+	guides
 }
 
 /// draw.io's helpers: the guide lines, a dashed outline round what is being
@@ -1964,14 +2064,22 @@ fn paint_guides(
 	e: &Entry,
 	page: Rect,
 	placed: &[(usize, Placement)],
-	lines: &[[Pos2; 2]],
+	guides: &Guides,
 	(i, part, delta, _): (usize, Part, Vec2, bool),
 	z: f32,
 ) {
 	let painter = ui.painter_at(page);
 	let blue = ui.visuals().hyperlink_color;
-	for &line in lines {
-		painter.line_segment(line, egui::Stroke::new(1.0, blue));
+	let stroke = egui::Stroke::new(1.0, blue);
+	for &line in &guides.lines {
+		painter.line_segment(line, stroke);
+	}
+	// equal gaps: |—| marks, as draw.io draws them
+	for &[a, b] in &guides.gaps {
+		let tick = if (a.y - b.y).abs() < 0.5 { vec2(0.0, 4.0) } else { vec2(4.0, 0.0) };
+		painter.line_segment([a, b], stroke);
+		painter.line_segment([a - tick, a + tick], stroke);
+		painter.line_segment([b - tick, b + tick], stroke);
 	}
 	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == i) else { return };
 	let control = Rect::from_min_size(at.control, at.size);
@@ -2156,9 +2264,15 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 			.retain(|id| placed.iter().any(|(i, _)| e.form.fields[*i].field_id == *id));
 		let mut g = Gestures::default();
 		interact(ui, e, d, &placed, &mut g);
-		let guides = g.drag.as_mut().map(|drag| smart_guides(e, &placed, drag, z, d.snap));
+		// Alt held: no guides, the field goes exactly where it is put
+		let free = ui.input(|x| x.modifiers.alt);
+		let reach = d.snap.then_some(d.grid.size);
+		let guides =
+			g.drag.as_mut()
+				.filter(|_| !free)
+				.map(|drag| smart_guides(e, &placed, drag, z, reach));
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
-		if let (Some(guides), Some(drag)) = (guides.as_deref(), g.drag) {
+		if let (Some(guides), Some(drag)) = (&guides, g.drag) {
 			paint_guides(ui, e, page, &placed, guides, drag, z);
 		}
 		ghost(ui, d, page, page_id, z);
@@ -3381,6 +3495,27 @@ mod tests {
 
 	fn ids(e: &Entry, names: &[&str]) -> Vec<i64> {
 		names.iter().map(|n| e.form.field(n).unwrap().field_id).collect()
+	}
+
+	#[test]
+	fn equal_spacing_and_like_to_like_alignment() {
+		let r = |x: f32, w: f32| Rect::from_min_size(pos2(x, 100.0), vec2(w, 20.0));
+		// two fields 30 apart; a third dropped 3 px off the same gap after them
+		let row = [r(0.0, 50.0), r(80.0, 50.0)];
+		let (shift, gaps) = equal_gap(&row, r(163.0, 40.0), true, 4.0);
+		assert_eq!(shift, Some(-3.0));
+		assert_eq!(gaps.len(), 2, "marks for the snapped spot");
+		let (_, gaps) = equal_gap(&row, r(160.0, 40.0), true, 0.5);
+		assert_eq!(gaps.len(), 2, "both equal gaps are marked");
+		// between two fields: centred in the space
+		let (shift, _) =
+			equal_gap(&[r(0.0, 50.0), r(200.0, 50.0)], r(101.0, 50.0), true, 4.0);
+		assert_eq!(shift, Some(-1.0));
+		// a left edge does not snap to another field's centre
+		let other = [r(0.0, 100.0)];
+		assert_eq!(align_shift(&[r(52.0, 10.0)], &other, true, 4.0), None);
+		assert_eq!(align_shift(&[r(48.0, 4.0)], &other, true, 4.0), Some(0.0));
+		assert_eq!(align_shift(&[r(2.0, 30.0)], &other, true, 4.0), Some(-2.0));
 	}
 
 	#[test]
