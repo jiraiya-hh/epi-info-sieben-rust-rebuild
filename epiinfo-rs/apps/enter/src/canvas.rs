@@ -1978,11 +1978,50 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		let mut g = Gestures::default();
 		interact(ui, e, d, &placed, &mut g);
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
+		ghost(ui, d, page, page_id, z);
 		band_select(ui, e, d, &response, &placed);
 		page_click(ui, e, d, &response, page, page_id);
 		page_menu(&response, e, d, page_id);
 		handle_gestures(e, d, page, page_id, &placed, g);
 	});
+}
+
+/// Where a quick-added question will go: its words (as typed in Properties)
+/// and an outlined box, drawn at the right-clicked spot until it is added.
+fn ghost(ui: &Ui, d: &Designer, page: Rect, page_id: i64, z: f32) {
+	let Some((_, at)) = d.new_position.filter(|(id, _)| *id == page_id && d.panel) else {
+		return;
+	};
+	if d.draft.field_id.is_some() {
+		return;
+	}
+	let accent = ui.visuals().hyperlink_color;
+	let painter = ui.painter_at(page);
+	let words = if d.draft.prompt.trim().is_empty() {
+		"New question"
+	} else {
+		d.draft.prompt.trim()
+	};
+	let font = egui::FontId::proportional(13.0 * z);
+	let start = page.min + at.to_vec2() * z;
+	let text = painter.text(start, egui::Align2::LEFT_TOP, words, font, accent);
+	let input = Rect::from_min_size(
+		pos2(text.right() + 12.0 * z, start.y - 2.0 * z),
+		vec2(160.0 * z, 22.0 * z),
+	);
+	let dashed = egui::Shape::dashed_line(
+		&[
+			input.left_top(),
+			input.right_top(),
+			input.right_bottom(),
+			input.left_bottom(),
+			input.left_top(),
+		],
+		egui::Stroke::new(1.5, accent),
+		6.0,
+		4.0,
+	);
+	painter.extend(dashed);
 }
 
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {

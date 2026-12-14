@@ -1444,6 +1444,31 @@ fn field_icon(ui: &egui::Ui, kind: FieldType) -> egui::Image<'static> {
 	icons::image(ui, icon, Size::Large)
 }
 
+/// One button showing the field's type; it opens the grouped choices, so
+/// the question stays near the top and the page stays in view.
+fn type_button(ui: &mut egui::Ui, kind: &mut FieldType) {
+	let label = TYPE_GROUPS
+		.iter()
+		.flat_map(|(_, tiles)| tiles.iter())
+		.find(|(t, _)| t == kind)
+		.map_or_else(|| kind.label().to_string(), |(_, l)| (*l).to_string());
+	let icon = field_icon(ui, *kind);
+	let before = *kind;
+	egui::containers::menu::MenuButton::from_button(egui::Button::image_and_text(
+		icon,
+		format!("{label}  ▾"),
+	))
+	.ui(ui, |ui| {
+		ui.set_width(460.0);
+		type_tiles(ui, kind, ui.max_rect().right());
+		if *kind != before {
+			ui.close();
+		}
+	})
+	.0
+	.on_hover_text("Change the type of field");
+}
+
 fn type_tiles(ui: &mut egui::Ui, kind: &mut FieldType, right: f32) {
 	ui.set_width((right - ui.cursor().left()).max(0.0));
 	for &(group, tiles) in TYPE_GROUPS {
@@ -1478,10 +1503,9 @@ fn type_group(ui: &mut egui::Ui, kind: &mut FieldType, group: &str, tiles: &[(Fi
 /// True when Enter was pressed in the question box (adds a new field).
 fn draft_grid(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form, new: bool) -> bool {
 	let mut enter_adds = false;
-	let right = ui.max_rect().right().min(ui.clip_rect().right());
 	egui::Grid::new("draft").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 		ui.label("Type");
-		ui.vertical(|ui| type_tiles(ui, &mut d.draft.kind, right));
+		type_button(ui, &mut d.draft.kind);
 		ui.end_row();
 		// the question first, as on the paper form; the name follows it
 		ui.label(if d.draft.kind == FieldType::Label { "Text" } else { "Question" });

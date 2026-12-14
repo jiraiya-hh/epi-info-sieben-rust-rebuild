@@ -2243,9 +2243,13 @@ Backup file: {}",
 		if let Ok(f) = e.project.form_names() {
 			self.forms = f;
 		}
-		egui::Panel::left("design-outline").resizable(true).default_size(250.0).show(
-			ui,
-			|ui| {
+		// one side panel at a time: while Properties is open the page gets
+		// the outline's room (the canvas is where the work is)
+		let properties_open = d.panel && d.arrange && !d.show_preview;
+		egui::Panel::left("design-outline")
+			.resizable(true)
+			.default_size(250.0)
+			.show_collapsible(ui, &mut !properties_open, |ui| {
 				ui.horizontal(|ui| {
 					if ui.selectable_label(d.arrange && !d.show_preview, "Page")
 						.clicked() && design::leave(e, d)
@@ -2271,8 +2275,7 @@ Backup file: {}",
 				});
 				egui::ScrollArea::vertical()
 					.show(ui, |ui| design::outline(ui, e, d));
-			},
-		);
+			});
 		if d.arrange && !d.show_preview {
 			if d.panel {
 				properties_panel(ui, e, d);
@@ -2325,7 +2328,7 @@ Backup file: {}",
 /// Properties beside the page: new and changed fields are filled in here
 /// while the page stays in view (Epi Info 7's Field Definition, docked).
 fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) {
-	egui::Panel::right("design-properties").resizable(true).default_size(420.0).show(
+	egui::Panel::right("design-properties").resizable(true).default_size(340.0).show(
 		ui,
 		|ui| {
 			ui.horizontal(|ui| {
@@ -3870,6 +3873,13 @@ fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_p
 		app.mode = Mode::Design;
 		app.designer.page = e.page;
 		app.designer.panel = field_picker;
+		if field_picker {
+			// as after a right-click → New Field on an empty spot
+			app.designer.new_position =
+				e.form.pages
+					.get(e.page)
+					.map(|p| (p.page_id, egui::pos2(300.0, 330.0)));
+		}
 		if let Some(page) = e.form.pages.get(e.page).filter(|_| tab_order) {
 			app.designer.tabs.show_on(page.page_id);
 		}
