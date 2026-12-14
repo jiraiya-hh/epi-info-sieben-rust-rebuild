@@ -115,10 +115,15 @@ pub fn report(
 				.fold(0.0, f32::max) + 12.0
 		})
 		.collect();
-	let table = egui::Grid::new(ui.next_auto_id()).striped(true).show(ui, |ui| {
+	// header rows get a band across the whole table, painted under the text
+	let bands: Vec<_> =
+		header_rows.iter().map(|_| ui.painter().add(egui::Shape::Noop)).collect();
+	let mut band_rows = vec![egui::Rect::NOTHING; header_rows.len()];
+	let table = egui::Grid::new(ui.next_auto_id()).spacing([20.0, 4.0]).show(ui, |ui| {
 		for (r, row) in rows.iter().enumerate() {
+			let band = header_rows.iter().position(|&h| h == r);
 			for (c, cell) in row.iter().enumerate() {
-				let header = header_rows.contains(&r);
+				let header = band.is_some();
 				let mut text = egui::RichText::new(cell).monospace();
 				if header {
 					text = text.strong();
@@ -128,17 +133,31 @@ pub fn report(
 				} else {
 					egui::Layout::right_to_left(egui::Align::Center)
 				};
-				ui.allocate_ui_with_layout(
+				let cell = ui.allocate_ui_with_layout(
 					egui::vec2(widths[c], ui.spacing().interact_size.y),
 					layout,
 					|ui| {
 						ui.add(egui::Label::new(text).truncate());
 					},
 				);
+				if let Some(b) = band {
+					band_rows[b] = band_rows[b].union(cell.response.rect);
+				}
 			}
 			ui.end_row();
 		}
 	});
+	let (left, right) = (table.response.rect.left(), table.response.rect.right());
+	for (idx, rect) in bands.into_iter().zip(band_rows) {
+		if rect.is_positive() {
+			let rect = egui::Rect::from_x_y_ranges(left..=right, rect.y_range())
+				.expand2(egui::vec2(0.0, 2.0));
+			ui.painter().set(
+				idx,
+				egui::Shape::rect_filled(rect, 0.0, ui.visuals().faint_bg_color),
+			);
+		}
+	}
 	table.response.context_menu(|ui| {
 		if ui.button("Copy as text").clicked() {
 			ui.ctx().copy_text(plain.trim().to_owned());
