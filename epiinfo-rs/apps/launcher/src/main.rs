@@ -28,49 +28,49 @@ struct Tool {
 const TOOLS: [Tool; 7] = [
 	Tool {
 		title: "Create Forms",
-		what: "Questions, pages and checks",
+		what: "Design questions, pages and checks for a form.",
 		exe: "epi-enter",
 		mac_app: "Epi Info Enter",
 		args: &["--design"],
 	},
 	Tool {
 		title: "Enter Data",
-		what: "Type records into a form",
+		what: "Type records, browse them and search the data.",
 		exe: "epi-enter",
 		mac_app: "Epi Info Enter",
 		args: &[],
 	},
 	Tool {
 		title: "Classic Analysis",
-		what: "FREQ, TABLES and MEANS",
+		what: "Run READ, FREQ, TABLES, MEANS and more.",
 		exe: "epi-analysis",
 		mac_app: "Epi Info Analysis",
 		args: &[],
 	},
 	Tool {
 		title: "Visual Dashboard",
-		what: "Tables and charts as cards",
+		what: "Tables and charts as cards on one page.",
 		exe: "epi-dashboard",
 		mac_app: "Epi Info Dashboard",
 		args: &[],
 	},
 	Tool {
 		title: "Create Maps",
-		what: "Areas or points on a map",
+		what: "Map data by area shading or by points.",
 		exe: "epi-dashboard",
 		mac_app: "Epi Info Dashboard",
 		args: &["--map"],
 	},
 	Tool {
 		title: "StatCalc",
-		what: "Sample size and summary statistics",
+		what: "Sample size, power and summary-data calculators.",
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
 		args: &[],
 	},
 	Tool {
 		title: "Nutritional Anthropometry",
-		what: "Child growth scores for one visit",
+		what: "Child growth scores for one visit.",
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
 		args: &["--anthstat"],
@@ -142,11 +142,13 @@ struct Shot {
 	done: Arc<AtomicBool>,
 }
 
-/// Widest a start-page tile grows, and the space between tiles.
-const TILE_MAX: f32 = 380.0;
-/// Extra room in the centred start-page column.
-const BAND_LABEL: f32 = 96.0;
-const TILE_H: f32 = 122.0;
+/// Full start-page cards, and the space between them.
+const TILE_W: f32 = 240.0;
+const TILE_H: f32 = 96.0;
+const TILE_GAP: f32 = 12.0;
+/// Widest the title and Recent projects column grows: the card grid, so the
+/// title, the cards and Recent projects share one left edge.
+const HOME_MAX: f32 = 2.0 * TILE_W + TILE_GAP;
 /// A slim tile in a shorter window: icon, title and line in one row.
 const SLIM_H: f32 = 48.0;
 
@@ -157,7 +159,6 @@ enum Look {
 	Slim,
 	Buttons,
 }
-const TILE_GAP: f32 = 12.0;
 
 impl App {
 	fn new(shot: Option<PathBuf>) -> App {
@@ -305,7 +306,7 @@ impl App {
 			ctx.input(|i| (i.viewport().inner_rect, i.viewport().monitor_size));
 		let (Some(inner), Some(monitor)) = (inner, monitor) else { return };
 		self.sized = true;
-		let want = egui::vec2(inner.width().max(960.0), 860.0).min(monitor * 0.92);
+		let want = egui::vec2(inner.width().max(900.0), 760.0).min(monitor * 0.92);
 		if inner.height() + 1.0 < want.y || inner.width() + 1.0 < want.x {
 			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
 		}
@@ -314,7 +315,7 @@ impl App {
 	/// The start page: the tools, then the recent projects.
 	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		// one centred column: the band's label, then two tiles
-		let col = ui.available_width().min(BAND_LABEL + 2.0 * TILE_MAX + TILE_GAP);
+		let col = ui.available_width().min(HOME_MAX);
 		let margin = (ui.available_width() - col) / 2.0;
 		ui.horizontal_top(|ui| {
 			ui.add_space(margin);
@@ -328,25 +329,20 @@ impl App {
 	/// The start page inside its column.
 	fn home_column(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		let short = ui.available_height() < 500.0;
-		ui.add_space(if short { 4.0 } else { 20.0 });
+		ui.add_space(if short { 4.0 } else { 12.0 });
 		// the name at the top left, where Epi Info 7 has its logo
-		ui.horizontal(|ui| {
-			ui.label(egui::RichText::new("Epi Info Sieben")
-				.heading()
-				.color(accent(ui)));
-			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-				ui.label(egui::RichText::new(format!(
-					"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux · {}",
-					env!("CARGO_PKG_VERSION")
-				))
-				.weak());
-			});
-		});
-		ui.add_space(if short { 4.0 } else { 18.0 });
+		ui.label(egui::RichText::new("Epi Info Sieben").heading().color(accent(ui)));
+		ui.label(egui::RichText::new(format!(
+			"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux · {}",
+			env!("CARGO_PKG_VERSION")
+		))
+		.size(epi_ui::fonts::SMALL)
+		.weak());
+		ui.add_space(if short { 4.0 } else { 12.0 });
 
 		self.tool_tiles(ui);
 
-		ui.add_space(14.0);
+		ui.add_space(8.0);
 		ui.horizontal(|ui| {
 			epi_ui::section(ui, "Recent projects");
 			if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
@@ -376,53 +372,58 @@ impl App {
 	/// Enter Data; Create Maps, StatCalc), nutrition below, then a shaded
 	/// "ANALYZE DATA" band with Classic and Visual Dashboard.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
-		let gap = TILE_GAP;
-		// a shorter window: slim tiles (icon beside the title); only a tiny
-		// one gets plain buttons
 		let room = ui.available_height();
 		let available_width =
 			ui.available_width().min(ui.clip_rect().right() - ui.cursor().left());
-		let look = if available_width < 560.0 {
-			Look::Buttons
-		} else if room >= 3.0 * (TILE_H + gap) + 64.0 + 150.0 {
+		let columns = if available_width < 2.0 * TILE_W + TILE_GAP { 1 } else { 2 };
+		// full cards: three rows, the Analyze Data band (label + one row) and
+		// about 80 px left for Recent projects
+		let rows = if columns == 2 { 4.0 } else { 7.0 };
+		let full_room = rows * (TILE_H + TILE_GAP) + 40.0 + 80.0;
+		let look = if room >= full_room {
 			Look::Tiles
-		} else if room >= 3.0 * (SLIM_H + 8.0) + 48.0 + 110.0 {
+		} else if room >= 330.0 && (columns == 2 || room >= 420.0) {
 			Look::Slim
 		} else {
 			Look::Buttons
 		};
-		let compact = look == Look::Buttons;
-		let width = ((available_width - gap - ui.spacing().item_spacing.x) / 2.0)
-			.clamp(1.0, TILE_MAX);
-		let grid_width = 2.0 * width + gap;
+		// small buttons always fit two across, even in a narrow window
+		let (columns, width, gap) = match look {
+			Look::Buttons => (2, ((available_width - 4.0) / 2.0).max(80.0), 4.0),
+			_ if columns == 2 => (2, TILE_W, TILE_GAP),
+			_ => (1, available_width.min(TILE_W), TILE_GAP),
+		};
+		let grid_width = columns as f32 * width + (columns - 1) as f32 * gap;
+		let margin = ((available_width - grid_width) / 2.0).max(0.0);
+		ui.horizontal_top(|ui| {
+			ui.add_space(margin);
+			ui.vertical(|ui| {
+				ui.set_width(grid_width);
+				self.tool_grid(ui, width, columns, look);
+			});
+		});
+	}
+
+	fn tool_grid(&mut self, ui: &mut egui::Ui, width: f32, columns: usize, look: Look) {
+		let gap = match look {
+			Look::Tiles => TILE_GAP,
+			Look::Slim => 12.0,
+			Look::Buttons => 4.0,
+		};
 		let tall = match look {
 			Look::Tiles => TILE_H,
 			Look::Slim => SLIM_H,
 			Look::Buttons => 28.0,
 		};
-		let row_gap = if look == Look::Tiles { gap } else { 6.0 };
+		let compact = look == Look::Buttons;
+		let grid_width = columns as f32 * width + (columns - 1) as f32 * gap;
 		let mut picked = None;
-		for row in [[0, 1], [4, 5]] {
-			ui.horizontal(|ui| {
-				picked = Self::tile_row(ui, &row, width, tall, look).or(picked);
-			});
-			ui.add_space(row_gap);
-		}
-		ui.horizontal(|ui| {
-			let size = egui::vec2(grid_width, if compact { 28.0 } else { SLIM_H });
-			let nutrition = &TOOLS[6];
-			let clicked = if compact {
-				ui.add_sized(size, egui::Button::new(nutrition.title))
-					.on_hover_text(nutrition.what)
-					.clicked()
-			} else {
-				Self::slim_tile(ui, nutrition, 6, size)
-			};
-			if clicked {
-				picked = Some(&TOOLS[6]);
+		for group in [&[0, 1][..], &[4, 5][..], &[6][..]] {
+			for row in group.chunks(columns) {
+				picked = Self::tile_row(ui, row, width, tall, look).or(picked);
+				ui.add_space(gap);
 			}
-		});
-		ui.add_space(row_gap + 4.0);
+		}
 		// the Analyze Data band
 		let label = egui::RichText::new("Analyze Data")
 			.heading()
@@ -436,8 +437,14 @@ impl App {
 				ui.vertical_centered(|ui| {
 					ui.label(label);
 				});
-				ui.add_space(row_gap);
-				picked = Self::tile_row(ui, &[2, 3], width, tall, look).or(picked);
+				ui.add_space(4.0);
+				for (n, row) in [2, 3].chunks(columns).enumerate() {
+					if n > 0 {
+						ui.add_space(gap);
+					}
+					picked = Self::tile_row(ui, row, width, tall, look)
+						.or(picked);
+				}
 			});
 		if let Some(t) = picked {
 			self.start(t, None);
@@ -453,7 +460,11 @@ impl App {
 		look: Look,
 	) -> Option<&'static Tool> {
 		ui.horizontal(|ui| {
-			ui.spacing_mut().item_spacing.x = TILE_GAP;
+			ui.spacing_mut().item_spacing.x = match look {
+				Look::Tiles => TILE_GAP,
+				Look::Slim => 12.0,
+				Look::Buttons => 4.0,
+			};
 			let mut picked = None;
 			for &i in row {
 				let t = &TOOLS[i];
@@ -506,7 +517,7 @@ impl App {
 	}
 
 	/// A tile as on Epi Info 7's start page: a round coloured icon, the
-	/// title in Title Case, one line saying what it is for.
+	/// title beside it in Title Case, and a sentence below in at most two lines.
 	fn tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
 		let resp =
@@ -521,31 +532,39 @@ impl App {
 			v.widgets.noninteractive.bg_stroke,
 			egui::StrokeKind::Inside,
 		);
-		let centre = egui::pos2(rect.center().x, rect.top() + 30.0);
+		let centre = egui::pos2(rect.left() + 26.0, rect.top() + 26.0);
 		tool_icon(ui, i, centre, 18.0);
 		let title = egui::RichText::new(t.title)
 			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
 			.size(epi_ui::fonts::SECTION)
 			.color(accent(ui));
-		let what = egui::RichText::new(t.what)
-			.size(epi_ui::fonts::SMALL)
-			.color(v.weak_text_color());
+		let weak = v.weak_text_color();
+		let title_rect = egui::Rect::from_min_max(
+			egui::pos2(rect.left() + 52.0, rect.top() + 8.0),
+			egui::pos2(rect.right() - 8.0, rect.top() + 52.0),
+		);
+		let mut heading = ui.new_child(
+			egui::UiBuilder::new()
+				.max_rect(title_rect)
+				.layout(egui::Layout::top_down(egui::Align::LEFT)),
+		);
+		heading.add(egui::Label::new(title).selectable(false).wrap());
+		let what = egui::RichText::new(t.what).size(epi_ui::fonts::SMALL).color(weak);
 		let text = egui::Rect::from_min_max(
-			egui::pos2(rect.left() + 12.0, centre.y + 24.0),
-			rect.max - egui::vec2(12.0, 6.0),
+			egui::pos2(rect.left() + 12.0, rect.top() + 50.0),
+			rect.max - egui::vec2(12.0, 8.0),
 		);
 		let mut child = ui.new_child(
 			egui::UiBuilder::new()
 				.max_rect(text)
-				.layout(egui::Layout::top_down(egui::Align::Center)),
+				.layout(egui::Layout::top_down(egui::Align::LEFT)),
 		);
-		child.spacing_mut().item_spacing.y = 2.0;
-		child.add(egui::Label::new(title).selectable(false).sense(egui::Sense::hover()));
-		child.add(egui::Label::new(what).selectable(false).truncate());
+		child.add(egui::Label::new(what).selectable(false).wrap());
 		resp.clicked()
 	}
 
-	/// A low, wide tile: icon, title and line side by side.
+	/// A low tile for a shorter window: icon and title; the description is
+	/// the hover text.
 	fn slim_tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
 		let resp =
@@ -560,32 +579,17 @@ impl App {
 			v.widgets.noninteractive.bg_stroke,
 			egui::StrokeKind::Inside,
 		);
-		let centre = egui::pos2(rect.left() + 32.0, rect.center().y);
-		tool_icon(ui, i, centre, 15.0);
+		let centre = egui::pos2(rect.left() + 24.0, rect.center().y);
+		tool_icon(ui, i, centre, 14.0);
 		let font =
-			egui::FontId::new(16.0, egui::FontFamily::Name(epi_ui::fonts::BOLD.into()));
-		let r = ui.painter().text(
-			centre + egui::vec2(28.0, 0.0),
+			egui::FontId::new(15.0, egui::FontFamily::Name(epi_ui::fonts::BOLD.into()));
+		ui.painter().text(
+			centre + egui::vec2(24.0, 0.0),
 			egui::Align2::LEFT_CENTER,
 			t.title,
 			font,
 			accent(ui),
 		);
-		let weak = v.weak_text_color();
-		let line_rect = egui::Rect::from_min_max(
-			egui::pos2(r.right() + 14.0, rect.top()),
-			egui::pos2(rect.right() - 8.0, rect.bottom()),
-		);
-		let mut child = ui.new_child(
-			egui::UiBuilder::new()
-				.max_rect(line_rect)
-				.layout(egui::Layout::left_to_right(egui::Align::Center)),
-		);
-		child.add(egui::Label::new(
-			egui::RichText::new(t.what).size(epi_ui::fonts::SMALL).color(weak),
-		)
-		.selectable(false)
-		.truncate());
 		resp.clicked()
 	}
 }
@@ -685,7 +689,7 @@ fn main() -> eframe::Result {
 	let options = eframe::NativeOptions {
 		viewport: egui::ViewportBuilder::default()
 			.with_title("Epi Info Sieben")
-			.with_inner_size([960.0, 860.0])
+			.with_inner_size([900.0, 760.0])
 			.with_min_inner_size([420.0, 420.0]),
 		persist_window: shot.is_none(),
 		persistence_path: epi_ui::portable::settings(&portable, "launcher"),
