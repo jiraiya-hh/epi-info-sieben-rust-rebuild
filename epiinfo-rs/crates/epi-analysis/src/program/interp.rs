@@ -2357,6 +2357,54 @@ impl Session {
 		Ok(())
 	}
 
+	/// Normal Q–Q plots, with optional groups and one graph per stratum.
+	fn graph_qq(
+		&mut self,
+		line: usize,
+		g: &super::parser::GraphSpec,
+		cur: &Dataset,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let parts = match &g.strata {
+			None => vec![(String::new(), cur.clone())],
+			Some(sv) => graph_strata(line, cur, sv)?,
+		};
+		for (stratum, data) in parts {
+			let (charts, missing) =
+				crate::graph::normal_qq(&data, &g.var, g.by.as_deref())
+					.map_err(|e| fail(e.to_string()))?;
+			for mut chart in charts {
+				let n = match &chart.kind {
+					epi_graph::Kind::Scatter { points, .. } => points.len(),
+					_ => 0,
+				};
+				if let Some(t) = &g.title {
+					chart.title = t.clone();
+				}
+				if !stratum.is_empty() {
+					chart.title = format!("{} ({stratum})", chart.title);
+				}
+				if let Some(t) = &g.x_title {
+					chart.x_title = t.clone();
+				}
+				if let Some(t) = &g.y_title {
+					chart.y_title = t.clone();
+				}
+				let note = if missing > 0 {
+					format!(" ({missing} with a missing value left out)")
+				} else {
+					String::new()
+				};
+				self.say(format!(
+					"\n  {}\n  {n} records plotted{note}\n",
+					chart.title
+				));
+				self.add_graph(chart);
+			}
+		}
+		Ok(())
+	}
+
 	/// Graph command (one arm of `exec`).
 	fn cmd_graph(&mut self, line: usize, g: &super::parser::GraphSpec) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
@@ -2364,7 +2412,7 @@ impl Session {
 		// WEIGHTVAR: frequency weights, as for FREQ and TABLES
 		let cur = weighted(cur, &g.weight).map_err(&fail)?;
 		use crate::graph::CountChart;
-		let kind = g.kind.to_ascii_lowercase().replace([' ', '-'], "");
+		let kind = g.kind.to_ascii_lowercase().replace([' ', '-', '–'], "");
 		let count_chart = match kind.as_str() {
 			"column" => Some(CountChart::Column),
 			"stackedcolumn" => Some(CountChart::StackedColumn),
@@ -2374,6 +2422,9 @@ impl Session {
 			"pie" => Some(CountChart::Pie),
 			_ => None,
 		};
+		if matches!(kind.as_str(), "normalqq" | "qq" | "qqplot") {
+			return self.graph_qq(line, g, &cur);
+		}
 		if kind == "growthchart" {
 			let (chart, note) = crate::graph::growth_chart(&cur, g).map_err(fail)?;
 			self.say(format!("\n  {}\n  {note}\n", chart.title));

@@ -541,6 +541,51 @@ fn boxplot_matches_r_fixtures() {
 	}
 }
 
+/// Normal Q–Q plots of a number, optionally one panel per `by` group.
+pub fn normal_qq(
+	data: &Dataset,
+	var: &str,
+	by: Option<&str>,
+) -> Result<(Vec<Chart>, u64), GraphError> {
+	let column = |name: &str| {
+		data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()))
+	};
+	let ColumnData::Number(numbers) = &column(var)?.data else {
+		return Err(GraphError::NotNumeric(var.into()));
+	};
+	let group = by.map(column).transpose()?;
+	let mut samples = std::collections::BTreeMap::<String, Vec<f64>>::new();
+	let mut missing = 0;
+	for (i, value) in numbers.iter().enumerate() {
+		let label = group.map_or_else(|| Some(var.into()), |g| g.label(i));
+		if let (Some(name), Some(value)) = (label, value.filter(|v| v.is_finite())) {
+			samples.entry(name).or_default().push(value);
+		} else {
+			missing += 1;
+		}
+	}
+	if samples.is_empty() {
+		return Err(GraphError::NoData);
+	}
+	let charts = samples
+		.into_iter()
+		.map(|(name, values)| {
+			let qq = epi_stats::normality::normal_qq(&values).expect("finite values");
+			let title = by.map_or_else(
+				|| format!("Normal Q–Q plot of {var}"),
+				|g| format!("Normal Q–Q plot of {var}: {g} = {name}"),
+			);
+			Chart {
+				title,
+				x_title: "Theoretical quantiles".into(),
+				y_title: "Sample quantiles".into(),
+				kind: Kind::Scatter { points: qq.points, line: Some(qq.line) },
+			}
+		})
+		.collect();
+	Ok((charts, missing))
+}
+
 /// Scatter of two numeric variables (records missing either are left out).
 pub fn scatter(data: &Dataset, x: &str, y: &str) -> Result<(Chart, u64), GraphError> {
 	let num = |n: &str| -> Result<Vec<Option<f64>>, GraphError> {

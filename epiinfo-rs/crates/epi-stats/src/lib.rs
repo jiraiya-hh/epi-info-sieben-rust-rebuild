@@ -13,6 +13,7 @@ pub mod logistic;
 pub mod matched;
 pub mod means;
 pub mod mxn;
+pub mod normality;
 pub mod poisson;
 pub mod sample_size;
 pub mod stratified;

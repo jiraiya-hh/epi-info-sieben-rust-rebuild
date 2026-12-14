@@ -660,6 +660,23 @@ fn attack_rate_table_after_several_exposures() {
 }
 
 #[test]
+fn normal_qq_by_group_and_stratum() {
+	let dir = setup("normal-qq");
+	let s = run(&dir, "READ {outbreak.csv}\nGRAPH Age * Sex GRAPHTYPE=\"Normal Q-Q\"\n");
+	assert_eq!(s.graphs.len(), 2);
+	for chart in &s.graphs {
+		assert!(chart.title.contains("Normal Q–Q plot of Age: Sex ="));
+		let epi_graph::Kind::Scatter { line, .. } = chart.kind else {
+			panic!("not a Q–Q scatter")
+		};
+		assert!(line.is_some());
+	}
+	let s = run(&dir, "READ {outbreak.csv}\nGRAPH Age GRAPHTYPE=\"Q-Q\" STRATAVAR=Ill\n");
+	assert_eq!(s.graphs.len(), 2);
+	assert!(s.output.contains("1 with a missing value left out"), "{}", s.output);
+}
+
+#[test]
 fn regress_residual_plots() {
 	let dir = setup("residuals");
 	let s = run(&dir, "READ {outbreak.csv}\nREGRESS Age = ID NOINTERCEPT RESIDUALS\n");

@@ -16,6 +16,7 @@
 //! is exact at the fractional df (as R's `t.test`).
 
 use crate::dist::{chi2_sf, f_upper, t_quantile_upper, t_two_sided};
+use crate::normality::{shapiro, Shapiro};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Descriptives {
@@ -35,6 +36,8 @@ pub struct Descriptives {
 	/// t-test of mean = 0 (Epi Info's "T Statistic", n − 1 df).
 	pub t_zero: f64,
 	pub t_zero_p: f64,
+	/// Shapiro–Wilk normality W and p for 3–5000 non-constant values.
+	pub shapiro: Option<Shapiro>,
 }
 
 /// Descriptive statistics of `values` (missing values already removed).
@@ -70,6 +73,7 @@ pub fn describe(values: &[f64]) -> Option<Descriptives> {
 		mode_tied,
 		t_zero,
 		t_zero_p: t_two_sided(t_zero, nf - 1.0),
+		shapiro: shapiro(&v),
 	})
 }
 

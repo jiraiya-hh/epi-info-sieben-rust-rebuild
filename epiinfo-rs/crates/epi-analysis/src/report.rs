@@ -555,7 +555,7 @@ impl FrequencyOutput {
 		}
 		header_rows.push(rows.len());
 		rows.push(vec![
-			group,
+			group.clone(),
 			"Minimum".into(),
 			"25%".into(),
 			"Median".into(),
@@ -573,6 +573,15 @@ impl FrequencyOutput {
 				format!("{}", d.p75),
 				format!("{}", d.max),
 				format!("{}{tie}", d.mode),
+			]);
+		}
+		header_rows.push(rows.len());
+		rows.push(vec![group, "Shapiro–Wilk W".into(), "p-value".into()]);
+		for (label, d) in &m.groups {
+			rows.push(vec![
+				label.clone(),
+				d.shapiro.map_or_else(|| "—".into(), |s| format!("{:.4}", s.w)),
+				d.shapiro.map_or_else(|| "—".into(), |s| p(s.p)),
 			]);
 		}
 		let statistic = if m.tests.is_none() {
@@ -731,6 +740,23 @@ fn means_tests(o: &mut String, m: &MeansResult, t: epi_stats::means::GroupTests)
 	.unwrap();
 }
 
+/// Shapiro–Wilk W and p for each MEANS group, as R's `shapiro.test`.
+fn means_shapiro(o: &mut String, m: &MeansResult, w: usize) {
+	writeln!(o, "\n  Shapiro–Wilk normality test (R: shapiro.test)").unwrap();
+	writeln!(o, "  {:<w$}{:>12}{:>14}", m.by.as_deref().unwrap_or(""), "W", "p").unwrap();
+	for (label, d) in &m.groups {
+		match d.shapiro {
+			Some(s) => {
+				writeln!(o, "  {:<w$}{:>12.4}{:>14}", label, s.w, p(s.p)).unwrap()
+			}
+			None => writeln!(o, "  {:<w$}{:>12}{:>14}", label, "—", "—").unwrap(),
+		}
+	}
+	if m.groups.iter().any(|(_, d)| d.shapiro.is_none()) {
+		writeln!(o, "  (W needs 3–5000 values with some variation)").unwrap();
+	}
+}
+
 pub fn means(m: &MeansResult) -> String {
 	let mut o = String::new();
 	let w =
@@ -777,6 +803,7 @@ pub fn means(m: &MeansResult) -> String {
 		)
 		.unwrap();
 	}
+	means_shapiro(&mut o, m, w);
 	if m.missing > 0 {
 		writeln!(o, "  ({} records with a missing value left out)", m.missing).unwrap();
 	}
@@ -1515,7 +1542,7 @@ fn means_display_has_striped_sections_and_the_t_statistic() {
 	};
 	let result = crate::means::means(&data, "Age", None).unwrap();
 	let display = FrequencyOutput::means(0..0, &result);
-	assert_eq!(display.header_rows, [0, 1, 3]);
+	assert_eq!(display.header_rows, [0, 1, 3, 5]);
 	assert!(display.statistic.starts_with("T statistic "));
 	assert!(display.statistic.contains(" · df 2 · p "));
 	assert!(display.tail.is_empty());

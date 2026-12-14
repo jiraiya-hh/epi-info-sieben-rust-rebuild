@@ -50,3 +50,25 @@ fn means_by_group() {
 	assert!(m.tests.unwrap().t_tests.is_some());
 	assert!(epi_analysis::means(&d, "Ill", None).is_err()); // not numeric
 }
+
+#[test]
+fn means_shapiro_per_group_matches_r() {
+	let values = "1,2,3,4,10";
+	let csv = format!(
+		"Age,Group\n{}",
+		values.split(',')
+			.flat_map(|v| [format!("{v},A\n"), format!("{v},B\n")])
+			.collect::<String>()
+	);
+	let m = epi_analysis::means(&read_csv(csv.as_bytes()).unwrap(), "Age", Some("Group"))
+		.unwrap();
+	// R: shapiro.test(c(1,2,3,4,10)); both groups contain that sample.
+	for (_, d) in &m.groups {
+		let s = d.shapiro.unwrap();
+		assert!((s.w - 0.83578831642099694).abs() < 1e-12);
+		assert!((s.p - 0.15361258376551659).abs() < 1e-12);
+	}
+	let text = epi_analysis::report::means(&m);
+	assert_eq!(text.matches("0.8358").count(), 2, "{text}");
+	assert!(text.contains("Shapiro–Wilk normality test"), "{text}");
+}
