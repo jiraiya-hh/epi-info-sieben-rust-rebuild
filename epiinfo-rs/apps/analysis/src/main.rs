@@ -1510,6 +1510,7 @@ impl App {
 						plain,
 						&t.header_rows,
 						&t.tail,
+						&t.statistic,
 					)
 				});
 			}
@@ -2273,6 +2274,7 @@ mod tests {
 			header_rows: Vec::new(),
 			missing: 0,
 			tail: String::new(),
+			statistic: String::new(),
 			web_table: false,
 		};
 		let blocks = [Block::Frequency(table, "AGE\n  Mean < 40\n".into())];

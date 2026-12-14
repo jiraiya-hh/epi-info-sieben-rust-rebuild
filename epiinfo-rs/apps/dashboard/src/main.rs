@@ -783,6 +783,7 @@ fn card_text(ui: &mut egui::Ui, i: usize, o: &model::CardOut) {
 					&o.text[table.range.clone()],
 					&table.header_rows,
 					&table.tail,
+					&table.statistic,
 				)
 			});
 			start = table.range.end;

@@ -466,6 +466,7 @@ pub struct FrequencyOutput {
 	pub header_rows: Vec<usize>,
 	pub missing: u64,
 	pub tail: String,
+	pub statistic: String,
 	pub web_table: bool,
 }
 
@@ -518,6 +519,7 @@ impl FrequencyOutput {
 			header_rows: vec![0],
 			missing: table.missing,
 			tail: String::new(),
+			statistic: String::new(),
 			web_table: true,
 		}
 	}
@@ -573,23 +575,31 @@ impl FrequencyOutput {
 				format!("{}{tie}", d.mode),
 			]);
 		}
-		if m.tests.is_none() {
+		let statistic = if m.tests.is_none() {
 			let d = &m.groups[0].1;
-			rows.push(vec![
-				"T statistic (mean = 0)".into(),
+			format!(
+				"T statistic {} · df {:.0} · p {}",
 				num(d.t_zero),
-				"df".into(),
-				format!("{:.0}", d.obs - 1.0),
-				"p".into(),
-				p(d.t_zero_p),
-			]);
-		}
+				d.obs - 1.0,
+				p(d.t_zero_p)
+			)
+		} else {
+			String::new()
+		};
 		let tail = m.tests.map_or_else(String::new, |t| {
 			let mut text = String::new();
 			means_tests(&mut text, m, t);
 			text
 		});
-		Self { range, rows, header_rows, missing: m.missing, tail, web_table: false }
+		Self {
+			range,
+			rows,
+			header_rows,
+			missing: m.missing,
+			tail,
+			statistic,
+			web_table: false,
+		}
 	}
 }
 
@@ -1506,7 +1516,8 @@ fn means_display_has_striped_sections_and_the_t_statistic() {
 	let result = crate::means::means(&data, "Age", None).unwrap();
 	let display = FrequencyOutput::means(0..0, &result);
 	assert_eq!(display.header_rows, [0, 1, 3]);
-	assert_eq!(display.rows.last().unwrap()[0], "T statistic (mean = 0)");
+	assert!(display.statistic.starts_with("T statistic "));
+	assert!(display.statistic.contains(" · df 2 · p "));
 	assert!(display.tail.is_empty());
 	assert!(!display.web_table);
 }

@@ -92,21 +92,49 @@ pub fn report(
 	plain: &str,
 	header_rows: &[usize],
 	tail: &str,
+	statistic: &str,
 ) {
 	use eframe::egui;
+	let font = egui::TextStyle::Monospace.resolve(ui.style());
+	let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+	let widths: Vec<f32> = (0..columns)
+		.map(|c| {
+			rows.iter()
+				.filter_map(|row| row.get(c))
+				.map(|cell| {
+					ui.painter().fonts_mut(|f| {
+						f.layout_no_wrap(
+							cell.clone(),
+							font.clone(),
+							ui.visuals().text_color(),
+						)
+						.size()
+						.x
+					})
+				})
+				.fold(0.0, f32::max) + 12.0
+		})
+		.collect();
 	let table = egui::Grid::new(ui.next_auto_id()).striped(true).show(ui, |ui| {
 		for (r, row) in rows.iter().enumerate() {
 			for (c, cell) in row.iter().enumerate() {
-				if header_rows.contains(&r) {
-					ui.strong(cell);
-				} else if c == 0 {
-					ui.label(cell);
-				} else {
-					ui.with_layout(
-						egui::Layout::right_to_left(egui::Align::Center),
-						|ui| ui.monospace(cell),
-					);
+				let header = header_rows.contains(&r);
+				let mut text = egui::RichText::new(cell).monospace();
+				if header {
+					text = text.strong();
 				}
+				let layout = if c == 0 {
+					egui::Layout::left_to_right(egui::Align::Center)
+				} else {
+					egui::Layout::right_to_left(egui::Align::Center)
+				};
+				ui.allocate_ui_with_layout(
+					egui::vec2(widths[c], ui.spacing().interact_size.y),
+					layout,
+					|ui| {
+						ui.add(egui::Label::new(text).truncate());
+					},
+				);
 			}
 			ui.end_row();
 		}
@@ -117,6 +145,12 @@ pub fn report(
 			ui.close();
 		}
 	});
+	if !statistic.is_empty() {
+		egui::Grid::new(ui.next_auto_id()).striped(true).show(ui, |ui| {
+			ui.monospace(statistic);
+			ui.end_row();
+		});
+	}
 	if missing > 0 {
 		ui.label(format!("{missing} missing, excluded"));
 	}

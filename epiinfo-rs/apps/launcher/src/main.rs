@@ -28,7 +28,7 @@ struct Tool {
 const TOOLS: [Tool; 7] = [
 	Tool {
 		title: "Create Forms",
-		what: "Form Designer: questions, pages, check code",
+		what: "Questions, pages and checks",
 		exe: "epi-enter",
 		mac_app: "Epi Info Enter",
 		args: &["--design"],
@@ -42,28 +42,28 @@ const TOOLS: [Tool; 7] = [
 	},
 	Tool {
 		title: "Classic Analysis",
-		what: "READ, FREQ, TABLES, MEANS, GRAPH…",
+		what: "FREQ, TABLES and MEANS",
 		exe: "epi-analysis",
 		mac_app: "Epi Info Analysis",
 		args: &[],
 	},
 	Tool {
 		title: "Visual Dashboard",
-		what: "Cards for tables, charts and line lists, kept live",
+		what: "Tables and charts as cards",
 		exe: "epi-dashboard",
 		mac_app: "Epi Info Dashboard",
 		args: &[],
 	},
 	Tool {
 		title: "Create Maps",
-		what: "Shaded areas or points on a street map",
+		what: "Areas or points on a map",
 		exe: "epi-dashboard",
 		mac_app: "Epi Info Dashboard",
 		args: &["--map"],
 	},
 	Tool {
 		title: "StatCalc",
-		what: "Sample sizes and summary-data calculators",
+		what: "Sample size and summary statistics",
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
 		args: &[],
@@ -394,6 +394,7 @@ impl App {
 		let compact = look == Look::Buttons;
 		let width = ((available_width - gap - ui.spacing().item_spacing.x) / 2.0)
 			.clamp(1.0, TILE_MAX);
+		let grid_width = 2.0 * width + gap;
 		let tall = match look {
 			Look::Tiles => TILE_H,
 			Look::Slim => SLIM_H,
@@ -408,8 +409,7 @@ impl App {
 			ui.add_space(row_gap);
 		}
 		ui.horizontal(|ui| {
-			let size =
-				egui::vec2(2.0 * width + gap, if compact { 28.0 } else { SLIM_H });
+			let size = egui::vec2(grid_width, if compact { 28.0 } else { SLIM_H });
 			let nutrition = &TOOLS[6];
 			let clicked = if compact {
 				ui.add_sized(size, egui::Button::new(nutrition.title))
@@ -432,7 +432,7 @@ impl App {
 			.fill(ui.visuals().faint_bg_color)
 			.inner_margin(egui::Margin::symmetric(0, 6))
 			.show(ui, |ui| {
-				ui.set_width(available_width);
+				ui.set_width(grid_width);
 				ui.vertical_centered(|ui| {
 					ui.label(label);
 				});
