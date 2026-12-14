@@ -129,6 +129,8 @@ struct App {
 	shot: Option<Shot>,
 	/// The Credits window is open.
 	credits: bool,
+	/// The window was checked once for room for the full tiles.
+	sized: bool,
 }
 
 /// `--screenshot out.png`: save the window as PNG, quit.
@@ -171,6 +173,7 @@ impl App {
 				done: Arc::new(AtomicBool::new(false)),
 			}),
 			credits: false,
+			sized: false,
 		}
 	}
 
@@ -288,6 +291,23 @@ impl App {
 		self.credits = open;
 	}
 
+	/// Open tall enough for the full tiles, as Epi Info 7's start window
+	/// shows them: once per start, only growing a window that is too short,
+	/// never past the screen. The size someone chooses later is kept.
+	fn room_for_tiles(&mut self, ctx: &egui::Context) {
+		if self.sized || self.shot.is_some() {
+			return;
+		}
+		let (inner, monitor) =
+			ctx.input(|i| (i.viewport().inner_rect, i.viewport().monitor_size));
+		let (Some(inner), Some(monitor)) = (inner, monitor) else { return };
+		self.sized = true;
+		let want = egui::vec2(inner.width().max(960.0), 860.0).min(monitor * 0.92);
+		if inner.height() + 1.0 < want.y || inner.width() + 1.0 < want.x {
+			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
+		}
+	}
+
 	/// The start page: the tools, then the recent projects.
 	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		// one centred column: the band's label, then two tiles
@@ -305,12 +325,22 @@ impl App {
 	/// The start page inside its column.
 	fn home_column(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		let short = ui.available_height() < 500.0;
-		ui.add_space(if short { 4.0 } else { 36.0 });
-		ui.vertical_centered(|ui| {
-			ui.label(egui::RichText::new("Epi Info Sieben").size(34.0).strong());
-			ui.label(egui::RichText::new(format!("Epi Info 7, rebuilt in Rust · for Windows, Mac and Linux · version {}", env!("CARGO_PKG_VERSION"))).weak());
+		ui.add_space(if short { 4.0 } else { 20.0 });
+		// the name at the top left, where Epi Info 7 has its logo
+		ui.horizontal(|ui| {
+			ui.label(egui::RichText::new("Epi Info Sieben")
+				.size(32.0)
+				.strong()
+				.color(accent(ui)));
+			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+				ui.label(egui::RichText::new(format!(
+					"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux · {}",
+					env!("CARGO_PKG_VERSION")
+				))
+				.weak());
+			});
 		});
-		ui.add_space(if short { 4.0 } else { 28.0 });
+		ui.add_space(if short { 4.0 } else { 18.0 });
 
 		self.tool_tiles(ui);
 
@@ -615,6 +645,7 @@ impl eframe::App for App {
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
+		self.room_for_tiles(&ctx);
 		self.screenshot_step(&ctx);
 		// "Started …" is news for a few seconds, then the line clears
 		if let Some(at) = self.started_at {
