@@ -142,10 +142,10 @@ struct Shot {
 	done: Arc<AtomicBool>,
 }
 
-/// Full start-page cards, and the space between them.
-const TILE_W: f32 = 240.0;
+/// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
+const TILE_W: f32 = 251.0;
 const TILE_H: f32 = 96.0;
-const TILE_GAP: f32 = 12.0;
+const TILE_GAP: f32 = 13.0;
 /// Widest the title and Recent projects column grows: the card grid, so the
 /// title, the cards and Recent projects share one left edge.
 const HOME_MAX: f32 = 2.0 * TILE_W + TILE_GAP;
@@ -352,6 +352,13 @@ impl App {
 		ui.separator();
 		if self.recent.is_empty() {
 			ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
+			if ui.link("Try the sample project")
+				.on_hover_text("Opens a small demo project in Enter Data")
+				.clicked()
+			{
+				let sample = Tool { args: &["--demo"], ..TOOLS[1] };
+				self.start(&sample, None);
+			}
 		}
 		egui::ScrollArea::vertical().show(ui, |ui| self.recent_projects(ui));
 	}

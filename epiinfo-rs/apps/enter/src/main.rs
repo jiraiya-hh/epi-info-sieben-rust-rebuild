@@ -3911,6 +3911,7 @@ fn main() -> eframe::Result {
 	let mut pin_at: Option<String> = None;
 	let mut tab_order = false;
 	let mut field_picker = false;
+	let mut demo = false;
 	let mut import: Option<String> = None;
 	let mut select: Option<String> = None;
 	let mut format: Option<String> = None;
@@ -3924,6 +3925,8 @@ fn main() -> eframe::Result {
 			"--field-picker" => field_picker = true,
 			// --select A,B: those fields selected on the canvas (for screenshots)
 			"--select" => select = args.next(),
+			// the start window's "Try the sample project"
+			"--demo" => demo = true,
 			// --format grid|page|background|font: that Format dialog open (for screenshots)
 			"--format" => format = args.next(),
 			// --preview-to OUT.html: write the page's browser preview and stop (for checks)
@@ -3981,6 +3984,9 @@ fn main() -> eframe::Result {
 				if let (Some(f), Some(_)) = (&form, &app.entry) {
 					app.open_project(Some(f));
 				}
+			}
+			if demo {
+				app.open_demo();
 			}
 			start_page(&mut app, page, design, tab_order, field_picker);
 			screenshot_state(

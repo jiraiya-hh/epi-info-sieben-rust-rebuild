@@ -7,10 +7,12 @@ use std::sync::Arc;
 pub const HEADING: &str = "heading";
 /// Bold body text.
 pub const BOLD: &str = "bold";
-pub const TITLE: f32 = 24.0;
-pub const SECTION: f32 = 17.0;
-pub const BODY: f32 = 15.5;
+/// Type sizes follow a minor-third modular scale (each step x 1.2 from 13).
+pub const TITLE: f32 = 22.5;
+pub const SECTION: f32 = 18.7;
+pub const BODY: f32 = 15.6;
 pub const SMALL: f32 = 13.0;
+/// Spacing sits on the 4/8-point grid.
 pub const SPACE_S: f32 = 4.0;
 pub const SPACE: f32 = 8.0;
 pub const SPACE_L: f32 = 16.0;
