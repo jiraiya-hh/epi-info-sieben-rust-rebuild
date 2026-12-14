@@ -17,44 +17,32 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release (draft)
+## Release notes for 0.1.13
 
-- The Form Designer's page works like Epi Info 7's: fields keep their
-  stored sizes and fonts, group boxes are drawn with their titles, and the
-  page's background colour or picture shows (in Enter too).
-- Select several fields (drag a box, or Ctrl-click) to move them together,
-  align them in a column or on a row, make them the same size, copy, cut,
-  paste or put a group box around them. Undo and Redo cover these.
-- Format menu: Page Setup (with Vertical / Horizontal label alignment), Grid
-  Settings, Background, default prompt and input fonts. Fonts per field in
-  Properties.
-- Tab order: Tabs → Show / Start New / Continue Tab Order, as in Epi Info 7.
-- Fit width draws the page as large as the window allows. Preview opens the
-  page in the browser to try it out.
-- A calm light-blue theme in every window, from Tableau's "Blue Light"
-  palette: soft blue-grey backgrounds, near-white text boxes, pale blue
-  selections; all text passes WCAG AA. Dark and high-contrast themes unchanged.
-- The windows' text is in Selawik, with Segoe UI's look as in Epi Info 7;
-  Burmese stays in Noto Sans Myanmar.
-- Forms made in Epi Info 7 are drawn in their own fonts: the computer's copy
-  of Segoe UI, Microsoft Sans Serif, Tahoma… where it has one (every Windows
-  PC), else Selawik for Segoe UI (Microsoft's open-source font with the same
-  letter widths, bundled under the SIL Open Font License) or Noto Sans sized
-  to the same widths. Text fits its boxes as designed.
-- Epi Info 7 Command Buttons work: they are kept, drawn, placed and resized
-  in the Form Designer (a "Button" field type), and a click in Enter runs the
-  button's Click check code (page buttons with GOTO, the HansensDisease hand
-  and foot chart). Group boxes show their stored colour, and check code can
-  colour them (ASSIGN Group = "ff228b22").
-- StatCalc no longer shows hover explanations of terms; labels and results
-  only, as in Epi Info 7.
-- Closer to Epi Info 7 everywhere: Classic Analysis lists its commands in
-  Epi Info 7's folders (Data, Variables, Select/If, Statistics, Advanced
-  Statistics, Output, User-Defined Commands, User Interaction, Options);
-  right-click the Dashboard to add a gadget, and it shows the record count;
-  Enter lists the pages on the left and its toolbar follows Epi Info 7's
-  (Line Listing, Dashboard, Map, Edit Form); the start window has Create
-  Forms and Enter Data as separate buttons, in Epi Info 7's order.
+Forms made in Epi Info 7 now look and work as they did there.
+
+- **Form Designer page, as in Epi Info 7.** Fields keep their stored sizes,
+  fonts and colours; group boxes have titles; a page's background colour or
+  picture shows, in Enter too. Select several fields (drag a box, or
+  Ctrl-click) to move, align, size, copy, cut, paste or group them; Undo and
+  Redo cover it all. Format menu: Page Setup, Grid Settings, Background,
+  default fonts. Tab order as in Epi Info 7. Fit width fills the window;
+  Preview opens the page in the browser.
+- **Command Buttons work.** Epi Info 7's buttons are kept and drawn, and a
+  click runs the button's check code: page buttons, the Hansen's disease
+  hand and foot chart. Check code can colour a group box.
+- **Forms in their own fonts.** The computer's Segoe UI or Microsoft Sans
+  Serif where it has them, else Selawik (Segoe UI's open-source twin) or
+  Noto Sans sized to fit. Text stays inside its boxes.
+- **A calmer look everywhere.** A light blue theme; the Selawik font
+  (Burmese in Noto Sans Myanmar). The start window is laid out like Epi Info
+  7's, with an Analyze Data band, Lucide icons and a Credits page. No CDC
+  artwork is used.
+- **Closer to Epi Info 7.** Classic Analysis names its commands as Epi Info
+  7 does (Frequencies, Linear Regression…), with a Graphs folder for each
+  chart type. Right-click the Dashboard to add a gadget. Enter lists pages
+  on the left, with Epi Info 7's toolbar. StatCalc shows results only, no
+  hover notes.
 
 ## Release notes for 0.1.12
 
@@ -66,94 +54,6 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Enter makes a new project from a name and a folder; no more typing a full path. Analysis guide: docs/analysis-explained.md.
 - Analysis explains when to remove angle brackets around a variable name.
 - SELECT with variable names but no condition says it needs one, with an example, and points to LIST.
-
-## Release notes for 0.1.11
-
-For field teams:
-
-- **Bring in records** now handles whole projects. Forms that exist only in
-  the other copy come across with their records. Grid rows join their
-  parent record. Linked forms keep their links. It all happens in one step,
-  so a problem leaves the project as it was.
-- **Pick lists:** tab to a list and type a letter to pick a choice; type it
-  again for the next match.
-- **Faster on large projects:** Find in Enter takes seconds, not most of a
-  minute; the Dashboard refreshes and opens faster; Analysis reuses the
-  READ preview instead of reading the file twice.
-
-For analysis:
-
-- `REGRESS … RESIDUALS` draws residuals against fitted values and a normal
-  Q–Q plot, to check the model.
-- Hover over a command in Analysis to see what it does, with an example.
-- A **command reference** puts every Analysis command and function beside
-  Epi Info 7, says where they differ, and links to the page in CDC's guide
-  ([docs/commands.html](docs/commands.html)).
-
-Tidier screens:
-
-- The start window sits in the middle of the screen.
-- The Form Designer's three columns no longer overlap; long field names end
-  in "…".
-- Enter shows one notice at a time, and the path box shows the file name
-  (the full path on hover).
-- The Dashboard's two Open buttons are now "Open…" (data) and
-  "Open dashboard…".
-
-If something goes wrong:
-
-- After a crash, the next start offers the report to read or copy, or a
-  GitHub issue draft. Help → Report a problem does the same. The report
-  holds where the program failed, not your data.
-
-## Release notes for 0.1.10
-
-For field teams:
-
-- **Back up project** (Enter → More) writes a dated copy, to a USB stick if
-  you like. A note appears when there has been no backup for a week.
-- **Bring in records** adds the records from a copy of the project used on
-  another laptop. Records match by their ID, so doing it twice adds
-  nothing; the copy saved last wins; a backup is made first. A record whose
-  patient ID is already used is left out and named, for you to check.
-- **Export to Excel** writes a form's records with Yes/No and list labels,
-  not codes.
-- **Dates the local way:** Display → Typing dates (DD/MM/YYYY, MM/DD/YYYY or
-  YYYY-MM-DD). The box shows the date in words, such as "10 Dec 2026", so it
-  can't be misread. Projects always store YYYY-MM-DD.
-- **Outbreaks:** `TABLES Food1 Food2 … ILL` ends with one attack-rate table
-  for all foods. The Form Designer's **+ Case classification** adds
-  Confirmed, Probable, Suspected and Not a case.
-
-From a field test on a Mac, with Epi Info 7's EColi project:
-
-- Leaving a record that isn't saved (for the Dashboard, a map or the
-  designer) asks Save, Don't save or Cancel. Nothing is saved or refused
-  silently.
-- A checkbox left unticked counts as No, as in Epi Info 7, so check code
-  such as EColi's fever warning works.
-- Imported Epi Info 7 forms no longer run off the right edge.
-- Open… takes Epi Info 7 projects and says where the copy went.
-- A red message goes as soon as the field is fixed.
-- Analysis: RECODE on one line; commands from the list never split a line;
-  no long decimal tails (3, not 3.0000000000000004); LOGISTIC columns stay
-  apart; graphs fit the window; a box plot by STRATAVAR puts the groups
-  side by side; the READ dialog remembers the last file.
-- The start window doesn't open a second copy of a tool that is open.
-- A form made from a spreadsheet shows its fields before it is made.
-
-Also:
-
-- Large files: a LIST of 287,783 records takes under 2 seconds (it took
-  minutes), and commands use far less memory
-  ([benchmark](benchmarks/large/README.md)).
-- Fisher's exact test on larger tables gives exactly the same p-value
-  every time.
-- The pin picker can show a street map underneath (your choice).
-- The code follows one style throughout, with no warnings from Rust's
-  checker.
-
-Earlier releases: [docs/release-notes.md](docs/release-notes.md).
 
 ## What's in it
 

@@ -4,6 +4,94 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.11
+
+For field teams:
+
+- **Bring in records** now handles whole projects. Forms that exist only in
+  the other copy come across with their records. Grid rows join their
+  parent record. Linked forms keep their links. It all happens in one step,
+  so a problem leaves the project as it was.
+- **Pick lists:** tab to a list and type a letter to pick a choice; type it
+  again for the next match.
+- **Faster on large projects:** Find in Enter takes seconds, not most of a
+  minute; the Dashboard refreshes and opens faster; Analysis reuses the
+  READ preview instead of reading the file twice.
+
+For analysis:
+
+- `REGRESS … RESIDUALS` draws residuals against fitted values and a normal
+  Q–Q plot, to check the model.
+- Hover over a command in Analysis to see what it does, with an example.
+- A **command reference** puts every Analysis command and function beside
+  Epi Info 7, says where they differ, and links to the page in CDC's guide
+  ([docs/commands.html](docs/commands.html)).
+
+Tidier screens:
+
+- The start window sits in the middle of the screen.
+- The Form Designer's three columns no longer overlap; long field names end
+  in "…".
+- Enter shows one notice at a time, and the path box shows the file name
+  (the full path on hover).
+- The Dashboard's two Open buttons are now "Open…" (data) and
+  "Open dashboard…".
+
+If something goes wrong:
+
+- After a crash, the next start offers the report to read or copy, or a
+  GitHub issue draft. Help → Report a problem does the same. The report
+  holds where the program failed, not your data.
+
+## Release notes for 0.1.10
+
+For field teams:
+
+- **Back up project** (Enter → More) writes a dated copy, to a USB stick if
+  you like. A note appears when there has been no backup for a week.
+- **Bring in records** adds the records from a copy of the project used on
+  another laptop. Records match by their ID, so doing it twice adds
+  nothing; the copy saved last wins; a backup is made first. A record whose
+  patient ID is already used is left out and named, for you to check.
+- **Export to Excel** writes a form's records with Yes/No and list labels,
+  not codes.
+- **Dates the local way:** Display → Typing dates (DD/MM/YYYY, MM/DD/YYYY or
+  YYYY-MM-DD). The box shows the date in words, such as "10 Dec 2026", so it
+  can't be misread. Projects always store YYYY-MM-DD.
+- **Outbreaks:** `TABLES Food1 Food2 … ILL` ends with one attack-rate table
+  for all foods. The Form Designer's **+ Case classification** adds
+  Confirmed, Probable, Suspected and Not a case.
+
+From a field test on a Mac, with Epi Info 7's EColi project:
+
+- Leaving a record that isn't saved (for the Dashboard, a map or the
+  designer) asks Save, Don't save or Cancel. Nothing is saved or refused
+  silently.
+- A checkbox left unticked counts as No, as in Epi Info 7, so check code
+  such as EColi's fever warning works.
+- Imported Epi Info 7 forms no longer run off the right edge.
+- Open… takes Epi Info 7 projects and says where the copy went.
+- A red message goes as soon as the field is fixed.
+- Analysis: RECODE on one line; commands from the list never split a line;
+  no long decimal tails (3, not 3.0000000000000004); LOGISTIC columns stay
+  apart; graphs fit the window; a box plot by STRATAVAR puts the groups
+  side by side; the READ dialog remembers the last file.
+- The start window doesn't open a second copy of a tool that is open.
+- A form made from a spreadsheet shows its fields before it is made.
+
+Also:
+
+- Large files: a LIST of 287,783 records takes under 2 seconds (it took
+  minutes), and commands use far less memory
+  ([benchmark](benchmarks/large/README.md)).
+- Fisher's exact test on larger tables gives exactly the same p-value
+  every time.
+- The pin picker can show a street map underneath (your choice).
+- The code follows one style throughout, with no warnings from Rust's
+  checker.
+
+Earlier releases: [docs/release-notes.md](docs/release-notes.md).
+
 ## Release notes for 0.1.9
 
 - Opens Epi Info 7 projects as they are: `.prj` project files and Access 2007 `.accdb` as well as `.mdb`. CDC's own sample programs run from start to end.
