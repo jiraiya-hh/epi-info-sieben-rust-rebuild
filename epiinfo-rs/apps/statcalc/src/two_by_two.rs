@@ -186,7 +186,7 @@ fn input_grid(ui: &mut egui::Ui, k: usize, cells: &mut [String; 4], parsed: Opti
 /// Crude vs adjusted estimates and the Mantel–Haenszel test.
 fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 	let pct = (r.crude.confidence * 100.0).round();
-	ui.label(RichText::new("Summary: crude and adjusted").heading().size(16.0));
+	epi_ui::section(ui, "Summary: crude and adjusted");
 	ui.add_space(4.0);
 	egui::Grid::new("strata_summary")
 		.striped(true)
@@ -299,7 +299,7 @@ fn total(v: Option<f64>) -> String {
 fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	let pct = (r.confidence * 100.0).round();
 
-	ui.label(RichText::new("Measures of association").heading().size(16.0));
+	epi_ui::section(ui, "Measures of association");
 	ui.add_space(4.0);
 	egui::Grid::new("estimates").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
 		ui,
@@ -350,7 +350,7 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	);
 
 	ui.add_space(16.0);
-	ui.label(RichText::new("Statistical tests").heading().size(16.0));
+	epi_ui::section(ui, "Statistical tests");
 	ui.add_space(4.0);
 	egui::Grid::new("tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
 		ui,

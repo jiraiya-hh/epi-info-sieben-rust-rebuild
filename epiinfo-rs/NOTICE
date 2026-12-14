@@ -27,11 +27,11 @@ before relying on them.
 OTHER MATERIAL
 
 - Historical NCHS 1977/78 lookup tables come from the Apache-2.0 Epi Info 7 Community Edition source identified above.
-- The start window's tile icons are Lucide icons (https://lucide.dev), ISC
+- The interface icons are Lucide icons (https://lucide.dev), ISC
   License, Copyright (c) Lucide Icons and Contributors; "code" is from the
   Feather project, MIT License, Copyright (c) 2013-present Cole Bemis. Only
-  their stroke colour is changed (to white). Full notices:
-  apps/launcher/assets/icons/LICENSE-Lucide.txt.
+  their stroke colour is changed to match the theme. Full notices:
+  crates/epi-ui/assets/icons/LICENSE-Lucide.txt.
 - No CDC artwork is used: not the Epi Info logo (a CDC trademark), not its icons.
 - Selawik, Noto Sans and Noto Sans Myanmar fonts: SIL Open Font License 1.1
   (OFL-Selawik.txt, OFL-Noto.txt).

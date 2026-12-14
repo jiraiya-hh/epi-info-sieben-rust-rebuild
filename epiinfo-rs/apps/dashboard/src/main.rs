@@ -9,6 +9,7 @@
 mod model;
 
 use eframe::egui;
+use epi_ui::icons::{self, Icon};
 use model::{Card, Dashboard, Kind, Results, AGGS, CHARTS, MAPS};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -314,16 +315,17 @@ impl App {
 				}
 			}
 			ui.separator();
+			let filter_label = if self.dash.filter.trim().is_empty() {
+				"Filters"
+			} else {
+				"Filters · 1"
+			};
 			ui.toggle_value(
 				&mut self.filtering,
-				if self.dash.filter.trim().is_empty() {
-					"Data filters"
-				} else {
-					"Data filters ●"
-				},
+				(icons::image(ui, Icon::Filter, icons::Size::Small), filter_label),
 			);
 			ui.separator();
-			if ui.button("⟳ Refresh")
+			if ui.add(icons::button(ui, Icon::Refresh, "Refresh"))
 				.on_hover_text(
 					"Read the data again (new records from Enter appear)",
 				)
@@ -392,7 +394,7 @@ impl App {
 		let mut changed = false;
 		let mut remove = None;
 		egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| {
-			ui.label(egui::RichText::new("Recoded variables").strong().size(15.0));
+			epi_ui::section(ui, "Recoded variables");
 			ui.label(egui::RichText::new("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.").small().weak());
 			ui.add_space(6.0);
 			for (k, r) in self.dash.recodes.iter_mut().enumerate() {
@@ -772,24 +774,37 @@ fn card_header(
 ) -> Option<(usize, &'static str)> {
 	let mut action = None;
 	ui.horizontal(|ui| {
-		ui.label(egui::RichText::new(card.title()).strong().size(15.0));
+		epi_ui::section(ui, card.title());
 		if !card.filter.trim().is_empty() {
 			ui.label(egui::RichText::new(format!("where {}", card.filter.trim()))
 				.small()
 				.weak());
 		}
 		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-			if ui.small_button("✕").on_hover_text("Remove the card").clicked() {
+			if ui.add(icons::icon_button(ui, Icon::X))
+				.on_hover_text("Remove the card")
+				.clicked()
+			{
 				action = Some((i, "remove"));
 			}
-			if i + 1 < n && ui.small_button("→").on_hover_text("Move later").clicked()
+			if i + 1 < n
+				&& ui.add(icons::icon_button(ui, Icon::ArrowRight))
+					.on_hover_text("Move later")
+					.clicked()
 			{
 				action = Some((i, "down"));
 			}
-			if i > 0 && ui.small_button("←").on_hover_text("Move earlier").clicked() {
+			if i > 0 && ui
+				.add(icons::icon_button(ui, Icon::ArrowLeft))
+				.on_hover_text("Move earlier")
+				.clicked()
+			{
 				action = Some((i, "up"));
 			}
-			if ui.small_button("✎").on_hover_text("Change the card").clicked() {
+			if ui.add(icons::icon_button(ui, Icon::Pencil))
+				.on_hover_text("Change the card")
+				.clicked()
+			{
 				action = Some((i, "edit"));
 			}
 		});
@@ -876,7 +891,8 @@ fn map_file_row(ui: &mut egui::Ui, c: &mut Card, points: bool) -> (bool, bool) {
 			.map(|n| n.to_string_lossy().to_string())
 			.unwrap_or_default();
 		ui.label(if name.is_empty() { "none".to_string() } else { name });
-		if points && !c.file.is_empty() && ui.small_button("✕").clicked() {
+		if points && !c.file.is_empty() && ui.add(icons::icon_button(ui, Icon::X)).clicked()
+		{
 			c.file.clear();
 			changed = true;
 		}
@@ -1440,7 +1456,7 @@ fn value_and_drop(ui: &mut egui::Ui, v: &mut String, width: f32) -> (bool, bool)
 	ui.horizontal(|ui| {
 		let edited =
 			ui.add(egui::TextEdit::singleline(v).desired_width(width)).lost_focus();
-		(edited, ui.small_button("✕").clicked())
+		(edited, ui.add(icons::icon_button(ui, Icon::X)).clicked())
 	})
 	.inner
 }

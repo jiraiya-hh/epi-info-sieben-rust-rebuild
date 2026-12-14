@@ -53,9 +53,7 @@ impl PoissonPanel {
 		let Some((x, lambda)) = ready(ui, self.inputs()) else { return };
 		let t = poisson_tails(x, lambda);
 
-		ui.label(RichText::new("Probability that the number of events is")
-			.heading()
-			.size(16.0));
+		epi_ui::section(ui, "Probability that the number of events is");
 		ui.add_space(4.0);
 		egui::Grid::new("poisson_results")
 			.striped(true)

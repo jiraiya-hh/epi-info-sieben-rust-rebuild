@@ -12,6 +12,7 @@
 
 use eframe::egui;
 use epi_data::project::{comment_code, FieldType, Project};
+use epi_ui::icons::{self, Icon};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -1179,6 +1180,34 @@ Backup file: {}",
 		}
 	}
 
+	fn record_navigation(&mut self, ui: &mut egui::Ui, pos: &str, n: usize) {
+		if ui.add(icons::icon_button(ui, Icon::ChevronsLeft))
+			.on_hover_text("First record")
+			.clicked() && n > 0
+		{
+			self.act("First record", |e| e.go(Position::Record(0)));
+		}
+		if ui.add(icons::icon_button(ui, Icon::ChevronLeft))
+			.on_hover_text("Previous record (Page Up)")
+			.clicked()
+		{
+			self.act("Previous record", Entry::previous);
+		}
+		ui.label(pos);
+		if ui.add(icons::icon_button(ui, Icon::ChevronRight))
+			.on_hover_text("Next record (Page Down)")
+			.clicked()
+		{
+			self.act("Next record", Entry::next);
+		}
+		if ui.add(icons::icon_button(ui, Icon::ChevronsRight))
+			.on_hover_text("Last record")
+			.clicked() && n > 0
+		{
+			self.act("Last record", |e| e.go(Position::Record(e.records.len() - 1)));
+		}
+	}
+
 	fn record_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(e) = &self.entry else { return };
 		let (pos, deleted, changed, n, name) = (
@@ -1194,33 +1223,25 @@ Backup file: {}",
 		ui.horizontal_wrapped(|ui| {
 			ui.label(egui::RichText::new(&name).strong());
 			ui.separator();
-			if ui.selectable_label(self.find.is_some(), "Find…")
-				.on_hover_text("Find records (Ctrl+F)")
-				.clicked()
+			if ui.selectable_label(
+				self.find.is_some(),
+				(icons::image(ui, Icon::Search, icons::Size::Small), "Find…"),
+			)
+			.on_hover_text("Find records (Ctrl+F)")
+			.clicked()
 			{
 				self.toggle_find();
 			}
-			if ui.button("New Record").on_hover_text("New record (Ctrl+N)").clicked() {
+			if ui.add(icons::button(ui, Icon::Plus, "New Record"))
+				.on_hover_text("New record (Ctrl+N)")
+				.clicked()
+			{
 				self.act("New record", |e| e.go(Position::New));
 			}
 			ui.separator();
-			if ui.button("⏮").on_hover_text("First record").clicked() && n > 0 {
-				self.act("First record", |e| e.go(Position::Record(0)));
-			}
-			if ui.button("◀").on_hover_text("Previous record (Page Up)").clicked() {
-				self.act("Previous record", Entry::previous);
-			}
-			ui.label(&pos);
-			if ui.button("▶").on_hover_text("Next record (Page Down)").clicked() {
-				self.act("Next record", Entry::next);
-			}
-			if ui.button("⏭").on_hover_text("Last record").clicked() && n > 0 {
-				self.act("Last record", |e| {
-					e.go(Position::Record(e.records.len() - 1))
-				});
-			}
+			self.record_navigation(ui, &pos, n);
 			ui.separator();
-			if ui.add_enabled(changed, egui::Button::new("Save"))
+			if ui.add_enabled(changed, icons::button(ui, Icon::Save, "Save"))
 				.on_hover_text("Save (Ctrl+S); moving to another record saves too")
 				.clicked()
 			{
@@ -1231,7 +1252,12 @@ Backup file: {}",
 				Some(Position::Record(_))
 			);
 			let del_label = if deleted { "Undelete" } else { "Delete" };
-			if ui.add_enabled(in_record, egui::Button::new(del_label))
+			let delete_button = if deleted {
+				egui::Button::new(del_label)
+			} else {
+				icons::button(ui, Icon::Trash, del_label)
+			};
+			if ui.add_enabled(in_record, delete_button)
 				.on_hover_text(
 					"Deleted records stay in the file and can be restored",
 				)
@@ -3931,6 +3957,7 @@ fn main() -> eframe::Result {
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install_for_forms(&cc.egui_ctx);
+			icons::install(&cc.egui_ctx);
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);
 			}

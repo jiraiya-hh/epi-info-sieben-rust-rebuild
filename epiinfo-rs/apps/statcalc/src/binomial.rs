@@ -67,9 +67,7 @@ impl BinomialPanel {
 		ui.label(format!("Observed: {x} of {n} = {}%", short(observed_pct)));
 		ui.add_space(8.0);
 
-		ui.label(RichText::new("Probability that the number of cases is")
-			.heading()
-			.size(16.0));
+		epi_ui::section(ui, "Probability that the number of cases is");
 		ui.add_space(4.0);
 		egui::Grid::new("binom_results")
 			.striped(true)

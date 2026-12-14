@@ -100,7 +100,7 @@ impl PopulationSurveyPanel {
 			}
 		};
 
-		ui.label(RichText::new("Sample size").heading().size(16.0));
+		epi_ui::section(ui, "Sample size");
 		ui.add_space(4.0);
 		let clustered = s.clusters > 1;
 		egui::Grid::new("survey_results")

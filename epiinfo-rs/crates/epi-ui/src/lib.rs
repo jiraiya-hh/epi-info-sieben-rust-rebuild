@@ -5,12 +5,31 @@ pub mod crash;
 pub mod files;
 pub mod fonts;
 pub mod form_fonts;
+pub mod icons;
 pub mod launch;
 pub mod options;
 pub mod portable;
 pub mod recent;
 pub mod report;
 pub mod settings;
+
+pub fn section(
+	ui: &mut eframe::egui::Ui,
+	text: impl Into<eframe::egui::RichText>,
+) -> eframe::egui::Response {
+	ui.label(text.into().heading().size(fonts::SECTION))
+}
+
+pub fn primary_button(
+	ui: &mut eframe::egui::Ui,
+	text: impl Into<eframe::egui::RichText>,
+) -> eframe::egui::Response {
+	use eframe::egui;
+	let palette = fonts::palette(ui.visuals());
+	ui.add(egui::Button::new(text.into().color(palette.primary_text))
+		.fill(palette.primary)
+		.corner_radius(fonts::RADIUS))
+}
 
 /// Show a result table with numeric columns aligned and its copyable text below.
 pub fn report(ui: &mut eframe::egui::Ui, rows: &[Vec<String>], missing: u64, plain: &str) {

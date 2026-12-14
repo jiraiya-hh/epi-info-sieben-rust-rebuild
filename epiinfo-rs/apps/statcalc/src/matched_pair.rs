@@ -87,7 +87,7 @@ impl MatchedPairPanel {
 			return;
 		};
 
-		ui.label(RichText::new("Odds ratio").heading().size(16.0));
+		epi_ui::section(ui, "Odds ratio");
 		ui.add_space(4.0);
 		egui::Grid::new("mp_or")
 			.striped(true)
@@ -96,7 +96,7 @@ impl MatchedPairPanel {
 			.show(ui, |ui| odds_ratio_rows(ui, &r));
 
 		ui.add_space(16.0);
-		ui.label(RichText::new("Statistical tests").heading().size(16.0));
+		epi_ui::section(ui, "Statistical tests");
 		ui.add_space(4.0);
 		egui::Grid::new("mp_tests")
 			.striped(true)

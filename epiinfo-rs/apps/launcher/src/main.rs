@@ -7,6 +7,7 @@
 //! others with it, and each can still be opened on its own.
 
 use eframe::egui;
+use epi_ui::icons::{self, Icon, Size};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -331,8 +332,7 @@ impl App {
 		// the name at the top left, where Epi Info 7 has its logo
 		ui.horizontal(|ui| {
 			ui.label(egui::RichText::new("Epi Info Sieben")
-				.size(32.0)
-				.strong()
+				.heading()
 				.color(accent(ui)));
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 				ui.label(egui::RichText::new(format!(
@@ -348,7 +348,7 @@ impl App {
 
 		ui.add_space(14.0);
 		ui.horizontal(|ui| {
-			ui.label(egui::RichText::new("Recent projects").size(18.0).strong());
+			epi_ui::section(ui, "Recent projects");
 			if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
 				self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
 			}
@@ -377,11 +377,14 @@ impl App {
 	/// "ANALYZE DATA" band with Classic and Visual Dashboard.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let gap = TILE_GAP;
-		let width = ((ui.available_width() - BAND_LABEL - gap) / 2.0).clamp(1.0, TILE_MAX);
 		// a shorter window: slim tiles (icon beside the title); only a tiny
 		// one gets plain buttons
 		let room = ui.available_height();
-		let look = if room >= 3.0 * (TILE_H + gap) + 64.0 + 150.0 {
+		let available_width =
+			ui.available_width().min(ui.clip_rect().right() - ui.cursor().left());
+		let look = if available_width < 560.0 {
+			Look::Buttons
+		} else if room >= 3.0 * (TILE_H + gap) + 64.0 + 150.0 {
 			Look::Tiles
 		} else if room >= 3.0 * (SLIM_H + 8.0) + 48.0 + 110.0 {
 			Look::Slim
@@ -389,6 +392,10 @@ impl App {
 			Look::Buttons
 		};
 		let compact = look == Look::Buttons;
+		let label_width = if compact { 72.0 } else { BAND_LABEL };
+		let width = ((available_width - label_width - gap - ui.spacing().item_spacing.x)
+			/ 2.0)
+		.clamp(1.0, TILE_MAX);
 		let tall = match look {
 			Look::Tiles => TILE_H,
 			Look::Slim => SLIM_H,
@@ -398,13 +405,13 @@ impl App {
 		let mut picked = None;
 		for row in [[0, 1], [4, 5]] {
 			ui.horizontal(|ui| {
-				ui.add_space(BAND_LABEL);
+				ui.add_space(label_width);
 				picked = Self::tile_row(ui, &row, width, tall, look).or(picked);
 			});
 			ui.add_space(row_gap);
 		}
 		ui.horizontal(|ui| {
-			ui.add_space(BAND_LABEL);
+			ui.add_space(label_width);
 			let size =
 				egui::vec2(2.0 * width + gap, if compact { 28.0 } else { SLIM_H });
 			let nutrition = &TOOLS[6];
@@ -423,7 +430,7 @@ impl App {
 		// the Analyze Data band
 		let band_h = tall + 2.0 * row_gap;
 		let (band, _) = ui.allocate_exact_size(
-			egui::vec2(ui.available_width(), band_h),
+			egui::vec2(available_width, band_h),
 			egui::Sense::hover(),
 		);
 		ui.painter().rect_filled(
@@ -431,15 +438,17 @@ impl App {
 			0.0,
 			ui.visuals().faint_bg_color,
 		);
-		let label =
-			egui::RichText::new("ANALYZE\nDATA").strong().size(15.0).color(accent(ui));
+		let label = egui::RichText::new("ANALYZE\nDATA")
+			.heading()
+			.size(if compact { epi_ui::fonts::SMALL } else { epi_ui::fonts::SECTION })
+			.color(accent(ui));
 		ui.put(
-			egui::Rect::from_min_size(band.min, egui::vec2(BAND_LABEL, band_h)),
+			egui::Rect::from_min_size(band.min, egui::vec2(label_width, band_h)),
 			egui::Label::new(label),
 		);
 		let mut inner =
 			ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
-				band.min + egui::vec2(BAND_LABEL, row_gap),
+				band.min + egui::vec2(label_width, row_gap),
 				band.max,
 			)));
 		picked = Self::tile_row(&mut inner, &[2, 3], width, tall, look).or(picked);
@@ -464,7 +473,7 @@ impl App {
 				let size = egui::vec2(width, height);
 				let clicked = match look {
 					Look::Buttons => ui
-						.add_sized(size, egui::Button::new(t.title))
+						.add_sized(size, egui::Button::new(t.title).wrap())
 						.on_hover_text(t.what)
 						.clicked(),
 					Look::Slim => Self::slim_tile(ui, t, i, size),
@@ -528,9 +537,11 @@ impl App {
 		tool_icon(ui, i, centre, 18.0);
 		let title = egui::RichText::new(t.title.to_uppercase())
 			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
-			.size(17.0)
+			.size(epi_ui::fonts::SECTION)
 			.color(accent(ui));
-		let what = egui::RichText::new(t.what).size(13.0).color(v.weak_text_color());
+		let what = egui::RichText::new(t.what)
+			.size(epi_ui::fonts::SMALL)
+			.color(v.weak_text_color());
 		let text = egui::Rect::from_min_max(
 			egui::pos2(rect.left() + 12.0, centre.y + 24.0),
 			rect.max - egui::vec2(12.0, 6.0),
@@ -592,51 +603,25 @@ fn accent(ui: &egui::Ui) -> egui::Color32 {
 }
 
 /// Each tool's icon: a Lucide symbol (ISC licence, see
-/// assets/icons/README.md) drawn white on a coloured circle, in TOOLS order.
-const ICONS: [(&str, &[u8], egui::Color32); 7] = [
-	(
-		"bytes://forms.svg",
-		include_bytes!("../assets/icons/forms.svg"),
-		egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
-	),
-	(
-		"bytes://enter.svg",
-		include_bytes!("../assets/icons/enter.svg"),
-		egui::Color32::from_rgb(0xD0, 0x5A, 0x22),
-	),
-	(
-		"bytes://classic.svg",
-		include_bytes!("../assets/icons/classic.svg"),
-		egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
-	),
-	(
-		"bytes://dashboard.svg",
-		include_bytes!("../assets/icons/dashboard.svg"),
-		egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
-	),
-	(
-		"bytes://maps.svg",
-		include_bytes!("../assets/icons/maps.svg"),
-		egui::Color32::from_rgb(0x1E, 0x7F, 0x8C),
-	),
-	(
-		"bytes://statcalc.svg",
-		include_bytes!("../assets/icons/statcalc.svg"),
-		egui::Color32::from_rgb(0x3E, 0x8E, 0x41),
-	),
-	(
-		"bytes://nutrition.svg",
-		include_bytes!("../assets/icons/nutrition.svg"),
-		egui::Color32::from_rgb(0x74, 0x80, 0x1C),
-	),
+/// the shared icon notices) drawn on a coloured circle, in TOOLS order.
+const ICONS: [(Icon, egui::Color32); 7] = [
+	(Icon::Forms, egui::Color32::from_rgb(0x1F, 0x4F, 0x9A)),
+	(Icon::Enter, egui::Color32::from_rgb(0xD0, 0x5A, 0x22)),
+	(Icon::Classic, egui::Color32::from_rgb(0x1F, 0x4F, 0x9A)),
+	(Icon::Dashboard, egui::Color32::from_rgb(0x1F, 0x4F, 0x9A)),
+	(Icon::Maps, egui::Color32::from_rgb(0x1E, 0x7F, 0x8C)),
+	(Icon::StatCalc, egui::Color32::from_rgb(0x3E, 0x8E, 0x41)),
+	(Icon::Nutrition, egui::Color32::from_rgb(0x74, 0x80, 0x1C)),
 ];
 
 /// A tool's round icon centred at `centre`.
 fn tool_icon(ui: &egui::Ui, i: usize, centre: egui::Pos2, radius: f32) {
-	let (uri, bytes, color) = ICONS[i];
+	let (icon, color) = ICONS[i];
+	// white symbol on the tool's coloured circle, as before
 	ui.painter().circle_filled(centre, radius, color);
-	let rect = egui::Rect::from_center_size(centre, egui::Vec2::splat(radius * 1.25));
-	egui::Image::from_bytes(uri, bytes).paint_at(ui, rect);
+	let size = if radius >= 18.0 { Size::Large } else { Size::Medium };
+	let rect = egui::Rect::from_center_size(centre, egui::Vec2::splat(size.points()));
+	icons::tinted(ui, icon, size, egui::Color32::WHITE).paint_at(ui, rect);
 }
 
 impl eframe::App for App {
@@ -718,7 +703,7 @@ fn main() -> eframe::Result {
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
-			egui_extras::install_image_loaders(&cc.egui_ctx);
+			icons::install(&cc.egui_ctx);
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);
 			}

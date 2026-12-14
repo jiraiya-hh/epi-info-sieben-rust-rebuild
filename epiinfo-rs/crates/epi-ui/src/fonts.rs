@@ -7,7 +7,15 @@ use std::sync::Arc;
 pub const HEADING: &str = "heading";
 /// Bold body text.
 pub const BOLD: &str = "bold";
+pub const TITLE: f32 = 24.0;
+pub const SECTION: f32 = 17.0;
+pub const BODY: f32 = 15.5;
+pub const SMALL: f32 = 13.0;
+pub const SPACE_S: f32 = 4.0;
 pub const SPACE: f32 = 8.0;
+pub const SPACE_L: f32 = 16.0;
+pub const SPACE_XL: f32 = 24.0;
+pub const RADIUS: u8 = 4;
 
 /// Use the Myanmar face's own line height when stacked marks need it.
 pub fn entry_font(ui: &egui::Ui, text: &str) -> FontId {
@@ -82,10 +90,10 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 	ctx.all_styles_mut(|style| {
 		let heading = FontFamily::Name(HEADING.into());
 		style.text_styles = [
-			(TextStyle::Heading, FontId::new(24.0, heading)),
-			(TextStyle::Body, FontId::new(15.5, FontFamily::Proportional)),
+			(TextStyle::Heading, FontId::new(TITLE, heading)),
+			(TextStyle::Body, FontId::new(BODY, FontFamily::Proportional)),
 			(TextStyle::Button, FontId::new(15.0, FontFamily::Proportional)),
-			(TextStyle::Small, FontId::new(12.5, FontFamily::Proportional)),
+			(TextStyle::Small, FontId::new(SMALL, FontFamily::Proportional)),
 			(TextStyle::Monospace, FontId::new(14.0, FontFamily::Monospace)),
 		]
 		.into();
@@ -140,14 +148,14 @@ fn apply_contrast(ctx: &egui::Context, high: bool) {
 		} else {
 			egui::Color32::from_rgb(0, 58, 116)
 		};
-		if !v.dark_mode && !high {
-			warm(v);
+		if !high {
+			apply_palette(v);
 		}
 		v.disabled_alpha = 0.82;
 		v.widgets.active.bg_stroke = egui::Stroke::new(2.0, ink);
 		v.selection.stroke = egui::Stroke::new(2.0, ink);
 		v.warn_fg_color = if v.dark_mode {
-			egui::Color32::LIGHT_YELLOW
+			COOL.warn
 		} else if high {
 			egui::Color32::from_rgb(92, 51, 0)
 		} else {
@@ -171,9 +179,7 @@ pub fn visuals_on(light: bool) -> egui::Visuals {
 	v.weak_text_color = Some(egui::Color32::from_gray(if light { 55 } else { 218 }));
 	v.widgets.active.bg_stroke = egui::Stroke::new(2.0, ink);
 	v.selection.stroke = egui::Stroke::new(2.0, ink);
-	if light {
-		warm(&mut v);
-	}
+	apply_palette(&mut v);
 	v
 }
 
@@ -181,7 +187,7 @@ pub fn visuals_on(light: bool) -> egui::Visuals {
 /// "Blue Light" sequential palette (#E5E5E5 to #C4D8F3), near-white text
 /// boxes, a deep blue for links and focus and a dark orange for warnings;
 /// text on each passes WCAG AA.
-pub struct Warm {
+pub struct Palette {
 	/// Window background (panels).
 	pub paper: egui::Color32,
 	/// Dialogs and menus.
@@ -202,9 +208,12 @@ pub struct Warm {
 	pub blue: egui::Color32,
 	/// Warnings (from #FF5500).
 	pub warn: egui::Color32,
+	pub primary: egui::Color32,
+	pub primary_text: egui::Color32,
+	pub control_border: egui::Color32,
 }
 
-pub const WARM: Warm = Warm {
+pub const WARM: Palette = Palette {
 	paper: egui::Color32::from_rgb(0xF4, 0xF7, 0xFB),
 	window: egui::Color32::from_rgb(0xF9, 0xFB, 0xFD),
 	field: egui::Color32::from_rgb(0xFD, 0xFE, 0xFF),
@@ -214,12 +223,42 @@ pub const WARM: Warm = Warm {
 	button_hover: egui::Color32::from_rgb(0xDC, 0xE6, 0xF2),
 	button_down: egui::Color32::from_rgb(0xCC, 0xDD, 0xF4),
 	selected: egui::Color32::from_rgb(0xD0, 0xE0, 0xF6),
-	blue: egui::Color32::from_rgb(0x1F, 0x4F, 0x9A),
+	blue: WARM_BLUE,
 	warn: egui::Color32::from_rgb(0xA8, 0x43, 0x00),
+	primary: WARM_BLUE,
+	primary_text: egui::Color32::WHITE,
+	control_border: egui::Color32::from_rgb(0x68, 0x78, 0x8B),
 };
 
-fn warm(v: &mut egui::Visuals) {
-	let w = &WARM;
+const WARM_BLUE: egui::Color32 = egui::Color32::from_rgb(0x1F, 0x4F, 0x9A);
+
+pub const COOL: Palette = Palette {
+	paper: egui::Color32::from_gray(27),
+	window: egui::Color32::from_gray(27),
+	field: egui::Color32::from_gray(10),
+	stripe: egui::Color32::from_gray(35),
+	line: egui::Color32::from_gray(60),
+	button: egui::Color32::from_gray(45),
+	button_hover: egui::Color32::from_gray(60),
+	button_down: egui::Color32::from_gray(66),
+	selected: egui::Color32::from_rgb(0x20, 0x42, 0x64),
+	blue: egui::Color32::from_rgb(168, 214, 255),
+	warn: egui::Color32::LIGHT_YELLOW,
+	primary: egui::Color32::from_rgb(0x2D, 0x6C, 0xC0),
+	primary_text: egui::Color32::WHITE,
+	control_border: egui::Color32::from_gray(150),
+};
+
+pub fn palette(visuals: &egui::Visuals) -> &'static Palette {
+	if visuals.dark_mode {
+		&COOL
+	} else {
+		&WARM
+	}
+}
+
+fn apply_palette(v: &mut egui::Visuals) {
+	let w = palette(v);
 	v.panel_fill = w.paper;
 	v.window_fill = w.window;
 	v.extreme_bg_color = w.field;
@@ -242,8 +281,17 @@ fn warm(v: &mut egui::Visuals) {
 		state.bg_fill = fill;
 		state.weak_bg_fill = fill;
 	}
-	widgets.inactive.bg_stroke.color = w.line;
+	// buttons keep the soft line; text boxes that need a 3:1 edge use control_border
+	widgets.inactive.bg_stroke = egui::Stroke::new(1.0, w.line);
 	widgets.hovered.bg_stroke.color = w.blue;
+	for state in [
+		&mut widgets.inactive,
+		&mut widgets.hovered,
+		&mut widgets.active,
+		&mut widgets.open,
+	] {
+		state.corner_radius = egui::CornerRadius::same(RADIUS);
+	}
 }
 
 /// Contrast of two colours (WCAG relative luminance).
@@ -451,7 +499,28 @@ mod tests {
 		for high in [false, true] {
 			apply_contrast(&ctx, high);
 			for theme in [egui::Theme::Light, egui::Theme::Dark] {
-				assert_contrast(theme, &ctx.style_of(theme).visuals);
+				let style = ctx.style_of(theme);
+				let v = &style.visuals;
+				assert_contrast(theme, v);
+				if !high {
+					let p = palette(v);
+					assert!(contrast(p.primary_text, p.primary) >= 4.5);
+					for bg in [p.paper, p.window, p.field] {
+						assert!(contrast(p.primary, bg) >= 3.0);
+						assert!(contrast(p.control_border, bg) >= 3.0);
+					}
+					for bg in [
+						p.button,
+						p.button_hover,
+						p.button_down,
+						p.selected,
+						p.stripe,
+					] {
+						for ink in [v.text_color(), v.weak_text_color()] {
+							assert!(contrast(ink, bg) >= 4.5);
+						}
+					}
+				}
 			}
 		}
 	}

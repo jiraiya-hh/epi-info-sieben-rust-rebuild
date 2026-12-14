@@ -6,6 +6,7 @@
 use crate::model::Entry;
 use eframe::egui;
 use epi_data::project::{comment_code, FieldDef, FieldType, Form, RuleKind, StoredField};
+use epi_ui::icons::{self, Icon, Size};
 
 /// The field being edited, as typed.
 #[derive(Debug, Clone, PartialEq)]
@@ -713,9 +714,21 @@ fn field_row(
 	f: &StoredField,
 ) {
 	let selected = d.draft.field_id == Some(f.field_id);
-	for (up, sym) in [(false, "↓"), (true, "↑")] {
+	let show_moves = selected || ui.rect_contains_pointer(ui.max_rect());
+	for (up, icon, tooltip) in [
+		(false, Icon::ArrowDown, "Move field down"),
+		(true, Icon::ArrowUp, "Move field up"),
+	] {
 		let can = if up { k > 0 } else { k + 1 < fields.len() };
-		if ui.add_enabled(can, egui::Button::new(sym).small()).clicked() {
+		let button = icons::icon_button(ui, icon);
+		let response = if show_moves {
+			ui.add_enabled(can, button)
+				.on_disabled_hover_text(tooltip)
+				.on_hover_text(tooltip)
+		} else {
+			ui.add_visible(false, button)
+		};
+		if response.clicked() {
 			if let Err(err) = e.project.move_field(form, f.field_id, up) {
 				d.message = err.to_string();
 			}
@@ -1393,31 +1406,32 @@ const TYPE_GROUPS: &[(&str, &[(FieldType, &str)])] = {
 	]
 };
 
-/// Each square in the picker artwork uses the original numeric field type ID.
 fn field_icon(ui: &egui::Ui, kind: FieldType) -> egui::Image<'static> {
-	let id = egui::Id::unique("field-type-artwork");
-	let cached = ui.data(|data| data.get_temp::<egui::TextureHandle>(id));
-	let texture = cached.unwrap_or_else(|| {
-		let icon = eframe::icon_data::from_png_bytes(include_bytes!(
-			"../assets/field-types.png"
-		))
-		.expect("bundled field picker artwork");
-		let pixels = egui::ColorImage::from_rgba_unmultiplied(
-			[icon.width as usize, icon.height as usize],
-			&icon.rgba,
-		);
-		let texture =
-			ui.ctx().load_texture("field-types", pixels, egui::TextureOptions::LINEAR);
-		ui.data_mut(|data| data.insert_temp(id, texture.clone()));
-		texture
-	});
-	let end = kind as i64 as f32;
-	let [width, height] = texture.size();
-	let slots = (width / height) as f32;
-	egui::Image::new((texture.id(), egui::Vec2::splat(24.0))).uv(egui::Rect::from_min_max(
-		egui::pos2((end - 1.0) / slots, 0.0),
-		egui::pos2(end / slots, 1.0),
-	))
+	use FieldType::*;
+	let icon = match kind {
+		Text => Icon::Type,
+		Multiline => Icon::Text,
+		Number => Icon::Hash,
+		Date => Icon::Calendar,
+		Time => Icon::Clock,
+		DateTime => Icon::CalendarClock,
+		YesNo => Icon::ToggleLeft,
+		Checkbox => Icon::SquareCheck,
+		Option => Icon::CircleDot,
+		LegalValues => Icon::List,
+		CommentLegal | Codes => Icon::ListTree,
+		Label => Icon::Heading,
+		Group => Icon::Group,
+		Grid => Icon::Table,
+		Related => Icon::Link,
+		Image => Icon::Image,
+		Mirror => Icon::Copy,
+		AutoId => Icon::Fingerprint,
+		CommandButton => Icon::MousePointerClick,
+		Phone => Icon::Phone,
+		Uppercase => Icon::CaseUpper,
+	};
+	icons::image(ui, icon, Size::Large)
 }
 
 fn type_tiles(ui: &mut egui::Ui, kind: &mut FieldType, right: f32) {

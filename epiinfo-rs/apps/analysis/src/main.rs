@@ -16,6 +16,7 @@
 //!                [--save-output]      (with --run: also save the output as a web page)
 
 use eframe::egui;
+use epi_ui::icons::{self, Icon};
 
 mod dialogs;
 use dialogs::{Dialog, Vars};
@@ -1409,7 +1410,7 @@ impl App {
 			ui.add_space(6.0);
 			ui.horizontal_wrapped(|ui| {
 				ui.label(egui::RichText::new("Program").strong());
-				if ui.button("▶ Run all")
+				if ui.add(icons::button(ui, Icon::Play, "Run all"))
 					.on_hover_text(if cfg!(target_os = "macos") {
 						"Run the whole program (⌘+Return)"
 					} else {
@@ -1419,7 +1420,7 @@ impl App {
 				{
 					self.run();
 				}
-				if ui.button("▶ Run selection")
+				if ui.add(icons::button(ui, Icon::TextCursorInput, "Run selection"))
 					.on_hover_text(if cfg!(target_os = "macos") {
 						"Run the selection or current line (⌘+Shift+Return)"
 					} else {

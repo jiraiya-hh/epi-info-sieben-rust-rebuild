@@ -137,7 +137,7 @@ impl CohortPanel {
 		let Some(s) = ready(ui, self.inputs()) else { return };
 		let r = s.sizes();
 
-		ui.label(RichText::new("Sample size").heading().size(16.0));
+		epi_ui::section(ui, "Sample size");
 		ui.add_space(4.0);
 		sizes_table(
 			ui,

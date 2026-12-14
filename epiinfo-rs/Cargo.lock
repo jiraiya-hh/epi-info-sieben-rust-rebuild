@@ -1523,6 +1523,7 @@ name = "epi-ui"
 version = "0.1.13"
 dependencies = [
  "eframe",
+ "egui_extras",
  "epi-data",
  "raw-window-handle",
  "rfd",
@@ -2458,7 +2459,6 @@ name = "launcher"
 version = "0.1.13"
 dependencies = [
  "eframe",
- "egui_extras",
  "epi-ui",
  "image",
 ]
