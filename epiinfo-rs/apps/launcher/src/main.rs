@@ -376,7 +376,7 @@ impl App {
 	}
 
 	/// The tools as Epi Info 7 lays them out: two columns (Create Forms,
-	/// Enter Data; Create Maps, StatCalc), nutrition below, then a shaded
+	/// Enter Data; Create Maps, StatCalc), nutrition centred below, then a shaded
 	/// "ANALYZE DATA" band with Classic and Visual Dashboard.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let room = ui.available_height();
@@ -467,11 +467,19 @@ impl App {
 		look: Look,
 	) -> Option<&'static Tool> {
 		ui.horizontal(|ui| {
-			ui.spacing_mut().item_spacing.x = match look {
+			let gap = match look {
 				Look::Tiles => TILE_GAP,
 				Look::Slim => 12.0,
 				Look::Buttons => 4.0,
 			};
+			ui.spacing_mut().item_spacing.x = gap;
+			// a lone tile (Nutrition) sits on the centre line, not under the left column
+			let n = row.len() as f32;
+			let row_width = n * width + (n - 1.0) * gap;
+			let pad = (ui.available_width() - row_width) / 2.0;
+			if pad > 1.0 {
+				ui.add_space(pad);
+			}
 			let mut picked = None;
 			for &i in row {
 				let t = &TOOLS[i];
