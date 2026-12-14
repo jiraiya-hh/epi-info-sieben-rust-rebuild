@@ -100,35 +100,31 @@ fn fit(
 
 impl RegressResult {
 	pub fn residual_plots(&self) -> [epi_graph::Chart; 2] {
-		let scatter = |title: &str, x: &str, y: &str, points, slope| epi_graph::Chart {
+		let scatter = |title: &str, x: &str, y: &str, points, line| epi_graph::Chart {
 			title: title.into(),
 			x_title: x.into(),
 			y_title: y.into(),
-			kind: epi_graph::Kind::Scatter { points, line: Some((0.0, slope)) },
+			kind: epi_graph::Kind::Scatter { points, line },
 		};
 		let raw = self.fitted.iter().copied().zip(self.residuals.iter().copied()).collect();
-		let mut sorted = self.residuals.clone();
-		sorted.sort_by(f64::total_cmp);
-		let n = sorted.len() as f64;
-		let a = if n <= 10.0 { 0.375 } else { 0.5 };
 		let sigma = self.fit.residual_ms.sqrt();
-		let qq = sorted
-			.into_iter()
-			.enumerate()
-			.filter(|_| sigma > 0.0)
-			.map(|(i, r)| {
-				let p = (i as f64 + 1.0 - a) / (n + 1.0 - 2.0 * a);
-				(epi_stats::dist::normal_quantile(p), r / sigma)
-			})
-			.collect();
+		let (qq, line) = if sigma > 0.0 {
+			let standardized: Vec<f64> =
+				self.residuals.iter().map(|r| r / sigma).collect();
+			let q = epi_stats::normality::normal_qq(&standardized)
+				.expect("finite residuals");
+			(q.points, Some(q.line))
+		} else {
+			(Vec::new(), None)
+		};
 		[
-			scatter("Residuals vs fitted", "Fitted", "Residual", raw, 0.0),
+			scatter("Residuals vs fitted", "Fitted", "Residual", raw, Some((0.0, 0.0))),
 			scatter(
 				"Normal Q–Q plot of residuals",
 				"Normal quantile",
 				"Standardized residual",
 				qq,
-				1.0,
+				line,
 			),
 		]
 	}

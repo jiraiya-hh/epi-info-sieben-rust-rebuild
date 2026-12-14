@@ -160,33 +160,24 @@ fn residual_diagnostics_match_r() {
 		columns: vec![column("X", [1., 2., 3., 4.]), column("Y", [2., 1., 5., 4.])],
 	};
 	let r = regress(&data, "Y", &[TermSpec::parse("X")], 0.95).unwrap();
-	// R: x <- 1:4; y <- c(2,1,5,4); m <- lm(y~x); fitted(m); resid(m);
-	// qqnorm(resid(m)/sigma(m), plot.it=FALSE), ordered by x.
+	// oracle/regression_diagnostics.R: lm, fitted, resid, qqnorm and qqline.
+	let rows: Vec<Vec<f64>> = include_str!("fixtures/regression_diagnostics_r.csv")
+		.lines()
+		.skip(1)
+		.map(|line| line.split('|').map(|v| v.parse().unwrap()).collect())
+		.collect();
 	let [raw, qq] = r.residual_plots();
-	for (chart, slope, xs, ys) in [
-		(raw, 0., [1.5, 2.5, 3.5, 4.5], [0.5, -1.5, 1.5, -0.5]),
-		(
-			qq,
-			1.,
-			[
-				-1.049131397963971,
-				-0.299306910465667,
-				0.299306910465667,
-				1.049131397963971,
-			],
-			[
-				-0.948683298050514,
-				-0.316227766016838,
-				0.316227766016838,
-				0.948683298050514,
-			],
-		),
-	] {
-		let epi_graph::Kind::Scatter { points, line } = chart.kind else { panic!() };
-		assert_eq!(line, Some((0., slope)));
-		assert_eq!(points.len(), xs.len());
-		for (((x, y), want_x), want_y) in points.into_iter().zip(xs).zip(ys) {
-			assert!((x - want_x).abs() < 1e-9 && (y - want_y).abs() < 1e-9);
+	for (chart, xcol, ycol, want_line) in
+		[(&raw, 0, 1, (0.0, 0.0)), (&qq, 2, 3, (rows[0][4], rows[0][5]))]
+	{
+		let epi_graph::Kind::Scatter { points, line } = &chart.kind else { panic!() };
+		let line = line.expect("reference line");
+		assert!((line.0 - want_line.0).abs() < 1e-9);
+		assert!((line.1 - want_line.1).abs() < 1e-9);
+		assert_eq!(points.len(), rows.len());
+		for (i, &(x, y)) in points.iter().enumerate() {
+			assert!((x - rows[i][xcol]).abs() < 1e-9, "x[{i}]");
+			assert!((y - rows[i][ycol]).abs() < 1e-9, "y[{i}]");
 		}
 	}
 }
