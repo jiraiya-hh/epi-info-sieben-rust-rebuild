@@ -547,8 +547,12 @@ fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool, fill: Option
 	let font = title_font(def);
 	let title = &def.prompt;
 	let painter = ui.painter().with_clip_rect(rect.expand(2.0).intersect(ui.clip_rect()));
-	let galley = painter.layout_no_wrap(title.to_string(), font, ui.visuals().text_color());
+	let galley = painter.layout_no_wrap(title.to_string(), font, Color32::PLACEHOLDER);
 	let line_y = rect.top() + if title.is_empty() { 0.0 } else { galley.size().y / 2.0 };
+	// the title sits on the box's fill only when it does not straddle the line
+	let ink = fill
+		.filter(|_| line_y <= rect.top())
+		.map_or(ui.visuals().text_color(), |c| ink_on(fill_of(c)));
 	let frame = Rect::from_min_max(pos2(rect.left(), line_y), rect.max);
 	if let Some(c) = fill {
 		painter.rect_filled(frame.shrink(1.0), 2.0, fill_of(c));
@@ -569,7 +573,7 @@ fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool, fill: Option
 	if let Some(c) = fill.filter(|_| line_y <= rect.top()) {
 		painter.rect_filled(behind, 0.0, fill_of(c));
 	}
-	painter.galley(at, galley, ui.visuals().text_color());
+	painter.galley(at, galley, ink);
 }
 
 /// The strip of a group box that moves it (its title), as in Epi Info 7.
@@ -2422,8 +2426,9 @@ fn entry_groups(
 	placed: &[(usize, Placement)],
 	buf: &[String],
 	visible: &dyn Fn(usize) -> bool,
-) -> f32 {
+) -> (f32, Vec<(Rect, Color32)>) {
 	let mut bottom = f32::MIN;
+	let mut filled = Vec::new();
 	for &(i, at) in placed {
 		let f = &form.fields[i];
 		if f.def.kind == FieldType::Group && visible(i) {
@@ -2431,6 +2436,9 @@ fn entry_groups(
 			// check code can colour a group: ASSIGN Group = "ff228b22"
 			let fill = buf.get(i).and_then(|v| argb(v)).or(f.def.background);
 			paint_group(ui, rect, &f.def, false, fill);
+			if let Some(c) = fill {
+				filled.push((rect, fill_of(c)));
+			}
 			ui.interact(
 				group_handle(rect, &f.def),
 				ui.scope_id().with(("group-name", i)),
@@ -2440,7 +2448,37 @@ fn entry_groups(
 			bottom = bottom.max(rect.bottom());
 		}
 	}
-	bottom
+	(bottom, filled)
+}
+
+/// Width that Yes and No need side by side, as toggles in `font`.
+fn yes_no_width(ui: &Ui, font: &egui::FontId) -> f32 {
+	let pad = ui.spacing().button_padding.x * 2.0;
+	let text = |t: &str| {
+		ui.painter().layout_no_wrap(t.into(), font.clone(), Color32::PLACEHOLDER).size().x
+	};
+	text("Yes") + text("No") + 2.0 * pad + ui.spacing().item_spacing.x + 2.0
+}
+
+/// Text colour that reads on a group box's own fill: Epi Info 7 colours
+/// stay as designed, so in the dark theme a light box keeps dark text.
+fn ink_on(fill: Color32) -> Color32 {
+	let dark = Color32::from_gray(24);
+	let light = Color32::from_gray(244);
+	if epi_ui::fonts::contrast(fill, dark) >= epi_ui::fonts::contrast(fill, light) {
+		dark
+	} else {
+		light
+	}
+}
+
+/// The ink for a field at `at`: from the smallest filled group around it,
+/// or None to keep the theme's text colour.
+fn ink_at(filled: &[(Rect, Color32)], at: Pos2) -> Option<Color32> {
+	filled.iter()
+		.filter(|(r, _)| r.contains(at))
+		.min_by(|a, b| a.0.area().total_cmp(&b.0.area()))
+		.map(|&(_, fill)| ink_on(fill))
 }
 
 /// The data-entry page laid out as designed: each question and box where
@@ -2476,12 +2514,14 @@ pub(super) fn entry(
 		(custom || f.def.prompt_position.is_some())
 			&& extra.shown.get(i).copied().unwrap_or(true)
 	};
-	bottom = bottom.max(entry_groups(ui, form, &placed, buf, &visible));
+	let (groups_bottom, filled) = entry_groups(ui, form, &placed, buf, &visible);
+	bottom = bottom.max(groups_bottom);
 	for (i, at) in placed {
 		let f = &form.fields[i];
 		if !visible(i) || f.def.kind == FieldType::Group {
 			continue;
 		}
+		let ink = ink_at(&filled, at.control);
 		let child = |ui: &mut Ui, pos, size, font: egui::FontId| {
 			let mut c = ui.new_child(
 				UiBuilder::new()
@@ -2489,6 +2529,11 @@ pub(super) fn entry(
 					.layout(egui::Layout::top_down(egui::Align::Min)),
 			);
 			c.style_mut().override_font_id = Some(font);
+			// on a fixed-colour group box, draw in the matching light or dark look
+			if let Some(ink) = ink.filter(|&k| k != ui.visuals().text_color()) {
+				let light = ink == Color32::from_gray(24);
+				c.style_mut().visuals = epi_ui::fonts::visuals_on(light);
+			}
 			c.spacing_mut().interact_size.y =
 				c.spacing().interact_size.y.min(size.y.max(12.0));
 			c
@@ -2522,15 +2567,17 @@ pub(super) fn entry(
 			bottom = bottom.max(prompt.min_rect().bottom());
 		}
 		if f.def.kind != FieldType::Label {
-			let mut control = child(
-				ui,
-				at.control,
-				at.size,
-				font_of(f.def.control_font.as_ref(), ""),
-			);
+			let font = font_of(f.def.control_font.as_ref(), "");
+			let size = if f.def.kind == FieldType::YesNo {
+				// a small box must still show both Yes and No
+				vec2(at.size.x.max(yes_no_width(ui, &font)), at.size.y)
+			} else {
+				at.size
+			};
+			let mut control = child(ui, at.control, size, font);
 			control.set_clip_rect(
 				control.clip_rect()
-					.intersect(Rect::from_min_size(at.control, at.size)),
+					.intersect(Rect::from_min_size(at.control, size)),
 			);
 			if cell_input(&mut control, (id, i), form, buf, extra, gps, true) {
 				clicked = Some(i);

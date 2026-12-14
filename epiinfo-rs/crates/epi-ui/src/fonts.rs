@@ -161,6 +161,22 @@ fn apply_contrast(ctx: &egui::Context, high: bool) {
 	});
 }
 
+/// The app's own light or dark look, for a patch of screen whose
+/// background is fixed (an Epi Info 7 group box keeps its designed colour,
+/// so a light box in the dark theme is drawn as light).
+pub fn visuals_on(light: bool) -> egui::Visuals {
+	let mut v = if light { egui::Visuals::light() } else { egui::Visuals::dark() };
+	let ink = egui::Color32::from_gray(if light { 24 } else { 244 });
+	v.override_text_color = Some(ink);
+	v.weak_text_color = Some(egui::Color32::from_gray(if light { 55 } else { 218 }));
+	v.widgets.active.bg_stroke = egui::Stroke::new(2.0, ink);
+	v.selection.stroke = egui::Stroke::new(2.0, ink);
+	if light {
+		warm(&mut v);
+	}
+	v
+}
+
 /// The light theme's colours: a calm blue-grey from ggthemes' Tableau
 /// "Blue Light" sequential palette (#E5E5E5 to #C4D8F3), near-white text
 /// boxes, a deep blue for links and focus and a dark orange for warnings;
