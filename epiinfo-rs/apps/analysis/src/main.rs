@@ -1461,7 +1461,7 @@ impl App {
 		if let Some((summary, vars)) = &self.dataset {
 			ui.add_space(8.0);
 			egui::CollapsingHeader::new(
-				egui::RichText::new(format!("Variables ({})", vars.len())).strong(),
+				egui::RichText::new(format!("Fields ({})", vars.len())).strong(),
 			)
 			.id_salt("vars")
 			.default_open(true)

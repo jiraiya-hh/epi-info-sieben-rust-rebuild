@@ -39,6 +39,10 @@ struct App {
 	last_run: Instant,
 	/// Bumped on every run so graph images are redrawn.
 	run_id: u64,
+	/// Set while a dashboard file is opened; prepended to the next status.
+	opened: Option<String>,
+	/// Hold the loading frame for a screenshot.
+	loading_example: bool,
 	dirty: bool,
 	shot: Option<Shot>,
 	/// The system's Open / Save window.
@@ -77,6 +81,8 @@ impl App {
 			fill: Default::default(),
 			last_run: Instant::now(),
 			run_id: 0,
+			opened: None,
+			loading_example: false,
 			dirty: false,
 			files: Default::default(),
 			map_attrs: Default::default(),
@@ -197,8 +203,9 @@ impl App {
 		}
 		match self.dash.run_cached(&self.base(), &mut self.read_cache) {
 			Ok(r) => {
+				let opened = self.opened.take().unwrap_or_default();
 				self.status = format!(
-					"{} of {} records{}. Updated {}.",
+					"{opened}{} of {} records{}. Updated {}.",
 					r.shown,
 					r.total,
 					if self.dash.filter.trim().is_empty() {
@@ -211,7 +218,10 @@ impl App {
 				self.results = Some(r);
 				self.error = None;
 			}
-			Err(e) => self.error = Some(e),
+			Err(e) => {
+				self.opened = None;
+				self.error = Some(e);
+			}
 		}
 	}
 
@@ -228,7 +238,9 @@ impl App {
 		if self.parts.is_empty() {
 			self.dash.form.clear();
 		}
-		self.refresh();
+		self.status =
+			format!("Reading {}…", epi_ui::files::file_name(&self.dash.source, "data"));
+		self.dirty = true;
 	}
 
 	fn open_file(&mut self) {
@@ -248,15 +260,12 @@ impl App {
 				}
 				self.dash = d;
 				self.editing = None;
+				let name = p.file_name().map_or_else(
+					|| p.display().to_string(),
+					|n| n.to_string_lossy().into_owned(),
+				);
+				self.opened = Some(format!("Opened {name}. "));
 				self.open_data();
-				if self.error.is_none() {
-					// the name is enough here; the full path is in the toolbar's box
-					let name = p.file_name().map_or_else(
-						|| p.display().to_string(),
-						|n| n.to_string_lossy().into_owned(),
-					);
-					self.status = format!("Opened {name}. {}", self.status);
-				}
 			}
 			Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
 		}
@@ -1286,21 +1295,38 @@ impl eframe::App for App {
 				});
 		}
 		egui::CentralPanel::default().show(ui, |ui| {
-			// the empty canvas answers a right-click (cards above it win)
-			let canvas = ui.interact(
-				ui.max_rect(),
-				ui.scope_id().with("canvas"),
-				egui::Sense::click(),
-			);
-			canvas.context_menu(|ui| self.gadget_menu(ui));
-			egui::ScrollArea::vertical()
-				.auto_shrink(false)
-				.show(ui, |ui| self.cards(ui));
+			if self.dirty && !self.dash.source.trim().is_empty() {
+				let name = epi_ui::files::file_name(&self.dash.source, "data");
+				loading(ui, &name);
+			} else {
+				// the empty canvas answers a right-click (cards above it win)
+				let canvas = ui.interact(
+					ui.max_rect(),
+					ui.scope_id().with("canvas"),
+					egui::Sense::click(),
+				);
+				canvas.context_menu(|ui| self.gadget_menu(ui));
+				egui::ScrollArea::vertical()
+					.auto_shrink(false)
+					.show(ui, |ui| self.cards(ui));
+			}
 		});
 		if self.dirty {
-			self.refresh();
+			ctx.request_repaint();
+			if !self.loading_example {
+				self.refresh();
+			}
 		}
 	}
+}
+
+fn loading(ui: &mut egui::Ui, name: &str) {
+	let height = ui.available_height();
+	ui.vertical_centered(|ui| {
+		ui.add_space(height / 3.0);
+		ui.spinner();
+		ui.label(format!("Reading {name}…"));
+	});
 }
 
 /// The canvas menu's groups, as Epi Info 7's Visual Dashboard has them.
@@ -1322,12 +1348,15 @@ fn main() -> eframe::Result {
 	let (mut form, mut list, mut points): (Option<String>, bool, Option<(String, String)>) =
 		(None, false, None);
 	let mut recoding = false;
+	let mut loading_example = false;
 	while let Some(a) = args.next() {
 		match a.as_str() {
 			// the start window's Create maps: open with a map card ready
 			"--map" => map = true,
 			// open the Recode panel (for screenshots)
 			"--recoding" => recoding = true,
+			// hold the loading spinner (for screenshots)
+			"--loading-example" => loading_example = true,
 			// from Enter's toolbar: which form, a line list, GPS fields
 			"--form" => form = args.next(),
 			"--list" => list = true,
@@ -1369,6 +1398,7 @@ fn main() -> eframe::Result {
 			}
 			let mut app = App::new(file, shot);
 			app.recoding = recoding;
+			app.loading_example = loading_example;
 			if let Some(f) =
 				form.filter(|f| app.parts.iter().any(|p| p.eq_ignore_ascii_case(f)))
 			{

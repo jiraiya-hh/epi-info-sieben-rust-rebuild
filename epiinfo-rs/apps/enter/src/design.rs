@@ -1567,7 +1567,7 @@ fn kind_number(ui: &mut egui::Ui, d: &mut Designer) {
 	let (lo, hi, hint) = if d.draft.kind == FieldType::Number {
 		("Minimum", "Maximum", "")
 	} else {
-		("Earliest", "Latest", "YYYY-MM-DD")
+		("Earliest", "Latest", epi_ui::fonts::date_order(ui.ctx()).label())
 	};
 	ui.label(lo);
 	ui.add(egui::TextEdit::singleline(&mut d.draft.lower).hint_text(hint).desired_width(140.0));
