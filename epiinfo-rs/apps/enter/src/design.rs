@@ -1407,7 +1407,7 @@ const TYPE_GROUPS: &[(&str, &[(FieldType, &str)])] = {
 		(
 			"Layout",
 			&[
-				(Label, "Heading / Label"),
+				(Label, "Label/Title"),
 				(Group, "Group"),
 				(Grid, "Grid"),
 				(Related, "Related form"),
