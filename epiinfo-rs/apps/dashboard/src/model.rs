@@ -134,7 +134,7 @@ impl Card {
 			Kind::Means if b.is_empty() => format!("Mean {a}"),
 			Kind::Means => format!("Mean {a} by {b}"),
 			Kind::Chart if self.chart == "Growth chart" => {
-				format!("Growth chart · {}", self.growth.child)
+				format!("Growth chart · {}", self.growth.shown())
 			}
 			Kind::Chart if self.chart == "Scatter" => format!("{b} by {a}"),
 			Kind::Chart if b.is_empty() => format!("{} of {a}", self.chart),
@@ -290,7 +290,12 @@ impl Card {
 						("REFERENCE", &g.reference),
 						("INDICATOR", &g.indicator),
 						("SEX", &g.sex),
-					] {
+						("CHILDNAME", &g.name),
+					]
+					.into_iter()
+					.filter(|(key, value)| {
+						*key != "CHILDNAME" || !value.is_empty()
+					}) {
 						command.push_str(&format!(
 							" {key}=\"{}\"",
 							value.replace('"', "\"\"")
@@ -1197,6 +1202,17 @@ mod tests {
 			.set_modified(std::time::UNIX_EPOCH)
 			.unwrap();
 		assert_eq!(run(&mut cache).total, 2);
+	}
+
+	#[test]
+	fn a_growth_chart_keeps_the_child_name() {
+		let source = r#"READ {visits.csv}
+GRAPH Months Kg GRAPHTYPE="Growth chart" IDFIELD="FKEY" CHILD="g1" REFERENCE="WHO 2006" INDICATOR="Weight (kg)" SEX="Girls" CHILDNAME="Ada""#;
+		let d = Dashboard::from_program(source).unwrap();
+		assert_eq!(d.cards[0].title(), "Growth chart · Ada");
+		let again = Dashboard::from_program(&d.to_program()).unwrap();
+		assert_eq!(again.cards[0].growth.name, "Ada");
+		assert_eq!(again.cards[0].growth.child, "g1");
 	}
 
 	#[test]

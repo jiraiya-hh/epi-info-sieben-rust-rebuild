@@ -1469,20 +1469,48 @@ Backup file: {}",
 	/// chart of this child's visits (from the child's record or a visit).
 	fn growth_chart(&mut self) {
 		let Some(e) = &self.entry else { return };
-		let visits =
-			e.form.fields
+		let plan = match e.parent.as_deref() {
+			// on a visit: the child is the parent record
+			Some(parent) => e
+				.project
+				.form_names()
+				.unwrap_or_default()
 				.iter()
-				.filter_map(|f| f.def.related.as_deref())
 				.filter_map(|name| e.project.form(name).ok())
-				.find(growth::fits);
-		let id = e.current_id();
-		let plan = growth::plan(
-			&e.form,
-			&e.buf,
-			e.parent.as_deref(),
-			id.as_deref(),
-			visits.as_ref(),
-		);
+				.find(|f| {
+					f.fields.iter().any(|x| {
+						x.def.related.as_deref() == Some(&e.form.name)
+					})
+				})
+				.map_or_else(
+					|| Err("the child's form was not found".to_string()),
+					|child| {
+						let values =
+							model::load(&e.project, &child, parent)
+								.unwrap_or_default();
+						growth::plan(
+							&child,
+							&values,
+							Some(parent),
+							Some(&e.form),
+						)
+					},
+				),
+			None => {
+				let visits =
+					e.form.fields
+						.iter()
+						.filter_map(|f| f.def.related.as_deref())
+						.filter_map(|name| e.project.form(name).ok())
+						.find(growth::fits);
+				growth::plan(
+					&e.form,
+					&e.buf,
+					e.current_id().as_deref(),
+					visits.as_ref(),
+				)
+			}
+		};
 		let p = match plan {
 			Ok(p) => p,
 			Err(m) => {
