@@ -36,6 +36,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Enter: More → Growth chart for this child. From a child's record, or
   one of its visits, the Dashboard opens with that child's visits on a
   WHO growth chart.
+- Enter: Bring in records shows what would happen first: how many records
+  are added, updated or left as they are. Choose to update changed records
+  or add new ones only.
 - Analysis: Print the output, and bookmark (☆) a result to keep it at
   the top of History during a briefing.
 

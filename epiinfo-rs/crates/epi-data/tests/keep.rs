@@ -235,3 +235,36 @@ fn import_previews_rules_and_backs_up_before_applying() {
 	assert_eq!(names(&Project::open(&backup).unwrap()), ["Original"]);
 	assert_eq!(names(&dest), ["Revised", "New"]);
 }
+
+#[test]
+fn a_preview_changes_nothing_and_new_only_keeps_ours() {
+	let d = dir("preview-merge");
+	let a = Project::create(&d.join("a.db"), "A").unwrap();
+	let mut b = Project::create(&d.join("b.db"), "B").unwrap();
+	let page = b.add_form("Visits").unwrap().pages[0].page_id;
+	b.add_field("Visits", page, &FieldDef::new("Town", "Town", FieldType::Text)).unwrap();
+	let form = b.form("Visits").unwrap();
+	let first = b.save(&form, None, &[("Town".into(), text("Inle"))]).unwrap();
+	a.merge_from(&b).unwrap();
+	// the other copy changes that record and adds one
+	std::thread::sleep(std::time::Duration::from_millis(1100));
+	b.save(&form, Some(&first), &[("Town".into(), text("Loikaw"))]).unwrap();
+	b.save(&form, None, &[("Town".into(), text("Pekon"))]).unwrap();
+	let both = a.preview_merge(&b, true).unwrap();
+	assert_eq!((both.forms[0].added, both.forms[0].updated), (1, 1), "{both:?}");
+	let new_only = a.preview_merge(&b, false).unwrap();
+	assert_eq!(
+		(new_only.forms[0].added, new_only.forms[0].updated, new_only.forms[0].kept),
+		(1, 0, 1)
+	);
+	assert_eq!(a.merge_with(&b, false).unwrap(), new_only, "the previews left no trace");
+	let local = a.form("Visits").unwrap();
+	assert_eq!(
+		a.load(&local, &first)
+			.unwrap()
+			.iter()
+			.find(|(n, _)| n == "Town")
+			.map(|(_, v)| v.clone()),
+		Some(text("Inle"))
+	);
+}
