@@ -1135,6 +1135,15 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 				.unwrap();
 		}
 	}
+	if let Some(b) = r.spearman_bootstrap {
+		writeln!(
+			o,
+			"\n  Spearman bootstrap {pct} percentile CI: {:.4} - {:.4}",
+			b.lower, b.upper
+		)
+		.unwrap();
+		writeln!(o, "  {} resamples, seed {}", b.resamples, b.seed).unwrap();
+	}
 	writeln!(o, "\n  Cases included: {}", f.n).unwrap();
 	if r.missing > 0 {
 		writeln!(o, "  ({} records with a missing value left out)", r.missing).unwrap();

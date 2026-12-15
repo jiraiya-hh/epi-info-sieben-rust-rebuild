@@ -29,7 +29,8 @@ fn difference(name: &str) -> &str {
 		"FREQ" => "Code tables show labels by default.",
 		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ. Output includes Cramér's V.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
-		"LOGISTIC" | "REGRESS" => "With NOINTERCEPT, the first categorical predictor keeps every level.",
+		"LOGISTIC" => "With NOINTERCEPT, the first categorical predictor keeps every level.",
+		"REGRESS" => "With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215).",
 		"LOGISTIC (matched)" => "Handles more than one case in a matched set.",
 		_ => SAME,
 	}

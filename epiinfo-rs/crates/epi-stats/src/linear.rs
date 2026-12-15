@@ -30,6 +30,65 @@ pub struct Correlation {
 	pub p: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpearmanBootstrap {
+	pub rho: f64,
+	pub lower: f64,
+	pub upper: f64,
+	/// Resamples with a defined correlation (constant resamples are left out).
+	pub resamples: u32,
+	pub seed: u64,
+}
+
+/// Spearman's rho: Pearson's correlation of midranks, as R's
+/// `cor(method = "spearman")`.
+pub fn spearman_rho(x: &[f64], y: &[f64]) -> f64 {
+	let weights = vec![1.0; x.len()];
+	correlation(&ranks(x, &weights), &ranks(y, &weights), &weights).r
+}
+
+/// Percentile interval using R's default type-7 sample quantiles.
+pub fn percentile_interval(values: &[f64], confidence: f64) -> Option<(f64, f64)> {
+	let mut sorted: Vec<f64> = values.iter().copied().filter(|x| x.is_finite()).collect();
+	if sorted.is_empty() {
+		return None;
+	}
+	sorted.sort_by(f64::total_cmp);
+	let tail = (1.0 - confidence) / 2.0;
+	Some((quantile_type7(&sorted, tail), quantile_type7(&sorted, 1.0 - tail)))
+}
+
+/// Paired-resampling percentile interval for Spearman's rho. SplitMix64 makes
+/// the same seed, data and resample count produce exactly the same interval.
+pub fn spearman_bootstrap(
+	x: &[f64],
+	y: &[f64],
+	resamples: u32,
+	seed: u64,
+	confidence: f64,
+) -> Option<SpearmanBootstrap> {
+	if x.len() != y.len() || x.len() < 2 || resamples == 0 {
+		return None;
+	}
+	let mut rng = SplitMix64(seed);
+	let mut values = Vec::with_capacity(resamples as usize);
+	for _ in 0..resamples {
+		let indices: Vec<usize> =
+			(0..x.len()).map(|_| (rng.next() % x.len() as u64) as usize).collect();
+		let bx: Vec<f64> = indices.iter().map(|&i| x[i]).collect();
+		let by: Vec<f64> = indices.iter().map(|&i| y[i]).collect();
+		values.push(spearman_rho(&bx, &by));
+	}
+	let (lower, upper) = percentile_interval(&values, confidence)?;
+	Some(SpearmanBootstrap {
+		rho: spearman_rho(x, y),
+		lower,
+		upper,
+		resamples: values.iter().filter(|x| x.is_finite()).count() as u32,
+		seed,
+	})
+}
+
 /// Partial F-test from two nested least-squares fits, as R's `anova(reduced, full)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PartialF {
@@ -288,6 +347,25 @@ fn correlation(x: &[f64], y: &[f64], w: &[f64]) -> Correlation {
 	let r = sxy / (sxx * syy).sqrt();
 	let t = ((n - 2.0) * r * r / (1.0 - r * r)).sqrt();
 	Correlation { r, t, p: t_two_sided(t, n - 2.0) }
+}
+
+fn quantile_type7(sorted: &[f64], probability: f64) -> f64 {
+	let h = (sorted.len() - 1) as f64 * probability;
+	let lower = h.floor() as usize;
+	let upper = h.ceil() as usize;
+	sorted[lower] + (h - lower as f64) * (sorted[upper] - sorted[lower])
+}
+
+struct SplitMix64(u64);
+
+impl SplitMix64 {
+	fn next(&mut self) -> u64 {
+		self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+		let mut z = self.0;
+		z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+		z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+		z ^ (z >> 31)
+	}
 }
 
 /// Mid-ranks with frequency weights `w`: a tie group of total weight W

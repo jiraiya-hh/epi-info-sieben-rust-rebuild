@@ -59,7 +59,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
 | 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb, .prj project files and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
 | 13-69 | RECODE | Works | Maps values and ranges to new values. |
-| 13-72 | REGRESS | Works | Fits linear models and reports partial F-tests for categorical predictors (R's `anova(reduced, full)`). NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. |
+| 13-72 | REGRESS | Works | Fits linear models and reports partial F-tests for categorical predictors (R's `anova(reduced, full)`). NOINTERCEPT fits without the constant (checked against R's lm). Without the constant, the first categorical term keeps every value, as R does. Unweighted one-predictor models include Spearman's rho with a seeded percentile bootstrap CI (2,000 resamples, seed 20261215). |
 | 13-73 | RELATE | Works | Joins by key, including related forms. |
 | 13-75 | ROUTEOUT | Works | Writes subsequent output to a file in replace or append mode. |
 | 13-76 | RUNPGM | Works | Runs a program file. `RUNPGM "Name"` runs a program saved in the project READ and `RUNPGM {project}:Name` one saved in another project, reading the project's metaPrograms table (Access .mdb/.accdb, .prj and SQLite). The rebuild's own projects don't create metaPrograms, so programs are saved in Epi Info 7; reading them is enough. |

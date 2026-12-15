@@ -6,7 +6,10 @@
 
 use crate::model::{design_full, is_categorical, row_weights, Design, ModelError, TermSpec};
 use epi_data::{ColumnData, Dataset};
-use epi_stats::linear::{partial_f, LinearFit, PartialF};
+use epi_stats::linear::{partial_f, spearman_bootstrap, LinearFit, PartialF, SpearmanBootstrap};
+
+const SPEARMAN_RESAMPLES: u32 = 2_000;
+const SPEARMAN_SEED: u64 = 20_261_215;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RegressResult {
@@ -16,6 +19,8 @@ pub struct RegressResult {
 	pub partial_f: Vec<(String, PartialF)>,
 	pub fitted: Vec<f64>,
 	pub residuals: Vec<f64>,
+	/// Seeded paired-resampling interval for an unweighted single predictor.
+	pub spearman_bootstrap: Option<SpearmanBootstrap>,
 	/// Records left out because a value is missing.
 	pub missing: u64,
 	/// Set when NOINTERCEPT coded the first categorical term with every level.
@@ -133,6 +138,12 @@ fn fit(
 	)
 	.map_err(ModelError::Linear)?;
 	let partial_f = categorical_tests(data, terms, &d, &y, w.as_deref(), intercept, &fit)?;
+	let bootstrap = if fit.spearman.is_some() && w.is_none() {
+		let x: Vec<f64> = d.x.iter().map(|row| row[0]).collect();
+		spearman_bootstrap(&y, &x, SPEARMAN_RESAMPLES, SPEARMAN_SEED, confidence)
+	} else {
+		None
+	};
 	let constant = if intercept { fit.terms.last().unwrap().coef } else { 0.0 };
 	let fitted: Vec<f64> =
 		d.x.iter()
@@ -149,6 +160,7 @@ fn fit(
 		partial_f,
 		fitted,
 		residuals,
+		spearman_bootstrap: bootstrap,
 		missing: d.missing,
 		note: d.note,
 	})

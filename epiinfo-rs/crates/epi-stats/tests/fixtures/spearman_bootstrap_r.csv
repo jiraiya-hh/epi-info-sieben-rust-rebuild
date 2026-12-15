@@ -1,0 +1,157 @@
+kind|name|index|indices|rho|lower|upper
+data|tied||1 2 2 4 5 8 8 10;2 1 4 3 7 6 9 8|0.84343471224578992|| 
+resample|tied|1|7 5 4 1 8 8 3 2|0.84850043173964074|| 
+resample|tied|2|1 4 6 8 5 4 8 3|0.90243902439024393|| 
+resample|tied|3|2 5 5 4 4 7 2 2|1|| 
+resample|tied|4|6 4 3 8 1 2 7 8|0.81713393547880586|| 
+resample|tied|5|6 5 5 7 8 5 6 3|0.46460315962770055|| 
+resample|tied|6|5 1 7 6 4 2 2 4|0.88345220859877249|| 
+resample|tied|7|4 5 6 2 3 4 5 1|0.7852908520877977|| 
+resample|tied|8|7 7 3 6 8 4 4 5|0.75789556059240004|| 
+resample|tied|9|6 7 4 6 4 1 1 3|0.90582162731567684|| 
+resample|tied|10|8 7 7 1 7 3 3 8|0.61538461538461553|| 
+resample|tied|11|8 6 3 8 3 3 3 2|0.92898530592799866|| 
+resample|tied|12|2 2 6 2 7 3 6 3|0.87705801930702931|| 
+resample|tied|13|7 8 1 8 5 1 3 1|0.92405063291139222|| 
+resample|tied|14|7 7 7 8 7 7 8 3|-0.11111111111111113|| 
+resample|tied|15|2 6 3 7 1 8 1 2|0.68771494451048865|| 
+resample|tied|16|7 1 8 3 6 8 1 1|0.89173783412874108|| 
+resample|tied|17|8 3 1 6 4 8 1 6|0.97530864197530875|| 
+resample|tied|18|8 8 3 5 6 1 2 1|0.87118203903490055|| 
+resample|tied|19|8 8 6 7 4 4 3 1|0.8221013607794132|| 
+resample|tied|20|2 8 3 6 5 5 7 3|0.83776184149459532|| 
+resample|tied|21|8 8 4 1 6 2 4 8|0.97468354430379722|| 
+resample|tied|22|1 7 7 1 3 5 2 8|0.8221013607794132|| 
+resample|tied|23|6 6 3 2 6 8 8 7|0.79555728417572991|| 
+resample|tied|24|7 8 2 3 3 2 4 1|0.66754501575202596|| 
+resample|tied|25|3 8 6 5 6 5 8 2|0.79504639199992522|| 
+resample|tied|26|2 7 8 6 6 6 8 2|0.80064076902543568|| 
+resample|tied|27|3 6 1 2 3 3 8 8|0.89543473462190437|| 
+resample|tied|28|2 6 6 6 1 2 5 2|0.68421052631578949|| 
+resample|tied|29|3 5 2 1 1 7 6 3|0.81275402533057761|| 
+resample|tied|30|8 5 2 1 1 6 2 1|0.59493670886075933|| 
+resample|tied|31|6 5 5 8 1 3 6 3|0.80246913580246926|| 
+resample|tied|32|4 7 6 4 6 7 2 2|0.94868329805051399|| 
+resample|tied|33|8 2 7 5 1 5 6 4|0.83637899700050311|| 
+resample|tied|34|2 3 6 3 7 2 6 6|0.9058216273156765|| 
+resample|tied|35|7 3 6 7 6 3 2 4|0.82337970865258225|| 
+resample|tied|36|7 8 1 4 3 3 7 3|0.772151898734177|| 
+resample|tied|37|8 2 6 5 5 2 1 7|0.7852908520877977|| 
+resample|tied|38|6 5 7 5 3 6 3 6|0.48038446141526148|| 
+resample|tied|39|2 2 2 3 3 6 4 7|0.72291353445635587|| 
+resample|tied|40|7 5 5 5 7 5 2 2|1|| 
+resample|tied|41|5 5 4 1 8 8 8 8|1|| 
+resample|tied|42|6 4 8 1 3 1 5 7|0.89698617069619158|| 
+resample|tied|43|4 8 7 6 4 3 4 5|0.76731077327560693|| 
+resample|tied|44|7 5 2 7 2 7 8 2|0.84210526315789469|| 
+resample|tied|45|4 3 4 4 8 2 4 5|0.66668209287348013|| 
+resample|tied|46|5 8 6 5 2 4 2 8|0.92592592592592593|| 
+resample|tied|47|5 4 3 4 1 5 7 8|0.90243902439024393|| 
+resample|tied|48|2 1 3 8 6 2 2 2|0.58123819371909646|| 
+resample|tied|49|7 7 4 3 4 6 5 8|0.75789556059240004|| 
+resample|tied|50|7 8 7 6 2 5 7 3|0.69353669743203317|| 
+ci|tied||||0.46815395252990177|1 
+data|negative||1 2 3 4 5 6 7;9 8 6 7 4 2 1|-0.96428571428571408|| 
+resample|negative|1|1 6 5 1 4 5 2|-1|| 
+resample|negative|2|3 1 1 5 1 7 1|-1|| 
+resample|negative|3|1 3 4 2 4 5 3|-0.70370370370370383|| 
+resample|negative|4|4 5 5 7 1 7 5|-1|| 
+resample|negative|5|7 6 7 4 3 4 6|-0.88679245283018859|| 
+resample|negative|6|5 7 5 1 1 7 6|-1|| 
+resample|negative|7|1 1 4 6 1 3 3|-0.88235294117647056|| 
+resample|negative|8|2 6 4 7 2 7 5|-1|| 
+resample|negative|9|3 4 2 4 7 5 7|-0.88888888888888906|| 
+resample|negative|10|3 7 5 6 6 1 7|-1|| 
+resample|negative|11|3 1 6 3 3 7 1|-1|| 
+resample|negative|12|3 3 7 7 5 2 6|-1|| 
+resample|negative|13|7 4 1 1 7 3 4|-0.88679245283018859|| 
+resample|negative|14|4 7 3 2 3 7 7|-0.88235294117647056|| 
+resample|negative|15|4 7 7 5 6 6 3|-0.96296296296296313|| 
+resample|negative|16|4 4 4 2 5 7 2|-1|| 
+resample|negative|17|4 6 7 1 3 3 4|-0.70370370370370383|| 
+resample|negative|18|1 5 7 2 6 7 3|-1|| 
+resample|negative|19|6 5 6 5 7 2 2|-1|| 
+resample|negative|20|6 7 7 1 5 1 3|-1|| 
+resample|negative|21|4 1 2 4 4 7 7|-1|| 
+resample|negative|22|3 3 4 6 4 6 2|-0.69811320754716977|| 
+resample|negative|23|1 4 3 3 4 6 7|-0.70370370370370383|| 
+resample|negative|24|1 5 4 6 1 1 7|-1|| 
+resample|negative|25|1 1 4 6 4 3 2|-0.88888888888888906|| 
+resample|negative|26|5 6 1 5 5 6 7|-1|| 
+resample|negative|27|7 3 7 4 6 2 3|-0.88888888888888906|| 
+resample|negative|28|2 4 4 4 4 5 2|-0.99999999999999989|| 
+resample|negative|29|1 2 5 2 6 7 4|-1|| 
+resample|negative|30|6 4 4 2 3 2 4|-0.76470588235294112|| 
+resample|negative|31|1 3 5 5 7 4 6|-0.96363636363636374|| 
+resample|negative|32|2 5 4 5 3 4 5|-0.88235294117647056|| 
+resample|negative|33|2 3 6 4 2 1 4|-0.88888888888888906|| 
+resample|negative|34|7 4 4 3 7 3 2|-0.69811320754716977|| 
+resample|negative|35|3 3 6 1 6 7 5|-1|| 
+resample|negative|36|7 3 3 1 3 7 1|-1|| 
+resample|negative|37|6 7 1 4 7 7 6|-1|| 
+resample|negative|38|2 1 1 1 4 4 7|-1|| 
+resample|negative|39|5 4 7 5 7 7 7|-0.99999999999999989|| 
+resample|negative|40|2 4 2 5 5 7 3|-0.96296296296296313|| 
+resample|negative|41|3 3 1 4 7 4 5|-0.70370370370370383|| 
+resample|negative|42|3 7 2 3 1 7 2|-1|| 
+resample|negative|43|6 1 1 6 4 4 3|-0.88679245283018859|| 
+resample|negative|44|6 7 4 7 1 1 5|-1|| 
+resample|negative|45|4 4 3 5 2 4 3|-0.41176470588235292|| 
+resample|negative|46|5 5 4 4 1 5 5|-0.99999999999999989|| 
+resample|negative|47|4 5 2 1 7 6 6|-1|| 
+resample|negative|48|2 5 1 1 5 2 4|-1|| 
+resample|negative|49|6 7 1 4 4 7 7|-1|| 
+resample|negative|50|1 2 1 6 1 7 7|-1|| 
+ci|negative||||-1|-0.69811320754716977 
+data|small||1 3 2 6 4;2 5 1 4 8|0.59999999999999987|| 
+resample|small|1|1 2 1 4 4|0.66666666666666663|| 
+resample|small|2|3 3 3 1 3|-0.99999999999999978|| 
+resample|small|3|5 5 3 1 3|0.66666666666666663|| 
+resample|small|4|3 1 5 4 3|0.57894736842105277|| 
+resample|small|5|5 1 1 4 4|0.66666666666666663|| 
+resample|small|6|2 5 5 5 5|0.99999999999999978|| 
+resample|small|7|5 4 4 2 2|-0.66666666666666663|| 
+resample|small|8|2 3 2 5 2|0.99999999999999978|| 
+resample|small|9|3 3 3 5 3|0.99999999999999978|| 
+resample|small|10|2 2 4 3 4|0.1111111111111111|| 
+resample|small|11|4 1 5 5 1|0.66666666666666663|| 
+resample|small|12|2 2 5 5 3|1|| 
+resample|small|13|5 2 5 1 2|1|| 
+resample|small|14|3 2 4 1 4|0.57894736842105277|| 
+resample|small|15|2 2 4 4 5|-0.66666666666666663|| 
+resample|small|16|3 4 4 3 1|0.66666666666666663|| 
+resample|small|17|5 5 5 5 4|-0.99999999999999978|| 
+resample|small|18|2 5 3 2 4|0.36842105263157904|| 
+resample|small|19|3 1 1 1 3|-1|| 
+resample|small|20|5 4 5 3 4|0.1111111111111111|| 
+resample|small|21|1 5 4 5 4|0.1111111111111111|| 
+resample|small|22|2 4 5 1 1|0.6842105263157896|| 
+resample|small|23|1 2 1 1 5|0.99999999999999978|| 
+resample|small|24|2 4 5 1 4|0.15789473684210528|| 
+resample|small|25|2 1 3 2 4|0.57894736842105277|| 
+resample|small|26|3 3 2 4 2|0.66666666666666663|| 
+resample|small|27|2 4 3 1 4|0.57894736842105277|| 
+resample|small|28|4 5 5 2 5|-0.24999999999999994|| 
+resample|small|29|2 3 4 2 2|0.24999999999999994|| 
+resample|small|30|4 5 3 2 1|0.59999999999999987|| 
+resample|small|31|3 5 2 5 4|0.36842105263157904|| 
+resample|small|32|4 4 1 3 2|0.57894736842105277|| 
+resample|small|33|3 1 4 5 1|0.57894736842105277|| 
+resample|small|34|1 1 3 4 5|0.57894736842105277|| 
+resample|small|35|3 5 5 1 4|0.57894736842105277|| 
+resample|small|36|1 2 4 5 4|0.15789473684210528|| 
+resample|small|37|5 1 4 1 5|0.66666666666666663|| 
+resample|small|38|1 5 2 2 1|1|| 
+resample|small|39|3 1 1 1 1|-0.99999999999999978|| 
+resample|small|40|1 4 1 2 5|0.6842105263157896|| 
+resample|small|41|1 1 4 2 5|0.6842105263157896|| 
+resample|small|42|1 2 3 2 2|0.87499999999999978|| 
+resample|small|43|4 3 1 5 5|0.57894736842105277|| 
+resample|small|44|3 1 1 2 2|0.66666666666666663|| 
+resample|small|45|2 2 2 5 5|1|| 
+resample|small|46|4 4 5 5 2|-0.66666666666666663|| 
+resample|small|47|4 2 3 5 4|0.15789473684210528|| 
+resample|small|48|2 5 4 2 1|0.36842105263157904|| 
+resample|small|49|5 3 4 3 1|0.57894736842105277|| 
+resample|small|50|5 1 5 4 2|0.36842105263157904|| 
+ci|small||||-0.99999999999999978|1 
