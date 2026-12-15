@@ -28,6 +28,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   After or Click, then a command (Assign, Hide, If, Set Required…). It
   writes the line as Epi Info 7 does, so there is no code to learn.
   SET-REQUIRED and SET-NOT-REQUIRED now work in Enter.
+- Dashboard opens Epi Info 7 dashboards (.cvs7): filters, defined
+  variables, and frequency, table, means, line list and chart gadgets come
+  over as cards. Anything else is named, with its place on the canvas.
+- Form Designer: font size has up and down arrows, and the text on the
+  page changes size as you click.
 
 ## Release notes for 0.1.14
 

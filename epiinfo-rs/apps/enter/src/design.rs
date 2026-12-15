@@ -394,7 +394,9 @@ impl Draft {
 /// Properties' Font buttons, as Epi Info 7's field dialogs: the question's
 /// font (Prompt Font) and the box's (Field Font). A label's text and a
 /// group's title use the second.
-fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) {
+/// True when a font changed.
+fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
+	let mut changed = false;
 	let single = matches!(draft.kind, FieldType::Label | FieldType::Group | FieldType::Related);
 	egui::CollapsingHeader::new(egui::RichText::new("Fonts").strong())
 		.id_salt(("fonts", draft.field_id))
@@ -418,11 +420,32 @@ fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) {
 					);
 					if crate::canvas::font_picker(ui, label, &mut f) {
 						**font = Some(f);
+						changed = true;
 					}
 					ui.end_row();
 				}
 			});
 		});
+	changed
+}
+
+/// A saved field's new font shows on the canvas at once, the rest of the
+/// draft still waiting for Save.
+fn live_font(e: &mut Entry, d: &mut Designer, form: &Form) {
+	let Some(id) = d.draft.field_id else { return };
+	let Some(stored) = form.fields.iter().find(|f| f.field_id == id) else { return };
+	let mut def = stored.def.clone();
+	def.prompt_font.clone_from(&d.draft.prompt_font);
+	def.control_font.clone_from(&d.draft.control_font);
+	if let Err(err) = e.project.update_field(form, id, &def) {
+		d.message = err.to_string();
+		return;
+	}
+	if let Some(o) = &mut d.original {
+		o.prompt_font.clone_from(&d.draft.prompt_font);
+		o.control_font.clone_from(&d.draft.control_font);
+	}
+	let _ = e.reload();
 }
 
 /// How far below the last quick-added question the next one goes (page px).
@@ -1325,7 +1348,9 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 		.show(ui, |ui| rules_ui(ui, &form, &mut d.draft));
 	}
 	ui.add_space(4.0);
-	fonts_ui(ui, &mut d.draft);
+	if fonts_ui(ui, &mut d.draft) {
+		live_font(e, d, &form);
+	}
 	ui.add_space(8.0);
 	let def = d.draft.def().and_then(|f| match d.draft.rules_problem() {
 		Some(p) => Err(p),
