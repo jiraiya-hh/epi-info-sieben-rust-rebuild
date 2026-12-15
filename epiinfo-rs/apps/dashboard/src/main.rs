@@ -7,6 +7,8 @@
 //!   epi-dashboard [dashboard.pgm] [--theme light|dark] [--screenshot out.png]
 
 mod cvs7;
+#[cfg(test)]
+mod map7;
 mod model;
 
 use eframe::egui;
