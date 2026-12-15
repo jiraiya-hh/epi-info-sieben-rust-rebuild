@@ -8,8 +8,9 @@
 //!   `Click` when a box, option or list is chosen.
 //!
 //! Commands run: IF … THEN … ELSE … END(-IF), ASSIGN, CLEAR, ENABLE,
-//! DISABLE, HIDE, UNHIDE, HIGHLIGHT, UNHIGHLIGHT, GOTO, DIALOG (a message or a question),
-//! DEFINE and QUIT. Anything else (GEOCODE) is listed,
+//! DISABLE, HIDE, UNHIDE, HIGHLIGHT, UNHIGHLIGHT, GOTO, DIALOG (a message or
+//! a question), DEFINE, SET-REQUIRED, SET-NOT-REQUIRED, AUTOSEARCH, NEWRECORD,
+//! BEEP and QUIT. Other commands (GEOCODE) are listed,
 //! not run, so the designer can say what is missing. Expressions are the
 //! Analysis language's (same functions, `(+)` `(-)` `(.)`).
 //!
@@ -66,6 +67,7 @@ pub enum Stmt {
 	Enable(Vec<String>, bool),
 	Hide(Vec<String>, bool),
 	Highlight(Vec<String>, bool),
+	SetRequired(Vec<String>, bool),
 	/// A field, or a page (`[Page name]` or its number).
 	Goto(String),
 	Dialog {
@@ -403,6 +405,9 @@ fn statement(word: &str, rest: &str, line: &str, form: &str) -> Result<Option<St
 		"ENABLE" | "DISABLE" => Stmt::Enable(fields(), word == "ENABLE"),
 		"HIDE" | "UNHIDE" => Stmt::Hide(fields(), word == "HIDE"),
 		"HIGHLIGHT" | "UNHIGHLIGHT" => Stmt::Highlight(fields(), word == "HIGHLIGHT"),
+		"SET-REQUIRED" | "SET-NOT-REQUIRED" => {
+			Stmt::SetRequired(fields(), word == "SET-REQUIRED")
+		}
 		"GOTO" => Stmt::Goto(own(&unbracket(rest), form)),
 		"DIALOG" => match dialog(rest) {
 			Some((text, title)) => Stmt::Dialog { text, title },
@@ -889,6 +894,7 @@ pub struct Effects {
 	pub enabled: Vec<(String, bool)>,
 	pub hidden: Vec<(String, bool)>,
 	pub highlighted: Vec<(String, bool)>,
+	pub required: Vec<(String, bool)>,
 	/// Field or page to go to.
 	pub goto: Option<String>,
 	/// Messages to show (title, text).
@@ -1221,6 +1227,7 @@ fn exec(
 			Stmt::Enable(ns, on) => set(&mut fx.enabled, ns, *on),
 			Stmt::Hide(ns, on) => set(&mut fx.hidden, ns, *on),
 			Stmt::Highlight(ns, on) => set(&mut fx.highlighted, ns, *on),
+			Stmt::SetRequired(ns, on) => set(&mut fx.required, ns, *on),
 			Stmt::Goto(t) => fx.goto = Some(t.clone()),
 			Stmt::Dialog { text, title } => {
 				fx.dialogs.push((title.clone(), text.clone()))

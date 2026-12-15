@@ -218,8 +218,8 @@ pub fn show(ctx: &egui::Context, e: &mut Entry, d: &mut Designer) {
 		.open(&mut open)
 		.collapsible(false)
 		.resizable(true)
-		.default_size([940.0, 640.0])
-		.min_size([700.0, 420.0])
+		.default_size([1120.0, 680.0])
+		.min_size([900.0, 460.0])
 		.show(ctx, |ui| {
 			ui.horizontal(|ui| {
 				ui.vertical(|ui| {
@@ -228,13 +228,19 @@ pub fn show(ctx: &egui::Context, e: &mut Entry, d: &mut Designer) {
 				});
 				ui.separator();
 				ui.vertical(|ui| centre_ui(ui, editor, &e.form, &mut action));
+				ui.separator();
+				ui.vertical(|ui| {
+					crate::checkcode_commands::command_column(ui, editor)
+				});
 			});
 		});
+	let modal = editor.command.is_some();
+	crate::checkcode_commands::show(ctx, editor, &e.form);
 	let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
 	if action.save || ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
 		save(e, editor);
 	}
-	if !open || action.close || (escape && !editor.ask_close) {
+	if !open || action.close || (escape && !editor.ask_close && !modal) {
 		if editor.changed() {
 			editor.ask_close = true;
 		} else {

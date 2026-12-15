@@ -1996,6 +1996,48 @@ fn condition_row(
 	(rebuild, remove)
 }
 
+/// A condition builder, with an expression that can also be typed directly.
+pub(crate) fn condition_builder(
+	ui: &mut egui::Ui,
+	form: &Form,
+	fields: &[&epi_data::project::StoredField],
+	conditions: &mut Vec<(String, &'static str, String)>,
+	expression: &mut String,
+) {
+	let mut rebuild = false;
+	let mut remove = None;
+	for (k, (field, op, value)) in conditions.iter_mut().enumerate() {
+		let (changed, gone) = ui
+			.horizontal(|ui| condition_row(ui, form, fields, k, (field, op, value)))
+			.inner;
+		rebuild |= changed;
+		if gone {
+			remove = Some(k);
+		}
+	}
+	if let Some(k) = remove {
+		conditions.remove(k);
+		rebuild = true;
+	}
+	if ui.small_button("+ condition").clicked() {
+		conditions.push((String::new(), "=", String::new()));
+	}
+	if rebuild {
+		*expression = conditions
+			.iter()
+			.filter_map(|(f, o, v)| condition_text(form, f, o, v))
+			.collect::<Vec<_>>()
+			.join(" AND ");
+	}
+	ui.horizontal(|ui| {
+		ui.label(egui::RichText::new("Condition").small());
+		ui.add(egui::TextEdit::singleline(expression)
+			.hint_text("e.g. Ill = (+)")
+			.desired_width(300.0)
+			.font(egui::TextStyle::Monospace));
+	});
+}
+
 /// The Rules section: show only if (with a builder), calculated as, check,
 /// starts as.
 fn rules_ui(ui: &mut egui::Ui, form: &Form, d: &mut Draft) {
@@ -2014,39 +2056,7 @@ fn rules_ui(ui: &mut egui::Ui, form: &Form, d: &mut Draft) {
 	)
 	.small()
 	.weak());
-	let mut rebuild = false;
-	let mut remove = None;
-	for (k, (field, op, value)) in d.conditions.iter_mut().enumerate() {
-		let (changed, gone) = ui
-			.horizontal(|ui| condition_row(ui, form, &others, k, (field, op, value)))
-			.inner;
-		rebuild |= changed;
-		if gone {
-			remove = Some(k);
-		}
-	}
-	if let Some(k) = remove {
-		d.conditions.remove(k);
-		rebuild = true;
-	}
-	if ui.small_button("+ condition").clicked() {
-		d.conditions.push((String::new(), "=", String::new()));
-	}
-	if rebuild {
-		d.show_if = d
-			.conditions
-			.iter()
-			.filter_map(|(f, o, v)| condition_text(form, f, o, v))
-			.collect::<Vec<_>>()
-			.join(" AND ");
-	}
-	ui.horizontal(|ui| {
-		ui.label(egui::RichText::new("Condition").small());
-		ui.add(egui::TextEdit::singleline(&mut d.show_if)
-			.hint_text("e.g. Ill = (+)")
-			.desired_width(300.0)
-			.font(egui::TextStyle::Monospace));
-	});
+	condition_builder(ui, form, &others, &mut d.conditions, &mut d.show_if);
 	ui.add_space(8.0);
 	ui.label(egui::RichText::new("Calculated as").strong());
 	ui.horizontal(|ui| {

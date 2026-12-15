@@ -267,6 +267,7 @@ pub struct Editor {
 	pub view_id: i64,
 	pub ask_close: bool,
 	pub notice: String,
+	pub command: Option<crate::checkcode_commands::CommandDraft>,
 	original: String,
 	code: String,
 	scope: Scope,
@@ -290,6 +291,7 @@ impl Editor {
 			view_id,
 			ask_close: false,
 			notice: String::new(),
+			command: None,
 			original: code.clone(),
 			code,
 			scope,
@@ -309,6 +311,22 @@ impl Editor {
 
 	pub fn body(&mut self) -> &mut String {
 		&mut self.body
+	}
+
+	/// Append generated code, keeping the block's two-tab event indentation.
+	pub fn insert(&mut self, text: &str) {
+		let newline = line_ending(&self.body);
+		if !self.body.is_empty() && !self.body.ends_with('\n') {
+			self.body.push_str(newline);
+		}
+		for line in text.lines() {
+			if !line.trim().is_empty() {
+				self.body.push_str("\t\t");
+			}
+			self.body.push_str(line);
+			self.body.push_str(newline);
+		}
+		self.notice.clear();
 	}
 
 	pub fn current_code(&self) -> String {

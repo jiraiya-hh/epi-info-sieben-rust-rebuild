@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 mod canvas;
 mod checkcode;
+mod checkcode_commands;
 mod checkcode_edit;
 mod checkcode_window;
 mod clinic;
@@ -2057,6 +2058,7 @@ Backup file: {}",
 					photos: Some(&e.photos),
 					disabled: &e.cc_disabled,
 					high: &e.cc_high,
+					required: &e.cc_required,
 				},
 			)
 		});
@@ -2836,7 +2838,8 @@ fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra
 		return;
 	}
 	let prompt = d.prompt.clone();
-	let prompt = if d.required { format!("{prompt} *") } else { prompt };
+	let required = extra.required.get(i).copied().unwrap_or(d.required);
+	let prompt = if required { format!("{prompt} *") } else { prompt };
 	let font = epi_ui::fonts::entry_font(ui, &prompt);
 	let text_p = if extra.high.get(i).copied().unwrap_or(false) {
 		egui::RichText::new(prompt)
@@ -3546,9 +3549,10 @@ struct Extra<'a> {
 	counts: &'a [usize],
 	/// Pictures stored in the record, per field.
 	photos: Option<&'a std::collections::HashMap<usize, Vec<u8>>>,
-	/// Check code's DISABLE and HIGHLIGHT, per field (may be empty).
+	/// Check code's DISABLE, HIGHLIGHT and SET-REQUIRED, per field.
 	disabled: &'a [bool],
 	high: &'a [bool],
+	required: &'a [bool],
 }
 
 /// An image field: the picture, a box for a file path (or drop a picture
