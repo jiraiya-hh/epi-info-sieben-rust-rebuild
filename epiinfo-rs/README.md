@@ -17,6 +17,14 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next release (in progress)
+
+- Enter sends and receives Epi Info 7 data packages (.edp7): encrypted,
+  with a password, and with fields such as names left out. Epi Info 7
+  opens the packages Sieben makes; this is checked with CDC's own code.
+- A record that cannot be saved now shows why, in red, on the form, and
+  Enter goes to that field.
+
 ## Release notes for 0.1.14
 
 More statistics checked against R, a Form Designer that feels like a
@@ -95,6 +103,8 @@ projects, and Help, offline.
 - Nothing typed is lost: if Enter stops, it offers the record back.
 - Projects are one SQLite file, or a PostgreSQL server for several people.
   Epi Info 7 `.mdb`, `.accdb` and `.prj` projects import directly.
+- Epi Info 7 data packages (.edp7) go both ways, encrypted, with chosen
+  fields left out.
 
 **Analysis** (`epi-analysis`, and `epi` on the command line)
 

@@ -54,6 +54,8 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 
 <h2 id="enter">Enter data</h2>
 <p>To import records into the open form, choose <b>More → Import records from Epi Info 7</b>, pick the source project (.prj, .mdb or .accdb), and select its form. Choose whether to update matches by GlobalRecordId and append new records, or skip either group. <b>Preview</b> shows how many records will be added, updated or skipped and lists source fields that cannot be copied. <b>Back up and import</b> saves a backup before applying the changes together.</p>
+<p>Offices that run Epi Info 7 send records to each other as encrypted <b>data packages</b> (.edp7). To read one, choose <b>More → Receive a data package (.edp7)</b>, pick the file and type its password. Open <b>Advanced</b> only if the sending office set its own salt, init vector or iterations. Then the same preview and <b>Back up and import</b> as above. A value the package leaves out or leaves empty never overwrites what you have.</p>
+<p>To send one, choose <b>More → Package for transport (.edp7)</b>. Pick all records or just the one on screen, and tick the fields to leave out, such as names or phone numbers. Type a password twice, then save the file. Epi Info 7 opens it. Send the password to the receiver another way, never with the file.</p>
 <p>Type, then Tab to the next field. Moving to another record saves this one.</p>
 <table>
 <tr><th>Key</th><th>Does</th></tr>
