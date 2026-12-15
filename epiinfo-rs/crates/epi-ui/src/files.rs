@@ -19,6 +19,8 @@ pub const PROJECT_OR_EI7: (&str, &[&str]) =
 pub const MDB: (&str, &[&str]) =
 	("Epi Info 7 project (.mdb, .accdb, .prj)", &["mdb", "accdb", "prj"]);
 /// Analysis programs and dashboards.
+pub const PACKAGE: (&str, &[&str]) = ("Epi Info data package (.edp7)", &["edp7"]);
+
 pub const PROGRAM: (&str, &[&str]) = ("Analysis program (.pgm)", &["pgm"]);
 /// Boundary files for maps.
 pub const MAPS: (&str, &[&str]) =
