@@ -63,31 +63,37 @@ pub fn radius_map(
 				.map(|(longitude, latitude)| (latitude, longitude, p.group))
 		})
 		.collect();
-	let centres: Vec<(f64, f64)> = locations
+	if !plot.note.is_empty() {
+		plot.note.push_str("; ");
+	}
+	// rings around every record say nothing: they need a group at the centres
+	let Some(name) = options.group else {
+		plot.note.push_str(&format!(
+			"to draw {} km rings, choose the group at their centres (e.g. Facility)",
+			options.km
+		));
+		if options.cluster {
+			plot.points = clusters(std::mem::take(&mut plot.points));
+		}
+		return Ok((chart, summary));
+	};
+	let is_centre = |g: usize| plot.groups.get(g).is_some_and(|x| x == name);
+	let centres: Vec<(f64, f64)> =
+		locations.iter().filter(|l| is_centre(l.2)).map(|&(la, lo, _)| (la, lo)).collect();
+	// the other records, and how many are near a centre
+	let others: Vec<(f64, f64)> =
+		locations.iter().filter(|l| !is_centre(l.2)).map(|&(la, lo, _)| (la, lo)).collect();
+	let within = others
 		.iter()
-		.filter(|(_, _, g)| {
-			options.group
-				.is_none_or(|name| plot.groups.get(*g).is_some_and(|g| g == name))
-		})
-		.map(|&(la, lo, _)| (la, lo))
-		.collect();
-	let within = locations
-		.iter()
-		.filter(|&&(la, lo, _)| {
-			centres.iter().any(|&centre| haversine((la, lo), centre) <= options.km)
-		})
+		.filter(|&&p| centres.iter().any(|&c| haversine(p, c) <= options.km))
 		.count();
 	plot.rings = centres.iter().map(|&centre| radius_ring(centre, options.km)).collect();
 	if options.cluster {
 		plot.points = clusters(std::mem::take(&mut plot.points));
 	}
-	let centre = options.group.map_or_else(|| "a point".into(), |g| format!("a {g} point"));
-	if !plot.note.is_empty() {
-		plot.note.push_str("; ");
-	}
 	plot.note.push_str(&format!(
-		"{within} of {} records within {} km of {centre}",
-		locations.len(),
+		"{within} of {} records within {} km of a {name} point",
+		others.len(),
 		options.km
 	));
 	Ok((chart, summary))

@@ -8,6 +8,7 @@ use epi_analysis::program::interp::ReadPreview;
 use epi_analysis::program::{
 	parse, LogisticSpec, MapAreasSpec, MapPointsSpec, Session, Stmt, TablesSpec,
 };
+use epi_data::{ColumnData, Date};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +99,10 @@ pub struct Card {
 	/// Points map: ring radius in kilometres, and the one group at their centres.
 	pub radius: f64,
 	pub radius_group: String,
+	/// Points map: playback date field, calendar step, and cumulative/one-period mode.
+	pub time_field: String,
+	pub time_step: String,
+	pub time_cumulative: bool,
 	/// Shaded map: the records as points on top (latitude, longitude).
 	pub lat: String,
 	pub lon: String,
@@ -127,6 +132,9 @@ impl Card {
 			dot_value: 1,
 			radius: 0.0,
 			radius_group: String::new(),
+			time_field: String::new(),
+			time_step: "Day".into(),
+			time_cumulative: true,
 			lat: String::new(),
 			lon: String::new(),
 			point_group: String::new(),
@@ -343,6 +351,59 @@ impl Card {
 				}
 				c
 			}
+		}
+	}
+
+	pub(crate) fn period_start(&self, date: Date) -> Date {
+		match self.time_step.as_str() {
+			"Week" => Date { days: date.days - (date.days + 3).rem_euclid(7) },
+			"Month" => {
+				let (y, m, _) = date.ymd();
+				Date::from_ymd(y, m, 1).unwrap_or(date)
+			}
+			_ => date,
+		}
+	}
+
+	fn next_period(&self, date: Date) -> Date {
+		match self.time_step.as_str() {
+			"Week" => Date { days: date.days + 7 },
+			"Month" => {
+				let (y, m, _) = date.ymd();
+				Date::from_ymd(if m == 12 { y + 1 } else { y }, m % 12 + 1, 1)
+					.unwrap_or(date)
+			}
+			_ => Date { days: date.days + 1 },
+		}
+	}
+
+	pub(crate) fn time_periods(&self, dates: &[Date]) -> Vec<Date> {
+		let (Some(first), Some(last)) = (dates.first(), dates.last()) else {
+			return Vec::new();
+		};
+		let (mut date, last) = (self.period_start(*first), self.period_start(*last));
+		let mut periods = vec![date];
+		while date < last && periods.len() < 10_000 {
+			date = self.next_period(date);
+			periods.push(date);
+		}
+		periods
+	}
+
+	/// Add this playback step to the card's own filter, leaving the saved filter intact.
+	pub(crate) fn time_filter(&self, start: Date) -> String {
+		let field = self.time_field.trim();
+		let end = self.next_period(start);
+		let upper = format!("{field} < TXTTODATE(\"{end}\")");
+		let time = if self.time_cumulative {
+			upper
+		} else {
+			format!("({field} >= TXTTODATE(\"{start}\") AND {upper})")
+		};
+		if self.filter.trim().is_empty() {
+			time
+		} else {
+			format!("({}) AND {time}", self.filter.trim())
 		}
 	}
 
@@ -604,6 +665,28 @@ const CARD_FILTER_MARK: &str = "* For the next card only:";
 
 /// The line that keeps a recode's settings in a saved dashboard.
 const RECODE_MARK: &str = "* Recoded variable: ";
+const TIME_MARK: &str = "* Map time playback: ";
+
+fn time_comment(c: &Card) -> Option<String> {
+	(c.kind == Kind::Map && c.chart == "Points" && !c.time_field.trim().is_empty()).then(|| {
+		format!(
+			"{TIME_MARK}{}",
+			serde_json::json!({"field": c.time_field.trim(), "step": c.time_step, "cumulative": c.time_cumulative})
+		)
+	})
+}
+
+fn read_time_comment(c: &mut Card, line: &str) {
+	let Some(text) = line.trim().strip_prefix(TIME_MARK.trim_end()) else { return };
+	let Ok(v) = serde_json::from_str::<serde_json::Value>(text.trim()) else { return };
+	c.time_field = v["field"].as_str().unwrap_or_default().into();
+	c.time_step = ["Day", "Week", "Month"]
+		.into_iter()
+		.find(|s| v["step"].as_str() == Some(*s))
+		.unwrap_or("Day")
+		.into();
+	c.time_cumulative = v["cumulative"].as_bool().unwrap_or(true);
+}
 
 /// The parse error of expression `e`, called `what` in the message.
 fn expr_problem(e: &str, what: &str) -> Option<String> {
@@ -906,6 +989,8 @@ pub struct CardOut {
 	pub children: Vec<String>,
 	/// Values available for a point map's radius-group picker.
 	pub groups: Vec<String>,
+	/// Dates available for a point map's playback slider.
+	pub times: Vec<Date>,
 	pub frequencies: Vec<epi_analysis::report::FrequencyOutput>,
 	pub text: String,
 	pub graphs: Vec<epi_graph::Chart>,
@@ -920,6 +1005,7 @@ pub struct Results {
 	pub cards: Vec<CardOut>,
 	/// The data's variables, for the card pickers (recoded ones too).
 	pub vars: Vec<String>,
+	pub date_vars: Vec<String>,
 	/// Per recode: why it could not run.
 	pub recode_errors: Vec<Option<String>>,
 }
@@ -950,6 +1036,39 @@ fn map_groups(s: &Session, c: &Card) -> Vec<String> {
 			(0..d.rows())
 				.filter(|&i| s.selected.as_ref().is_none_or(|mask| mask[i]))
 				.filter_map(|i| col.label(i))
+				.collect::<std::collections::BTreeSet<_>>()
+				.into_iter()
+				.collect()
+		})
+		.unwrap_or_default()
+}
+
+/// The data's variables, and those holding dates (for the playback picker).
+fn variable_names(s: &Session) -> (Vec<String>, Vec<String>) {
+	let Some(d) = s.data.as_ref() else { return Default::default() };
+	let dates = d
+		.columns
+		.iter()
+		.filter(|c| matches!(c.data, ColumnData::Date(_) | ColumnData::DateTime(_)))
+		.map(|c| c.name.clone())
+		.collect();
+	(d.names().iter().map(|n| n.to_string()).collect(), dates)
+}
+
+fn map_times(s: &Session, c: &Card) -> Vec<Date> {
+	if c.kind != Kind::Map || c.chart != "Points" || c.time_field.trim().is_empty() {
+		return Vec::new();
+	}
+	s.data.as_ref()
+		.and_then(|d| d.column(&c.time_field).map(|col| (d, col)))
+		.map(|(d, col)| {
+			(0..d.rows())
+				.filter(|&i| s.selected.as_ref().is_none_or(|mask| mask[i]))
+				.filter_map(|i| match &col.data {
+					ColumnData::Date(v) => v[i],
+					ColumnData::DateTime(v) => v[i].map(|d| d.date()),
+					_ => None,
+				})
 				.collect::<std::collections::BTreeSet<_>>()
 				.into_iter()
 				.collect()
@@ -1000,6 +1119,9 @@ impl Dashboard {
 			let own = c.filter.trim();
 			if !own.is_empty() {
 				p.push_str(&format!("{CARD_FILTER_MARK}\nSELECT {own}\n"));
+			}
+			if let Some(comment) = time_comment(c) {
+				p.push_str(&format!("{comment}\n"));
 			}
 			p.push_str(&c.command());
 			p.push('\n');
@@ -1107,6 +1229,14 @@ impl Dashboard {
 				}
 				st => {
 					if let Some(mut c) = Card::from_stmt(st) {
+						// the playback line just above the card's command
+						let above =
+							s.line.checked_sub(2)
+								.and_then(|i| lines.get(i));
+						read_time_comment(
+							&mut c,
+							above.copied().unwrap_or_default(),
+						);
 						c.filter = card_filter.unwrap_or_default();
 						d.cards.push(c);
 					}
@@ -1149,10 +1279,7 @@ impl Dashboard {
 			};
 			recode_errors.push(res.err());
 		}
-		let vars: Vec<String> =
-			s.data.as_ref()
-				.map(|d| d.names().iter().map(|n| n.to_string()).collect())
-				.unwrap_or_default();
+		let (vars, date_vars) = variable_names(&s);
 		let canvas = self.filter.trim();
 		let select = |s: &mut Session, cond: &str| -> Result<(), String> {
 			let sel = parse(&format!("SELECT {cond}")).map_err(|e| e.message)?;
@@ -1170,10 +1297,12 @@ impl Dashboard {
 				Vec::new()
 			};
 			let groups = map_groups(&s, c);
+			let times = map_times(&s, c);
 			if let Some(p) = c.problem() {
 				cards.push(CardOut {
 					children,
 					groups,
+					times,
 					error: Some(format!("To show this card: {p}")),
 					..Default::default()
 				});
@@ -1185,6 +1314,7 @@ impl Dashboard {
 			if let Some(e) = own_failed {
 				cards.push(CardOut {
 					groups,
+					times,
 					error: Some(format!("This card's filter: {e}")),
 					..Default::default()
 				});
@@ -1216,6 +1346,7 @@ impl Dashboard {
 			cards.push(CardOut {
 				children,
 				groups,
+				times,
 				frequencies,
 				text,
 				graphs: s.graphs[graphs_before..].to_vec(),
@@ -1228,7 +1359,7 @@ impl Dashboard {
 				}
 			}
 		}
-		Ok(Results { total, shown, cards, vars, recode_errors })
+		Ok(Results { total, shown, cards, vars, date_vars, recode_errors })
 	}
 }
 
@@ -1268,6 +1399,43 @@ mod tests {
 			.set_modified(std::time::UNIX_EPOCH)
 			.unwrap();
 		assert_eq!(run(&mut cache).total, 2);
+	}
+
+	#[test]
+	fn time_playback_steps_filters_and_round_trips() {
+		let mut c = Card::new(Kind::Map);
+		c.chart = "Points".into();
+		(c.a, c.b) = ("Lat".into(), "Lon".into());
+		c.time_field = "Onset".into();
+		c.time_step = "Week".into();
+		let d = |y, m, day| Date::from_ymd(y, m, day).unwrap();
+		// weeks start on Monday: 2026-12-16 is a Wednesday
+		assert_eq!(c.period_start(d(2026, 12, 16)), d(2026, 12, 14));
+		assert_eq!(c.time_periods(&[d(2026, 12, 16), d(2026, 12, 29)]).len(), 3);
+		assert_eq!(c.time_filter(d(2026, 12, 14)), r#"Onset < TXTTODATE("2026-12-21")"#);
+		c.time_cumulative = false;
+		c.filter = "Ill = (+)".into();
+		assert_eq!(
+			c.time_filter(d(2026, 12, 14)),
+			r#"(Ill = (+)) AND (Onset >= TXTTODATE("2026-12-14") AND Onset < TXTTODATE("2026-12-21"))"#
+		);
+		c.time_step = "Month".into();
+		assert_eq!(
+			c.time_periods(&[d(2026, 11, 30), d(2027, 1, 2)]).len(),
+			3,
+			"Nov, Dec, Jan"
+		);
+		let dash = Dashboard {
+			source: "x.csv".into(),
+			cards: vec![c.clone()],
+			..Default::default()
+		};
+		let again = Dashboard::from_program(&dash.to_program()).unwrap();
+		let back = &again.cards[0];
+		assert_eq!(
+			(back.time_field.as_str(), back.time_step.as_str(), back.time_cumulative),
+			("Onset", "Month", false)
+		);
 	}
 
 	#[test]
@@ -1769,7 +1937,7 @@ mod map_tests {
 		assert_eq!(result.cards[0].groups, ["Case", "Facility"]);
 		let epi_graph::Kind::Map(plot) = &result.cards[0].graphs[0].kind else { panic!() };
 		assert_eq!(plot.rings.len(), 1);
-		assert!(plot.note.contains("2 of 4 records within 60 km"));
+		assert!(plot.note.contains("1 of 3 records within 60 km"));
 	}
 
 	#[test]

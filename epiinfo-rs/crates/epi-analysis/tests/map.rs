@@ -108,7 +108,7 @@ fn radius_zones() {
 	let m = plot(&s, 0);
 	assert_eq!(m.rings.len(), 1);
 	assert_eq!(m.rings[0].len(), 64);
-	assert!(m.note.contains("2 of 4 records within 60 km of a Facility point"), "{}", m.note);
+	assert!(m.note.contains("1 of 3 records within 60 km of a Facility point"), "{}", m.note);
 	assert!(m.background.is_empty());
 	let svg = epi_graph::svg(&s.graphs[0], epi_graph::Theme::Light, 900.0, 480.0);
 	assert!(svg.find("stroke-opacity=\"0.8\"").unwrap() < svg.find("<circle").unwrap());
@@ -265,4 +265,17 @@ fn pin_round_trip_under_zoom_and_pan() {
 			assert!(epi_map::lon_lat(x, y, false).is_none());
 		}
 	}
+}
+
+#[test]
+fn radius_zones_need_a_centre_group() {
+	let dir =
+		std::env::temp_dir().join(format!("epi-map-radius-nogroup-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("places.csv"), "LAT,LON\n0,0\n0,0.5\n").unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse("READ {places.csv}\nMAP POINTS LAT LON RADIUS=5\n").unwrap()).unwrap();
+	let m = plot(&s, 0);
+	assert!(m.rings.is_empty(), "no rings around every record");
+	assert!(m.note.contains("choose the group at their centres"), "{}", m.note);
 }
