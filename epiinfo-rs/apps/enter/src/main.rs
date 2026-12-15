@@ -19,6 +19,8 @@ use std::sync::Arc;
 
 mod canvas;
 mod checkcode;
+#[cfg(test)]
+mod checkcode_edit;
 mod clinic;
 mod design;
 mod dictionary;

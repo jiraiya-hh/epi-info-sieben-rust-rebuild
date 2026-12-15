@@ -165,7 +165,7 @@ impl Program {
 	}
 }
 
-fn same_scope(a: &Scope, b: &Scope) -> bool {
+pub(crate) fn same_scope(a: &Scope, b: &Scope) -> bool {
 	match (a, b) {
 		(Scope::Record, Scope::Record) | (Scope::Form, Scope::Form) => true,
 		(Scope::Page(x), Scope::Page(y))
@@ -176,7 +176,7 @@ fn same_scope(a: &Scope, b: &Scope) -> bool {
 }
 
 /// Drop a `//` comment (not inside quotes).
-fn strip_comment(line: &str) -> &str {
+pub(crate) fn strip_comment(line: &str) -> &str {
 	let mut quoted = false;
 	let b = line.as_bytes();
 	for k in 0..b.len() {
@@ -663,7 +663,7 @@ fn implicit_assign(line: &str) -> bool {
 }
 
 /// Drop `/* … */` comments (not inside quotes), keeping line breaks.
-fn drop_block_comments(code: &str) -> String {
+pub(crate) fn drop_block_comments(code: &str) -> String {
 	let mut out = String::with_capacity(code.len());
 	let mut chars = code.chars().peekable();
 	let (mut quoted, mut inside) = (false, false);
@@ -1338,6 +1338,64 @@ End-Field
 				list.push(w);
 			}
 		}
+	}
+
+	#[test]
+	fn source_blocks_round_trip_cholera_code() {
+		let found = crate::checkcode_edit::blocks(CODE);
+		assert_eq!(found.len(), 4);
+		assert_eq!(found[0].scope, Scope::Page("General Demographics".into()));
+		assert_eq!(found[1].scope, Scope::Field("DOB".into()));
+		assert_eq!(found[2].when, When::Click);
+		for block in found {
+			let same = crate::checkcode_edit::set_block(
+				CODE,
+				&block.scope,
+				block.when,
+				&block.text,
+			);
+			assert_eq!(same, CODE);
+		}
+		let changed = crate::checkcode_edit::set_block(
+			CODE,
+			&Scope::Field("DOB".into()),
+			When::After,
+			"\t\tBEEP\n",
+		);
+		assert!(changed.contains("Field DOB\n\tAfter\n\t\tBEEP\n\tEnd-After"));
+		assert!(!changed.contains("the age from the dates"));
+		assert!(changed.contains("GEOCODE Address, Lat, Lon"));
+	}
+
+	#[test]
+	fn source_editor_adds_a_block_in_epi_info_layout() {
+		let added = crate::checkcode_edit::set_block(
+			CODE,
+			&Scope::Field("Age".into()),
+			When::After,
+			"BEEP\nDIALOG \"Done\"",
+		);
+		assert!(added.starts_with(CODE));
+		assert!(added.ends_with(
+			"\nField Age\n\tAfter\n\t\tBEEP\n\t\tDIALOG \"Done\"\n\tEnd-After\nEnd-Field\n"
+		));
+		let parsed = parse(&added, "Case");
+		assert_eq!(parsed.blocks.len(), 5);
+		assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+	}
+
+	#[test]
+	fn source_editor_emptying_a_block_removes_it() {
+		let removed = crate::checkcode_edit::set_block(
+			CODE,
+			&Scope::Field("dob".into()),
+			When::After,
+			" \n",
+		);
+		assert!(removed.contains("Field DOB\nEnd-Field"));
+		assert!(!removed.contains("the age from the dates"));
+		assert!(removed.contains("GEOCODE Address, Lat, Lon"));
+		assert_eq!(crate::checkcode_edit::blocks(&removed).len(), 3);
 	}
 
 	#[test]
