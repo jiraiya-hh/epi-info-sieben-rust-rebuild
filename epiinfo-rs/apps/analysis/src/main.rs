@@ -193,6 +193,8 @@ struct App {
 	history: Vec<PastOutput>,
 	history_example: bool,
 	viewed_run: usize,
+	/// Runs marked to come back to (their ids), listed first in History.
+	bookmarks: std::collections::BTreeSet<u64>,
 	/// "Oswego: 75 records, 22 variables" and the variables, after a run.
 	dataset: Option<(String, Vec<(String, &'static str)>)>,
 	status: String,
@@ -289,6 +291,7 @@ impl App {
 			history: Vec::new(),
 			history_example: false,
 			viewed_run: 0,
+			bookmarks: Default::default(),
 			dataset: None,
 			status:
 				"Write a program below, or pick a command on the left. Choose Run all to run it."
@@ -694,6 +697,36 @@ impl App {
 			.join(format!("{}-output.html", stem.as_deref().unwrap_or("analysis")))
 			.to_string_lossy()
 			.into_owned()
+	}
+
+	/// Print the output shown: its web page, opened to print in the browser.
+	fn print_output(&mut self) {
+		use std::io::Write;
+		let (blocks, graphs, run) = self.viewed_output();
+		let html = output_html(
+			"Analysis output",
+			blocks,
+			graphs,
+			run.map_or("", |run| &run.source),
+		)
+		.replacen("<body>", "<body onload=\"window.print()\">", 1);
+		let page = tempfile::Builder::new()
+			.prefix("sieben-output-")
+			.suffix(".html")
+			.tempfile_in(epi_data::temp_dir())
+			.and_then(|mut f| {
+				f.write_all(html.as_bytes()).map(|()| f.into_temp_path())
+			});
+		match page {
+			Ok(page) => {
+				self.status = open_with_desktop(&page);
+				self.print_pages.push(page);
+			}
+			Err(e) => {
+				self.status =
+					format!("Could not prepare the output for printing: {e}")
+			}
+		}
 	}
 
 	/// Save the output as a web page at `written` (as typed: ~ allowed,
@@ -1566,7 +1599,26 @@ impl App {
 				.max_height(320.0)
 				.show(ui, |ui| self.history_items(ui));
 		});
+		if let Some(id) = self.viewed_output().2.map(|run| run.id) {
+			let marked = self.bookmarks.contains(&id);
+			if ui.small_button(if marked { "★" } else { "☆" })
+				.on_hover_text(if marked {
+					"Remove the bookmark"
+				} else {
+					"Bookmark this output: it stays at the top of History"
+				})
+				.clicked() && !self.bookmarks.remove(&id)
+			{
+				self.bookmarks.insert(id);
+			}
+		}
 		if !self.viewed_output().0.is_empty() {
+			if ui.small_button("Print")
+				.on_hover_text("Results and graphs, printed from your browser")
+				.clicked()
+			{
+				self.print_output();
+			}
 			if ui.small_button("Save as web page")
 				.on_hover_text(
 					"Results and graphs as an .html file, next to the program",
@@ -1621,11 +1673,24 @@ impl App {
 		if self.history.is_empty() && self.latest_run.is_none() {
 			ui.label("No runs yet.");
 		}
-		for (index, run) in runs.rev() {
-			if ui.selectable_label(index == self.viewed_run, run.title()).clicked() {
-				self.viewed_run = index;
-				ui.close();
+		// bookmarked first, then newest first
+		let mut runs: Vec<_> = runs.rev().collect();
+		runs.sort_by_key(|(_, run)| !self.bookmarks.contains(&run.id));
+		let mut chosen = None;
+		for (index, run) in runs {
+			let star = if self.bookmarks.contains(&run.id) { "★ " } else { "" };
+			if ui.selectable_label(
+				index == self.viewed_run,
+				format!("{star}{}", run.title()),
+			)
+			.clicked()
+			{
+				chosen = Some(index);
 			}
+		}
+		if let Some(index) = chosen {
+			self.viewed_run = index;
+			ui.close();
 		}
 	}
 
