@@ -27,27 +27,7 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 	let mut left_out = Vec::new();
 	let mut dash = Dashboard::default();
 	if let Some(h) = child(root, "dashboardHelper") {
-		dash.source = source(&text(h, "projectPath"), file);
-		dash.form = text(h, "viewName");
-		dash.filter = filter(h);
-		if text(h, "useAdvancedDataFilterCondition").eq_ignore_ascii_case("true") {
-			left_out.push(format!(
-				"The advanced filter ({}) was not brought over.",
-				text(h, "advancedDataFilterCondition")
-			));
-		}
-		for rule in child(h, "dashboardRules").into_iter().flat_map(|r| r.children()) {
-			if !rule.is_element() {
-				continue;
-			}
-			match recode(rule) {
-				Some(r) => dash.recodes.push(r),
-				None => left_out.push(format!(
-					"The rule \"{}\" was not brought over.",
-					text(rule, "friendlyRule")
-				)),
-			}
-		}
+		dash = helper(h, file, &mut left_out);
 	}
 	let mut gadgets: Vec<Node> = child(root, "Gadgets")
 		.map(|g| g.children().filter(Node::is_element).collect())
@@ -75,18 +55,47 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 	Ok(Read { dash, left_out })
 }
 
-fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+/// The project, form, filters and recodes in an Epi Info 7 helper block.
+pub fn helper(h: Node, file: &Path, left_out: &mut Vec<String>) -> Dashboard {
+	let mut dash = Dashboard {
+		source: source(&text(h, "projectPath"), file),
+		form: text(h, "viewName"),
+		filter: filter(h),
+		..Default::default()
+	};
+	if text(h, "useAdvancedDataFilterCondition").eq_ignore_ascii_case("true") {
+		left_out.push(format!(
+			"The advanced filter ({}) was not brought over.",
+			text(h, "advancedDataFilterCondition")
+		));
+	}
+	for rule in child(h, "dashboardRules").into_iter().flat_map(|r| r.children()) {
+		if !rule.is_element() {
+			continue;
+		}
+		match recode(rule) {
+			Some(r) => dash.recodes.push(r),
+			None => left_out.push(format!(
+				"The rule \"{}\" was not brought over.",
+				text(rule, "friendlyRule")
+			)),
+		}
+	}
+	dash
+}
+
+pub fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
 	n.children().find(|c| c.tag_name().name() == name)
 }
 
 /// The trimmed text of a child element ("" when absent).
-fn text(n: Node, name: &str) -> String {
+pub fn text(n: Node, name: &str) -> String {
 	child(n, name).and_then(|c| c.text()).unwrap_or("").trim().to_string()
 }
 
-/// The project beside the .cvs7 when it is there (Epi Info 7 saves the
-/// path of the computer it was made on), else the path as written.
-fn source(project: &str, file: &Path) -> String {
+/// The file beside the Epi Info 7 file when it is there (Epi Info 7 saves
+/// the path of the computer it was made on), else the path as written.
+pub fn source(project: &str, file: &Path) -> String {
 	let name = project.rsplit(['\\', '/']).next().unwrap_or(project);
 	match file.parent().map(|d| d.join(name)) {
 		Some(p) if !name.is_empty() && p.exists() => p.display().to_string(),
