@@ -727,7 +727,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		epi_ui::options::windows(ui.ctx());
+		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
 		self.room_for_tiles(&ctx);

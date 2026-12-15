@@ -42,7 +42,9 @@ pub fn options_item(ui: &mut egui::Ui) {
 	}
 }
 
-pub fn windows(ctx: &egui::Context) {
+/// About and Options. `analysis`: this program reads data, so Options also
+/// shows the Classic Analysis defaults (Enter and StatCalc do not).
+pub fn windows(ctx: &egui::Context, analysis: bool) {
 	let mut about = ctx.data(|d| d.get_temp::<bool>(about_id())).unwrap_or(false);
 	if about {
 		egui::Window::new("About Epi Info Sieben")
@@ -85,7 +87,9 @@ pub fn windows(ctx: &egui::Context) {
 				ui.text_edit_singleline(&mut defaults.folder);
 				ui.label("Starting folder for file pickers and new projects, and for analysis output.");
 				ui.separator();
-				analysis_defaults(ui, &mut defaults);
+				if analysis {
+					analysis_defaults(ui, &mut defaults);
+				}
 				if !error.is_empty() {
 					ui.label(&error);
 				}

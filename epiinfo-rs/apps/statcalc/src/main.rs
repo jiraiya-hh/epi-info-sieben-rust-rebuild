@@ -177,7 +177,7 @@ impl eframe::App for StatCalcApp {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		epi_ui::options::windows(ui.ctx());
+		epi_ui::options::windows(ui.ctx(), false);
 		epi_ui::report::bar(ui, "statcalc");
 		self.screenshot_step(&ui.ctx().clone());
 		egui::Panel::top("app-bar").show(ui, |ui| {
