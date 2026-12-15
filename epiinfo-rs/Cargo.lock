@@ -1485,12 +1485,17 @@ dependencies = [
 name = "epi-data"
 version = "0.1.14"
 dependencies = [
+ "aes",
  "calamine",
+ "cbc",
  "csv",
+ "flate2",
  "jetdb",
  "libc",
  "postgres",
+ "roxmltree 0.20.0",
  "rusqlite",
+ "sha1",
  "zip",
 ]
 
