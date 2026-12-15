@@ -18,6 +18,11 @@ for s in 48 256 512; do
 done
 sed "s|@BIN@|$bin|" "$here/epi-info.desktop" > "$apps/epi-info.desktop"
 chmod 644 "$apps/epi-info.desktop"
+# an old icon cache hides a new icon: refresh it, and the menu (never fatal)
+gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 ||
+  rm -f "$HOME/.local/share/icons/hicolor/icon-theme.cache"
+update-desktop-database "$apps" >/dev/null 2>&1 || true
 # version 0.1.0 had one menu entry per program; the start window replaces them
 rm -f "$apps/epi-enter.desktop" "$apps/epi-analysis.desktop" "$apps/epi-dashboard.desktop" "$apps/epi-statcalc.desktop"
 echo "Installed. Open \"Epi Info Sieben\" from your applications menu, or run $bin/epi-info."
+echo "If the menu shows no egret icon yet, log out and back in."
