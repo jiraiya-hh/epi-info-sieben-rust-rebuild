@@ -188,9 +188,13 @@ fn regress_command() {
 	let src = "READ {logistic_data.csv}\nREGRESS DOSE = GROUP SMOKER Y PVALUE=99%\nREGRESS DOSE = Y NOINTERCEPT\n";
 	let mut s = epi_analysis::program::Session::new(dir);
 	s.run(&epi_analysis::program::parse(src).unwrap()).unwrap();
-	for want in
-		["Linear Regression: DOSE", "99% LCL", "GROUP (rural/city)", "R-squared = 0.1797"]
-	{
+	for want in [
+		"Linear Regression: DOSE",
+		"99% LCL",
+		"GROUP (rural/city)",
+		"R-squared = 0.1797",
+		"Partial F-tests for categorical predictors",
+	] {
 		assert!(s.output.contains(want), "missing {want:?} in\n{}", s.output);
 	}
 	// NOINTERCEPT now runs: only the first model has a CONSTANT row

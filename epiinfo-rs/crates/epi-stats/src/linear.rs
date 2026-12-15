@@ -30,6 +30,31 @@ pub struct Correlation {
 	pub p: f64,
 }
 
+/// Partial F-test from two nested least-squares fits, as R's `anova(reduced, full)`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PartialF {
+	pub reduced_df: f64,
+	pub reduced_ss: f64,
+	pub df: f64,
+	pub ss: f64,
+	pub f: f64,
+	pub p: f64,
+}
+
+pub fn partial_f(reduced: &LinearFit, full: &LinearFit) -> PartialF {
+	let df = reduced.residual_df - full.residual_df;
+	let ss = reduced.residual_ss - full.residual_ss;
+	let f = ss / df / full.residual_ms;
+	PartialF {
+		reduced_df: reduced.residual_df,
+		reduced_ss: reduced.residual_ss,
+		df,
+		ss,
+		f,
+		p: f_upper(f, df, full.residual_df),
+	}
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct LinearFit {
 	/// The predictors, then "CONSTANT".

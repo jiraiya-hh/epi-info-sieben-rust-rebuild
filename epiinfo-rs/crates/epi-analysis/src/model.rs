@@ -217,7 +217,7 @@ pub(crate) fn design_full<'a>(
 /// Whether [`code`] turns this variable into dummies (Yes/No, two values,
 /// text, or a number written in parentheses) rather than one continuous
 /// column. A single value counts here too, so `code` can report it as before.
-fn is_categorical(c: &epi_data::Column, rows: &[usize], discrete: bool) -> bool {
+pub(crate) fn is_categorical(c: &epi_data::Column, rows: &[usize], discrete: bool) -> bool {
 	if let ColumnData::YesNo(_) = &c.data {
 		return true;
 	}

@@ -247,7 +247,7 @@ between the sexes. Sex does not explain the vanilla ice cream effect.
 |---|---|---|---|
 | **LOGISTIC** | Logistic regression: the odds of a Yes/No outcome, adjusted for several exposures at once. | `LOGISTIC ILL = VANILLA AGE` | `glm(family = binomial)` |
 | **LOGISTIC … MATCHVAR=** | Conditional logistic regression for matched sets. | `LOGISTIC Case = Exposed MATCHVAR=Pair` | `survival::clogit()` |
-| **REGRESS** | Linear regression for a numeric outcome. Add `RESIDUALS` to check the fit. | `REGRESS SystolicBlood = Birthweight AgeInDays` | `lm()` |
+| **REGRESS** | Linear regression for a numeric outcome, with partial F-tests for categorical predictors. Add `RESIDUALS` to check the fit. | `REGRESS SystolicBlood = Birthweight AgeInDays` | `lm()`, `anova()` |
 | **KMSURVIVAL** | Kaplan-Meier survival curves by group, with log-rank test. The number in brackets is the value that means "the event happened". | `KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0)` | `survfit()`, `survdiff()` |
 | **COXPH** | Cox proportional-hazards model: the hazard ratio, adjusted for other terms. | `COXPH SURVTIME = TREATMENT * CENSORED (0)` | `coxph()` |
 

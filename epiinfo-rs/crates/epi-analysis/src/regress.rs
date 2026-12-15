@@ -4,14 +4,16 @@
 //! terms are coded by [`crate::model`], the fitting is `epi_stats::linear`.
 //! The outcome is a number (Yes/No counts as 1/0).
 
-use crate::model::{design_full, row_weights, ModelError, TermSpec};
-use epi_data::ColumnData;
-use epi_stats::linear::LinearFit;
+use crate::model::{design_full, is_categorical, row_weights, Design, ModelError, TermSpec};
+use epi_data::{ColumnData, Dataset};
+use epi_stats::linear::{partial_f, LinearFit, PartialF};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RegressResult {
 	pub outcome: String,
 	pub fit: LinearFit,
+	/// One nested-model test for each single-variable categorical term.
+	pub partial_f: Vec<(String, PartialF)>,
 	pub fitted: Vec<f64>,
 	pub residuals: Vec<f64>,
 	/// Records left out because a value is missing.
@@ -51,6 +53,58 @@ pub fn regress_no_intercept(
 	fit(data, outcome, terms, weight, confidence, false)
 }
 
+fn reduced_fit(
+	omit: usize,
+	d: &Design,
+	y: &[f64],
+	weights: Option<&[f64]>,
+	intercept: bool,
+) -> Result<LinearFit, ModelError> {
+	let names: Vec<String> =
+		d.names.iter()
+			.zip(&d.term_of)
+			.filter(|(_, term)| **term != omit)
+			.map(|(name, _)| name.clone())
+			.collect();
+	let x: Vec<Vec<f64>> =
+		d.x.iter()
+			.map(|row| {
+				row.iter()
+					.zip(&d.term_of)
+					.filter(|(_, term)| **term != omit)
+					.map(|(value, _)| *value)
+					.collect()
+			})
+			.collect();
+	epi_stats::linear::linear_fit(y, &x, weights, &names, 0.95, intercept || names.is_empty())
+		.map_err(ModelError::Linear)
+}
+
+fn categorical_tests(
+	data: &Dataset,
+	terms: &[TermSpec],
+	d: &Design,
+	y: &[f64],
+	weights: Option<&[f64]>,
+	intercept: bool,
+	full: &LinearFit,
+) -> Result<Vec<(String, PartialF)>, ModelError> {
+	let mut tests = Vec::new();
+	for (index, term) in terms.iter().enumerate() {
+		if term.vars.len() != 1 {
+			continue;
+		}
+		let (name, discrete) = &term.vars[0];
+		let column = data.column(name).expect("design checked");
+		if !is_categorical(column, &d.rows, *discrete) {
+			continue;
+		}
+		let reduced = reduced_fit(index, d, y, weights, intercept)?;
+		tests.push((column.name.clone(), partial_f(&reduced, full)));
+	}
+	Ok(tests)
+}
+
 fn fit(
 	data: &epi_data::Dataset,
 	outcome: &str,
@@ -78,6 +132,7 @@ fn fit(
 		intercept,
 	)
 	.map_err(ModelError::Linear)?;
+	let partial_f = categorical_tests(data, terms, &d, &y, w.as_deref(), intercept, &fit)?;
 	let constant = if intercept { fit.terms.last().unwrap().coef } else { 0.0 };
 	let fitted: Vec<f64> =
 		d.x.iter()
@@ -91,6 +146,7 @@ fn fit(
 	Ok(RegressResult {
 		outcome: out.name.clone(),
 		fit,
+		partial_f,
 		fitted,
 		residuals,
 		missing: d.missing,

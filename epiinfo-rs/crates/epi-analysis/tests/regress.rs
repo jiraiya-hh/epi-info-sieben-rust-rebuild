@@ -150,6 +150,73 @@ fn no_intercept_categorical_matches_r() {
 	assert!(text.contains("as R's"), "{text}");
 }
 
+fn partial_f_data(fields: &[&str]) -> epi_data::Dataset {
+	use epi_data::{Column, ColumnData};
+	let numbers = |name: &str, values: &str| {
+		Column::new(
+			name,
+			ColumnData::Number(
+				values.split(' ').map(|v| Some(v.parse().unwrap())).collect(),
+			),
+		)
+	};
+	let text = |name: &str, values: &str| {
+		Column::new(
+			name,
+			ColumnData::Text(values.split(' ').map(|v| Some(v.to_string())).collect()),
+		)
+	};
+	let mut columns = vec![numbers("Y", fields[1]), text("G", fields[3])];
+	if !fields[2].is_empty() {
+		columns.push(numbers("X", fields[2]));
+	}
+	if !fields[4].is_empty() {
+		columns.push(text("H", fields[4]));
+	}
+	epi_data::Dataset { columns }
+}
+
+#[test]
+fn partial_f_matches_r_nested_models() {
+	let mut checked = 0;
+	for line in include_str!("fixtures/partial_f_r.csv").lines().skip(1) {
+		let f: Vec<&str> = line.trim().split('|').collect();
+		let data = partial_f_data(&f);
+		let terms: Vec<TermSpec> = match f[0] {
+			"adjusted" => ["X", "G"].map(TermSpec::parse).into(),
+			"two_factors" => ["G", "H"].map(TermSpec::parse).into(),
+			_ => [TermSpec::parse("G")].into(),
+		};
+		let result = if f[0] == "no_intercept" {
+			epi_analysis::regress_no_intercept(&data, "Y", &terms, None, 0.95).unwrap()
+		} else {
+			regress(&data, "Y", &terms, 0.95).unwrap()
+		};
+		let test = result.partial_f.iter().find(|(name, _)| name == f[5]).unwrap().1;
+		for (name, got, column) in [
+			("reduced df", test.reduced_df, 6),
+			("reduced RSS", test.reduced_ss, 7),
+			("df", test.df, 8),
+			("SS", test.ss, 9),
+			("F", test.f, 10),
+			("p", test.p, 11),
+		] {
+			close(got, f[column].parse().unwrap(), &format!("{} {name}", f[0]));
+		}
+		checked += 1;
+		if f[0] == "adjusted" {
+			assert_eq!(
+				result.partial_f.len(),
+				1,
+				"continuous X has no categorical F-test"
+			);
+			assert!(epi_analysis::report::regress(&result, 0.95)
+				.contains("Partial F-tests"));
+		}
+	}
+	assert_eq!(checked, 5);
+}
+
 #[test]
 fn residual_diagnostics_match_r() {
 	use epi_data::{Column, ColumnData, Dataset};

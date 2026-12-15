@@ -997,8 +997,34 @@ fn ratio_fit(
 	o
 }
 
+fn regress_partial_f(o: &mut String, r: &RegressResult) {
+	if r.partial_f.is_empty() {
+		return;
+	}
+	writeln!(o, "\n  Partial F-tests for categorical predictors (R: anova(reduced, full))")
+		.unwrap();
+	writeln!(
+		o,
+		"  {:<20}{:>8}{:>18}{:>14}{:>14}",
+		"Predictor", "df", "Sum of Squares", "F-statistic", "P-Value"
+	)
+	.unwrap();
+	for (name, test) in &r.partial_f {
+		writeln!(
+			o,
+			"  {:<20}{:>8.0}{:>18.4}{:>14}{:>14}",
+			name,
+			test.df,
+			test.ss,
+			num(test.f),
+			p(test.p)
+		)
+		.unwrap();
+	}
+}
+
 /// REGRESS output, as Epi Info's "Linear Regression": coefficients, r²,
-/// the analysis-of-variance table, and correlations for one predictor.
+/// nested-model F-tests, the ANOVA table, and correlations for one predictor.
 pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	let mut o = String::new();
 	let f = &r.fit;
@@ -1059,6 +1085,7 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	)
 	.unwrap();
 	writeln!(o, "  {:<12}{:>6}{:>18.4}", "Total", f.total_df, f.total_ss).unwrap();
+	regress_partial_f(&mut o, r);
 	if let (Some(pe), Some(sp)) = (f.pearson, f.spearman) {
 		writeln!(
 			o,
