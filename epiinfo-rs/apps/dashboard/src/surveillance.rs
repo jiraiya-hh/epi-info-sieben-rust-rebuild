@@ -1,9 +1,10 @@
 use crate::model::{Card, CardOut, Kind};
 use epi_analysis::program::{holds, parse_expr, Expr, Session};
-use epi_data::{ColumnData, Dataset};
+use epi_data::{ColumnData, Dataset, Date};
 
 const COMBINED_MARK: &str = "* Combined frequency: ";
 const RATES_MARK: &str = "* Rates: ";
+const ABERRATION_MARK: &str = "* Aberration detection: ";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Aggregate {
@@ -20,6 +21,10 @@ pub struct Settings {
 	pub denominator: Aggregate,
 	pub multiplier: f64,
 	pub group: String,
+	pub date_field: String,
+	pub count_field: String,
+	pub lag: usize,
+	pub baseline: usize,
 }
 
 impl Default for Settings {
@@ -31,12 +36,16 @@ impl Default for Settings {
 			denominator: Default::default(),
 			multiplier: 100.0,
 			group: String::new(),
+			date_field: String::new(),
+			count_field: String::new(),
+			lag: 7,
+			baseline: 28,
 		}
 	}
 }
 
 pub fn is_card(kind: Kind) -> bool {
-	matches!(kind, Kind::CombinedFrequency | Kind::Rates)
+	matches!(kind, Kind::CombinedFrequency | Kind::Rates | Kind::Aberration)
 }
 
 pub fn comment(c: &Card) -> Option<String> {
@@ -58,6 +67,15 @@ pub fn comment(c: &Card) -> Option<String> {
 				"group": &settings.group,
 			})
 		),
+		Kind::Aberration => format!(
+			"{ABERRATION_MARK}{}",
+			serde_json::json!({
+				"dateField": &settings.date_field,
+				"countField": &settings.count_field,
+				"lag": settings.lag,
+				"baseline": settings.baseline,
+			})
+		),
 		_ => return None,
 	};
 	Some(line)
@@ -72,7 +90,10 @@ pub fn from_comment(line: &str) -> Option<Card> {
 	if let Some(text) = line.strip_prefix(COMBINED_MARK.trim_end()) {
 		return combined_from_comment(text);
 	}
-	rates_from_comment(line.strip_prefix(RATES_MARK.trim_end())?)
+	if let Some(text) = line.strip_prefix(RATES_MARK.trim_end()) {
+		return rates_from_comment(text);
+	}
+	aberration_from_comment(line.strip_prefix(ABERRATION_MARK.trim_end())?)
 }
 
 fn combined_from_comment(text: &str) -> Option<Card> {
@@ -115,10 +136,28 @@ fn read_aggregate(value: &serde_json::Value) -> Aggregate {
 	}
 }
 
+fn aberration_from_comment(text: &str) -> Option<Card> {
+	let value = serde_json::from_str::<serde_json::Value>(text.trim()).ok()?;
+	let number = |key: &str, default| {
+		value[key].as_u64().and_then(|n| usize::try_from(n).ok()).unwrap_or(default)
+	};
+	Some(Card {
+		surveillance: Settings {
+			date_field: value["dateField"].as_str().unwrap_or_default().into(),
+			count_field: value["countField"].as_str().unwrap_or_default().into(),
+			lag: number("lag", 7),
+			baseline: number("baseline", 28),
+			..Default::default()
+		},
+		..Card::new(Kind::Aberration)
+	})
+}
+
 pub fn run(s: &Session, c: &Card) -> CardOut {
 	match c.kind {
 		Kind::CombinedFrequency => combined(s, c),
 		Kind::Rates => rates(s, c),
+		Kind::Aberration => aberration(s, c),
 		_ => CardOut::default(),
 	}
 }
@@ -286,6 +325,146 @@ fn numeric(column: &ColumnData, row: usize) -> Option<f64> {
 	}
 }
 
+fn date_at(column: &ColumnData, row: usize) -> Option<Date> {
+	match column {
+		ColumnData::Date(values) => values[row],
+		ColumnData::DateTime(values) => values[row].map(|value| value.date()),
+		_ => None,
+	}
+}
+
+fn daily_counts(
+	s: &Session,
+	settings: &Settings,
+) -> Result<std::collections::BTreeMap<Date, f64>, String> {
+	let data = s.data.as_ref().ok_or_else(|| "read a data source first".to_string())?;
+	let field = settings.date_field.trim();
+	let dates = data
+		.column(field)
+		.ok_or_else(|| format!("there is no variable called \"{field}\""))?;
+	if !matches!(dates.data, ColumnData::Date(_) | ColumnData::DateTime(_)) {
+		return Err(format!("{field} must contain dates"));
+	}
+	let count_field = settings.count_field.trim();
+	let counts = if count_field.is_empty() {
+		None
+	} else {
+		Some(data
+			.column(count_field)
+			.ok_or_else(|| format!("there is no variable called \"{count_field}\""))?)
+	};
+	let mut days = std::collections::BTreeMap::new();
+	for row in 0..data.rows() {
+		if s.selected.as_ref().is_some_and(|mask| !mask[row]) {
+			continue;
+		}
+		let Some(date) = date_at(&dates.data, row) else { continue };
+		let count = match counts {
+			None => 1.0,
+			Some(column) if column.data.is_missing(row) => continue,
+			Some(column) => numeric(&column.data, row)
+				.ok_or_else(|| format!("{count_field} must contain numbers"))?,
+		};
+		*days.entry(date).or_insert(0.0) += count;
+	}
+	Ok(days)
+}
+
+struct Day {
+	date: Date,
+	count: f64,
+	expected: f64,
+	sd: f64,
+	flagged: bool,
+}
+
+fn judged_days(
+	counts: &std::collections::BTreeMap<Date, f64>,
+	lag: usize,
+	baseline: usize,
+) -> Vec<Day> {
+	let (Some(first), Some(last)) = (counts.keys().next(), counts.keys().next_back()) else {
+		return Vec::new();
+	};
+	let length = (last.days - first.days) as usize + 1;
+	let at = |i| counts.get(&Date { days: first.days + i as i32 }).copied().unwrap_or(0.0);
+	let values: Vec<f64> = (0..length).map(at).collect();
+	(lag.saturating_add(baseline)..length)
+		.map(|i| {
+			let baseline = &values[i - lag - baseline..i - lag];
+			let expected = baseline.iter().sum::<f64>() / baseline.len() as f64;
+			let variance = baseline
+				.iter()
+				.map(|value| (value - expected).powi(2))
+				.sum::<f64>() / (baseline.len() - 1) as f64;
+			let sd = variance.sqrt();
+			let count = values[i];
+			Day {
+				date: Date { days: first.days + i as i32 },
+				count,
+				expected,
+				sd,
+				flagged: count > expected + 2.0 * sd,
+			}
+		})
+		.collect()
+}
+
+fn flagged_text(days: &[Day]) -> String {
+	let mut text = "Date        Count  Expected  SD".to_string();
+	for day in days.iter().filter(|day| day.flagged) {
+		text.push_str(&format!(
+			"\n{}  {:>5}  {:>8}  {}",
+			day.date,
+			epi_data::number_text(day.count),
+			epi_data::number_text(day.expected),
+			epi_data::number_text(day.sd)
+		));
+	}
+	if text.contains('\n') {
+		text
+	} else {
+		"No flagged days.".into()
+	}
+}
+
+fn aberration(s: &Session, c: &Card) -> CardOut {
+	if c.surveillance.baseline < 2 {
+		return failure("choose a baseline of at least 2 days");
+	}
+	let days = match daily_counts(s, &c.surveillance) {
+		Ok(counts) => judged_days(&counts, c.surveillance.lag, c.surveillance.baseline),
+		Err(message) => return failure(&message),
+	};
+	let graphs = if days.is_empty() {
+		Vec::new()
+	} else {
+		vec![epi_graph::Chart {
+			title: "Daily count and alert threshold".into(),
+			x_title: "Date".into(),
+			y_title: "Count".into(),
+			kind: epi_graph::Kind::Lines {
+				categories: days.iter().map(|day| day.date.to_string()).collect(),
+				series: vec![
+					epi_graph::Series {
+						name: "Count".into(),
+						values: days.iter().map(|day| day.count).collect(),
+					},
+					epi_graph::Series {
+						name: "Alert threshold".into(),
+						values: days
+							.iter()
+							.map(|day| day.expected + 2.0 * day.sd)
+							.collect(),
+					},
+				],
+				area: false,
+			},
+		}]
+	};
+	CardOut { text: flagged_text(&days), graphs, ..Default::default() }
+}
+
 fn rates_text(rates: &[(String, f64, f64)], multiplier: f64) -> String {
 	let width = rates.iter().map(|r| r.0.len()).max().unwrap_or(5).max(5);
 	let mut text =
@@ -390,5 +569,47 @@ mod tests {
 			["B", "0", "200", "0"]
 		);
 		assert_eq!(row("C ").split_whitespace().collect::<Vec<_>>(), ["C", "0", "0", "–"]);
+	}
+
+	#[test]
+	fn aberration_uses_complete_baselines_and_round_trips() {
+		let dir = tempfile::tempdir().unwrap();
+		let first = Date::from_ymd(2026, 1, 1).unwrap();
+		let csv = (0..40).fold("Onset,Total\n".to_string(), |mut csv, i| {
+			let date = Date { days: first.days + i };
+			csv.push_str(&format!("{date},{}\n", if i == 39 { 10 } else { 1 }));
+			csv
+		});
+		std::fs::write(dir.path().join("daily.csv"), csv).unwrap();
+		let mut spike = Card::new(Kind::Aberration);
+		spike.surveillance.date_field = "Onset".into();
+		spike.surveillance.count_field = "Total".into();
+		let mut flat = Card::new(Kind::Aberration);
+		flat.surveillance.date_field = "Onset".into();
+		let dashboard = Dashboard {
+			source: "daily.csv".into(),
+			cards: vec![spike, flat],
+			..Default::default()
+		};
+		let program = dashboard.to_program();
+		assert!(program.contains(ABERRATION_MARK));
+		let reopened = Dashboard::from_program(&program).unwrap();
+		assert_eq!(reopened, dashboard);
+		let results = reopened.run(dir.path()).unwrap();
+		let out = &results.cards[0];
+		let epi_graph::Kind::Lines { categories, series, .. } = &out.graphs[0].kind else {
+			panic!("aberration must draw lines");
+		};
+		assert_eq!(categories.first().map(String::as_str), Some("2026-02-05"));
+		assert_eq!(categories.last().map(String::as_str), Some("2026-02-09"));
+		assert_eq!(categories.len(), 5, "the first 35 days have no threshold");
+		assert_eq!(series[0].values, [1.0, 1.0, 1.0, 1.0, 10.0]);
+		assert_eq!(series[1].values, [1.0; 5]);
+		assert_eq!(out.text.lines().count(), 2);
+		assert_eq!(
+			out.text.lines().nth(1).unwrap().split_whitespace().collect::<Vec<_>>(),
+			["2026-02-09", "10", "1", "0"]
+		);
+		assert_eq!(results.cards[1].text, "No flagged days.");
 	}
 }

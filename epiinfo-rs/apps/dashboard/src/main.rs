@@ -690,7 +690,13 @@ impl App {
 					};
 					ui.add(img.max_width(card_w - 26.0));
 				}
-				if o.graphs.is_empty() && !o.text.is_empty() {
+				if (o.graphs.is_empty()
+					|| self.dash
+						.cards
+						.get(i)
+						.is_some_and(|c| c.kind == Kind::Aberration))
+					&& !o.text.is_empty()
+				{
 					card_text(ui, i, o);
 				}
 			}
@@ -1306,8 +1312,8 @@ fn edit_card(
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
 			}
-			Kind::CombinedFrequency | Kind::Rates => {
-				changed |= surveillance_settings(ui, i, c, vars);
+			Kind::CombinedFrequency | Kind::Rates | Kind::Aberration => {
+				changed |= surveillance_settings(ui, i, c, vars, dates);
 			}
 			Kind::Table => {
 				ui.label("Exposure (rows)");
@@ -1393,12 +1399,42 @@ fn edit_card(
 	(changed, browse)
 }
 
-fn surveillance_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+fn surveillance_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	dates: &[String],
+) -> bool {
 	match c.kind {
 		Kind::CombinedFrequency => combined_settings(ui, i, c, vars),
 		Kind::Rates => rate_settings(ui, i, c, vars),
+		Kind::Aberration => aberration_settings(ui, i, c, vars, dates),
 		_ => false,
 	}
+}
+
+fn aberration_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	dates: &[String],
+) -> bool {
+	let settings = &mut c.surveillance;
+	ui.label("Date field");
+	let mut changed = pick(ui, (i, "aberration_date"), &mut settings.date_field, dates, false);
+	ui.end_row();
+	ui.label("Count field");
+	changed |= pick(ui, (i, "aberration_count"), &mut settings.count_field, vars, true);
+	ui.end_row();
+	ui.label("Lag (days)");
+	changed |= ui.add(egui::DragValue::new(&mut settings.lag).range(0..=365)).changed();
+	ui.end_row();
+	ui.label("Baseline (days)");
+	changed |= ui.add(egui::DragValue::new(&mut settings.baseline).range(2..=3650)).changed();
+	ui.end_row();
+	changed
 }
 
 fn aggregate_settings(
@@ -1522,7 +1558,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 				epi_graph::svg(g, epi_graph::Theme::Light, 900.0, 480.0)
 			));
 		}
-		if o.graphs.is_empty() && !o.text.is_empty() {
+		if (o.graphs.is_empty() || c.kind == Kind::Aberration) && !o.text.is_empty() {
 			body.push_str(&format!("<pre>{}</pre>", esc(&o.text)));
 		}
 		body.push_str("</section>\n");
@@ -1647,7 +1683,7 @@ const GADGETS: &[(&str, &[Kind])] = &[
 	("Statistics", &[Kind::Frequency, Kind::Means]),
 	("Tables", &[Kind::Table, Kind::CombinedFrequency, Kind::Rates, Kind::List]),
 	("Advanced Statistics", &[Kind::Logistic, Kind::Linear]),
-	("Charts", &[Kind::Chart]),
+	("Charts", &[Kind::Chart, Kind::Aberration]),
 	("Maps", &[Kind::Map]),
 ];
 

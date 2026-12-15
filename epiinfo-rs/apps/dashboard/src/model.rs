@@ -16,6 +16,7 @@ pub enum Kind {
 	Frequency,
 	CombinedFrequency,
 	Rates,
+	Aberration,
 	Table,
 	Means,
 	Chart,
@@ -28,10 +29,11 @@ pub enum Kind {
 }
 
 impl Kind {
-	pub const ALL: [Kind; 10] = [
+	pub const ALL: [Kind; 11] = [
 		Kind::Frequency,
 		Kind::CombinedFrequency,
 		Kind::Rates,
+		Kind::Aberration,
 		Kind::Table,
 		Kind::Means,
 		Kind::Chart,
@@ -46,6 +48,7 @@ impl Kind {
 			Kind::Frequency => "Frequency",
 			Kind::CombinedFrequency => "Combined frequency",
 			Kind::Rates => "Rates",
+			Kind::Aberration => "Aberration detection",
 			Kind::Table => "Table (2×2 / M×N)",
 			Kind::Means => "Means",
 			Kind::Chart => "Chart",
@@ -157,6 +160,12 @@ impl Card {
 			Kind::CombinedFrequency => "Combined frequency".into(),
 			Kind::Rates if self.surveillance.group.is_empty() => "Rates".into(),
 			Kind::Rates => format!("Rates by {}", self.surveillance.group),
+			Kind::Aberration => {
+				format!(
+					"Aberration detection by {}",
+					self.surveillance.date_field.trim()
+				)
+			}
 			Kind::Table => format!("{a} by {b}"),
 			Kind::Means if b.is_empty() => format!("Mean {a}"),
 			Kind::Means => format!("Mean {a} by {b}"),
@@ -239,6 +248,15 @@ impl Card {
 		{
 			return Some("enter a multiplier greater than zero");
 		}
+		if self.kind == Kind::Aberration {
+			return if self.surveillance.date_field.trim().is_empty() {
+				Some("choose a date field")
+			} else if self.surveillance.baseline < 2 {
+				Some("choose a baseline of at least 2 days")
+			} else {
+				None
+			};
+		}
 		match (self.kind, self.a.trim().is_empty(), self.b.trim().is_empty()) {
 			(Kind::CombinedFrequency | Kind::Rates, _, _) => None,
 			(Kind::Logistic | Kind::Linear, true, _) => Some("choose the outcome"),
@@ -320,7 +338,7 @@ impl Card {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {
 			Kind::Frequency => format!("FREQ {a}"),
-			Kind::CombinedFrequency | Kind::Rates => String::new(),
+			Kind::CombinedFrequency | Kind::Rates | Kind::Aberration => String::new(),
 			Kind::Table => format!("TABLES {a} {b}"),
 			Kind::Means if b.is_empty() => format!("MEANS {a}"),
 			Kind::Means => format!("MEANS {a} {b}"),
