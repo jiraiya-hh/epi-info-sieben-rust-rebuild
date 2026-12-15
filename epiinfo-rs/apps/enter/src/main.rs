@@ -76,6 +76,8 @@ struct App {
 	cc_wait: Option<usize>,
 	/// The frame a message appeared in (its key press must not close it).
 	cc_dialog_frame: u64,
+	/// After a failed save: the first field with a problem, to show and focus.
+	jump: Option<usize>,
 	/// A permanent removal waiting for Yes.
 	confirm: Option<Confirm>,
 	/// Leaving a record with unsaved changes: ask Save / Don't save / Cancel.
@@ -268,6 +270,7 @@ impl App {
 			cc_goto: None,
 			cc_wait: None,
 			cc_dialog_frame: 0,
+			jump: None,
 			confirm: None,
 			leaving: None,
 			imported: None,
@@ -501,10 +504,7 @@ impl App {
 		if let Some(e) = &mut self.entry {
 			match e.save() {
 				Ok(true) => return true,
-				Ok(false) => {
-					self.status =
-						"Not saved: fix the fields marked in red.".into()
-				}
+				Ok(false) => self.status = self.not_saved(),
 				Err(err) => self.status = format!("Could not save: {err}"),
 			}
 			return false;
@@ -526,9 +526,35 @@ impl App {
 		let Some(e) = &mut self.entry else { return };
 		self.status = match f(e) {
 			Ok(true) => format!("{what}. {}", e.position_text()),
-			Ok(false) => "Not saved: fix the fields marked in red.".into(),
+			Ok(false) => self.not_saved(),
 			Err(err) => format!("Problem: {err}"),
 		};
+	}
+
+	/// A save was refused: say which fields and why, and go to the first one
+	/// (it may be on another page), so the form never just seems stuck.
+	fn not_saved(&mut self) -> String {
+		let Some(e) = &self.entry else { return String::new() };
+		let Some(&(first, _)) = e.errors.first() else {
+			return "Not saved: fix the fields marked in red.".into();
+		};
+		self.jump = Some(first);
+		let mut why: Vec<&str> = e.errors.iter().map(|(_, m)| m.as_str()).collect();
+		let more = why.len().saturating_sub(3);
+		why.truncate(3);
+		let more = if more > 0 { format!(" (and {more} more)") } else { String::new() };
+		format!("Not saved: {}{more}. Fix the field marked in red.", why.join("; "))
+	}
+
+	/// Show the page of the field a failed save pointed to, cursor in it.
+	fn jump_to_problem(&mut self, ctx: &egui::Context) {
+		let Some(i) = self.jump.take() else { return };
+		let Some(e) = self.entry.as_mut() else { return };
+		let Some(f) = e.form.fields.get(i) else { return };
+		if let Some(pg) = e.form.pages.iter().position(|p| p.page_id == f.page_id) {
+			e.page = pg;
+		}
+		ctx.memory_mut(|m| m.request_focus(field_id(i)));
 	}
 
 	/// Leaving a record that is not saved: Save, Don't save, or Cancel.
@@ -2562,7 +2588,8 @@ fn save_button(ui: &egui::Ui, changed: bool) -> egui::Button<'static> {
 fn yes_no_toggle(ui: &mut egui::Ui, text: &mut String) -> bool {
 	let mut clicked = false;
 	for v in ["Yes", "No"] {
-		if ui.selectable_label(text == v, v).clicked() {
+		// framed both ways, so they read as buttons, not words
+		if ui.add(egui::Button::new(v).selected(text == v)).clicked() {
 			clicked = true;
 			*text = if text == v { String::new() } else { v.into() };
 		}
@@ -2987,8 +3014,10 @@ fn legal_widget(
 ) -> bool {
 	let mut choice = false;
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
+	// on a laid-out form: as wide as its box, so the ▼ is not cut off
+	let width = if d.prompt_position.is_some() { ui.available_width() } else { 240.0 };
 	let combo = egui::ComboBox::from_id_salt(("combo", i.0, i.1))
-		.width(240.0)
+		.width(width)
 		.selected_text(shown)
 		.show_ui(ui, |ui| {
 			choice |= ui.selectable_value(text, String::new(), "(blank)").clicked();
@@ -3781,6 +3810,20 @@ impl eframe::App for App {
 		epi_ui::options::windows(ui.ctx());
 		epi_ui::report::bar(ui, "enter");
 		self.files.set_parent(frame);
+		self.frame_body(ui);
+	}
+
+	/// Save the record being edited when the window closes.
+	fn on_exit(&mut self) {
+		self.save_current();
+		// saved: no copy needed; not saved (errors marked): keep it to offer
+		self.track_recovery();
+	}
+}
+
+impl App {
+	/// One frame of the window, without eframe's frame (tests drive it).
+	fn frame_body(&mut self, ui: &mut egui::Ui) {
 		let ctx = ui.ctx().clone();
 		// first, so full-window screens (pin, running) can be captured too
 		self.screenshot_step(&ctx);
@@ -3874,15 +3917,9 @@ impl eframe::App for App {
 			}
 		});
 		self.cc_events(&ctx);
+		self.jump_to_problem(&ctx);
 		self.cc_dialog_window(&ctx);
 		self.cc_ask_window(&ctx);
-		self.track_recovery();
-	}
-
-	/// Save the record being edited when the window closes.
-	fn on_exit(&mut self) {
-		self.save_current();
-		// saved: no copy needed; not saved (errors marked): keep it to offer
 		self.track_recovery();
 	}
 }
@@ -4175,6 +4212,31 @@ mod tests {
 	/// once; nothing runs while it is open; after OK the cursor is back in
 	/// the field and the message does not come back by itself. A GOTO to a
 	/// field on another page runs that page's Before.
+	#[test]
+	fn a_refused_save_names_the_field_and_goes_to_its_page() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let p = dir.join("refused.db");
+		let _ = std::fs::remove_file(&p);
+		model::create_demo(&p).unwrap();
+		let mut app =
+			App::new(Some(p.display().to_string()), Some("Outbreak".into()), None);
+		let e = app.entry.as_mut().unwrap();
+		let first = e.form.fields.iter().position(|f| f.page_id == e.form.pages[0].page_id);
+		let first = first.unwrap();
+		e.page = e.form.pages.len() - 1;
+		e.errors = vec![(first, "Name is required".into())];
+		let note = app.not_saved();
+		assert!(note.contains("Name is required"), "{note}");
+		let ctx = egui::Context::default();
+		ctx.run_ui(Default::default(), |ui| app.jump_to_problem(ui.ctx()))
+			.textures_delta
+			.clear();
+		assert_eq!(app.entry.as_ref().unwrap().page, 0);
+		assert!(app.jump.is_none());
+	}
+
 	#[test]
 	fn message_then_goto_is_modal_and_does_not_loop() {
 		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

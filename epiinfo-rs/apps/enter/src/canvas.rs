@@ -3064,6 +3064,28 @@ fn entry_groups(
 	(bottom, filled)
 }
 
+/// A field a save refused: a red frame round its box and the reason just
+/// under it, on top of the form, so it is seen without hovering.
+fn mark_error(ui: &Ui, rect: Rect, why: &str) {
+	let red = ui.visuals().error_fg_color;
+	let p = ui.ctx().layer_painter(egui::LayerId::new(
+		egui::Order::Foreground,
+		egui::Id::unique("field-errors"),
+	));
+	p.rect_stroke(
+		rect.expand(2.0),
+		3.0,
+		egui::Stroke::new(2.0, red),
+		egui::StrokeKind::Outside,
+	);
+	let font = egui::FontId::proportional(13.0);
+	let galley = p.layout_no_wrap(why.to_owned(), font, red);
+	let at = rect.left_bottom() + vec2(0.0, 4.0);
+	let back = Rect::from_min_size(at, galley.size()).expand(2.0);
+	p.rect_filled(back, 2.0, ui.visuals().panel_fill);
+	p.galley(at, galley, red);
+}
+
 /// Width that Yes and No need side by side, as toggles in `font`.
 fn yes_no_width(ui: &Ui, font: &egui::FontId) -> f32 {
 	let pad = ui.spacing().button_padding.x * 2.0;
@@ -3212,6 +3234,9 @@ pub(super) fn entry(
 			);
 			if cell_input(&mut control, (id, i), form, buf, extra, gps, true) {
 				clicked = Some(i);
+			}
+			if let Some((_, why)) = extra.errors.iter().find(|(k, _)| *k == i) {
+				mark_error(ui, Rect::from_min_size(at.control, size), why);
 			}
 			bottom = bottom.max(control.min_rect().bottom());
 			ui.expand_to_include_rect(control.min_rect());
