@@ -8,6 +8,7 @@
 pub mod csv_reader;
 pub mod date;
 pub mod db;
+pub mod edp7;
 pub mod excel;
 pub mod mdb;
 pub mod open;

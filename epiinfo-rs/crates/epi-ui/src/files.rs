@@ -19,6 +19,8 @@ pub const PROJECT_OR_EI7: (&str, &[&str]) =
 pub const MDB: (&str, &[&str]) =
 	("Epi Info 7 project (.mdb, .accdb, .prj)", &["mdb", "accdb", "prj"]);
 /// Analysis programs and dashboards.
+pub const PACKAGE: (&str, &[&str]) = ("Epi Info data package (.edp7)", &["edp7"]);
+
 pub const PROGRAM: (&str, &[&str]) = ("Analysis program (.pgm)", &["pgm"]);
 /// Boundary files for maps.
 pub const MAPS: (&str, &[&str]) =
@@ -124,11 +126,23 @@ impl FileWindow {
 
 	/// The file chosen, once (tag, path).
 	pub fn take(&mut self) -> Option<(String, PathBuf)> {
-		let got = self.rx.as_ref()?.try_recv().ok();
-		if got.is_some() {
-			self.rx = None;
+		match self.rx.as_ref()?.try_recv() {
+			Ok(got) => {
+				self.rx = None;
+				Some(got)
+			}
+			// cancelled: the window closed without a file
+			Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+				self.rx = None;
+				None
+			}
+			Err(std::sync::mpsc::TryRecvError::Empty) => None,
 		}
-		got
+	}
+
+	/// A file window is open (not yet chosen or cancelled).
+	pub fn is_open(&self) -> bool {
+		self.rx.is_some()
 	}
 }
 

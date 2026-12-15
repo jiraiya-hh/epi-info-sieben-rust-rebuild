@@ -25,6 +25,7 @@ mod dictionary;
 mod find;
 mod list_import;
 mod model;
+mod package_export;
 mod pin;
 mod preview;
 mod printform;
@@ -102,6 +103,8 @@ struct App {
 	import_from: String,
 	import_error: Option<String>,
 	record_import: Option<record_import::RecordImport>,
+	/// Package for transport: its window, also while the save window is open.
+	package_export: Option<package_export::PackageExport>,
 	shot: Option<Screenshot>,
 	/// The system's Open / Save window.
 	files: epi_ui::files::FileWindow,
@@ -287,6 +290,7 @@ impl App {
 			import_from: String::new(),
 			import_error: None,
 			record_import: None,
+			package_export: None,
 			shot: shot.map(|path| Screenshot {
 				path,
 				frames: 0,
@@ -924,6 +928,33 @@ impl App {
 			);
 			ui.close();
 		}
+		if ui.add_enabled(local, egui::Button::new("Receive a data package (.edp7)…"))
+			.on_hover_text("Records an Epi Info 7 office packaged for transport")
+			.clicked()
+		{
+			self.files.show(
+				ui.ctx(),
+				"package-receive",
+				"Choose a data package",
+				epi_ui::files::start_dir(&self.path),
+				epi_ui::files::PACKAGE,
+				None,
+			);
+			ui.close();
+		}
+		if ui.add_enabled(local, egui::Button::new("Package for transport (.edp7)…"))
+			.on_hover_text(
+				"Records for another Epi Info office, encrypted with a password",
+			)
+			.clicked()
+		{
+			if self.save_current() {
+				let current = self.entry.as_ref().and_then(|e| e.current_id());
+				self.package_export =
+					Some(package_export::PackageExport::new(current));
+			}
+			ui.close();
+		}
 		if ui.add_enabled(self.entry.is_some(), egui::Button::new("Export to Excel…"))
 			.on_hover_text(
 				"This form's records as an Excel file, with Yes/No and list labels",
@@ -1059,6 +1090,60 @@ impl App {
 					Some(format!("Could not open the source project: {err}"))
 			}
 		}
+	}
+
+	/// The Package for transport window; Save asks where, then writes.
+	fn package_export_window(&mut self, ctx: &egui::Context) {
+		if self.files.is_open() {
+			return;
+		}
+		let (Some(export), Some(entry)) = (self.package_export.as_mut(), &self.entry)
+		else {
+			return;
+		};
+		match export.ui(ctx, &entry.form) {
+			package_export::Action::KeepOpen => {}
+			package_export::Action::Cancel => self.package_export = None,
+			package_export::Action::Save => {
+				let name = format!("{}.edp7", entry.form.name);
+				let start = epi_ui::files::start_dir(&self.path);
+				let title = "Save the data package";
+				self.files.show(
+					ctx,
+					"package-save",
+					title,
+					start,
+					epi_ui::files::PACKAGE,
+					Some(&name),
+				);
+			}
+		}
+	}
+
+	fn save_package(&mut self, to: &Path) {
+		let (Some(mut export), Some(e)) = (self.package_export.take(), &self.entry) else {
+			return;
+		};
+		self.notice = Some(match export.write(&e.project, &e.form, to) {
+			Ok(n) => format!(
+				"{n} record(s) of {} packaged to {}.\n\nSend the password to the receiver another way.",
+				e.form.name,
+				to.display()
+			),
+			Err(err) => format!("No package made: {err}"),
+		});
+	}
+
+	/// A data package: the import window, asking for its password first.
+	fn open_package(&mut self, path: &Path) {
+		if !self.save_current() {
+			return;
+		}
+		let Some(entry) = self.entry.as_ref().filter(|e| !e.project.is_shared()) else {
+			return;
+		};
+		self.record_import =
+			Some(record_import::RecordImport::package(path, &entry.form.name));
 	}
 
 	fn record_import_window(&mut self, ctx: &egui::Context) {
@@ -3672,6 +3757,8 @@ impl App {
 			"backup" => self.backup_to(&p),
 			"merge" => self.merge_from(&p),
 			"record-import" => self.open_record_import(&p, false),
+			"package-receive" => self.open_package(&p),
+			"package-save" => self.save_package(&p),
 			"excel" => self.export_excel(&p),
 			"new" => {
 				self.designer.new_project = p;
@@ -3899,6 +3986,7 @@ impl App {
 		self.leave_window(&ctx);
 		self.notice_window(&ctx);
 		self.record_import_window(&ctx);
+		self.package_export_window(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
 				.resizable(true)

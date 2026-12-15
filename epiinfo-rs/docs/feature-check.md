@@ -28,6 +28,12 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] EColi: all 359 records; both pages; nothing cut off on the right at
       the normal window size (Case ID, Date of Interview visible).
 - [ ] The status line names check code that does not run (GEOCODE only).
+- [ ] More → Receive a data package: an .edp7 from Epi Info 7 opens with its
+      password (a wrong one says so); Preview counts; Back up and import
+      adds the records and grid rows; receiving it again updates, adds none.
+- [ ] More → Package for transport: all records or this one, a field left
+      out, the password twice; Epi Info 7 (Import Encrypted Data Package)
+      opens the file and the left-out field is not in it.
 
 ## 3. Enter: entering data
 

@@ -145,13 +145,13 @@ impl GridCopy {
 }
 
 /// How a record was saved: deleted mark, parent link, who and when.
-struct SaveInfo {
-	status: i64,
-	fkey: Option<String>,
-	first_who: Option<String>,
-	first_time: Option<String>,
-	last_who: Option<String>,
-	last_time: Option<String>,
+pub(super) struct SaveInfo {
+	pub(super) status: i64,
+	pub(super) fkey: Option<String>,
+	pub(super) first_who: Option<String>,
+	pub(super) first_time: Option<String>,
+	pub(super) last_who: Option<String>,
+	pub(super) last_time: Option<String>,
 }
 
 fn opt(v: &Option<String>) -> Val {
@@ -610,7 +610,7 @@ impl Project {
 	}
 
 	/// Each record's save details, in entry order.
-	fn save_info(&self, form: &Form) -> Result<Vec<(String, SaveInfo)>, DataError> {
+	pub(super) fn save_info(&self, form: &Form) -> Result<Vec<(String, SaveInfo)>, DataError> {
 		let rows = self.db.rows(
 			&format!(
 				"SELECT GlobalRecordId, COALESCE(RECSTATUS, 1), FKEY, FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime FROM {} ORDER BY UniqueKey",
@@ -637,7 +637,12 @@ impl Project {
 
 	/// A record from the other copy: same GlobalRecordId, parent link and
 	/// save details, a new place at the end; empty page rows for values.
-	fn insert_copy(&self, form: &Form, gid: &str, s: &SaveInfo) -> Result<(), DataError> {
+	pub(super) fn insert_copy(
+		&self,
+		form: &Form,
+		gid: &str,
+		s: &SaveInfo,
+	) -> Result<(), DataError> {
 		self.db.exec(
 			&format!(
 				"INSERT INTO {0} (UniqueKey, RECSTATUS, GlobalRecordId, FKEY, FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime)
@@ -666,7 +671,12 @@ impl Project {
 		Ok(())
 	}
 
-	fn set_save_info(&self, form: &Form, gid: &str, s: &SaveInfo) -> Result<(), DataError> {
+	pub(super) fn set_save_info(
+		&self,
+		form: &Form,
+		gid: &str,
+		s: &SaveInfo,
+	) -> Result<(), DataError> {
 		self.db.exec(
 			&format!(
 				"UPDATE {} SET RECSTATUS = ?1, LastSaveLogonName = ?2, LastSaveTime = ?3, FKEY = ?5 WHERE GlobalRecordId = ?4",
@@ -679,7 +689,7 @@ impl Project {
 
 	/// A unique field whose value another record here already has
 	/// ("PatientID X1"), if any.
-	fn unique_clash(
+	pub(super) fn unique_clash(
 		&self,
 		form: &Form,
 		gid: &str,
