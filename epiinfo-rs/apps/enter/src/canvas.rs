@@ -1563,14 +1563,32 @@ pub(super) fn font_picker(ui: &mut Ui, id: &str, font: &mut FontSpec) -> bool {
 			.into();
 			changed = true;
 		}
-		changed |= ui
-			.add(egui::DragValue::new(&mut font.size)
-				.range(6.0..=48.0)
-				.speed(0.25)
-				.suffix(" pt"))
-			.changed();
+		changed |= size_spinner(ui, &mut font.size);
 	});
 	changed
+}
+
+/// A font size: type it, or step 1 pt with the small arrows. Dragging
+/// does nothing, so a click cannot change the size by accident.
+fn size_spinner(ui: &mut Ui, size: &mut f64) -> bool {
+	let before = *size;
+	ui.add(egui::DragValue::new(size).range(6.0..=48.0).speed(0.0).suffix(" pt"))
+		.on_hover_text("Type a size, or use the arrows");
+	ui.vertical(|ui| {
+		ui.spacing_mut().item_spacing.y = 0.0;
+		ui.spacing_mut().button_padding = egui::vec2(3.0, 0.0);
+		let arrow = |t| {
+			egui::Button::new(egui::RichText::new(t).size(8.0))
+				.min_size(egui::vec2(16.0, 9.0))
+		};
+		if ui.add(arrow("▲")).on_hover_text("Bigger").clicked() {
+			*size = (size.round() + 1.0).min(48.0);
+		}
+		if ui.add(arrow("▼")).on_hover_text("Smaller").clicked() {
+			*size = (size.round() - 1.0).max(6.0);
+		}
+	});
+	*size != before
 }
 
 /// The open Format dialog (Page Setup, Grid Settings, Background, fonts).
