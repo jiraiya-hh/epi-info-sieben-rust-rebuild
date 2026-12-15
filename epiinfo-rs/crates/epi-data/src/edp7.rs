@@ -1,10 +1,10 @@
 //! Epi Info 7 encrypted data packages (.edp7), read without plaintext files.
 
 use crate::DataError;
-use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
+use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
 use roxmltree::{Document, Node};
 use sha1::{Digest, Sha1};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 
 pub const PASSWORD_ERROR: &str = "The password does not match this package.";
@@ -215,6 +215,156 @@ fn required(node: Node<'_, '_>, name: &str) -> Result<String, DataError> {
 		.ok_or_else(|| DataError::Format(format!("The package has no {name} attribute.")))
 }
 
+/// Write a package as Epi Info 7 does: XML, gzip, the last compressed byte
+/// left off (CDC Configuration_Static.cs:1532 reads Length - 1), then
+/// AES-256-CBC. Nothing unencrypted touches the disk.
+pub fn write(
+	path: &Path,
+	package: &DataPackage,
+	password: &str,
+	options: CryptoOptions<'_>,
+) -> Result<(), DataError> {
+	if password.is_empty() {
+		return Err(DataError::Format("A package needs a password.".into()));
+	}
+	let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+	gz.write_all(to_xml(package).as_bytes())?;
+	let mut compressed = gz.finish()?;
+	compressed.pop();
+	let (salt, iv, iterations) = parameters(options)?;
+	let mut key = [0u8; 32];
+	pbkdf2_sha1(password.as_bytes(), &salt, iterations, &mut key);
+	let encrypted = cbc::Encryptor::<aes::Aes256>::new_from_slices(&key, &iv)
+		.map_err(|_| DataError::Format("Could not set up the encryption.".into()))?
+		.encrypt_padded_vec_mut::<Pkcs7>(&compressed);
+	key.fill(0);
+	std::fs::write(path, encrypted)?;
+	Ok(())
+}
+
+/// Text safe inside an XML attribute or element.
+fn esc(text: &str) -> String {
+	let mut out = String::with_capacity(text.len());
+	for c in text.chars() {
+		match c {
+			'&' => out.push_str("&amp;"),
+			'<' => out.push_str("&lt;"),
+			'>' => out.push_str("&gt;"),
+			'"' => out.push_str("&quot;"),
+			'\r' => out.push_str("&#xD;"),
+			'\n' => out.push_str("&#xA;"),
+			c => out.push(c),
+		}
+	}
+	out
+}
+
+/// `<tag a="1" b="2">` (or `/>` when `close`); empty attributes left out.
+fn open_tag(out: &mut String, tag: &str, attrs: &[(&str, &str)], close: bool) {
+	out.push('<');
+	out.push_str(tag);
+	for (k, v) in attrs.iter().filter(|(_, v)| !v.is_empty()) {
+		out.push_str(&format!(" {k}=\"{}\"", esc(v)));
+	}
+	out.push_str(if close { "/>" } else { ">" });
+}
+
+fn values_xml(out: &mut String, tag: &str, values: &[PackageValue]) {
+	for v in values {
+		open_tag(out, tag, &[("Name", &v.name)], false);
+		out.push_str(&esc(&v.text));
+		out.push_str(&format!("</{tag}>"));
+	}
+}
+
+fn field_info_xml(out: &mut String, tag: &str, f: &PackageFieldInfo) {
+	let page = f.page.map(|p| p.to_string()).unwrap_or_default();
+	open_tag(
+		out,
+		tag,
+		&[("Name", &f.name), ("FieldType", &f.field_type), ("Page", &page)],
+		true,
+	);
+}
+
+fn record_xml(out: &mut String, r: &PackageRecord) {
+	let opt = |v: &Option<String>| v.clone().unwrap_or_default();
+	let status = r.rec_status.to_string();
+	let attrs = [
+		("Id", r.id.clone()),
+		("Fkey", opt(&r.fkey)),
+		("FirstSaveUserId", opt(&r.first_save_user)),
+		("LastSaveUserId", opt(&r.last_save_user)),
+		("FirstSaveTime", opt(&r.first_save_time)),
+		("LastSaveTime", opt(&r.last_save_time)),
+		("RecStatus", status),
+	];
+	let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+	open_tag(out, "Record", &attrs, false);
+	values_xml(out, "Field", &r.values);
+	out.push_str("</Record>");
+}
+
+fn grid_xml(out: &mut String, form: &str, g: &PackageGrid) {
+	// CDC counts the grid's four system columns too (UniqueRowId, RECSTATUS,
+	// FKEY, GlobalRecordId): XmlDataPackager.cs:481
+	let columns = (g.columns.len() + 4).to_string();
+	open_tag(
+		out,
+		"Grid",
+		&[("Name", &g.name), ("Columns", &columns), ("ParentForm", form)],
+		false,
+	);
+	out.push_str("<GridMetadata>");
+	for c in &g.columns {
+		field_info_xml(out, "GridFieldInfo", c);
+	}
+	out.push_str("</GridMetadata><GridData>");
+	for r in &g.records {
+		let attrs = [
+			("Id", r.id.as_str()),
+			("FKEY", &r.fkey),
+			("UniqueRowId", &r.unique_row_id),
+		];
+		open_tag(out, "Record", &attrs, false);
+		values_xml(out, "GridColumn", &r.values);
+		out.push_str("</Record>");
+	}
+	out.push_str("</GridData></Grid>");
+}
+
+/// The package XML in CDC's layout (XmlDataPackager.cs:430-1025).
+pub fn to_xml(p: &DataPackage) -> String {
+	let mut out = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
+	let root = [
+		("Version", p.version.as_str()),
+		("Created", &p.created),
+		("Name", &p.name),
+		("Id", &p.id),
+	];
+	open_tag(&mut out, "DataPackage", &root, false);
+	for f in &p.forms {
+		let pages = f.fields.iter().filter_map(|x| x.page).max().unwrap_or(1).to_string();
+		let attrs =
+			[("Name", f.name.as_str()), ("Pages", &pages), ("IsRelatedForm", "False")];
+		open_tag(&mut out, "Form", &attrs, false);
+		out.push_str("<FieldMetadata>");
+		for x in &f.fields {
+			field_info_xml(&mut out, "FieldInfo", x);
+		}
+		out.push_str("</FieldMetadata><Data>");
+		for r in &f.records {
+			record_xml(&mut out, r);
+		}
+		for g in &f.grids {
+			grid_xml(&mut out, &f.name, g);
+		}
+		out.push_str("</Data></Form>");
+	}
+	out.push_str("</DataPackage>");
+	out
+}
+
 fn password_error() -> DataError {
 	DataError::Format(PASSWORD_ERROR.into())
 }
@@ -324,6 +474,24 @@ mod tests {
 
 	fn hex(bytes: &[u8]) -> String {
 		bytes.iter().map(|b| format!("{b:02x}")).collect()
+	}
+
+	#[test]
+	fn written_packages_read_back_the_same() {
+		let xml = include_str!("../tests/fixtures/edp7/synthetic.xml");
+		let package = parse(xml).unwrap();
+		let path = std::env::temp_dir()
+			.join(format!("sieben-edp7-{}.edp7", std::process::id()));
+		let custom = CryptoOptions {
+			salt: Some("0123456789abcdef0123456789abcdef"),
+			init_vector: Some("abcdef0123456789"),
+			iterations: 7,
+		};
+		for options in [CryptoOptions::default(), custom] {
+			write(&path, &package, "pässword & <more>", options).unwrap();
+			assert_eq!(read(&path, "pässword & <more>", options).unwrap(), package);
+		}
+		std::fs::remove_file(path).unwrap();
 	}
 
 	#[test]

@@ -150,3 +150,22 @@ fn receiving_adds_then_updates_without_blanking_what_the_package_leaves_out() {
 	assert_eq!(get(&values, "LocalNote"), FieldValue::Text("kept".into()));
 	assert_eq!(p.grid_rows(&form, "Items", first).unwrap().len(), 1, "no duplicate rows");
 }
+
+/// For the CDC check: `EDP7_OUT=/tmp/x.edp7 cargo test -- --ignored`, then
+/// `dotnet oracle/Edp7Oracle/bin/Debug/net10.0/Edp7Oracle.dll dump /tmp/x.edp7
+/// sieben-password` must print the same XML (see oracle/README).
+#[test]
+#[ignore]
+fn write_a_package_for_the_cdc_oracle() {
+	let out = std::env::var("EDP7_OUT").expect("EDP7_OUT");
+	let xml = std::fs::read_to_string(fixture("synthetic.xml")).unwrap();
+	let package = epi_data::edp7::parse(&xml).unwrap();
+	epi_data::edp7::write(
+		Path::new(&out),
+		&package,
+		"sieben-password",
+		CryptoOptions::default(),
+	)
+	.unwrap();
+	std::fs::write(format!("{out}.xml"), epi_data::edp7::to_xml(&package)).unwrap();
+}
