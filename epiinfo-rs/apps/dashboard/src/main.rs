@@ -9,6 +9,7 @@
 mod cvs7;
 mod map7;
 mod model;
+mod surveillance;
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
@@ -1305,6 +1306,9 @@ fn edit_card(
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
 			}
+			Kind::CombinedFrequency => {
+				changed |= combined_settings(ui, i, c, vars);
+			}
 			Kind::Table => {
 				ui.label("Exposure (rows)");
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
@@ -1387,6 +1391,48 @@ fn edit_card(
 		ui.end_row();
 	});
 	(changed, browse)
+}
+
+fn toggle_field(fields: &mut Vec<String>, var: &str, chosen: bool) {
+	if chosen {
+		fields.push(var.into());
+	} else {
+		fields.retain(|field| field != var);
+	}
+}
+
+fn field_menu(ui: &mut egui::Ui, fields: &mut Vec<String>, vars: &[String]) -> bool {
+	let mut changed = false;
+	ui.menu_button("Choose fields…", |ui| {
+		for var in vars {
+			let mut chosen = fields.contains(var);
+			if ui.checkbox(&mut chosen, var).changed() {
+				toggle_field(fields, var, chosen);
+				changed = true;
+			}
+		}
+	});
+	changed
+}
+
+fn combined_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	let mut changed = false;
+	ui.label("Fields");
+	ui.vertical(|ui| {
+		let fields = &mut c.surveillance.fields;
+		let menu = ui.push_id(("combined", i), |ui| field_menu(ui, fields, vars));
+		changed |= menu.inner;
+		ui.label(if fields.is_empty() {
+			"None selected".into()
+		} else {
+			fields.join(", ")
+		});
+		changed |= ui
+			.checkbox(&mut c.surveillance.high_to_low, "Highest count first")
+			.changed();
+	});
+	ui.end_row();
+	changed
 }
 
 fn clock() -> String {
@@ -1541,7 +1587,7 @@ fn loading(ui: &mut egui::Ui, name: &str) {
 /// The canvas menu's groups, as Epi Info 7's Visual Dashboard has them.
 const GADGETS: &[(&str, &[Kind])] = &[
 	("Statistics", &[Kind::Frequency, Kind::Means]),
-	("Tables", &[Kind::Table, Kind::List]),
+	("Tables", &[Kind::Table, Kind::CombinedFrequency, Kind::List]),
 	("Advanced Statistics", &[Kind::Logistic, Kind::Linear]),
 	("Charts", &[Kind::Chart]),
 	("Maps", &[Kind::Map]),
