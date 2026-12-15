@@ -6,6 +6,7 @@
 //!
 //!   epi-dashboard [dashboard.pgm] [--theme light|dark] [--screenshot out.png]
 
+mod cvs7;
 mod model;
 
 use eframe::egui;
@@ -51,6 +52,9 @@ struct App {
 	map_attrs: std::collections::HashMap<String, Result<Vec<String>, String>>,
 }
 
+/// What Open dashboard… offers: our own, and Epi Info 7's canvases.
+const DASHBOARDS: (&str, &[&str]) = ("Dashboard (.pgm, Epi Info 7 .cvs7)", &["pgm", "cvs7"]);
+
 struct Shot {
 	path: PathBuf,
 	frames: u32,
@@ -62,7 +66,10 @@ impl App {
 	fn new(file: Option<String>, shot: Option<PathBuf>) -> App {
 		// a project or data file (from the start window) is the data, not
 		// a saved dashboard
-		let data = file.clone().filter(|f| !f.to_ascii_lowercase().ends_with(".pgm"));
+		let data = file.clone().filter(|f| {
+			let f = f.to_ascii_lowercase();
+			!f.ends_with(".pgm") && !f.ends_with(".cvs7")
+		});
 		let file = if data.is_some() { None } else { file };
 		let mut app = App {
 			dash: Dashboard::default(),
@@ -126,7 +133,7 @@ impl App {
 				"open",
 				"Open a dashboard",
 				start_dir(&self.file),
-				PROGRAM,
+				DASHBOARDS,
 				None,
 			),
 			_ => self.files.show(
@@ -248,10 +255,17 @@ impl App {
 			&std::env::current_dir().unwrap_or_default(),
 			self.file.trim(),
 		);
-		match std::fs::read_to_string(&p)
-			.map_err(|e| e.to_string())
-			.and_then(|t| Dashboard::from_program(&t))
-		{
+		let cvs7 = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cvs7"));
+		let mut left_out = Vec::new();
+		match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| {
+			if !cvs7 {
+				return Dashboard::from_program(&t);
+			}
+			// an Epi Info 7 canvas: read it, save as our own beside it
+			let r = cvs7::read(&t, &p)?;
+			left_out = r.left_out;
+			Ok(r.dash)
+		}) {
 			Ok(mut d) => {
 				// Older saved cards defaulted to online tiles. Opening a file
 				// does not grant permission to send its map bounds.
@@ -265,6 +279,14 @@ impl App {
 					|n| n.to_string_lossy().into_owned(),
 				);
 				self.opened = Some(format!("Opened {name}. "));
+				if cvs7 {
+					self.file = p.with_extension("pgm").display().to_string();
+					self.opened = Some(format!(
+						"Opened {name} (Epi Info 7); Save keeps it as {}. {} ",
+						epi_ui::files::file_name(&self.file, "dashboard.pgm"),
+						left_out.join(" ")
+					));
+				}
 				self.open_data();
 			}
 			Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
@@ -369,7 +391,7 @@ impl App {
 				self.recoding = !self.recoding;
 			}
 			ui.separator();
-			if ui.button("Open dashboard…").on_hover_text("Open a saved dashboard (.pgm)").clicked() {
+			if ui.button("Open dashboard…").on_hover_text("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7)").clicked() {
 				let ctx = ui.ctx().clone();
 				self.choose(&ctx, "open");
 			}
