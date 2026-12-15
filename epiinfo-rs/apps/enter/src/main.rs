@@ -26,6 +26,7 @@ mod clinic;
 mod design;
 mod dictionary;
 mod find;
+mod growth;
 mod list_import;
 mod model;
 mod package_export;
@@ -905,6 +906,15 @@ impl App {
 
 	fn more_menu(&mut self, ui: &mut egui::Ui) {
 		let local = !epi_data::db::is_url(&self.path);
+		if ui.button("Growth chart for this child")
+			.on_hover_text(
+				"This child's visits on a WHO growth chart, in the Dashboard",
+			)
+			.clicked()
+		{
+			self.growth_chart();
+			ui.close();
+		}
 		if ui.add_enabled(local, egui::Button::new("Back up project…"))
 			.on_hover_text("A dated copy of the whole project, e.g. on a USB stick")
 			.clicked()
@@ -933,33 +943,7 @@ impl App {
 			);
 			ui.close();
 		}
-		if ui.add_enabled(local, egui::Button::new("Receive a data package (.edp7)…"))
-			.on_hover_text("Records an Epi Info 7 office packaged for transport")
-			.clicked()
-		{
-			self.files.show(
-				ui.ctx(),
-				"package-receive",
-				"Choose a data package",
-				epi_ui::files::start_dir(&self.path),
-				epi_ui::files::PACKAGE,
-				None,
-			);
-			ui.close();
-		}
-		if ui.add_enabled(local, egui::Button::new("Package for transport (.edp7)…"))
-			.on_hover_text(
-				"Records for another Epi Info office, encrypted with a password",
-			)
-			.clicked()
-		{
-			if self.save_current() {
-				let current = self.entry.as_ref().and_then(|e| e.current_id());
-				self.package_export =
-					Some(package_export::PackageExport::new(current));
-			}
-			ui.close();
-		}
+		self.package_items(ui, local);
 		if ui.add_enabled(self.entry.is_some(), egui::Button::new("Export to Excel…"))
 			.on_hover_text(
 				"This form's records as an Excel file, with Yes/No and list labels",
@@ -1448,6 +1432,81 @@ Backup file: {}",
 			return;
 		}
 		self.launch_in(what, &extra);
+	}
+
+	/// More: receive and make Epi Info 7 data packages.
+	fn package_items(&mut self, ui: &mut egui::Ui, local: bool) {
+		if ui.add_enabled(local, egui::Button::new("Receive a data package (.edp7)…"))
+			.on_hover_text("Records an Epi Info 7 office packaged for transport")
+			.clicked()
+		{
+			self.files.show(
+				ui.ctx(),
+				"package-receive",
+				"Choose a data package",
+				epi_ui::files::start_dir(&self.path),
+				epi_ui::files::PACKAGE,
+				None,
+			);
+			ui.close();
+		}
+		if ui.add_enabled(local, egui::Button::new("Package for transport (.edp7)…"))
+			.on_hover_text(
+				"Records for another Epi Info office, encrypted with a password",
+			)
+			.clicked()
+		{
+			if self.save_current() {
+				let current = self.entry.as_ref().and_then(|e| e.current_id());
+				self.package_export =
+					Some(package_export::PackageExport::new(current));
+			}
+			ui.close();
+		}
+	}
+
+	/// More → Growth chart for this child: the Dashboard with one growth
+	/// chart of this child's visits (from the child's record or a visit).
+	fn growth_chart(&mut self) {
+		let Some(e) = &self.entry else { return };
+		let visits =
+			e.form.fields
+				.iter()
+				.filter_map(|f| f.def.related.as_deref())
+				.filter_map(|name| e.project.form(name).ok())
+				.find(growth::fits);
+		let id = e.current_id();
+		let plan = growth::plan(
+			&e.form,
+			&e.buf,
+			e.parent.as_deref(),
+			id.as_deref(),
+			visits.as_ref(),
+		);
+		let p = match plan {
+			Ok(p) => p,
+			Err(m) => {
+				self.status = format!("No growth chart: {m}.");
+				return;
+			}
+		};
+		let file = std::env::temp_dir().join(format!("sieben-growth-{}.pgm", p.form));
+		let text = growth::program(&self.resolved().display().to_string(), &p);
+		self.status = match std::fs::write(&file, text).map_err(|e| e.to_string()).and_then(
+			|()| {
+				epi_ui::launch::launch(
+					"epi-dashboard",
+					"Epi Info Dashboard",
+					&[file.display().to_string()],
+				)
+			},
+		) {
+			Ok(()) => format!(
+				"Opening the growth chart ({}, {})…",
+				p.measure, p.indicator
+			),
+			Err(err) => format!("Could not open the growth chart: {err}"),
+		};
 	}
 
 	/// Start the Dashboard for this form (the record is saved or left as it was).
