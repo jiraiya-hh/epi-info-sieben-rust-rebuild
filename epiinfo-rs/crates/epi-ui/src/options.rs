@@ -31,12 +31,15 @@ pub fn menus(ui: &mut egui::Ui) {
 }
 
 pub fn tools_menu(ui: &mut egui::Ui) {
-	ui.menu_button("Tools", |ui| {
-		if ui.button("Options…").clicked() {
-			open_options(ui.ctx());
-			ui.close();
-		}
-	});
+	ui.menu_button("Tools", options_item);
+}
+
+/// The Options… item, for a window that builds its own Tools menu.
+pub fn options_item(ui: &mut egui::Ui) {
+	if ui.button("Options…").clicked() {
+		open_options(ui.ctx());
+		ui.close();
+	}
 }
 
 pub fn windows(ctx: &egui::Context) {

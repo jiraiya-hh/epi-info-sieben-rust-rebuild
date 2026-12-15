@@ -216,12 +216,13 @@ pub struct Palette {
 }
 
 pub const WARM: Palette = Palette {
-	paper: egui::Color32::from_rgb(0xF4, 0xF7, 0xFB),
-	window: egui::Color32::from_rgb(0xF9, 0xFB, 0xFD),
-	field: egui::Color32::from_rgb(0xFD, 0xFE, 0xFF),
-	stripe: egui::Color32::from_rgb(0xEB, 0xF0, 0xF6),
-	line: egui::Color32::from_rgb(0xD3, 0xDC, 0xE8),
-	button: egui::Color32::from_rgb(0xE7, 0xED, 0xF5),
+	// white and a slight neutral grey, as Epi Info 7's start window
+	paper: egui::Color32::WHITE,
+	window: egui::Color32::WHITE,
+	field: egui::Color32::WHITE,
+	stripe: egui::Color32::from_rgb(0xF2, 0xF2, 0xF3),
+	line: egui::Color32::from_rgb(0xD6, 0xD7, 0xD9),
+	button: egui::Color32::from_rgb(0xED, 0xEE, 0xEF),
 	button_hover: egui::Color32::from_rgb(0xDC, 0xE6, 0xF2),
 	button_down: egui::Color32::from_rgb(0xCC, 0xDD, 0xF4),
 	selected: egui::Color32::from_rgb(0xD0, 0xE0, 0xF6),

@@ -254,13 +254,33 @@ impl App {
 		});
 	}
 
+	/// Tools: the one-visit nutrition calculator (Epi Info 7 has no start
+	/// button for it; its nutrition lives in Enter, Analysis and the
+	/// Dashboard), then Options.
+	fn tools_menu(&mut self, ui: &mut egui::Ui) {
+		let nutrition = &TOOLS[6];
+		let mut go = false;
+		ui.menu_button("Tools", |ui| {
+			go = ui.button("Nutritional Anthropometry…")
+				.on_hover_text(nutrition.what)
+				.clicked();
+			if go {
+				ui.close();
+			}
+			epi_ui::options::options_item(ui);
+		});
+		if go {
+			self.start(nutrition, None);
+		}
+	}
+
 	/// The bottom bar: the status line, then Display and Help on the right.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
 		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 			epi_ui::fonts::display_menu(ui);
 			ui.separator();
 			self.help_menu(ui);
-			epi_ui::options::tools_menu(ui);
+			self.tools_menu(ui);
 			if ui.button("Credits").clicked() {
 				self.credits = !self.credits;
 			}
@@ -376,16 +396,16 @@ impl App {
 	}
 
 	/// The tools as Epi Info 7 lays them out: two columns (Create Forms,
-	/// Enter Data; Create Maps, StatCalc), nutrition centred below, then a shaded
+	/// Enter Data; Create Maps, StatCalc), then a grey
 	/// "ANALYZE DATA" band with Classic and Visual Dashboard.
 	fn tool_tiles(&mut self, ui: &mut egui::Ui) {
 		let room = ui.available_height();
 		let available_width =
 			ui.available_width().min(ui.clip_rect().right() - ui.cursor().left());
 		let columns = if available_width < 2.0 * TILE_W + TILE_GAP { 1 } else { 2 };
-		// full cards: three rows, the Analyze Data band (label + one row) and
+		// full cards: two rows, the Analyze Data band (label + one row) and
 		// about 80 px left for Recent projects
-		let rows = if columns == 2 { 4.0 } else { 7.0 };
+		let rows = if columns == 2 { 3.0 } else { 6.0 };
 		let full_room = rows * (TILE_H + TILE_GAP) + 40.0 + 80.0;
 		let look = if room >= full_room {
 			Look::Tiles
@@ -425,7 +445,7 @@ impl App {
 		let compact = look == Look::Buttons;
 		let grid_width = columns as f32 * width + (columns - 1) as f32 * gap;
 		let mut picked = None;
-		for group in [&[0, 1][..], &[4, 5][..], &[6][..]] {
+		for group in [&[0, 1][..], &[4, 5][..]] {
 			for row in group.chunks(columns) {
 				picked = Self::tile_row(ui, row, width, tall, look).or(picked);
 				ui.add_space(gap);
@@ -436,10 +456,15 @@ impl App {
 			.heading()
 			.size(if compact { epi_ui::fonts::SMALL } else { epi_ui::fonts::SECTION })
 			.color(accent(ui));
-		egui::Frame::new()
-			.fill(ui.visuals().faint_bg_color)
-			.inner_margin(egui::Margin::symmetric(0, 6))
-			.show(ui, |ui| {
+		// Epi Info 7's band grey (#E6E7E8) in light mode
+		let band = if ui.visuals().dark_mode {
+			ui.visuals().faint_bg_color
+		} else {
+			egui::Color32::from_rgb(0xE6, 0xE7, 0xE8)
+		};
+		egui::Frame::new().fill(band).inner_margin(egui::Margin::symmetric(0, 6)).show(
+			ui,
+			|ui| {
 				ui.set_width(grid_width);
 				ui.vertical_centered(|ui| {
 					ui.label(label);
@@ -452,7 +477,8 @@ impl App {
 					picked = Self::tile_row(ui, row, width, tall, look)
 						.or(picked);
 				}
-			});
+			},
+		);
 		if let Some(t) = picked {
 			self.start(t, None);
 		}
@@ -741,7 +767,7 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn compact_launcher_keeps_project_button_and_nutrition_title_in_view() {
+	fn compact_launcher_keeps_project_button_and_tool_titles_in_view() {
 		let ctx = egui::Context::default();
 		epi_ui::fonts::install(&ctx);
 		let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 420.0));
@@ -757,7 +783,7 @@ mod tests {
 			},
 		);
 		output.textures_delta.clear();
-		for label in ["Open a project…", "Nutritional Anthropometry", "Visual Dashboard", "None yet. Projects you open in Enter, Analysis or the Dashboard appear here."]
+		for label in ["Open a project…", "StatCalc", "Visual Dashboard", "None yet. Projects you open in Enter, Analysis or the Dashboard appear here."]
 		{
 			let (rect, clip) = output
 				.shapes
