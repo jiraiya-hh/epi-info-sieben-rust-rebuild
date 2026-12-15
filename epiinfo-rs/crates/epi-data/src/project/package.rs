@@ -273,3 +273,221 @@ impl Project {
 		Ok(())
 	}
 }
+
+/// CDC's MetaFieldType name for a field type (MetaFieldType.cs).
+fn cdc_type(kind: FieldType) -> &'static str {
+	match kind as i32 {
+		3 => "TextUppercase",
+		4 => "Multiline",
+		5 => "Number",
+		6 => "PhoneNumber",
+		7 => "Date",
+		8 => "Time",
+		9 => "DateTime",
+		10 => "Checkbox",
+		11 => "YesNo",
+		12 => "Option",
+		14 => "Image",
+		16 => "Grid",
+		17 => "LegalValues",
+		18 => "Codes",
+		19 => "CommentLegal",
+		25 => "GUID",
+		_ => "Text",
+	}
+}
+
+fn to_ticks(at: DateTime) -> String {
+	(at.seconds * 10_000_000 + UNIX_TICKS).to_string()
+}
+
+/// A stored value as CDC's packager writes it; `None` for no value.
+fn package_text(kind: FieldType, v: &FieldValue) -> Option<String> {
+	Some(match v {
+		FieldValue::Missing => return None,
+		FieldValue::Text(t) if t.trim().is_empty() => return None,
+		FieldValue::Text(t) if kind == FieldType::Time => {
+			let mut parts = t.trim().split(':').map(|p| p.parse::<i64>().unwrap_or(0));
+			let (h, m, s) = (
+				parts.next()?,
+				parts.next().unwrap_or(0),
+				parts.next().unwrap_or(0),
+			);
+			// a time alone is a DateTime on 0001-01-01 in Epi Info 7
+			((h * 3600 + m * 60 + s) * 10_000_000).to_string()
+		}
+		FieldValue::Text(t) => t.clone(),
+		FieldValue::Number(x) => format!("{x}"),
+		FieldValue::Date(d) => to_ticks(DateTime { seconds: i64::from(d.days) * 86_400 }),
+		FieldValue::DateTime(d) => to_ticks(*d),
+		FieldValue::Bool(b) if kind == FieldType::Checkbox => {
+			if *b { "True" } else { "False" }.to_string()
+		}
+		FieldValue::Bool(b) => if *b { "1" } else { "0" }.to_string(),
+		FieldValue::Choice(i) => i.to_string(),
+		FieldValue::Image(bytes) => {
+			use base64::Engine;
+			base64::engine::general_purpose::STANDARD.encode(bytes)
+		}
+	})
+}
+
+/// What goes in a package: which records (all when `None`) and which
+/// fields or grid columns ("Grid.Column") to leave out.
+pub struct PackageChoice<'a> {
+	pub name: &'a str,
+	pub records: Option<&'a [String]>,
+	pub leave_out: &'a [String],
+}
+
+impl PackageChoice<'_> {
+	fn out(&self, name: &str) -> bool {
+		self.leave_out.iter().any(|n| n.eq_ignore_ascii_case(name))
+	}
+}
+
+impl Project {
+	/// A form's records as an Epi Info 7 data package (deleted ones left out).
+	pub fn package_form(
+		&self,
+		form: &Form,
+		choice: &PackageChoice<'_>,
+	) -> Result<crate::edp7::DataPackage, DataError> {
+		let page = |id: i64| {
+			form.pages.iter().position(|p| p.page_id == id).map(|i| i as u32 + 1)
+		};
+		let fields: Vec<&StoredField> = form
+			.fields
+			.iter()
+			.filter(|f| f.def.kind.has_data() && !choice.out(&f.def.name))
+			.collect();
+		let wanted = |gid: &str| choice.records.is_none_or(|r| r.iter().any(|g| g == gid));
+		let mut all = self.load_all(form)?;
+		let mut records = Vec::new();
+		for (gid, info) in self.save_info(form)? {
+			if info.status == 0 || !wanted(&gid) {
+				continue;
+			}
+			let values = all.remove(&gid).unwrap_or_default();
+			records.push(package_record(&gid, &info, &values, &fields));
+		}
+		let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();
+		let mut grids = Vec::new();
+		for g in form.fields.iter().filter(|f| f.def.kind == FieldType::Grid) {
+			if !choice.out(&g.def.name) {
+				grids.push(self.package_grid(form, g, choice, &ids)?);
+			}
+		}
+		let form_out = crate::edp7::PackageForm {
+			name: form.name.clone(),
+			fields: fields
+				.iter()
+				.map(|f| crate::edp7::PackageFieldInfo {
+					name: f.def.name.clone(),
+					field_type: cdc_type(f.def.kind).into(),
+					page: page(f.page_id),
+				})
+				.collect(),
+			records,
+			grids,
+		};
+		let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+		let now = DateTime { seconds: now.map_or(0, |d| d.as_secs() as i64) };
+		let (date, (h, m, s)) = (now.date(), now.time());
+		Ok(crate::edp7::DataPackage {
+			name: choice.name.into(),
+			// Epi Info 7's version, so its unpackager takes the package as its own
+			version: "7.2.0.0".into(),
+			created: format!("{date}T{h:02}:{m:02}:{s:02}"),
+			id: new_guid(),
+			forms: vec![form_out],
+		})
+	}
+
+	fn package_grid(
+		&self,
+		form: &Form,
+		g: &StoredField,
+		choice: &PackageChoice<'_>,
+		ids: &[&str],
+	) -> Result<PackageGrid, DataError> {
+		let cols: Vec<&GridColumn> =
+			g.def.grid
+				.iter()
+				.filter(|c| !choice.out(&format!("{}.{}", g.def.name, c.name)))
+				.collect();
+		let mut out = PackageGrid {
+			name: g.def.name.clone(),
+			columns: cols
+				.iter()
+				.map(|c| crate::edp7::PackageFieldInfo {
+					name: c.name.clone(),
+					field_type: cdc_type(c.kind).into(),
+					page: None,
+				})
+				.collect(),
+			records: Vec::new(),
+		};
+		let Some(table) = self.db.table(&grid_table(form, g.page_id, &g.def.name))? else {
+			return Ok(out);
+		};
+		let names: String = cols.iter().map(|c| format!(", {}", q(&c.name))).collect();
+		let sql = format!(
+			"SELECT UniqueRowId, GlobalRecordId, FKEY{names} FROM {} WHERE COALESCE(RECSTATUS, 1) <> 0 ORDER BY UniqueKey",
+			q(&table)
+		);
+		for row in self.db.rows(&sql, &[])? {
+			let fkey = row[2].text().unwrap_or_default();
+			if !ids.contains(&fkey.as_str()) {
+				continue;
+			}
+			out.records.push(crate::edp7::PackageGridRecord {
+				id: row[1].text().unwrap_or_default(),
+				unique_row_id: row[0].text().unwrap_or_default(),
+				fkey,
+				values: cols
+					.iter()
+					.zip(&row[3..])
+					.filter_map(|(c, v)| {
+						let value = stored_value(c.kind, v.clone());
+						let text = package_text(c.kind, &value)?;
+						Some(crate::edp7::PackageValue {
+							name: c.name.clone(),
+							text,
+						})
+					})
+					.collect(),
+			});
+		}
+		Ok(out)
+	}
+}
+
+/// One record: its save details as ticks, and the values it has.
+fn package_record(
+	gid: &str,
+	info: &SaveInfo,
+	values: &[(String, FieldValue)],
+	fields: &[&StoredField],
+) -> PackageRecord {
+	let ticks_of = |t: &Option<String>| t.as_deref().and_then(DateTime::parse).map(to_ticks);
+	let values = fields
+		.iter()
+		.filter_map(|f| {
+			let (_, v) =
+				values.iter().find(|(n, _)| n.eq_ignore_ascii_case(&f.def.name))?;
+			let text = package_text(f.def.kind, v)?;
+			Some(crate::edp7::PackageValue { name: f.def.name.clone(), text })
+		})
+		.collect();
+	PackageRecord {
+		id: gid.into(),
+		fkey: info.fkey.clone(),
+		rec_status: info.status,
+		first_save_user: info.first_who.clone(),
+		first_save_time: ticks_of(&info.first_time),
+		last_save_user: info.last_who.clone(),
+		last_save_time: ticks_of(&info.last_time),
+		values,
+	}
+}

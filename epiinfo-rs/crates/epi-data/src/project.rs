@@ -899,6 +899,7 @@ type StoredLists = (Option<String>, Option<String>, Option<String>);
 mod keep;
 mod package;
 pub use keep::{FormMerge, ImportRules, MergeReport};
+pub use package::PackageChoice;
 
 pub struct Project {
 	/// The file, or the postgresql:// address.

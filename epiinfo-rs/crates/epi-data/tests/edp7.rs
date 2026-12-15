@@ -169,3 +169,39 @@ fn write_a_package_for_the_cdc_oracle() {
 	.unwrap();
 	std::fs::write(format!("{out}.xml"), epi_data::edp7::to_xml(&package)).unwrap();
 }
+
+#[test]
+fn a_package_made_here_carries_only_the_chosen_records_and_fields() {
+	use epi_data::project::{FieldValue, ImportRules, PackageChoice};
+	let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("edp7-make");
+	let p = cases_project(&dir.join("a"));
+	let package =
+		read(&fixture("default.edp7"), "synthetic-password", CryptoOptions::default())
+			.unwrap();
+	let rules = ImportRules { update_matches: true, append_new: true };
+	let pre = p.preview_package("Cases", &package.forms[0], rules).unwrap();
+	p.apply_package(&package.forms[0], rules, &pre, &dir.join("a").join("backup.db")).unwrap();
+	let first = "11111111-1111-1111-1111-111111111111".to_string();
+	let only = [first.clone()];
+	let leave_out = ["CaseNumber".to_string(), "Items.Note".to_string()];
+	let choice = PackageChoice { name: "Out", records: Some(&only), leave_out: &leave_out };
+	let made = p.package_form(&p.form("Cases").unwrap(), &choice).unwrap();
+	let file = dir.join("a").join("out.edp7");
+	epi_data::edp7::write(&file, &made, "pw", CryptoOptions::default()).unwrap();
+	let back = read(&file, "pw", CryptoOptions::default()).unwrap();
+	assert_eq!(back, made);
+	let form = &back.forms[0];
+	assert_eq!(form.records.len(), 1);
+	assert!(form.fields.iter().all(|f| f.name != "CaseNumber"));
+	assert_eq!(form.grids[0].columns.len(), 1);
+	let b = cases_project(&dir.join("b"));
+	let pre = b.preview_package("Cases", form, rules).unwrap();
+	b.apply_package(form, rules, &pre, &dir.join("b").join("backup.db")).unwrap();
+	let bf = b.form("Cases").unwrap();
+	let vals = b.load(&bf, &first).unwrap();
+	let get = |n: &str| vals.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).unwrap();
+	assert_eq!(get("CaseText"), FieldValue::Text("Alpha".into()));
+	assert_eq!(get("CaseNumber"), FieldValue::Missing);
+	assert_eq!(get("CaseYesNo"), FieldValue::Bool(true));
+	assert_eq!(b.grid_rows(&bf, "Items", &first).unwrap(), [["2.5", ""]]);
+}
