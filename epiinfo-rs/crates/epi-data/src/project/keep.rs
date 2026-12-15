@@ -231,7 +231,29 @@ impl Project {
 	/// bringing in the same file twice adds nothing); a record both have
 	/// takes the copy saved last. All or nothing: one transaction.
 	pub fn merge_from(&self, other: &Project) -> Result<MergeReport, DataError> {
+		self.merge_with(other, true)
+	}
+
+	/// [`Self::merge_from`]; `update`: false leaves records this project
+	/// already has as they are (only new ones come in).
+	pub fn merge_with(&self, other: &Project, update: bool) -> Result<MergeReport, DataError> {
 		let tx = self.db.begin()?;
+		let report = self.merge_all(other, update)?;
+		tx.commit()?;
+		Ok(report)
+	}
+
+	/// What [`Self::merge_with`] would do, without changing anything.
+	pub fn preview_merge(
+		&self,
+		other: &Project,
+		update: bool,
+	) -> Result<MergeReport, DataError> {
+		let _tx = self.db.begin()?;
+		self.merge_all(other, update)
+	}
+
+	fn merge_all(&self, other: &Project, update: bool) -> Result<MergeReport, DataError> {
 		let mine = self.form_names()?;
 		let names = other.form_names()?;
 		let mut report = MergeReport::default();
@@ -256,9 +278,9 @@ impl Project {
 				other,
 				&from,
 				None,
+				update,
 			)?);
 		}
-		tx.commit()?;
 		Ok(report)
 	}
 
@@ -303,7 +325,7 @@ impl Project {
 		form: &str,
 		rules: ImportRules,
 	) -> Result<FormMerge, DataError> {
-		self.merge_form(&self.form(target)?, source, &source.form(form)?, Some(rules))
+		self.merge_form(&self.form(target)?, source, &source.form(form)?, Some(rules), true)
 	}
 
 	fn merge_links(&self, from: &Form, to: &Form) -> Result<(), DataError> {
@@ -516,6 +538,8 @@ impl Project {
 		other: &Project,
 		from: &Form,
 		rules: Option<ImportRules>,
+		// without rules: a newer copy of a record here replaces it
+		update: bool,
 	) -> Result<FormMerge, DataError> {
 		let mut m = FormMerge { form: to.name.clone(), ..Default::default() };
 		let mut common = Vec::new();
@@ -591,7 +615,11 @@ impl Project {
 				}
 				Some(mine)
 					if rules.is_some()
-						|| newer(&info.last_time, &mine.last_time) =>
+						|| (update
+							&& newer(
+								&info.last_time,
+								&mine.last_time,
+							)) =>
 				{
 					self.write_values(to, &gid, &vals)?;
 					self.set_save_info(to, &gid, &info)?;

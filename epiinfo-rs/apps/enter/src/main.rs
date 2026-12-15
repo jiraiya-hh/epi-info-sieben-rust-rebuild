@@ -45,6 +45,39 @@ enum Mode {
 	Design,
 }
 
+/// One choice's effect in a line: totals, and the forms that change.
+fn merge_counts(r: &epi_data::project::MergeReport) -> String {
+	let sum = |f: fn(&epi_data::project::FormMerge) -> usize| {
+		r.forms.iter().map(f).sum::<usize>()
+	};
+	let (added, updated, kept) = (sum(|f| f.added), sum(|f| f.updated), sum(|f| f.kept));
+	let clashes = sum(|f| f.clashes.len());
+	if added + updated + clashes == 0 {
+		return format!("Nothing new: all {kept} records are already here.");
+	}
+	let forms: Vec<&str> =
+		r.forms.iter()
+			.filter(|f| f.added + f.updated > 0)
+			.map(|f| f.form.as_str())
+			.collect();
+	let mut s = format!("{added} added, {updated} updated, {kept} left as they are");
+	if !forms.is_empty() {
+		s += &format!(" (in {})", forms.join(", "));
+	}
+	if clashes > 0 {
+		s += &format!("; {clashes} not brought in, their ID is already used here");
+	}
+	s + "."
+}
+
+/// Bring in records: the copy and what each choice would do.
+struct MergeAsk {
+	path: PathBuf,
+	both: epi_data::project::MergeReport,
+	new_only: epi_data::project::MergeReport,
+	update: bool,
+}
+
 struct App {
 	path: String,
 	open_path: String,
@@ -109,6 +142,8 @@ struct App {
 	import_from: String,
 	import_error: Option<String>,
 	record_import: Option<record_import::RecordImport>,
+	/// Bring in records: what each choice would do, before anything changes.
+	merge_ask: Option<MergeAsk>,
 	/// Package for transport: its window, also while the save window is open.
 	package_export: Option<package_export::PackageExport>,
 	shot: Option<Screenshot>,
@@ -296,6 +331,7 @@ impl App {
 			import_from: String::new(),
 			import_error: None,
 			record_import: None,
+			merge_ask: None,
 			package_export: None,
 			shot: shot.map(|path| Screenshot {
 				path,
@@ -1038,15 +1074,73 @@ impl App {
 
 	/// Bring in another copy's records: a backup first, then the merge,
 	/// then what happened, form by form.
+	/// Bring in records from another copy: first show what would happen.
 	fn merge_from(&mut self, from: &Path) {
 		if !self.save_current() {
 			return;
 		}
+		let Some(e) = &self.entry else { return };
+		let previews = epi_data::project::Project::open(from).and_then(|other| {
+			Ok((
+				e.project.preview_merge(&other, true)?,
+				e.project.preview_merge(&other, false)?,
+			))
+		});
+		match previews {
+			Ok((both, new_only)) => {
+				self.merge_ask = Some(MergeAsk {
+					path: from.to_path_buf(),
+					both,
+					new_only,
+					update: true,
+				});
+			}
+			Err(err) => self.notice = Some(format!("Nothing brought in: {err}")),
+		}
+	}
+
+	/// The Bring in records window: the two choices with their counts.
+	fn merge_window(&mut self, ctx: &egui::Context) {
+		let Some(ask) = &mut self.merge_ask else { return };
+		let (mut apply, mut cancel) = (false, false);
+		let name =
+			ask.path.file_name()
+				.map(|n| n.to_string_lossy().to_string())
+				.unwrap_or_default();
+		egui::Window::new("Bring in records")
+			.collapsible(false)
+			.resizable(false)
+			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
+			.show(ctx, |ui| {
+				ui.set_max_width(520.0);
+				ui.label(format!("From {name}. Nothing has changed yet."));
+				ui.add_space(6.0);
+				ui.radio_value(&mut ask.update, true, "Add new records and update changed ones (the copy saved last wins)");
+				ui.label(egui::RichText::new(merge_counts(&ask.both)).small().weak());
+				ui.add_space(4.0);
+				ui.radio_value(&mut ask.update, false, "Add new records only (leave the ones here as they are)");
+				ui.label(egui::RichText::new(merge_counts(&ask.new_only)).small().weak());
+				ui.add_space(8.0);
+				ui.horizontal(|ui| {
+					apply = ui.button("Bring in").clicked();
+					cancel = ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+				});
+			});
+		if cancel {
+			self.merge_ask = None;
+		}
+		if apply {
+			self.apply_merge();
+		}
+	}
+
+	fn apply_merge(&mut self) {
+		let Some(ask) = self.merge_ask.take() else { return };
 		let backup = self.backup_dir().join(self.dated_name("before-merge"));
 		let Some(e) = &mut self.entry else { return };
-		let result = epi_data::project::Project::open(from).and_then(|other| {
+		let result = epi_data::project::Project::open(&ask.path).and_then(|other| {
 			e.project.backup_to(&backup)?;
-			e.project.merge_from(&other)
+			e.project.merge_with(&other, ask.update)
 		});
 		let _ = e.reload();
 		self.notice = Some(match result {
@@ -4170,6 +4264,7 @@ impl App {
 		self.confirm_window(&ctx);
 		self.leave_window(&ctx);
 		self.notice_window(&ctx);
+		self.merge_window(&ctx);
 		self.record_import_window(&ctx);
 		self.package_export_window(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
@@ -4245,7 +4340,12 @@ fn screenshot_state(
 	source: Option<&Path>,
 ) {
 	if let Some(source) = source.filter(|_| app.shot.is_some()) {
-		app.open_record_import(source, true);
+		// a Sieben copy: Bring in records; else an Epi Info 7 import
+		if source.extension().is_some_and(|x| x.eq_ignore_ascii_case("db")) {
+			app.merge_from(source);
+		} else {
+			app.open_record_import(source, true);
+		}
 	}
 	if let (Some(names), Some(e)) = (select, &app.entry) {
 		app.designer.selected = names
