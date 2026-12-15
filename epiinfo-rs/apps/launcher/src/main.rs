@@ -144,6 +144,8 @@ struct Shot {
 
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
 const TILE_W: f32 = 251.0;
+/// The start window: two tiles across with margins, the page's rows below.
+const START_SIZE: egui::Vec2 = egui::vec2(580.0, 600.0);
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 13.0;
 /// Widest the title and Recent projects column grows: the card grid, so the
@@ -213,7 +215,7 @@ impl App {
 			return;
 		}
 		shot.frames += 1;
-		if shot.frames >= 5 && !shot.requested {
+		if shot.frames >= 12 && !shot.requested {
 			shot.requested = true;
 			let (path, done, ctx2) =
 				(shot.path.clone(), shot.done.clone(), ctx.clone());
@@ -315,19 +317,27 @@ impl App {
 		self.credits = open;
 	}
 
-	/// Open tall enough for the full tiles, as Epi Info 7's start window
-	/// shows them: once per start, only growing a window that is too short,
-	/// never past the screen. The size someone chooses later is kept.
+	/// Open as compact as Epi Info 7's start window: just room for the
+	/// tiles, once per start, and under 75% of the screen so the desktop
+	/// does not maximise it (text size Larger scales every point).
 	fn room_for_tiles(&mut self, ctx: &egui::Context) {
-		if self.sized || self.shot.is_some() {
+		if self.sized {
 			return;
 		}
-		let (inner, monitor) =
-			ctx.input(|i| (i.viewport().inner_rect, i.viewport().monitor_size));
-		let (Some(inner), Some(monitor)) = (inner, monitor) else { return };
+		let (inner, monitor, maximized) = ctx.input(|i| {
+			let v = i.viewport();
+			(v.inner_rect, v.monitor_size, v.maximized == Some(true))
+		});
+		let Some(monitor) = monitor else { return };
+		// Wayland opens the window maximised and does not report its size:
+		// un-maximise first, then size it on a later frame
+		if maximized {
+			ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+			return;
+		}
 		self.sized = true;
-		let want = egui::vec2(inner.width().max(900.0), 760.0).min(monitor * 0.92);
-		if inner.height() + 1.0 < want.y || inner.width() + 1.0 < want.x {
+		let want = START_SIZE.min(monitor * 0.75);
+		if inner.is_none_or(|r| (r.size() - want).length() > 1.0) {
 			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
 		}
 	}
@@ -732,9 +742,12 @@ fn main() -> eframe::Result {
 	let options = eframe::NativeOptions {
 		viewport: egui::ViewportBuilder::default()
 			.with_title("Epi Info Sieben")
-			.with_inner_size([900.0, 760.0])
-			.with_min_inner_size([420.0, 420.0]),
-		persist_window: shot.is_none(),
+			// a compact start window, as Epi Info 7's: no maximise, so the
+			// desktop does not stretch it to fill the screen
+			.with_inner_size(START_SIZE)
+			.with_min_inner_size([420.0, 420.0])
+			.with_maximize_button(false),
+		persist_window: false,
 		persistence_path: epi_ui::portable::settings(&portable, "launcher"),
 		..Default::default()
 	};
