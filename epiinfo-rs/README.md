@@ -33,6 +33,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   over as cards. Anything else is named, with its place on the canvas.
 - Form Designer: font size has up and down arrows, and the text on the
   page changes size as you click.
+- Enter: More → Growth chart for this child. From a child's record, or
+  one of its visits, the Dashboard opens with that child's visits on a
+  WHO growth chart.
 
 ## Release notes for 0.1.14
 
