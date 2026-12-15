@@ -34,6 +34,9 @@ struct App {
 	/// Card being edited.
 	editing: Option<usize>,
 	auto: bool,
+	time_index: std::collections::HashMap<usize, usize>,
+	playing: Option<usize>,
+	last_time_step: Instant,
 	/// The recoded-variables panel is open; Fill ranges boxes per recode.
 	recoding: bool,
 	filtering: bool,
@@ -85,6 +88,9 @@ impl App {
 			parts: Vec::new(),
 			editing: None,
 			auto: false,
+			time_index: Default::default(),
+			playing: None,
+			last_time_step: Instant::now(),
 			recoding: false,
 			filtering: false,
 			fill: Default::default(),
@@ -202,6 +208,89 @@ impl App {
 		epi_data::resolve(&self.base(), self.dash.source.trim())
 	}
 
+	fn card_periods(&self, i: usize) -> Vec<epi_data::Date> {
+		let Some(c) = self.dash.cards.get(i) else { return Vec::new() };
+		let dates = self
+			.results
+			.as_ref()
+			.and_then(|r| r.cards.get(i))
+			.map_or(&[][..], |o| o.times.as_slice());
+		c.time_periods(dates)
+	}
+
+	fn playback_dashboard(&self) -> Dashboard {
+		let mut d = self.dash.clone();
+		for (i, c) in d.cards.iter_mut().enumerate() {
+			let Some(&position) = self.time_index.get(&i) else { continue };
+			if let Some(&start) = self.card_periods(i).get(position) {
+				c.filter = c.time_filter(start);
+			}
+			if self.playing == Some(i) {
+				c.background = false;
+			}
+		}
+		d
+	}
+
+	fn time_controls(&mut self, ui: &mut egui::Ui, i: usize) {
+		if self.dash.cards.get(i).is_none_or(|c| {
+			c.kind != Kind::Map || c.chart != "Points" || c.time_field.trim().is_empty()
+		}) {
+			return;
+		}
+		let periods = self.card_periods(i);
+		if periods.is_empty() {
+			self.time_index.remove(&i);
+			if self.playing == Some(i) {
+				self.playing = None;
+			}
+			return;
+		}
+		let last = periods.len() - 1;
+		let mut position = self.time_index.get(&i).copied().unwrap_or(last).min(last);
+		if !self.time_index.contains_key(&i) {
+			self.dirty = true;
+		}
+		let was_playing = self.playing == Some(i);
+		let mut toggle = false;
+		ui.horizontal(|ui| {
+			if ui.add(egui::Slider::new(&mut position, 0..=last).show_value(false))
+				.changed()
+			{
+				self.playing = None;
+				self.dirty = true;
+			}
+			ui.label(periods[position].to_string());
+			if ui.button(if was_playing { "❚❚" } else { "▶" }).clicked() {
+				toggle = true;
+			}
+		});
+		if toggle {
+			self.playing = if was_playing { None } else { Some(i) };
+			self.last_time_step = Instant::now();
+			if !was_playing && position == last {
+				position = 0;
+				self.dirty = true;
+			}
+		}
+		self.time_index.insert(i, position);
+	}
+
+	fn advance_playback(&mut self) {
+		if self.last_time_step.elapsed() < Duration::from_secs(1) {
+			return;
+		}
+		self.last_time_step = Instant::now();
+		let Some(i) = self.playing else { return };
+		let next = self.time_index.get(&i).map_or(0, |p| p + 1);
+		if next < self.card_periods(i).len() {
+			self.time_index.insert(i, next);
+			self.dirty = true;
+		} else {
+			self.playing = None;
+		}
+	}
+
 	/// Run every card (after any change, Refresh, or the timer).
 	fn refresh(&mut self) {
 		self.dirty = false;
@@ -210,7 +299,7 @@ impl App {
 		if self.dash.source.trim().is_empty() {
 			return;
 		}
-		match self.dash.run_cached(&self.base(), &mut self.read_cache) {
+		match self.playback_dashboard().run_cached(&self.base(), &mut self.read_cache) {
 			Ok(r) => {
 				let opened = self.opened.take().unwrap_or_default();
 				self.status = format!(
@@ -247,6 +336,8 @@ impl App {
 		if self.parts.is_empty() {
 			self.dash.form.clear();
 		}
+		self.time_index.clear();
+		self.playing = None;
 		self.status =
 			format!("Reading {}…", epi_ui::files::file_name(&self.dash.source, "data"));
 		self.dirty = true;
@@ -348,6 +439,8 @@ impl App {
 						choose_text(ui, &mut self.dash.form, &self.parts)
 					});
 				if self.dash.form != before {
+					self.time_index.clear();
+					self.playing = None;
 					self.dirty = true;
 				}
 			}
@@ -533,14 +626,24 @@ impl App {
 			} else {
 				None
 			};
-			let children = self
-				.results
-				.as_ref()
-				.and_then(|r| r.cards.get(i))
-				.map_or(&[][..], |o| o.children.as_slice());
-			let (changed, browse) =
-				edit_card(ui, i, card, vars, children, attrs.as_ref());
+			let out = self.results.as_ref().and_then(|r| r.cards.get(i));
+			let children = out.map_or(&[][..], |o| o.children.as_slice());
+			let groups = out.map_or(&[][..], |o| o.groups.as_slice());
+			let dates =
+				self.results.as_ref().map_or(&[][..], |r| r.date_vars.as_slice());
+			let (changed, browse) = edit_card(
+				ui,
+				i,
+				card,
+				vars,
+				(children, groups, dates),
+				attrs.as_ref(),
+			);
 			if changed {
+				self.time_index.remove(&i);
+				if self.playing == Some(i) {
+					self.playing = None;
+				}
 				self.dirty = true;
 			}
 			if browse {
@@ -549,6 +652,7 @@ impl App {
 		}
 		ui.separator();
 		self.card_output(ui, i, card_w);
+		self.time_controls(ui, i);
 		action
 	}
 
@@ -626,6 +730,8 @@ impl App {
 			_ => self.editing = if self.editing == Some(i) { None } else { Some(i) },
 		}
 		if what != "edit" && what != "map-file" {
+			self.time_index.clear();
+			self.playing = None;
 			self.dirty = true;
 		}
 	}
@@ -868,8 +974,43 @@ fn card_header(
 	action
 }
 
-/// Map card: latitude, longitude, colour and clusters.
-fn map_point_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+fn time_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, dates: &[String]) -> bool {
+	ui.label("Time field");
+	let mut changed = pick(ui, (i, "time_field"), &mut c.time_field, dates, true);
+	ui.end_row();
+	if !c.time_field.is_empty() {
+		ui.label("Time step");
+		let before = c.time_step.clone();
+		egui::ComboBox::from_id_salt((i, "time_step")).selected_text(&c.time_step).show_ui(
+			ui,
+			|ui| {
+				for step in ["Day", "Week", "Month"] {
+					ui.selectable_value(&mut c.time_step, step.into(), step);
+				}
+			},
+		);
+		changed |= c.time_step != before;
+		ui.end_row();
+		ui.label("Show");
+		changed |= ui
+			.selectable_value(&mut c.time_cumulative, true, "Up to this date")
+			.changed();
+		changed |= ui
+			.selectable_value(&mut c.time_cumulative, false, "This period only")
+			.changed();
+		ui.end_row();
+	}
+	changed
+}
+
+/// Map card: coordinates, colour, clusters and distance rings.
+fn map_point_rows(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	groups: &[String],
+) -> bool {
 	let mut changed = false;
 	ui.label("Latitude");
 	changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
@@ -878,34 +1019,61 @@ fn map_point_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) ->
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 	ui.end_row();
 	ui.label("Colour by");
-	changed |= pick(ui, (i, "c"), &mut c.c, vars, true);
+	if pick(ui, (i, "c"), &mut c.c, vars, true) {
+		c.radius_group.clear();
+		changed = true;
+	}
 	ui.end_row();
 	ui.label("Clusters");
 	changed |= ui
 		.checkbox(&mut c.cluster, "records close together as one circle with their number")
 		.changed();
 	ui.end_row();
+	ui.label("Rings (km)");
+	changed |= ui
+		.add(egui::DragValue::new(&mut c.radius).range(0.0..=1_000_000.0).speed(0.1))
+		.on_hover_text("0 draws no rings")
+		.changed();
+	ui.end_row();
+	if c.radius > 0.0 && !c.c.is_empty() {
+		ui.label("Ring centre group");
+		changed |= pick(ui, (i, "radius_group"), &mut c.radius_group, groups, true);
+		ui.end_row();
+	}
 	changed
 }
 
-/// Map card: what shades the areas, and records on top.
+/// Map card: area values or dot density, and records on top.
 fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
 	let mut changed = false;
-	ui.label("Shade by");
+	let dots = c.chart == "Dot density";
+	ui.label(if dots { "Count" } else { "Shade by" });
 	ui.horizontal(|ui| {
-		let before = c.agg.clone();
-		egui::ComboBox::from_id_salt((i, "agg")).width(80.0).selected_text(&c.agg).show_ui(
-			ui,
-			|ui| {
-				for a in AGGS {
-					ui.selectable_value(&mut c.agg, a.to_string(), a);
-				}
-			},
-		);
-		changed |= c.agg != before;
+		if !dots {
+			let before = c.agg.clone();
+			egui::ComboBox::from_id_salt((i, "agg"))
+				.width(80.0)
+				.selected_text(&c.agg)
+				.show_ui(ui, |ui| {
+					for a in AGGS {
+						ui.selectable_value(&mut c.agg, a.to_string(), a);
+					}
+				});
+			changed |= c.agg != before;
+		}
 		changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 	});
 	ui.end_row();
+	if dots {
+		ui.label("One dot =");
+		ui.horizontal(|ui| {
+			changed |= ui
+				.add(egui::DragValue::new(&mut c.dot_value).range(1..=1_000_000))
+				.changed();
+			ui.label("records");
+		});
+		ui.end_row();
+	}
 	ui.label("Area variable");
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 	ui.end_row();
@@ -985,6 +1153,7 @@ fn edit_map(
 	i: usize,
 	c: &mut Card,
 	vars: &[String],
+	groups: &[String],
 	attrs: Option<&Result<Vec<String>, String>>,
 ) -> (bool, bool) {
 	let mut changed = false;
@@ -1001,7 +1170,7 @@ fn edit_map(
 	ui.end_row();
 	let points = c.chart == "Points";
 	if points {
-		changed |= map_point_rows(ui, i, c, vars);
+		changed |= map_point_rows(ui, i, c, vars, groups);
 	} else {
 		changed |= map_area_rows(ui, i, c, vars);
 	}
@@ -1124,7 +1293,7 @@ fn edit_card(
 	i: usize,
 	c: &mut Card,
 	vars: &[String],
-	children: &[String],
+	(children, groups, dates): (&[String], &[String], &[String]),
 	attrs: Option<&Result<Vec<String>, String>>,
 ) -> (bool, bool) {
 	let mut changed = false;
@@ -1160,9 +1329,12 @@ fn edit_card(
 				}
 			}
 			Kind::Map => {
-				let (ch, br) = edit_map(ui, i, c, vars, attrs);
+				let (ch, br) = edit_map(ui, i, c, vars, groups, attrs);
 				changed |= ch;
 				browse = br;
+				if c.chart == "Points" {
+					changed |= time_settings(ui, i, c, dates);
+				}
 			}
 			Kind::Logistic | Kind::Linear => {
 				ui.label(if c.kind == Kind::Logistic {
@@ -1288,6 +1460,11 @@ impl eframe::App for App {
 				self.dirty = true;
 			}
 			ctx.request_repaint_after(Duration::from_secs(1));
+		}
+		// time playback: one step a second while ▶ is on
+		if self.playing.is_some() {
+			self.advance_playback();
+			ctx.request_repaint_after(Duration::from_millis(250));
 		}
 		egui::Panel::top("top").show(ui, |ui| {
 			ui.add_space(6.0);

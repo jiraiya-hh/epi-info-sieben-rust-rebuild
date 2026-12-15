@@ -6,6 +6,8 @@
 //!   summed up per KEY value (COUNT, SUM, AVG, MIN, MAX; DENOMINATOR = POP
 //!   divides by the sum of POP for a rate) and each area whose FEATUREKEY
 //!   attribute equals that value is shaded, in 5 quantile classes.
+//! - Dot density: `MAP DOTS(ID) KEY :: {areas.kml} : FEATUREKEY DOTVALUE=10`
+//!   places one seeded random dot per 10 records inside each matching area.
 //! - Points (an addition): `MAP POINTS LATITUDE LONGITUDE [* GROUP]
 //!   [:: {areas.kml}]` — one dot per record, coloured by group, over the
 //!   areas if given.
@@ -432,6 +434,7 @@ pub fn area_map(
 	);
 	let plot = MapPlot {
 		areas,
+		rings: Vec::new(),
 		points: Vec::new(),
 		classes: labels,
 		groups: Vec::new(),
@@ -524,6 +527,7 @@ pub fn point_map(
 		street_map(background, true, points.iter().map(|q| (q.x, q.y)), &mut note);
 	let plot = MapPlot {
 		areas,
+		rings: Vec::new(),
 		points,
 		classes: Vec::new(),
 		groups,
@@ -586,6 +590,7 @@ pub fn clusters(points: Vec<MapPoint>) -> Vec<MapPoint> {
 /// Put another map's points on top of a shaded map (a second layer).
 pub fn add_points(base: &mut Chart, top: Chart) {
 	if let (Kind::Map(b), Kind::Map(t)) = (&mut base.kind, top.kind) {
+		b.rings = t.rings;
 		b.points = t.points;
 		b.groups = t.groups;
 		if !t.note.is_empty() {

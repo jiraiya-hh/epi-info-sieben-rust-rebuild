@@ -425,6 +425,7 @@ pub struct MapAreasSpec {
 	pub shapes: String,
 	pub feature_key: String,
 	pub denominator: Option<String>,
+	pub dot_value: Option<usize>,
 	pub title: Option<String>,
 	pub background: bool,
 	pub points: Option<(String, String, Option<String>)>,
@@ -440,6 +441,8 @@ pub struct MapPointsSpec {
 	pub title: Option<String>,
 	pub background: bool,
 	pub cluster: bool,
+	pub radius: Option<f64>,
+	pub radius_group: Option<String>,
 }
 
 /// A GRAPH command's settings.
@@ -502,9 +505,12 @@ impl std::fmt::Display for ParseError {
 #[derive(Default)]
 struct MapOptions {
 	denominator: Option<String>,
+	dot_value: Option<usize>,
 	title: Option<String>,
 	background: bool,
 	cluster: bool,
+	radius: Option<f64>,
+	radius_group: Option<String>,
 }
 
 impl From<LexError> for ParseError {
@@ -1636,6 +1642,8 @@ impl Parser {
 				title: None,
 				background: false,
 				cluster: false,
+				radius: None,
+				radius_group: None,
 			})
 		} else {
 			self.map_areas(line)?
@@ -1659,38 +1667,76 @@ impl Parser {
 							.into(),
 					));
 				}
+				if opts.radius.is_some() || opts.radius_group.is_some() {
+					return Err(self.err_at(
+						line,
+						"RADIUS goes with MAP POINTS".into(),
+					));
+				}
+				let dots = agg.eq_ignore_ascii_case("DOTS");
+				if dots != opts.dot_value.is_some() {
+					let message = if dots {
+						"MAP DOTS needs DOTVALUE = a positive whole number"
+					} else {
+						"DOTVALUE goes with MAP DOTS"
+					};
+					return Err(self.err_at(line, message.into()));
+				}
+				if dots && opts.denominator.is_some() {
+					return Err(self.err_at(
+						line,
+						"DENOMINATOR goes with shaded areas, not DOTS"
+							.into(),
+					));
+				}
 				Stmt::MapAreas(MapAreasSpec {
-					agg,
+					agg: if dots { "COUNT".into() } else { agg },
 					var,
 					key,
 					shapes,
 					feature_key,
 					denominator: opts.denominator,
+					dot_value: opts.dot_value,
 					title: opts.title,
 					background: opts.background,
 					points,
 				})
 			}
-			Stmt::MapPoints(MapPointsSpec { lat, lon, group, shapes, .. }) => {
-				if opts.denominator.is_some() {
-					return Err(self.err_at(
-						line,
-						"DENOMINATOR goes with shaded areas, not points"
-							.into(),
-					));
-				}
-				Stmt::MapPoints(MapPointsSpec {
-					lat,
-					lon,
-					group,
-					shapes,
-					title: opts.title,
-					background: opts.background,
-					cluster: opts.cluster,
-				})
-			}
+			Stmt::MapPoints(m) => return self.map_point_options(line, m, opts),
 			other => other,
 		})
+	}
+
+	fn map_point_options(
+		&self,
+		line: usize,
+		mut m: MapPointsSpec,
+		o: MapOptions,
+	) -> Result<Stmt, ParseError> {
+		if o.denominator.is_some() {
+			return Err(self.err_at(
+				line,
+				"DENOMINATOR goes with shaded areas, not points".into(),
+			));
+		}
+		if o.dot_value.is_some() {
+			return Err(self.err_at(line, "DOTVALUE goes with MAP DOTS".into()));
+		}
+		if o.radius_group.is_some() && o.radius.is_none() {
+			return Err(self.err_at(line, "RADIUSGROUP needs RADIUS".into()));
+		}
+		if o.radius_group.is_some() && m.group.is_none() {
+			return Err(self.err_at(
+				line,
+				"RADIUSGROUP needs a group variable after *".into(),
+			));
+		}
+		m.title = o.title;
+		m.background = o.background;
+		m.cluster = o.cluster;
+		m.radius = o.radius;
+		m.radius_group = o.radius_group;
+		Ok(Stmt::MapPoints(m))
 	}
 
 	/// The map file in braces or quotes.
@@ -1719,15 +1765,17 @@ impl Parser {
 		Ok((lat, lon, group))
 	}
 
-	/// `AGG(var) key :: {file} : attr [POINTS lat lon [* group]]`: shaded areas.
+	/// `AGG(var) key :: {file} : attr [POINTS lat lon [* group]]`: areas or dot density.
 	fn map_areas(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let agg = self.ident(
 			"COUNT, SUM, AVG, MIN or MAX, e.g. MAP COUNT(ID) COUNTY :: {counties.kml} : NAME",
 		)?;
-		if crate::map::Agg::parse(&agg).is_none() {
+		if crate::map::Agg::parse(&agg).is_none() && !agg.eq_ignore_ascii_case("DOTS") {
 			return Err(self.err_at(
 				line,
-				format!("MAP {agg}: use COUNT, SUM, AVG, MIN, MAX, or POINTS"),
+				format!(
+					"MAP {agg}: use COUNT, SUM, AVG, MIN, MAX, DOTS, or POINTS"
+				),
 			));
 		}
 		self.expect_op("(")?;
@@ -1765,6 +1813,7 @@ impl Parser {
 			shapes,
 			feature_key,
 			denominator: None,
+			dot_value: None,
 			title: None,
 			background: false,
 			points,
@@ -1786,6 +1835,27 @@ impl Parser {
 			self.expect_op("=")?;
 			match (k.as_str(), self.next()) {
 				("DENOMINATOR", Some(Tok::Ident(v))) => o.denominator = Some(v),
+				("DOTVALUE", Some(Tok::Num(n))) => {
+					if !n.is_finite()
+						|| n <= 0.0 || n.fract() != 0.0 || n > usize::MAX as f64
+					{
+						return Err(self.err_at(
+							line,
+							"DOTVALUE is a positive whole number"
+								.into(),
+						));
+					}
+					o.dot_value = Some(n as usize);
+				}
+				("RADIUS", Some(Tok::Num(km))) => {
+					if !km.is_finite() || km <= 0.0 {
+						return Err(self.err_at(line, "RADIUS is a distance in kilometres above zero".into()));
+					}
+					o.radius = Some(km);
+				}
+				("RADIUSGROUP", Some(Tok::Str(value))) => {
+					o.radius_group = Some(value)
+				}
 				("TITLETEXT", Some(Tok::Str(t))) => o.title = Some(t),
 				("BACKGROUND", Some(Tok::Ident(v) | Tok::Str(v))) => {
 					o.background = self.map_background(line, &v)?;

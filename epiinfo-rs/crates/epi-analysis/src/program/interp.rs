@@ -2988,6 +2988,7 @@ impl Session {
 			shapes,
 			feature_key,
 			denominator,
+			dot_value,
 			title,
 			background,
 			points,
@@ -3000,15 +3001,20 @@ impl Session {
 			epi_data::resolve(&self.base_dir, shapes)
 		};
 		let a = crate::map::Agg::parse(agg).expect("checked by the parser");
-		let (mut chart, sum) = crate::map::area_map(
-			&cur,
-			a,
-			var,
-			denominator.as_deref(),
-			crate::map::AreaJoin { key, shapes: &path, feature_key },
-			crate::map::MapLook { title: title.as_deref(), background: *background },
-		)
-		.map_err(&fail)?;
+		let join = crate::map::AreaJoin { key, shapes: &path, feature_key };
+		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
+		let result = match dot_value {
+			Some(n) => crate::map_extras::dot_map(&cur, var, *n, join, look),
+			None => crate::map::area_map(
+				&cur,
+				a,
+				var,
+				denominator.as_deref(),
+				join,
+				look,
+			),
+		};
+		let (mut chart, sum) = result.map_err(&fail)?;
 		// a second layer: the records as points on top
 		if let Some((la, lo, g)) = points {
 			let (top, _) = crate::map::point_map(
@@ -3064,7 +3070,17 @@ impl Session {
 
 	/// MapPoints command (one arm of `exec`).
 	fn cmd_map_points(&mut self, line: usize, spec: &MapPointsSpec) -> Result<(), RunError> {
-		let MapPointsSpec { lat, lon, group, shapes, title, background, cluster } = spec;
+		let MapPointsSpec {
+			lat,
+			lon,
+			group,
+			shapes,
+			title,
+			background,
+			cluster,
+			radius,
+			radius_group,
+		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let path = shapes.as_ref().map(|s| {
@@ -3074,16 +3090,32 @@ impl Session {
 				epi_data::resolve(&self.base_dir, s)
 			}
 		});
-		let (chart, sum) = crate::map::point_map(
-			&cur,
-			lat,
-			lon,
-			group.as_deref(),
-			path.as_deref(),
-			crate::map::MapLook { title: title.as_deref(), background: *background },
-			*cluster,
-		)
-		.map_err(fail)?;
+		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
+		let result = match radius {
+			Some(km) => crate::map_extras::radius_map(
+				&cur,
+				lat,
+				lon,
+				group.as_deref(),
+				path.as_deref(),
+				look,
+				crate::map_extras::RadiusOptions {
+					km: *km,
+					group: radius_group.as_deref(),
+					cluster: *cluster,
+				},
+			),
+			None => crate::map::point_map(
+				&cur,
+				lat,
+				lon,
+				group.as_deref(),
+				path.as_deref(),
+				look,
+				*cluster,
+			),
+		};
+		let (chart, sum) = result.map_err(fail)?;
 		let (n, k) = match &chart.kind {
 			epi_graph::Kind::Map(m) => {
 				(m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())

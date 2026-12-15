@@ -149,6 +149,9 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       value.
 - [ ] Save and reopen a dashboard: the cards come back.
 - [ ] Open both sample .map7 files: points and shaded areas appear; Save
+- [ ] Dashboard map: Dot density with One dot = 5 shows dots inside the areas and "One dot = 5 records".
+- [ ] Points map with Rings 5 km and group Facility: rings round facilities only; "k of N records within 5 km".
+- [ ] Points map with a Time field: ▶ steps through the dates; Up to / This period only change the points.
       targets a neighbouring .pgm; street tiles stay off until chosen.
 - [ ] Opened from Enter's More menu after a Save: the new record counts.
 

@@ -20,6 +20,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 ## Next release (in progress)
 
 - Dashboard opens Epi Info 7 maps (.map7) as point and shaded-area cards.
+- Maps: dot density (one dot = N records, inside each area), rings of
+  R km around a group such as Facility ("12 of 40 records within 5 km"),
+  and time playback, a slider and ▶ that step a points map by day, week
+  or month.
   Save keeps them as a .pgm beside the original. Street backgrounds stay
   off until you choose them.
 

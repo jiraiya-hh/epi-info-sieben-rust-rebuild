@@ -59,6 +59,65 @@ fn points() {
 }
 
 #[test]
+fn dot_density() {
+	let source = "READ {cases_gps.csv}\nMAP DOTS(ID) VILLAGE :: {villages.geojson} : name DOTVALUE=2\n";
+	let s = run(source).unwrap();
+	let m = plot(&s, 0);
+	let count = |name| m.points.iter().filter(|p| p.label == name).count();
+	assert_eq!((count("Loikaw"), count("Demoso"), count("Shadaw")), (2, 1, 0));
+	assert!(m.classes.is_empty() && m.areas.iter().all(|a| a.class.is_none()));
+	assert!(m.note.contains("One dot = 2 records"));
+	for p in &m.points {
+		let area = m.areas.iter().find(|a| a.name == p.label).unwrap();
+		let mut inside = false;
+		for ring in &area.rings {
+			for edge in ring.windows(2) {
+				let ((ax, ay), (bx, by)) = (edge[0], edge[1]);
+				if (ay > p.y) != (by > p.y)
+					&& p.x < (bx - ax) * (p.y - ay) / (by - ay) + ax
+				{
+					inside = !inside;
+				}
+			}
+		}
+		assert!(inside, "{} is outside {}", p.label, area.name);
+	}
+	assert_eq!(m.points, plot(&run(source).unwrap(), 0).points);
+	assert!(parse("MAP DOTS(ID) V :: {m.kml} : N\n")
+		.unwrap_err()
+		.to_string()
+		.contains("DOTVALUE"));
+	assert!(parse("MAP COUNT(ID) V :: {m.kml} : N DOTVALUE=2\n").is_err());
+	assert!(parse("MAP DOTS(ID) V :: {m.kml} : N DOTVALUE=0\n").is_err());
+}
+
+#[test]
+fn radius_zones() {
+	let dir = std::env::temp_dir().join(format!("epi-map-radius-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(
+		dir.join("places.csv"),
+		"LAT,LON,TYPE\n0,0,Facility\n0,0.5,Case\n0,1,Case\n1,0,Case\n",
+	)
+	.unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse(
+		"READ {places.csv}\nMAP POINTS LAT LON * TYPE CLUSTER RADIUS=60 RADIUSGROUP=\"Facility\"\n",
+	).unwrap())
+	.unwrap();
+	let m = plot(&s, 0);
+	assert_eq!(m.rings.len(), 1);
+	assert_eq!(m.rings[0].len(), 64);
+	assert!(m.note.contains("1 of 3 records within 60 km of a Facility point"), "{}", m.note);
+	assert!(m.background.is_empty());
+	let svg = epi_graph::svg(&s.graphs[0], epi_graph::Theme::Light, 900.0, 480.0);
+	assert!(svg.find("stroke-opacity=\"0.8\"").unwrap() < svg.find("<circle").unwrap());
+	assert!(parse("MAP POINTS LAT LON RADIUSGROUP=\"Facility\"\n").is_err());
+	assert!(parse("MAP POINTS LAT LON RADIUS=60 RADIUSGROUP=\"Facility\"\n").is_err());
+	assert!(parse("MAP POINTS LAT LON RADIUS=-1\n").is_err());
+}
+
+#[test]
 fn problems_are_explained() {
 	let e = run("READ {cases_gps.csv}\nMAP COUNT(ID) VILLAGE :: {villages.geojson} : CODE\n")
 		.unwrap_err();
@@ -206,4 +265,17 @@ fn pin_round_trip_under_zoom_and_pan() {
 			assert!(epi_map::lon_lat(x, y, false).is_none());
 		}
 	}
+}
+
+#[test]
+fn radius_zones_need_a_centre_group() {
+	let dir =
+		std::env::temp_dir().join(format!("epi-map-radius-nogroup-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("places.csv"), "LAT,LON\n0,0\n0,0.5\n").unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse("READ {places.csv}\nMAP POINTS LAT LON RADIUS=5\n").unwrap()).unwrap();
+	let m = plot(&s, 0);
+	assert!(m.rings.is_empty(), "no rings around every record");
+	assert!(m.note.contains("choose the group at their centres"), "{}", m.note);
 }

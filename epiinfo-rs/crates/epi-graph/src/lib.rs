@@ -101,6 +101,8 @@ pub struct BoxGroup {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MapPlot {
 	pub areas: Vec<MapArea>,
+	/// Distance-zone outlines, in the same projected coordinates as the map.
+	pub rings: Vec<Vec<(f64, f64)>>,
 	pub points: Vec<MapPoint>,
 	/// Shading classes, light to dark ("0.0 – 5.2"); empty: areas unshaded.
 	pub classes: Vec<String>,
@@ -501,6 +503,7 @@ fn map_bounds(m: &MapPlot) -> Option<[f64; 4]> {
 	for (x, y) in
 		m.areas.iter()
 			.flat_map(|a| a.rings.iter().flatten().copied())
+			.chain(m.rings.iter().flat_map(|r| r.iter().copied()))
 			.chain(m.points.iter().map(|q| (q.x, q.y)))
 	{
 		if x.is_finite() && y.is_finite() {
@@ -571,6 +574,20 @@ fn map_areas(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView, dark: boo
 			p.surface
 		};
 		writeln!(o, r#"<path d="{d}" fill="{fill}" fill-opacity="{op}" fill-rule="evenodd" stroke="{stroke}" stroke-width="{}" stroke-linejoin="round"><title>{}</title></path>"#, if bg { 1.2 } else { 0.8 }, esc(&tip)).unwrap();
+	}
+}
+
+/// Distance-zone outlines, under the points.
+fn map_rings(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView) {
+	for ring in &m.rings {
+		let mut d = String::new();
+		ring_path(&mut d, ring, view);
+		writeln!(
+			o,
+			r#"<path d="{d}" fill="none" stroke="{}" stroke-width="1" stroke-opacity="0.8"/>"#,
+			p.axis
+		)
+		.unwrap();
 	}
 }
 
@@ -665,6 +682,7 @@ fn draw_map(
 		writeln!(o, "</g>").unwrap();
 	}
 	map_areas(o, p, m, &view, dark, bg);
+	map_rings(o, p, m, &view);
 	map_points(o, p, m, &view, font);
 	// legend: the classes, then "No data" if any area has none
 	let mut x = left;

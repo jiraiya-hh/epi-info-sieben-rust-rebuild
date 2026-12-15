@@ -9,6 +9,7 @@ pub mod graph;
 pub mod kmsurvival;
 pub mod logistic;
 pub mod map;
+pub mod map_extras;
 pub mod matched;
 pub mod means;
 pub mod model;
