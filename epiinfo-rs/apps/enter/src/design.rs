@@ -448,6 +448,8 @@ pub struct Designer {
 	pub grid: super::canvas::GridSettings,
 	/// The Format dialog that is open.
 	pub format: Option<super::canvas::Format>,
+	/// Hand-written Check Code, open in a window over the canvas.
+	pub check_code: Option<crate::checkcode_edit::Editor>,
 	/// How large the page is drawn: `None` fits the window's width.
 	pub zoom: Option<f32>,
 	pub draft: Draft,
@@ -537,6 +539,7 @@ impl Default for Designer {
 			selected: Vec::new(),
 			grid: grid.0,
 			format: None,
+			check_code: None,
 			// tests work in Epi Info 7's pixels
 			zoom: if cfg!(test) { Some(1.0) } else { None },
 			draft: Draft::new_field(),
@@ -1853,6 +1856,22 @@ fn draft_buttons(
 /// The form row: data dictionary, blank form for printing, delete form.
 fn form_tools(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 	ui.label(egui::RichText::new(format!("Form {}", form.name)).strong());
+	if ui.small_button("Check Code…")
+		.on_hover_text("Build and edit the form's Before, After and Click code")
+		.clicked() && leave(e, d)
+	{
+		match e.project.foreign_check_code(form) {
+			Ok(code) => {
+				d.check_code = Some(crate::checkcode_edit::Editor::new(
+					form.view_id,
+					code,
+					crate::checkcode::Scope::Form,
+					crate::checkcode::When::After,
+				));
+			}
+			Err(err) => d.message = format!("Could not open Check Code: {err}"),
+		}
+	}
 	if ui.small_button("Data dictionary").on_hover_text("Every field, its question, type, choices and rules, as a web page to read, print or share").clicked() {
 		let rules = e.project.rules(form).unwrap_or_default();
 		let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();

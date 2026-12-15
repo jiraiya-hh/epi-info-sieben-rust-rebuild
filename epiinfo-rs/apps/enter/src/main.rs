@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 mod canvas;
 mod checkcode;
-#[cfg(test)]
 mod checkcode_edit;
+mod checkcode_window;
 mod clinic;
 mod design;
 mod dictionary;
@@ -3989,13 +3989,42 @@ impl eframe::App for App {
 }
 
 impl App {
+	/// Closing saves the field being designed, as moving on does; if it cannot
+	/// be saved, ask before losing it. Open Check Code asks its own question.
+	fn close_requested(&mut self, ctx: &egui::Context) {
+		let check_code_unsaved = self.mode == Mode::Design
+			&& self.designer.check_code.as_ref().is_some_and(|editor| editor.changed());
+		if ctx.input(|i| i.viewport().close_requested()) && check_code_unsaved {
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			if let Some(editor) = &mut self.designer.check_code {
+				editor.ask_close = true;
+			}
+		}
+		if !ctx.input(|i| i.viewport().close_requested()) || check_code_unsaved {
+			return;
+		}
+		if self.confirm.is_some() || !self.save_current() {
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+		} else if !self.leave_design() {
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			let why = self
+				.designer
+				.message
+				.trim_start_matches("Not saved yet: ")
+				.split(". Finish it")
+				.next()
+				.unwrap_or_default()
+				.to_string();
+			self.confirm = Some(Confirm::Unsaved(why));
+		}
+	}
+
 	/// One frame of the window, without eframe's frame (tests drive it).
 	fn frame_body(&mut self, ui: &mut egui::Ui) {
 		let ctx = ui.ctx().clone();
 		// first, so full-window screens (pin, running) can be captured too
 		self.screenshot_step(&ctx);
-		// closing: save the field being designed, as moving on does; if it
-		// cannot be saved, ask before losing it
+		// A closing window or a Check Code message dismisses the map picker.
 		if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() {
 			self.pin = None;
 		}
@@ -4010,22 +4039,7 @@ impl App {
 		if message_open {
 			ui.disable();
 		}
-		if ctx.input(|i| i.viewport().close_requested()) {
-			if self.confirm.is_some() || !self.save_current() {
-				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-			} else if !self.leave_design() {
-				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-				let why = self
-					.designer
-					.message
-					.trim_start_matches("Not saved yet: ")
-					.split(". Finish it")
-					.next()
-					.unwrap_or_default()
-					.to_string();
-				self.confirm = Some(Confirm::Unsaved(why));
-			}
-		}
+		self.close_requested(&ctx);
 		if let Some((tag, p)) = self.files.take() {
 			self.file_chosen(tag, p);
 		}
@@ -4084,6 +4098,9 @@ impl App {
 				self.form_page(ui);
 			}
 		});
+		if let (Mode::Design, Some(e)) = (self.mode, self.entry.as_mut()) {
+			checkcode_window::show(&ctx, e, &mut self.designer);
+		}
 		self.cc_events(&ctx);
 		self.jump_to_problem(&ctx);
 		self.cc_dialog_window(&ctx);

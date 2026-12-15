@@ -470,6 +470,14 @@ fn epi_info_check_code_is_kept() {
 	// our rule removed: theirs alone, as it was
 	p.set_rule(&f, "Age", RuleKind::Check, None).unwrap();
 	assert_eq!(p.check_code(&f).unwrap(), theirs);
+	// the guided editor uses the same writer: its edits keep our marked Rules
+	p.set_rule(&f, "Age", RuleKind::Check, Some(("Age < 130", "too old"))).unwrap();
+	let edited = theirs.replace("Age > 100", "Age > 90");
+	p.write_foreign_check_code(&f, &edited).unwrap();
+	let both = p.check_code(&f).unwrap();
+	assert!(both.starts_with(&edited) && both.contains(RULES_MARK), "{both}");
+	assert!(both.contains("IF NOT (Age < 130)"), "{both}");
+	assert_eq!(p.foreign_check_code(&f).unwrap(), edited);
 }
 
 #[test]

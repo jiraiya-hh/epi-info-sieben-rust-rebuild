@@ -237,6 +237,9 @@ pub fn set_block(code: &str, scope: &Scope, when: When, body: &str) -> String {
 		if body.trim().is_empty() {
 			return replace(code, block.span.clone(), String::new());
 		}
+		if body == block.text {
+			return code.to_string();
+		}
 		let text = format_body(body, line_ending(code));
 		return replace(code, block.body.clone(), text);
 	}
@@ -257,4 +260,105 @@ pub fn set_block(code: &str, scope: &Scope, when: When, body: &str) -> String {
 	}
 	out.push_str(&event_text(scope, when, body, newline, true));
 	out
+}
+
+/// The Check Code window's text: changes are kept here until Save.
+pub struct Editor {
+	pub view_id: i64,
+	pub ask_close: bool,
+	pub notice: String,
+	original: String,
+	code: String,
+	scope: Scope,
+	when: When,
+	body: String,
+	loaded_body: String,
+}
+
+fn body_of(code: &str, scope: &Scope, when: When) -> String {
+	blocks(code)
+		.iter()
+		.rev()
+		.find(|b| b.when == when && same_scope(&b.scope, scope))
+		.map_or_else(String::new, |b| b.text.clone())
+}
+
+impl Editor {
+	pub fn new(view_id: i64, code: String, scope: Scope, when: When) -> Self {
+		let body = body_of(&code, &scope, when);
+		Self {
+			view_id,
+			ask_close: false,
+			notice: String::new(),
+			original: code.clone(),
+			code,
+			scope,
+			when,
+			loaded_body: body.clone(),
+			body,
+		}
+	}
+
+	pub fn selected(&self) -> (&Scope, When) {
+		(&self.scope, self.when)
+	}
+
+	pub fn is_selected(&self, scope: &Scope, when: When) -> bool {
+		self.when == when && same_scope(&self.scope, scope)
+	}
+
+	pub fn body(&mut self) -> &mut String {
+		&mut self.body
+	}
+
+	pub fn current_code(&self) -> String {
+		if self.body == self.loaded_body {
+			return self.code.clone();
+		}
+		set_block(&self.code, &self.scope, self.when, &self.body)
+	}
+
+	pub fn changed(&self) -> bool {
+		self.current_code() != self.original
+	}
+
+	pub fn select(&mut self, scope: Scope, when: When) {
+		if self.is_selected(&scope, when) {
+			return;
+		}
+		self.code = self.current_code();
+		self.scope = scope;
+		self.when = when;
+		self.body = body_of(&self.code, &self.scope, when);
+		self.loaded_body = self.body.clone();
+		self.notice.clear();
+	}
+
+	pub fn mark_saved(&mut self) {
+		self.code = self.current_code();
+		self.original = self.code.clone();
+		self.body = body_of(&self.code, &self.scope, self.when);
+		self.loaded_body = self.body.clone();
+		self.ask_close = false;
+	}
+}
+
+/// Parser problems with the source line that names the offending statement.
+pub fn problems(code: &str, form: &str) -> Vec<(usize, String)> {
+	super::checkcode::parse(code, form)
+		.problems
+		.into_iter()
+		.map(|problem| {
+			let line = code
+				.lines()
+				.enumerate()
+				.filter(|(_, line)| {
+					let text = super::checkcode::strip_comment(line).trim();
+					!text.is_empty() && problem.contains(text)
+				})
+				.max_by_key(|(_, line)| line.len())
+				.map_or(1, |(k, _)| k + 1);
+			(line, problem)
+		})
+		.collect()
 }

@@ -1399,6 +1399,35 @@ End-Field
 	}
 
 	#[test]
+	fn check_code_editor_keeps_unsaved_blocks_when_switching() {
+		let dob = Scope::Field("DOB".into());
+		let ill = Scope::Field("Ill".into());
+		let mut editor = crate::checkcode_edit::Editor::new(
+			1,
+			CODE.into(),
+			dob.clone(),
+			When::After,
+		);
+		assert!(!editor.changed());
+		*editor.body() = "\t\tBEEP\n".into();
+		editor.select(ill, When::Click);
+		assert!(editor.current_code().contains("Field DOB\n\tAfter\n\t\tBEEP"));
+		editor.select(dob, When::After);
+		assert_eq!(editor.body(), "\t\tBEEP\n");
+		assert!(editor.changed());
+		editor.mark_saved();
+		assert!(!editor.changed());
+	}
+
+	#[test]
+	fn check_code_problems_point_to_their_source_line() {
+		let code = "Field Age\n\tAfter\n\t\tASSIGN Age =\n\tEnd-After\nEnd-Field";
+		let problems = crate::checkcode_edit::problems(code, "Case");
+		assert_eq!(problems.len(), 1);
+		assert_eq!(problems[0].0, 3);
+	}
+
+	#[test]
 	fn malformed_if_disables_its_block_only() {
 		let p = parse("Field Age\nAfter\nASSIGN A = 10\nIF Age > 1 THEN ASSIGN A = 20\nEnd-After\nEnd-Field\nField B\nAfter\nASSIGN C = 1\nEnd-After\nEnd-Field", "F");
 		assert_eq!(p.problems.len(), 1);

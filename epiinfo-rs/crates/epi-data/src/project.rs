@@ -3468,6 +3468,15 @@ impl Project {
 	/// after each field others depend on, show/hide and calculate them;
 	/// checks after their own field. `foreign`: Epi Info's own code, kept
 	/// first.
+	/// Save hand-written Check Code and regenerate the Rules below their mark.
+	pub fn write_foreign_check_code(
+		&self,
+		form: &Form,
+		foreign: &str,
+	) -> Result<(), DataError> {
+		self.write_check_code(form, foreign)
+	}
+
 	fn write_check_code(&self, form: &Form, foreign: &str) -> Result<(), DataError> {
 		let ours = self.generated_check_code(form)?;
 		// our part always under the mark, so it is never taken for Epi
