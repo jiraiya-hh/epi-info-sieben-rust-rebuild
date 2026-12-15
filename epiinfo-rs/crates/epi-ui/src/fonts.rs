@@ -100,6 +100,7 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 		]
 		.into();
 		style.spacing.item_spacing = egui::Vec2::splat(SPACE);
+		style.spacing.scroll = scroll_style();
 	});
 	let high = crate::settings::dir().is_some_and(|d| d.join("high-contrast").exists());
 	apply_contrast(ctx, high);
@@ -107,6 +108,22 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 		.and_then(|dir| std::fs::read_to_string(dir.join("text-size")).ok());
 	if let Some((_, scale)) = SIZES.iter().find(|(name, _)| Some(*name) == saved.as_deref()) {
 		ctx.set_zoom_factor(*scale);
+	}
+}
+
+/// Scroll bars: egui paints the handle in the text colour (near black in
+/// the light theme) at full strength under the mouse, which read as a
+/// black bar. A thin, soft grey handle instead, shown near the mouse.
+pub fn scroll_style() -> egui::style::ScrollStyle {
+	egui::style::ScrollStyle {
+		bar_width: 8.0,
+		dormant_background_opacity: 0.0,
+		active_background_opacity: 0.0,
+		interact_background_opacity: 0.0,
+		dormant_handle_opacity: 0.0,
+		active_handle_opacity: 0.25,
+		interact_handle_opacity: 0.45,
+		..egui::style::ScrollStyle::floating()
 	}
 }
 
