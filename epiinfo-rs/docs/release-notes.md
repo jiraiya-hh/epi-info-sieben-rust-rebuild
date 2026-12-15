@@ -4,6 +4,33 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.13
+
+Forms made in Epi Info 7 now look and work as they did there.
+
+- **Form Designer page, as in Epi Info 7.** Fields keep their stored sizes,
+  fonts and colours; group boxes have titles; a page's background colour or
+  picture shows, in Enter too. Select several fields (drag a box, or
+  Ctrl-click) to move, align, size, copy, cut, paste or group them; Undo and
+  Redo cover it all. Format menu: Page Setup, Grid Settings, Background,
+  default fonts. Tab order as in Epi Info 7. Fit width fills the window;
+  Preview opens the page in the browser.
+- **Command Buttons work.** Epi Info 7's buttons are kept and drawn, and a
+  click runs the button's check code: page buttons, the Hansen's disease
+  hand and foot chart. Check code can colour a group box.
+- **Forms in their own fonts.** The computer's Segoe UI or Microsoft Sans
+  Serif where it has them, else Selawik (Segoe UI's open-source twin) or
+  Noto Sans sized to fit. Text stays inside its boxes.
+- **A calmer look everywhere.** A light blue theme; the Selawik font
+  (Burmese in Noto Sans Myanmar). The start window is laid out like Epi Info
+  7's, with an Analyze Data band, Lucide icons and a Credits page. No CDC
+  artwork is used.
+- **Closer to Epi Info 7.** Classic Analysis names its commands as Epi Info
+  7 does (Frequencies, Linear Regression…), with a Graphs folder for each
+  chart type. Right-click the Dashboard to add a gadget. Enter lists pages
+  on the left, with Epi Info 7's toolbar. StatCalc shows results only, no
+  hover notes.
+
 ## Release notes for 0.1.12
 
 - Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
