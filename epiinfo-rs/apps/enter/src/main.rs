@@ -45,6 +45,8 @@ struct App {
 	path: String,
 	open_path: String,
 	forms: Vec<String>,
+	/// Existing projects offered on Enter's start page.
+	recent: Vec<PathBuf>,
 	entry: Option<Entry>,
 	status: String,
 	mode: Mode,
@@ -252,9 +254,9 @@ impl App {
 			open_path: String::new(),
 			path: file.clone().unwrap_or_default(),
 			forms: Vec::new(),
+			recent: epi_ui::recent::list(),
 			entry: None,
-			status: "Open a project (.db), make a new one, or try the demo project."
-				.into(),
+			status: "Open a project (.db), import one, or try the demo project.".into(),
 			mode: Mode::Enter,
 			designer: Designer::default(),
 			find: None,
@@ -755,16 +757,13 @@ impl App {
 
 	fn top_bar(&mut self, ui: &mut egui::Ui) {
 		epi_ui::app_bar(ui, "Enter", |ui| {
-			if ui.button("Open…")
-				.on_hover_text("Open a project (.db), or an Epi Info 7 project (.mdb, .accdb, .prj) to import")
-				.clicked()
-			{
+			if ui.button("Open…").on_hover_text("Open a project (.db)").clicked() {
 				self.files.show(
 					ui.ctx(),
 					"open",
 					"Open a project",
 					epi_ui::files::start_dir(&self.path),
-					epi_ui::files::PROJECT_OR_EI7,
+					epi_ui::files::PROJECT,
 					None,
 				);
 			}
@@ -794,7 +793,7 @@ impl App {
 					self.open_project(Some(&pick)); // also leaves any related-form trail
 				}
 			}
-			if self.entry.is_some() {
+			if self.entry.is_some() || self.mode == Mode::Design {
 				ui.separator();
 				self.mode_switch(ui);
 			}
@@ -830,8 +829,11 @@ impl App {
 	fn mode_switch(&mut self, ui: &mut egui::Ui) {
 		let before = self.mode;
 		let mut to = self.mode;
-		ui.selectable_value(&mut to, Mode::Enter, "Enter data");
-		ui.selectable_value(&mut to, Mode::Design, "Design form");
+		epi_ui::segmented(
+			ui,
+			&mut to,
+			&[(Mode::Enter, "Enter data"), (Mode::Design, "Design form")],
+		);
 		// design → entry: the field being edited is saved first;
 		// entry → design with unsaved typing: ask, never refuse silently
 		if to == Mode::Design && before == Mode::Enter {
@@ -1290,28 +1292,44 @@ Backup file: {}",
 	}
 
 	fn record_navigation(&mut self, ui: &mut egui::Ui, pos: &str, n: usize) {
-		if ui.add(icons::icon_button(ui, Icon::ChevronsLeft))
-			.on_hover_text("First record")
-			.clicked() && n > 0
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronsLeft,
+			icons::Size::Small,
+		)))
+		.on_hover_text("First record")
+		.clicked() && n > 0
 		{
 			self.act("First record", |e| e.go(Position::Record(0)));
 		}
-		if ui.add(icons::icon_button(ui, Icon::ChevronLeft))
-			.on_hover_text("Previous record (Page Up)")
-			.clicked()
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronLeft,
+			icons::Size::Small,
+		)))
+		.on_hover_text("Previous record (Page Up)")
+		.clicked()
 		{
 			self.act("Previous record", Entry::previous);
 		}
 		ui.label(pos);
-		if ui.add(icons::icon_button(ui, Icon::ChevronRight))
-			.on_hover_text("Next record (Page Down)")
-			.clicked()
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronRight,
+			icons::Size::Small,
+		)))
+		.on_hover_text("Next record (Page Down)")
+		.clicked()
 		{
 			self.act("Next record", Entry::next);
 		}
-		if ui.add(icons::icon_button(ui, Icon::ChevronsRight))
-			.on_hover_text("Last record")
-			.clicked() && n > 0
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronsRight,
+			icons::Size::Small,
+		)))
+		.on_hover_text("Last record")
+		.clicked() && n > 0
 		{
 			self.act("Last record", |e| e.go(Position::Record(e.records.len() - 1)));
 		}
@@ -1336,12 +1354,10 @@ Backup file: {}",
 				ui.label(egui::RichText::new(&name).strong());
 				ui.separator();
 			}
-			if ui.selectable_label(
-				self.find.is_some(),
-				(icons::image(ui, Icon::Search, icons::Size::Small), "Find…"),
-			)
-			.on_hover_text("Find records (Ctrl+F)")
-			.clicked()
+			let find = (icons::image(ui, Icon::Search, icons::Size::Small), "Find…");
+			if ui.add(egui::Button::new(find).selected(self.find.is_some()))
+				.on_hover_text("Find records (Ctrl+F)")
+				.clicked()
 			{
 				self.toggle_find();
 			}
@@ -2052,7 +2068,7 @@ Backup file: {}",
 		}
 	}
 
-	/// An open project without forms: make the first one here.
+	/// An open project without forms: make the first one on the designer's start page.
 	fn first_form_box(&mut self, ui: &mut egui::Ui) {
 		if !self.forms.is_empty() {
 			return;
@@ -2084,16 +2100,14 @@ Backup file: {}",
 		}
 	}
 
-	/// Nothing open: open, demo, or start a new project.
+	/// Nothing open in Enter: open or import an existing project.
 	fn welcome(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(30.0);
 		ui.label(egui::RichText::new("No form open").heading());
-		self.first_form_box(ui);
-		ui.label("Press Open… at the top to choose a project, press Demo project to try one, or start a new project:");
-		ui.add_space(12.0);
+		ui.label("Open a .db project above, import an Epi Info 7 project, or try Demo project.");
 		ui.add_space(18.0);
-		epi_ui::section(ui, "Import an Epi Info project");
-		ui.label(egui::RichText::new("an Epi Info 7 Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
+		epi_ui::section(ui, "Import an Epi Info 7 project");
+		ui.label(egui::RichText::new("Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
 		ui.horizontal(|ui| {
 			if ui
 				.button("Choose and import…")
@@ -2122,7 +2136,57 @@ Backup file: {}",
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
 		}
 		ui.add_space(18.0);
-		match design::new_project_panel(ui, &mut self.designer) {
+		self.recent_projects(ui);
+		ui.add_space(18.0);
+		egui::CollapsingHeader::new("Open a shared project on a server (PostgreSQL)")
+			.default_open(false)
+			.show(ui, |ui| self.server_panel(ui, false));
+	}
+
+	fn recent_projects(&mut self, ui: &mut egui::Ui) {
+		epi_ui::section(ui, "Recent projects");
+		if self.recent.is_empty() {
+			ui.label(egui::RichText::new("None yet.").weak());
+			return;
+		}
+		let mut open = None;
+		for p in &self.recent {
+			let name = p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+			ui.horizontal(|ui| {
+				if ui.button(name).on_hover_text(p.display().to_string()).clicked()
+				{
+					open = Some(p.clone());
+				}
+				if let Some(folder) = p.parent() {
+					ui.label(egui::RichText::new(folder.display().to_string())
+						.small()
+						.weak());
+				}
+			});
+		}
+		if let Some(p) = open {
+			self.path = p.display().to_string();
+			self.open_project(None);
+		}
+	}
+
+	/// Create Forms starts here: new local and shared projects make forms here too.
+	fn design_start(&mut self, ui: &mut egui::Ui) {
+		ui.add_space(30.0);
+		ui.label(egui::RichText::new("Create Forms").heading());
+		self.first_form_box(ui);
+		ui.label("Make a project, then design its first form.");
+		ui.add_space(18.0);
+		let action = design::new_project_panel(ui, &mut self.designer);
+		self.project_action(ui, action);
+		ui.add_space(18.0);
+		egui::CollapsingHeader::new("Make a shared project on a server (PostgreSQL)")
+			.default_open(false)
+			.show(ui, |ui| self.server_panel(ui, true));
+	}
+
+	fn project_action(&mut self, ui: &mut egui::Ui, action: Action) {
+		match action {
 			Action::NewProject(path, form) => self.create_project(&path, &form),
 			Action::Open(path) => {
 				self.path = path;
@@ -2136,16 +2200,57 @@ Backup file: {}",
 			),
 			Action::None => {}
 		}
-		ui.add_space(18.0);
-		self.server_panel(ui);
 	}
 
-	/// A shared project on a PostgreSQL server: several people enter into
-	/// it at once, each on their own computer.
-	fn server_panel(&mut self, ui: &mut egui::Ui) {
-		epi_ui::section(ui, "Shared project on a server (PostgreSQL)");
-		ui.label(egui::RichText::new("for several people entering at once; the database is made by whoever runs the server").small().weak());
-		let sv = &mut self.server;
+	/// Open a shared project in Enter, or make one from the Form Designer.
+	fn server_panel(&mut self, ui: &mut egui::Ui, allow_create: bool) {
+		let what = if allow_create {
+			"Make a project that several people can enter into at once."
+		} else {
+			"Open an existing project that several people can enter into at once."
+		};
+		ui.label(egui::RichText::new(what).small().weak());
+		Self::server_fields(ui, &mut self.server);
+		let ready = !self.server.database.trim().is_empty();
+		let (mut open, mut make) = (false, false);
+		ui.horizontal(|ui| {
+			open = ui.add_enabled(ready, egui::Button::new("Open project")).clicked();
+			if allow_create {
+				make = ui
+					.add_enabled(
+						ready,
+						egui::Button::new("Make a new project there"),
+					)
+					.on_hover_text(format!("first form: {}", self.first_form))
+					.clicked();
+			}
+		});
+		if let Some(e) = &self.server.error {
+			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
+		}
+		if !open && !make {
+			return;
+		}
+		self.path = self.server.url();
+		self.secret =
+			(!self.server.password.is_empty()).then(|| self.server.password.clone());
+		self.server.error = None;
+		if make {
+			let form = self.first_form.clone();
+			let full = self.resolved().display().to_string();
+			self.create_project(&full, &form);
+			if let Some(e) = self.designer.create_error.take() {
+				self.server.error = Some(e);
+			}
+		} else {
+			self.open_project(None);
+			if self.entry.is_none() && self.pending.is_none() {
+				self.server.error = Some(self.status.clone());
+			}
+		}
+	}
+
+	fn server_fields(ui: &mut egui::Ui, sv: &mut Server) {
 		egui::Grid::new("server").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
 			ui.label("Server");
 			ui.horizontal(|ui| {
@@ -2174,37 +2279,6 @@ Backup file: {}",
 				.desired_width(200.0));
 			ui.end_row();
 		});
-		let ready = !self.server.database.trim().is_empty();
-		let (mut open, mut make) = (false, false);
-		ui.horizontal(|ui| {
-			open = ui.add_enabled(ready, egui::Button::new("Open project")).clicked();
-			make = ui
-				.add_enabled(ready, egui::Button::new("Make a new project there"))
-				.on_hover_text(format!("first form: {}", self.first_form))
-				.clicked();
-		});
-		if let Some(e) = &self.server.error {
-			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
-		}
-		if open || make {
-			self.path = self.server.url();
-			self.secret = (!self.server.password.is_empty())
-				.then(|| self.server.password.clone());
-			self.server.error = None;
-			if make {
-				let form = self.first_form.clone();
-				let full = self.resolved().display().to_string();
-				self.create_project(&full, &form);
-				if let Some(e) = self.designer.create_error.take() {
-					self.server.error = Some(e);
-				}
-			} else {
-				self.open_project(None);
-				if self.entry.is_none() && self.pending.is_none() {
-					self.server.error = Some(self.status.clone());
-				}
-			}
-		}
 	}
 
 	/// Import the .mdb/.accdb/.prj named in the box into ~/Documents/EpiInfo/<name>.db
@@ -2357,6 +2431,10 @@ Backup file: {}",
 		if let Some(name) = self.designer.switch_to.take() {
 			self.open_project(Some(&name));
 			self.mode = Mode::Design;
+		}
+		if self.entry.is_none() {
+			self.design_start(ui);
+			return;
 		}
 		let Some(e) = &mut self.entry else { return };
 		let d = &mut self.designer;
@@ -3894,7 +3972,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		epi_ui::options::windows(ui.ctx());
+		epi_ui::options::windows(ui.ctx(), false);
 		epi_ui::report::bar(ui, "enter");
 		self.files.set_parent(frame);
 		self.frame_body(ui);
@@ -3994,10 +4072,10 @@ impl App {
 				.show(ui, |ui| self.page_panel(ui));
 		}
 		egui::CentralPanel::default().show(ui, |ui| {
-			if self.entry.is_none() {
-				self.welcome(ui);
-			} else if self.mode == Mode::Design {
+			if self.mode == Mode::Design {
 				self.design_view(ui);
+			} else if self.entry.is_none() {
+				self.welcome(ui);
 			} else if self.find.is_some() {
 				self.find_page(ui);
 			} else {
@@ -4016,8 +4094,10 @@ fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_p
 	if let Some(e) = &mut app.entry {
 		e.page = page.saturating_sub(1).min(e.form.pages.len().saturating_sub(1));
 	}
-	if let Some(e) = app.entry.as_ref().filter(|_| design || tab_order || field_picker) {
+	if design || tab_order || field_picker {
 		app.mode = Mode::Design;
+	}
+	if let Some(e) = app.entry.as_ref().filter(|_| design || tab_order || field_picker) {
 		app.designer.page = e.page;
 		app.designer.quick = field_picker;
 		if field_picker {
@@ -4206,6 +4286,58 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	fn ui_texts(draw: impl FnMut(&mut egui::Ui)) -> Vec<String> {
+		let ctx = egui::Context::default();
+		let mut out = ctx.run_ui(Default::default(), draw);
+		out.textures_delta.clear();
+		out.shapes
+			.into_iter()
+			.filter_map(|s| match s.shape {
+				egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+				_ => None,
+			})
+			.collect()
+	}
+
+	#[test]
+	fn start_page_honors_design_without_a_project() {
+		let mut app = App::new(None, None, None);
+		for (design, tab_order, field_picker) in
+			[(true, false, false), (false, true, false), (false, false, true)]
+		{
+			app.mode = Mode::Enter;
+			start_page(&mut app, 1, design, tab_order, field_picker);
+			assert_eq!(app.mode, Mode::Design);
+			assert!(ui_texts(|ui| app.design_view(ui)).contains(&"New project".into()));
+		}
+	}
+
+	#[test]
+	fn enter_start_only_opens_existing_projects() {
+		let mut app = App::new(None, None, None);
+		app.recent.clear();
+		let texts = ui_texts(|ui| app.welcome(ui));
+		for wanted in ["Recent projects", "Open a shared project on a server (PostgreSQL)"]
+		{
+			assert!(texts.contains(&wanted.into()), "{wanted}: {texts:?}");
+		}
+		for unwanted in ["New project", "Blank form", "Clinic", "Make a new project there"]
+		{
+			assert!(!texts.contains(&unwanted.into()), "{unwanted}: {texts:?}");
+		}
+	}
+
+	#[test]
+	fn designer_start_makes_local_and_shared_projects() {
+		let mut app = App::new(None, None, None);
+		let texts = ui_texts(|ui| app.design_view(ui));
+		for wanted in ["New project", "Blank form", "Clinic", "Create"] {
+			assert!(texts.contains(&wanted.into()), "{wanted}: {texts:?}");
+		}
+		let texts = ui_texts(|ui| app.server_panel(ui, true));
+		assert!(texts.contains(&"Make a new project there".into()), "{texts:?}");
+	}
 
 	#[test]
 	fn switching_among_many_forms_restores_each_layout() {

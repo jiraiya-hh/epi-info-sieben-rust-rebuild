@@ -1661,7 +1661,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		epi_ui::options::windows(ui.ctx());
+		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "analysis");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();

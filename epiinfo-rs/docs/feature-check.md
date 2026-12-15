@@ -22,7 +22,7 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 ## 2. Enter: opening and importing
 
 - [ ] Open… a .db opens it.
-- [ ] Open… an Epi Info 7 project (EColi.mdb) imports a copy and opens it;
+- [ ] Choose and import… an Epi Info 7 project (EColi.mdb) imports a copy and opens it;
       a note says where the copy is and that the original was not
       changed; Show folder opens that folder.
 - [ ] EColi: all 359 records; both pages; nothing cut off on the right at

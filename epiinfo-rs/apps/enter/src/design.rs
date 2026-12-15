@@ -2061,8 +2061,7 @@ fn rules_ui(ui: &mut egui::Ui, form: &Form, d: &mut Draft) {
 	});
 }
 
-/// A blank page to start a project from (shown when nothing is open, and
-/// in Design mode for a new project).
+/// A blank page to start a project from, on the Form Designer's start page.
 pub fn new_project_panel(ui: &mut egui::Ui, d: &mut Designer) -> Action {
 	let mut act = Action::None;
 	epi_ui::section(ui, "New project");

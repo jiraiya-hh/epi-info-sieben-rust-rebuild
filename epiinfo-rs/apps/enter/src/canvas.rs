@@ -3180,6 +3180,8 @@ pub(super) fn entry(
 					.layout(egui::Layout::top_down(egui::Align::Min)),
 			);
 			c.style_mut().override_font_id = Some(font);
+			// controls keep Epi Info 7's box sizes: tight buttons inside them
+			c.spacing_mut().button_padding = vec2(6.0, 1.0);
 			// on a fixed-colour group box, draw in the matching light or dark look
 			if let Some(ink) = ink.filter(|&k| k != ui.visuals().text_color()) {
 				let light = ink == Color32::from_gray(24);

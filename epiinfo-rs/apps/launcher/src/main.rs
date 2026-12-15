@@ -144,8 +144,8 @@ struct Shot {
 
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
 const TILE_W: f32 = 251.0;
-/// The start window: two tiles across with margins, the page's rows below.
-const START_SIZE: egui::Vec2 = egui::vec2(580.0, 600.0);
+/// The start window: two tile rows, the analysis row and two recent projects.
+const START_SIZE: egui::Vec2 = egui::vec2(720.0, 632.0);
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 13.0;
 /// Widest the title and Recent projects column grows: the card grid, so the
@@ -276,26 +276,48 @@ impl App {
 		}
 	}
 
-	/// The bottom bar: the status line, then Display and Help on the right.
+	/// The bottom bar: keep long status text whole by giving it its own line.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
+		let font = egui::TextStyle::Body.resolve(ui.style());
+		let status_width = ui.fonts_mut(|f| {
+			f.layout_no_wrap(self.status_text().into(), font, egui::Color32::WHITE)
+				.size()
+				.x
+		});
+		if status_width + 320.0 > ui.available_width() {
+			ui.horizontal(|ui| self.status_tools(ui));
+			self.status_label(ui);
+			return;
+		}
 		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-			epi_ui::fonts::display_menu(ui);
-			ui.separator();
-			self.help_menu(ui);
-			self.tools_menu(ui);
-			if ui.button("Credits").clicked() {
-				self.credits = !self.credits;
-			}
-			let status = if self.status.is_empty() {
-				"Independent rebuild — not made or supported by CDC."
-			} else {
-				&self.status
-			};
-			ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-				ui.add(egui::Label::new(egui::RichText::new(status).weak())
-					.truncate())
-					.on_hover_text(status);
-			});
+			self.status_tools(ui);
+			self.status_label(ui);
+		});
+	}
+
+	fn status_text(&self) -> &str {
+		if self.status.is_empty() {
+			"Independent rebuild — not made or supported by CDC."
+		} else {
+			&self.status
+		}
+	}
+
+	fn status_tools(&mut self, ui: &mut egui::Ui) {
+		epi_ui::fonts::display_menu(ui);
+		ui.separator();
+		self.help_menu(ui);
+		self.tools_menu(ui);
+		if ui.button("Credits").clicked() {
+			self.credits = !self.credits;
+		}
+	}
+
+	fn status_label(&self, ui: &mut egui::Ui) {
+		let status = self.status_text();
+		ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+			ui.add(egui::Label::new(egui::RichText::new(status).weak()).wrap())
+				.on_hover_text(status);
 		});
 	}
 
@@ -317,9 +339,8 @@ impl App {
 		self.credits = open;
 	}
 
-	/// Open as compact as Epi Info 7's start window: just room for the
-	/// tiles, once per start, and under 75% of the screen so the desktop
-	/// does not maximise it (text size Larger scales every point).
+	/// Open as compact as Epi Info 7's start window: just room for the tiles,
+	/// once per start, with a desktop margin (text size Larger scales every point).
 	fn room_for_tiles(&mut self, ctx: &egui::Context) {
 		if self.sized {
 			return;
@@ -336,7 +357,7 @@ impl App {
 			return;
 		}
 		self.sized = true;
-		let want = START_SIZE.min(monitor * 0.75);
+		let want = START_SIZE.min(monitor * 0.95);
 		if inner.is_none_or(|r| (r.size() - want).length() > 1.0) {
 			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
 		}
@@ -537,16 +558,9 @@ impl App {
 		.inner
 	}
 
-	/// One recent project: Enter, Analysis and Dashboard buttons, then its
-	/// name and folder. Returns the tool clicked (its place in TOOLS).
+	/// One recent project: fixed buttons, then the path shortened in the middle.
 	fn recent_row(ui: &mut egui::Ui, p: &Path) -> Option<usize> {
 		ui.horizontal(|ui| {
-			let name = p
-				.file_name()
-				.map(|n| n.to_string_lossy().to_string())
-				.unwrap_or_default();
-			let folder =
-				p.parent().map(|d| d.display().to_string()).unwrap_or_default();
 			let mut go = None;
 			if ui.button("Enter")
 				.on_hover_text("Enter data or design the forms")
@@ -560,8 +574,10 @@ impl App {
 			if ui.button("Dashboard").clicked() {
 				go = Some(3);
 			}
-			ui.label(egui::RichText::new(name).strong());
-			ui.label(egui::RichText::new(folder).weak().small());
+			let path = p.display().to_string();
+			let font = egui::TextStyle::Body.resolve(ui.style());
+			let text = ellipsize_middle(ui, &path, ui.available_width(), font);
+			ui.add(egui::Label::new(text).truncate()).on_hover_text(&path);
 			go
 		})
 		.inner
@@ -647,6 +663,37 @@ impl App {
 	}
 }
 
+/// Keep both ends of a path: the folders at the start and the file name at the end.
+fn ellipsize_middle(ui: &egui::Ui, text: &str, max_width: f32, font: egui::FontId) -> String {
+	let fits = |s: &str| {
+		ui.fonts_mut(|f| {
+			f.layout_no_wrap(s.into(), font.clone(), egui::Color32::WHITE).size().x
+		}) <= max_width
+	};
+	if fits(text) {
+		return text.into();
+	}
+	let chars: Vec<char> = text.chars().collect();
+	let candidate = |keep: usize| {
+		let head = keep.div_ceil(2);
+		let tail = keep / 2;
+		let mut s: String = chars[..head].iter().collect();
+		s.push('…');
+		s.extend(chars[chars.len() - tail..].iter().copied());
+		s
+	};
+	let (mut low, mut high) = (0, chars.len().saturating_sub(1));
+	while low < high {
+		let keep = (low + high).div_ceil(2);
+		if fits(&candidate(keep)) {
+			low = keep;
+		} else {
+			high = keep - 1;
+		}
+	}
+	candidate(low)
+}
+
 /// The titles' colour: the theme's deep blue (light), a light blue (dark).
 fn accent(ui: &egui::Ui) -> egui::Color32 {
 	ui.visuals().hyperlink_color
@@ -680,7 +727,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		epi_ui::options::windows(ui.ctx());
+		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
 		self.room_for_tiles(&ctx);
@@ -778,6 +825,81 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn recent_paths_keep_their_ends() {
+		const PATH: &str = "/tmp/ui-look-projects/community-health-survey/longitudinal-follow-up/community-health-survey-2026.db";
+		let ctx = egui::Context::default();
+		epi_ui::fonts::install(&ctx);
+		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+		let mut output = ctx.run_ui(Default::default(), |ui| {
+			let font = egui::TextStyle::Body.resolve(ui.style());
+			let text = ellipsize_middle(ui, PATH, 180.0, font.clone());
+			assert!(text.starts_with("/tmp/"));
+			assert!(text.ends_with(".db"), "{text}");
+			assert!(text.contains('…') && text.len() < PATH.len());
+			let width = ui.fonts_mut(|f| {
+				f.layout_no_wrap(text, font, egui::Color32::WHITE).size().x
+			});
+			assert!(width <= 180.0);
+		});
+		output.textures_delta.clear();
+	}
+
+	#[test]
+	fn default_launcher_shows_footer_cards_and_two_recent_rows() {
+		let ctx = egui::Context::default();
+		epi_ui::fonts::install(&ctx);
+		let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, START_SIZE);
+		let mut app = App::new(None);
+		app.recent = vec![
+			PathBuf::from("/tmp/community-health-survey/longitudinal-follow-up/community-health-survey-2026.db"),
+			PathBuf::from("/tmp/clinic/clinic.db"),
+		];
+		ctx.set_zoom_factor(1.0);
+		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+		// two frames, as on screen: the first sizes the panels from a guess
+		let mut frame = || {
+			ctx.run_ui(
+				egui::RawInput { screen_rect: Some(screen), ..Default::default() },
+				|ui| {
+					egui::Panel::bottom("status")
+						.show(ui, |ui| app.status_bar(ui));
+					egui::CentralPanel::default()
+						.show(ui, |ui| app.home(ui, &ctx));
+				},
+			)
+		};
+		frame().textures_delta.clear();
+		let mut output = frame();
+		output.textures_delta.clear();
+		let mut recent_rows = 0;
+		for shape in &output.shapes {
+			let egui::Shape::Text(text) = &shape.shape else { continue };
+			let label = text.galley.text();
+			let required = [
+				"Create Forms",
+				"Enter Data",
+				"Create Maps",
+				"StatCalc",
+				"Classic Analysis",
+				"Visual Dashboard",
+				"Independent rebuild — not made or supported by CDC.",
+			];
+			if label.ends_with(".db") {
+				recent_rows += 1;
+			} else if !required.contains(&label) {
+				continue;
+			}
+			let rect = text.visual_bounding_rect();
+			assert!(
+				shape.clip_rect.contains_rect(rect) && screen.contains_rect(rect),
+				"{label}: {rect:?} outside {:?}",
+				shape.clip_rect
+			);
+		}
+		assert_eq!(recent_rows, 2);
+	}
 
 	#[test]
 	fn compact_launcher_keeps_project_button_and_tool_titles_in_view() {

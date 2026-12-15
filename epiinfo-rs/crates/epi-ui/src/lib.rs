@@ -77,6 +77,26 @@ pub fn app_bar(
 	});
 }
 
+/// Choices shown as one segmented control: each part framed, the chosen
+/// one filled (e.g. Enter data | Design form). True when it changed.
+pub fn segmented<T: PartialEq + Copy>(
+	ui: &mut eframe::egui::Ui,
+	current: &mut T,
+	options: &[(T, &str)],
+) -> bool {
+	let before = *current;
+	ui.scope(|ui| {
+		ui.spacing_mut().item_spacing.x = 2.0;
+		for (value, label) in options {
+			let chosen = *current == *value;
+			if ui.add(eframe::egui::Button::new(*label).selected(chosen)).clicked() {
+				*current = *value;
+			}
+		}
+	});
+	*current != before
+}
+
 pub fn section(
 	ui: &mut eframe::egui::Ui,
 	text: impl Into<eframe::egui::RichText>,
