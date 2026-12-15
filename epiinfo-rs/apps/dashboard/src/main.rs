@@ -1073,6 +1073,7 @@ fn edit_chart(
 				changed = true;
 				if label == "Child ID field" {
 					g.child.clear();
+					g.name.clear();
 				}
 			}
 			ui.end_row();
@@ -1083,7 +1084,11 @@ fn edit_chart(
 			ui.end_row();
 		}
 		ui.label("Child ID");
-		changed |= pick(ui, (i, "child"), &mut g.child, children, false);
+		if pick(ui, (i, "child"), &mut g.child, children, false) {
+			// another child: the name no longer fits
+			g.name.clear();
+			changed = true;
+		}
 		ui.end_row();
 		return (changed, true);
 	}

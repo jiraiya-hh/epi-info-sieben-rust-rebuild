@@ -798,7 +798,7 @@ pub fn growth_chart(
 	if visits.is_empty() {
 		return Err(format!(
 			"No visits to plot for {} within the reference range ({first:.1}–{last:.1} {}).",
-			g.child,
+			g.shown(),
 			if axis.is_some() { "cm" } else { "months" }
 		));
 	}
@@ -807,7 +807,7 @@ pub fn growth_chart(
 		"{} visits plotted. {skipped} omitted for missing, invalid or out-of-range measurements.",
 		visits.len()
 	);
-	let title = format!("{} · {} · {}", g.child, g.reference, g.sex);
+	let title = format!("{} · {} · {}", g.shown(), g.reference, g.sex);
 	Ok((
 		Chart {
 			title,

@@ -471,6 +471,19 @@ pub struct GrowthSettings {
 	pub sex: String,
 	pub child: String,
 	pub id_field: String,
+	/// The child's name for headings (CHILDNAME); the ID when empty.
+	pub name: String,
+}
+
+impl GrowthSettings {
+	/// The child as headings show it: the name, else the ID.
+	pub fn shown(&self) -> &str {
+		if self.name.is_empty() {
+			&self.child
+		} else {
+			&self.name
+		}
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -831,6 +844,7 @@ impl Parser {
 				"INDICATOR" => g.growth.indicator = value,
 				"SEX" => g.growth.sex = value,
 				"CHILD" => g.growth.child = value,
+				"CHILDNAME" => g.growth.name = value,
 				"IDFIELD" => g.growth.id_field = value,
 				"GRAPHTYPE" => g.kind = value,
 				"STRATAVAR" => g.strata = Some(value),
