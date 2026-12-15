@@ -19,7 +19,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release (in progress)
 
-Nothing yet.
+- Dashboard opens Epi Info 7 maps (.map7) as point and shaded-area cards.
+  Save keeps them as a .pgm beside the original. Street backgrounds stay
+  off until you choose them.
 
 ## Release notes for 0.1.15
 

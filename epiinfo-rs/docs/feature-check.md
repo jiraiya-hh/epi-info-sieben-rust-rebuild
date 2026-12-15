@@ -148,6 +148,8 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] Recodes: add a range recode; rows fit the side panel; ✕ removes a
       value.
 - [ ] Save and reopen a dashboard: the cards come back.
+- [ ] Open both sample .map7 files: points and shaded areas appear; Save
+      targets a neighbouring .pgm; street tiles stay off until chosen.
 - [ ] Opened from Enter's More menu after a Save: the new record counts.
 
 ## 8. StatCalc and Nutrition
