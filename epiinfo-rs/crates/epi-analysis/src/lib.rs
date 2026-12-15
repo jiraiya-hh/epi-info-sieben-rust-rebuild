@@ -25,7 +25,7 @@ pub use kmsurvival::{kmsurvival, KmResult};
 pub use logistic::{
 	logistic, logistic_matched, logistic_no_intercept, logistic_weighted, LogisticResult,
 };
-pub use means::{means, MeansResult};
+pub use means::{means, paired_means, MeansResult, PairedMeans};
 pub use model::{ModelError, TermSpec};
 pub use regress::{regress, regress_no_intercept, regress_weighted, RegressResult};
 pub use tables::{crosstab, crosstab_strata, CrossTab, StratifiedTables, TableStats};

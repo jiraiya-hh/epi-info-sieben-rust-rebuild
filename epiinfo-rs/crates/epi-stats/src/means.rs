@@ -115,6 +115,48 @@ pub struct Test {
 	pub p: f64,
 }
 
+/// Paired mean difference `first - second`, its t interval and Cohen's dz.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Paired {
+	pub n: usize,
+	pub mean: f64,
+	pub std_dev: f64,
+	pub lower: f64,
+	pub upper: f64,
+	pub t: f64,
+	pub df: f64,
+	pub p: f64,
+	pub cohens_d: f64,
+}
+
+/// With differences d, CI = mean(d) ± t((1+confidence)/2, n−1) · sd(d)/√n;
+/// Cohen's dz = mean(d)/sd(d). This is R's `t.test(paired = TRUE)` interval.
+pub fn paired(first: &[f64], second: &[f64], confidence: f64) -> Option<Paired> {
+	if first.len() != second.len() || first.len() < 2 {
+		return None;
+	}
+	let d: Vec<f64> = first.iter().zip(second).map(|(a, b)| a - b).collect();
+	let n = d.len();
+	let nf = n as f64;
+	let mean = d.iter().sum::<f64>() / nf;
+	let variance = d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (nf - 1.0);
+	let std_dev = variance.sqrt();
+	let se = std_dev / nf.sqrt();
+	let t = mean / se;
+	let critical = t_quantile_upper((1.0 - confidence) / 2.0, nf - 1.0);
+	Some(Paired {
+		n,
+		mean,
+		std_dev,
+		lower: mean - critical * se,
+		upper: mean + critical * se,
+		t,
+		df: nf - 1.0,
+		p: t_two_sided(t, nf - 1.0),
+		cohens_d: mean / std_dev,
+	})
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Anova {
 	pub ss_between: f64,
@@ -125,6 +167,8 @@ pub struct Anova {
 	pub ms_within: f64,
 	pub f: f64,
 	pub p: f64,
+	/// SS_between / (SS_between + SS_within).
+	pub eta_squared: f64,
 }
 
 /// A two-group t-test with the 95% interval for the difference in means.
@@ -216,6 +260,7 @@ pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
 		ms_within: ms_w,
 		f,
 		p: f_upper(f, df_b, df_w),
+		eta_squared: ss_between / (ss_between + ss_within),
 	};
 
 	// Bartlett

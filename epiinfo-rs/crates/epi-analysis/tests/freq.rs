@@ -65,8 +65,8 @@ fn means_shapiro_per_group_matches_r() {
 	// R: shapiro.test(c(1,2,3,4,10)); both groups contain that sample.
 	for (_, d) in &m.groups {
 		let s = d.shapiro.unwrap();
-		assert!((s.w - 0.83578831642099694).abs() < 1e-12);
-		assert!((s.p - 0.15361258376551659).abs() < 1e-12);
+		assert!((s.w - 0.835_788_316_420_996_9).abs() < 1e-12);
+		assert!((s.p - 0.153_612_583_765_516_6).abs() < 1e-12);
 	}
 	let text = epi_analysis::report::means(&m);
 	assert_eq!(text.matches("0.8358").count(), 2, "{text}");

@@ -14,7 +14,7 @@ use super::parser::{
 };
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
-use crate::{crosstab, crosstab_strata, freq, means, FreqOptions};
+use crate::{crosstab, crosstab_strata, freq, means, paired_means, FreqOptions};
 use epi_data::db::{Db, Val as DbVal};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
 use std::path::{Path, PathBuf};
@@ -1255,18 +1255,12 @@ impl Session {
 			Means { var, by, weight, strata, out } => {
 				self.cmd_means(line, var, by, weight, strata, out)?
 			}
+			TTest { first, second } => self.cmd_ttest(line, first, second)?,
 			Logistic(spec) => self.cmd_logistic(line, spec)?,
 			KmSurvival(spec) => self.cmd_km_survival(line, spec)?,
 			Graph(g) => self.cmd_graph(line, g)?,
 			CoxPh(spec) => self.cmd_cox_ph(line, spec)?,
-			Regress { outcome, terms, confidence, weight, intercept, residuals } => {
-				let result = self.cmd_regress(
-					line, outcome, terms, confidence, weight, intercept,
-				)?;
-				if *residuals {
-					self.draw_residuals(&result, weight.is_some());
-				}
-			}
+			Regress { .. } => self.cmd_regress_statement(s)?,
 			List { vars, except } => self.cmd_list(line, vars, except)?,
 			Sort { keys } if keys.is_empty() => self.cancel_sort(),
 			Sort { keys } => self.cmd_sort(line, keys)?,
@@ -2253,6 +2247,14 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_ttest(&mut self, line: usize, first: &str, second: &str) -> Result<(), RunError> {
+		let cur = self.current_of(line, &[Some(first), Some(second)])?;
+		let result = paired_means(&cur, first, second)
+			.map_err(|e| RunError { line, message: e.to_string() })?;
+		self.say(report::paired_ttest(&result));
+		Ok(())
+	}
+
 	/// Logistic command (one arm of `exec`).
 	fn cmd_logistic(&mut self, line: usize, spec: &LogisticSpec) -> Result<(), RunError> {
 		let LogisticSpec { outcome, terms, confidence, match_var, weight, intercept } =
@@ -2542,6 +2544,22 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_regress_statement(&mut self, s: &Located) -> Result<(), RunError> {
+		let Stmt::Regress { outcome, terms, confidence, weight, intercept, residuals } =
+			&s.stmt
+		else {
+			unreachable!("REGRESS dispatch")
+		};
+		self.cmd_regress(
+			s.line,
+			outcome,
+			terms,
+			confidence,
+			weight,
+			(*intercept, *residuals),
+		)
+	}
+
 	/// Regress command (one arm of `exec`).
 	fn cmd_regress(
 		&mut self,
@@ -2550,11 +2568,12 @@ impl Session {
 		terms: &[crate::TermSpec],
 		confidence: &f64,
 		weight: &Option<String>,
-		intercept: &bool,
-	) -> Result<crate::RegressResult, RunError> {
+		flags: (bool, bool),
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
+		let (intercept, residuals) = flags;
 		let cur = self.current(line)?;
-		let r = if *intercept {
+		let r = if intercept {
 			crate::regress_weighted(
 				&cur,
 				outcome,
@@ -2576,7 +2595,10 @@ impl Session {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
 		self.say(report::regress(&r, *confidence));
-		Ok(r)
+		if residuals {
+			self.draw_residuals(&r, weight.is_some());
+		}
+		Ok(())
 	}
 
 	fn draw_residuals(&mut self, result: &crate::RegressResult, weighted: bool) {
@@ -3439,6 +3461,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Freq { .. } => "FREQ",
 		Stmt::Tables(TablesSpec { .. }) => "TABLES",
 		Stmt::Means { .. } => "MEANS",
+		Stmt::TTest { .. } => "TTEST",
 		Stmt::CsFreq { .. } => "FREQ",
 		Stmt::CsTables { .. } => "TABLES",
 		Stmt::CsMeans { .. } => "MEANS",

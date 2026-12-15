@@ -8,7 +8,7 @@
 
 use crate::values::{key, Key};
 use epi_data::{ColumnData, Dataset};
-use epi_stats::means::{compare, describe, Descriptives, GroupTests};
+use epi_stats::means::{compare, describe, paired, Descriptives, GroupTests, Paired};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeansResult {
@@ -24,10 +24,20 @@ pub struct MeansResult {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct PairedMeans {
+	pub first: String,
+	pub second: String,
+	pub result: Paired,
+	/// Records left out because either value is missing.
+	pub missing: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum MeansError {
 	NoSuchVariable(String),
 	NotNumeric(String),
 	NoData(String),
+	TooFewPairs,
 }
 
 impl std::fmt::Display for MeansError {
@@ -40,11 +50,40 @@ impl std::fmt::Display for MeansError {
 				write!(f, "\"{v}\" is not numeric, so it has no mean")
 			}
 			MeansError::NoData(v) => write!(f, "\"{v}\" has no values"),
+			MeansError::TooFewPairs => {
+				write!(
+					f,
+					"TTEST needs at least two records with both values present"
+				)
+			}
 		}
 	}
 }
 
 impl std::error::Error for MeansError {}
+
+/// Paired TTEST: complete records only, with the first measurement minus the second.
+pub fn paired_means(data: &Dataset, first: &str, second: &str) -> Result<PairedMeans, MeansError> {
+	let a = data.column(first).ok_or_else(|| MeansError::NoSuchVariable(first.into()))?;
+	let ColumnData::Number(x) = &a.data else {
+		return Err(MeansError::NotNumeric(a.name.clone()));
+	};
+	let b = data.column(second).ok_or_else(|| MeansError::NoSuchVariable(second.into()))?;
+	let ColumnData::Number(y) = &b.data else {
+		return Err(MeansError::NotNumeric(b.name.clone()));
+	};
+	let rows: Vec<usize> =
+		(0..data.rows()).filter(|&i| x[i].is_some() && y[i].is_some()).collect();
+	let first_values: Vec<f64> = rows.iter().map(|&i| x[i].expect("filtered")).collect();
+	let second_values: Vec<f64> = rows.iter().map(|&i| y[i].expect("filtered")).collect();
+	let result = paired(&first_values, &second_values, 0.95).ok_or(MeansError::TooFewPairs)?;
+	Ok(PairedMeans {
+		first: a.name.clone(),
+		second: b.name.clone(),
+		result,
+		missing: (data.rows() - rows.len()) as u64,
+	})
+}
 
 pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansResult, MeansError> {
 	let col =

@@ -17,7 +17,8 @@ fn difference(name: &str) -> &str {
 		"DISPLAY" => "OUTTABLE saves a session table.",
 		"IF" => "In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.",
 		"KMSURVIVAL" => "OUTTABLE saves the life table.",
-		"MEANS" => "OUTTABLE saves group summaries.",
+		"MEANS" => "OUTTABLE saves group summaries. ANOVA output includes eta-squared.",
+		"TTEST" => "Reports the paired mean difference with its 95% CI and Cohen's dz.",
 		"QUIT" => "The Analysis window stays open.",
 		"READ" => "Use a CSV export for REDCap. SQL Server, MySQL, MongoDB and Web Survey are unavailable.",
 		"RUNPGM" => "Reads programs saved in Epi Info 7 projects. Sieben saves new programs as files.",
@@ -26,7 +27,7 @@ fn difference(name: &str) -> &str {
 		"WRITE" => "Access files are read-only. Write to CSV, Excel, SQLite or PostgreSQL.",
 		"COXPH" => "Time functions such as AGE :LN(STIME): fit an extended Cox model.",
 		"FREQ" => "Code tables show labels by default.",
-		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ.",
+		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ. Output includes Cramér's V.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
 		"LOGISTIC" | "REGRESS" => "With NOINTERCEPT, the first categorical predictor keeps every level.",
 		"LOGISTIC (matched)" => "Handles more than one case in a matched set.",
@@ -158,7 +159,8 @@ fn reference() -> String {
 				page.is_some()
 					|| matches!(
 						label,
-						"HEADER" | "MATCH" | "MAP (areas)" | "MAP (points)"
+						"HEADER" | "MATCH"
+							| "MAP (areas)" | "MAP (points)" | "TTEST"
 					),
 				"Missing page for {label}"
 			);

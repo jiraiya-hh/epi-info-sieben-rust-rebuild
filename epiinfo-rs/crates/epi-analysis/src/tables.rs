@@ -228,6 +228,12 @@ impl CrossTab {
 		self.counts.len() == 2 && self.counts[0].len() == 2
 	}
 
+	pub fn cramers_v(&self) -> f64 {
+		let counts: Vec<Vec<f64>> =
+			self.counts.iter().map(|r| r.iter().map(|&x| x as f64).collect()).collect();
+		pearson(&counts).cramers_v
+	}
+
 	/// The statistics Epi Info shows for this table.
 	pub fn stats(&self, confidence: f64) -> Result<TableStats, TablesError> {
 		if self.counts.len() < 2 {

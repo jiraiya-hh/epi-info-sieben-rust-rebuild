@@ -188,6 +188,11 @@ pub enum Stmt {
 		strata: Option<String>,
 		out: Option<String>,
 	},
+	/// Paired t-test and effect size for two measurements on the same records.
+	TTest {
+		first: String,
+		second: String,
+	},
 	/// FREQ with PSUVAR=: complex sample frequencies
 	CsFreq {
 		vars: Vec<String>,
@@ -1378,6 +1383,7 @@ impl Parser {
 			"FREQ" => self.analysis(line, "FREQ"),
 			"TABLES" => self.analysis(line, "TABLES"),
 			"MEANS" => self.analysis(line, "MEANS"),
+			"TTEST" => self.ttest(),
 			"LOGISTIC" => self.model(line, "LOGISTIC"),
 			"REGRESS" => self.model(line, "REGRESS"),
 			"KMSURVIVAL" => self.kmsurvival(line),
@@ -2348,6 +2354,13 @@ impl Parser {
 		}
 		self.skip_newlines();
 		Ok((vars, opts))
+	}
+
+	fn ttest(&mut self) -> Result<Stmt, ParseError> {
+		let first = self.ident("the first paired variable")?;
+		let second = self.ident("the second paired variable")?;
+		self.end_line()?;
+		Ok(Stmt::TTest { first, second })
 	}
 
 	/// FREQ / TABLES / MEANS: the plain statement, its complex-sample form

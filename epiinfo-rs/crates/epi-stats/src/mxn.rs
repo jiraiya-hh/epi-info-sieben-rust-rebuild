@@ -25,6 +25,8 @@ pub struct PearsonResult {
 	pub p: f64,
 	/// Smallest expected count (Epi Info warns below 5, and below 1).
 	pub min_expected: f64,
+	/// sqrt(chi_square / (n * min(rows - 1, columns - 1))).
+	pub cramers_v: f64,
 }
 
 /// `table[i][j]`: row i, column j. Rows and columns must all have totals > 0.
@@ -43,7 +45,8 @@ pub fn pearson(table: &[Vec<f64>]) -> PearsonResult {
 		}
 	}
 	let df = ((r - 1) * (c - 1)) as f64;
-	PearsonResult { chi_square: chi, df, p: chi2_sf(chi, df), min_expected: min_e }
+	let cramers_v = (chi / (n * ((r - 1).min(c - 1)) as f64)).sqrt();
+	PearsonResult { chi_square: chi, df, p: chi2_sf(chi, df), min_expected: min_e, cramers_v }
 }
 
 /// Fisher's exact test p-value (two-sided: the total probability of all

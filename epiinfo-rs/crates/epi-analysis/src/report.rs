@@ -5,7 +5,7 @@ use crate::complex::{CsFreq, CsMeans, CsTables, DesignInfo};
 use crate::coxph::CoxResult;
 use crate::kmsurvival::KmResult;
 use crate::logistic::LogisticResult;
-use crate::means::MeansResult;
+use crate::means::{MeansResult, PairedMeans};
 use crate::regress::RegressResult;
 use crate::tables::{CrossTab, StratifiedTables, TableStats};
 use crate::FreqTable;
@@ -350,6 +350,9 @@ pub fn crosstab_with(t: &CrossTab, show: Show) -> String {
 			writeln!(o).unwrap();
 		}
 		Err(e) => writeln!(o, "  {e}").unwrap(),
+	}
+	if t.counts.len() >= 2 && t.counts[0].len() >= 2 {
+		writeln!(o, "  Cramér's V = {}\n", num(t.cramers_v())).unwrap();
 	}
 	o
 }
@@ -716,6 +719,7 @@ fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests
 		a.df_between + a.df_within
 	)
 	.unwrap();
+	writeln!(o, "\n  Eta-squared (η²) = {:.4}", a.eta_squared).unwrap();
 	writeln!(o, "\n  Bartlett's test for inequality of population variances").unwrap();
 	writeln!(
 		o,
@@ -802,6 +806,39 @@ fn means_tukey(o: &mut String, m: &MeansResult, comparisons: &[epi_stats::means:
 		)
 		.unwrap();
 	}
+}
+
+/// Paired TTEST output: mean difference interval, t-test and standardized effect.
+pub fn paired_ttest(paired: &PairedMeans) -> String {
+	let r = paired.result;
+	let mut o = String::new();
+	writeln!(o, "\n  Paired T-test: {} minus {}", paired.first, paired.second).unwrap();
+	writeln!(o, "  Complete pairs: {}", r.n).unwrap();
+	writeln!(
+		o,
+		"\n  {:<18}{:>12}{:>12}{:>12}{:>10}{:>7}{:>14}",
+		"Mean difference", "Std Dev", "LCL 95%", "UCL 95%", "t", "df", "p"
+	)
+	.unwrap();
+	writeln!(
+		o,
+		"  {:<18.4}{:>12.4}{:>12.4}{:>12.4}{:>10.4}{:>7.0}{:>14}",
+		r.mean,
+		r.std_dev,
+		r.lower,
+		r.upper,
+		r.t,
+		r.df,
+		p(r.p)
+	)
+	.unwrap();
+	writeln!(o, "\n  Cohen's dz = {}", num(r.cohens_d)).unwrap();
+	if paired.missing > 0 {
+		writeln!(o, "  ({} records with a missing value left out)", paired.missing)
+			.unwrap();
+	}
+	o.push('\n');
+	o
 }
 
 pub fn means(m: &MeansResult) -> String {
