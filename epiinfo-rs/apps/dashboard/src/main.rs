@@ -7,7 +7,6 @@
 //!   epi-dashboard [dashboard.pgm] [--theme light|dark] [--screenshot out.png]
 
 mod cvs7;
-#[cfg(test)]
 mod map7;
 mod model;
 
@@ -54,8 +53,9 @@ struct App {
 	map_attrs: std::collections::HashMap<String, Result<Vec<String>, String>>,
 }
 
-/// What Open dashboard… offers: our own, and Epi Info 7's canvases.
-const DASHBOARDS: (&str, &[&str]) = ("Dashboard (.pgm, Epi Info 7 .cvs7)", &["pgm", "cvs7"]);
+/// What Open dashboard… offers: our own, and Epi Info 7's dashboards and maps.
+const DASHBOARDS: (&str, &[&str]) =
+	("Dashboard (.pgm, Epi Info 7 .cvs7, .map7)", &["pgm", "cvs7", "map7"]);
 
 struct Shot {
 	path: PathBuf,
@@ -70,7 +70,7 @@ impl App {
 		// a saved dashboard
 		let data = file.clone().filter(|f| {
 			let f = f.to_ascii_lowercase();
-			!f.ends_with(".pgm") && !f.ends_with(".cvs7")
+			!f.ends_with(".pgm") && !f.ends_with(".cvs7") && !f.ends_with(".map7")
 		});
 		let file = if data.is_some() { None } else { file };
 		let mut app = App {
@@ -258,13 +258,15 @@ impl App {
 			self.file.trim(),
 		);
 		let cvs7 = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cvs7"));
+		let map7 = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("map7"));
+		let ei7 = cvs7 || map7;
 		let mut left_out = Vec::new();
 		match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| {
-			if !cvs7 {
+			if !ei7 {
 				return Dashboard::from_program(&t);
 			}
-			// an Epi Info 7 canvas: read it, save as our own beside it
-			let r = cvs7::read(&t, &p)?;
+			// an Epi Info 7 file: read it, save as our own beside it
+			let r = if cvs7 { cvs7::read(&t, &p)? } else { map7::read(&t, &p)? };
 			left_out = r.left_out;
 			Ok(r.dash)
 		}) {
@@ -281,7 +283,7 @@ impl App {
 					|n| n.to_string_lossy().into_owned(),
 				);
 				self.opened = Some(format!("Opened {name}. "));
-				if cvs7 {
+				if ei7 {
 					self.file = p.with_extension("pgm").display().to_string();
 					self.opened = Some(format!(
 						"Opened {name} (Epi Info 7); Save keeps it as {}. {} ",
@@ -393,7 +395,7 @@ impl App {
 				self.recoding = !self.recoding;
 			}
 			ui.separator();
-			if ui.button("Open dashboard…").on_hover_text("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7)").clicked() {
+			if ui.button("Open dashboard…").on_hover_text("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)").clicked() {
 				let ctx = ui.ctx().clone();
 				self.choose(&ctx, "open");
 			}
@@ -1686,6 +1688,22 @@ mod tests {
 		app.refresh();
 		assert!(app.results.as_ref().unwrap().cards[0].error.is_none());
 		assert!(!app.dash.to_program().contains("BACKGROUND=STREETS"));
+	}
+
+	#[test]
+	fn opening_a_map7_switches_save_to_a_neighbouring_pgm() {
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("outbreak.map7");
+		std::fs::write(
+			&file,
+			r#"<Layers baseMapType="blank"><dataLayer layerType="EpiDashboard.Mapping.ClusterLayerProperties"><latitude>LAT</latitude><longitude>LON</longitude><dashboardHelper /></dataLayer></Layers>"#,
+		)
+		.unwrap();
+		let app = App::new(Some(file.display().to_string()), None);
+		assert_eq!(app.file, file.with_extension("pgm").display().to_string());
+		assert_eq!(app.dash.cards.len(), 1);
+		assert!(app.dash.cards[0].cluster);
+		assert!(!app.dash.cards[0].background);
 	}
 
 	#[test]
