@@ -1306,8 +1306,8 @@ fn edit_card(
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
 			}
-			Kind::CombinedFrequency => {
-				changed |= combined_settings(ui, i, c, vars);
+			Kind::CombinedFrequency | Kind::Rates => {
+				changed |= surveillance_settings(ui, i, c, vars);
 			}
 			Kind::Table => {
 				ui.label("Exposure (rows)");
@@ -1391,6 +1391,64 @@ fn edit_card(
 		ui.end_row();
 	});
 	(changed, browse)
+}
+
+fn surveillance_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	match c.kind {
+		Kind::CombinedFrequency => combined_settings(ui, i, c, vars),
+		Kind::Rates => rate_settings(ui, i, c, vars),
+		_ => false,
+	}
+}
+
+fn aggregate_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	label: &str,
+	spec: &mut surveillance::Aggregate,
+	vars: &[String],
+) -> bool {
+	let mut changed = false;
+	ui.label(format!("{label} field"));
+	changed |= pick(ui, (i, label), &mut spec.field, vars, false);
+	ui.end_row();
+	ui.label(format!("{label} aggregation"));
+	ui.horizontal(|ui| {
+		changed |= ui.selectable_value(&mut spec.sum, false, "COUNT").changed();
+		changed |= ui.selectable_value(&mut spec.sum, true, "SUM").changed();
+	});
+	ui.end_row();
+	ui.label(format!("{label} only where"));
+	changed |= ui
+		.add(egui::TextEdit::singleline(&mut spec.condition).desired_width(220.0))
+		.lost_focus();
+	ui.end_row();
+	changed
+}
+
+fn rate_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	let settings = &mut c.surveillance;
+	let mut changed = aggregate_settings(ui, i, "Numerator", &mut settings.numerator, vars);
+	changed |= aggregate_settings(ui, i, "Denominator", &mut settings.denominator, vars);
+	ui.label("Multiplier");
+	let before = settings.multiplier;
+	egui::ComboBox::from_id_salt((i, "multiplier"))
+		.selected_text(epi_data::number_text(before))
+		.show_ui(ui, |ui| {
+			for value in [100.0, 1_000.0, 100_000.0] {
+				ui.selectable_value(
+					&mut settings.multiplier,
+					value,
+					epi_data::number_text(value),
+				);
+			}
+		});
+	changed |= settings.multiplier != before;
+	ui.end_row();
+	ui.label("By group");
+	changed |= pick(ui, (i, "rate_group"), &mut settings.group, vars, true);
+	ui.end_row();
+	changed
 }
 
 fn toggle_field(fields: &mut Vec<String>, var: &str, chosen: bool) {
@@ -1587,7 +1645,7 @@ fn loading(ui: &mut egui::Ui, name: &str) {
 /// The canvas menu's groups, as Epi Info 7's Visual Dashboard has them.
 const GADGETS: &[(&str, &[Kind])] = &[
 	("Statistics", &[Kind::Frequency, Kind::Means]),
-	("Tables", &[Kind::Table, Kind::CombinedFrequency, Kind::List]),
+	("Tables", &[Kind::Table, Kind::CombinedFrequency, Kind::Rates, Kind::List]),
 	("Advanced Statistics", &[Kind::Logistic, Kind::Linear]),
 	("Charts", &[Kind::Chart]),
 	("Maps", &[Kind::Map]),

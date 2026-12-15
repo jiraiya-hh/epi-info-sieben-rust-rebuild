@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 pub enum Kind {
 	Frequency,
 	CombinedFrequency,
+	Rates,
 	Table,
 	Means,
 	Chart,
@@ -27,9 +28,10 @@ pub enum Kind {
 }
 
 impl Kind {
-	pub const ALL: [Kind; 9] = [
+	pub const ALL: [Kind; 10] = [
 		Kind::Frequency,
 		Kind::CombinedFrequency,
+		Kind::Rates,
 		Kind::Table,
 		Kind::Means,
 		Kind::Chart,
@@ -43,6 +45,7 @@ impl Kind {
 		match self {
 			Kind::Frequency => "Frequency",
 			Kind::CombinedFrequency => "Combined frequency",
+			Kind::Rates => "Rates",
 			Kind::Table => "Table (2×2 / M×N)",
 			Kind::Means => "Means",
 			Kind::Chart => "Chart",
@@ -152,6 +155,8 @@ impl Card {
 		match self.kind {
 			Kind::Frequency => format!("Frequency of {a}"),
 			Kind::CombinedFrequency => "Combined frequency".into(),
+			Kind::Rates if self.surveillance.group.is_empty() => "Rates".into(),
+			Kind::Rates => format!("Rates by {}", self.surveillance.group),
 			Kind::Table => format!("{a} by {b}"),
 			Kind::Means if b.is_empty() => format!("Mean {a}"),
 			Kind::Means => format!("Mean {a} by {b}"),
@@ -222,8 +227,20 @@ impl Card {
 		if self.kind == Kind::CombinedFrequency && self.surveillance.fields.is_empty() {
 			return Some("choose at least one field");
 		}
+		if self.kind == Kind::Rates
+			&& (self.surveillance.numerator.field.trim().is_empty()
+				|| self.surveillance.denominator.field.trim().is_empty())
+		{
+			return Some("choose numerator and denominator fields");
+		}
+		if self.kind == Kind::Rates
+			&& (!self.surveillance.multiplier.is_finite()
+				|| self.surveillance.multiplier <= 0.0)
+		{
+			return Some("enter a multiplier greater than zero");
+		}
 		match (self.kind, self.a.trim().is_empty(), self.b.trim().is_empty()) {
-			(Kind::CombinedFrequency, _, _) => None,
+			(Kind::CombinedFrequency | Kind::Rates, _, _) => None,
 			(Kind::Logistic | Kind::Linear, true, _) => Some("choose the outcome"),
 			(Kind::Logistic | Kind::Linear, _, true) => {
 				Some("add at least one exposure")
@@ -303,7 +320,7 @@ impl Card {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {
 			Kind::Frequency => format!("FREQ {a}"),
-			Kind::CombinedFrequency => String::new(),
+			Kind::CombinedFrequency | Kind::Rates => String::new(),
 			Kind::Table => format!("TABLES {a} {b}"),
 			Kind::Means if b.is_empty() => format!("MEANS {a}"),
 			Kind::Means => format!("MEANS {a} {b}"),
