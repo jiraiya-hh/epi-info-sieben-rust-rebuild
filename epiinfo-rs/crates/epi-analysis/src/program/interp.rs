@@ -2988,6 +2988,7 @@ impl Session {
 			shapes,
 			feature_key,
 			denominator,
+			dot_value,
 			title,
 			background,
 			points,
@@ -3000,15 +3001,20 @@ impl Session {
 			epi_data::resolve(&self.base_dir, shapes)
 		};
 		let a = crate::map::Agg::parse(agg).expect("checked by the parser");
-		let (mut chart, sum) = crate::map::area_map(
-			&cur,
-			a,
-			var,
-			denominator.as_deref(),
-			crate::map::AreaJoin { key, shapes: &path, feature_key },
-			crate::map::MapLook { title: title.as_deref(), background: *background },
-		)
-		.map_err(&fail)?;
+		let join = crate::map::AreaJoin { key, shapes: &path, feature_key };
+		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
+		let result = match dot_value {
+			Some(n) => crate::map_extras::dot_map(&cur, var, *n, join, look),
+			None => crate::map::area_map(
+				&cur,
+				a,
+				var,
+				denominator.as_deref(),
+				join,
+				look,
+			),
+		};
+		let (mut chart, sum) = result.map_err(&fail)?;
 		// a second layer: the records as points on top
 		if let Some((la, lo, g)) = points {
 			let (top, _) = crate::map::point_map(

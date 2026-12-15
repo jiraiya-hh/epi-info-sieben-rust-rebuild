@@ -6,6 +6,8 @@
 //!   summed up per KEY value (COUNT, SUM, AVG, MIN, MAX; DENOMINATOR = POP
 //!   divides by the sum of POP for a rate) and each area whose FEATUREKEY
 //!   attribute equals that value is shaded, in 5 quantile classes.
+//! - Dot density: `MAP DOTS(ID) KEY :: {areas.kml} : FEATUREKEY DOTVALUE=10`
+//!   places one seeded random dot per 10 records inside each matching area.
 //! - Points (an addition): `MAP POINTS LATITUDE LONGITUDE [* GROUP]
 //!   [:: {areas.kml}]` — one dot per record, coloured by group, over the
 //!   areas if given.

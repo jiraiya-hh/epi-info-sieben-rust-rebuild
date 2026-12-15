@@ -59,6 +59,39 @@ fn points() {
 }
 
 #[test]
+fn dot_density() {
+	let source = "READ {cases_gps.csv}\nMAP DOTS(ID) VILLAGE :: {villages.geojson} : name DOTVALUE=2\n";
+	let s = run(source).unwrap();
+	let m = plot(&s, 0);
+	let count = |name| m.points.iter().filter(|p| p.label == name).count();
+	assert_eq!((count("Loikaw"), count("Demoso"), count("Shadaw")), (2, 1, 0));
+	assert!(m.classes.is_empty() && m.areas.iter().all(|a| a.class.is_none()));
+	assert!(m.note.contains("One dot = 2 records"));
+	for p in &m.points {
+		let area = m.areas.iter().find(|a| a.name == p.label).unwrap();
+		let mut inside = false;
+		for ring in &area.rings {
+			for edge in ring.windows(2) {
+				let ((ax, ay), (bx, by)) = (edge[0], edge[1]);
+				if (ay > p.y) != (by > p.y)
+					&& p.x < (bx - ax) * (p.y - ay) / (by - ay) + ax
+				{
+					inside = !inside;
+				}
+			}
+		}
+		assert!(inside, "{} is outside {}", p.label, area.name);
+	}
+	assert_eq!(m.points, plot(&run(source).unwrap(), 0).points);
+	assert!(parse("MAP DOTS(ID) V :: {m.kml} : N\n")
+		.unwrap_err()
+		.to_string()
+		.contains("DOTVALUE"));
+	assert!(parse("MAP COUNT(ID) V :: {m.kml} : N DOTVALUE=2\n").is_err());
+	assert!(parse("MAP DOTS(ID) V :: {m.kml} : N DOTVALUE=0\n").is_err());
+}
+
+#[test]
 fn problems_are_explained() {
 	let e = run("READ {cases_gps.csv}\nMAP COUNT(ID) VILLAGE :: {villages.geojson} : CODE\n")
 		.unwrap_err();

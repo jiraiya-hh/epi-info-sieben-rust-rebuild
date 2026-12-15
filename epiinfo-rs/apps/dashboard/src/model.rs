@@ -51,7 +51,7 @@ impl Kind {
 }
 
 /// Map card types.
-pub const MAPS: [&str; 2] = ["Shaded areas", "Points"];
+pub const MAPS: [&str; 3] = ["Shaded areas", "Dot density", "Points"];
 /// How shaded areas sum up the records.
 pub const AGGS: [&str; 5] = ["COUNT", "SUM", "AVG", "MIN", "MAX"];
 
@@ -93,6 +93,8 @@ pub struct Card {
 	pub filter: String,
 	/// Map: nearby points as one circle with their number.
 	pub cluster: bool,
+	/// Dot-density map: records represented by one dot.
+	pub dot_value: usize,
 	/// Shaded map: the records as points on top (latitude, longitude).
 	pub lat: String,
 	pub lon: String,
@@ -119,6 +121,7 @@ impl Card {
 			background: false,
 			filter: String::new(),
 			cluster: false,
+			dot_value: 1,
 			lat: String::new(),
 			lon: String::new(),
 			point_group: String::new(),
@@ -211,7 +214,7 @@ impl Card {
 		}
 	}
 
-	/// The MAP command: points, or areas shaded by a value.
+	/// The MAP command: points, dot density, or areas shaded by a value.
 	fn map_command(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		let (file, c) = (self.file.trim(), self.c.trim());
@@ -249,9 +252,15 @@ impl Card {
 				}
 				_ => String::new(),
 			};
+			let dots = self.chart == "Dot density";
+			let agg = if dots { "DOTS" } else { self.agg.as_str() };
+			let dot = if dots {
+				format!(" DOTVALUE={}", self.dot_value)
+			} else {
+				String::new()
+			};
 			format!(
-				"MAP {}({a}) {b} :: {{{file}}} : {c}{layer}{}",
-				self.agg,
+				"MAP {agg}({a}) {b} :: {{{file}}} : {c}{layer}{}{dot}",
 				if self.background { " BACKGROUND=STREETS" } else { "" }
 			)
 		}
@@ -325,7 +334,17 @@ impl Card {
 
 	/// A map card from MAP (areas), with the points layer if there is one.
 	fn from_map_areas(m: &MapAreasSpec) -> Card {
-		let MapAreasSpec { agg, var, key, shapes, feature_key, background, points, .. } = m;
+		let MapAreasSpec {
+			agg,
+			var,
+			key,
+			shapes,
+			feature_key,
+			background,
+			points,
+			dot_value,
+			..
+		} = m;
 		let (lat, lon, point_group) = points
 			.as_ref()
 			.map(|(a, b, g)| (a.clone(), b.clone(), g.clone().unwrap_or_default()))
@@ -335,8 +354,14 @@ impl Card {
 			b: key.clone(),
 			file: shapes.clone(),
 			c: feature_key.clone(),
+			chart: if dot_value.is_some() {
+				"Dot density".into()
+			} else {
+				"Shaded areas".into()
+			},
 			agg: agg.clone(),
 			background: *background,
+			dot_value: dot_value.unwrap_or(1),
 			lat,
 			lon,
 			point_group,
@@ -1650,6 +1675,30 @@ mod map_tests {
 		let epi_graph::Kind::Map(plot) = &result.cards[0].graphs[0].kind else { panic!() };
 		assert!(plot.background.is_empty());
 		assert_eq!(plot.areas.iter().filter(|a| a.class.is_some()).count(), 1);
+	}
+
+	#[test]
+	fn dot_density_card_round_trips() {
+		let mut dots = Card::new(Kind::Map);
+		(dots.chart, dots.a, dots.b, dots.file, dots.c, dots.dot_value) = (
+			"Dot density".into(),
+			"ID".into(),
+			"VILLAGE".into(),
+			"villages.geojson".into(),
+			"name".into(),
+			2,
+		);
+		let d = Dashboard {
+			source: "cases_gps.csv".into(),
+			cards: vec![dots],
+			..Default::default()
+		};
+		let p = d.to_program();
+		assert!(
+			p.contains("MAP DOTS(ID) VILLAGE :: {villages.geojson} : name DOTVALUE=2"),
+			"{p}"
+		);
+		assert_eq!(Dashboard::from_program(&p).unwrap(), d);
 	}
 
 	#[test]

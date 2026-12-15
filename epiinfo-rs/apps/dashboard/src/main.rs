@@ -888,24 +888,37 @@ fn map_point_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) ->
 	changed
 }
 
-/// Map card: what shades the areas, and records on top.
+/// Map card: area values or dot density, and records on top.
 fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
 	let mut changed = false;
-	ui.label("Shade by");
+	let dots = c.chart == "Dot density";
+	ui.label(if dots { "Count" } else { "Shade by" });
 	ui.horizontal(|ui| {
-		let before = c.agg.clone();
-		egui::ComboBox::from_id_salt((i, "agg")).width(80.0).selected_text(&c.agg).show_ui(
-			ui,
-			|ui| {
-				for a in AGGS {
-					ui.selectable_value(&mut c.agg, a.to_string(), a);
-				}
-			},
-		);
-		changed |= c.agg != before;
+		if !dots {
+			let before = c.agg.clone();
+			egui::ComboBox::from_id_salt((i, "agg"))
+				.width(80.0)
+				.selected_text(&c.agg)
+				.show_ui(ui, |ui| {
+					for a in AGGS {
+						ui.selectable_value(&mut c.agg, a.to_string(), a);
+					}
+				});
+			changed |= c.agg != before;
+		}
 		changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 	});
 	ui.end_row();
+	if dots {
+		ui.label("One dot =");
+		ui.horizontal(|ui| {
+			changed |= ui
+				.add(egui::DragValue::new(&mut c.dot_value).range(1..=1_000_000))
+				.changed();
+			ui.label("records");
+		});
+		ui.end_row();
+	}
 	ui.label("Area variable");
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 	ui.end_row();
