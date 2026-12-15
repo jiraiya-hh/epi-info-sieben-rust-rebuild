@@ -20,6 +20,7 @@ cbc = { version = "0.1.2", features = ["alloc"] }
 sha1 = "0.10"
 flate2 = "1.1"
 roxmltree.workspace = true
+base64 = "0.22"
 
 [dev-dependencies]
 rusqlite.workspace = true
