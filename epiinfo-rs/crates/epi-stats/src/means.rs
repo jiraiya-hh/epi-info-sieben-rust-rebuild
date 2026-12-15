@@ -138,7 +138,18 @@ pub struct TTest {
 	pub p: f64,
 }
 
+/// One pairwise Tukey HSD comparison: `second` minus `first`.
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TukeyHsd {
+	pub first: usize,
+	pub second: usize,
+	pub diff: f64,
+	pub lower: f64,
+	pub upper: f64,
+	pub p: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct GroupTests {
 	pub anova: Anova,
 	/// Bartlett's test for equal variances: NaN when a group has fewer than
@@ -149,6 +160,33 @@ pub struct GroupTests {
 	pub kruskal_wallis: Test,
 	/// Only for exactly two groups: (pooled, Welch).
 	pub t_tests: Option<(TTest, TTest)>,
+	/// Simultaneous 95% intervals and adjusted p-values, as R's `TukeyHSD(aov())`.
+	pub tukey_hsd: Option<Vec<TukeyHsd>>,
+}
+
+fn tukey_hsd(d: &[Descriptives], anova: Anova) -> Option<Vec<TukeyHsd>> {
+	if anova.df_within < 2.0 || anova.ms_within <= 0.0 || !anova.ms_within.is_finite() {
+		return None;
+	}
+	let groups = d.len() as f64;
+	let critical = crate::studentized::quantile(0.95, groups, anova.df_within);
+	let mut comparisons = Vec::new();
+	for first in 0..d.len() {
+		for second in first + 1..d.len() {
+			let (a, b) = (d[first], d[second]);
+			let diff = b.mean - a.mean;
+			let se = (anova.ms_within * 0.5 * (1.0 / a.obs + 1.0 / b.obs)).sqrt();
+			comparisons.push(TukeyHsd {
+				first,
+				second,
+				diff,
+				lower: diff - critical * se,
+				upper: diff + critical * se,
+				p: crate::studentized::sf(diff.abs() / se, groups, anova.df_within),
+			});
+		}
+	}
+	Some(comparisons)
 }
 
 /// Compare the means of two or more groups. `None` with fewer than two
@@ -249,5 +287,6 @@ pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
 		(pooled, welch)
 	});
 
-	Some(GroupTests { anova, bartlett, kruskal_wallis, t_tests })
+	let tukey_hsd = tukey_hsd(&d, anova);
+	Some(GroupTests { anova, bartlett, kruskal_wallis, t_tests, tukey_hsd })
 }

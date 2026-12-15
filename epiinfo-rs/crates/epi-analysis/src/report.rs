@@ -584,6 +584,7 @@ impl FrequencyOutput {
 				d.shapiro.map_or_else(|| "—".into(), |s| p(s.p)),
 			]);
 		}
+		means_tukey_rows(&mut rows, &mut header_rows, m);
 		let statistic = if m.tests.is_none() {
 			let d = &m.groups[0].1;
 			format!(
@@ -595,7 +596,7 @@ impl FrequencyOutput {
 		} else {
 			String::new()
 		};
-		let tail = m.tests.map_or_else(String::new, |t| {
+		let tail = m.tests.as_ref().map_or_else(String::new, |t| {
 			let mut text = String::new();
 			means_tests(&mut text, m, t);
 			text
@@ -658,7 +659,7 @@ pub fn freq_with(t: &FreqTable, show: Show) -> String {
 }
 
 /// MEANS tests: t-tests (two groups), ANOVA, Bartlett and Kruskal-Wallis.
-fn means_tests(o: &mut String, m: &MeansResult, t: epi_stats::means::GroupTests) {
+fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests) {
 	if let Some((pooled, welch)) = t.t_tests {
 		writeln!(o, "\n  T-test (difference in means, first group minus second)").unwrap();
 		writeln!(
@@ -757,6 +758,52 @@ fn means_shapiro(o: &mut String, m: &MeansResult, w: usize) {
 	}
 }
 
+fn means_tukey_rows(rows: &mut Vec<Vec<String>>, headers: &mut Vec<usize>, m: &MeansResult) {
+	let Some(comparisons) = m.tests.as_ref().and_then(|t| t.tukey_hsd.as_deref()) else {
+		return;
+	};
+	headers.push(rows.len());
+	rows.push(vec![
+		"Comparison".into(),
+		"Difference".into(),
+		"95% LCL".into(),
+		"95% UCL".into(),
+		"Adjusted p".into(),
+	]);
+	for c in comparisons {
+		rows.push(vec![
+			format!("{} - {}", m.groups[c.second].0, m.groups[c.first].0),
+			format!("{:.4}", c.diff),
+			format!("{:.4}", c.lower),
+			format!("{:.4}", c.upper),
+			p(c.p),
+		]);
+	}
+}
+
+fn means_tukey(o: &mut String, m: &MeansResult, comparisons: &[epi_stats::means::TukeyHsd]) {
+	writeln!(o, "\n  Tukey HSD pairwise comparisons (R: TukeyHSD(aov()))").unwrap();
+	writeln!(
+		o,
+		"  {:<20}{:>12}{:>12}{:>12}{:>14}",
+		"Comparison", "Difference", "95% LCL", "95% UCL", "Adjusted p"
+	)
+	.unwrap();
+	for c in comparisons {
+		let pair = format!("{} - {}", m.groups[c.second].0, m.groups[c.first].0);
+		writeln!(
+			o,
+			"  {:<20}{:>12.4}{:>12.4}{:>12.4}{:>14}",
+			pair,
+			c.diff,
+			c.lower,
+			c.upper,
+			p(c.p)
+		)
+		.unwrap();
+	}
+}
+
 pub fn means(m: &MeansResult) -> String {
 	let mut o = String::new();
 	let w =
@@ -807,7 +854,7 @@ pub fn means(m: &MeansResult) -> String {
 	if m.missing > 0 {
 		writeln!(o, "  ({} records with a missing value left out)", m.missing).unwrap();
 	}
-	let Some(t) = m.tests else {
+	let Some(t) = &m.tests else {
 		let d = &m.groups[0].1;
 		writeln!(
 			o,
@@ -820,6 +867,9 @@ pub fn means(m: &MeansResult) -> String {
 		return o;
 	};
 	means_tests(&mut o, m, t);
+	if let Some(comparisons) = &t.tukey_hsd {
+		means_tukey(&mut o, m, comparisons);
+	}
 	o
 }
 

@@ -688,3 +688,21 @@ fn regress_residual_plots() {
 		.lines()
 		.any(|line| line == "Residual plots are not drawn with WEIGHTVAR."));
 }
+
+#[test]
+fn means_reports_tukey_hsd() {
+	let dir = setup("tukey");
+	std::fs::write(
+		dir.join("tukey.csv"),
+		"Y,G\n1,a\n2,a\n4,a\n3,a\n3,b\n5,b\n4,b\n6,b\n7,c\n8,c\n9,c\n10,c\n",
+	)
+	.unwrap();
+	let s = run(&dir, "READ {tukey.csv}\nMEANS Y G\n");
+	assert!(s.output.contains("Tukey HSD pairwise comparisons"), "{}", s.output);
+	assert!(s.output.contains("b - a"), "{}", s.output);
+	assert!(s.output.contains("0.1263"), "{}", s.output);
+	assert!(s.output.contains("0.0003"), "{}", s.output);
+	let result = epi_analysis::means(s.data.as_ref().unwrap(), "Y", Some("G")).unwrap();
+	let table = epi_analysis::report::FrequencyOutput::means(0..0, &result);
+	assert!(table.rows.iter().any(|row| row[0] == "b - a" && row[4].starts_with("0.126308")));
+}

@@ -231,7 +231,7 @@ program and call it with RUNPGM at the top of each analysis program.
 | **FREQ** | Counts the records for each value, with percents and 95% confidence limits. | `FREQ ILL` | `table()`, `janitor::tabyl()` |
 | **TABLES** | Cross-tabulates an exposure (first) against an outcome (second). For a 2×2 table it gives the risk ratio, odds ratio, chi-square and Fisher exact test. | `TABLES VANILLA ILL` | `epitools::riskratio()` |
 | **TABLES … STRATAVAR=** | The same table within each level of a third variable, plus a Mantel-Haenszel summary. Use it to check for confounding or effect modification. | `TABLES VANILLA ILL STRATAVAR=SEX` | `mantelhaen.test()` |
-| **MEANS** | Mean, median and spread of a number, overall or by group, with Shapiro–Wilk normality, a t-test, ANOVA and Kruskal-Wallis. | `MEANS AGE ILL` | `summary()`, `shapiro.test()`, `t.test()` |
+| **MEANS** | Mean, median and spread of a number, overall or by group, with Shapiro–Wilk normality, a t-test, ANOVA, Tukey HSD and Kruskal-Wallis. | `MEANS AGE ILL` | `summary()`, `shapiro.test()`, `aov()`, `TukeyHSD()` |
 | **MATCH** | Analysis for matched case-control data: McNemar test and the matched odds ratio. | `MATCH Exposed Case MATCHVAR = Pair` | `mcnemar.test()` |
 
 Put the exposure first and the outcome second in TABLES and MATCH.

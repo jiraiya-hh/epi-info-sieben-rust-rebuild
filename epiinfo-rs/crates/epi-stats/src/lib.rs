@@ -17,6 +17,7 @@ pub mod normality;
 pub mod poisson;
 pub mod sample_size;
 pub mod stratified;
+pub mod studentized;
 pub mod survey;
 pub mod survival;
 pub mod table2x2;
