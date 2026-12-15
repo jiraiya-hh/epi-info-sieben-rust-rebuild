@@ -4113,6 +4113,19 @@ impl App {
 	}
 }
 
+/// `--check-code`: the Check Code window open (for screenshots).
+fn open_check_code(app: &mut App, open: bool) {
+	let Some(e) = app.entry.as_ref().filter(|_| open) else { return };
+	if let Ok(code) = e.project.foreign_check_code(&e.form) {
+		app.designer.check_code = Some(checkcode_edit::Editor::new(
+			e.form.view_id,
+			code,
+			checkcode::Scope::Form,
+			checkcode::When::After,
+		));
+	}
+}
+
 fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_picker: bool) {
 	if let Some(e) = &mut app.entry {
 		e.page = page.saturating_sub(1).min(e.form.pages.len().saturating_sub(1));
@@ -4203,8 +4216,7 @@ fn main() -> eframe::Result {
 		(None, None, None, None, false, 1usize);
 	let mut find_q: Option<String> = None;
 	let mut pin_at: Option<String> = None;
-	let mut tab_order = false;
-	let mut field_picker = false;
+	let (mut tab_order, mut field_picker, mut check_code) = (false, false, false);
 	let mut demo = false;
 	let mut import: Option<String> = None;
 	let mut select: Option<String> = None;
@@ -4217,6 +4229,7 @@ fn main() -> eframe::Result {
 			"--design" => design = true,
 			"--tab-order" => tab_order = true,
 			"--field-picker" => field_picker = true,
+			"--check-code" => check_code = true,
 			// --select A,B: those fields selected on the canvas (for screenshots)
 			"--select" => select = args.next(),
 			// the start window's "Try the sample project"
@@ -4282,7 +4295,8 @@ fn main() -> eframe::Result {
 			if demo {
 				app.open_demo();
 			}
-			start_page(&mut app, page, design, tab_order, field_picker);
+			start_page(&mut app, page, design || check_code, tab_order, field_picker);
+			open_check_code(&mut app, check_code);
 			screenshot_state(
 				&mut app,
 				select.as_deref(),

@@ -221,18 +221,18 @@ pub fn show(ctx: &egui::Context, e: &mut Entry, d: &mut Designer) {
 		.default_size([1120.0, 680.0])
 		.min_size([900.0, 460.0])
 		.show(ctx, |ui| {
-			ui.horizontal(|ui| {
-				ui.vertical(|ui| {
-					ui.set_width(235.0);
-					tree_ui(ui, editor, &e.form);
-				});
-				ui.separator();
-				ui.vertical(|ui| centre_ui(ui, editor, &e.form, &mut action));
-				ui.separator();
-				ui.vertical(|ui| {
+			// panels, so the editor cannot push the commands out of sight
+			egui::Panel::left("check-code-tree-panel")
+				.resizable(false)
+				.exact_size(235.0)
+				.show(ui, |ui| tree_ui(ui, editor, &e.form));
+			egui::Panel::right("check-code-commands-panel")
+				.resizable(false)
+				.show(ui, |ui| {
 					crate::checkcode_commands::command_column(ui, editor)
 				});
-			});
+			egui::CentralPanel::default()
+				.show(ui, |ui| centre_ui(ui, editor, &e.form, &mut action));
 		});
 	let modal = editor.command.is_some();
 	crate::checkcode_commands::show(ctx, editor, &e.form);
