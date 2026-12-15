@@ -24,6 +24,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   opens the packages Sieben makes; this is checked with CDC's own code.
 - A record that cannot be saved now shows why, in red, on the form, and
   Enter goes to that field.
+- A Check Code window in the Form Designer: choose a field and Before,
+  After or Click, then a command (Assign, Hide, If, Set Required…). It
+  writes the line as Epi Info 7 does, so there is no code to learn.
+  SET-REQUIRED and SET-NOT-REQUIRED now work in Enter.
 
 ## Release notes for 0.1.14
 
