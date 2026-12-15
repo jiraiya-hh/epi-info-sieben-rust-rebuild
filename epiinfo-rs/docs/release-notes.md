@@ -4,6 +4,17 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.12
+
+- Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
+- In StatCalc, hover over a statistical term for a short explanation.
+- Nutritional anthropometry opens in its own window. StatCalc lists the eight statistics calculators.
+- The Form Designer groups field types into tiles when adding or editing a field.
+- Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.
+- Enter makes a new project from a name and a folder; no more typing a full path. Analysis guide: docs/analysis-explained.md.
+- Analysis explains when to remove angle brackets around a variable name.
+- SELECT with variable names but no condition says it needs one, with an example, and points to LIST.
+
 ## Release notes for 0.1.11
 
 For field teams:

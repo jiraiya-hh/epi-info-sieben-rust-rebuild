@@ -17,14 +17,38 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release (draft)
+## Release notes for 0.1.14
 
-- Every tool has **Help → About** and **Tools → Options** for display, the working folder, and Classic Analysis defaults.
-- In Enter, **More → Import records from Epi Info 7** previews additions, updates, and skips, then backs up the project before importing.
-- Enter opens a form at its first saved record. An empty form opens ready for its first entry.
-- In Classic Analysis, **Print Program** prints the current editor text, including unsaved changes.
-- In Classic Analysis, use **Back**, **Next**, and **History** to revisit output from this session.
-- In StatCalc, right-click a result to print it or save it as a PNG.
+More statistics checked against R, a Form Designer that feels like a
+drawing tool, and a start window as plain as Epi Info 7's.
+
+- **More statistics in Classic Analysis**, each checked against R:
+  - normal Q–Q plots (`GRAPH … GRAPHTYPE="Normal Q-Q"`) and the
+    Shapiro–Wilk test in MEANS;
+  - residual plots after REGRESS (`RESIDUALS`), as R's `plot(lm)`;
+  - Tukey HSD after a MEANS with groups: each pair of groups, with
+    adjusted p-values and 95% confidence intervals;
+  - a partial F-test for each categorical predictor in REGRESS;
+  - effect sizes: Cohen's d for paired data, η² for one-way ANOVA,
+    Cramér's V in TABLES;
+  - a bootstrap confidence interval for Spearman's rho, seeded so the same
+    data give the same interval.
+- **The Form Designer page.** Guides and snapping as in draw.io while you
+  move or resize a field; the page gets the most room; Properties sit
+  beside it; right-click adds a field where you clicked. Print a blank form
+  from Enter.
+- **The start window, as Epi Info 7's.** Four tiles and the Analyze Data
+  band in a small window, white with a light grey. Nutritional
+  anthropometry moved to **Tools**: Epi Info 7 has no start button for it.
+- **A cleaner look.** White and neutral grey instead of a blue tint; one
+  app bar in every tool; Lucide icons; striped result tables you can copy
+  as text.
+- **Smaller things.** Every tool has Help → About and Tools → Options.
+  Enter imports Epi Info 7 records with a preview, and opens at the first
+  record. Classic Analysis has Back, Next and History for this session's
+  output, and Print Program. Linear Regression now heads Advanced
+  Statistics, as in Epi Info 7. In StatCalc, right-click a result to print
+  it or save it as a picture.
 
 ## Release notes for 0.1.13
 
@@ -52,17 +76,6 @@ Forms made in Epi Info 7 now look and work as they did there.
   chart type. Right-click the Dashboard to add a gadget. Enter lists pages
   on the left, with Epi Info 7's toolbar. StatCalc shows results only, no
   hover notes.
-
-## Release notes for 0.1.12
-
-- Chi square for trend can read exposure scores, cases and controls from a CSV or spreadsheet file, or from pasted rows.
-- In StatCalc, hover over a statistical term for a short explanation.
-- Nutritional anthropometry opens in its own window. StatCalc lists the eight statistics calculators.
-- The Form Designer groups field types into tiles when adding or editing a field.
-- Analysis adds Clear to the Program toolbar. Undo restores the program and its file name.
-- Enter makes a new project from a name and a folder; no more typing a full path. Analysis guide: docs/analysis-explained.md.
-- Analysis explains when to remove angle brackets around a variable name.
-- SELECT with variable names but no condition says it needs one, with an example, and points to LIST.
 
 ## What's in it
 

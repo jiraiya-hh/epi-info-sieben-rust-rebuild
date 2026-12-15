@@ -99,9 +99,9 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Advanced Statistics",
 		&[
+			("REGRESS", "Fit a linear regression. Add RESIDUALS to plot model diagnostics. One-predictor output includes a seeded Spearman bootstrap CI.", "REGRESS Weight = Age", "REGRESS OUTCOME = PREDICTOR"),
 			("LOGISTIC", "Model the odds of an outcome.", "LOGISTIC Ill = Milk Age", "LOGISTIC OUTCOME = <exposure> <variable>"),
 			("LOGISTIC (matched)", "Model the odds within matched sets.", "LOGISTIC Ill = Milk MATCHVAR=Pair", "LOGISTIC <case> = <exposure> MATCHVAR=<matched_set>"),
-			("REGRESS", "Fit a linear regression. Add RESIDUALS to plot model diagnostics. One-predictor output includes a seeded Spearman bootstrap CI.", "REGRESS Weight = Age", "REGRESS OUTCOME = PREDICTOR"),
 			("KMSURVIVAL", "Estimate survival over time by group.", "KMSURVIVAL Days = Sex * Event (1)", "KMSURVIVAL TIME = GROUP * STATUS (1)"),
 			("COXPH", "Model the hazard of an event over time.", "COXPH Days = Age * Event (1)", "COXPH TIME = TERM * STATUS (1)"),
 		],
