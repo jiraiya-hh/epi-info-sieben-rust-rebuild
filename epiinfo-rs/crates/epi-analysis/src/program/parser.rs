@@ -441,6 +441,8 @@ pub struct MapPointsSpec {
 	pub title: Option<String>,
 	pub background: bool,
 	pub cluster: bool,
+	pub radius: Option<f64>,
+	pub radius_group: Option<String>,
 }
 
 /// A GRAPH command's settings.
@@ -507,6 +509,8 @@ struct MapOptions {
 	title: Option<String>,
 	background: bool,
 	cluster: bool,
+	radius: Option<f64>,
+	radius_group: Option<String>,
 }
 
 impl From<LexError> for ParseError {
@@ -1638,6 +1642,8 @@ impl Parser {
 				title: None,
 				background: false,
 				cluster: false,
+				radius: None,
+				radius_group: None,
 			})
 		} else {
 			self.map_areas(line)?
@@ -1659,6 +1665,12 @@ impl Parser {
 						line,
 						"CLUSTER goes with points (MAP POINTS …, or POINTS after a shaded map)"
 							.into(),
+					));
+				}
+				if opts.radius.is_some() || opts.radius_group.is_some() {
+					return Err(self.err_at(
+						line,
+						"RADIUS goes with MAP POINTS".into(),
 					));
 				}
 				let dots = agg.eq_ignore_ascii_case("DOTS");
@@ -1690,32 +1702,41 @@ impl Parser {
 					points,
 				})
 			}
-			Stmt::MapPoints(MapPointsSpec { lat, lon, group, shapes, .. }) => {
-				if opts.denominator.is_some() {
-					return Err(self.err_at(
-						line,
-						"DENOMINATOR goes with shaded areas, not points"
-							.into(),
-					));
-				}
-				if opts.dot_value.is_some() {
-					return Err(self.err_at(
-						line,
-						"DOTVALUE goes with MAP DOTS".into(),
-					));
-				}
-				Stmt::MapPoints(MapPointsSpec {
-					lat,
-					lon,
-					group,
-					shapes,
-					title: opts.title,
-					background: opts.background,
-					cluster: opts.cluster,
-				})
-			}
+			Stmt::MapPoints(m) => return self.map_point_options(line, m, opts),
 			other => other,
 		})
+	}
+
+	fn map_point_options(
+		&self,
+		line: usize,
+		mut m: MapPointsSpec,
+		o: MapOptions,
+	) -> Result<Stmt, ParseError> {
+		if o.denominator.is_some() {
+			return Err(self.err_at(
+				line,
+				"DENOMINATOR goes with shaded areas, not points".into(),
+			));
+		}
+		if o.dot_value.is_some() {
+			return Err(self.err_at(line, "DOTVALUE goes with MAP DOTS".into()));
+		}
+		if o.radius_group.is_some() && o.radius.is_none() {
+			return Err(self.err_at(line, "RADIUSGROUP needs RADIUS".into()));
+		}
+		if o.radius_group.is_some() && m.group.is_none() {
+			return Err(self.err_at(
+				line,
+				"RADIUSGROUP needs a group variable after *".into(),
+			));
+		}
+		m.title = o.title;
+		m.background = o.background;
+		m.cluster = o.cluster;
+		m.radius = o.radius;
+		m.radius_group = o.radius_group;
+		Ok(Stmt::MapPoints(m))
 	}
 
 	/// The map file in braces or quotes.
@@ -1825,6 +1846,15 @@ impl Parser {
 						));
 					}
 					o.dot_value = Some(n as usize);
+				}
+				("RADIUS", Some(Tok::Num(km))) => {
+					if !km.is_finite() || km <= 0.0 {
+						return Err(self.err_at(line, "RADIUS is a distance in kilometres above zero".into()));
+					}
+					o.radius = Some(km);
+				}
+				("RADIUSGROUP", Some(Tok::Str(value))) => {
+					o.radius_group = Some(value)
 				}
 				("TITLETEXT", Some(Tok::Str(t))) => o.title = Some(t),
 				("BACKGROUND", Some(Tok::Ident(v) | Tok::Str(v))) => {

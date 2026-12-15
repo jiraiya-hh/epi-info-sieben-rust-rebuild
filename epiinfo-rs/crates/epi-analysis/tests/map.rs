@@ -92,6 +92,32 @@ fn dot_density() {
 }
 
 #[test]
+fn radius_zones() {
+	let dir = std::env::temp_dir().join(format!("epi-map-radius-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(
+		dir.join("places.csv"),
+		"LAT,LON,TYPE\n0,0,Facility\n0,0.5,Case\n0,1,Case\n1,0,Case\n",
+	)
+	.unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse(
+		"READ {places.csv}\nMAP POINTS LAT LON * TYPE CLUSTER RADIUS=60 RADIUSGROUP=\"Facility\"\n",
+	).unwrap())
+	.unwrap();
+	let m = plot(&s, 0);
+	assert_eq!(m.rings.len(), 1);
+	assert_eq!(m.rings[0].len(), 64);
+	assert!(m.note.contains("2 of 4 records within 60 km of a Facility point"), "{}", m.note);
+	assert!(m.background.is_empty());
+	let svg = epi_graph::svg(&s.graphs[0], epi_graph::Theme::Light, 900.0, 480.0);
+	assert!(svg.find("stroke-opacity=\"0.8\"").unwrap() < svg.find("<circle").unwrap());
+	assert!(parse("MAP POINTS LAT LON RADIUSGROUP=\"Facility\"\n").is_err());
+	assert!(parse("MAP POINTS LAT LON RADIUS=60 RADIUSGROUP=\"Facility\"\n").is_err());
+	assert!(parse("MAP POINTS LAT LON RADIUS=-1\n").is_err());
+}
+
+#[test]
 fn problems_are_explained() {
 	let e = run("READ {cases_gps.csv}\nMAP COUNT(ID) VILLAGE :: {villages.geojson} : CODE\n")
 		.unwrap_err();

@@ -1,8 +1,9 @@
 //! Dot-density maps and distance rings for MAP commands.
 
-use crate::map::{area_map, Agg, AreaJoin, MapLook, MapSummary};
+use crate::map::{area_map, clusters, point_map, Agg, AreaJoin, MapLook, MapSummary};
 use epi_data::Dataset;
 use epi_graph::{Chart, Kind, MapPoint};
+use std::path::Path;
 
 /// One seeded dot per `dot_value` records, placed inside its area.
 pub fn dot_map(
@@ -33,6 +34,91 @@ pub fn dot_map(
 	}
 	plot.note.push_str(&format!("One dot = {dot_value} records"));
 	Ok((chart, summary))
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct RadiusOptions<'a> {
+	pub km: f64,
+	pub group: Option<&'a str>,
+	pub cluster: bool,
+}
+
+/// Rings around all points, or only the selected value of the colour-by field.
+pub fn radius_map(
+	data: &Dataset,
+	lat: &str,
+	lon: &str,
+	group: Option<&str>,
+	shapes: Option<&Path>,
+	look: MapLook,
+	options: RadiusOptions,
+) -> Result<(Chart, MapSummary), String> {
+	let (mut chart, summary) = point_map(data, lat, lon, group, shapes, look, false)?;
+	let Kind::Map(plot) = &mut chart.kind else { return Ok((chart, summary)) };
+	let locations: Vec<(f64, f64, usize)> = plot
+		.points
+		.iter()
+		.filter_map(|p| {
+			epi_map::lon_lat(p.x, p.y, true)
+				.map(|(longitude, latitude)| (latitude, longitude, p.group))
+		})
+		.collect();
+	let centres: Vec<(f64, f64)> = locations
+		.iter()
+		.filter(|(_, _, g)| {
+			options.group
+				.is_none_or(|name| plot.groups.get(*g).is_some_and(|g| g == name))
+		})
+		.map(|&(la, lo, _)| (la, lo))
+		.collect();
+	let within = locations
+		.iter()
+		.filter(|&&(la, lo, _)| {
+			centres.iter().any(|&centre| haversine((la, lo), centre) <= options.km)
+		})
+		.count();
+	plot.rings = centres.iter().map(|&centre| radius_ring(centre, options.km)).collect();
+	if options.cluster {
+		plot.points = clusters(std::mem::take(&mut plot.points));
+	}
+	let centre = options.group.map_or_else(|| "a point".into(), |g| format!("a {g} point"));
+	if !plot.note.is_empty() {
+		plot.note.push_str("; ");
+	}
+	plot.note.push_str(&format!(
+		"{within} of {} records within {} km of {centre}",
+		locations.len(),
+		options.km
+	));
+	Ok((chart, summary))
+}
+
+/// Great-circle distance in kilometres; arguments are (latitude, longitude).
+fn haversine(a: (f64, f64), b: (f64, f64)) -> f64 {
+	const EARTH_KM: f64 = 6371.0088;
+	let (lat1, lon1) = (a.0.to_radians(), a.1.to_radians());
+	let (lat2, lon2) = (b.0.to_radians(), b.1.to_radians());
+	let h = ((lat2 - lat1) / 2.0).sin().powi(2)
+		+ lat1.cos() * lat2.cos() * ((lon2 - lon1) / 2.0).sin().powi(2);
+	2.0 * EARTH_KM * h.sqrt().asin()
+}
+
+/// A 64-vertex ring at a true distance from (latitude, longitude).
+fn radius_ring(centre: (f64, f64), km: f64) -> Vec<(f64, f64)> {
+	const EARTH_KM: f64 = 6371.0088;
+	let (lat1, lon1) = (centre.0.to_radians(), centre.1.to_radians());
+	let distance = km / EARTH_KM;
+	(0..64).map(|i| {
+		let bearing = i as f64 * std::f64::consts::TAU / 64.0;
+		let lat2 = (lat1.sin() * distance.cos()
+			+ lat1.cos() * distance.sin() * bearing.cos())
+		.asin();
+		let lon2 = lon1
+			+ (bearing.sin() * distance.sin() * lat1.cos())
+				.atan2(distance.cos() - lat1.sin() * lat2.sin());
+		epi_map::mercator(lon2.to_degrees(), lat2.to_degrees())
+	})
+	.collect()
 }
 
 fn random_unit(seed: &mut u64) -> f64 {
@@ -99,5 +185,17 @@ mod tests {
 		assert!(first.iter().all(|&p| inside_rings(&rings, p)));
 		assert_eq!(first, density_points(&rings, 100, 7));
 		assert_ne!(first, density_points(&rings, 100, 8));
+	}
+
+	#[test]
+	fn distances_and_ring_vertices_are_geodesic() {
+		let degree = haversine((0.0, 0.0), (1.0, 0.0));
+		assert!((degree - 111.195).abs() < 0.01, "{degree}");
+		let ring = radius_ring((10.0, 20.0), 60.0);
+		assert_eq!(ring.len(), 64);
+		for &(x, y) in &ring {
+			let (lon, lat) = epi_map::lon_lat(x, y, true).unwrap();
+			assert!((haversine((10.0, 20.0), (lat, lon)) - 60.0).abs() < 1e-9);
+		}
 	}
 }

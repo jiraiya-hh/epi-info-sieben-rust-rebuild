@@ -533,13 +533,11 @@ impl App {
 			} else {
 				None
 			};
-			let children = self
-				.results
-				.as_ref()
-				.and_then(|r| r.cards.get(i))
-				.map_or(&[][..], |o| o.children.as_slice());
+			let out = self.results.as_ref().and_then(|r| r.cards.get(i));
+			let children = out.map_or(&[][..], |o| o.children.as_slice());
+			let groups = out.map_or(&[][..], |o| o.groups.as_slice());
 			let (changed, browse) =
-				edit_card(ui, i, card, vars, children, attrs.as_ref());
+				edit_card(ui, i, card, vars, children, groups, attrs.as_ref());
 			if changed {
 				self.dirty = true;
 			}
@@ -868,8 +866,14 @@ fn card_header(
 	action
 }
 
-/// Map card: latitude, longitude, colour and clusters.
-fn map_point_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+/// Map card: coordinates, colour, clusters and distance rings.
+fn map_point_rows(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	groups: &[String],
+) -> bool {
 	let mut changed = false;
 	ui.label("Latitude");
 	changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
@@ -878,13 +882,27 @@ fn map_point_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) ->
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 	ui.end_row();
 	ui.label("Colour by");
-	changed |= pick(ui, (i, "c"), &mut c.c, vars, true);
+	if pick(ui, (i, "c"), &mut c.c, vars, true) {
+		c.radius_group.clear();
+		changed = true;
+	}
 	ui.end_row();
 	ui.label("Clusters");
 	changed |= ui
 		.checkbox(&mut c.cluster, "records close together as one circle with their number")
 		.changed();
 	ui.end_row();
+	ui.label("Rings (km)");
+	changed |= ui
+		.add(egui::DragValue::new(&mut c.radius).range(0.0..=1_000_000.0).speed(0.1))
+		.on_hover_text("0 draws no rings")
+		.changed();
+	ui.end_row();
+	if c.radius > 0.0 && !c.c.is_empty() {
+		ui.label("Ring centre group");
+		changed |= pick(ui, (i, "radius_group"), &mut c.radius_group, groups, true);
+		ui.end_row();
+	}
 	changed
 }
 
@@ -998,6 +1016,7 @@ fn edit_map(
 	i: usize,
 	c: &mut Card,
 	vars: &[String],
+	groups: &[String],
 	attrs: Option<&Result<Vec<String>, String>>,
 ) -> (bool, bool) {
 	let mut changed = false;
@@ -1014,7 +1033,7 @@ fn edit_map(
 	ui.end_row();
 	let points = c.chart == "Points";
 	if points {
-		changed |= map_point_rows(ui, i, c, vars);
+		changed |= map_point_rows(ui, i, c, vars, groups);
 	} else {
 		changed |= map_area_rows(ui, i, c, vars);
 	}
@@ -1138,6 +1157,7 @@ fn edit_card(
 	c: &mut Card,
 	vars: &[String],
 	children: &[String],
+	groups: &[String],
 	attrs: Option<&Result<Vec<String>, String>>,
 ) -> (bool, bool) {
 	let mut changed = false;
@@ -1173,7 +1193,7 @@ fn edit_card(
 				}
 			}
 			Kind::Map => {
-				let (ch, br) = edit_map(ui, i, c, vars, attrs);
+				let (ch, br) = edit_map(ui, i, c, vars, groups, attrs);
 				changed |= ch;
 				browse = br;
 			}

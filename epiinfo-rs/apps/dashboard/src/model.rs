@@ -95,6 +95,9 @@ pub struct Card {
 	pub cluster: bool,
 	/// Dot-density map: records represented by one dot.
 	pub dot_value: usize,
+	/// Points map: ring radius in kilometres, and the one group at their centres.
+	pub radius: f64,
+	pub radius_group: String,
 	/// Shaded map: the records as points on top (latitude, longitude).
 	pub lat: String,
 	pub lon: String,
@@ -122,6 +125,8 @@ impl Card {
 			filter: String::new(),
 			cluster: false,
 			dot_value: 1,
+			radius: 0.0,
+			radius_group: String::new(),
 			lat: String::new(),
 			lon: String::new(),
 			point_group: String::new(),
@@ -231,6 +236,15 @@ impl Card {
 			}
 			if self.cluster {
 				m.push_str(" CLUSTER");
+			}
+			if self.radius > 0.0 {
+				m.push_str(&format!(" RADIUS={}", self.radius));
+				if !self.radius_group.trim().is_empty() {
+					m.push_str(&format!(
+						" RADIUSGROUP=\"{}\"",
+						self.radius_group.trim().replace('"', "\"\"")
+					));
+				}
 			}
 			m
 		} else {
@@ -396,6 +410,8 @@ impl Card {
 				shapes,
 				background,
 				cluster,
+				radius,
+				radius_group,
 				..
 			}) => Card {
 				a: lat.clone(),
@@ -405,6 +421,8 @@ impl Card {
 				chart: "Points".into(),
 				background: *background,
 				cluster: *cluster,
+				radius: radius.unwrap_or(0.0),
+				radius_group: radius_group.clone().unwrap_or_default(),
 				..Card::new(Kind::Map)
 			},
 			Stmt::Graph(g) => Card {
@@ -886,6 +904,8 @@ impl Recode {
 #[derive(Debug, Clone, Default)]
 pub struct CardOut {
 	pub children: Vec<String>,
+	/// Values available for a point map's radius-group picker.
+	pub groups: Vec<String>,
 	pub frequencies: Vec<epi_analysis::report::FrequencyOutput>,
 	pub text: String,
 	pub graphs: Vec<epi_graph::Chart>,
@@ -916,6 +936,23 @@ fn growth_children(s: &Session, c: &Card) -> Vec<String> {
 					.into_iter()
 					.collect()
 			})
+		})
+		.unwrap_or_default()
+}
+
+fn map_groups(s: &Session, c: &Card) -> Vec<String> {
+	if c.kind != Kind::Map || c.chart != "Points" || c_empty(&c.c) {
+		return Vec::new();
+	}
+	s.data.as_ref()
+		.and_then(|d| d.column(&c.c).map(|col| (d, col)))
+		.map(|(d, col)| {
+			(0..d.rows())
+				.filter(|&i| s.selected.as_ref().is_none_or(|mask| mask[i]))
+				.filter_map(|i| col.label(i))
+				.collect::<std::collections::BTreeSet<_>>()
+				.into_iter()
+				.collect()
 		})
 		.unwrap_or_default()
 }
@@ -1132,9 +1169,11 @@ impl Dashboard {
 			} else {
 				Vec::new()
 			};
+			let groups = map_groups(&s, c);
 			if let Some(p) = c.problem() {
 				cards.push(CardOut {
 					children,
+					groups,
 					error: Some(format!("To show this card: {p}")),
 					..Default::default()
 				});
@@ -1145,6 +1184,7 @@ impl Dashboard {
 				if own.is_empty() { None } else { select(&mut s, own).err() };
 			if let Some(e) = own_failed {
 				cards.push(CardOut {
+					groups,
 					error: Some(format!("This card's filter: {e}")),
 					..Default::default()
 				});
@@ -1175,6 +1215,7 @@ impl Dashboard {
 			};
 			cards.push(CardOut {
 				children,
+				groups,
 				frequencies,
 				text,
 				graphs: s.graphs[graphs_before..].to_vec(),
@@ -1699,6 +1740,36 @@ mod map_tests {
 			"{p}"
 		);
 		assert_eq!(Dashboard::from_program(&p).unwrap(), d);
+	}
+
+	#[test]
+	fn radius_card_round_trips_and_counts() {
+		let dir = tempfile::tempdir().unwrap();
+		std::fs::write(
+			dir.path().join("places.csv"),
+			"LAT,LON,TYPE\n0,0,Facility\n0,0.5,Case\n0,1,Case\n1,0,Case\n",
+		)
+		.unwrap();
+		let mut points = Card::new(Kind::Map);
+		(points.chart, points.a, points.b, points.c) =
+			("Points".into(), "LAT".into(), "LON".into(), "TYPE".into());
+		(points.radius, points.radius_group, points.cluster) =
+			(60.0, "Facility".into(), true);
+		let d = Dashboard {
+			source: "places.csv".into(),
+			cards: vec![points],
+			..Default::default()
+		};
+		let p = d.to_program();
+		assert!(p.contains(
+			"MAP POINTS LAT LON * TYPE CLUSTER RADIUS=60 RADIUSGROUP=\"Facility\""
+		));
+		assert_eq!(Dashboard::from_program(&p).unwrap(), d);
+		let result = d.run(dir.path()).unwrap();
+		assert_eq!(result.cards[0].groups, ["Case", "Facility"]);
+		let epi_graph::Kind::Map(plot) = &result.cards[0].graphs[0].kind else { panic!() };
+		assert_eq!(plot.rings.len(), 1);
+		assert!(plot.note.contains("2 of 4 records within 60 km"));
 	}
 
 	#[test]

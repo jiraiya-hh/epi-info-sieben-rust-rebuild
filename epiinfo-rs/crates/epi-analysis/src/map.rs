@@ -434,6 +434,7 @@ pub fn area_map(
 	);
 	let plot = MapPlot {
 		areas,
+		rings: Vec::new(),
 		points: Vec::new(),
 		classes: labels,
 		groups: Vec::new(),
@@ -526,6 +527,7 @@ pub fn point_map(
 		street_map(background, true, points.iter().map(|q| (q.x, q.y)), &mut note);
 	let plot = MapPlot {
 		areas,
+		rings: Vec::new(),
 		points,
 		classes: Vec::new(),
 		groups,
@@ -588,6 +590,7 @@ pub fn clusters(points: Vec<MapPoint>) -> Vec<MapPoint> {
 /// Put another map's points on top of a shaded map (a second layer).
 pub fn add_points(base: &mut Chart, top: Chart) {
 	if let (Kind::Map(b), Kind::Map(t)) = (&mut base.kind, top.kind) {
+		b.rings = t.rings;
 		b.points = t.points;
 		b.groups = t.groups;
 		if !t.note.is_empty() {
