@@ -22,8 +22,8 @@ enum Source {
 
 /// What the password window holds. Nothing here is written to disk.
 #[derive(Default)]
-struct Lock {
-	password: String,
+pub struct Lock {
+	pub password: String,
 	salt: String,
 	init_vector: String,
 	iterations: String,
@@ -35,7 +35,31 @@ fn some(s: &str) -> Option<&str> {
 }
 
 impl Lock {
-	fn options(&self) -> Result<CryptoOptions<'_>, String> {
+	/// A lock with Epi Info 7's defaults (4 iterations).
+	pub fn new() -> Self {
+		Self { iterations: "4".into(), ..Self::default() }
+	}
+
+	/// CDC's advanced settings, folded: only if the sender changed them.
+	pub fn advanced_ui(&mut self, ui: &mut egui::Ui) {
+		let lock = self;
+		egui::CollapsingHeader::new("Advanced").default_open(false).show(ui, |ui| {
+			ui.label("Only if both offices set their own in Epi Info 7.");
+			egui::Grid::new("package-advanced").num_columns(2).show(ui, |ui| {
+				ui.label("Salt (32 characters)");
+				ui.text_edit_singleline(&mut lock.salt);
+				ui.end_row();
+				ui.label("Init vector (16 characters)");
+				ui.text_edit_singleline(&mut lock.init_vector);
+				ui.end_row();
+				ui.label("Iterations (1–100)");
+				ui.text_edit_singleline(&mut lock.iterations);
+				ui.end_row();
+			});
+		});
+	}
+
+	pub fn options(&self) -> Result<CryptoOptions<'_>, String> {
 		let iterations = match self.iterations.trim() {
 			"" => 4,
 			t => t.parse().map_err(|_| "Iterations must be a number from 1 to 100.")?,
@@ -81,8 +105,7 @@ impl RecordImport {
 
 	/// A data package: the password is asked in the window.
 	pub fn package(path: &Path, target: &str) -> Self {
-		let lock = Lock { iterations: "4".into(), ..Lock::default() };
-		Self::new(Source::Package { package: None, lock }, path, target)
+		Self::new(Source::Package { package: None, lock: Lock::new() }, path, target)
 	}
 
 	fn new(source: Source, path: &Path, target: &str) -> Self {
@@ -214,20 +237,7 @@ impl RecordImport {
 			field.request_focus();
 		}
 		let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-		egui::CollapsingHeader::new("Advanced").default_open(false).show(ui, |ui| {
-			ui.label("Only if the sender changed them in Epi Info 7.");
-			egui::Grid::new("package-advanced").num_columns(2).show(ui, |ui| {
-				ui.label("Salt (32 characters)");
-				ui.text_edit_singleline(&mut lock.salt);
-				ui.end_row();
-				ui.label("Init vector (16 characters)");
-				ui.text_edit_singleline(&mut lock.init_vector);
-				ui.end_row();
-				ui.label("Iterations (1–100)");
-				ui.text_edit_singleline(&mut lock.iterations);
-				ui.end_row();
-			});
-		});
+		lock.advanced_ui(ui);
 		self.error_ui(ui);
 		ui.horizontal(|ui| {
 			if ui.button("Open").clicked() || entered {
