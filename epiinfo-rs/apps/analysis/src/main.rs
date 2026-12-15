@@ -1818,7 +1818,7 @@ fn main() -> eframe::Result {
 		}
 	}
 	let options = eframe::NativeOptions {
-		viewport: egui::ViewportBuilder::default()
+		viewport: epi_ui::viewport()
 			.with_title("Analysis — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([900.0, 600.0]),

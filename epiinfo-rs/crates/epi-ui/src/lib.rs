@@ -13,6 +13,17 @@ pub mod recent;
 pub mod report;
 pub mod settings;
 
+/// A Sieben window: the little egret as its icon, and one id for all five
+/// programs, the same as the menu entry (epi-info.desktop), so the desktop
+/// shows every window under that icon.
+pub fn viewport() -> eframe::egui::ViewportBuilder {
+	let png = include_bytes!("../assets/app-icon/epi-info-sieben-256.png");
+	let icon = eframe::icon_data::from_png_bytes(png).unwrap_or_default();
+	eframe::egui::ViewportBuilder::default()
+		.with_icon(std::sync::Arc::new(icon))
+		.with_app_id("epi-info")
+}
+
 pub fn text_box<'a>(
 	ui: &eframe::egui::Ui,
 	text: &'a mut dyn eframe::egui::TextBuffer,

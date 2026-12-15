@@ -294,7 +294,7 @@ fn main() -> eframe::Result {
 		("StatCalc", "statcalc")
 	};
 	let options = eframe::NativeOptions {
-		viewport: egui::ViewportBuilder::default()
+		viewport: epi_ui::viewport()
 			.with_title(format!("{name} — Epi Info Sieben"))
 			.with_inner_size([1200.0, 750.0])
 			.with_min_inner_size([820.0, 580.0]),

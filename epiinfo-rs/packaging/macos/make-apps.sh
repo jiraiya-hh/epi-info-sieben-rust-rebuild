@@ -6,7 +6,8 @@ mkdir -p "$out"
 name="Epi Info Sieben"
 exe=epi-info
 app="$out/$name.app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$(dirname "$0")/epi-info-sieben.icns" "$app/Contents/Resources/"
 for tool in epi-info epi-enter epi-analysis epi-dashboard epi-statcalc; do
   cp "$bin/$tool" "$app/Contents/MacOS/$tool"
 done
@@ -19,6 +20,7 @@ done
   <key>CFBundleName</key><string>$name</string>
   <key>CFBundleDisplayName</key><string>$name</string>
   <key>CFBundleIdentifier</key><string>org.epiinfo-rust.$exe</string>
+  <key>CFBundleIconFile</key><string>epi-info-sieben</string>
   <key>CFBundleExecutable</key><string>$exe</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>

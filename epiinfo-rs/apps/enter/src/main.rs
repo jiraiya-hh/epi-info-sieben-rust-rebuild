@@ -4058,7 +4058,7 @@ fn main() -> eframe::Result {
 			.map_err(|e| eframe::Error::AppCreation(e.into()));
 	}
 	let options = eframe::NativeOptions {
-		viewport: egui::ViewportBuilder::default()
+		viewport: epi_ui::viewport()
 			.with_title("Enter — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),

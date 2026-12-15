@@ -740,7 +740,7 @@ fn main() -> eframe::Result {
 		}
 	}
 	let options = eframe::NativeOptions {
-		viewport: egui::ViewportBuilder::default()
+		viewport: epi_ui::viewport()
 			.with_title("Epi Info Sieben")
 			// a compact start window, as Epi Info 7's: no maximise, so the
 			// desktop does not stretch it to fill the screen

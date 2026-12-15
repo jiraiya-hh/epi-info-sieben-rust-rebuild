@@ -97,6 +97,7 @@ jobs:
           mkdir -p "dist/epiinfo-sieben-${VERSION}"
           for p in epi-info epi-enter epi-analysis epi-dashboard epi-statcalc epi; do cp "target/release/$p" "dist/epiinfo-sieben-${VERSION}/"; done
           cp packaging/linux/*.desktop packaging/linux/install.sh packaging/linux/README.txt "dist/epiinfo-sieben-${VERSION}/"
+          cp -r packaging/linux/icons "dist/epiinfo-sieben-${VERSION}/"
           OUT="dist/epiinfo-sieben-${VERSION}"
           # licence, notice (independent of CDC), libraries' licences, fonts
           (python3 packaging/third_party.py || python packaging/third_party.py) > "$OUT/THIRD-PARTY-LICENSES.txt"
