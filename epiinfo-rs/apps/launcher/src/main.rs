@@ -145,7 +145,7 @@ struct Shot {
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
 const TILE_W: f32 = 251.0;
 /// The start window: two tile rows, the analysis row and two recent projects.
-const START_SIZE: egui::Vec2 = egui::vec2(720.0, 620.0);
+const START_SIZE: egui::Vec2 = egui::vec2(720.0, 632.0);
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 13.0;
 /// Widest the title and Recent projects column grows: the card grid, so the
@@ -858,13 +858,20 @@ mod tests {
 		];
 		ctx.set_zoom_factor(1.0);
 		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
-		let mut output = ctx.run_ui(
-			egui::RawInput { screen_rect: Some(screen), ..Default::default() },
-			|ui| {
-				egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
-				egui::CentralPanel::default().show(ui, |ui| app.home(ui, &ctx));
-			},
-		);
+		// two frames, as on screen: the first sizes the panels from a guess
+		let mut frame = || {
+			ctx.run_ui(
+				egui::RawInput { screen_rect: Some(screen), ..Default::default() },
+				|ui| {
+					egui::Panel::bottom("status")
+						.show(ui, |ui| app.status_bar(ui));
+					egui::CentralPanel::default()
+						.show(ui, |ui| app.home(ui, &ctx));
+				},
+			)
+		};
+		frame().textures_delta.clear();
+		let mut output = frame();
 		output.textures_delta.clear();
 		let mut recent_rows = 0;
 		for shape in &output.shapes {

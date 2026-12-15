@@ -17,7 +17,7 @@ pub const SPACE_S: f32 = 4.0;
 pub const SPACE: f32 = 8.0;
 pub const SPACE_L: f32 = 16.0;
 pub const SPACE_XL: f32 = 24.0;
-pub const RADIUS: u8 = 4;
+pub const RADIUS: u8 = 6;
 
 /// Use the Myanmar face's own line height when stacked marks need it.
 pub fn entry_font(ui: &egui::Ui, text: &str) -> FontId {
@@ -101,6 +101,8 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 		.into();
 		style.spacing.item_spacing = egui::Vec2::splat(SPACE);
 		style.spacing.scroll = scroll_style();
+		// room round a button's words (egui's 4 × 1 crowds them), on the 4-pt grid
+		style.spacing.button_padding = egui::vec2(10.0, 4.0);
 	});
 	let high = crate::settings::dir().is_some_and(|d| d.join("high-contrast").exists());
 	apply_contrast(ctx, high);

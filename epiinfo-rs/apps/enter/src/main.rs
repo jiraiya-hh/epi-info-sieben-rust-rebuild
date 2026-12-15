@@ -799,8 +799,11 @@ impl App {
 	fn mode_switch(&mut self, ui: &mut egui::Ui) {
 		let before = self.mode;
 		let mut to = self.mode;
-		ui.selectable_value(&mut to, Mode::Enter, "Enter data");
-		ui.selectable_value(&mut to, Mode::Design, "Design form");
+		epi_ui::segmented(
+			ui,
+			&mut to,
+			&[(Mode::Enter, "Enter data"), (Mode::Design, "Design form")],
+		);
 		// design → entry: the field being edited is saved first;
 		// entry → design with unsaved typing: ask, never refuse silently
 		if to == Mode::Design && before == Mode::Enter {
@@ -1178,28 +1181,44 @@ Backup file: {}",
 	}
 
 	fn record_navigation(&mut self, ui: &mut egui::Ui, pos: &str, n: usize) {
-		if ui.add(icons::icon_button(ui, Icon::ChevronsLeft))
-			.on_hover_text("First record")
-			.clicked() && n > 0
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronsLeft,
+			icons::Size::Small,
+		)))
+		.on_hover_text("First record")
+		.clicked() && n > 0
 		{
 			self.act("First record", |e| e.go(Position::Record(0)));
 		}
-		if ui.add(icons::icon_button(ui, Icon::ChevronLeft))
-			.on_hover_text("Previous record (Page Up)")
-			.clicked()
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronLeft,
+			icons::Size::Small,
+		)))
+		.on_hover_text("Previous record (Page Up)")
+		.clicked()
 		{
 			self.act("Previous record", Entry::previous);
 		}
 		ui.label(pos);
-		if ui.add(icons::icon_button(ui, Icon::ChevronRight))
-			.on_hover_text("Next record (Page Down)")
-			.clicked()
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronRight,
+			icons::Size::Small,
+		)))
+		.on_hover_text("Next record (Page Down)")
+		.clicked()
 		{
 			self.act("Next record", Entry::next);
 		}
-		if ui.add(icons::icon_button(ui, Icon::ChevronsRight))
-			.on_hover_text("Last record")
-			.clicked() && n > 0
+		if ui.add(egui::Button::new(icons::image(
+			ui,
+			Icon::ChevronsRight,
+			icons::Size::Small,
+		)))
+		.on_hover_text("Last record")
+		.clicked() && n > 0
 		{
 			self.act("Last record", |e| e.go(Position::Record(e.records.len() - 1)));
 		}
@@ -1224,12 +1243,10 @@ Backup file: {}",
 				ui.label(egui::RichText::new(&name).strong());
 				ui.separator();
 			}
-			if ui.selectable_label(
-				self.find.is_some(),
-				(icons::image(ui, Icon::Search, icons::Size::Small), "Find…"),
-			)
-			.on_hover_text("Find records (Ctrl+F)")
-			.clicked()
+			let find = (icons::image(ui, Icon::Search, icons::Size::Small), "Find…");
+			if ui.add(egui::Button::new(find).selected(self.find.is_some()))
+				.on_hover_text("Find records (Ctrl+F)")
+				.clicked()
 			{
 				self.toggle_find();
 			}
