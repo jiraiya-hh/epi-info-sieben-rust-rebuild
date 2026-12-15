@@ -901,6 +901,7 @@ fn restore(e: &mut Entry, target: &StoredField) -> Result<(), epi_data::DataErro
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum FieldAction {
 	Properties,
+	CheckCode,
 	Delete,
 	Copy,
 	Cut,
@@ -969,6 +970,7 @@ fn field_menu(r: &egui::Response, several: bool) -> (Option<FieldAction>, Option
 		}
 		for (label, value) in [
 			("Properties", FieldAction::Properties),
+			("Check Code…", FieldAction::CheckCode),
 			("Delete", FieldAction::Delete),
 			("Copy", FieldAction::Copy),
 			("Cut", FieldAction::Cut),
@@ -1011,6 +1013,18 @@ fn apply_field_action(
 			draft.beside = epi_data::project::beside_previous(&e.form, i);
 			d.open(draft);
 			d.panel = true;
+		}
+		FieldAction::CheckCode => {
+			let name = f.def.name.clone();
+			if crate::design::leave(e, d) {
+				let code = e.project.foreign_check_code(&e.form)?;
+				d.check_code = Some(crate::checkcode_edit::Editor::new(
+					e.form.view_id,
+					code,
+					crate::checkcode::Scope::Field(name),
+					crate::checkcode::When::After,
+				));
+			}
 		}
 		FieldAction::Copy => d.clipboard = vec![f.def.clone()],
 		FieldAction::Cut | FieldAction::Delete => {

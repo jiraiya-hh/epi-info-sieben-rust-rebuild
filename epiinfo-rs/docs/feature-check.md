@@ -28,6 +28,11 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] EColi: all 359 records; both pages; nothing cut off on the right at
       the normal window size (Case ID, Date of Interview visible).
 - [ ] The status line names check code that does not run (GEOCODE only).
+- [ ] Form Designer → Check Code…: pick Field Age → After; Hide writes
+      `HIDE Name` into that block; If writes `IF … THEN` / `END-IF`; a typo
+      shows "line N: …" in red; Save, close, reopen: the code is there and
+      the Rules section below it is unchanged; Enter runs it.
+- [ ] SET-REQUIRED in Record Before: a record without that field will not save.
 - [ ] More → Receive a data package: an .edp7 from Epi Info 7 opens with its
       password (a wrong one says so); Preview counts; Back up and import
       adds the records and grid rows; receiving it again updates, adds none.

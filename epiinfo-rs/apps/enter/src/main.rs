@@ -19,6 +19,9 @@ use std::sync::Arc;
 
 mod canvas;
 mod checkcode;
+mod checkcode_commands;
+mod checkcode_edit;
+mod checkcode_window;
 mod clinic;
 mod design;
 mod dictionary;
@@ -2055,6 +2058,7 @@ Backup file: {}",
 					photos: Some(&e.photos),
 					disabled: &e.cc_disabled,
 					high: &e.cc_high,
+					required: &e.cc_required,
 				},
 			)
 		});
@@ -2834,7 +2838,8 @@ fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra
 		return;
 	}
 	let prompt = d.prompt.clone();
-	let prompt = if d.required { format!("{prompt} *") } else { prompt };
+	let required = extra.required.get(i).copied().unwrap_or(d.required);
+	let prompt = if required { format!("{prompt} *") } else { prompt };
 	let font = epi_ui::fonts::entry_font(ui, &prompt);
 	let text_p = if extra.high.get(i).copied().unwrap_or(false) {
 		egui::RichText::new(prompt)
@@ -3544,9 +3549,10 @@ struct Extra<'a> {
 	counts: &'a [usize],
 	/// Pictures stored in the record, per field.
 	photos: Option<&'a std::collections::HashMap<usize, Vec<u8>>>,
-	/// Check code's DISABLE and HIGHLIGHT, per field (may be empty).
+	/// Check code's DISABLE, HIGHLIGHT and SET-REQUIRED, per field.
 	disabled: &'a [bool],
 	high: &'a [bool],
+	required: &'a [bool],
 }
 
 /// An image field: the picture, a box for a file path (or drop a picture
@@ -3987,13 +3993,42 @@ impl eframe::App for App {
 }
 
 impl App {
+	/// Closing saves the field being designed, as moving on does; if it cannot
+	/// be saved, ask before losing it. Open Check Code asks its own question.
+	fn close_requested(&mut self, ctx: &egui::Context) {
+		let check_code_unsaved = self.mode == Mode::Design
+			&& self.designer.check_code.as_ref().is_some_and(|editor| editor.changed());
+		if ctx.input(|i| i.viewport().close_requested()) && check_code_unsaved {
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			if let Some(editor) = &mut self.designer.check_code {
+				editor.ask_close = true;
+			}
+		}
+		if !ctx.input(|i| i.viewport().close_requested()) || check_code_unsaved {
+			return;
+		}
+		if self.confirm.is_some() || !self.save_current() {
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+		} else if !self.leave_design() {
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			let why = self
+				.designer
+				.message
+				.trim_start_matches("Not saved yet: ")
+				.split(". Finish it")
+				.next()
+				.unwrap_or_default()
+				.to_string();
+			self.confirm = Some(Confirm::Unsaved(why));
+		}
+	}
+
 	/// One frame of the window, without eframe's frame (tests drive it).
 	fn frame_body(&mut self, ui: &mut egui::Ui) {
 		let ctx = ui.ctx().clone();
 		// first, so full-window screens (pin, running) can be captured too
 		self.screenshot_step(&ctx);
-		// closing: save the field being designed, as moving on does; if it
-		// cannot be saved, ask before losing it
+		// A closing window or a Check Code message dismisses the map picker.
 		if ctx.input(|i| i.viewport().close_requested()) || !self.cc_dialogs.is_empty() {
 			self.pin = None;
 		}
@@ -4008,22 +4043,7 @@ impl App {
 		if message_open {
 			ui.disable();
 		}
-		if ctx.input(|i| i.viewport().close_requested()) {
-			if self.confirm.is_some() || !self.save_current() {
-				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-			} else if !self.leave_design() {
-				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-				let why = self
-					.designer
-					.message
-					.trim_start_matches("Not saved yet: ")
-					.split(". Finish it")
-					.next()
-					.unwrap_or_default()
-					.to_string();
-				self.confirm = Some(Confirm::Unsaved(why));
-			}
-		}
+		self.close_requested(&ctx);
 		if let Some((tag, p)) = self.files.take() {
 			self.file_chosen(tag, p);
 		}
@@ -4082,11 +4102,27 @@ impl App {
 				self.form_page(ui);
 			}
 		});
+		if let (Mode::Design, Some(e)) = (self.mode, self.entry.as_mut()) {
+			checkcode_window::show(&ctx, e, &mut self.designer);
+		}
 		self.cc_events(&ctx);
 		self.jump_to_problem(&ctx);
 		self.cc_dialog_window(&ctx);
 		self.cc_ask_window(&ctx);
 		self.track_recovery();
+	}
+}
+
+/// `--check-code`: the Check Code window open (for screenshots).
+fn open_check_code(app: &mut App, open: bool) {
+	let Some(e) = app.entry.as_ref().filter(|_| open) else { return };
+	if let Ok(code) = e.project.foreign_check_code(&e.form) {
+		app.designer.check_code = Some(checkcode_edit::Editor::new(
+			e.form.view_id,
+			code,
+			checkcode::Scope::Form,
+			checkcode::When::After,
+		));
 	}
 }
 
@@ -4180,8 +4216,7 @@ fn main() -> eframe::Result {
 		(None, None, None, None, false, 1usize);
 	let mut find_q: Option<String> = None;
 	let mut pin_at: Option<String> = None;
-	let mut tab_order = false;
-	let mut field_picker = false;
+	let (mut tab_order, mut field_picker, mut check_code) = (false, false, false);
 	let mut demo = false;
 	let mut import: Option<String> = None;
 	let mut select: Option<String> = None;
@@ -4194,6 +4229,7 @@ fn main() -> eframe::Result {
 			"--design" => design = true,
 			"--tab-order" => tab_order = true,
 			"--field-picker" => field_picker = true,
+			"--check-code" => check_code = true,
 			// --select A,B: those fields selected on the canvas (for screenshots)
 			"--select" => select = args.next(),
 			// the start window's "Try the sample project"
@@ -4259,7 +4295,8 @@ fn main() -> eframe::Result {
 			if demo {
 				app.open_demo();
 			}
-			start_page(&mut app, page, design, tab_order, field_picker);
+			start_page(&mut app, page, design || check_code, tab_order, field_picker);
+			open_check_code(&mut app, check_code);
 			screenshot_state(
 				&mut app,
 				select.as_deref(),

@@ -249,10 +249,11 @@ pub struct Entry {
 	/// The form's own Epi Info check code (not our rules), and its state.
 	pub cc: crate::checkcode::Program,
 	pub cc_vars: Vec<(String, String)>,
-	/// Per field: disabled, hidden, highlighted by check code.
+	/// Per field: disabled, hidden, highlighted or required by check code.
 	pub cc_disabled: Vec<bool>,
 	pub cc_hidden: Vec<bool>,
 	pub cc_high: Vec<bool>,
+	pub cc_required: Vec<bool>,
 	/// What runs left for the window to do: messages, GOTO, NEWRECORD…
 	pub cc_out: crate::checkcode::Effects,
 	/// Where the waiting DIALOG question's block runs (for its GOTO rule).
@@ -684,6 +685,7 @@ impl Entry {
 			cc_disabled: Vec::new(),
 			cc_hidden: Vec::new(),
 			cc_high: Vec::new(),
+			cc_required: Vec::new(),
 			cc_out: Default::default(),
 			cc_pending_scope: None,
 			shown: next_shown(),
@@ -990,12 +992,22 @@ impl Entry {
 		v
 	}
 
-	/// Every field enabled, shown, not highlighted (a record opens).
+	/// The form with check code's SET-REQUIRED / SET-NOT-REQUIRED applied,
+	/// for the checks a save makes.
+	fn form_as_run(&self) -> Form {
+		let mut form = self.form.clone();
+		for (f, required) in form.fields.iter_mut().zip(&self.cc_required) {
+			f.def.required = *required;
+		}
+		form
+	}
+
+	/// Every field enabled, shown, not highlighted, with its original required flag.
 	pub fn cc_reset(&mut self) {
-		let n = self.form.fields.len();
-		self.cc_disabled = vec![false; n];
-		self.cc_hidden = vec![false; n];
-		self.cc_high = vec![false; n];
+		self.cc_disabled = vec![false; self.form.fields.len()];
+		self.cc_hidden = vec![false; self.form.fields.len()];
+		self.cc_high = vec![false; self.form.fields.len()];
+		self.cc_required = self.form.fields.iter().map(|f| f.def.required).collect();
 	}
 
 	/// Run a block of the form's check code on the record shown.
@@ -1083,6 +1095,11 @@ impl Entry {
 		for (n, on) in &fx.highlighted {
 			if let Some(i) = pos(n) {
 				self.cc_high[i] = *on;
+			}
+		}
+		for (n, on) in &fx.required {
+			if let Some(i) = pos(n) {
+				self.cc_required[i] = *on;
 			}
 		}
 		let out = &mut self.cc_out;
@@ -1191,7 +1208,7 @@ impl Entry {
 			})
 			.filter_map(|(i, f)| grid_problem(&f.def, &self.buf[i]).map(|m| (i, m)))
 			.collect();
-		let vals = match values_shown(&self.form, &self.buf, &shown) {
+		let vals = match values_shown(&self.form_as_run(), &self.buf, &shown) {
 			Ok(v) if grid_errs.is_empty() => v,
 			Ok(_) => return Err(grid_errs),
 			Err(mut e) => {
@@ -1294,6 +1311,7 @@ impl Entry {
 			self.cc_disabled.clone(),
 			self.cc_hidden.clone(),
 			self.cc_high.clone(),
+			self.cc_required.clone(),
 			self.cc_out.clone(),
 			self.codes_seen.clone(),
 		);
@@ -1309,6 +1327,7 @@ impl Entry {
 					self.cc_disabled,
 					self.cc_hidden,
 					self.cc_high,
+					self.cc_required,
 					self.cc_out,
 					self.codes_seen,
 				) = before;
@@ -1321,7 +1340,7 @@ impl Entry {
 		};
 		let grids = self.grid_values();
 		let (gid, records) = match self.project.save_with_details(
-			&self.form,
+			&self.form_as_run(),
 			gid.as_deref(),
 			&vals,
 			&grids,
@@ -1335,6 +1354,7 @@ impl Entry {
 					self.cc_disabled,
 					self.cc_hidden,
 					self.cc_high,
+					self.cc_required,
 					self.cc_out,
 					self.codes_seen,
 				) = before;
@@ -2044,6 +2064,33 @@ mod tests {
 		e.cc_run(&Scope::Field("NextPage".into()), When::Click);
 		assert_eq!(e.cc_out.goto.as_deref(), Some("2"));
 		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn set_required_changes_validation_for_each_record() {
+		let mut e = demo("cc-required.db");
+		e.cc = crate::checkcode::parse(
+			"Record\n\tBefore\n\t\tSET-NOT-REQUIRED CaseID\n\t\tSET-REQUIRED Name\n\tEnd-Before\nEnd-Record",
+			"Outbreak",
+		);
+		assert!(e.cc.skipped().is_empty(), "{:?}", e.cc.skipped());
+		e.go(Position::New).unwrap();
+		e.cc_run(&crate::checkcode::Scope::Record, crate::checkcode::When::Before);
+		set(&mut e, "Age", "30");
+		let name = e.form.fields.iter().position(|f| f.def.name == "Name").unwrap();
+		let case_id = e.form.fields.iter().position(|f| f.def.name == "CaseID").unwrap();
+		assert!(!e.save().unwrap());
+		assert!(
+			e.errors.iter()
+				.any(|(i, message)| *i == name && message == "Name is required"),
+			"{:?}",
+			e.errors
+		);
+		assert!(!e.cc_required[case_id] && e.cc_required[name]);
+		set(&mut e, "Name", "Alice");
+		assert!(e.save().unwrap(), "{:?}", e.errors);
+		assert!(!e.cc_required[case_id] && e.cc_required[name]);
+		assert_eq!(get(&e, "Name"), "Alice");
 	}
 
 	/// Record After on a save that fails: its change is undone, so the

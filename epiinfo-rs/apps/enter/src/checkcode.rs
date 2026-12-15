@@ -8,8 +8,9 @@
 //!   `Click` when a box, option or list is chosen.
 //!
 //! Commands run: IF … THEN … ELSE … END(-IF), ASSIGN, CLEAR, ENABLE,
-//! DISABLE, HIDE, UNHIDE, HIGHLIGHT, UNHIGHLIGHT, GOTO, DIALOG (a message or a question),
-//! DEFINE and QUIT. Anything else (GEOCODE) is listed,
+//! DISABLE, HIDE, UNHIDE, HIGHLIGHT, UNHIGHLIGHT, GOTO, DIALOG (a message or
+//! a question), DEFINE, SET-REQUIRED, SET-NOT-REQUIRED, AUTOSEARCH, NEWRECORD,
+//! BEEP and QUIT. Other commands (GEOCODE) are listed,
 //! not run, so the designer can say what is missing. Expressions are the
 //! Analysis language's (same functions, `(+)` `(-)` `(.)`).
 //!
@@ -66,6 +67,7 @@ pub enum Stmt {
 	Enable(Vec<String>, bool),
 	Hide(Vec<String>, bool),
 	Highlight(Vec<String>, bool),
+	SetRequired(Vec<String>, bool),
 	/// A field, or a page (`[Page name]` or its number).
 	Goto(String),
 	Dialog {
@@ -165,7 +167,7 @@ impl Program {
 	}
 }
 
-fn same_scope(a: &Scope, b: &Scope) -> bool {
+pub(crate) fn same_scope(a: &Scope, b: &Scope) -> bool {
 	match (a, b) {
 		(Scope::Record, Scope::Record) | (Scope::Form, Scope::Form) => true,
 		(Scope::Page(x), Scope::Page(y))
@@ -176,7 +178,7 @@ fn same_scope(a: &Scope, b: &Scope) -> bool {
 }
 
 /// Drop a `//` comment (not inside quotes).
-fn strip_comment(line: &str) -> &str {
+pub(crate) fn strip_comment(line: &str) -> &str {
 	let mut quoted = false;
 	let b = line.as_bytes();
 	for k in 0..b.len() {
@@ -403,6 +405,9 @@ fn statement(word: &str, rest: &str, line: &str, form: &str) -> Result<Option<St
 		"ENABLE" | "DISABLE" => Stmt::Enable(fields(), word == "ENABLE"),
 		"HIDE" | "UNHIDE" => Stmt::Hide(fields(), word == "HIDE"),
 		"HIGHLIGHT" | "UNHIGHLIGHT" => Stmt::Highlight(fields(), word == "HIGHLIGHT"),
+		"SET-REQUIRED" | "SET-NOT-REQUIRED" => {
+			Stmt::SetRequired(fields(), word == "SET-REQUIRED")
+		}
 		"GOTO" => Stmt::Goto(own(&unbracket(rest), form)),
 		"DIALOG" => match dialog(rest) {
 			Some((text, title)) => Stmt::Dialog { text, title },
@@ -663,7 +668,7 @@ fn implicit_assign(line: &str) -> bool {
 }
 
 /// Drop `/* … */` comments (not inside quotes), keeping line breaks.
-fn drop_block_comments(code: &str) -> String {
+pub(crate) fn drop_block_comments(code: &str) -> String {
 	let mut out = String::with_capacity(code.len());
 	let mut chars = code.chars().peekable();
 	let (mut quoted, mut inside) = (false, false);
@@ -889,6 +894,7 @@ pub struct Effects {
 	pub enabled: Vec<(String, bool)>,
 	pub hidden: Vec<(String, bool)>,
 	pub highlighted: Vec<(String, bool)>,
+	pub required: Vec<(String, bool)>,
 	/// Field or page to go to.
 	pub goto: Option<String>,
 	/// Messages to show (title, text).
@@ -1221,6 +1227,7 @@ fn exec(
 			Stmt::Enable(ns, on) => set(&mut fx.enabled, ns, *on),
 			Stmt::Hide(ns, on) => set(&mut fx.hidden, ns, *on),
 			Stmt::Highlight(ns, on) => set(&mut fx.highlighted, ns, *on),
+			Stmt::SetRequired(ns, on) => set(&mut fx.required, ns, *on),
 			Stmt::Goto(t) => fx.goto = Some(t.clone()),
 			Stmt::Dialog { text, title } => {
 				fx.dialogs.push((title.clone(), text.clone()))
@@ -1338,6 +1345,93 @@ End-Field
 				list.push(w);
 			}
 		}
+	}
+
+	#[test]
+	fn source_blocks_round_trip_cholera_code() {
+		let found = crate::checkcode_edit::blocks(CODE);
+		assert_eq!(found.len(), 4);
+		assert_eq!(found[0].scope, Scope::Page("General Demographics".into()));
+		assert_eq!(found[1].scope, Scope::Field("DOB".into()));
+		assert_eq!(found[2].when, When::Click);
+		for block in found {
+			let same = crate::checkcode_edit::set_block(
+				CODE,
+				&block.scope,
+				block.when,
+				&block.text,
+			);
+			assert_eq!(same, CODE);
+		}
+		let changed = crate::checkcode_edit::set_block(
+			CODE,
+			&Scope::Field("DOB".into()),
+			When::After,
+			"\t\tBEEP\n",
+		);
+		assert!(changed.contains("Field DOB\n\tAfter\n\t\tBEEP\n\tEnd-After"));
+		assert!(!changed.contains("the age from the dates"));
+		assert!(changed.contains("GEOCODE Address, Lat, Lon"));
+	}
+
+	#[test]
+	fn source_editor_adds_a_block_in_epi_info_layout() {
+		let added = crate::checkcode_edit::set_block(
+			CODE,
+			&Scope::Field("Age".into()),
+			When::After,
+			"BEEP\nDIALOG \"Done\"",
+		);
+		assert!(added.starts_with(CODE));
+		assert!(added.ends_with(
+			"\nField Age\n\tAfter\n\t\tBEEP\n\t\tDIALOG \"Done\"\n\tEnd-After\nEnd-Field\n"
+		));
+		let parsed = parse(&added, "Case");
+		assert_eq!(parsed.blocks.len(), 5);
+		assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+	}
+
+	#[test]
+	fn source_editor_emptying_a_block_removes_it() {
+		let removed = crate::checkcode_edit::set_block(
+			CODE,
+			&Scope::Field("dob".into()),
+			When::After,
+			" \n",
+		);
+		assert!(removed.contains("Field DOB\nEnd-Field"));
+		assert!(!removed.contains("the age from the dates"));
+		assert!(removed.contains("GEOCODE Address, Lat, Lon"));
+		assert_eq!(crate::checkcode_edit::blocks(&removed).len(), 3);
+	}
+
+	#[test]
+	fn check_code_editor_keeps_unsaved_blocks_when_switching() {
+		let dob = Scope::Field("DOB".into());
+		let ill = Scope::Field("Ill".into());
+		let mut editor = crate::checkcode_edit::Editor::new(
+			1,
+			CODE.into(),
+			dob.clone(),
+			When::After,
+		);
+		assert!(!editor.changed());
+		*editor.body() = "\t\tBEEP\n".into();
+		editor.select(ill, When::Click);
+		assert!(editor.current_code().contains("Field DOB\n\tAfter\n\t\tBEEP"));
+		editor.select(dob, When::After);
+		assert_eq!(editor.body(), "\t\tBEEP\n");
+		assert!(editor.changed());
+		editor.mark_saved();
+		assert!(!editor.changed());
+	}
+
+	#[test]
+	fn check_code_problems_point_to_their_source_line() {
+		let code = "Field Age\n\tAfter\n\t\tASSIGN Age =\n\tEnd-After\nEnd-Field";
+		let problems = crate::checkcode_edit::problems(code, "Case");
+		assert_eq!(problems.len(), 1);
+		assert_eq!(problems[0].0, 3);
 	}
 
 	#[test]
