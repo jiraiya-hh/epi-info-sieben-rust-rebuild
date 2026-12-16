@@ -19,6 +19,17 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release (in progress)
 
+Nothing yet.
+
+## Release notes for 0.1.16
+
+Sieben in Spanish, French and Portuguese, Epi Info 7 maps and templates,
+epidemiology on the map, and an egret of its own.
+
+- A new icon, a little egret, on every window, the menus and the Windows
+  and Mac apps. The start window carries a one-line egret that writes
+  "epi"; tool titles sit level with their icons, and the Analyze Data band
+  runs across the window.
 - Dashboard opens Epi Info 7 maps (.map7) as point and shaded-area cards.
   Save keeps them as a .pgm beside the original. Street backgrounds stay
   off until you choose them.
@@ -67,39 +78,6 @@ check code written by choosing, and a child's growth chart from Enter.
   or add new ones only.
 - Analysis: Print the output, and bookmark (☆) a result to keep it at
   the top of History during a briefing.
-
-## Release notes for 0.1.14
-
-More statistics checked against R, a Form Designer that feels like a
-drawing tool, and a start window as plain as Epi Info 7's.
-
-- **More statistics in Classic Analysis**, each checked against R:
-  - normal Q–Q plots (`GRAPH … GRAPHTYPE="Normal Q-Q"`) and the
-    Shapiro–Wilk test in MEANS;
-  - residual plots after REGRESS (`RESIDUALS`), as R's `plot(lm)`;
-  - Tukey HSD after a MEANS with groups: each pair of groups, with
-    adjusted p-values and 95% confidence intervals;
-  - a partial F-test for each categorical predictor in REGRESS;
-  - effect sizes: Cohen's d for paired data, η² for one-way ANOVA,
-    Cramér's V in TABLES;
-  - a bootstrap confidence interval for Spearman's rho, seeded so the same
-    data give the same interval.
-- **The Form Designer page.** Guides and snapping as in draw.io while you
-  move or resize a field; the page gets the most room; Properties sit
-  beside it; right-click adds a field where you clicked. Print a blank form
-  from Enter.
-- **The start window, as Epi Info 7's.** Four tiles and the Analyze Data
-  band in a small window, white with a light grey. Nutritional
-  anthropometry moved to **Tools**: Epi Info 7 has no start button for it.
-- **A cleaner look.** White and neutral grey instead of a blue tint; one
-  app bar in every tool; Lucide icons; striped result tables you can copy
-  as text.
-- **Smaller things.** Every tool has Help → About and Tools → Options.
-  Enter imports Epi Info 7 records with a preview, and opens at the first
-  record. Classic Analysis has Back, Next and History for this session's
-  output, and Print Program. Linear Regression now heads Advanced
-  Statistics, as in Epi Info 7. In StatCalc, right-click a result to print
-  it or save it as a picture.
 
 ## What's in it
 

@@ -4,6 +4,39 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.14
+
+More statistics checked against R, a Form Designer that feels like a
+drawing tool, and a start window as plain as Epi Info 7's.
+
+- **More statistics in Classic Analysis**, each checked against R:
+  - normal Q–Q plots (`GRAPH … GRAPHTYPE="Normal Q-Q"`) and the
+    Shapiro–Wilk test in MEANS;
+  - residual plots after REGRESS (`RESIDUALS`), as R's `plot(lm)`;
+  - Tukey HSD after a MEANS with groups: each pair of groups, with
+    adjusted p-values and 95% confidence intervals;
+  - a partial F-test for each categorical predictor in REGRESS;
+  - effect sizes: Cohen's d for paired data, η² for one-way ANOVA,
+    Cramér's V in TABLES;
+  - a bootstrap confidence interval for Spearman's rho, seeded so the same
+    data give the same interval.
+- **The Form Designer page.** Guides and snapping as in draw.io while you
+  move or resize a field; the page gets the most room; Properties sit
+  beside it; right-click adds a field where you clicked. Print a blank form
+  from Enter.
+- **The start window, as Epi Info 7's.** Four tiles and the Analyze Data
+  band in a small window, white with a light grey. Nutritional
+  anthropometry moved to **Tools**: Epi Info 7 has no start button for it.
+- **A cleaner look.** White and neutral grey instead of a blue tint; one
+  app bar in every tool; Lucide icons; striped result tables you can copy
+  as text.
+- **Smaller things.** Every tool has Help → About and Tools → Options.
+  Enter imports Epi Info 7 records with a preview, and opens at the first
+  record. Classic Analysis has Back, Next and History for this session's
+  output, and Print Program. Linear Regression now heads Advanced
+  Statistics, as in Epi Info 7. In StatCalc, right-click a result to print
+  it or save it as a picture.
+
 ## Release notes for 0.1.13
 
 Forms made in Epi Info 7 now look and work as they did there.
