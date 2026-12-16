@@ -356,6 +356,28 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	ui.add_space(16.0);
 	epi_ui::section(ui, tr("Statistical tests"));
 	ui.add_space(4.0);
+	tests_grid(ui, r);
+
+	ui.add_space(12.0);
+	if r.exact.is_none() {
+		ui.label(RichText::new(tr(
+			"Exact tests are not computed: a row or column is empty.",
+		))
+		.weak());
+	}
+	if r.lowest_expected < 5.0 {
+		ui.colored_label(
+			ui.visuals().warn_fg_color,
+			format!(
+				"An expected cell count is {:.2} (below 5). Use the exact results.",
+				r.lowest_expected
+			),
+		);
+	}
+}
+
+/// Chi-square, mid-p and Fisher tests for one 2 x 2 table.
+fn tests_grid(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	egui::Grid::new("tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
 		ui,
 		|ui| {
@@ -390,23 +412,6 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 			}
 		},
 	);
-
-	ui.add_space(12.0);
-	if r.exact.is_none() {
-		ui.label(RichText::new(tr(
-			"Exact tests are not computed: a row or column is empty.",
-		))
-		.weak());
-	}
-	if r.lowest_expected < 5.0 {
-		ui.colored_label(
-			ui.visuals().warn_fg_color,
-			format!(
-				"An expected cell count is {:.2} (below 5). Use the exact results.",
-				r.lowest_expected
-			),
-		);
-	}
 }
 
 fn estimate_row(ui: &mut egui::Ui, name: &str, e: &Estimate, method: &str) {
