@@ -1450,7 +1450,7 @@ impl Project {
 			def: FieldDef {
 				// a check box from Epi Info 7 has no question of its own: its
 				// text is drawn beside the box, so it stands where the box is
-				prompt_position: (r[22].int() == Some(1)).then(|| {
+				prompt_position: placed(r, kind).then(|| {
 					match (r[23].real(), r[24].real()) {
 						(None, None) if kind == FieldType::Checkbox => (
 							r[15].real().unwrap_or(0.0),
@@ -3584,5 +3584,17 @@ impl Project {
 			.iter()
 			.filter(|r| !r.deleted && r.fkey.as_deref() == Some(parent))
 			.count())
+	}
+}
+
+/// A field placed by hand. Sieben marks each field 0 or 1; no mark at all is
+/// a field straight from Epi Info 7, placed where its positions say.
+fn placed(r: &[Val], kind: FieldType) -> bool {
+	match r[22].int() {
+		Some(mark) => mark == 1,
+		None => {
+			kind == FieldType::Checkbox
+				|| (r[23].real().is_some() && r[24].real().is_some())
+		}
 	}
 }

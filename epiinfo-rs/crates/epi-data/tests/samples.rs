@@ -420,3 +420,25 @@ fn jetdb_matches_mdbtools_on_every_sample() {
 		problems.iter().take(15).cloned().collect::<Vec<_>>().join("\n")
 	);
 }
+
+/// A field straight from Epi Info 7 (no Sieben placement mark) keeps its
+/// place: the Designer draws it and Enter lays it out where EI7 put it.
+#[test]
+fn ei7_fields_without_a_placement_mark_keep_their_place() {
+	let mdb = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+		.join("../../../cdc-epi-info-7/Epi.Core/Projects/EColi/EColi.mdb");
+	if !mdb.is_file() {
+		return;
+	}
+	use epi_data::project::Project;
+	let dest = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ecoli-unmarked.db");
+	let _ = std::fs::remove_file(&dest);
+	drop(Project::import_mdb(&mdb, &dest).unwrap());
+	let conn = rusqlite::Connection::open(&dest).unwrap();
+	conn.execute("UPDATE metaFields SET ManualPlacement = NULL", []).unwrap();
+	drop(conn);
+	let p = Project::open(&dest).unwrap();
+	let f = p.form("FoodHistory").unwrap();
+	let first = f.field("FirstName").unwrap();
+	assert!(first.def.prompt_position.is_some(), "FirstName is placed");
+}
