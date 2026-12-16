@@ -146,7 +146,7 @@ struct Shot {
 const TILE_W: f32 = 251.0;
 /// The start window: two tile rows and the Analyze Data band. Recent files
 /// are in each tool, as in Epi Info 7 (READ, Dashboard's Recent, Enter).
-const START_SIZE: egui::Vec2 = egui::vec2(720.0, 580.0);
+const START_SIZE: egui::Vec2 = egui::vec2(720.0, 510.0);
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 13.0;
 /// Widest the title column grows: the card grid, so the title and the
@@ -375,7 +375,7 @@ impl App {
 
 	/// The start page inside its column.
 	fn home_column(&mut self, ui: &mut egui::Ui) {
-		let short = ui.available_height() < 500.0;
+		let short = ui.available_height() < 440.0;
 		ui.add_space(if short { 4.0 } else { 12.0 });
 		// the egret and the name at the top left, where Epi Info 7 has its logo
 		ui.horizontal(|ui| {
@@ -392,18 +392,17 @@ impl App {
 				.size(epi_ui::fonts::SMALL)
 				.weak());
 			});
+			// top right, level with the name
+			ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+				if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
+					let ctx = ui.ctx().clone();
+					self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
+				}
+			});
 		});
 		ui.add_space(if short { 4.0 } else { 8.0 });
 
 		self.tool_tiles(ui);
-		// on the grey, under the Analyze Data tiles
-		ui.add_space(4.0);
-		ui.vertical_centered(|ui| {
-			if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
-				let ctx = ui.ctx().clone();
-				self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
-			}
-		});
 	}
 
 	/// The tools as Epi Info 7 lays them out: two columns (Create Forms,

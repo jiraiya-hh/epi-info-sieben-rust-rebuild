@@ -20,7 +20,7 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       after a few seconds.
 - [ ] Recent files are in each tool, as in Epi Info 7: Analysis READ →
       Recent data sources, Dashboard → Recent ▾, Enter's opening page.
-- [ ] Open a project… (under Analyze Data) accepts .db and Epi Info 7 .mdb / .accdb / .prj.
+- [ ] Open a project… (top right) accepts .db and Epi Info 7 .mdb / .accdb / .prj.
 
 ## 2. Enter: opening and importing
 
