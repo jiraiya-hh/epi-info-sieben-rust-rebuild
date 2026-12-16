@@ -169,6 +169,13 @@ fn two_by_two_estimates(o: &mut String, r: &epi_stats::TwoByTwoResults, level: S
 			row(o, "Risk ratio (RR)", &r.risk_ratio, "T");
 			row(o, "Risk difference (RD%)", &r.risk_difference, "T");
 			writeln!(o, "  (T = Taylor series; M = mid-p; F = Fisher exact)").unwrap();
+			if r.odds_ratio.value.is_none_or(|v| !v.is_finite() || v == 0.0) {
+				writeln!(
+					o,
+					"  (A cell is 0: the cross product divides by 0, so it is Undefined;\n   the MLE odds ratio is 0 or Infinity, and its exact limits still hold.)"
+				)
+				.unwrap();
+			}
 		}
 		StatisticsLevel::None => {}
 	}
@@ -579,6 +586,13 @@ impl FrequencyOutput {
 			]);
 		}
 		header_rows.push(rows.len());
+		rows.push(vec![group.clone(), "Mean".into(), "LCL 95%".into(), "UCL 95%".into()]);
+		for (label, d) in &m.groups {
+			let (lo, hi) = mean_ci(d)
+				.map_or(("—".into(), "—".into()), |(a, b)| (num(a), num(b)));
+			rows.push(vec![label.clone(), num(d.mean), lo, hi]);
+		}
+		header_rows.push(rows.len());
 		rows.push(vec![group, "Shapiro–Wilk W".into(), "p-value".into()]);
 		for (label, d) in &m.groups {
 			rows.push(vec![
@@ -664,7 +678,9 @@ pub fn freq_with(t: &FreqTable, show: Show) -> String {
 /// MEANS tests: t-tests (two groups), ANOVA, Bartlett and Kruskal-Wallis.
 fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests) {
 	if let Some((pooled, welch)) = t.t_tests {
-		writeln!(o, "\n  T-test (difference in means, first group minus second)").unwrap();
+		let name = |i: usize| m.groups.get(i).map_or("", |(l, _)| l.as_str());
+		writeln!(o, "\n  T-test (difference in means: {} minus {})", name(0), name(1))
+			.unwrap();
 		writeln!(
 			o,
 			"  {:<15}{:>10}{:>12}{:>12}{:>10}{:>9}{:>14}",
@@ -746,6 +762,35 @@ fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests
 }
 
 /// Shapiro–Wilk W and p for each MEANS group, as R's `shapiro.test`.
+/// The 95% confidence interval of a group's mean (t, n − 1 df), as R's
+/// t.test(x)$conf.int; none for fewer than two values.
+fn mean_ci(d: &epi_stats::means::Descriptives) -> Option<(f64, f64)> {
+	if d.obs < 2.0 || !d.std_err.is_finite() {
+		return None;
+	}
+	let t = epi_stats::dist::t_quantile_upper(0.025, d.obs - 1.0);
+	Some((d.mean - t * d.std_err, d.mean + t * d.std_err))
+}
+
+/// Each group's mean with its 95% confidence interval.
+fn means_ci(o: &mut String, m: &MeansResult, w: usize) {
+	writeln!(o, "\n  Mean with 95% confidence interval (R: t.test(x)$conf.int)").unwrap();
+	writeln!(
+		o,
+		"  {:<w$}{:>12}{:>12}{:>12}",
+		m.by.as_deref().unwrap_or(""),
+		"Mean",
+		"LCL 95%",
+		"UCL 95%"
+	)
+	.unwrap();
+	for (label, d) in &m.groups {
+		let (lo, hi) =
+			mean_ci(d).map_or(("—".into(), "—".into()), |(a, b)| (num(a), num(b)));
+		writeln!(o, "  {:<w$}{:>12}{lo:>12}{hi:>12}", label, num(d.mean)).unwrap();
+	}
+}
+
 fn means_shapiro(o: &mut String, m: &MeansResult, w: usize) {
 	writeln!(o, "\n  Shapiro–Wilk normality test (R: shapiro.test)").unwrap();
 	writeln!(o, "  {:<w$}{:>12}{:>14}", m.by.as_deref().unwrap_or(""), "W", "p").unwrap();
@@ -763,7 +808,12 @@ fn means_shapiro(o: &mut String, m: &MeansResult, w: usize) {
 }
 
 fn means_tukey_rows(rows: &mut Vec<Vec<String>>, headers: &mut Vec<usize>, m: &MeansResult) {
-	let Some(comparisons) = m.tests.as_ref().and_then(|t| t.tukey_hsd.as_deref()) else {
+	// two groups: the t-test above already compares them
+	let Some(comparisons) =
+		m.tests.as_ref()
+			.and_then(|t| t.tukey_hsd.as_deref())
+			.filter(|_| m.groups.len() > 2)
+	else {
 		return;
 	};
 	headers.push(rows.len());
@@ -887,6 +937,7 @@ pub fn means(m: &MeansResult) -> String {
 		)
 		.unwrap();
 	}
+	means_ci(&mut o, m, w);
 	means_shapiro(&mut o, m, w);
 	if m.missing > 0 {
 		writeln!(o, "  ({} records with a missing value left out)", m.missing).unwrap();
@@ -904,7 +955,7 @@ pub fn means(m: &MeansResult) -> String {
 		return o;
 	};
 	means_tests(&mut o, m, t);
-	if let Some(comparisons) = &t.tukey_hsd {
+	if let Some(comparisons) = t.tukey_hsd.as_ref().filter(|_| m.groups.len() > 2) {
 		means_tukey(&mut o, m, comparisons);
 	}
 	o
@@ -1658,11 +1709,14 @@ fn means_display_has_striped_sections_and_the_t_statistic() {
 	};
 	let result = crate::means::means(&data, "Age", None).unwrap();
 	let display = FrequencyOutput::means(0..0, &result);
-	assert_eq!(display.header_rows, [0, 1, 3, 5]);
+	assert_eq!(display.header_rows, [0, 1, 3, 5, 7]);
 	assert!(display.statistic.starts_with("T statistic "));
 	assert!(display.statistic.contains(" · df 2 · p "));
 	assert!(display.tail.is_empty());
 	assert!(!display.web_table);
+	// R: t.test(c(1, 2, 3))$conf.int = -0.4841377 4.4841377
+	let (lo, hi) = mean_ci(&result.groups[0].1).unwrap();
+	assert!((lo + 0.484_137_7).abs() < 1e-6 && (hi - 4.484_137_7).abs() < 1e-6);
 }
 
 /// One exposure's line in the attack-rate table: the 2x2 counts and the

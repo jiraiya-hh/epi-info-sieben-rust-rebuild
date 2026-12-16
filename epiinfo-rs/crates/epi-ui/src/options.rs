@@ -28,7 +28,39 @@ pub fn about_item(ui: &mut egui::Ui) {
 
 pub fn menus(ui: &mut egui::Ui) {
 	tools_menu(ui);
-	ui.menu_button(tr("Help"), about_item);
+	ui.menu_button(tr("Help"), |ui| {
+		about_item(ui);
+		guide_items(ui);
+	});
+}
+
+/// The user guide and the command reference: written to the settings
+/// folder and opened in the browser, from every program's Help.
+pub fn guide_items(ui: &mut egui::Ui) {
+	for (label, page) in [("User guide", "guide.html"), ("Command reference", "commands.html")]
+	{
+		if ui.button(tr(label)).clicked() {
+			let _ = open_guide(page);
+			ui.close();
+		}
+	}
+}
+
+const GUIDE: &str = include_str!("../../../apps/launcher/src/guide.html");
+const COMMANDS: &str = include_str!("../../../docs/commands.html");
+
+/// Write the guide and the command reference beside each other in the
+/// settings folder, then open `page` in the browser.
+pub fn open_guide(page: &str) -> String {
+	let dir = settings::dir().unwrap_or_else(std::env::temp_dir);
+	let _ = std::fs::create_dir_all(&dir);
+	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
+	match std::fs::write(dir.join("commands.html"), COMMANDS)
+		.and_then(|()| std::fs::write(dir.join("guide.html"), guide))
+	{
+		Ok(()) => crate::files::open_with_desktop(&dir.join(page)),
+		Err(e) => format!("Could not write the guide: {e}"),
+	}
 }
 
 pub fn tools_menu(ui: &mut egui::Ui) {
@@ -46,6 +78,15 @@ pub fn options_item(ui: &mut egui::Ui) {
 /// About and Options. `analysis`: this program reads data, so Options also
 /// shows the Classic Analysis defaults (Enter and StatCalc do not).
 pub fn windows(ctx: &egui::Context, analysis: bool) {
+	// a Mac has no menu bar here: Cmd-W and Cmd-Q still close the window
+	// (an unsaved-work question still comes first)
+	if cfg!(target_os = "macos")
+		&& ctx.input(|i| {
+			i.modifiers.command
+				&& (i.key_pressed(egui::Key::W) || i.key_pressed(egui::Key::Q))
+		}) {
+		ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+	}
 	let mut about = ctx.data(|d| d.get_temp::<bool>(about_id())).unwrap_or(false);
 	if about {
 		egui::Window::new(tr("About Epi Info Sieben"))

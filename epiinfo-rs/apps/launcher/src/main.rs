@@ -103,23 +103,6 @@ const CREDITS: &[(&str, &str)] = &[
 ];
 
 /// The short guide, built into the program so it works offline.
-const GUIDE: &str = include_str!("guide.html");
-
-/// Write the guide to the settings folder and open it in the browser.
-fn open_guide() -> String {
-	let dir = epi_ui::settings::dir().unwrap_or_else(std::env::temp_dir);
-	let path = dir.join("guide.html");
-	let _ = std::fs::create_dir_all(&dir);
-	let reference = include_str!("../../../docs/commands.html");
-	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
-	match std::fs::write(dir.join("commands.html"), reference)
-		.and_then(|()| std::fs::write(&path, guide))
-	{
-		Ok(()) => epi_ui::files::open_with_desktop(&path),
-		Err(e) => format!("Could not write the guide: {e}"),
-	}
-}
-
 struct App {
 	status: String,
 	/// When `status` said a tool was started (cleared a few seconds later).
@@ -246,7 +229,7 @@ impl App {
 		ui.menu_button(tr("Help"), |ui| {
 			epi_ui::options::about_item(ui);
 			if ui.button(tr("User guide")).clicked() {
-				self.status = open_guide();
+				self.status = epi_ui::options::open_guide("guide.html");
 				ui.close();
 			}
 			if ui.button(tr("Report a problem")).clicked() {

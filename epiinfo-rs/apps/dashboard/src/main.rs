@@ -925,14 +925,34 @@ fn pick(
 	} else {
 		value.clone()
 	};
-	egui::ComboBox::from_id_salt(id).width(170.0).selected_text(shown).show_ui(ui, |ui| {
-		if optional {
-			ui.selectable_value(value, String::new(), "(none)");
-		}
-		for v in vars {
-			ui.selectable_value(value, v.clone(), v);
-		}
-	});
+	// a search line on top for long lists; typing goes straight into it
+	let find_id = egui::Id::unique((id.0, id.1, "find"));
+	egui::ComboBox::from_id_salt(id).width(170.0).height(420.0).selected_text(shown).show_ui(
+		ui,
+		|ui| {
+			let mut find: String =
+				ui.data_mut(|d| d.get_temp(find_id).unwrap_or_default());
+			if vars.len() > 8 {
+				let r = ui.add(egui::TextEdit::singleline(&mut find)
+					.hint_text(tr("Find a variable"))
+					.desired_width(160.0));
+				if !r.has_focus() && find.is_empty() {
+					r.request_focus();
+				}
+				ui.data_mut(|d| d.insert_temp(find_id, find.clone()));
+			}
+			let find = find.to_lowercase();
+			if optional && find.is_empty() {
+				ui.selectable_value(value, String::new(), "(none)");
+			}
+			for v in vars.iter().filter(|v| v.to_lowercase().contains(&find)) {
+				ui.selectable_value(value, v.clone(), v);
+			}
+		},
+	);
+	if *value != before {
+		ui.data_mut(|d| d.remove::<String>(find_id));
+	}
 	*value != before
 }
 

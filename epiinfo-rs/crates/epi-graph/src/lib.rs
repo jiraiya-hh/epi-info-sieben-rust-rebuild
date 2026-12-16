@@ -444,16 +444,16 @@ fn chrome(
 /// overlap.
 fn x_labels(o: &mut String, f: &Frame, p: &Palette, labels: &[String], slot: f64) {
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
-	let widest = labels.iter().map(|l| text_w(l, 11.0)).fold(0.0, f64::max) + 8.0;
+	let widest = labels.iter().map(|l| text_w(l, 13.0)).fold(0.0, f64::max) + 8.0;
 	let every = ((widest / slot).ceil() as usize).max(1);
 	for (i, l) in labels.iter().enumerate() {
 		if i % every == 0 {
 			let x = f.left + slot * (i as f64 + 0.5);
 			writeln!(
 				o,
-				r#"<text x="{x:.2}" y="{:.2}" text-anchor="middle" {font} font-size="11" fill="{}">{}</text>"#,
-				f.bottom + 16.0,
-				p.muted,
+				r#"<text x="{x:.2}" y="{:.2}" text-anchor="middle" {font} font-size="13" fill="{}">{}</text>"#,
+				f.bottom + 17.0,
+				p.ink2,
 				esc(l)
 			)
 			.unwrap();
@@ -832,8 +832,8 @@ fn draw_columns(
 	);
 	let slot = f.w() / n as f64;
 	let bars = if stacked { 1 } else { series.len().max(1) };
-	// ≤ 24px per bar; the rest of the slot is air
-	let bw = ((slot * 0.7 - 2.0 * (bars as f64 - 1.0)) / bars as f64).clamp(1.0, 24.0);
+	// ≤ 64px per bar; the rest of the slot is air
+	let bw = ((slot * 0.7 - 2.0 * (bars as f64 - 1.0)) / bars as f64).clamp(1.0, 64.0);
 	let group_w = bw * bars as f64 + 2.0 * (bars as f64 - 1.0);
 	for (i, cat) in categories.iter().enumerate() {
 		let x0 = f.left + slot * i as f64 + (slot - group_w) / 2.0;
@@ -866,15 +866,21 @@ fn draw_columns(
 				}
 				y -= h;
 			} else {
-				top_rounded(
-					o,
-					x0 + k as f64 * (bw + 2.0),
-					f.bottom - h,
-					bw,
-					h,
-					colour(p, k),
-					&tip,
-				);
+				let x = x0 + k as f64 * (bw + 2.0);
+				top_rounded(o, x, f.bottom - h, bw, h, colour(p, k), &tip);
+				// the count over the bar, when there is room to read it
+				let label = fmt_tick(v);
+				if v > 0.0 && bw >= text_w(&label, 12.0) + 2.0 {
+					writeln!(
+						o,
+						r#"<text x="{:.2}" y="{:.2}" text-anchor="middle" font-family="'Noto Sans', sans-serif" font-size="12" fill="{}">{}</text>"#,
+						x + bw / 2.0,
+						f.bottom - h - 4.0,
+						p.ink2,
+						esc(&label)
+					)
+					.unwrap();
+				}
 			}
 		}
 	}
@@ -994,7 +1000,7 @@ fn draw_bars(
 	}
 	let slot = f.h() / categories.len().max(1) as f64;
 	let bars = series.len().max(1) as f64;
-	let bh = ((slot * 0.7 - 2.0 * (bars - 1.0)) / bars).clamp(1.0, 24.0);
+	let bh = ((slot * 0.7 - 2.0 * (bars - 1.0)) / bars).clamp(1.0, 40.0);
 	let group = bh * bars + 2.0 * (bars - 1.0);
 	for (i, cat) in categories.iter().enumerate() {
 		let y0 = f.top + slot * i as f64 + (slot - group) / 2.0;

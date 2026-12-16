@@ -854,3 +854,5 @@ Settings,Paramètres,review
 Normal Q-Q,Q-Q normal,review
 Save changes to the program?,Enregistrer les modifications du programme ?,review
 "Your unsaved program from last time is back. Save it, or Clear it.",Votre programme non enregistré de la dernière fois est revenu. Enregistrez-le ou effacez-le.,review
+Command reference,Référence des commandes,review
+"A cell is 0: the cross-product odds ratio divides by 0, so it is Undefined; the MLE odds ratio is 0 or Infinity, and its exact limits still hold.","Une cellule vaut 0 : le rapport des cotes par produit croisé divise par 0, il est donc Indéfini ; le rapport des cotes MLE vaut 0 ou Infini, et ses limites exactes restent valables.",review

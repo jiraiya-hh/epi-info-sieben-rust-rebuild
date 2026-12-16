@@ -365,6 +365,12 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 		))
 		.weak());
 	}
+	if r.exact.is_some() && r.odds_ratio.value.is_none_or(|v| !v.is_finite() || v == 0.0) {
+		ui.label(RichText::new(tr(
+			"A cell is 0: the cross-product odds ratio divides by 0, so it is Undefined; the MLE odds ratio is 0 or Infinity, and its exact limits still hold.",
+		))
+		.weak());
+	}
 	if r.lowest_expected < 5.0 {
 		ui.colored_label(
 			ui.visuals().warn_fg_color,
