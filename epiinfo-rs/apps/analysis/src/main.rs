@@ -184,6 +184,17 @@ struct PastOutput {
 
 struct App {
 	program: String,
+	/// The program as last opened or saved: anything else is unsaved work.
+	saved_program: String,
+	/// The text last written to the recovery file.
+	autosaved: String,
+	/// The recovery file is this window's: written or read back here, so
+	/// it may be removed once the work is saved.
+	owns_recovery: bool,
+	/// Closing waits for an answer: save, don't save, or cancel.
+	ask_close: bool,
+	/// The window closes once the chosen file is saved.
+	close_after_save: bool,
 	cleared: Option<(String, String)>,
 	/// The program file (open / save), as typed.
 	path: String,
@@ -284,6 +295,11 @@ impl App {
 	fn new(file: Option<PathBuf>, run: bool, shot: Option<PathBuf>) -> App {
 		let mut app = App {
 			program: String::new(),
+			saved_program: String::new(),
+			autosaved: String::new(),
+			owns_recovery: false,
+			ask_close: false,
+			close_after_save: false,
 			cleared: None,
 			path: String::new(),
 			output: Vec::new(),
@@ -349,6 +365,11 @@ impl App {
 				};
 			}
 		}
+		app.saved_program.clone_from(&app.program);
+		app.autosaved.clone_from(&app.program);
+		if app.program.trim().is_empty() && !cfg!(test) && app.shot.is_none() {
+			app.recover();
+		}
 		if run {
 			app.run();
 		}
@@ -369,6 +390,7 @@ impl App {
 		match std::fs::read_to_string(self.path.trim()) {
 			Ok(s) => {
 				self.cleared = None;
+				self.saved_program.clone_from(&s);
 				self.program = s;
 				self.status = format!("Opened {}", self.path.trim());
 			}
@@ -376,16 +398,134 @@ impl App {
 		}
 	}
 
-	fn save(&mut self) {
+	fn save(&mut self) -> bool {
 		if self.path.trim().is_empty() {
 			self.status =
 				"Type a file name (e.g. outbreak.pgm) in the box first.".into();
-			return;
+			return false;
 		}
 		match std::fs::write(self.path.trim(), &self.program) {
-			Ok(()) => self.status = format!("Saved {}", self.path.trim()),
-			Err(e) => self.status = format!("Could not save {}: {e}", self.path.trim()),
+			Ok(()) => {
+				self.status = format!("Saved {}", self.path.trim());
+				self.saved_program.clone_from(&self.program);
+				true
+			}
+			Err(e) => {
+				self.status = format!("Could not save {}: {e}", self.path.trim());
+				false
+			}
 		}
+	}
+
+	/// Typed work not yet saved to a file.
+	fn unsaved(&self) -> bool {
+		self.program.trim() != self.saved_program.trim()
+	}
+
+	/// The recovery file: unsaved work is kept here as it is typed, so a
+	/// crash or a hasty close loses nothing.
+	fn recovery_file() -> Option<PathBuf> {
+		epi_ui::settings::dir().map(|d| d.join("analysis-unsaved.pgm7"))
+	}
+
+	/// Keep the recovery file in step with the editor (none when saved).
+	fn autosave(&mut self) {
+		if cfg!(test) || self.shot.is_some() || self.autosaved == self.program {
+			return;
+		}
+		self.autosaved.clone_from(&self.program);
+		let Some(file) = Self::recovery_file() else { return };
+		if self.unsaved() && !self.program.trim().is_empty() {
+			if let Some(dir) = file.parent() {
+				let _ = std::fs::create_dir_all(dir);
+			}
+			self.owns_recovery = std::fs::write(&file, &self.program).is_ok();
+		} else if std::mem::take(&mut self.owns_recovery) {
+			let _ = std::fs::remove_file(&file);
+		}
+	}
+
+	/// The program left unsaved last time, put back in the editor.
+	fn recover(&mut self) {
+		let Some(text) = Self::recovery_file()
+			.and_then(|f| std::fs::read_to_string(f).ok())
+			.filter(|t| !t.trim().is_empty())
+		else {
+			return;
+		};
+		self.program = text;
+		self.autosaved.clone_from(&self.program);
+		self.owns_recovery = true;
+		self.status =
+			tr("Your unsaved program from last time is back. Save it, or Clear it.")
+				.into();
+	}
+
+	/// Close asked: with unsaved work, ask first.
+	fn closing(&mut self, ctx: &egui::Context) {
+		if self.shot.is_none()
+			&& ctx.input(|i| i.viewport().close_requested())
+			&& self.unsaved() && !self.program.trim().is_empty()
+		{
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			self.ask_close = true;
+		}
+		if !self.ask_close {
+			return;
+		}
+		let mut answer = None;
+		egui::Modal::new(egui::Id::unique("analysis-close")).show(ctx, |ui| {
+			ui.heading(tr("Save changes to the program?"));
+			ui.label(tr(
+				"If you don't save, the program is gone when Analysis closes.",
+			));
+			ui.add_space(8.0);
+			ui.horizontal(|ui| {
+				if ui.button(tr("Save")).clicked() {
+					answer = Some(1);
+				}
+				if ui.button(tr("Don't save")).clicked() {
+					answer = Some(2);
+				}
+				if ui.button(tr("Cancel")).clicked()
+					|| ui.input(|i| i.key_pressed(egui::Key::Escape))
+				{
+					answer = Some(0);
+				}
+			});
+		});
+		match answer {
+			Some(1) => {
+				self.ask_close = false;
+				if self.path.trim().is_empty() {
+					self.close_after_save = true;
+					self.files.show(
+						ctx,
+						"save",
+						"Save the program",
+						epi_ui::files::start_dir(""),
+						epi_ui::files::PROGRAM,
+						Some("analysis.pgm"),
+					);
+				} else if self.save() {
+					self.close_now(ctx);
+				}
+			}
+			Some(2) => {
+				self.ask_close = false;
+				self.saved_program.clone_from(&self.program);
+				self.autosave();
+				self.close_now(ctx);
+			}
+			Some(_) => self.ask_close = false,
+			None => {}
+		}
+	}
+
+	fn close_now(&mut self, ctx: &egui::Context) {
+		self.saved_program.clone_from(&self.program);
+		self.autosave();
+		ctx.send_viewport_cmd(egui::ViewportCommand::Close);
 	}
 
 	/// Run the whole program in a fresh session (output cleared).
@@ -1293,7 +1433,11 @@ impl App {
 				} else {
 					path
 				};
-				self.save();
+				if self.save() && std::mem::take(&mut self.close_after_save) {
+					if let Some(ctx) = self.ctx.clone() {
+						self.close_now(&ctx);
+					}
+				}
 			}
 			"read" => {
 				if let Some(Dialog::Read(r)) = &mut self.dialog {
@@ -1379,6 +1523,7 @@ impl App {
 			})
 			.clicked()
 		{
+			self.close_after_save = false;
 			if self.path.trim().is_empty() {
 				self.files.show(
 					ctx,
@@ -1749,6 +1894,8 @@ impl eframe::App for App {
 		if let Some((tag, p)) = self.files.take() {
 			self.file_chosen(tag, p);
 		}
+		self.closing(&ctx);
+		self.autosave();
 		if let Some(result) = self.preview.as_ref().and_then(|rx| rx.try_recv().ok()) {
 			self.preview = None;
 			match result {
@@ -2169,6 +2316,18 @@ fn choose_file(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn typed_program_counts_as_unsaved_until_saved() {
+		let mut app = App::new(None, false, None);
+		assert!(!app.unsaved());
+		app.program = "FREQ ILL".into();
+		assert!(app.unsaved());
+		let dir = tempfile::tempdir().unwrap();
+		app.path = dir.path().join("p.pgm").display().to_string();
+		assert!(app.save());
+		assert!(!app.unsaved());
+	}
 
 	#[test]
 	fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
