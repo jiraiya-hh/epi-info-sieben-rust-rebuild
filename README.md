@@ -1,9 +1,35 @@
-# Epi Info Sieben
+<p align="center">
+  <img src="epiinfo-rs/packaging/linux/icons/epi-info-sieben-256.png" width="128" alt="Epi Info Sieben's icon, a little egret">
+</p>
 
-Epi Info 7, rebuilt in Rust for public-health workers. Design forms, enter
-records and analyse data, offline, on Windows, macOS and Linux.
+<h1 align="center">Epi Info Sieben</h1>
 
-[Download](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest) · [Mac installation](epiinfo-rs/packaging/macos/README.txt) · [User guide](epiinfo-rs/apps/launcher/src/guide.html) · [Analysis explained](epiinfo-rs/docs/analysis-explained.md) · [Command reference](epiinfo-rs/docs/commands.html)
+<p align="center">
+  <b>Epi Info 7, rebuilt in Rust.</b> Design forms, enter records and analyse data,<br>
+  offline, on Windows, macOS and Linux. Made for public-health workers.
+</p>
+
+<p align="center">
+  <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest"><img src="https://img.shields.io/github/v/release/jiraiya-hh/epi-info-sieben-rust-rebuild?label=download&color=1F4F9A" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1F4F9A" alt="Windows, macOS and Linux">
+  <img src="https://img.shields.io/badge/works-offline-2E7D32" alt="Works offline">
+  <a href="license.md"><img src="https://img.shields.io/badge/licence-Apache%202.0-5B6775" alt="Apache 2.0 licence"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest"><b>Download</b></a> ·
+  <a href="epiinfo-rs/packaging/macos/README.txt">Mac installation</a> ·
+  <a href="epiinfo-rs/apps/launcher/src/guide.html">User guide</a> ·
+  <a href="epiinfo-rs/docs/analysis-explained.md">Analysis explained</a> ·
+  <a href="epiinfo-rs/docs/commands.html">Command reference</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="epiinfo-rs/docs/brand/start-window-dark.png">
+    <img src="epiinfo-rs/docs/brand/start-window-light.png" width="640" alt="The start window: Create Forms, Enter Data, Create Maps, StatCalc, and under Analyze Data, Classic Analysis and Visual Dashboard">
+  </picture>
+</p>
 
 > **Independent project — not CDC.** This is an independent rebuild. It is
 > not made, endorsed, reviewed or supported by the U.S. Centers for Disease
@@ -21,6 +47,14 @@ records and analyse data, offline, on Windows, macOS and Linux.
 - **Analyse.** Open Epi Info 7 projects and run their programs: counts,
   2×2 tables and attack rates, means, regression, survival, charts and maps.
 - **Nutrition and StatCalc.** Growth z-scores and all eight calculators.
+
+<table>
+  <tr>
+    <td align="center"><img src="epiinfo-rs/docs/form-designer.png" width="260" alt="Form Designer"><br><sub>Form Designer</sub></td>
+    <td align="center"><img src="epiinfo-rs/docs/analysis-window.png" width="260" alt="Classic Analysis"><br><sub>Classic Analysis</sub></td>
+    <td align="center"><img src="epiinfo-rs/docs/dashboard-map.png" width="260" alt="Visual Dashboard with a map"><br><sub>Visual Dashboard and maps</sub></td>
+  </tr>
+</table>
 
 Every number is checked against CDC's own code and against R. Where a
 result differs from Epi Info 7, the README says why.
@@ -45,6 +79,13 @@ offline tool.
 Full terms: [NOTICE](epiinfo-rs/NOTICE).
 
 [Release notes](epiinfo-rs/README.md) · [Feature check](epiinfo-rs/docs/feature-check.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How we work](epiinfo-rs/HOW_WE_WORK.md) · [Who made it](epiinfo-rs/docs/who-made-it.md)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="epiinfo-rs/docs/brand/egret-line-light.png">
+    <img src="epiinfo-rs/docs/brand/egret-line-blue.png" width="72" alt="The one-line egret that writes epi">
+  </picture>
+</p>
 
 The Rust rebuild lives in `epiinfo-rs/`. CDC’s original source is in `cdc-epi-info-7/` for reference. Its original README follows.
 
