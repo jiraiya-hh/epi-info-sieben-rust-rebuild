@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epi Info Sieben: Epi Info 7, rebuilt in Rust</title>
+<meta name="description" content="Design forms, enter records and analyse data, offline, on Windows, macOS and Linux. An independent rebuild of Epi Info 7 for public-health workers.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Epi Info Sieben">
+<meta property="og:description" content="Epi Info 7, rebuilt in Rust. Forms, data entry and analysis, offline, on Windows, macOS and Linux.">
+<meta property="og:image" content="https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/img/social-preview.png">
+<meta property="og:url" content="https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="#top">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/egret-line-light.png">
+      <img src="img/egret-line-blue.png" alt="" width="34" height="32">
+    </picture>
+    <span>Epi Info Sieben</span>
+  </a>
+  <nav>
+    <a href="#tools">Tools</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/apps/launcher/src/guide.html">Guide</a>
+    <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero wrap">
+  <div class="hero-text">
+    <img class="app-icon" src="img/icon-256.png" width="112" height="112" alt="Epi Info Sieben's icon, a little egret">
+    <h1>Epi Info Sieben</h1>
+    <p class="lead"><strong>Epi Info 7, rebuilt in Rust.</strong> Design forms, enter records and analyse data, offline, on Windows, macOS and Linux.</p>
+    <p class="sub">Made for public-health workers: outbreak teams, clinics and district offices. It opens your Epi Info 7 projects and runs their programs.</p>
+    <div class="cta">
+      <a class="btn primary" href="#download">Download <span class="ver" data-version>latest</span></a>
+      <a class="btn" href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/apps/launcher/src/guide.html">Read the guide</a>
+    </div>
+    <ul class="facts">
+      <li>Works offline</li><li>No installer needed</li><li>Free, Apache 2.0</li>
+    </ul>
+  </div>
+  <figure class="hero-shot">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/start-window-dark.png">
+      <img src="img/start-window-light.png" width="1008" height="714" alt="The start window: Create Forms, Enter Data, Create Maps, StatCalc, and under Analyze Data, Classic Analysis and Visual Dashboard">
+    </picture>
+  </figure>
+</section>
+
+<p class="notice wrap"><strong>Independent project, not CDC.</strong> Epi Info Sieben is not made, endorsed or supported by the U.S. Centers for Disease Control and Prevention. Epi Info™ is a CDC trademark, used here only to say where this work comes from. CDC's own Epi Info is at <a href="https://www.cdc.gov/epiinfo">cdc.gov/epiinfo</a>.</p>
+
+<section id="tools" class="wrap">
+  <h2>Six tools, as in Epi Info 7</h2>
+  <p class="section-lead">The same start window and the same words, so a team trained on Epi Info 7 can keep working.</p>
+  <div class="grid">
+    <article class="card"><span class="ic" style="--c:#1F4F9A"><img src="icons/forms.svg" alt=""></span><h3>Create Forms</h3><p>Type a question, press Enter. Pages, choices, check code and Epi Info 7 templates.</p></article>
+    <article class="card"><span class="ic" style="--c:#D05A22"><img src="icons/enter.svg" alt=""></span><h3>Enter Data</h3><p>Keyboard-first entry with mistakes shown in red as you type. Nothing typed is lost.</p></article>
+    <article class="card"><span class="ic" style="--c:#1E7F8C"><img src="icons/maps.svg" alt=""></span><h3>Create Maps</h3><p>Shaded areas and case points from local boundary files. Rings around clinics, dot density, playback over time.</p></article>
+    <article class="card"><span class="ic" style="--c:#3E8E41"><img src="icons/statcalc.svg" alt=""></span><h3>StatCalc</h3><p>Sample size, 2×2 tables, cohort and case-control, Poisson, binomial, trend and matched pairs.</p></article>
+    <article class="card"><span class="ic" style="--c:#1F4F9A"><img src="icons/classic.svg" alt=""></span><h3>Classic Analysis</h3><p>READ, FREQ, TABLES, MEANS, regression and survival. Runs your Epi Info 7 programs.</p></article>
+    <article class="card"><span class="ic" style="--c:#1F4F9A"><img src="icons/dashboard.svg" alt=""></span><h3>Visual Dashboard</h3><p>Tables, charts and maps as cards on one page. Opens Epi Info 7 dashboards.</p></article>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Checked, not guessed</h2>
+  <div class="grid two">
+    <article class="card flat"><h3>Every number checked</h3><p>Results are compared with CDC's own Epi Info 7 code and with R. Where a result differs from Epi Info 7, the notes say why.</p></article>
+    <article class="card flat"><h3>Your Epi Info 7 files</h3><p>Projects (.prj, .mdb), programs, dashboards (.cvs7), maps (.map7), templates and encrypted data packages (.edp7).</p></article>
+    <article class="card flat"><h3>Safe by default</h3><p>Imports work on a copy; the original is never changed. One-click backups, and records from several laptops merged without duplicates.</p></article>
+    <article class="card flat"><h3>In four languages</h3><p>English, Spanish, French and Portuguese, in Epi Info 7's own words where it has them.</p></article>
+  </div>
+</section>
+
+<section class="wrap shots">
+  <h2>A closer look</h2>
+  <div class="gallery">
+    <figure><img src="img/form-designer.png" loading="lazy" alt="Form Designer"><figcaption>Form Designer</figcaption></figure>
+    <figure><img src="img/analysis-window.png" loading="lazy" alt="Classic Analysis"><figcaption>Classic Analysis</figcaption></figure>
+    <figure><img src="img/dashboard.png" loading="lazy" alt="Visual Dashboard"><figcaption>Visual Dashboard</figcaption></figure>
+    <figure><img src="img/map-johnsnow.png" loading="lazy" alt="John Snow's cholera map in Classic Analysis"><figcaption>Maps: John Snow's cholera deaths, 1854</figcaption></figure>
+    
+  </div>
+</section>
+
+<section id="download" class="wrap">
+  <h2>Download <span class="mono" data-version></span></h2>
+  <p class="section-lead">Unzip and run. No installer, no internet needed after download.</p>
+  <div class="grid three">
+    <a class="card dl" data-asset="windows" href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest">
+      <h3>Windows</h3><p>Portable zip · x86_64</p><p class="small">Unzip anywhere, even a USB stick. Run EpiInfoSieben.exe.</p><span class="size" data-size></span>
+    </a>
+    <a class="card dl" data-asset="macos" href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest">
+      <h3>macOS</h3><p>Zip · Apple silicon and Intel</p><p class="small">See the <span class="u">Mac installation note</span> on first opening.</p><span class="size" data-size></span>
+    </a>
+    <a class="card dl" data-asset="linux" href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest">
+      <h3>Linux</h3><p>tar.gz · x86_64</p><p class="small">Unpack and run install.sh for the menu icons.</p><span class="size" data-size></span>
+    </a>
+  </div>
+  <details class="more">
+    <summary>All files, release notes and earlier versions</summary>
+    <p><a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases">Every release on GitHub</a> · <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/packaging/macos/README.txt">Mac installation note</a> · <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/README.md">Release notes</a></p>
+  </details>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/egret-line-light.png">
+    <img src="img/egret-line-blue.png" alt="" width="56" height="52">
+  </picture>
+  <p>Epi Info Sieben · Apache 2.0 · Icons from <a href="https://lucide.dev">Lucide</a> (ISC) · Not made or supported by CDC.</p>
+</footer>
+
+<script>
+// fill the download cards from the latest release; the links work without it
+fetch("https://api.github.com/repos/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest")
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(rel => {
+    const v = rel.tag_name || "";
+    document.querySelectorAll("[data-version]").forEach(e => e.textContent = v);
+    document.querySelectorAll("[data-asset]").forEach(card => {
+      const a = (rel.assets || []).find(x => x.name.includes(card.dataset.asset));
+      if (!a) return;
+      card.href = a.browser_download_url;
+      card.querySelector("[data-size]").textContent = Math.round(a.size / 1048576) + " MB";
+    });
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
