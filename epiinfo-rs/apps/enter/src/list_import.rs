@@ -2,6 +2,7 @@
 use crate::design::{parse_code_table, Draft};
 use eframe::egui;
 use epi_data::project::{comment_code, FieldType};
+use epi_ui::lang::tr;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -17,7 +18,9 @@ impl Import {
 		let (headers, rows) =
 			epi_data::excel::list_rows(path).map_err(|e| e.to_string())?;
 		if headers.is_empty() || rows.is_empty() {
-			return Err("The file needs a heading row and at least one entry".into());
+			return Err(
+				tr("The file needs a heading row and at least one entry").into()
+			);
 		}
 		let targets = match draft.kind {
 			FieldType::Codes => parse_code_table(&draft.choices)
@@ -106,10 +109,10 @@ impl Import {
 			if cells[0].is_empty()
 				|| cells.iter().any(|c| c.contains(['\n', '\r', '\t']))
 			{
-				return Err(format!(
-					"Check row {} for an empty choice or a line break",
-					i + 2
-				));
+				return Err(tr(
+					"Check row {row} for an empty choice or a line break",
+				)
+				.replace("{row}", &(i + 2).to_string()));
 			}
 			let value = match draft.kind {
 				FieldType::Codes => cells.join("\t"),
@@ -119,10 +122,8 @@ impl Import {
 				_ => cells[0].clone(),
 			};
 			if draft.kind == FieldType::CommentLegal && !value.contains('-') {
-				return Err(format!(
-					"Choose a meaning column for code {}",
-					cells[0]
-				));
+				return Err(tr("Choose a meaning column for code {code}")
+					.replace("{code}", &cells[0]));
 			}
 			if seen.insert(row_key(&value)) {
 				lines.push(value);
@@ -138,16 +139,22 @@ impl Import {
 		form: &epi_data::project::Form,
 		message: &mut String,
 	) -> bool {
-		ui.heading("Load choices");
+		ui.heading(tr("Load choices"));
 		for (i, (name, col)) in self.targets.iter().zip(&mut self.columns).enumerate() {
 			ui.horizontal(|ui| {
-				ui.label(name);
+				let label = match (draft.kind, i) {
+					(FieldType::CommentLegal, 0) => tr("Code"),
+					(FieldType::CommentLegal, 1) => tr("Meaning"),
+					(FieldType::Codes, _) => name,
+					_ => tr("Choice"),
+				};
+				ui.label(label);
 				egui::ComboBox::from_id_salt(("list-column", i))
 					.selected_text(&self.headers[*col])
 					.show_ui(ui, |ui| choose_column(ui, col, &self.headers));
 			});
 		}
-		ui.label("Preview");
+		ui.label(tr("Preview"));
 		egui::Grid::new("choices-preview").striped(true).show(ui, |ui| {
 			for row in self.rows.iter().take(5) {
 				for s in self.selected(row) {
@@ -156,19 +163,20 @@ impl Import {
 				ui.end_row();
 			}
 		});
-		if ui.button("Add to choices").clicked() {
+		if ui.button(tr("Add to choices")).clicked() {
 			match self.merge(draft, Some(form)) {
 				Ok(text) => {
 					draft.choices = text;
-					*message = "Choices added. Save the field to keep them."
-						.into();
+					*message =
+						tr("Choices added. Save the field to keep them.")
+							.into();
 					return true;
 				}
 				Err(e) => *message = e,
 			}
 		}
 		ui.label(message.as_str());
-		ui.button("Cancel").clicked()
+		ui.button(tr("Cancel")).clicked()
 	}
 }
 

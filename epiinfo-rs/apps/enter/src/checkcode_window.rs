@@ -6,6 +6,7 @@ use crate::design::Designer;
 use crate::model::Entry;
 use eframe::egui;
 use epi_data::project::{FieldType, Form};
+use epi_ui::lang::tr;
 
 #[derive(Default)]
 struct Action {
@@ -15,11 +16,11 @@ struct Action {
 
 fn scope_text(scope: &Scope) -> String {
 	match scope {
-		Scope::Form => "Form".into(),
-		Scope::Record => "Record".into(),
-		Scope::Page(name) => format!("Page {name}"),
-		Scope::Field(name) => format!("Field {name}"),
-		Scope::Sub(name) => format!("Sub {name}"),
+		Scope::Form => tr("Form").into(),
+		Scope::Record => tr("Record").into(),
+		Scope::Page(name) => tr("Page {name}").replace("{name}", name),
+		Scope::Field(name) => tr("Field {name}").replace("{name}", name),
+		Scope::Sub(name) => tr("Sub {name}").replace("{name}", name),
 	}
 }
 
@@ -41,7 +42,7 @@ fn event_row(
 	let has_code = blocks.iter().rev().any(|b| {
 		b.when == when && same_scope(&b.scope, scope) && !b.text.trim().is_empty()
 	});
-	let mut text = egui::RichText::new(when_text(when));
+	let mut text = egui::RichText::new(tr(when_text(when)));
 	if has_code {
 		text = text.strong();
 	}
@@ -79,7 +80,7 @@ fn tree(
 	editor: &Editor,
 	blocks: &[SourceBlock],
 ) -> Option<(Scope, When)> {
-	let mut chosen = egui::CollapsingHeader::new("Form")
+	let mut chosen = egui::CollapsingHeader::new(tr("Form"))
 		.default_open(true)
 		.show(ui, |ui| {
 			let mut chosen = None;
@@ -92,7 +93,7 @@ fn tree(
 		.body_returned
 		.flatten();
 	for page in &form.pages {
-		let heading = format!("Page {}", page.name);
+		let heading = tr("Page {name}").replace("{name}", &page.name);
 		let page_chosen = egui::CollapsingHeader::new(heading)
 			.default_open(true)
 			.show(ui, |ui| {
@@ -132,7 +133,7 @@ fn centre_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form, action: &mut A
 	let (scope, when) = editor.selected();
 	let scope = scope_text(scope);
 	let when = when_text(when);
-	ui.label(egui::RichText::new(format!("{scope} · {when}")).strong());
+	ui.label(egui::RichText::new(format!("{scope} · {}", tr(when))).strong());
 	ui.add_space(4.0);
 	ui.add(egui::TextEdit::multiline(editor.body())
 		.id_salt(("check-code-body", scope, when))
@@ -144,7 +145,7 @@ fn centre_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form, action: &mut A
 	let problems = crate::checkcode_edit::problems(&code, &form.name);
 	ui.add_space(4.0);
 	if problems.is_empty() {
-		ui.label(egui::RichText::new("No problems found.").small().weak());
+		ui.label(egui::RichText::new(tr("No problems found.")).small().weak());
 	}
 	egui::ScrollArea::vertical().id_salt("check-code-problems").max_height(90.0).show(
 		ui,
@@ -152,7 +153,9 @@ fn centre_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form, action: &mut A
 			for (line, problem) in problems {
 				ui.colored_label(
 					ui.visuals().error_fg_color,
-					format!("line {line}: {problem}"),
+					tr("line {line}: {problem}")
+						.replace("{line}", &line.to_string())
+						.replace("{problem}", &problem),
 				);
 			}
 		},
@@ -163,8 +166,8 @@ fn centre_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form, action: &mut A
 	ui.add_space(6.0);
 	ui.horizontal(|ui| {
 		action.save |=
-			ui.add_enabled(editor.changed(), egui::Button::new("Save")).clicked();
-		action.close |= ui.button("Cancel").clicked();
+			ui.add_enabled(editor.changed(), egui::Button::new(tr("Save"))).clicked();
+		action.close |= ui.button(tr("Cancel")).clicked();
 	});
 }
 
@@ -174,11 +177,12 @@ fn save(e: &mut Entry, editor: &mut Editor) -> bool {
 	match result {
 		Ok(()) => {
 			editor.mark_saved();
-			editor.notice = "Saved.".into();
+			editor.notice = tr("Saved.").into();
 			true
 		}
 		Err(err) => {
-			editor.notice = format!("Could not save: {err}");
+			editor.notice =
+				tr("Could not save: {error}").replace("{error}", &err.to_string());
 			false
 		}
 	}
@@ -186,17 +190,17 @@ fn save(e: &mut Entry, editor: &mut Editor) -> bool {
 
 fn close_prompt(ctx: &egui::Context, e: &mut Entry, editor: &mut Editor) -> bool {
 	let (mut save_now, mut discard, mut cancel) = (false, false, false);
-	egui::Window::new("Check Code not saved")
+	egui::Window::new(tr("Check Code not saved"))
 		.collapsible(false)
 		.resizable(false)
 		.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
 		.show(ctx, |ui| {
-			ui.label("Save your Check Code changes before closing?");
+			ui.label(tr("Save your Check Code changes before closing?"));
 			ui.add_space(8.0);
 			ui.horizontal(|ui| {
-				save_now = ui.button("Save").clicked();
-				discard = ui.button("Don't save").clicked();
-				cancel = ui.button("Keep editing").clicked()
+				save_now = ui.button(tr("Save")).clicked();
+				discard = ui.button(tr("Don't save")).clicked();
+				cancel = ui.button(tr("Keep editing")).clicked()
 					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 			});
 		});
@@ -213,7 +217,7 @@ pub fn show(ctx: &egui::Context, e: &mut Entry, d: &mut Designer) {
 	let Some(editor) = d.check_code.as_mut() else { return };
 	let mut action = Action::default();
 	let mut open = true;
-	egui::Window::new(format!("Check Code — {}", e.form.name))
+	egui::Window::new(tr("Check Code — {form}").replace("{form}", &e.form.name))
 		.id(egui::Id::unique("check-code-window"))
 		.open(&mut open)
 		.collapsible(false)

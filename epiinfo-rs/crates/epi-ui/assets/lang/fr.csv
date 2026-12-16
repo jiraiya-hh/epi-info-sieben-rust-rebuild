@@ -225,3 +225,297 @@ Open it,L'ouvrir,review
 Use a new name,Utiliser un autre nom,review
 Page options,Options de la page,review
 Properties,Propriétés,EI7
+Fit width,Ajuster à la largeur,review
+This picture could not be read (PNG or JPEG).,Impossible de lire cette image (PNG ou JPEG).,review
+Show Tab Order,Afficher l'ordre des tabulations,EI7
+Start New Tab Order,Commencer le nouvel ordre de tabulation,EI7
+Continue Tab Order,Continuer l'ordre des tabulations,EI7
+Undo,Annuler,EI7
+Redo,Refaire,EI7
+The form has changed since this action.,Le formulaire a changé depuis cette action.,review
+{name} has data now; it is kept.,{name} contient maintenant des données ; il est conservé.,review
+Align Selection in Column,Aligner la sélection en colonne,review
+Align Selection on Row,Aligner la sélection sur la ligne,EI7
+Make Same Width (Use Maximum),Même largeur (utiliser maximum),EI7
+Make Same Width (Use Minimum),Même largeur (utiliser minimum),EI7
+Make Same Height (Use Maximum),Même hauteur (utiliser maximum),EI7
+Make Same Height (Use Minimum),Même hauteur (utiliser minimum),EI7
+Make Same Size (Use Maximum),Même taille (utiliser le maximum),review
+Make Same Size (Use Minimum),Même taille (utiliser le minimum),review
+Copy,Copier,EI7
+Cut,Couper,EI7
+Group…,Groupe…,EI7
+Default Prompt Align,Alignement de l'invite par défaut,EI7
+This field contains data. Use Copy to keep its records.,Ce champ contient des données. Utilisez Copier pour conserver ses enregistrements.,review
+"Select fields first: drag a box around them, or Ctrl-click each.",Sélectionnez d'abord les champs : encadrez-les par glissement ou Ctrl-cliquez sur chacun.,review
+{n} field(s) copied. Right-click the page and choose Paste.,{n} champ(s) copié(s). Faites un clic droit sur la page et choisissez Coller.,review
+Kept {fields} (they hold data; remove each one alone to confirm).,{fields} conservés (ils contiennent des données ; supprimez chacun séparément pour confirmer).,review
+Group made. Type its title (the question) and save.,Groupe créé. Saisissez son titre (la question) et enregistrez.,review
+New Field,Nouveau champ,EI7
+Paste,Coller,EI7
+Tabs,Onglets,EI7
+Format,Format,EI7
+Alignment,Alignement,EI7
+As Stack,Comme une pile,EI7
+As Table,Comme un tableau,EI7
+Page Setup…,Mise en page…,EI7
+Grid Settings…,Options de la grille…,EI7
+Background…,Arrière-plan…,EI7
+Set Default Prompt Font…,Définir la police de l'invite par défaut…,EI7
+Set Default Input Font…,Définir la police de la saisie par défaut…,EI7
+Bold,Gras,EI7
+Italic,Italique,EI7
+"Type a size, or use the arrows",Saisissez une taille ou utilisez les flèches,review
+Bigger,Plus grand,review
+Smaller,Plus petit,review
+Page Setup,Mise en page,EI7
+Grid Settings,Options de la grille,EI7
+Background,Arrière-plan,EI7
+Default Prompt Font,Police d'invite par défaut,review
+Default Input Font,Police de saisie par défaut,review
+Size,Taille,EI7
+Orientation,Orientation,EI7
+Portrait,Portrait,EI7
+Landscape,Paysage,EI7
+Default label-field alignment,Alignement étiquette-champ par défaut,EI7
+Vertical,Vertical,EI7
+Horizontal,Horizontal,EI7
+The box below its question,Le champ sous sa question,review
+The box to the right of its question,Le champ à droite de sa question,review
+Custom,Personnalisée,EI7
+Snap to grid,Aligner sur la grille,EI7
+Show grid,Afficher grille,EI7
+Grid square size,Taille des carrés de la grille,EI7
+Snap prompt to grid,Aligner l'invite sur la grille,EI7
+Snap entry field to grid,Aligner le champ de saisie sur la grille,EI7
+Colour,Couleur,review
+Image,Image,EI7
+Choose…,Choisir…,review
+Image layout,Disposition de l'image,EI7
+None,Aucune,review
+Tile,Mosaïque,review
+Stretch,Étirer,review
+Center,Centrer,review
+Use on every page of this form,Utiliser sur toutes les pages de ce formulaire,review
+Clear Color,Effacer couleur,EI7
+Clear Image,Effacer image,EI7
+Sample: What is your age?,Exemple : Quel est votre âge ?,review
+New fields use this font. Every family is drawn with Noto Sans here; the name is kept for Epi Info 7.,"Les nouveaux champs utilisent cette police. Ici, toutes les familles sont dessinées avec Noto Sans ; le nom est conservé pour Epi Info 7.",review
+New question,Nouvelle question,review
+Close (Esc),Fermer (Échap),review
+Question (Enter adds it),Question (Entrée l'ajoute),review
+from the question,de la question,review
+Required,Requis,EI7
+Add,Ajouter,EI7
+More…,Plus…,review
+"Every property: lists, rules, fonts","Toutes les propriétés : listes, règles, polices",review
+Not added yet: {error}. More… has every setting.,Pas encore ajouté : {error}. Plus… contient tous les réglages.,review
+Page size and orientation (Format > Page Setup),Taille et orientation de la page (Format > Mise en page),review
+"This page as it will look, in the browser (fields work; Tab follows the tab order)",Cette page telle qu'elle apparaîtra dans le navigateur (les champs fonctionnent ; Tab suit l'ordre des tabulations),review
+Right-click to add a field,Faites un clic droit pour ajouter un champ,review
+1 selected · right-click for more,1 sélectionné · clic droit pour plus d'options,review
+{n} selected · right-click to align or size,{n} sélectionnés · clic droit pour aligner ou dimensionner,review
+Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.,Faites glisser une question pour déplacer son champ ; faites glisser le champ (ou Maj-glissez la question) pour déplacer une partie. Glissez sur un endroit vide pour en sélectionner plusieurs ; Ctrl-clic en ajoute un. Un double-clic ouvre Propriétés.,review
+Click the number to continue after.,Cliquez sur le numéro après lequel continuer.,review
+Click the field for tab position {n}.,Cliquez sur le champ pour la position de tabulation {n}.,review
+Done,Terminé,review
+Yes,Oui,EI7
+No,Non,EI7
+text,texte,EI7
+label,étiquette,EI7
+TEXT,TEXTE,EI7
+notes,notes,review
+number,nombre,EI7
+date,date,EI7
+date-time,date et heure,review
+checkbox,case à cocher,review
+yes/no,oui/non,EI7
+option,option,EI7
+list,liste,EI7
+coded list,liste codée,review
+photo,photo,review
+→ form,→ formulaire,review
+button,bouton,review
+time,heure,EI7
+phone,téléphone,review
+auto ID,ID automatique,review
+group box,groupe,review
+codes,codes,EI7
+mirror,miroir,EI7
+grid,grille,EI7
+Letter,Lettre,review
+Legal,Juridique,review
+Executive,Exécutif,review
+Zoom,Zoom,review
+Form,Formulaire,EI7
+Record,Enregistrement,EI7
+Page {name},Page {name},review
+Field {name},Champ {name},review
+Sub {name},Sub {name},review
+Before,Avant,review
+After,Après,review
+Click,Clic,review
+No problems found.,Aucun problème détecté.,review
+line {line}: {problem},ligne {line} : {problem},review
+Saved.,Enregistré.,review
+Could not save: {error},Impossible d'enregistrer : {error},review
+Check Code not saved,Code de contrôle non enregistré,review
+Save your Check Code changes before closing?,Enregistrer les modifications du code de contrôle avant de fermer ?,review
+Keep editing,Continuer la modification,review
+Check Code — {form},Code de contrôle — {form},review
+Assign,Assigner,EI7
+Clear,Effacer,EI7
+Define,Définir,EI7
+Dialog,Dialogue,EI7
+Disable,Désactiver,EI7
+Enable,Permettre,EI7
+GoTo,Aller à,EI7
+Hide,Cacher,EI7
+Unhide,Afficher,EI7
+Highlight,Souligner,EI7
+Unhighlight,Annuler souligner,EI7
+If,Si,EI7
+Set Required,Définir requis,EI7
+Set Not Required,Définition pas obligatoire,EI7
+Auto Search,Recherche automatique,EI7
+Beep,Bip,EI7
+Choose a field.,Choisissez un champ.,review
+Choose at least one field.,Choisissez au moins un champ.,review
+Enter a variable name.,Saisissez un nom de variable.,review
+Enter a prompt.,Saisissez une invite.,review
+Choose a field for the answer.,Choisissez un champ pour la réponse.,review
+Enter a condition.,Saisissez une condition.,review
+Enter a Then command.,Saisissez une commande Then.,review
+Enter an expression.,Saisissez une expression.,review
+Search fields,Rechercher des champs,review
+name or prompt,nom ou question,review
+Field to assign,Champ à assigner,review
+Expression,Expression,review
+e.g. Age + 1,p. ex. Age + 1,review
+Fields (choose one or more),Champs (choisissez-en un ou plusieurs),review
+Finish this record and start a new one.,Terminez cet enregistrement et commencez-en un nouveau.,review
+Play the system notification sound.,Jouer le son de notification du système.,review
+Variable name,Nom de la variable,EI7
+Scope,Portée,review
+Standard (this record),Standard (cet enregistrement),review
+Global (this project),Global (ce projet),review
+Permanent (until Enter closes),Permanent (jusqu'à la fermeture de Saisir des données),review
+Number,Nombre,EI7
+Text,Texte,EI7
+Yes / No,Oui / Non,EI7
+Date,Date,EI7
+Ask for a value,Demander une valeur,review
+Field for the answer,Champ pour la réponse,review
+Answer type,Type de réponse,review
+Prompt,Invite,EI7
+Title,Titre,EI7
+Go to a page,Aller à une page,review
+Field to go to,Champ vers lequel aller,review
+Then commands,Commandes Then,review
+Else,Sinon,EI7
+Fields to match,Champs à comparer,review
+Fields to show in matches (optional),Champs à afficher dans les correspondances (facultatif),review
+Run even if this record already matches (ALWAYS),Exécuter même si cet enregistrement correspond déjà (ALWAYS),review
+Commands,Commandes,review
+Insert,Insérer,EI7
+Type a password.,Saisissez un mot de passe.,review
+The two passwords are not the same.,Les deux mots de passe ne sont pas identiques.,review
+Package for transport,Paquet pour le transport,EI7
+"Records of {form}, encrypted, for another Epi Info office.","Enregistrements de {form}, chiffrés, pour un autre bureau Epi Info.",review
+This record only,Cet enregistrement uniquement,review
+"Tick what to leave out (e.g. names, phone numbers):","Cochez ce qu'il faut omettre (p. ex. noms, numéros de téléphone) :",review
+Save package…,Enregistrer le paquet…,review
+Again,Répéter,review
+"The receiver needs this password. Send it another way, not with the file.","Le destinataire a besoin de ce mot de passe. Envoyez-le par un autre moyen, pas avec le fichier.",review
+Advanced,Avancé,EI7
+Only if both offices set their own in Epi Info 7.,Uniquement si les deux bureaux ont défini les leurs dans Epi Info 7.,review
+Salt (32 characters),Sel (32 caractères),review
+Init vector (16 characters),Vecteur d'initialisation (16 caractères),review
+Iterations (1–100),Itérations (1–100),review
+Iterations must be a number from 1 to 100.,Le nombre d'itérations doit être compris entre 1 et 100.,review
+The source project has no forms.,Le projet source ne contient aucun formulaire.,review
+The package has no forms.,Le paquet ne contient aucun formulaire.,review
+Could not preview the import: {error},Impossible d'afficher l'aperçu de l'importation : {error},review
+Preview the import first.,Affichez d'abord l'aperçu de l'importation.,review
+Open the package first.,Ouvrez d'abord le paquet.,review
+Import records from Epi Info 7,Importer des enregistrements d'Epi Info 7,review
+Receive a data package,Recevoir un paquet de données,review
+From {file},De {file},review
+Into {form},Dans {form},review
+Records match by GlobalRecordId.,Les enregistrements correspondent par GlobalRecordId.,review
+Matching records,Enregistrements correspondants,review
+Update,Mettre à jour,EI7
+New records,Nouveaux enregistrements,review
+Append,Ajouter,EI7
+Back up and import,Sauvegarder et importer,review
+"Will add {added}, update {updated}, skip {skipped}.","Ajout de {added}, mise à jour de {updated}, omission de {skipped}.",review
+Fields left out: {fields},Champs omis : {fields},review
+{count} record(s) skipped because a unique field value is already used.,{count} enregistrement(s) ignoré(s) car une valeur de champ unique est déjà utilisée.,review
+Values the package leaves empty do not change what is here.,Les valeurs laissées vides par le paquet ne modifient pas les valeurs existantes.,review
+Import first makes a backup of this project.,L'importation commence par une sauvegarde de ce projet.,review
+{lower} to {upper},{lower} à {upper},review
+from {lower},à partir de {lower},review
+up to {upper},jusqu'à {upper},review
+at most {count} characters,au maximum {count} caractères,review
+opens {form},ouvre {form},review
+shows {field},affiche {field},review
+fills {fields},remplit {fields},review
+Page {number}: {name},Page {number} : {name},review
+Question,Question,EI7
+Accepts,Accepte,review
+Entry,Saisie,review
+Rules,Règles,review
+required,Requis,EI7
+read only,Lecture seule,EI7
+repeats last value,répète la dernière valeur,review
+Shown only if {expression},Affiché seulement si {expression},review
+Calculated as {expression},Calculé comme {expression},review
+Must hold: {expression},Doit être respecté : {expression},review
+Must hold: {expression} — “{message}”,Doit être respecté : {expression} — “{message}”,review
+Starts as {expression},Commence par {expression},review
+{form} — data dictionary,{form} — dictionnaire des données,review
+{form}: data dictionary,{form} : dictionnaire des données,review
+Project {project} · {pages} page(s) · {data_fields} fields with data · made {today},Projet {project} · {pages} page(s) · {data_fields} champs avec données · créé le {today},review
+no photo,aucune photo,review
+photo in the record,photo dans l'enregistrement,review
+→ see the {form} sheet,→ voir la feuille {form},review
+copy from earlier,copié d'un enregistrement précédent,review
+made by the computer,généré par l'ordinateur,review
+→ continue on the {form} sheet,→ continuer sur la feuille {form},review
+blank,Vide,EI7
+is not,n'est pas,review
+Only if {expression},Seulement si {expression},review
+Worked out later: {expression},Calculé plus tard : {expression},review
+Record no. ________,N° d'enregistrement ________,review
+Interviewer ____________,Enquêteur ____________,review
+Date ___________,Date ___________,review
+{count} record(s),{count} enregistrement(s),review
+Project {project}. Questions marked * must be answered. Tick one box ☐ where there are choices.,Projet {project}. Les questions marquées * doivent être renseignées. Cochez une case ☐ lorsqu'il y a des choix.,review
+Label / title,Étiquette / titre,review
+Text (uppercase),Texte (majuscules),EI7
+Multiline text,Texte multiligne,review
+Date and time,Date et heure,review
+Checkbox,Case à cocher,review
+Yes/No,Oui/Non,EI7
+Option (pick one),Option (en choisir une),review
+Legal values,Valeurs légales,EI7
+Comment legal (code- meaning),Commentaire légal (code - signification),review
+Photo / image,Photo / image,review
+Related form (button),Formulaire lié (bouton),review
+Command button (runs check code),Bouton de commande (exécute le code de contrôle),review
+Time (HH:MM),Heure (HH:MM),review
+Phone number,Numéro de téléphone,EI7
+Automatic ID (made for each record),ID automatique (créé pour chaque enregistrement),review
+Group (a box around questions),Groupe (un cadre autour des questions),review
+Codes (choosing fills other fields),Codes (la sélection remplit d'autres champs),review
+Mirror (shows another field's answer),Miroir (affiche la réponse d'un autre champ),review
+Grid (a small table: one row per item),Grille (un petit tableau : une ligne par élément),review
+The file needs a heading row and at least one entry,Le fichier doit contenir une ligne d'en-tête et au moins une entrée,review
+Code,Code,review
+Meaning,Signification,review
+Choice,Choix,review
+Check row {row} for an empty choice or a line break,Vérifiez la ligne {row} : option vide ou saut de ligne,review
+Choose a meaning column for code {code},Choisissez une colonne de signification pour le code {code},review
+Load choices,Charger les choix,review
+Add to choices,Ajouter aux choix,review
+Choices added. Save the field to keep them.,Choix ajoutés. Enregistrez le champ pour les conserver.,review

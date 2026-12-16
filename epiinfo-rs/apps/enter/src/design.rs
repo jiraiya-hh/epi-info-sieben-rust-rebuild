@@ -774,7 +774,7 @@ fn field_row(
 			let _ = e.reload();
 		}
 	}
-	let text = format!("{}  ·  {}", f.def.name, short(f.def.kind));
+	let text = format!("{}  ·  {}", f.def.name, tr(short(f.def.kind)));
 	let r = ui
 		.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
 			ui.add(egui::Button::selectable(selected, &text).truncate())

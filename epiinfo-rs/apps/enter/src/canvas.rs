@@ -4,6 +4,7 @@
 use super::{cell_input, cell_prompt, Designer, Entry, Extra};
 use eframe::egui::{self, pos2, vec2, Color32, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
 use epi_data::project::{Background, FieldDef, FieldType, FontSpec, Form, StoredField};
+use epi_ui::lang::tr;
 
 #[cfg(test)]
 const PAGE: Vec2 = vec2(780.0, 1016.0);
@@ -539,7 +540,7 @@ fn picture(ctx: &egui::Context, bytes: &[u8]) -> Result<egui::TextureHandle, Str
 		return r;
 	}
 	let r = image::load_from_memory(bytes)
-		.map_err(|_| "This picture could not be read (PNG or JPEG).".to_string())
+		.map_err(|_| tr("This picture could not be read (PNG or JPEG).").to_string())
 		.map(|img| {
 			let img = if img.width() > 2400 || img.height() > 2400 {
 				img.thumbnail(2400, 2400)
@@ -628,7 +629,7 @@ impl Tabs {
 	}
 
 	fn menu(&mut self, ui: &mut Ui) {
-		if ui.checkbox(&mut self.show, "Show Tab Order").changed() {
+		if ui.checkbox(&mut self.show, tr("Show Tab Order")).changed() {
 			self.next = None;
 			self.anchor = false;
 			ui.close();
@@ -636,7 +637,7 @@ impl Tabs {
 		for (label, anchor) in
 			[("Start New Tab Order", false), ("Continue Tab Order", true)]
 		{
-			if ui.button(label).clicked() {
+			if ui.button(tr(label)).clicked() {
 				self.show = true;
 				self.anchor = anchor;
 				self.next = Some(0);
@@ -830,7 +831,7 @@ impl History {
 			("Redo", egui::Key::Y, true, !self.redo.is_empty()),
 		] {
 			let clicked = ui
-				.add_enabled(available, egui::Button::new(label))
+				.add_enabled(available, egui::Button::new(tr(label)))
 				.on_hover_text(if redo { "Ctrl+Y" } else { "Ctrl+Z" })
 				.clicked();
 			if available
@@ -846,7 +847,7 @@ impl History {
 }
 
 fn changed() -> epi_data::DataError {
-	epi_data::DataError::Format("The form has changed since this action.".into())
+	epi_data::DataError::Format(tr("The form has changed since this action.").into())
 }
 
 /// Undo a paste (or redo a cut): take the fields out again, if still empty.
@@ -861,10 +862,10 @@ fn remove_again(
 			.filter(|now| now.field_id == f.field_id)
 			.ok_or_else(changed)?;
 		if e.project.values_in(fresh, now.field_id)? > 0 {
-			return Err(epi_data::DataError::Format(format!(
-				"{} has data now; it is kept.",
-				f.def.name
-			)));
+			return Err(epi_data::DataError::Format(
+				tr("{name} has data now; it is kept.")
+					.replace("{name}", &f.def.name),
+			));
 		}
 	}
 	for f in fields {
@@ -938,7 +939,7 @@ const ARRANGE_MENU: &[(&str, Arrange)] = &[
 fn arrange_menu(ui: &mut Ui, several: bool) -> Option<Arrange> {
 	let mut chosen = None;
 	for &(label, a) in ARRANGE_MENU {
-		if ui.add_enabled(several, egui::Button::new(label)).clicked() {
+		if ui.add_enabled(several, egui::Button::new(tr(label))).clicked() {
 			chosen = Some(a);
 			ui.close();
 		}
@@ -950,7 +951,7 @@ fn arrange_menu(ui: &mut Ui, several: bool) -> Option<Arrange> {
 		("Delete", Arrange::Delete),
 		("Group…", Arrange::Group),
 	] {
-		if ui.button(label).clicked() {
+		if ui.button(tr(label)).clicked() {
 			chosen = Some(a);
 			ui.close();
 		}
@@ -976,7 +977,7 @@ fn field_menu(r: &egui::Response, several: bool) -> (Option<FieldAction>, Option
 			("Cut", FieldAction::Cut),
 			("Default Prompt Align", FieldAction::Align),
 		] {
-			if ui.button(label).clicked() {
+			if ui.button(tr(label)).clicked() {
 				action = Some(value);
 				ui.close();
 			}
@@ -1032,7 +1033,7 @@ fn apply_field_action(
 			let cut = matches!(action, FieldAction::Cut);
 			if used > 0 {
 				if cut {
-					d.message = "This field contains data. Use Copy to keep its records.".into();
+					d.message = tr("This field contains data. Use Copy to keep its records.").into();
 				} else {
 					d.ask = Some(Ask::DeleteFieldData(
 						f.field_id,
@@ -1284,8 +1285,8 @@ pub(super) fn arrange(
 	let placed = page_fields(&e.form, page_id, page);
 	let chosen = selection(e, d, &placed);
 	if chosen.is_empty() {
-		d.message =
-			"Select fields first: drag a box around them, or Ctrl-click each.".into();
+		d.message = tr("Select fields first: drag a box around them, or Ctrl-click each.")
+			.into();
 		return Ok(());
 	}
 	let mut changes: Vec<(usize, Placement)> = Vec::new();
@@ -1340,7 +1341,8 @@ pub(super) fn arrange(
 			d.clipboard =
 				chosen.iter().map(|(i, _)| e.form.fields[*i].def.clone()).collect();
 			if how == Arrange::Copy {
-				d.message = format!("{} field(s) copied. Right-click the page and choose Paste.", chosen.len());
+				d.message = tr("{n} field(s) copied. Right-click the page and choose Paste.")
+					.replace("{n}", &chosen.len().to_string());
 				return Ok(());
 			}
 			return remove_selected(e, d, &chosen);
@@ -1377,10 +1379,8 @@ fn remove_selected(
 	}
 	d.selected.clear();
 	if !kept.is_empty() {
-		d.message = format!(
-			"Kept {} (they hold data; remove each one alone to confirm).",
-			kept.join(", ")
-		);
+		d.message = tr("Kept {fields} (they hold data; remove each one alone to confirm).")
+			.replace("{fields}", &kept.join(", "));
 	}
 	if !gone.is_empty() {
 		d.history.push(Step::Removed(gone));
@@ -1421,7 +1421,7 @@ fn make_group(
 	if let Some(f) = e.form.field(&made.def.name) {
 		d.open(crate::design::Draft::of(f.field_id, &f.def));
 		d.panel = true;
-		d.message = "Group made. Type its title (the question) and save.".into();
+		d.message = tr("Group made. Type its title (the question) and save.").into();
 	}
 	Ok(())
 }
@@ -1429,7 +1429,7 @@ fn make_group(
 fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	let mut arranged = None;
 	response.context_menu(|ui| {
-		if ui.button("New Field").clicked() && crate::design::leave(e, d) {
+		if ui.button(tr("New Field")).clicked() && crate::design::leave(e, d) {
 			let pos = ui.data(|m| m.get_temp::<Vec2>(response.id.with("new-field")));
 			d.open(crate::design::Draft::new_field());
 			d.new_position = pos.map(|p| (page_id, (p / zoom()).to_pos2()));
@@ -1438,7 +1438,8 @@ fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id
 			d.panel = pos.is_none();
 			ui.close();
 		}
-		if ui.add_enabled(!d.clipboard.is_empty(), egui::Button::new("Paste")).clicked() {
+		if ui.add_enabled(!d.clipboard.is_empty(), egui::Button::new(tr("Paste"))).clicked()
+		{
 			let offset = ui
 				.data(|m| m.get_temp::<Vec2>(response.id.with("new-field")))
 				.unwrap_or_default();
@@ -1452,7 +1453,7 @@ fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id
 			arranged = arrange_menu(ui, d.selected.len() > 1);
 		}
 		ui.separator();
-		ui.menu_button("Tabs", |ui| d.tabs.menu(ui));
+		ui.menu_button(tr("Tabs"), |ui| d.tabs.menu(ui));
 	});
 	if let Some(how) = arranged {
 		if let Err(err) = arrange(e, d, page_id, how) {
@@ -1478,12 +1479,12 @@ fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			.find(|p| p.page_id == page_id)
 			.and_then(|p| p.background.clone());
 	let several = d.selected.len() > 1;
-	ui.menu_button("Format", |ui| {
-		ui.menu_button("Alignment", |ui| {
+	ui.menu_button(tr("Format"), |ui| {
+		ui.menu_button(tr("Alignment"), |ui| {
 			for (label, how) in
 				[("As Stack", Arrange::Stack), ("As Table", Arrange::Row)]
 			{
-				if ui.add_enabled(several, egui::Button::new(label)).clicked() {
+				if ui.add_enabled(several, egui::Button::new(tr(label))).clicked() {
 					align = Some(how);
 					ui.close();
 				}
@@ -1502,7 +1503,7 @@ fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			("Set Default Prompt Font…", font(false)),
 			("Set Default Input Font…", font(true)),
 		] {
-			if ui.button(label).clicked() {
+			if ui.button(tr(label)).clicked() {
 				d.format = Some(open);
 				ui.close();
 			}
@@ -1547,11 +1548,11 @@ pub(super) fn font_picker(ui: &mut Ui, id: &str, font: &mut FontSpec) -> bool {
 		let (mut bold, mut italic) = (font.bold(), font.italic());
 		let b = ui
 			.toggle_value(&mut bold, egui::RichText::new("B").strong())
-			.on_hover_text("Bold")
+			.on_hover_text(tr("Bold"))
 			.changed();
 		let i = ui
 			.toggle_value(&mut italic, egui::RichText::new("I").italics())
-			.on_hover_text("Italic")
+			.on_hover_text(tr("Italic"))
 			.changed();
 		if b || i {
 			font.style = match (bold, italic) {
@@ -1573,7 +1574,7 @@ pub(super) fn font_picker(ui: &mut Ui, id: &str, font: &mut FontSpec) -> bool {
 fn size_spinner(ui: &mut Ui, size: &mut f64) -> bool {
 	let before = *size;
 	ui.add(egui::DragValue::new(size).range(6.0..=48.0).speed(0.0).suffix(" pt"))
-		.on_hover_text("Type a size, or use the arrows");
+		.on_hover_text(tr("Type a size, or use the arrows"));
 	ui.vertical(|ui| {
 		ui.spacing_mut().item_spacing.y = 0.0;
 		ui.spacing_mut().button_padding = egui::vec2(3.0, 0.0);
@@ -1581,10 +1582,10 @@ fn size_spinner(ui: &mut Ui, size: &mut f64) -> bool {
 			egui::Button::new(egui::RichText::new(t).size(8.0))
 				.min_size(egui::vec2(16.0, 9.0))
 		};
-		if ui.add(arrow("▲")).on_hover_text("Bigger").clicked() {
+		if ui.add(arrow("▲")).on_hover_text(tr("Bigger")).clicked() {
 			*size = (size.round() + 1.0).min(48.0);
 		}
-		if ui.add(arrow("▼")).on_hover_text("Smaller").clicked() {
+		if ui.add(arrow("▼")).on_hover_text(tr("Smaller")).clicked() {
 			*size = (size.round() - 1.0).max(6.0);
 		}
 	});
@@ -1603,7 +1604,7 @@ fn format_dialog(ui: &Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 		Format::Font { input: false, .. } => "Default Prompt Font",
 		Format::Font { input: true, .. } => "Default Input Font",
 	};
-	egui::Window::new(title).collapsible(false).resizable(false).open(&mut keep).show(
+	egui::Window::new(tr(title)).collapsible(false).resizable(false).open(&mut keep).show(
 		ui.ctx(),
 		|ui| {
 			done = match &mut open {
@@ -1628,21 +1629,21 @@ fn page_setup_ui(ui: &mut Ui, e: &mut Entry, d: &mut Designer) -> bool {
 	let mut landscape = e.form.landscape;
 	let mut beside = e.form.label_beside;
 	egui::Grid::new("page-setup").num_columns(2).show(ui, |ui| {
-		ui.label("Size");
+		ui.label(tr("Size"));
 		paper_combo(ui, &mut paper);
 		ui.end_row();
-		ui.label("Orientation");
+		ui.label(tr("Orientation"));
 		ui.horizontal(|ui| {
-			ui.selectable_value(&mut landscape, false, "Portrait");
-			ui.selectable_value(&mut landscape, true, "Landscape");
+			ui.selectable_value(&mut landscape, false, tr("Portrait"));
+			ui.selectable_value(&mut landscape, true, tr("Landscape"));
 		});
 		ui.end_row();
-		ui.label("Default label-field alignment");
+		ui.label(tr("Default label-field alignment"));
 		ui.horizontal(|ui| {
-			ui.selectable_value(&mut beside, false, "Vertical")
-				.on_hover_text("The box below its question");
-			ui.selectable_value(&mut beside, true, "Horizontal")
-				.on_hover_text("The box to the right of its question");
+			ui.selectable_value(&mut beside, false, tr("Vertical"))
+				.on_hover_text(tr("The box below its question"));
+			ui.selectable_value(&mut beside, true, tr("Horizontal"))
+				.on_hover_text(tr("The box to the right of its question"));
 		});
 		ui.end_row();
 	});
@@ -1656,14 +1657,14 @@ fn page_setup_ui(ui: &mut Ui, e: &mut Entry, d: &mut Designer) -> bool {
 			d.message = err.to_string();
 		}
 	}
-	ui.button("Close").clicked()
+	ui.button(tr("Close")).clicked()
 }
 
 fn paper_combo(ui: &mut Ui, paper: &mut (i64, i64)) {
 	let name = PAPERS.iter().find(|(_, s)| s == paper).map_or("Custom", |(name, _)| *name);
-	egui::ComboBox::from_id_salt("paper").selected_text(name).show_ui(ui, |ui| {
+	egui::ComboBox::from_id_salt("paper").selected_text(tr(name)).show_ui(ui, |ui| {
 		for &(label, dimensions) in PAPERS {
-			ui.selectable_value(paper, dimensions, label);
+			ui.selectable_value(paper, dimensions, tr(label));
 		}
 	});
 }
@@ -1671,24 +1672,27 @@ fn paper_combo(ui: &mut Ui, paper: &mut (i64, i64)) {
 /// Format > Grid Settings (saved for this computer). True when closed.
 fn grid_ui(ui: &mut Ui, d: &mut Designer) -> bool {
 	let before = (d.grid, d.snap);
-	ui.checkbox(&mut d.snap, "Snap to grid");
-	ui.checkbox(&mut d.grid.show, "Show grid");
+	ui.checkbox(&mut d.snap, tr("Snap to grid"));
+	ui.checkbox(&mut d.grid.show, tr("Show grid"));
 	ui.horizontal(|ui| {
-		ui.label("Grid square size");
+		ui.label(tr("Grid square size"));
 		ui.add(egui::DragValue::new(&mut d.grid.size)
 			.range(2.0..=64.0)
 			.speed(1.0)
 			.suffix(" px"));
 	});
-	ui.add_enabled(d.snap, egui::Checkbox::new(&mut d.grid.snap_prompt, "Snap prompt to grid"));
 	ui.add_enabled(
 		d.snap,
-		egui::Checkbox::new(&mut d.grid.snap_field, "Snap entry field to grid"),
+		egui::Checkbox::new(&mut d.grid.snap_prompt, tr("Snap prompt to grid")),
+	);
+	ui.add_enabled(
+		d.snap,
+		egui::Checkbox::new(&mut d.grid.snap_field, tr("Snap entry field to grid")),
 	);
 	if (d.grid, d.snap) != before {
 		d.grid.save(d.snap);
 	}
-	ui.button("Close").clicked()
+	ui.button(tr("Close")).clicked()
 }
 
 /// Format > Background: colour, picture and its layout. True when closed.
@@ -1701,21 +1705,21 @@ fn background_ui(
 	all_pages: &mut bool,
 ) -> bool {
 	egui::Grid::new("background").num_columns(2).show(ui, |ui| {
-		ui.label("Colour");
+		ui.label(tr("Colour"));
 		ui.horizontal(|ui| colour_row(ui, draft));
 		ui.end_row();
-		ui.label("Image");
+		ui.label(tr("Image"));
 		ui.horizontal(|ui| {
-			if ui.button("Choose…").clicked() {
+			if ui.button(tr("Choose…")).clicked() {
 				d.want_file = Some("background");
 			}
 			image_row(ui, draft);
 		});
 		ui.end_row();
-		ui.label("Image layout");
+		ui.label(tr("Image layout"));
 		ui.horizontal(|ui| {
 			for l in ["None", "Tile", "Stretch", "Center"] {
-				if ui.selectable_label(draft.layout.eq_ignore_ascii_case(l), l)
+				if ui.selectable_label(draft.layout.eq_ignore_ascii_case(l), tr(l))
 					.clicked()
 				{
 					draft.layout = l.into();
@@ -1724,9 +1728,9 @@ fn background_ui(
 		});
 		ui.end_row();
 	});
-	ui.checkbox(all_pages, "Use on every page of this form");
+	ui.checkbox(all_pages, tr("Use on every page of this form"));
 	let (ok, cancel) = ui
-		.horizontal(|ui| (ui.button("OK").clicked(), ui.button("Cancel").clicked()))
+		.horizontal(|ui| (ui.button(tr("OK")).clicked(), ui.button(tr("Cancel")).clicked()))
 		.inner;
 	if ok {
 		let pages: Vec<i64> = if *all_pages {
@@ -1750,13 +1754,13 @@ fn colour_row(ui: &mut Ui, draft: &mut Background) {
 	if ui.color_edit_button_srgba(&mut c).changed() {
 		draft.color = Some(u32::from_be_bytes([255, c.r(), c.g(), c.b()]));
 	}
-	if ui.add_enabled(draft.color.is_some(), egui::Button::new("Clear Color")).clicked() {
+	if ui.add_enabled(draft.color.is_some(), egui::Button::new(tr("Clear Color"))).clicked() {
 		draft.color = None;
 	}
 }
 
 fn image_row(ui: &mut Ui, draft: &mut Background) {
-	if ui.add_enabled(draft.image.is_some(), egui::Button::new("Clear Image")).clicked() {
+	if ui.add_enabled(draft.image.is_some(), egui::Button::new(tr("Clear Image"))).clicked() {
 		draft.image = None;
 	}
 	let Some(bytes) = &draft.image else { return };
@@ -1775,18 +1779,18 @@ fn image_row(ui: &mut Ui, draft: &mut Background) {
 fn default_font_ui(ui: &mut Ui, input: bool, font: &mut FontSpec) -> bool {
 	font_picker(ui, "default", font);
 	let _z = unzoomed();
-	let sample = egui::RichText::new("Sample: What is your age?")
+	let sample = egui::RichText::new(tr("Sample: What is your age?"))
 		.font(font_of(Some(font), "Sample"));
 	ui.label(if font.italic() { sample.italics() } else { sample });
 	ui.label(
-		egui::RichText::new(
+		egui::RichText::new(tr(
 			"New fields use this font. Every family is drawn with Noto Sans here; the name is kept for Epi Info 7.",
-		)
+		))
 		.small()
 		.weak(),
 	);
 	let (ok, cancel) = ui
-		.horizontal(|ui| (ui.button("OK").clicked(), ui.button("Cancel").clicked()))
+		.horizontal(|ui| (ui.button(tr("OK")).clicked(), ui.button(tr("Cancel")).clicked()))
 		.inner;
 	if ok {
 		save_default_font(input, font);
@@ -2494,7 +2498,7 @@ fn ghost(ui: &Ui, d: &Designer, page: Rect, page_id: i64, z: f32) {
 	let accent = ui.visuals().hyperlink_color;
 	let painter = ui.painter_at(page);
 	let words = if d.draft.prompt.trim().is_empty() {
-		"New question"
+		tr("New question")
 	} else {
 		d.draft.prompt.trim()
 	};
@@ -2541,20 +2545,20 @@ fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id:
 			egui::Frame::popup(ui.style()).show(ui, |ui| {
 				ui.set_width(300.0);
 				ui.horizontal(|ui| {
-					ui.strong("New field");
+					ui.strong(tr("New field"));
 					crate::design::type_button(ui, &mut d.draft.kind);
 					ui.with_layout(
 						egui::Layout::right_to_left(egui::Align::Center),
 						|ui| {
 							close = ui
 								.small_button("✕")
-								.on_hover_text("Close (Esc)")
+								.on_hover_text(tr("Close (Esc)"))
 								.clicked();
 						},
 					);
 				});
 				let q = ui.add(egui::TextEdit::singleline(&mut d.draft.prompt)
-					.hint_text("Question (Enter adds it)")
+					.hint_text(tr("Question (Enter adds it)"))
 					.desired_width(f32::INFINITY));
 				if std::mem::take(&mut d.draft.focus) {
 					q.request_focus();
@@ -2573,26 +2577,26 @@ fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id:
 				add = q.lost_focus()
 					&& ui.input(|i| i.key_pressed(egui::Key::Enter));
 				ui.horizontal(|ui| {
-					ui.label("Name");
+					ui.label(tr("Name"));
 					let n = ui.add(egui::TextEdit::singleline(
 						&mut d.draft.name,
 					)
-					.hint_text("from the question")
+					.hint_text(tr("from the question"))
 					.desired_width(130.0));
 					if n.changed() {
 						d.draft.name_auto = d.draft.name.trim().is_empty();
 					}
 					if d.draft.kind.has_data() {
-						ui.checkbox(&mut d.draft.required, "Required");
+						ui.checkbox(&mut d.draft.required, tr("Required"));
 					}
 				});
 				ui.horizontal(|ui| {
-					add |= ui.button("Add").clicked();
+					add |= ui.button(tr("Add")).clicked();
 					more = ui
-						.button("More…")
-						.on_hover_text(
+						.button(tr("More…"))
+						.on_hover_text(tr(
 							"Every property: lists, rules, fonts",
-						)
+						))
 						.clicked();
 				});
 				if !d.message.is_empty() {
@@ -2606,7 +2610,8 @@ fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id:
 			Ok(m) => m,
 			Err(m) => {
 				d.draft.focus = true;
-				format!("Not added yet: {m}. More… has every setting.")
+				tr("Not added yet: {error}. More… has every setting.")
+					.replace("{error}", &m)
 			}
 		};
 	}
@@ -2628,22 +2633,22 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 		let paper = PAPERS.iter().find(|(_, size)| *size == e.form.paper).map_or("Custom", |(n, _)| *n);
 		let turn = if e.form.landscape { "Landscape" } else { "Portrait" };
 		if ui
-			.button(format!("{paper} · {turn}"))
-			.on_hover_text("Page size and orientation (Format > Page Setup)")
+			.button(format!("{} · {}", tr(paper), tr(turn)))
+			.on_hover_text(tr("Page size and orientation (Format > Page Setup)"))
 			.clicked()
 		{
 			d.format = Some(Format::PageSetup);
 		}
-		ui.menu_button("Tabs", |ui| d.tabs.menu(ui));
+		ui.menu_button(tr("Tabs"), |ui| d.tabs.menu(ui));
 		let label = ZOOMS.iter().find(|(_, v)| *v == d.zoom).map_or("Zoom", |(n, _)| *n);
-		egui::ComboBox::from_id_salt("designer-zoom").selected_text(label).width(90.0).show_ui(ui, |ui| {
+		egui::ComboBox::from_id_salt("designer-zoom").selected_text(tr(label)).width(90.0).show_ui(ui, |ui| {
 			for &(name, value) in ZOOMS {
-				ui.selectable_value(&mut d.zoom, value, name);
+				ui.selectable_value(&mut d.zoom, value, tr(name));
 			}
 		});
 		if ui
-			.button("Preview")
-			.on_hover_text("This page as it will look, in the browser (fields work; Tab follows the tab order)")
+			.button(tr("Preview"))
+			.on_hover_text(tr("This page as it will look, in the browser (fields work; Tab follows the tab order)"))
 			.clicked()
 		{
 			d.message = crate::preview::open(e, page_id);
@@ -2652,14 +2657,15 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			d.message = err.to_string();
 		}
 		let hint = match d.selected.len() {
-			0 => "Right-click to add a field".to_string(),
-			1 => "1 selected · right-click for more".to_string(),
-			n => format!("{n} selected · right-click to align or size"),
+			0 => tr("Right-click to add a field").to_string(),
+			1 => tr("1 selected · right-click for more").to_string(),
+			n => tr("{n} selected · right-click to align or size")
+				.replace("{n}", &n.to_string()),
 		};
-		ui.add(egui::Label::new(hint).truncate()).on_hover_text(
+		ui.add(egui::Label::new(hint).truncate()).on_hover_text(tr(
 			"Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. \
 			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
-		);
+		));
 	});
 }
 
@@ -2667,11 +2673,12 @@ fn tab_hint(ui: &mut Ui, d: &mut Designer) {
 	let Some(next) = d.tabs.next else { return };
 	ui.horizontal(|ui| {
 		if d.tabs.anchor {
-			ui.label("Click the number to continue after.");
+			ui.label(tr("Click the number to continue after."));
 		} else {
-			ui.label(format!("Click the field for tab position {}.", next + 1));
+			ui.label(tr("Click the field for tab position {n}.")
+				.replace("{n}", &(next + 1).to_string()));
 		}
-		if ui.button("Done").clicked() {
+		if ui.button(tr("Done")).clicked() {
 			d.tabs.next = None;
 			d.tabs.anchor = false;
 		}
@@ -3124,7 +3131,7 @@ fn yes_no_width(ui: &Ui, font: &egui::FontId) -> f32 {
 	let text = |t: &str| {
 		ui.painter().layout_no_wrap(t.into(), font.clone(), Color32::PLACEHOLDER).size().x
 	};
-	text("Yes") + text("No") + 2.0 * pad + ui.spacing().item_spacing.x + 2.0
+	text(tr("Yes")) + text(tr("No")) + 2.0 * pad + ui.spacing().item_spacing.x + 2.0
 }
 
 /// Text colour that reads on a group box's own fill: Epi Info 7 colours

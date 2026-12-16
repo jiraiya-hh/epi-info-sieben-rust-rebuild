@@ -3,6 +3,7 @@
 use crate::checkcode_edit::Editor;
 use eframe::egui;
 use epi_data::project::{FieldType, Form, StoredField};
+use epi_ui::lang::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandKind {
@@ -248,7 +249,7 @@ fn validate(draft: &CommandDraft) -> Result<(), &'static str> {
 	match draft.kind {
 		K::Assign | K::GoTo if draft.kind != K::GoTo || !draft.page => {
 			if draft.selected.is_empty() {
-				return Err("Choose a field.");
+				return Err(tr("Choose a field."));
 			}
 		}
 		K::Clear
@@ -263,39 +264,43 @@ fn validate(draft: &CommandDraft) -> Result<(), &'static str> {
 		| K::AutoSearch
 			if draft.selected.is_empty() =>
 		{
-			return Err("Choose at least one field.");
+			return Err(tr("Choose at least one field."));
 		}
-		K::Define if draft.name.trim().is_empty() => return Err("Enter a variable name."),
-		K::Dialog if draft.prompt.trim().is_empty() => return Err("Enter a prompt."),
+		K::Define if draft.name.trim().is_empty() => {
+			return Err(tr("Enter a variable name."))
+		}
+		K::Dialog if draft.prompt.trim().is_empty() => return Err(tr("Enter a prompt.")),
 		K::Dialog if draft.question && draft.selected.is_empty() => {
-			return Err("Choose a field for the answer.");
+			return Err(tr("Choose a field for the answer."));
 		}
-		K::If if draft.condition.trim().is_empty() => return Err("Enter a condition."),
-		K::If if draft.then_text.trim().is_empty() => return Err("Enter a Then command."),
+		K::If if draft.condition.trim().is_empty() => return Err(tr("Enter a condition.")),
+		K::If if draft.then_text.trim().is_empty() => {
+			return Err(tr("Enter a Then command."))
+		}
 		_ => {}
 	}
 	if draft.kind == K::Assign
 		&& draft.expression.trim().trim_start_matches('=').trim().is_empty()
 	{
-		return Err("Enter an expression.");
+		return Err(tr("Enter an expression."));
 	}
 	Ok(())
 }
 
 fn choice(
 	ui: &mut egui::Ui,
-	label: &str,
+	label: &'static str,
 	id: &str,
 	value: &mut &'static str,
 	options: &[(&'static str, &'static str)],
 ) {
-	ui.label(label);
+	ui.label(tr(label));
 	egui::ComboBox::from_id_salt(id)
-		.selected_text(options.iter().find(|o| o.1 == *value).map_or(*value, |o| o.0))
+		.selected_text(options.iter().find(|o| o.1 == *value).map_or(*value, |o| tr(o.0)))
 		.width(260.0)
 		.show_ui(ui, |ui| {
 			for (text, word) in options {
-				ui.selectable_value(value, *word, *text);
+				ui.selectable_value(value, *word, tr(text));
 			}
 		});
 }
@@ -321,8 +326,10 @@ fn field_picker(
 	selected: &mut Vec<String>,
 	multiple: bool,
 ) {
-	ui.label("Search fields");
-	ui.add(egui::TextEdit::singleline(search).hint_text("name or prompt").desired_width(260.0));
+	ui.label(tr("Search fields"));
+	ui.add(egui::TextEdit::singleline(search)
+		.hint_text(tr("name or prompt"))
+		.desired_width(260.0));
 	let search = search.to_lowercase();
 	egui::ScrollArea::vertical().id_salt("command-fields").max_height(155.0).show(ui, |ui| {
 		for field in fields.iter().filter(|f| {
@@ -353,11 +360,11 @@ fn options_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form) {
 	let fields = fields_for(form, draft.kind);
 	match draft.kind {
 		CommandKind::Assign => {
-			ui.label("Field to assign");
+			ui.label(tr("Field to assign"));
 			field_picker(ui, &fields, &mut draft.search, &mut draft.selected, false);
-			ui.label("Expression");
+			ui.label(tr("Expression"));
 			ui.add(egui::TextEdit::singleline(&mut draft.expression)
-				.hint_text("e.g. Age + 1")
+				.hint_text(tr("e.g. Age + 1"))
 				.desired_width(280.0));
 		}
 		CommandKind::Clear
@@ -369,7 +376,7 @@ fn options_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form) {
 		| CommandKind::Unhighlight
 		| CommandKind::SetRequired
 		| CommandKind::SetNotRequired => {
-			ui.label("Fields (choose one or more)");
+			ui.label(tr("Fields (choose one or more)"));
 			field_picker(ui, &fields, &mut draft.search, &mut draft.selected, true);
 		}
 		CommandKind::Define => define_ui(ui, draft),
@@ -378,16 +385,16 @@ fn options_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form) {
 		CommandKind::If => if_ui(ui, draft, form, &fields),
 		CommandKind::AutoSearch => auto_search_ui(ui, draft, &fields),
 		CommandKind::NewRecord => {
-			ui.label("Finish this record and start a new one.");
+			ui.label(tr("Finish this record and start a new one."));
 		}
 		CommandKind::Beep => {
-			ui.label("Play the system notification sound.");
+			ui.label(tr("Play the system notification sound."));
 		}
 	}
 }
 
 fn define_ui(ui: &mut egui::Ui, draft: &mut CommandDraft) {
-	ui.label("Variable name");
+	ui.label(tr("Variable name"));
 	ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(260.0));
 	choice(
 		ui,
@@ -415,9 +422,9 @@ fn define_ui(ui: &mut egui::Ui, draft: &mut CommandDraft) {
 }
 
 fn dialog_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, fields: &[&StoredField]) {
-	ui.checkbox(&mut draft.question, "Ask for a value");
+	ui.checkbox(&mut draft.question, tr("Ask for a value"));
 	if draft.question {
-		ui.label("Field for the answer");
+		ui.label(tr("Field for the answer"));
 		field_picker(ui, fields, &mut draft.search, &mut draft.selected, false);
 		choice(
 			ui,
@@ -432,16 +439,16 @@ fn dialog_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, fields: &[&StoredField
 			],
 		);
 	}
-	ui.label("Prompt");
+	ui.label(tr("Prompt"));
 	ui.add(egui::TextEdit::multiline(&mut draft.prompt).desired_rows(2).desired_width(280.0));
-	ui.label("Title");
+	ui.label(tr("Title"));
 	ui.add(egui::TextEdit::singleline(&mut draft.title).desired_width(280.0));
 }
 
 fn goto_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form, fields: &[&StoredField]) {
-	ui.checkbox(&mut draft.page, "Go to a page");
+	ui.checkbox(&mut draft.page, tr("Go to a page"));
 	if draft.page {
-		ui.label("Page");
+		ui.label(tr("Page"));
 		egui::ComboBox::from_id_salt("goto-page")
 			.selected_text(draft.page_number.to_string())
 			.show_ui(ui, |ui| {
@@ -455,7 +462,7 @@ fn goto_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form, fields: &[&
 			});
 		return;
 	}
-	ui.label("Field to go to");
+	ui.label(tr("Field to go to"));
 	field_picker(ui, fields, &mut draft.search, &mut draft.selected, false);
 }
 
@@ -467,12 +474,12 @@ fn if_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form, fields: &[&St
 		&mut draft.conditions,
 		&mut draft.condition,
 	);
-	ui.label("Then commands");
+	ui.label(tr("Then commands"));
 	ui.add(egui::TextEdit::multiline(&mut draft.then_text)
 		.font(egui::TextStyle::Monospace)
 		.desired_rows(3)
 		.desired_width(280.0));
-	ui.checkbox(&mut draft.has_else, "Else");
+	ui.checkbox(&mut draft.has_else, tr("Else"));
 	if draft.has_else {
 		ui.add(egui::TextEdit::multiline(&mut draft.else_text)
 			.font(egui::TextStyle::Monospace)
@@ -482,19 +489,19 @@ fn if_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form, fields: &[&St
 }
 
 fn auto_search_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, fields: &[&StoredField]) {
-	ui.label("Fields to match");
+	ui.label(tr("Fields to match"));
 	field_picker(ui, fields, &mut draft.search, &mut draft.selected, true);
-	ui.label("Fields to show in matches (optional)");
+	ui.label(tr("Fields to show in matches (optional)"));
 	ui.push_id("auto-search-display", |ui| {
 		field_picker(ui, fields, &mut draft.display_search, &mut draft.display, true);
 	});
-	ui.checkbox(&mut draft.always, "Run even if this record already matches (ALWAYS)");
+	ui.checkbox(&mut draft.always, tr("Run even if this record already matches (ALWAYS)"));
 }
 
 fn command_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form) {
 	options_ui(ui, draft, form);
 	ui.add_space(6.0);
-	ui.label(egui::RichText::new("Preview").strong());
+	ui.label(egui::RichText::new(tr("Preview")).strong());
 	ui.add(egui::TextEdit::multiline(&mut preview(draft).as_str())
 		.font(egui::TextStyle::Monospace)
 		.interactive(false)
@@ -505,10 +512,11 @@ fn command_ui(ui: &mut egui::Ui, draft: &mut CommandDraft, form: &Form) {
 }
 
 pub fn command_column(ui: &mut egui::Ui, editor: &mut Editor) {
-	ui.label(egui::RichText::new("Commands").strong());
+	ui.label(egui::RichText::new(tr("Commands")).strong());
 	egui::ScrollArea::vertical().id_salt("check-code-commands").show(ui, |ui| {
 		for kind in CommandKind::ALL {
-			if ui.add(egui::Button::new(kind.label()).min_size(egui::vec2(140.0, 0.0)))
+			if ui.add(egui::Button::new(tr(kind.label()))
+				.min_size(egui::vec2(140.0, 0.0)))
 				.clicked()
 			{
 				editor.command = Some(CommandDraft::new(kind));
@@ -522,7 +530,7 @@ pub fn show(ctx: &egui::Context, editor: &mut Editor, form: &Form) {
 	let mut open = true;
 	let mut insert = false;
 	let mut cancel = false;
-	egui::Window::new(draft.kind.label())
+	egui::Window::new(tr(draft.kind.label()))
 		.id(egui::Id::unique("check-code-command"))
 		.open(&mut open)
 		.collapsible(false)
@@ -535,10 +543,10 @@ pub fn show(ctx: &egui::Context, editor: &mut Editor, form: &Form) {
 				insert = ui
 					.add_enabled(
 						validate(&draft).is_ok(),
-						egui::Button::new("Insert"),
+						egui::Button::new(tr("Insert")),
 					)
 					.clicked();
-				cancel = ui.button("Cancel").clicked();
+				cancel = ui.button(tr("Cancel")).clicked();
 				ui.label(egui::RichText::new("Ctrl+Enter").small().weak());
 			});
 		});
