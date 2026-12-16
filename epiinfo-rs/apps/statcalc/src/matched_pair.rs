@@ -143,11 +143,7 @@ fn num(v: f64) -> String {
 }
 
 fn p(v: f64) -> String {
-	if v < 1e-4 {
-		format!("{v:.2e}")
-	} else {
-		format!("{v:.4}")
-	}
+	epi_stats::format_p(v)
 }
 
 /// The odds-ratio table: estimate and confidence limits.

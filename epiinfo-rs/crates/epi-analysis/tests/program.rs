@@ -708,5 +708,5 @@ fn means_reports_tukey_hsd() {
 	assert!(s.output.contains("0.0003"), "{}", s.output);
 	let result = epi_analysis::means(s.data.as_ref().unwrap(), "Y", Some("G")).unwrap();
 	let table = epi_analysis::report::FrequencyOutput::means(0..0, &result);
-	assert!(table.rows.iter().any(|row| row[0] == "b - a" && row[4].starts_with("0.126308")));
+	assert!(table.rows.iter().any(|row| row[0] == "b - a" && row[4].starts_with("0.1263")));
 }

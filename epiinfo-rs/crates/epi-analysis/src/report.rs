@@ -1482,14 +1482,7 @@ pub fn num(v: f64) -> String {
 
 /// A p-value with 10 decimals (scientific below 1e-10); Undefined for NaN.
 pub fn p(v: f64) -> String {
-	if v.is_nan() {
-		return "Undefined".into();
-	}
-	if v < 1e-10 {
-		format!("{v:.2e}")
-	} else {
-		format!("{v:.10}")
-	}
+	epi_stats::format_p(v)
 }
 
 /// MATCH 1:1: the pair table, McNemar and the pair odds ratio.

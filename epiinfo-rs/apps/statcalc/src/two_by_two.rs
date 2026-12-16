@@ -446,13 +446,7 @@ fn num(v: f64) -> String {
 }
 
 fn p(v: f64) -> String {
-	if v.is_nan() {
-		"Undefined".into()
-	} else if v < 1e-4 {
-		format!("{v:.2e}")
-	} else {
-		format!("{v:.4}")
-	}
+	epi_stats::format_p(v)
 }
 
 /// "Stratum N" over a stratum's table; true when its Remove is clicked.

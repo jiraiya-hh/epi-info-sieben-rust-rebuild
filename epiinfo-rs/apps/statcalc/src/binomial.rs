@@ -121,9 +121,5 @@ impl BinomialPanel {
 }
 
 fn fmt_p(p: f64) -> String {
-	if p != 0.0 && p < 1e-6 {
-		format!("{p:.3e}")
-	} else {
-		format!("{p:.7}")
-	}
+	epi_stats::format_p(p)
 }

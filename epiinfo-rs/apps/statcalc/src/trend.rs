@@ -219,9 +219,5 @@ fn fmt_or(v: f64) -> String {
 }
 
 fn fmt_p(p: f64) -> String {
-	if p < 1e-4 {
-		format!("{p:.2e}")
-	} else {
-		format!("{p:.4}")
-	}
+	epi_stats::format_p(p)
 }
