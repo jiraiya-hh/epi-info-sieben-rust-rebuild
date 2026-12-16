@@ -279,13 +279,9 @@ impl App {
 
 	/// The bottom bar: keep long status text whole by giving it its own line.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
-		let font = egui::TextStyle::Body.resolve(ui.style());
-		let status_width = ui.fonts_mut(|f| {
-			f.layout_no_wrap(self.status_text().into(), font, egui::Color32::WHITE)
-				.size()
-				.x
-		});
-		if status_width + 320.0 > ui.available_width() {
+		// one line: the buttons on the right, the note shortened (…) to fit;
+		// only a very narrow window stacks them
+		if ui.available_width() < 480.0 {
 			ui.horizontal(|ui| self.status_tools(ui));
 			self.status_label(ui);
 			return;
@@ -317,7 +313,7 @@ impl App {
 	fn status_label(&self, ui: &mut egui::Ui) {
 		let status = self.status_text();
 		ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-			ui.add(egui::Label::new(egui::RichText::new(status).weak()).wrap())
+			ui.add(egui::Label::new(egui::RichText::new(status).weak()).truncate())
 				.on_hover_text(status);
 		});
 	}
@@ -398,9 +394,11 @@ impl App {
 		ui.add_space(8.0);
 		ui.horizontal(|ui| {
 			epi_ui::section(ui, tr("Recent projects"));
+			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 			if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
 				self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
 			}
+			});
 		});
 		ui.separator();
 		if self.recent.is_empty() {
@@ -607,10 +605,12 @@ impl App {
 		);
 		let centre = egui::pos2(rect.left() + 26.0, rect.top() + 26.0);
 		tool_icon(ui, i, centre, 18.0);
+		// the title in its icon's colour (deep tones: light theme only)
+		let colour = if v.dark_mode { accent(ui) } else { ICONS[i].1 };
 		let title = egui::RichText::new(tr(t.title))
 			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
 			.size(epi_ui::fonts::SECTION)
-			.color(accent(ui));
+			.color(colour);
 		let weak = v.weak_text_color();
 		let title_rect = egui::Rect::from_min_max(
 			egui::pos2(rect.left() + 52.0, rect.top() + 8.0),
