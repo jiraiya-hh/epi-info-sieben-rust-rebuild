@@ -510,3 +510,12 @@ Group (a box around questions),Grupo (uma caixa ao redor das perguntas),review
 Codes (choosing fills other fields),Códigos (a seleção preenche outros campos),review
 Mirror (shows another field's answer),Espelho (mostra a resposta de outro campo),review
 Grid (a small table: one row per item),Grade (uma tabela pequena: uma linha por item),review
+The file needs a heading row and at least one entry,O arquivo precisa de uma linha de cabeçalho e pelo menos uma entrada,review
+Code,Código,review
+Meaning,Significado,review
+Choice,Opção,review
+Check row {row} for an empty choice or a line break,Verifique a linha {row}: há uma opção vazia ou uma quebra de linha,review
+Choose a meaning column for code {code},Escolha uma coluna de significado para o código {code},review
+Load choices,Carregar opções,review
+Add to choices,Adicionar às opções,review
+Choices added. Save the field to keep them.,Opções adicionadas. Salve o campo para mantê-las.,review
