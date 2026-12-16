@@ -11,8 +11,9 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 
 ## 1. Start window
 
-- [ ] Options → Language → Español, Save defaults, reopen: the start window and Enter's bar are in
-      Spanish; Export language table writes language-table.csv; a CSV with one row changed shows it.
+- [ ] Options → Language → Español, Save defaults, reopen: the start window, Enter, Form Designer,
+      Classic Analysis (command tree too), Dashboard and StatCalc are in Spanish; commands stay English;
+      Export language table writes language-table.csv; a CSV with one row changed shows it.
 - [ ] Opens; the "Independent rebuild" note shows.
 - [ ] Each tile opens its tool. Clicking a tile again for a tool that is
       open says "already open" and starts no second copy; the note clears

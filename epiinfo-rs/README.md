@@ -28,8 +28,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   or month.
 - Languages: Tools → Options → Language shows Sieben in Spanish, French
   or Portuguese, or from your own language table (a CSV; Export language
-  table gives one to fill in). The start window, Options and Enter's main
-  bar so far.
+  table gives one to fill in). All five programs: buttons, menus, dialogs
+  and messages, in Epi Info 7's own words where it has them. Commands,
+  field names and statistics without an Epi Info 7 wording stay English.
 - Form Designer: Add a template takes Epi Info 7 templates (.xml) too:
   their questions, choices, layout and check code. Anything that cannot
   come over is named.
