@@ -16,6 +16,7 @@
 use eframe::egui;
 use epi_data::project::{comment_code, FieldDef, FieldType, FieldValue};
 use epi_data::{Date, DateTime};
+use epi_ui::lang::tr;
 
 /// Does one stored value match what was typed for its field?
 pub fn matches(def: &FieldDef, v: &FieldValue, typed: &str) -> bool {
@@ -448,10 +449,10 @@ fn search_column(ui: &mut egui::Ui, f: &mut FindView) -> bool {
 		}
 	});
 	ui.horizontal(|ui| {
-		if ui.add_enabled(!f.chosen.is_empty(), egui::Button::new("Search")).clicked() {
+		if ui.add_enabled(!f.chosen.is_empty(), egui::Button::new(tr("Search"))).clicked() {
 			run = true;
 		}
-		if ui.button("Reset").clicked() {
+		if ui.button(tr("Reset")).clicked() {
 			*f = FindView::default();
 		}
 	});
@@ -463,7 +464,7 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
 	let mut act = Action::None;
 	ui.horizontal(|ui| {
 		ui.heading("Find records");
-		if ui.button("Back to the form").on_hover_text("Esc").clicked()
+		if ui.button(tr("Back to the form")).on_hover_text(tr("Esc")).clicked()
 			|| ui.input(|i| i.key_pressed(egui::Key::Escape))
 		{
 			act = Action::Close;
@@ -528,13 +529,13 @@ fn hit_rows(ui: &mut egui::Ui, hits: &[Hit]) -> Option<String> {
 fn hit_row(ui: &mut egui::Ui, h: &Hit) -> bool {
 	let mut open = ui
 		.link(format!("{}{}", h.number, if h.deleted { " (deleted)" } else { "" }))
-		.on_hover_text("Open this record")
+		.on_hover_text(tr("Open this record"))
 		.clicked();
 	for c in &h.cells {
 		let short: String = c.chars().take(40).collect();
 		ui.label(if c.chars().count() > 40 { format!("{short}…") } else { short });
 	}
-	open |= ui.small_button("Open").clicked();
+	open |= ui.small_button(tr("Open")).clicked();
 	ui.end_row();
 	open
 }

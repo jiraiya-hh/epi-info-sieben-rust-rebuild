@@ -665,14 +665,14 @@ impl App {
 				}
 				ui.add_space(8.0);
 				ui.horizontal(|ui| {
-					save = ui.button("Save").clicked();
+					save = ui.button(tr("Save")).clicked();
 					drop = ui
-						.button("Don't save")
+						.button(tr("Don't save"))
 						.on_hover_text(
 							"Leave the record as it was last saved",
 						)
 						.clicked();
-					cancel = ui.button("Cancel").clicked()
+					cancel = ui.button(tr("Cancel")).clicked()
 						|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 				});
 			});
@@ -1408,7 +1408,10 @@ Backup file: {}",
 				let dir = dest.parent().unwrap_or(dest);
 				self.status = epi_ui::files::open_with_desktop(dir);
 			}
-			close = ui.small_button("✕").on_hover_text(tr("Hide this note")).clicked();
+			close = ui
+				.small_button(tr("✕"))
+				.on_hover_text(tr("Hide this note"))
+				.clicked();
 		});
 		if close {
 			self.imported = None;
@@ -1824,8 +1827,8 @@ Backup file: {}",
 					p.form
 				))
 				.strong());
-				restore = ui.button("Restore it").clicked();
-				discard = ui.button("Discard").clicked();
+				restore = ui.button(tr("Restore it")).clicked();
+				discard = ui.button(tr("Discard")).clicked();
 			});
 		});
 		if restore {
@@ -2094,12 +2097,13 @@ Backup file: {}",
 			ui.add_space(4.0);
 			// OK and Cancel side by side, OK first
 			ui.horizontal(|ui| {
-				let ok = typed
-					.is_some_and(|enter| ui.button("OK").clicked() || enter);
+				let ok = typed.is_some_and(|enter| {
+					ui.button(tr("OK")).clicked() || enter
+				});
 				if ok && answer.is_some() {
 					done = Some(answer.take());
 				}
-				if ui.button("Cancel").clicked() {
+				if ui.button(tr("Cancel")).clicked() {
 					done = Some(None);
 				}
 			});
@@ -2127,7 +2131,7 @@ Backup file: {}",
 			ui.add_space(8.0);
 			// the key that brought the message up does not close it
 			let fresh = ctx.cumulative_frame_nr() <= self.cc_dialog_frame;
-			ok = ui.button("OK").clicked()
+			ok = ui.button(tr("OK")).clicked()
 				|| (!fresh
 					&& ui.input(|i| {
 						i.key_pressed(egui::Key::Enter)
@@ -2237,7 +2241,7 @@ Backup file: {}",
 			ui.add_space(40.0);
 			ui.vertical_centered(|ui| {
 				ui.label(egui::RichText::new("No form open.").heading());
-				ui.label("Type a project file above and press Open, or press Demo project.");
+				ui.label(tr("Type a project file above and press Open, or press Demo project."));
 			});
 			return;
 		}
@@ -2309,7 +2313,7 @@ Backup file: {}",
 		ui.horizontal(|ui| {
 			ui.add(egui::TextEdit::singleline(&mut self.first_form)
 				.desired_width(160.0));
-			if ui.button("New form").clicked() {
+			if ui.button(tr("New form")).clicked() {
 				self.make_first_form(&mut pr);
 			}
 		});
@@ -2335,13 +2339,13 @@ Backup file: {}",
 	fn welcome(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(30.0);
 		ui.label(egui::RichText::new("No form open").heading());
-		ui.label("Open a .db project above, import an Epi Info 7 project, or try Demo project.");
+		ui.label(tr("Open a .db project above, import an Epi Info 7 project, or try Demo project."));
 		ui.add_space(18.0);
 		epi_ui::section(ui, "Import an Epi Info 7 project");
 		ui.label(egui::RichText::new("Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
 		ui.horizontal(|ui| {
 			if ui
-				.button("Choose and import…")
+				.button(tr("Choose and import…"))
 				.on_hover_text(
 					"Pick the .mdb, .accdb or .prj; a copy is made in ~/Documents/EpiInfo",
 				)
@@ -2359,7 +2363,7 @@ Backup file: {}",
 			ui.add(egui::TextEdit::singleline(&mut self.import_from)
 				.hint_text("or type ~/Documents/old/Sample.mdb")
 				.desired_width(260.0));
-			if ui.button("Import").clicked() {
+			if ui.button(tr("Import")).clicked() {
 				self.import_project();
 			}
 		});
@@ -2406,7 +2410,7 @@ Backup file: {}",
 		ui.add_space(30.0);
 		ui.label(egui::RichText::new("Create Forms").heading());
 		self.first_form_box(ui);
-		ui.label("Make a project, then design its first form.");
+		ui.label(tr("Make a project, then design its first form."));
 		ui.add_space(18.0);
 		let action = design::new_project_panel(ui, &mut self.designer);
 		self.project_action(ui, action);
@@ -2445,12 +2449,14 @@ Backup file: {}",
 		let ready = !self.server.database.trim().is_empty();
 		let (mut open, mut make) = (false, false);
 		ui.horizontal(|ui| {
-			open = ui.add_enabled(ready, egui::Button::new("Open project")).clicked();
+			open = ui
+				.add_enabled(ready, egui::Button::new(tr("Open project")))
+				.clicked();
 			if allow_create {
 				make = ui
 					.add_enabled(
 						ready,
-						egui::Button::new("Make a new project there"),
+						egui::Button::new(tr("Make a new project there")),
 					)
 					.on_hover_text(format!("first form: {}", self.first_form))
 					.clicked();
@@ -2483,27 +2489,27 @@ Backup file: {}",
 
 	fn server_fields(ui: &mut egui::Ui, sv: &mut Server) {
 		egui::Grid::new("server").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-			ui.label("Server");
+			ui.label(tr("Server"));
 			ui.horizontal(|ui| {
 				ui.add(egui::TextEdit::singleline(&mut sv.host)
 					.hint_text("localhost or 10.0.0.5")
 					.desired_width(200.0));
-				ui.label("port");
+				ui.label(tr("port"));
 				ui.add(egui::TextEdit::singleline(&mut sv.port)
 					.desired_width(60.0));
 			});
 			ui.end_row();
-			ui.label("Database");
+			ui.label(tr("Database"));
 			ui.add(egui::TextEdit::singleline(&mut sv.database)
 				.hint_text("e.g. survey")
 				.desired_width(200.0));
 			ui.end_row();
-			ui.label("User");
+			ui.label(tr("User"));
 			ui.add(egui::TextEdit::singleline(&mut sv.user)
 				.hint_text("your server user name")
 				.desired_width(200.0));
 			ui.end_row();
-			ui.label("Password");
+			ui.label(tr("Password"));
 			ui.add(egui::TextEdit::singleline(&mut sv.password)
 				.password(true)
 				.hint_text("if the server asks for one")
@@ -2681,15 +2687,18 @@ Backup file: {}",
 			.default_size(250.0)
 			.show_collapsible(ui, &mut !properties_open, |ui| {
 				ui.horizontal(|ui| {
-					if ui.selectable_label(d.arrange && !d.show_preview, "Page")
-						.clicked() && design::leave(e, d)
+					if ui.selectable_label(
+						d.arrange && !d.show_preview,
+						tr("Page"),
+					)
+					.clicked() && design::leave(e, d)
 					{
 						d.arrange = true;
 						d.show_preview = false;
 					}
 					if ui.selectable_label(
 						(d.panel || !d.arrange) && !d.show_preview,
-						"Properties",
+						tr("Properties"),
 					)
 					.clicked()
 					{
@@ -2697,8 +2706,8 @@ Backup file: {}",
 						d.panel = true;
 						d.show_preview = false;
 					}
-					if ui.selectable_label(d.show_preview, "Preview").clicked()
-						&& design::leave(e, d)
+					if ui.selectable_label(d.show_preview, tr("Preview"))
+						.clicked() && design::leave(e, d)
 					{
 						d.show_preview = true;
 					}
@@ -2762,11 +2771,11 @@ fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) 
 		ui,
 		|ui| {
 			ui.horizontal(|ui| {
-				ui.label(egui::RichText::new("Properties").strong());
+				ui.label(egui::RichText::new(tr("Properties")).strong());
 				ui.with_layout(
 					egui::Layout::right_to_left(egui::Align::Center),
 					|ui| {
-						if ui.button("Close")
+						if ui.button(tr("Close"))
 							.on_hover_text(
 								"Close Properties; the page stays",
 							)
@@ -3338,13 +3347,13 @@ fn date_widget(
 		let mut today = false;
 		if compact {
 			response.context_menu(|ui| {
-				if ui.button("Today").clicked() {
+				if ui.button(tr("Today")).clicked() {
 					today = true;
 					ui.close();
 				}
 			});
 		} else {
-			today = ui.small_button("Today").clicked();
+			today = ui.small_button(tr("Today")).clicked();
 		}
 		if today {
 			let now = epi_data::DateTime::local_now();
@@ -3447,7 +3456,7 @@ fn time_widget(ui: &mut egui::Ui, id: egui::Id, text: &mut String) {
 			.id(id)
 			.desired_width(90.0)
 			.hint_text("HH:MM"));
-		if ui.small_button("Now").clicked() {
+		if ui.small_button(tr("Now")).clicked() {
 			let secs = std::time::SystemTime::now()
 				.duration_since(std::time::UNIX_EPOCH)
 				.map_or(0, |x| x.as_secs() as i64);
@@ -3544,7 +3553,7 @@ fn option_widget(ui: &mut egui::Ui, choices: &[String], text: &mut String) -> bo
 				changed = true;
 			}
 		}
-		if !text.is_empty() && ui.small_button("clear").clicked() {
+		if !text.is_empty() && ui.small_button(tr("clear")).clicked() {
 			text.clear();
 			changed = true;
 		}
@@ -3677,7 +3686,9 @@ fn grid_table(
 					grid_cell(ui, key, r, c, cell);
 					*changed |= *cell != before;
 				}
-				if ui.small_button("✕").on_hover_text("Remove this row").clicked()
+				if ui.small_button(tr("✕"))
+					.on_hover_text(tr("Remove this row"))
+					.clicked()
 				{
 					*remove = Some(r);
 				}
@@ -3752,7 +3763,7 @@ fn grid_widget(
 				grid_table(ui, key, d, &mut rows, &mut changed, &mut remove);
 			},
 		);
-		if ui.small_button("+ Row").clicked() {
+		if ui.small_button(tr("+ Row")).clicked() {
 			rows.push(vec![String::new(); n]);
 			changed = true;
 		}
@@ -3819,7 +3830,7 @@ fn photo_widget(
 				.desired_width(300.0)
 				.hint_text("picture file, or drop one on the window"));
 		}
-		if !text.is_empty() && ui.small_button("Remove").clicked() {
+		if !text.is_empty() && ui.small_button(tr("Remove")).clicked() {
 			text.clear();
 		}
 	});
@@ -3869,7 +3880,7 @@ impl App {
 		let mut close = false;
 		egui::CentralPanel::default().show(ui, |ui| {
 			ui.heading("Place a pin");
-			if ui.button("Choose boundary file…").clicked() {
+			if ui.button(tr("Choose boundary file…")).clicked() {
 				self.files.show(
 					ctx,
 					"pin",
@@ -3884,9 +3895,9 @@ impl App {
 				.horizontal(|ui| {
 					let can = picker.location.is_some();
 					let accept = ui
-						.add_enabled(can, egui::Button::new("Accept"))
+						.add_enabled(can, egui::Button::new(tr("Accept")))
 						.clicked();
-					(accept, ui.button("Cancel").clicked())
+					(accept, ui.button(tr("Cancel")).clicked())
 				})
 				.inner;
 			if accept {
@@ -3922,7 +3933,7 @@ impl App {
 			}
 			Ok(None) => {
 				egui::CentralPanel::default().show(ui, |ui| {
-					ui.label("Waiting for the external program to close.");
+					ui.label(tr("Waiting for the external program to close."));
 				});
 				ctx.request_repaint_after(std::time::Duration::from_millis(250));
 				ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -3945,9 +3956,9 @@ impl App {
 		egui::CentralPanel::default().show(ui, |ui| {
 			ui.heading("Run external program?");
 			ui.label(launch.description());
-			skip = ui.button("Skip").clicked()
+			skip = ui.button(tr("Skip")).clicked()
 				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-			run = ui.button("Run").clicked();
+			run = ui.button(tr("Run")).clicked();
 		});
 		if run {
 			let path = self.resolved();
@@ -3985,9 +3996,9 @@ impl App {
 		let mut close = false;
 		egui::CentralPanel::default().show(ui, |ui| {
 			ui.heading("Possible duplicate");
-			close = ui.button("Keep entering this record").clicked()
+			close = ui.button(tr("Keep entering this record")).clicked()
 				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-			ui.label("Opening a match discards unsaved changes to this record.");
+			ui.label(tr("Opening a match discards unsaved changes to this record."));
 			selected = egui::ScrollArea::both()
 				.show(ui, |ui| duplicate_rows(ui, &self.duplicates))
 				.inner;
