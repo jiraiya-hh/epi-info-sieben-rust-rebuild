@@ -347,3 +347,74 @@ Letter,Carta,review
 Legal,Legal,review
 Executive,Ejecutivo,review
 Zoom,Zoom,review
+Form,Forma,EI7
+Record,Registro,EI7
+Page {name},Página {name},review
+Field {name},Campo {name},review
+Sub {name},Sub {name},review
+Before,Antes,review
+After,Después,review
+Click,Clic,review
+No problems found.,No se encontraron problemas.,review
+line {line}: {problem},línea {line}: {problem},review
+Saved.,Guardado.,review
+Could not save: {error},No se pudo guardar: {error},review
+Check Code not saved,Código check no guardado,review
+Save your Check Code changes before closing?,¿Guardar los cambios del código check antes de cerrar?,review
+Keep editing,Seguir editando,review
+Check Code — {form},Código check — {form},review
+Assign,Asignar,EI7
+Clear,Borrar,EI7
+Define,Definir,EI7
+Dialog,Diálogo,EI7
+Disable,Deshabilitar,EI7
+Enable,Habilitar,EI7
+GoTo,Ir a,EI7
+Hide,Ocultar,EI7
+Unhide,No ocultar,EI7
+Highlight,Realce,EI7
+Unhighlight,No realce,EI7
+If,Si,EI7
+Set Required,Set Required,EI7
+Set Not Required,Set Not Required,EI7
+Auto Search,Búsqueda automática,EI7
+Beep,Beep,EI7
+Choose a field.,Elija un campo.,review
+Choose at least one field.,Elija al menos un campo.,review
+Enter a variable name.,Escriba un nombre de variable.,review
+Enter a prompt.,Escriba un mensaje.,review
+Choose a field for the answer.,Elija un campo para la respuesta.,review
+Enter a condition.,Escriba una condición.,review
+Enter a Then command.,Escriba un comando Then.,review
+Enter an expression.,Escriba una expresión.,review
+Search fields,Buscar campos,review
+name or prompt,nombre o pregunta,review
+Field to assign,Campo que asignar,review
+Expression,Expresión,review
+e.g. Age + 1,p. ej. Age + 1,review
+Fields (choose one or more),Campos (elija uno o más),review
+Finish this record and start a new one.,Termine este registro y empiece uno nuevo.,review
+Play the system notification sound.,Reproducir el sonido de notificación del sistema.,review
+Variable name,Nombre de la variable,EI7
+Scope,Alcance,review
+Standard (this record),Estándar (este registro),review
+Global (this project),Global (este proyecto),review
+Permanent (until Enter closes),Permanente (hasta que se cierre Grabar datos),review
+Number,Número,EI7
+Text,Texto,EI7
+Yes / No,Sí / No,EI7
+Date,Fecha,EI7
+Ask for a value,Pedir un valor,review
+Field for the answer,Campo para la respuesta,review
+Answer type,Tipo de respuesta,review
+Prompt,Mensaje,EI7
+Title,Título,EI7
+Go to a page,Ir a una página,review
+Field to go to,Campo al que ir,review
+Then commands,Comandos Then,review
+Else,Sino,EI7
+Fields to match,Campos para comparar,review
+Fields to show in matches (optional),Campos que mostrar en los resultados (opcional),review
+Run even if this record already matches (ALWAYS),Ejecutar aunque este registro ya coincida (ALWAYS),review
+Commands,Comandos,review
+Insert,Insertar,EI7

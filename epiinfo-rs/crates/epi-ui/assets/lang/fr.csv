@@ -347,3 +347,74 @@ Letter,Lettre,review
 Legal,Juridique,review
 Executive,Exécutif,review
 Zoom,Zoom,review
+Form,Formulaire,EI7
+Record,Enregistrement,EI7
+Page {name},Page {name},review
+Field {name},Champ {name},review
+Sub {name},Sub {name},review
+Before,Avant,review
+After,Après,review
+Click,Clic,review
+No problems found.,Aucun problème détecté.,review
+line {line}: {problem},ligne {line} : {problem},review
+Saved.,Enregistré.,review
+Could not save: {error},Impossible d'enregistrer : {error},review
+Check Code not saved,Code de contrôle non enregistré,review
+Save your Check Code changes before closing?,Enregistrer les modifications du code de contrôle avant de fermer ?,review
+Keep editing,Continuer la modification,review
+Check Code — {form},Code de contrôle — {form},review
+Assign,Assigner,EI7
+Clear,Effacer,EI7
+Define,Définir,EI7
+Dialog,Dialogue,EI7
+Disable,Désactiver,EI7
+Enable,Permettre,EI7
+GoTo,Aller à,EI7
+Hide,Cacher,EI7
+Unhide,Afficher,EI7
+Highlight,Souligner,EI7
+Unhighlight,Annuler souligner,EI7
+If,Si,EI7
+Set Required,Définir requis,EI7
+Set Not Required,Définition pas obligatoire,EI7
+Auto Search,Recherche automatique,EI7
+Beep,Bip,EI7
+Choose a field.,Choisissez un champ.,review
+Choose at least one field.,Choisissez au moins un champ.,review
+Enter a variable name.,Saisissez un nom de variable.,review
+Enter a prompt.,Saisissez une invite.,review
+Choose a field for the answer.,Choisissez un champ pour la réponse.,review
+Enter a condition.,Saisissez une condition.,review
+Enter a Then command.,Saisissez une commande Then.,review
+Enter an expression.,Saisissez une expression.,review
+Search fields,Rechercher des champs,review
+name or prompt,nom ou question,review
+Field to assign,Champ à assigner,review
+Expression,Expression,review
+e.g. Age + 1,p. ex. Age + 1,review
+Fields (choose one or more),Champs (choisissez-en un ou plusieurs),review
+Finish this record and start a new one.,Terminez cet enregistrement et commencez-en un nouveau.,review
+Play the system notification sound.,Jouer le son de notification du système.,review
+Variable name,Nom de la variable,EI7
+Scope,Portée,review
+Standard (this record),Standard (cet enregistrement),review
+Global (this project),Global (ce projet),review
+Permanent (until Enter closes),Permanent (jusqu'à la fermeture de Saisir des données),review
+Number,Nombre,EI7
+Text,Texte,EI7
+Yes / No,Oui / Non,EI7
+Date,Date,EI7
+Ask for a value,Demander une valeur,review
+Field for the answer,Champ pour la réponse,review
+Answer type,Type de réponse,review
+Prompt,Invite,EI7
+Title,Titre,EI7
+Go to a page,Aller à une page,review
+Field to go to,Champ vers lequel aller,review
+Then commands,Commandes Then,review
+Else,Sinon,EI7
+Fields to match,Champs à comparer,review
+Fields to show in matches (optional),Champs à afficher dans les correspondances (facultatif),review
+Run even if this record already matches (ALWAYS),Exécuter même si cet enregistrement correspond déjà (ALWAYS),review
+Commands,Commandes,review
+Insert,Insérer,EI7
