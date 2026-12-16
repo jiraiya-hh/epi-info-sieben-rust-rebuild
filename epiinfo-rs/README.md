@@ -21,6 +21,25 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 Nothing yet.
 
+## Release notes for 0.1.17
+
+Small things asked for while using it: pickers where you had to type, a
+Designer page you can zoom like a web page, and a calmer start window.
+
+- Analysis: T-Test opens a dialog. Pick the first and second measurement
+  from the number variables; it writes `TTEST Before After` for you.
+- Analysis: the Graph dialogs take an X-axis label and a Y-axis label
+  (XTITLE, YTITLE), as well as the title. A pie has no axes, so no labels.
+- Form Designer: Ctrl + mouse wheel zooms the page, as in a web browser.
+  Ctrl + = and Ctrl + − do the same; Ctrl + 0 goes back to 100%. The Zoom
+  box shows the size.
+- Recent files live in each tool, as in Epi Info 7: Analysis READ has
+  Recent data sources, the Dashboard has Recent beside Open…, and Enter
+  keeps its own list.
+- The start window is shorter: the name, Open a project… at the top
+  right, the six tools, and the grey of Analyze Data running down to the
+  footer.
+
 ## Release notes for 0.1.16
 
 Sieben in Spanish, French and Portuguese, Epi Info 7 maps and templates,
@@ -50,34 +69,6 @@ epidemiology on the map, and an egret of its own.
   flags days more than two standard deviations above their baseline.
   Opening an Epi Info 7 dashboard brings over combined-frequency and rates
   gadgets, including their filters.
-
-## Release notes for 0.1.15
-
-Epi Info 7 files and habits, brought closer: data packages, dashboards,
-check code written by choosing, and a child's growth chart from Enter.
-
-- Enter sends and receives Epi Info 7 data packages (.edp7): encrypted,
-  with a password, and with fields such as names left out. Epi Info 7
-  opens the packages Sieben makes; this is checked with CDC's own code.
-- A record that cannot be saved now shows why, in red, on the form, and
-  Enter goes to that field.
-- A Check Code window in the Form Designer: choose a field and Before,
-  After or Click, then a command (Assign, Hide, If, Set Required…). It
-  writes the line as Epi Info 7 does, so there is no code to learn.
-  SET-REQUIRED and SET-NOT-REQUIRED now work in Enter.
-- Dashboard opens Epi Info 7 dashboards (.cvs7): filters, defined
-  variables, and frequency, table, means, line list and chart gadgets come
-  over as cards. Anything else is named, with its place on the canvas.
-- Form Designer: font size has up and down arrows, and the text on the
-  page changes size as you click.
-- Enter: More → Growth chart for this child. From a child's record, or
-  one of its visits, the Dashboard opens with that child's visits on a
-  WHO growth chart.
-- Enter: Bring in records shows what would happen first: how many records
-  are added, updated or left as they are. Choose to update changed records
-  or add new ones only.
-- Analysis: Print the output, and bookmark (☆) a result to keep it at
-  the top of History during a briefing.
 
 ## What's in it
 

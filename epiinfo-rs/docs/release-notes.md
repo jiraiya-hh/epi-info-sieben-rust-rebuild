@@ -4,6 +4,34 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.15
+
+Epi Info 7 files and habits, brought closer: data packages, dashboards,
+check code written by choosing, and a child's growth chart from Enter.
+
+- Enter sends and receives Epi Info 7 data packages (.edp7): encrypted,
+  with a password, and with fields such as names left out. Epi Info 7
+  opens the packages Sieben makes; this is checked with CDC's own code.
+- A record that cannot be saved now shows why, in red, on the form, and
+  Enter goes to that field.
+- A Check Code window in the Form Designer: choose a field and Before,
+  After or Click, then a command (Assign, Hide, If, Set Required…). It
+  writes the line as Epi Info 7 does, so there is no code to learn.
+  SET-REQUIRED and SET-NOT-REQUIRED now work in Enter.
+- Dashboard opens Epi Info 7 dashboards (.cvs7): filters, defined
+  variables, and frequency, table, means, line list and chart gadgets come
+  over as cards. Anything else is named, with its place on the canvas.
+- Form Designer: font size has up and down arrows, and the text on the
+  page changes size as you click.
+- Enter: More → Growth chart for this child. From a child's record, or
+  one of its visits, the Dashboard opens with that child's visits on a
+  WHO growth chart.
+- Enter: Bring in records shows what would happen first: how many records
+  are added, updated or left as they are. Choose to update changed records
+  or add new ones only.
+- Analysis: Print the output, and bookmark (☆) a result to keep it at
+  the top of History during a briefing.
+
 ## Release notes for 0.1.14
 
 More statistics checked against R, a Form Designer that feels like a
