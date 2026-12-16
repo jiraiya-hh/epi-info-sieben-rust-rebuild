@@ -74,6 +74,21 @@ impl ResultExport {
 		}
 	}
 
+	/// Print and Save as picture, in plain sight above the result (the
+	/// right-click menu offers the same).
+	pub fn buttons(&mut self, ui: &mut egui::Ui) {
+		ui.horizontal(|ui| {
+			ui.add_enabled_ui(self.capture.is_none(), |ui| {
+				if ui.button(tr("Print")).clicked() {
+					self.pending = Some(Action::Print);
+				}
+				if ui.button(tr("Save as picture…")).clicked() {
+					self.pending = Some(Action::Save);
+				}
+			});
+		});
+	}
+
 	pub fn menu(&mut self, response: &egui::Response, rect: egui::Rect, example: bool) {
 		let ctx = &response.ctx;
 		// The selected menu item closed the popup on the previous frame.

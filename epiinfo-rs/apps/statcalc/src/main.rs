@@ -210,6 +210,7 @@ impl eframe::App for StatCalcApp {
 				epi_ui::fonts::sample(ui);
 				return;
 			}
+			self.result_export.buttons(ui);
 			let calculator = ui.scope(|ui| {
 				egui::ScrollArea::vertical().show(ui, |ui| match self.current {
 					Calculator::TwoByTwo => self.two_by_two.ui(ui),

@@ -17,3 +17,11 @@ your password or Touch ID and click Open.
 
 Your work is kept in Documents/EpiInfo. Old Epi Info 7 projects (.mdb) open
 directly. "epi" is the command-line tool (run it from Terminal).
+
+If macOS stops "epi" at once ("Killed", exit code 137), it is still marked as
+downloaded. Clear the mark once, in Terminal, from the folder that holds it:
+
+    xattr -d com.apple.quarantine epi
+
+Sieben is not signed with a paid Apple certificate yet, so macOS asks once
+for the app (above) and once for this tool.
