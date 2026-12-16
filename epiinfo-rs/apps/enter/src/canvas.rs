@@ -2424,6 +2424,60 @@ fn dragged_places(
 	}
 }
 
+/// The next Zoom step up or down from the current zoom ("Fit width" counts
+/// as its own size). At either end the zoom stays as it is.
+fn zoom_step(current: Option<f32>, fit: f32, up: bool) -> Option<f32> {
+	let now = current.unwrap_or(fit);
+	let steps = ZOOMS.iter().filter_map(|(_, v)| *v);
+	let next = if up {
+		steps.filter(|v| *v > now + 0.01).reduce(f32::min)
+	} else {
+		steps.filter(|v| *v < now - 0.01).reduce(f32::max)
+	};
+	next.or(current)
+}
+
+/// Ctrl + mouse wheel and Ctrl + / - / 0 zoom the page, as in a web browser.
+/// The keys are taken before egui's own whole-window zoom sees them.
+fn zoom_input(ui: &Ui, d: &mut Designer, fit: f32) {
+	let ctx = ui.ctx();
+	let mut up = None;
+	if !ctx.egui_wants_keyboard_input() {
+		ctx.input_mut(|i| {
+			let cmd = egui::Modifiers::COMMAND;
+			if i.consume_key(cmd, egui::Key::Num0) {
+				d.zoom = Some(1.0);
+			}
+			if i.consume_key(cmd, egui::Key::Plus)
+				|| i.consume_key(cmd, egui::Key::Equals)
+			{
+				up = Some(true);
+			}
+			if i.consume_key(cmd, egui::Key::Minus) {
+				up = Some(false);
+			}
+		});
+	}
+	if ui.rect_contains_pointer(ui.max_rect()) {
+		// a wheel notch is one step; a touchpad's small steps add up first
+		let id = egui::Id::unique("designer-zoom-wheel");
+		let delta = ctx.input(|i| i.zoom_delta()).ln();
+		let sum = ctx.data_mut(|m| {
+			let sum = m.get_temp_mut_or(id, 0.0_f32);
+			*sum += delta;
+			std::mem::take(sum)
+		});
+		if sum.abs() >= 0.1 {
+			up = Some(sum > 0.0);
+		} else {
+			ctx.data_mut(|m| m.insert_temp(id, sum));
+		}
+	}
+	if let Some(up) = up {
+		d.zoom = zoom_step(d.zoom, fit, up);
+	}
+}
+
 /// Alt suspends guides, except that Alt+Shift keeps them as draw.io does.
 fn guides_enabled(m: egui::Modifiers) -> bool {
 	!m.alt || m.shift
@@ -2432,6 +2486,7 @@ fn guides_enabled(m: egui::Modifiers) -> bool {
 pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	let Some(page_id) = e.form.pages.get(d.page).map(|p| p.page_id) else { return };
 	let fit = ((ui.available_width() - 24.0) / page_size(&e.form).x).clamp(0.5, 3.0);
+	zoom_input(ui, d, fit);
 	let z = d.zoom.unwrap_or(fit);
 	if d.tabs.page != Some(page_id) {
 		if d.tabs.page.is_some() {
@@ -3846,6 +3901,17 @@ mod tests {
 			placed_project("shift-prompt", &[("Age", FieldType::Number, (0.1, 0.1))]);
 		let before = e.form.field("Age").unwrap().def.clone();
 		let ctx = Context::default();
+		assert_eq!(zoom_step(Some(1.0), 0.9, true), Some(1.25));
+		assert_eq!(zoom_step(Some(1.25), 0.9, false), Some(1.0));
+		assert_eq!(
+			zoom_step(None, 0.9, true),
+			Some(1.0),
+			"fit width goes to the next step"
+		);
+		assert_eq!(zoom_step(None, 0.9, false), Some(0.75));
+		assert_eq!(zoom_step(Some(2.0), 0.9, true), Some(2.0), "top end stays");
+		assert_eq!(zoom_step(Some(0.5), 0.9, false), Some(0.5), "bottom end stays");
+		assert_eq!(zoom_step(None, 2.5, true), None, "fit wider than 200% stays");
 		let mut d = Designer { snap: false, zoom: Some(1.0), ..Default::default() };
 		frame(&ctx, &mut e, &mut d, vec![]);
 		let from = ctx
