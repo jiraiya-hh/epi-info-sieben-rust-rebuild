@@ -40,7 +40,10 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 			.partial_cmp(&(at(y, "top"), at(y, "left")))
 			.unwrap_or(std::cmp::Ordering::Equal)
 	});
-	let groups = if gadgets.iter().any(|g| kind_of(*g) == "CombinedFrequencyControl") {
+	// EI7 group fields (Group_Symptoms) stand for their member fields
+	let uses_groups =
+		|g: &Node| matches!(kind_of(*g), "CombinedFrequencyControl" | "LineListControl");
+	let groups = if gadgets.iter().any(uses_groups) {
 		let base = file.parent().unwrap_or_else(|| Path::new("."));
 		epi_data::field_groups(&epi_data::resolve(base, &dash.source), &dash.form)
 			.unwrap_or_default()
@@ -242,11 +245,20 @@ fn cards(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Ve
 		}
 		"MeansControl" => vec![card(Kind::Means, &main, &text(g, "crosstabVariable"), "")],
 		"LineListControl" => {
-			let vars: Vec<&str> = child(g, "listFields")
+			let vars: Vec<String> = child(g, "listFields")
 				.into_iter()
 				.flat_map(|m| m.children())
 				.filter_map(|v| v.text().map(str::trim))
 				.filter(|v| !v.is_empty())
+				.flat_map(|v| {
+					let members = groups
+						.iter()
+						.find(|(k, _)| k.eq_ignore_ascii_case(v));
+					members.map_or_else(
+						|| vec![v.to_string()],
+						|(_, m)| m.clone(),
+					)
+				})
 				.collect();
 			vec![card(Kind::List, &vars.join(" "), "", "")]
 		}
