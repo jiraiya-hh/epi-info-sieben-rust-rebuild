@@ -225,3 +225,125 @@ Open it,Abri-lo,review
 Use a new name,Usar outro nome,review
 Page options,Opções da página,review
 Properties,Propriedades,review
+Fit width,Ajustar à largura,review
+This picture could not be read (PNG or JPEG).,Não foi possível ler esta imagem (PNG ou JPEG).,review
+Show Tab Order,Mostrar ordem de tabulação,EI7
+Start New Tab Order,Iniciar nova ordem de tabulação,EI7
+Continue Tab Order,Seguir ordem de tabulação,EI7
+Undo,Desfazer,EI7
+Redo,Refazer,EI7
+The form has changed since this action.,O formulário foi alterado desde esta ação.,review
+{name} has data now; it is kept.,{name} agora contém dados; ele é mantido.,review
+Align Selection in Column,Alinhar a seleção em coluna,review
+Align Selection on Row,Alinhar a seleção em uma linha,EI7
+Make Same Width (Use Maximum),Com a mesma largura (usar máximo),EI7
+Make Same Width (Use Minimum),Com a mesma largura (usar mínimo),EI7
+Make Same Height (Use Maximum),Com a mesma altura (usar o máximo),EI7
+Make Same Height (Use Minimum),Com a mesma altura (usar mínimo),EI7
+Make Same Size (Use Maximum),Igualar tamanho (usar o máximo),review
+Make Same Size (Use Minimum),Igualar tamanho (usar o mínimo),review
+Copy,Copiar,EI7
+Cut,Cortar,EI7
+Group…,Grupo…,EI7
+Default Prompt Align,Alinhamento padrão,EI7
+This field contains data. Use Copy to keep its records.,Este campo contém dados. Use Copiar para manter seus registros.,review
+"Select fields first: drag a box around them, or Ctrl-click each.",Selecione os campos primeiro: arraste uma caixa ao redor deles ou Ctrl-clique em cada um.,review
+{n} field(s) copied. Right-click the page and choose Paste.,{n} campo(s) copiado(s). Clique com o botão direito na página e escolha Colar.,review
+Kept {fields} (they hold data; remove each one alone to confirm).,{fields} mantidos (eles contêm dados; remova cada um separadamente para confirmar).,review
+Group made. Type its title (the question) and save.,Grupo criado. Digite seu título (a pergunta) e salve.,review
+New Field,Novo campo,EI7
+Paste,Colar,EI7
+Tabs,Tabulação,EI7
+Format,Formato,EI7
+Alignment,Alinhamento,EI7
+As Stack,Como pilha,EI7
+As Table,Como tabela,EI7
+Page Setup…,Configurações da página…,EI7
+Grid Settings…,Configurações da grade…,EI7
+Background…,Fundo…,EI7
+Set Default Prompt Font…,Definir fonte padrão…,EI7
+Set Default Input Font…,Definir fonte de entrada padrão…,EI7
+Bold,Negrito,EI7
+Italic,Cursiva,EI7
+"Type a size, or use the arrows",Digite um tamanho ou use as setas,review
+Bigger,Maior,review
+Smaller,Menor,review
+Page Setup,Configurações da página,EI7
+Grid Settings,Configurações da grade,EI7
+Background,Fundo,EI7
+Default Prompt Font,Fonte padrão da pergunta,review
+Default Input Font,Fonte de entrada padrão,review
+Size,Tamanho,EI7
+Orientation,Orientação,EI7
+Portrait,Retrato ou descrição,EI7
+Landscape,Retrato,EI7
+Default label-field alignment,Alinhamento padrão do campo título,EI7
+Vertical,Vertical,EI7
+Horizontal,Horizontal,EI7
+The box below its question,O campo abaixo da pergunta,review
+The box to the right of its question,O campo à direita da pergunta,review
+Custom,Personalizar,EI7
+Snap to grid,Ajustar à grade,EI7
+Show grid,Mostrar grade,EI7
+Grid square size,Tamanho da grade,EI7
+Snap prompt to grid,Ajustar ao monitor,EI7
+Snap entry field to grid,Ajustar o campo ao monitor,EI7
+Colour,Cor,review
+Image,Imagem,EI7
+Choose…,Escolher…,review
+Image layout,Layout da imagem,EI7
+None,Nenhum,review
+Tile,Lado a lado,review
+Stretch,Esticar,review
+Center,Centralizar,review
+Use on every page of this form,Usar em todas as páginas deste formulário,review
+Clear Color,Eliminar cor,EI7
+Clear Image,Eliminar imagem,EI7
+Sample: What is your age?,Exemplo: Qual é a sua idade?,review
+New fields use this font. Every family is drawn with Noto Sans here; the name is kept for Epi Info 7.,"Novos campos usam esta fonte. Aqui, todas as famílias são desenhadas com Noto Sans; o nome é mantido para o Epi Info 7.",review
+New question,Nova pergunta,review
+Close (Esc),Fechar (Esc),review
+Question (Enter adds it),Pergunta (Enter a adiciona),review
+from the question,da pergunta,review
+Required,Necessário,EI7
+Add,Adicionar,EI7
+More…,Mais…,review
+"Every property: lists, rules, fonts","Todas as propriedades: listas, regras e fontes",review
+Not added yet: {error}. More… has every setting.,Ainda não adicionado: {error}. Mais… contém todas as configurações.,review
+Page size and orientation (Format > Page Setup),Tamanho e orientação da página (Formato > Configurações da página),review
+"This page as it will look, in the browser (fields work; Tab follows the tab order)",Esta página como aparecerá no navegador (os campos funcionam; Tab segue a ordem de tabulação),review
+Right-click to add a field,Clique com o botão direito para adicionar um campo,review
+1 selected · right-click for more,1 selecionado · clique direito para mais opções,review
+{n} selected · right-click to align or size,{n} selecionados · clique direito para alinhar ou dimensionar,review
+Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.,Arraste uma pergunta para mover seu campo; arraste a caixa (ou Shift-arraste a pergunta) para mover uma parte. Arraste em um local vazio para selecionar vários; Ctrl-clique adiciona um. Duplo clique abre Propriedades.,review
+Click the number to continue after.,Clique no número após o qual continuar.,review
+Click the field for tab position {n}.,Clique no campo para a posição de tabulação {n}.,review
+Done,Concluído,review
+Yes,Sim,EI7
+No,Não,EI7
+text,texto,EI7
+label,etiqueta,EI7
+TEXT,TEXTO,EI7
+notes,notas,review
+number,número,EI7
+date,data,EI7
+date-time,data e hora,review
+checkbox,caixa de seleção,review
+yes/no,sim/não,EI7
+option,opção,EI7
+list,lista,EI7
+coded list,lista codificada,review
+photo,foto,review
+→ form,→ formulário,review
+button,botão,review
+time,hora,EI7
+phone,telefone,review
+auto ID,ID automático,review
+group box,caixa de grupo,review
+codes,códigos,EI7
+mirror,espelho,EI7
+grid,grade,EI7
+Letter,Carta,review
+Legal,Ofício,review
+Executive,Executivo,review
+Zoom,Zoom,review

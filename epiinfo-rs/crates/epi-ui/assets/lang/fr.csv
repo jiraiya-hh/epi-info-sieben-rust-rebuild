@@ -225,3 +225,125 @@ Open it,L'ouvrir,review
 Use a new name,Utiliser un autre nom,review
 Page options,Options de la page,review
 Properties,Propriétés,EI7
+Fit width,Ajuster à la largeur,review
+This picture could not be read (PNG or JPEG).,Impossible de lire cette image (PNG ou JPEG).,review
+Show Tab Order,Afficher l'ordre des tabulations,EI7
+Start New Tab Order,Commencer le nouvel ordre de tabulation,EI7
+Continue Tab Order,Continuer l'ordre des tabulations,EI7
+Undo,Annuler,EI7
+Redo,Refaire,EI7
+The form has changed since this action.,Le formulaire a changé depuis cette action.,review
+{name} has data now; it is kept.,{name} contient maintenant des données ; il est conservé.,review
+Align Selection in Column,Aligner la sélection en colonne,review
+Align Selection on Row,Aligner la sélection sur la ligne,EI7
+Make Same Width (Use Maximum),Même largeur (utiliser maximum),EI7
+Make Same Width (Use Minimum),Même largeur (utiliser minimum),EI7
+Make Same Height (Use Maximum),Même hauteur (utiliser maximum),EI7
+Make Same Height (Use Minimum),Même hauteur (utiliser minimum),EI7
+Make Same Size (Use Maximum),Même taille (utiliser le maximum),review
+Make Same Size (Use Minimum),Même taille (utiliser le minimum),review
+Copy,Copier,EI7
+Cut,Couper,EI7
+Group…,Groupe…,EI7
+Default Prompt Align,Alignement de l'invite par défaut,EI7
+This field contains data. Use Copy to keep its records.,Ce champ contient des données. Utilisez Copier pour conserver ses enregistrements.,review
+"Select fields first: drag a box around them, or Ctrl-click each.",Sélectionnez d'abord les champs : encadrez-les par glissement ou Ctrl-cliquez sur chacun.,review
+{n} field(s) copied. Right-click the page and choose Paste.,{n} champ(s) copié(s). Faites un clic droit sur la page et choisissez Coller.,review
+Kept {fields} (they hold data; remove each one alone to confirm).,{fields} conservés (ils contiennent des données ; supprimez chacun séparément pour confirmer).,review
+Group made. Type its title (the question) and save.,Groupe créé. Saisissez son titre (la question) et enregistrez.,review
+New Field,Nouveau champ,EI7
+Paste,Coller,EI7
+Tabs,Onglets,EI7
+Format,Format,EI7
+Alignment,Alignement,EI7
+As Stack,Comme une pile,EI7
+As Table,Comme un tableau,EI7
+Page Setup…,Mise en page…,EI7
+Grid Settings…,Options de la grille…,EI7
+Background…,Arrière-plan…,EI7
+Set Default Prompt Font…,Définir la police de l'invite par défaut…,EI7
+Set Default Input Font…,Définir la police de la saisie par défaut…,EI7
+Bold,Gras,EI7
+Italic,Italique,EI7
+"Type a size, or use the arrows",Saisissez une taille ou utilisez les flèches,review
+Bigger,Plus grand,review
+Smaller,Plus petit,review
+Page Setup,Mise en page,EI7
+Grid Settings,Options de la grille,EI7
+Background,Arrière-plan,EI7
+Default Prompt Font,Police d'invite par défaut,review
+Default Input Font,Police de saisie par défaut,review
+Size,Taille,EI7
+Orientation,Orientation,EI7
+Portrait,Portrait,EI7
+Landscape,Paysage,EI7
+Default label-field alignment,Alignement étiquette-champ par défaut,EI7
+Vertical,Vertical,EI7
+Horizontal,Horizontal,EI7
+The box below its question,Le champ sous sa question,review
+The box to the right of its question,Le champ à droite de sa question,review
+Custom,Personnalisée,EI7
+Snap to grid,Aligner sur la grille,EI7
+Show grid,Afficher grille,EI7
+Grid square size,Taille des carrés de la grille,EI7
+Snap prompt to grid,Aligner l'invite sur la grille,EI7
+Snap entry field to grid,Aligner le champ de saisie sur la grille,EI7
+Colour,Couleur,review
+Image,Image,EI7
+Choose…,Choisir…,review
+Image layout,Disposition de l'image,EI7
+None,Aucune,review
+Tile,Mosaïque,review
+Stretch,Étirer,review
+Center,Centrer,review
+Use on every page of this form,Utiliser sur toutes les pages de ce formulaire,review
+Clear Color,Effacer couleur,EI7
+Clear Image,Effacer image,EI7
+Sample: What is your age?,Exemple : Quel est votre âge ?,review
+New fields use this font. Every family is drawn with Noto Sans here; the name is kept for Epi Info 7.,"Les nouveaux champs utilisent cette police. Ici, toutes les familles sont dessinées avec Noto Sans ; le nom est conservé pour Epi Info 7.",review
+New question,Nouvelle question,review
+Close (Esc),Fermer (Échap),review
+Question (Enter adds it),Question (Entrée l'ajoute),review
+from the question,de la question,review
+Required,Requis,EI7
+Add,Ajouter,EI7
+More…,Plus…,review
+"Every property: lists, rules, fonts","Toutes les propriétés : listes, règles, polices",review
+Not added yet: {error}. More… has every setting.,Pas encore ajouté : {error}. Plus… contient tous les réglages.,review
+Page size and orientation (Format > Page Setup),Taille et orientation de la page (Format > Mise en page),review
+"This page as it will look, in the browser (fields work; Tab follows the tab order)",Cette page telle qu'elle apparaîtra dans le navigateur (les champs fonctionnent ; Tab suit l'ordre des tabulations),review
+Right-click to add a field,Faites un clic droit pour ajouter un champ,review
+1 selected · right-click for more,1 sélectionné · clic droit pour plus d'options,review
+{n} selected · right-click to align or size,{n} sélectionnés · clic droit pour aligner ou dimensionner,review
+Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.,Faites glisser une question pour déplacer son champ ; faites glisser le champ (ou Maj-glissez la question) pour déplacer une partie. Glissez sur un endroit vide pour en sélectionner plusieurs ; Ctrl-clic en ajoute un. Un double-clic ouvre Propriétés.,review
+Click the number to continue after.,Cliquez sur le numéro après lequel continuer.,review
+Click the field for tab position {n}.,Cliquez sur le champ pour la position de tabulation {n}.,review
+Done,Terminé,review
+Yes,Oui,EI7
+No,Non,EI7
+text,texte,EI7
+label,étiquette,EI7
+TEXT,TEXTE,EI7
+notes,notes,review
+number,nombre,EI7
+date,date,EI7
+date-time,date et heure,review
+checkbox,case à cocher,review
+yes/no,oui/non,EI7
+option,option,EI7
+list,liste,EI7
+coded list,liste codée,review
+photo,photo,review
+→ form,→ formulaire,review
+button,bouton,review
+time,heure,EI7
+phone,téléphone,review
+auto ID,ID automatique,review
+group box,groupe,review
+codes,codes,EI7
+mirror,miroir,EI7
+grid,grille,EI7
+Letter,Lettre,review
+Legal,Juridique,review
+Executive,Exécutif,review
+Zoom,Zoom,review
