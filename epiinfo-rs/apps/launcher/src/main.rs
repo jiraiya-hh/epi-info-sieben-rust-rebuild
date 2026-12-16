@@ -146,7 +146,7 @@ struct Shot {
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
 const TILE_W: f32 = 251.0;
 /// The start window: two tile rows, the analysis row and two recent projects.
-const START_SIZE: egui::Vec2 = egui::vec2(720.0, 632.0);
+const START_SIZE: egui::Vec2 = egui::vec2(720.0, 740.0);
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 13.0;
 /// Widest the title and Recent projects column grows: the card grid, so the
@@ -496,12 +496,7 @@ impl App {
 			.heading()
 			.size(if compact { epi_ui::fonts::SMALL } else { epi_ui::fonts::SECTION })
 			.color(accent(ui));
-		// Epi Info 7's band grey (#E6E7E8) in light mode
-		let band = if ui.visuals().dark_mode {
-			ui.visuals().faint_bg_color
-		} else {
-			egui::Color32::from_rgb(0xE6, 0xE7, 0xE8)
-		};
+		let band = band_fill(ui.visuals());
 		// the band runs across the whole window (no ends showing), with
 		// room above the label and below the tiles so the cards breathe
 		let pad = if compact { 6.0 } else { 12.0 };
@@ -520,7 +515,8 @@ impl App {
 		}
 		ui.add_space(pad);
 		let across = ui.ctx().content_rect().x_range();
-		let rect = egui::Rect::from_x_y_ranges(across, top..=ui.cursor().top());
+		// on down to the footer, which has the same grey: two parts, not three
+		let rect = egui::Rect::from_x_y_ranges(across, top..=ui.clip_rect().bottom());
 		ui.painter().set(behind, egui::Shape::rect_filled(rect, 0.0, band));
 		if let Some(t) = picked {
 			self.start(t, None);
@@ -770,11 +766,29 @@ impl eframe::App for App {
 			self.recent = epi_ui::recent::list();
 		}
 
-		egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
+		egui::Panel::bottom("status")
+			.frame(footer_frame(&ctx))
+			.show_separator_line(false)
+			.show(ui, |ui| self.status_bar(ui));
 		self.credits_window(&ctx);
 
 		egui::CentralPanel::default().show(ui, |ui| self.home(ui, &ctx));
 	}
+}
+
+/// Epi Info 7's band grey (#E6E7E8) in light mode: the Analyze Data band,
+/// Recent projects and the footer.
+fn band_fill(v: &egui::Visuals) -> egui::Color32 {
+	if v.dark_mode {
+		v.faint_bg_color
+	} else {
+		egui::Color32::from_rgb(0xE6, 0xE7, 0xE8)
+	}
+}
+
+fn footer_frame(ctx: &egui::Context) -> egui::Frame {
+	egui::Frame::side_top_panel(&ctx.global_style())
+		.fill(band_fill(&ctx.global_style().visuals))
 }
 
 fn main() -> eframe::Result {
