@@ -453,3 +453,60 @@ Fields left out: {fields},Campos omitidos: {fields},review
 {count} record(s) skipped because a unique field value is already used.,{count} registro(s) omitido(s) porque um valor de campo exclusivo já está em uso.,review
 Values the package leaves empty do not change what is here.,Os valores deixados vazios pelo pacote não alteram os existentes.,review
 Import first makes a backup of this project.,A importação primeiro faz um backup deste projeto.,review
+{lower} to {upper},{lower} a {upper},review
+from {lower},de {lower},review
+up to {upper},até {upper},review
+at most {count} characters,no máximo {count} caracteres,review
+opens {form},abre {form},review
+shows {field},mostra {field},review
+fills {fields},preenche {fields},review
+Page {number}: {name},Página {number}: {name},review
+Question,Pergunta,EI7
+Accepts,Aceita,review
+Entry,Entrada,review
+Rules,Regras,review
+required,Necessário,EI7
+read only,Somente leitura,EI7
+repeats last value,repete o último valor,review
+Shown only if {expression},Mostrado somente se {expression},review
+Calculated as {expression},Calculado como {expression},review
+Must hold: {expression},Deve ser atendido: {expression},review
+Must hold: {expression} — “{message}”,Deve ser atendido: {expression} — “{message}”,review
+Starts as {expression},Começa como {expression},review
+{form} — data dictionary,{form} — dicionário de dados,review
+{form}: data dictionary,{form}: dicionário de dados,review
+Project {project} · {pages} page(s) · {data_fields} fields with data · made {today},Projeto {project} · {pages} página(s) · {data_fields} campos com dados · criado em {today},review
+no photo,sem foto,review
+photo in the record,foto no registro,review
+→ see the {form} sheet,→ veja a folha de {form},review
+copy from earlier,copiado de um registro anterior,review
+made by the computer,gerado pelo computador,review
+→ continue on the {form} sheet,→ continuar na folha de {form},review
+blank,Em branco,review
+is not,não é,review
+Only if {expression},Somente se {expression},review
+Worked out later: {expression},Calculado depois: {expression},review
+Record no. ________,N.º do registro ________,review
+Interviewer ____________,Entrevistador ____________,review
+Date ___________,Data ___________,review
+{count} record(s),{count} registro(s),review
+Project {project}. Questions marked * must be answered. Tick one box ☐ where there are choices.,Projeto {project}. As perguntas marcadas com * devem ser respondidas. Marque uma caixa ☐ quando houver opções.,review
+Label / title,Rótulo / título,review
+Text (uppercase),Texto (maiúsculas),EI7
+Multiline text,Texto multilinha,review
+Date and time,Data e hora,review
+Checkbox,Caixa de seleção,review
+Yes/No,Sim/Não,EI7
+Option (pick one),Opção (escolher uma),review
+Legal values,Valores legais,EI7
+Comment legal (code- meaning),Comentário legal (código - significado),review
+Photo / image,Foto / imagem,review
+Related form (button),Formulário relacionado (botão),review
+Command button (runs check code),Botão de comando (executa código de verificação),review
+Time (HH:MM),Hora (HH:MM),review
+Phone number,Número de telefone,EI7
+Automatic ID (made for each record),ID automático (criado para cada registro),review
+Group (a box around questions),Grupo (uma caixa ao redor das perguntas),review
+Codes (choosing fills other fields),Códigos (a seleção preenche outros campos),review
+Mirror (shows another field's answer),Espelho (mostra a resposta de outro campo),review
+Grid (a small table: one row per item),Grade (uma tabela pequena: uma linha por item),review

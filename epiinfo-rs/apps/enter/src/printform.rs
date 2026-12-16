@@ -5,6 +5,7 @@
 //! type, ☐ for choices (☒ when chosen), and the skip rules written out.
 
 use epi_data::project::{comment_code, FieldType, Form, Rule, RuleKind};
+use epi_ui::lang::tr;
 
 fn esc(t: &str) -> String {
 	t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
@@ -29,9 +30,11 @@ fn filled(f: &epi_data::project::FieldDef, v: &str) -> String {
 			let yes = v.eq_ignore_ascii_case("yes");
 			let no = v.eq_ignore_ascii_case("no");
 			format!(
-				"<span class=\"opt\">{} Yes</span><span class=\"opt\">{} No</span>",
+				"<span class=\"opt\">{} {}</span><span class=\"opt\">{} {}</span>",
 				if yes { "☒" } else { "☐" },
-				if no { "☒" } else { "☐" }
+				tr("Yes"),
+				if no { "☒" } else { "☐" },
+				tr("No")
 			)
 		}
 		FieldType::LegalValues => boxes(&f.choices, &|x| x.to_string(), &|x| x.trim() == v),
@@ -52,13 +55,14 @@ fn filled(f: &epi_data::project::FieldDef, v: &str) -> String {
 		),
 		FieldType::Image => format!(
 			"<small>{}</small>",
-			if v.is_empty() { "no photo" } else { "photo in the record" }
+			if v.is_empty() { tr("no photo") } else { tr("photo in the record") }
 		),
 		FieldType::Grid => format!("<pre>{}</pre>", esc(v)),
 		FieldType::Related => {
+			let form = esc(f.related.as_deref().unwrap_or(""));
 			format!(
-				"<small>→ see the {} sheet</small>",
-				esc(f.related.as_deref().unwrap_or(""))
+				"<small>{}</small>",
+				tr("→ see the {form} sheet").replace("{form}", &form)
 			)
 		}
 		_ if v.is_empty() => "<span class=\"line\"></span>".into(),
@@ -73,9 +77,11 @@ fn answer(f: &epi_data::project::FieldDef) -> String {
 			.collect::<String>()
 	};
 	match f.kind {
-		FieldType::YesNo | FieldType::Checkbox => {
-			"<span class=\"opt\">☐ Yes</span><span class=\"opt\">☐ No</span>".into()
-		}
+		FieldType::YesNo | FieldType::Checkbox => format!(
+			"<span class=\"opt\">☐ {}</span><span class=\"opt\">☐ {}</span>",
+			tr("Yes"),
+			tr("No")
+		),
 		FieldType::Option | FieldType::LegalValues => boxes(&f.choices, &|x| x.to_string()),
 		FieldType::CommentLegal => boxes(&f.choices, &|x| {
 			let code = comment_code(x);
@@ -106,7 +112,9 @@ fn answer(f: &epi_data::project::FieldDef) -> String {
 			};
 			format!("<span class=\"line short\"></span>{range}")
 		}
-		FieldType::Image => "<div class=\"area photo\">photo</div>".into(),
+		FieldType::Image => {
+			format!("<div class=\"area photo\">{}</div>", tr("photo"))
+		}
 		FieldType::Grid => {
 			let head: String =
 				f.grid.iter()
@@ -118,25 +126,28 @@ fn answer(f: &epi_data::project::FieldDef) -> String {
 				format!("<tr>{blank}</tr>").repeat(5)
 			)
 		}
-		FieldType::Mirror => {
-			"<span class=\"line short\"></span> <small>(copy from earlier)</small>"
-				.into()
-		}
-		FieldType::AutoId => "<small>(made by the computer)</small>".into(),
-		FieldType::Related => format!(
-			"<small>→ continue on the {} sheet</small>",
-			esc(f.related.as_deref().unwrap_or(""))
+		FieldType::Mirror => format!(
+			"<span class=\"line short\"></span> <small>({})</small>",
+			tr("copy from earlier")
 		),
+		FieldType::AutoId => format!("<small>({})</small>", tr("made by the computer")),
+		FieldType::Related => {
+			let form = esc(f.related.as_deref().unwrap_or(""));
+			format!(
+				"<small>{}</small>",
+				tr("→ continue on the {form} sheet").replace("{form}", &form)
+			)
+		}
 		_ => "<span class=\"line\"></span>".into(),
 	}
 }
 
 /// A condition in words for paper: (+) is Yes, (-) No, (.) blank.
 fn plain(e: &str) -> String {
-	e.replace("(+)", "Yes")
-		.replace("(-)", "No")
-		.replace("(.)", "blank")
-		.replace("<>", "is not")
+	e.replace("(+)", tr("Yes"))
+		.replace("(-)", tr("No"))
+		.replace("(.)", tr("blank"))
+		.replace("<>", tr("is not"))
 		.replace(">=", "≥")
 		.replace("<=", "≤")
 }
@@ -151,12 +162,14 @@ fn question(f: &epi_data::project::FieldDef, rules: &[Rule], value: Option<&str>
 	for r in rules.iter().filter(|r| r.field.eq_ignore_ascii_case(&f.name)) {
 		match r.kind {
 			RuleKind::ShowIf => notes.push_str(&format!(
-				"<div class=\"note\">Only if {}</div>",
-				esc(&plain(&r.expression))
+				"<div class=\"note\">{}</div>",
+				tr("Only if {expression}")
+					.replace("{expression}", &esc(&plain(&r.expression)))
 			)),
 			RuleKind::Calculate => notes.push_str(&format!(
-				"<div class=\"note\">Worked out later: {}</div>",
-				esc(&r.expression)
+				"<div class=\"note\">{}</div>",
+				tr("Worked out later: {expression}")
+					.replace("{expression}", &esc(&r.expression))
 			)),
 			_ => {}
 		}
@@ -239,11 +252,22 @@ fn page(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<Stri
 		}
 	}
 	let head = if records.is_empty() {
-		"<span>Record no. ________ &nbsp; Interviewer ____________ &nbsp; Date ___________</span>"
-			.to_string()
+		format!(
+			"<span>{} &nbsp; {} &nbsp; {}</span>",
+			tr("Record no. ________"),
+			tr("Interviewer ____________"),
+			tr("Date ___________")
+		)
 	} else {
-		format!("<span>{} record(s)</span>", records.len())
+		format!(
+			"<span>{}</span>",
+			tr("{count} record(s)").replace("{count}", &records.len().to_string())
+		)
 	};
+	let instructions = tr(
+		"Project {project}. Questions marked * must be answered. Tick one box ☐ where there are choices.",
+	)
+	.replace("{project}", &esc(project));
 	format!(
 		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{form}</title>\n<style>\n\
 body {{ font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: #111; max-width: 820px; margin: 24px auto; padding: 0 16px; font-size: 14px; }}\n\
@@ -264,9 +288,8 @@ h2.rec {{ font-size: 17px; border-bottom: 1px solid #999; margin-top: 22px; }}\n
 table.grid {{ border-collapse: collapse; width: 100%; }} table.grid th, table.grid td {{ border: 1px solid #333; padding: 4px 6px; height: 22px; font-size: 12px; text-align: left; }}\n\
 @media print {{ body {{ margin: 0; max-width: none; }} .break {{ break-before: page; }} }}\n\
 </style></head><body>\n<header><h1>{form}</h1>{head}</header>\n\
-<p><small>Project {project}. Questions marked * must be answered. Tick one box ☐ where there are choices.</small></p>\n{body}</body></html>\n",
+<p><small>{instructions}</small></p>\n{body}</body></html>\n",
 		form = esc(&form.name),
-		project = esc(project),
 		head = head,
 	)
 }

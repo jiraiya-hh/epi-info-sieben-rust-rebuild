@@ -3,6 +3,7 @@
 //! as one web page to read, print or send with the data.
 
 use epi_data::project::{FieldType, Form, Rule, RuleKind};
+use epi_ui::lang::tr;
 
 fn esc(t: &str) -> String {
 	t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
@@ -13,16 +14,18 @@ fn accepts(f: &epi_data::project::FieldDef) -> String {
 	let mut a = Vec::new();
 	match (f.kind, &f.lower, &f.upper) {
 		(FieldType::Number | FieldType::Date, Some(l), Some(u)) => {
-			a.push(format!("{l} to {u}"))
+			a.push(tr("{lower} to {upper}").replace("{lower}", l).replace("{upper}", u))
 		}
-		(FieldType::Number | FieldType::Date, Some(l), None) => a.push(format!("from {l}")),
+		(FieldType::Number | FieldType::Date, Some(l), None) => {
+			a.push(tr("from {lower}").replace("{lower}", l))
+		}
 		(FieldType::Number | FieldType::Date, None, Some(u)) => {
-			a.push(format!("up to {u}"))
+			a.push(tr("up to {upper}").replace("{upper}", u))
 		}
 		_ => {}
 	}
 	if let Some(m) = f.max_length {
-		a.push(format!("at most {m} characters"));
+		a.push(tr("at most {count} characters").replace("{count}", &m.to_string()));
 	}
 	match f.kind {
 		FieldType::Option => {
@@ -31,21 +34,22 @@ fn accepts(f: &epi_data::project::FieldDef) -> String {
 		FieldType::LegalValues | FieldType::CommentLegal => {
 			a.extend(f.choices.iter().cloned())
 		}
-		FieldType::YesNo | FieldType::Checkbox => a.push("Yes / No".into()),
+		FieldType::YesNo | FieldType::Checkbox => a.push(tr("Yes / No").into()),
 		FieldType::Time => a.push("HH:MM".into()),
 		FieldType::Date => a.push("YYYY-MM-DD".into()),
-		FieldType::Related => {
-			a.push(format!("opens {}", f.related.as_deref().unwrap_or("?")))
-		}
-		FieldType::Grid => {
-			a.extend(f.grid.iter().map(|c| format!("{} ({})", c.text, c.kind.label())))
-		}
-		FieldType::Mirror => {
-			a.push(format!("shows {}", f.mirror_of.as_deref().unwrap_or("?")))
-		}
+		FieldType::Related => a
+			.push(tr("opens {form}")
+				.replace("{form}", f.related.as_deref().unwrap_or("?"))),
+		FieldType::Grid => a.extend(f
+			.grid
+			.iter()
+			.map(|c| format!("{} ({})", c.text, tr(c.kind.label())))),
+		FieldType::Mirror => a.push(tr("shows {field}")
+			.replace("{field}", f.mirror_of.as_deref().unwrap_or("?"))),
 		FieldType::Codes => {
 			if let Some(head) = f.code_table.first() {
-				a.push(format!("fills {}", head[1..].join(", ")));
+				a.push(tr("fills {fields}")
+					.replace("{fields}", &head[1..].join(", ")));
 			}
 			a.extend(f.code_table.iter().skip(1).map(|r| r.join(" → ")));
 		}
@@ -60,7 +64,18 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
 	let mut body = String::new();
 	let mut n = 0;
 	for p in &form.pages {
-		body.push_str(&format!("<h2>Page {}: {}</h2>\n<table><thead><tr><th>#</th><th>Name</th><th>Question</th><th>Type</th><th>Accepts</th><th>Entry</th><th>Rules</th></tr></thead><tbody>\n", p.position + 1, esc(&p.name)));
+		let page = tr("Page {number}: {name}")
+			.replace("{number}", &(p.position + 1).to_string())
+			.replace("{name}", &esc(&p.name));
+		body.push_str(&format!(
+			"<h2>{page}</h2>\n<table><thead><tr><th>#</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr></thead><tbody>\n",
+			tr("Name"),
+			tr("Question"),
+			tr("Type"),
+			tr("Accepts"),
+			tr("Entry"),
+			tr("Rules")
+		));
 		for f in form.fields.iter().filter(|f| f.page_id == p.page_id) {
 			let d = &f.def;
 			if d.kind == FieldType::Label {
@@ -73,40 +88,40 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
 			n += 1;
 			let mut entry = Vec::new();
 			if d.required {
-				entry.push("required");
+				entry.push(tr("required"));
 			}
 			if d.read_only {
-				entry.push("read only");
+				entry.push(tr("read only"));
 			}
 			if d.repeat_last {
-				entry.push("repeats last value");
+				entry.push(tr("repeats last value"));
 			}
 			let mut r = Vec::new();
 			for rule in rules.iter().filter(|x| x.field.eq_ignore_ascii_case(&d.name)) {
-				let e = esc(&rule.expression);
+				let e = format!("<code>{}</code>", esc(&rule.expression));
 				r.push(match rule.kind {
-					RuleKind::ShowIf => {
-						format!("Shown only if <code>{e}</code>")
+					RuleKind::ShowIf => tr("Shown only if {expression}")
+						.replace("{expression}", &e),
+					RuleKind::Calculate => tr("Calculated as {expression}")
+						.replace("{expression}", &e),
+					RuleKind::Check if rule.message.is_empty() => {
+						tr("Must hold: {expression}")
+							.replace("{expression}", &e)
 					}
-					RuleKind::Calculate => {
-						format!("Calculated as <code>{e}</code>")
+					RuleKind::Check => {
+						tr("Must hold: {expression} — “{message}”")
+							.replace("{expression}", &e)
+							.replace("{message}", &esc(&rule.message))
 					}
-					RuleKind::Check => format!(
-						"Must hold: <code>{e}</code>{}",
-						if rule.message.is_empty() {
-							String::new()
-						} else {
-							format!(" — “{}”", esc(&rule.message))
-						}
-					),
-					RuleKind::Default => format!("Starts as <code>{e}</code>"),
+					RuleKind::Default => tr("Starts as {expression}")
+						.replace("{expression}", &e),
 				});
 			}
 			body.push_str(&format!(
 				"<tr><td>{n}</td><td><code>{}</code></td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>\n",
 				esc(&d.name),
 				esc(&d.prompt),
-				esc(d.kind.label()),
+				esc(tr(d.kind.label())),
 				accepts(d),
 				entry.join(", "),
 				r.join("<br>")
@@ -120,11 +135,18 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
 			.map_or(0, |d| d.as_secs() as i64);
 		epi_data::DateTime { seconds: secs }.date().to_string()
 	};
+	let form_name = esc(&form.name);
+	let title = tr("{form} — data dictionary").replace("{form}", &form_name);
+	let heading = tr("{form}: data dictionary").replace("{form}", &form_name);
+	let meta = tr(
+		"Project {project} · {pages} page(s) · {data_fields} fields with data · made {today}",
+	)
+	.replace("{project}", &esc(project))
+	.replace("{pages}", &form.pages.len().to_string())
+	.replace("{data_fields}", &data_fields.to_string())
+	.replace("{today}", &today);
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{form} — data dictionary</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; max-width: 1200px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\nh2 {{ font-size: 16px; margin: 22px 0 8px; }}\n.meta {{ color:#52514e; font-size: 13px; }}\ntable {{ border-collapse: collapse; width: 100%; font-size: 13px; }}\nth, td {{ border-bottom: 1px solid #e1e0d9; padding: 6px 8px; text-align: left; vertical-align: top; }}\nth {{ color:#52514e; font-weight: 600; }}\ntr.label td {{ font-weight: 600; background: #f2f1ec; }}\ncode {{ font-size: 12px; }}\n@media print {{ body {{ margin: 0; max-width: none; }} }}\n</style></head><body>\n<h1>{form}: data dictionary</h1>\n<p class=\"meta\">Project {project} · {pages} page(s) · {data_fields} fields with data · made {today}</p>\n{body}</body></html>\n",
-		form = esc(&form.name),
-		project = esc(project),
-		pages = form.pages.len(),
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; max-width: 1200px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\nh2 {{ font-size: 16px; margin: 22px 0 8px; }}\n.meta {{ color:#52514e; font-size: 13px; }}\ntable {{ border-collapse: collapse; width: 100%; font-size: 13px; }}\nth, td {{ border-bottom: 1px solid #e1e0d9; padding: 6px 8px; text-align: left; vertical-align: top; }}\nth {{ color:#52514e; font-weight: 600; }}\ntr.label td {{ font-weight: 600; background: #f2f1ec; }}\ncode {{ font-size: 12px; }}\n@media print {{ body {{ margin: 0; max-width: none; }} }}\n</style></head><body>\n<h1>{heading}</h1>\n<p class=\"meta\">{meta}</p>\n{body}</body></html>\n"
 	)
 }
 

@@ -453,3 +453,60 @@ Fields left out: {fields},Champs omis : {fields},review
 {count} record(s) skipped because a unique field value is already used.,{count} enregistrement(s) ignoré(s) car une valeur de champ unique est déjà utilisée.,review
 Values the package leaves empty do not change what is here.,Les valeurs laissées vides par le paquet ne modifient pas les valeurs existantes.,review
 Import first makes a backup of this project.,L'importation commence par une sauvegarde de ce projet.,review
+{lower} to {upper},{lower} à {upper},review
+from {lower},à partir de {lower},review
+up to {upper},jusqu'à {upper},review
+at most {count} characters,au maximum {count} caractères,review
+opens {form},ouvre {form},review
+shows {field},affiche {field},review
+fills {fields},remplit {fields},review
+Page {number}: {name},Page {number} : {name},review
+Question,Question,EI7
+Accepts,Accepte,review
+Entry,Saisie,review
+Rules,Règles,review
+required,Requis,EI7
+read only,Lecture seule,EI7
+repeats last value,répète la dernière valeur,review
+Shown only if {expression},Affiché seulement si {expression},review
+Calculated as {expression},Calculé comme {expression},review
+Must hold: {expression},Doit être respecté : {expression},review
+Must hold: {expression} — “{message}”,Doit être respecté : {expression} — “{message}”,review
+Starts as {expression},Commence par {expression},review
+{form} — data dictionary,{form} — dictionnaire des données,review
+{form}: data dictionary,{form} : dictionnaire des données,review
+Project {project} · {pages} page(s) · {data_fields} fields with data · made {today},Projet {project} · {pages} page(s) · {data_fields} champs avec données · créé le {today},review
+no photo,aucune photo,review
+photo in the record,photo dans l'enregistrement,review
+→ see the {form} sheet,→ voir la feuille {form},review
+copy from earlier,copié d'un enregistrement précédent,review
+made by the computer,généré par l'ordinateur,review
+→ continue on the {form} sheet,→ continuer sur la feuille {form},review
+blank,Vide,EI7
+is not,n'est pas,review
+Only if {expression},Seulement si {expression},review
+Worked out later: {expression},Calculé plus tard : {expression},review
+Record no. ________,N° d'enregistrement ________,review
+Interviewer ____________,Enquêteur ____________,review
+Date ___________,Date ___________,review
+{count} record(s),{count} enregistrement(s),review
+Project {project}. Questions marked * must be answered. Tick one box ☐ where there are choices.,Projet {project}. Les questions marquées * doivent être renseignées. Cochez une case ☐ lorsqu'il y a des choix.,review
+Label / title,Étiquette / titre,review
+Text (uppercase),Texte (majuscules),EI7
+Multiline text,Texte multiligne,review
+Date and time,Date et heure,review
+Checkbox,Case à cocher,review
+Yes/No,Oui/Non,EI7
+Option (pick one),Option (en choisir une),review
+Legal values,Valeurs légales,EI7
+Comment legal (code- meaning),Commentaire légal (code - signification),review
+Photo / image,Photo / image,review
+Related form (button),Formulaire lié (bouton),review
+Command button (runs check code),Bouton de commande (exécute le code de contrôle),review
+Time (HH:MM),Heure (HH:MM),review
+Phone number,Numéro de téléphone,EI7
+Automatic ID (made for each record),ID automatique (créé pour chaque enregistrement),review
+Group (a box around questions),Groupe (un cadre autour des questions),review
+Codes (choosing fills other fields),Codes (la sélection remplit d'autres champs),review
+Mirror (shows another field's answer),Miroir (affiche la réponse d'un autre champ),review
+Grid (a small table: one row per item),Grille (un petit tableau : une ligne par élément),review
