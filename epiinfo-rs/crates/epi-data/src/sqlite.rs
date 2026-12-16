@@ -50,6 +50,57 @@ pub fn list_forms(path: &Path) -> Result<Vec<String>, DataError> {
 		.collect())
 }
 
+/// A form's field groups and their data fields, in their saved order. As in
+/// Epi Info's combined frequency, check boxes win over numbers, then text.
+pub fn field_groups(path: &Path, form: &str) -> Result<HashMap<String, Vec<String>>, DataError> {
+	let conn = open(path)?;
+	if !has_table(&conn, "metaFields")? || !has_table(&conn, "metaViews")? {
+		return Ok(HashMap::new());
+	}
+	if !conn.columns("metaFields")?.iter().any(|name| name.eq_ignore_ascii_case("List")) {
+		return Ok(HashMap::new());
+	}
+	let rows: Vec<(String, i64, String)> = conn
+		.rows(
+			"SELECT f.Name, f.FieldTypeId, COALESCE(f.List, '') FROM metaFields f JOIN metaViews v ON v.ViewId = f.ViewId WHERE v.Name = ?1 COLLATE NOCASE",
+			&vals![form],
+		)?
+		.into_iter()
+		.map(|row| (as_text(row[0].clone()).unwrap_or_default(), row[1].int().unwrap_or(0), as_text(row[2].clone()).unwrap_or_default()))
+		.collect();
+	let mut groups = HashMap::new();
+	for (group, kind, list) in &rows {
+		if *kind != 21 {
+			continue;
+		}
+		let members: Vec<&str> = list
+			.split("||")
+			.next()
+			.unwrap_or_default()
+			.split(',')
+			.map(str::trim)
+			.filter(|name| !name.is_empty())
+			.collect();
+		for kinds in [&[10, 11][..], &[5][..], &[1, 3, 4, 6, 8, 12, 17, 18, 19, 25][..]] {
+			let fields: Vec<String> = members
+				.iter()
+				.filter(|name| {
+					rows.iter().any(|(field, kind, _)| {
+						field.eq_ignore_ascii_case(name)
+							&& kinds.contains(kind)
+					})
+				})
+				.map(|name| (*name).to_string())
+				.collect();
+			if !fields.is_empty() {
+				groups.insert(group.clone(), fields);
+				break;
+			}
+		}
+	}
+	Ok(groups)
+}
+
 fn has_table(conn: &Db, name: &str) -> Result<bool, DataError> {
 	conn.has_table(name)
 }

@@ -40,8 +40,15 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 			.partial_cmp(&(at(y, "top"), at(y, "left")))
 			.unwrap_or(std::cmp::Ordering::Equal)
 	});
+	let groups = if gadgets.iter().any(|g| kind_of(*g) == "CombinedFrequencyControl") {
+		let base = file.parent().unwrap_or_else(|| Path::new("."));
+		epi_data::field_groups(&epi_data::resolve(base, &dash.source), &dash.form)
+			.unwrap_or_default()
+	} else {
+		Default::default()
+	};
 	for g in gadgets {
-		let cards = cards(g);
+		let cards = cards(g, &groups);
 		if cards.is_empty() {
 			left_out.push(format!(
 				"{} at {:.0}, {:.0} (left, top) has no Sieben card yet.",
@@ -57,12 +64,20 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 
 /// The project, form, filters and recodes in an Epi Info 7 helper block.
 pub fn helper(h: Node, file: &Path, left_out: &mut Vec<String>) -> Dashboard {
-	let mut dash = Dashboard {
-		source: source(&text(h, "projectPath"), file),
-		form: text(h, "viewName"),
-		filter: filter(h),
-		..Default::default()
+	let project = source(&text(h, "projectPath"), file);
+	let spreadsheet = file.with_extension("xlsx");
+	let source = if project.is_empty() && spreadsheet.is_file() {
+		spreadsheet.display().to_string()
+	} else {
+		project
 	};
+	let view = text(h, "viewName");
+	let form = if view.is_empty() {
+		text(h, "tableName").trim_end_matches('$').to_string()
+	} else {
+		view
+	};
+	let mut dash = Dashboard { source, form, filter: filter(h), ..Default::default() };
 	if text(h, "useAdvancedDataFilterCondition").eq_ignore_ascii_case("true") {
 		left_out.push(format!(
 			"The advanced filter ({}) was not brought over.",
@@ -110,6 +125,8 @@ fn kind_of(g: Node) -> &'static str {
 	let t = t.rsplit('.').next().unwrap_or(t);
 	[
 		"FrequencyControl",
+		"CombinedFrequencyControl",
+		"RatesControl",
 		"CrosstabControl",
 		"TwoByTwoTableControl",
 		"MeansControl",
@@ -145,8 +162,44 @@ fn gadget_name(g: Node) -> String {
 	}
 }
 
+fn combined_card(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Card {
+	let mut c = Card::new(Kind::CombinedFrequency);
+	c.filter = filter(g);
+	for field in child(g, "groupFields")
+		.into_iter()
+		.flat_map(|fields| fields.children())
+		.filter_map(|field| field.text().map(str::trim))
+		.filter(|field| !field.is_empty())
+	{
+		c.surveillance
+			.fields
+			.extend(groups.get(field).cloned().unwrap_or_else(|| vec![field.into()]));
+	}
+	c.surveillance.high_to_low = text(g, "sort").eq_ignore_ascii_case("hightolow");
+	c.surveillance.true_value = text(g, "trueValue");
+	c
+}
+
+fn rate_aggregate(g: Node, side: &str) -> crate::surveillance::Aggregate {
+	crate::surveillance::Aggregate {
+		field: text(g, &format!("{side}Variable")),
+		sum: text(g, &format!("{side}AggFxVariable")).eq_ignore_ascii_case("sum"),
+		condition: child(g, &format!("{side}DataFilter")).map(filter).unwrap_or_default(),
+	}
+}
+
+fn rate_card(g: Node) -> Card {
+	let mut c = Card::new(Kind::Rates);
+	c.filter = filter(g);
+	c.surveillance.numerator = rate_aggregate(g, "numer");
+	c.surveillance.denominator = rate_aggregate(g, "denom");
+	c.surveillance.group = text(g, "groupVariable");
+	c.surveillance.multiplier = text(g, "rateMultiplierString").parse().unwrap_or(100.0);
+	c
+}
+
 /// The Sieben cards for one gadget (none when it has no equivalent).
-fn cards(g: Node) -> Vec<Card> {
+fn cards(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Vec<Card> {
 	let main = text(g, "mainVariable");
 	let card = |kind: Kind, a: &str, b: &str, chart: &str| {
 		let mut c = Card::new(kind);
@@ -159,6 +212,8 @@ fn cards(g: Node) -> Vec<Card> {
 		c
 	};
 	match kind_of(g) {
+		"CombinedFrequencyControl" => vec![combined_card(g, groups)],
+		"RatesControl" => vec![rate_card(g)],
 		"FrequencyControl" => {
 			// newer canvases list several variables, one table each
 			let many: Vec<String> = child(g, "mainVariables")
@@ -226,7 +281,7 @@ fn cards(g: Node) -> Vec<Card> {
 		_ => Vec::new(),
 	}
 	.into_iter()
-	.filter(|c| !c.a.is_empty())
+	.filter(|c| !c.a.is_empty() || crate::surveillance::is_card(c.kind))
 	.collect()
 }
 
@@ -405,6 +460,19 @@ fn ticks_date(t: &str) -> Option<String> {
 mod tests {
 	use super::*;
 
+	fn sample(folder: &str, name: &str, companions: &[&str]) -> (tempfile::TempDir, Read) {
+		let dir = tempfile::tempdir().unwrap();
+		let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+			.join("../../../cdc-epi-info-7/Epi.Core/Projects")
+			.join(folder);
+		for file in std::iter::once(name).chain(companions.iter().copied()) {
+			std::fs::copy(source.join(file), dir.path().join(file)).unwrap();
+		}
+		let file = dir.path().join(name);
+		let xml = std::fs::read_to_string(&file).unwrap();
+		(dir, read(&xml, &file).unwrap())
+	}
+
 	const CANVAS: &str = r#"<DashboardCanvas>
   <dashboardHelper>
     <projectPath>C:\Somewhere\Outbreak.prj</projectPath>
@@ -504,6 +572,68 @@ mod tests {
 		let old = &r.dash.recodes[1];
 		assert_eq!(old.rows[0], ("(Age2 > 50)".into(), String::new(), "(+)".into()));
 		assert_eq!(old.otherwise, "(-)");
+	}
+
+	#[test]
+	fn combined_frequency_comes_from_the_salmonellosis_canvas() {
+		let (dir, r) = sample(
+			"Salmonellosis",
+			"TrainingCanvas.cvs7",
+			&["Salmonellosis.prj", "Salmonellosis.mdb"],
+		);
+		let card = r.dash.cards.iter().find(|c| c.kind == Kind::CombinedFrequency).unwrap();
+		assert_eq!(
+			card.surveillance.fields,
+			[
+				"Asymptomatic",
+				"Fever",
+				"Vomiting",
+				"Diarrhea",
+				"OtherSymptom",
+				"Nausea",
+				"AbdominalPain"
+			]
+		);
+		assert!(card.surveillance.high_to_low);
+		let mut dashboard = r.dash.clone();
+		dashboard.cards.retain(|c| c.kind == Kind::CombinedFrequency);
+		let reopened = Dashboard::from_program(&dashboard.to_program()).unwrap();
+		assert_eq!(reopened, dashboard);
+		let results = reopened.run(dir.path()).unwrap();
+		let out = &results.cards[0];
+		assert!(out.error.is_none(), "{:?}", out.error);
+		let vomiting = out.text.lines().find(|line| line.starts_with("Vomiting")).unwrap();
+		assert!(vomiting.contains("102") && vomiting.contains("33.0%"), "{vomiting}");
+		assert!(!r.left_out.iter().any(|line| line.starts_with("Combined frequency")));
+	}
+
+	#[test]
+	fn rates_come_from_the_sample_canvas_and_run() {
+		let name = "MosquitoesPresentTrue_per_HouseInRegion.cvs7";
+		let (dir, r) =
+			sample("Sample", name, &["MosquitoesPresentTrue_per_HouseInRegion.xlsx"]);
+		let card = r.dash.cards.iter().find(|c| c.kind == Kind::Rates).unwrap();
+		assert_eq!(card.surveillance.numerator.field, "HouseID");
+		assert_eq!(card.surveillance.denominator.field, "HouseID");
+		assert_eq!(card.surveillance.numerator.condition, "(MosquitoesPresent = 1)");
+		assert!(card.surveillance.denominator.condition.is_empty());
+		assert!(!card.surveillance.numerator.sum && !card.surveillance.denominator.sum);
+		assert_eq!(
+			(card.surveillance.group.as_str(), card.surveillance.multiplier),
+			("Region", 100.0)
+		);
+		assert_eq!(r.dash.form, "Sheet1");
+		assert_eq!(
+			r.dash.source,
+			dir.path().join(name).with_extension("xlsx").display().to_string()
+		);
+		let mut dashboard = r.dash.clone();
+		dashboard.cards.retain(|c| c.kind == Kind::Rates);
+		let reopened = Dashboard::from_program(&dashboard.to_program()).unwrap();
+		assert_eq!(reopened, dashboard);
+		let results = reopened.run(dir.path()).unwrap();
+		assert!(results.cards[0].error.is_none(), "{:?}", results.cards[0].error);
+		assert!(results.cards[0].text.lines().count() > 1);
 	}
 
 	#[test]

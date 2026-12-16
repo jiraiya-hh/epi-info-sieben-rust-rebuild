@@ -17,6 +17,7 @@ pub struct Aggregate {
 pub struct Settings {
 	pub fields: Vec<String>,
 	pub high_to_low: bool,
+	pub true_value: String,
 	pub numerator: Aggregate,
 	pub denominator: Aggregate,
 	pub multiplier: f64,
@@ -32,6 +33,7 @@ impl Default for Settings {
 		Self {
 			fields: Vec::new(),
 			high_to_low: true,
+			true_value: String::new(),
 			numerator: Default::default(),
 			denominator: Default::default(),
 			multiplier: 100.0,
@@ -56,6 +58,7 @@ pub fn comment(c: &Card) -> Option<String> {
 			serde_json::json!({
 				"fields": &settings.fields,
 				"highToLow": settings.high_to_low,
+				"trueValue": &settings.true_value,
 			})
 		),
 		Kind::Rates => format!(
@@ -108,6 +111,7 @@ fn combined_from_comment(text: &str) -> Option<Card> {
 		surveillance: Settings {
 			fields,
 			high_to_low: value["highToLow"].as_bool().unwrap_or(true),
+			true_value: value["trueValue"].as_str().unwrap_or_default().into(),
 			..Default::default()
 		},
 		..Card::new(Kind::CombinedFrequency)
@@ -174,7 +178,10 @@ fn combined(s: &Session, c: &Card) -> CardOut {
 		let Some(column) = data.column(field) else {
 			return failure(&format!("there is no variable called \"{field}\""));
 		};
-		let count = rows.iter().filter(|&&i| marked_yes(&column.data, i)).count();
+		let count = rows
+			.iter()
+			.filter(|&&i| marked_yes(&column.data, i, &c.surveillance.true_value))
+			.count();
 		counts.push((field.as_str(), count));
 	}
 	if c.surveillance.high_to_low {
@@ -187,7 +194,17 @@ fn failure(message: &str) -> CardOut {
 	CardOut { error: Some(message.into()), ..Default::default() }
 }
 
-fn marked_yes(column: &ColumnData, row: usize) -> bool {
+fn marked_yes(column: &ColumnData, row: usize, true_value: &str) -> bool {
+	let true_value = true_value.trim();
+	if !true_value.is_empty() {
+		return column.display(row).is_some_and(|value| {
+			value.trim().eq_ignore_ascii_case(true_value)
+				|| match (value.trim().parse::<f64>(), true_value.parse::<f64>()) {
+					(Ok(value), Ok(expected)) => value == expected,
+					_ => false,
+				}
+		});
+	}
 	match column {
 		ColumnData::YesNo(values) => values[row] == Some(true),
 		ColumnData::Number(values) => values[row] == Some(1.0),
@@ -569,6 +586,23 @@ mod tests {
 			["B", "0", "200", "0"]
 		);
 		assert_eq!(row("C ").split_whitespace().collect::<Vec<_>>(), ["C", "0", "0", "–"]);
+	}
+
+	#[test]
+	fn imported_true_value_overrides_standard_yes_values() {
+		let values = ColumnData::Text(vec![
+			Some("Yes".into()),
+			Some("(+)".into()),
+			Some("1.0".into()),
+		]);
+		assert!(!marked_yes(&values, 0, "(+)"));
+		assert!(marked_yes(&values, 1, "(+)"));
+		assert!(marked_yes(&values, 2, "1"));
+		let mut card = Card::new(Kind::CombinedFrequency);
+		card.surveillance.fields = vec!["Symptom".into()];
+		card.surveillance.true_value = "(+)".into();
+		let saved = comment(&card).unwrap();
+		assert_eq!(from_comment(&saved), Some(card));
 	}
 
 	#[test]

@@ -15,6 +15,27 @@ pub fn open(path: &Path, what: Option<&str>) -> Result<Dataset, DataError> {
 	open_scoped(path, what, crate::sqlite::Scope::Undeleted)
 }
 
+/// The field groups saved in an Epi Info project, without changing the source.
+pub fn field_groups(
+	path: &Path,
+	form: &str,
+) -> Result<std::collections::HashMap<String, Vec<String>>, DataError> {
+	let ext =
+		path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+	match ext.as_str() {
+		"prj" => field_groups(&prj_data(path)?, form),
+		"mdb" | "accdb" => {
+			let project = MdbProject::open(path)?;
+			crate::sqlite::field_groups(project.sqlite_file(), form)
+		}
+		"db" | "sqlite" | "sqlite3" => crate::sqlite::field_groups(path, form),
+		_ if crate::db::is_url(&path.to_string_lossy()) => {
+			crate::sqlite::field_groups(path, form)
+		}
+		_ => Ok(Default::default()),
+	}
+}
+
 /// [`open`], choosing which records of an Epi Info form to take (deleted,
 /// undeleted or both); other files have no deleted records.
 pub fn open_scoped(

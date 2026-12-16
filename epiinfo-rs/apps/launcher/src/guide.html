@@ -104,9 +104,11 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Results are checked against CDC's code and R. Where they differ from Epi Info 7, the README lists both numbers and the reason.</p>
 
 <h2 id="dashboard">Visual Dashboard</h2>
-<p>Open the data, then right-click the empty dashboard and choose a gadget, as in Epi Info 7 (or use <b>Add card</b> in the toolbar): frequency, table, means, chart, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>
+<p>Open the data, then right-click the empty dashboard and choose a gadget, as in Epi Info 7 (or use <b>Add card</b> in the toolbar): frequency, combined frequency, rates, table, means, chart, aberration detection, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>
+<p><b>Combined frequency</b> counts the records marked Yes for several fields and shows each field's share of the selected records. <b>Rates</b> divides a numerator by a denominator, with optional conditions and groups, then multiplies the result by 100, 1,000 or 100,000. <b>Aberration detection</b> charts daily counts and their alert thresholds. It compares each day with the baseline before a 7-day lag and lists days more than two standard deviations above the baseline mean. The lag and baseline are editable.</p>
 <p><b>Defined variables</b> makes new variables: age groups from ranges (Fill ranges makes 0-4, 5-9, …), a formula such as <code>AGE * 12</code>, or values by condition.</p>
 <p>Tick <b>every 30 s</b> to follow data entry live. A saved dashboard is an Analysis program: Analysis can run it too.</p>
+<p><b>Open dashboard…</b> also opens Epi Info 7 dashboards (<code>.cvs7</code>). Combined-frequency and rates gadgets keep their fields, groups and filters. Save makes a <code>.pgm</code> beside the original.</p>
 
 <h2 id="maps">Maps</h2>
 <p>Choose <b>Built-in countries</b> for an offline shaded map. Select the data column containing country names or ISO codes. Analysis reports how many records matched, had no match or matched more than one country. For example, <code>MAP COUNT(ID) Place :: {builtin:countries} : country</code>.</p>

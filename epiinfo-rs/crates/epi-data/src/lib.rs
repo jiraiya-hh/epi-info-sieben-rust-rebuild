@@ -12,7 +12,7 @@ pub mod edp7;
 pub mod excel;
 pub mod mdb;
 pub mod open;
-pub use open::{home, open, open_scoped, parts, programs, resolve, temp_dir};
+pub use open::{field_groups, home, open, open_scoped, parts, programs, resolve, temp_dir};
 pub mod project;
 pub mod sqlite;
 pub mod write;
