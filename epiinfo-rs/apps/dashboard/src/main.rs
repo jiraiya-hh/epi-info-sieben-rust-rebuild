@@ -795,7 +795,7 @@ impl App {
 					"Choose the data first: CSV, Excel or an Epi Info project.",
 				));
 				ui.add_space(epi_ui::fonts::SPACE);
-				epi_ui::primary_button(ui, "Open data…").clicked()
+				epi_ui::primary_button(ui, tr("Open data…")).clicked()
 			})
 			.inner;
 		if open {

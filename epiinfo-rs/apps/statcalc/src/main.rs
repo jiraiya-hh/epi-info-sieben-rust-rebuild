@@ -18,6 +18,7 @@ mod two_by_two;
 mod widgets;
 
 use eframe::egui;
+use epi_ui::lang::tr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -48,14 +49,14 @@ impl Calculator {
 
 	fn label(self) -> &'static str {
 		match self {
-			Calculator::PopulationSurvey => "Population survey",
-			Calculator::Cohort => "Cohort or cross-sectional",
-			Calculator::UnmatchedCaseControl => "Unmatched case-control",
-			Calculator::ChiSquareForTrend => "Chi square for trend",
-			Calculator::TwoByTwo => "Tables (2 x 2 x N)",
+			Calculator::PopulationSurvey => tr("Population survey"),
+			Calculator::Cohort => tr("Cohort or cross-sectional"),
+			Calculator::UnmatchedCaseControl => tr("Unmatched case-control"),
+			Calculator::ChiSquareForTrend => tr("Chi square for trend"),
+			Calculator::TwoByTwo => tr("Tables (2 x 2 x N)"),
 			Calculator::Poisson => "Poisson (rare event vs. std.)",
 			Calculator::Binomial => "Binomial (proportion vs. std.)",
-			Calculator::MatchedPair => "Matched pair case-control",
+			Calculator::MatchedPair => tr("Matched pair case-control"),
 		}
 	}
 
@@ -63,8 +64,8 @@ impl Calculator {
 		match self {
 			Calculator::PopulationSurvey
 			| Calculator::Cohort
-			| Calculator::UnmatchedCaseControl => "Sample size and power",
-			_ => "Analysis of summary data",
+			| Calculator::UnmatchedCaseControl => tr("Sample size and power"),
+			_ => tr("Analysis of summary data"),
 		}
 	}
 }

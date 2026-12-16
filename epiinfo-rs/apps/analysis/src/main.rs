@@ -295,7 +295,7 @@ impl App {
 			bookmarks: Default::default(),
 			dataset: None,
 			status:
-				"Write a program below, or pick a command on the left. Choose Run all to run it."
+				tr("Write a program below, or pick a command on the left. Choose Run all to run it.")
 					.into(),
 			dialog: None,
 			vars: Vars::default(),
@@ -1388,7 +1388,7 @@ impl App {
 		}
 		if ui.add_enabled(
 			!self.program.trim().is_empty(),
-			egui::Button::new("Print Program"),
+			egui::Button::new(tr("Print Program")),
 		)
 		.on_hover_text(tr("Print the current editor text in your browser"))
 		.clicked()
@@ -1405,7 +1405,7 @@ impl App {
 				}
 			}
 		}
-		if ui.add_enabled(!self.program.is_empty(), egui::Button::new("Clear"))
+		if ui.add_enabled(!self.program.is_empty(), egui::Button::new(tr("Clear")))
 			.on_hover_text(tr("Empty the program (Undo brings it back)"))
 			.clicked()
 		{
@@ -1588,11 +1588,12 @@ impl App {
 	fn output_header(&mut self, ui: &mut egui::Ui) {
 		epi_ui::section(ui, tr("Output"));
 		let latest = self.history.len();
-		if ui.add_enabled(self.viewed_run > 0, egui::Button::new("Back").small()).clicked()
+		if ui.add_enabled(self.viewed_run > 0, egui::Button::new(tr("Back")).small())
+			.clicked()
 		{
 			self.viewed_run -= 1;
 		}
-		if ui.add_enabled(self.viewed_run < latest, egui::Button::new("Next").small())
+		if ui.add_enabled(self.viewed_run < latest, egui::Button::new(tr("Next")).small())
 			.clicked()
 		{
 			self.viewed_run += 1;
@@ -1637,7 +1638,7 @@ impl App {
 			}
 			if ui.add_enabled(
 				self.running.is_none(),
-				egui::Button::new("Clear").small(),
+				egui::Button::new(tr("Clear")).small(),
 			)
 			.clicked()
 			{

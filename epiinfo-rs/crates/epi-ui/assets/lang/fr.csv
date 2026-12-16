@@ -798,3 +798,15 @@ Total sample,Échantillon total,review
 Two-sided confidence level,Niveau de confiance bilatéral,review
 Upper 95%,Supérieure 95 %,review
 as numbers of cases (Epi Info style),en nombre de cas (style Epi Info),review
+Analysis of summary data,Analyse de données résumées,review
+Back,Retour,EI7
+Example,Exemple,review
+Exposed +,Exposé +,review
+Exposed −,Exposé −,review
+Lower {pct}%,Inférieure {pct} %,review
+Next,Suivant,EI7
+Open data…,Ouvrir des données…,review
+Print Program,Imprimer le programme,review
+Sample size and power,Taille d'échantillon et puissance,EI7
+Upper {pct}%,Supérieure {pct} %,review
+"Write a program below, or pick a command on the left. Choose Run all to run it.",Écrivez un programme ci-dessous ou choisissez une commande à gauche. Cliquez sur Tout exécuter pour l'exécuter.,review

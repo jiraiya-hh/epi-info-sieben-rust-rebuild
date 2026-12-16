@@ -97,7 +97,7 @@ impl TrendPanel {
 			if self.rows.len() > 2 && ui.button(tr("Remove last row")).clicked() {
 				self.rows.pop();
 			}
-			if epi_ui::primary_button(ui, "Example").clicked() {
+			if epi_ui::primary_button(ui, tr("Example")).clicked() {
 				self.fill_example();
 			}
 			if ui.button(tr("From a file…")).clicked() {

@@ -69,7 +69,7 @@ impl TwoByTwoPanel {
 				);
 			}
 			ui.add_space(24.0);
-			if epi_ui::primary_button(ui, "Example")
+			if epi_ui::primary_button(ui, tr("Example"))
 				.on_hover_text("One table: 46, 29, 17, 33")
 				.clicked()
 			{
@@ -166,7 +166,7 @@ fn input_grid(ui: &mut egui::Ui, k: usize, cells: &mut [String; 4], parsed: Opti
 		ui.label(RichText::new(tr("Total")).strong());
 		ui.end_row();
 
-		for (row, name) in [(0, "Exposed +"), (1, "Exposed −")] {
+		for (row, name) in [(0, tr("Exposed +")), (1, tr("Exposed −"))] {
 			ui.label(RichText::new(name).strong());
 			for col in 0..2 {
 				let i = row * 2 + col;
@@ -199,8 +199,8 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 		.show(ui, |ui| {
 			ui.label("");
 			right(ui, RichText::new(tr("Estimate")).strong());
-			right(ui, RichText::new(format!("Lower {pct}%")).strong());
-			right(ui, RichText::new(format!("Upper {pct}%")).strong());
+			bound_heading(ui, tr("Lower {pct}%"), pct);
+			bound_heading(ui, tr("Upper {pct}%"), pct);
 			ui.label("");
 			ui.end_row();
 
@@ -310,8 +310,8 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 		|ui| {
 			ui.label("");
 			right(ui, RichText::new(tr("Estimate")).strong());
-			right(ui, RichText::new(format!("Lower {pct}%")).strong());
-			right(ui, RichText::new(format!("Upper {pct}%")).strong());
+			bound_heading(ui, tr("Lower {pct}%"), pct);
+			bound_heading(ui, tr("Upper {pct}%"), pct);
 			ui.label("");
 			ui.end_row();
 
@@ -479,4 +479,9 @@ fn stratum_input(
 		remove
 	})
 	.inner
+}
+
+/// A column heading such as "Lower 95%", from its translated pattern.
+fn bound_heading(ui: &mut egui::Ui, pattern: &str, pct: f64) {
+	right(ui, RichText::new(pattern.replace("{pct}", &pct.to_string())).strong());
 }
