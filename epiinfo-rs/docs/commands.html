@@ -35,6 +35,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">SORT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=591">p. 13-81</a></td><td>Order the records by a variable.<pre>SORT Age</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">CANCEL SORT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=541">p. 13-31</a></td><td>Return to the original record order.<pre>CANCEL SORT</pre>Same as Epi Info 7</td></tr>
 </tbody></table>
+<h2>Graphs</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">GRAPH Epi Curve</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot cases by date of onset.<pre>GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Days"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Column</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare groups with vertical bars.<pre>GRAPH Age * Sex GRAPHTYPE="Column"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Bar</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare counts with horizontal bars.<pre>GRAPH Age GRAPHTYPE="Bar"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Line</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Connect values with a line.<pre>GRAPH Age GRAPHTYPE="Line"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Pie</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show each category as a share of the total.<pre>GRAPH Age GRAPHTYPE="Pie"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Box Plot</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show the spread of a variable.<pre>GRAPH Age GRAPHTYPE="Box Plot"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Scatter</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot pairs of measurements.<pre>GRAPH X Y GRAPHTYPE="Scatter"</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">GRAPH Normal Q-Q</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Check whether a number follows a normal curve.<pre>GRAPH Age GRAPHTYPE="Normal Q-Q"</pre>Same as Epi Info 7</td></tr>
+</tbody></table>
 <h2>Statistics</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">LIST</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=569">p. 13-59</a></td><td>Show the records and their values.<pre>LIST *</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">FREQ</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=559">p. 13-49</a></td><td>Count the records for each value.<pre>FREQ Age</pre>Code tables show labels by default.</td></tr>
@@ -45,15 +55,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">MATCH</th><td>Added in Sieben</td><td>Analyse matched cases and controls.<pre>MATCH Milk Ill MATCHVAR = Pair</pre>Shows exact and mid-p values and keeps zero or infinite odds ratios.</td></tr>
 <tr><th scope="row">MAP (areas)</th><td>Added in Sieben</td><td>Shade areas by their counts.<pre>MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name</pre></td></tr>
 <tr><th scope="row">MAP (points)</th><td>Added in Sieben</td><td>Plot locations on a map.<pre>MAP POINTS Latitude Longitude * Village</pre></td></tr>
-</tbody></table>
-<h2>Graphs</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
-<tr><th scope="row">GRAPH Epi Curve</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot cases by date of onset.<pre>GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 Days"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">GRAPH Column</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare groups with vertical bars.<pre>GRAPH Age * Sex GRAPHTYPE="Column"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">GRAPH Bar</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Compare counts with horizontal bars.<pre>GRAPH Age GRAPHTYPE="Bar"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">GRAPH Line</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Connect values with a line.<pre>GRAPH Age GRAPHTYPE="Line"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">GRAPH Pie</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show each category as a share of the total.<pre>GRAPH Age GRAPHTYPE="Pie"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">GRAPH Box Plot</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Show the spread of a variable.<pre>GRAPH Age GRAPHTYPE="Box Plot"</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">GRAPH Scatter</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=562">p. 13-52</a></td><td>Plot pairs of measurements.<pre>GRAPH X Y GRAPHTYPE="Scatter"</pre>Same as Epi Info 7</td></tr>
 </tbody></table>
 <h2>Advanced Statistics</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">REGRESS</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=582">p. 13-72</a></td><td>Fit a linear regression. Add RESIDUALS to plot model diagnostics. One-predictor output includes a seeded Spearman bootstrap CI.<pre>REGRESS Weight = Age</pre>With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215).</td></tr>

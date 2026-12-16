@@ -1273,6 +1273,24 @@ fn with_members(form: &Form, ids: &[i64]) -> Vec<i64> {
 	all
 }
 
+/// Align in column: a question beside its box keeps its place, and every
+/// such box moves to one shared column (the widest question decides), so
+/// questions and boxes both line up. A question above its box is left as is.
+fn line_up_boxes(order: &mut [(usize, Placement)]) {
+	let beside = |p: &Placement| !p.single && p.control.x + 4.0 >= p.prompt.x + p.label.x;
+	let Some(column) = order
+		.iter()
+		.filter(|(_, p)| beside(p))
+		.map(|(_, p)| p.control.x - p.prompt.x)
+		.reduce(f32::max)
+	else {
+		return;
+	};
+	for (_, p) in order.iter_mut().filter(|(_, p)| beside(p)) {
+		p.control.x = p.prompt.x + column;
+	}
+}
+
 /// Align or size the selection, or copy / cut / delete / group it.
 pub(super) fn arrange(
 	e: &mut Entry,
@@ -1299,6 +1317,9 @@ pub(super) fn arrange(
 				order.sort_by(|a, b| {
 					a.1.rect().left().total_cmp(&b.1.rect().left())
 				});
+			}
+			if how == Arrange::Stack {
+				line_up_boxes(&mut order);
 			}
 			let first = order[0].1.rect();
 			let mut next = first.min;
@@ -2593,7 +2614,7 @@ fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id:
 	let anchor = page.min + at.to_vec2() * z + vec2(0.0, 28.0 * z);
 	let (mut add, mut more, mut close) = (false, false, false);
 	egui::Area::new(egui::Id::unique("quick-add"))
-		.order(egui::Order::Foreground)
+		.order(egui::Order::Middle)
 		.fixed_pos(anchor)
 		.constrain(true)
 		.show(ui.ctx(), |ui| {
@@ -4020,6 +4041,7 @@ mod tests {
 			sex.def.prompt_position.unwrap().0,
 			"same column"
 		);
+		assert!((age.def.left - sex.def.left).abs() < 1e-3, "boxes line up too");
 		assert!(sex.def.prompt_position.unwrap().1 > age.def.top, "Sex below Age");
 		// make Age wider, then same width (maximum) widens Sex too; undo puts it back
 		let wide = age.def.prompt_position.unwrap();

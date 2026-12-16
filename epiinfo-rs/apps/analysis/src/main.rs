@@ -72,6 +72,19 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		],
 	),
 	(
+		"Graphs",
+		&[
+			("GRAPH Epi Curve", "Plot cases by date of onset.", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\"", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\""),
+			("GRAPH Column", "Compare groups with vertical bars.", "GRAPH Age * Sex GRAPHTYPE=\"Column\"", "GRAPH <variable> * GROUP GRAPHTYPE=\"Column\""),
+			("GRAPH Bar", "Compare counts with horizontal bars.", "GRAPH Age GRAPHTYPE=\"Bar\"", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
+			("GRAPH Line", "Connect values with a line.", "GRAPH Age GRAPHTYPE=\"Line\"", "GRAPH <variable> GRAPHTYPE=\"Line\""),
+			("GRAPH Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
+			("GRAPH Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
+			("GRAPH Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
+			("GRAPH Normal Q-Q", "Check whether a number follows a normal curve.", "GRAPH Age GRAPHTYPE=\"Normal Q-Q\"", "GRAPH <variable> GRAPHTYPE=\"Normal Q-Q\""),
+		],
+	),
+	(
 		"Statistics",
 		&[
 			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
@@ -83,18 +96,6 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
 			("MAP (areas)", "Shade areas by their counts.", "MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name", "MAP COUNT(<key>) <area> :: {~/Documents/EpiInfo/districts.kml} : <map_key>"),
 			("MAP (points)", "Plot locations on a map.", "MAP POINTS Latitude Longitude * Village", "MAP POINTS <latitude> <longitude> * <group>"),
-		],
-	),
-	(
-		"Graphs",
-		&[
-			("GRAPH Epi Curve", "Plot cases by date of onset.", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\"", "GRAPH ONSET GRAPHTYPE=\"Epi Curve\" INTERVAL=\"1 Days\""),
-			("GRAPH Column", "Compare groups with vertical bars.", "GRAPH Age * Sex GRAPHTYPE=\"Column\"", "GRAPH <variable> * GROUP GRAPHTYPE=\"Column\""),
-			("GRAPH Bar", "Compare counts with horizontal bars.", "GRAPH Age GRAPHTYPE=\"Bar\"", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
-			("GRAPH Line", "Connect values with a line.", "GRAPH Age GRAPHTYPE=\"Line\"", "GRAPH <variable> GRAPHTYPE=\"Line\""),
-			("GRAPH Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
-			("GRAPH Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
-			("GRAPH Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
 		],
 	),
 	(
@@ -906,7 +907,7 @@ impl App {
 			.resizable(false)
 			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
 			.show(ctx, |ui| {
-				if self.vars.list.is_empty() && !matches!(d, Dialog::Read(_)) {
+				if self.vars.list.is_empty() && d.needs_data() {
 					ui.label(
 						egui::RichText::new(
 							tr("No data yet: READ a file and run, or type variable names."),
@@ -1159,6 +1160,11 @@ pre {{ white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4 }}</style>
 
 /// The output as a standalone web page: results, graphs (light theme) and
 /// the program at the end.
+/// On paper: a table, a listing or a graph is kept whole on one page when it
+/// fits; a heading or a "Ran lines" note stays with what follows it; the
+/// hidden plain-text copies and the program are left off.
+const PRINT_CSS: &str = "@media print {\n  body { background:#fff; max-width:none; margin:0; padding:0; }\n  pre { overflow:visible; white-space:pre-wrap; }\n  pre, table, figure, .out, tr { break-inside:avoid; page-break-inside:avoid; }\n  h1, h2, h3, h4, .note { break-after:avoid; page-break-after:avoid; }\n  figure svg { max-height:23cm; }\n  details { display:none; }\n}\n";
+
 fn output_html(
 	title: &str,
 	blocks: &[Block],
@@ -1176,7 +1182,7 @@ fn output_html(
 					));
 					continue;
 				}
-				body.push_str("<table>");
+				body.push_str("<div class=\"out\"><table>");
 				for (i, row) in t.rows.iter().enumerate() {
 					let tag = if i == 0 { "th" } else { "td" };
 					body.push_str("<tr>");
@@ -1196,7 +1202,7 @@ fn output_html(
 					));
 				}
 				body.push_str(&format!(
-					"<details><summary>Plain text</summary><pre>{}</pre></details>",
+					"</div><details><summary>Plain text</summary><pre>{}</pre></details>",
 					esc(plain)
 				));
 			}
@@ -1226,7 +1232,7 @@ fn output_html(
 	}
 	let (title, program) = (esc(title), esc(program.trim_end()));
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\nfigure {{ margin: 12px 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.note {{ color:#66645e; font-size: 12px; border-top: 1px solid #e1e0d9; padding-top: 6px; }}\n.error {{ color:#c0392b; }}\ndetails {{ color:#52514e; margin-top: 24px; }}\n</style></head><body>\n<h1>{title}</h1>\n{body}<details><summary>Program</summary><pre>{program}</pre></details>\n</body></html>\n"
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\nfigure {{ margin: 12px 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.note {{ color:#66645e; font-size: 12px; border-top: 1px solid #e1e0d9; padding-top: 6px; }}\n.error {{ color:#c0392b; }}\ndetails {{ color:#52514e; margin-top: 24px; }}\n{PRINT_CSS}</style></head><body>\n<h1>{title}</h1>\n{body}<details><summary>Program</summary><pre>{program}</pre></details>\n</body></html>\n"
 	)
 }
 
@@ -2032,14 +2038,14 @@ fn tree_name(label: &str) -> &str {
 		"REGRESS" => "Linear Regression",
 		"KMSURVIVAL" => "Kaplan-Meier Survival",
 		"COXPH" => "Cox Proportional Hazards",
-		"HEADER" => "Header",
-		"TYPEOUT" => "Type",
-		"ROUTEOUT" => "RouteOut",
-		"CLOSEOUT" => "CloseOut",
-		"RUNPGM" => "Run Saved Program",
-		"DIALOG" => "Dialog",
-		"QUIT" => "Quit",
-		"SET" => "Set",
+		"HEADER" => "Heading",
+		"TYPEOUT" => "Note (text line)",
+		"ROUTEOUT" => "Save output to a file",
+		"CLOSEOUT" => "Stop saving to the file",
+		"RUNPGM" => "Run another program",
+		"DIALOG" => "Ask a question",
+		"QUIT" => "Stop the program",
+		"SET" => "Settings",
 		// "GRAPH Epi Curve" → "Epi Curve"
 		other => other.strip_prefix("GRAPH ").unwrap_or(other),
 	}

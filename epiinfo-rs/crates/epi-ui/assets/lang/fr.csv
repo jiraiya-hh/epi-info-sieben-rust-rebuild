@@ -819,3 +819,36 @@ automatic,automatique,review
 Recent data sources,Sources de données récentes,EI7
 Recent,Récents,review
 Data files opened lately,Fichiers de données ouverts récemment,review
+Add to it,Ajouter au fichier,review
+All,Tous,review
+Answer is,La réponse est,review
+Count missing values in tables,Compter les valeurs manquantes dans les tableaux,review
+Deleted only,Supprimés seulement,review
+Few,Peu,review
+Find a variable,Chercher une variable,review
+Heading,Titre,review
+In the model:,Dans le modèle :,review
+Keep the answer in,Garder la réponse dans,review
+Not deleted,Non supprimés,review
+Predictors: tick one or more,Prédicteurs : cochez-en un ou plusieurs,review
+Predictors: tick one or more (several = multiple regression),Prédicteurs : cochez-en un ou plusieurs (plusieurs = régression multiple),review
+Program file,Fichier programme,review
+Records,Enregistrements,review
+"Residual plots (Q-Q, fitted vs residuals)","Graphiques des résidus (Q-Q, ajustés contre résidus)",review
+Section,Section,review
+Show percents,Afficher les pourcentages,review
+Small,Petit,review
+Some,Quelques-unes,review
+Web page,Page web,review
+a new name; empty = message only,un nouveau nom ; vide = message seulement,review
+e.g. Data cleaned on 3 May,p. ex. Données nettoyées le 3 mai,review
+e.g. Oldest age to include?,p. ex. Âge maximal à inclure ?,review
+none yet: tick one or more,aucun pour l'instant : cochez-en un ou plusieurs,review
+Note (text line),Note (ligne de texte),review
+Save output to a file,Enregistrer les résultats dans un fichier,review
+Stop saving to the file,Arrêter l'enregistrement dans le fichier,review
+Run another program,Exécuter un autre programme,review
+Ask a question,Poser une question,review
+Stop the program,Arrêter le programme,review
+Settings,Paramètres,review
+Normal Q-Q,Q-Q normal,review

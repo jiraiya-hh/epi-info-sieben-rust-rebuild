@@ -178,6 +178,8 @@ pub struct ModelD {
 	pub confidence: u32,
 	/// WEIGHTVAR (frequency weights)
 	pub weight: String,
+	/// REGRESS: draw the residual plots (Q-Q among them).
+	pub residuals: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -235,8 +237,8 @@ fn graph_type(label: &str) -> &str {
 	label.strip_prefix("GRAPH ").unwrap_or(label).trim()
 }
 
-pub const GRAPH_TYPES: [&str; 8] =
-	["Epi Curve", "Column", "Bar", "Line", "Area", "Pie", "Scatter", "Box Plot"];
+pub const GRAPH_TYPES: [&str; 9] =
+	["Epi Curve", "Column", "Bar", "Line", "Area", "Pie", "Scatter", "Box Plot", "Normal Q-Q"];
 const UNITS: [&str; 6] = ["Minutes", "Hours", "Days", "Weeks", "Months", "Years"];
 
 #[derive(Debug, Clone, Default)]
@@ -264,6 +266,38 @@ pub struct WriteD {
 	pub browse: bool,
 }
 
+/// DIALOG: a question the program asks while it runs.
+#[derive(Debug, Clone, Default)]
+pub struct AskD {
+	pub question: String,
+	/// empty = a message only
+	pub var: String,
+	/// "NUMERIC", "TEXTINPUT", "YN", "DATEFORMAT"
+	pub kind: &'static str,
+}
+
+/// SET: how Analysis treats records and shows results.
+#[derive(Debug, Clone)]
+pub struct SetD {
+	/// "UNDELETED", "DELETED", "BOTH"
+	pub process: &'static str,
+	pub missing: bool,
+	pub percents: bool,
+	/// "MINIMAL", "INTERMEDIATE", "COMPLETE"
+	pub statistics: &'static str,
+}
+
+impl Default for SetD {
+	fn default() -> Self {
+		SetD {
+			process: "UNDELETED",
+			missing: false,
+			percents: true,
+			statistics: "COMPLETE",
+		}
+	}
+}
+
 #[derive(Debug, Clone)]
 pub enum Dialog {
 	Read(ReadD),
@@ -289,9 +323,36 @@ pub enum Dialog {
 	Sort(SimpleD),
 	List(SimpleD),
 	Write(WriteD),
+	/// HEADER: a heading in the output.
+	Header {
+		level: u32,
+		text: String,
+	},
+	/// TYPEOUT: a line of text in the output.
+	Typeout(String),
+	/// ROUTEOUT: also save the output to a web page.
+	RouteOut {
+		path: String,
+		append: bool,
+	},
+	/// RUNPGM: run another saved program.
+	RunPgm(String),
+	Ask(AskD),
+	Set(SetD),
 }
 
 impl Dialog {
+	/// A window that needs no data read first.
+	pub fn needs_data(&self) -> bool {
+		!matches!(
+			self,
+			Dialog::Read(_)
+				| Dialog::Header { .. } | Dialog::Typeout(_)
+				| Dialog::RouteOut { .. } | Dialog::RunPgm(_)
+				| Dialog::Ask(_) | Dialog::Set(_)
+		)
+	}
+
 	/// The dialog for a command in the list, if it has one.
 	pub fn for_command(label: &str) -> Option<Dialog> {
 		Some(match label {
@@ -323,6 +384,15 @@ impl Dialog {
 			"SELECT" => Dialog::Select(SimpleD::default()),
 			"SORT" => Dialog::Sort(SimpleD::default()),
 			"LIST" => Dialog::List(SimpleD::default()),
+			"HEADER" => Dialog::Header { level: 1, text: String::new() },
+			"TYPEOUT" => Dialog::Typeout(String::new()),
+			"ROUTEOUT" => Dialog::RouteOut {
+				path: "~/Documents/EpiInfo/report.html".into(),
+				append: false,
+			},
+			"RUNPGM" => Dialog::RunPgm(String::new()),
+			"DIALOG" => Dialog::Ask(AskD { kind: "NUMERIC", ..Default::default() }),
+			"SET" => Dialog::Set(SetD::default()),
 			"WRITE" => Dialog::Write(WriteD {
 				path: "~/Documents/EpiInfo/out.csv".into(),
 				mode: "REPLACE",
@@ -358,6 +428,12 @@ impl Dialog {
 			Dialog::Sort(_) => "SORT",
 			Dialog::List(_) => "LIST records",
 			Dialog::Write(_) => "WRITE: save the data",
+			Dialog::Header { .. } => "HEADER: a heading in the output",
+			Dialog::Typeout(_) => "TYPEOUT: a note in the output",
+			Dialog::RouteOut { .. } => "ROUTEOUT: save output",
+			Dialog::RunPgm(_) => "RUNPGM: run another program",
+			Dialog::Ask(_) => "DIALOG: ask a question",
+			Dialog::Set(_) => "SET: options",
 		}
 	}
 
@@ -440,27 +516,20 @@ impl Dialog {
 				Ok(format!("LIST {fields}"))
 			}
 			Dialog::Write(d) => write_command(d),
+			_ => output_command(self),
 		}
 	}
 
 	/// Draw the fields.
 	pub fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		// LOGISTIC: a Yes/No or 0/1 outcome; REGRESS: a number
-		let outcome_kind: fn(&str) -> bool =
-			if matches!(self, Dialog::Regress(_)) { numeric } else { binary_like };
+		let regress = matches!(self, Dialog::Regress(_));
+		let outcome_kind: fn(&str) -> bool = if regress { numeric } else { binary_like };
 		egui::Grid::new("dialog-grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 			match self {
 				Dialog::Read(d) => read_rows(ui, d),
 				Dialog::Summarize { mean, group, table } => {
-					ui.label(tr("Group by"));
-					combo(ui, "summary-group", group, &vars.names(any), true);
-					ui.end_row();
-					ui.label(tr("Also average"));
-					combo(ui, "summary-mean", mean, &vars.names(numeric), true);
-					ui.end_row();
-					ui.label(tr("Output table"));
-					ui.text_edit_singleline(table);
-					ui.end_row();
+					summarize_rows(ui, mean, group, table, vars)
 				}
 				Dialog::Freq(d) => {
 					ui.checkbox(&mut d.all_except, tr("All except selected"));
@@ -489,7 +558,7 @@ impl Dialog {
 					ttest_rows(ui, first, second, vars)
 				}
 				Dialog::Logistic(d) | Dialog::Regress(d) => {
-					model_rows(ui, d, vars, outcome_kind)
+					model_rows(ui, d, vars, outcome_kind, regress);
 				}
 				Dialog::Km(d) | Dialog::Cox(d) => survival_rows(ui, d, vars),
 				Dialog::Graph(d) => graph_rows(ui, d, vars),
@@ -510,6 +579,7 @@ impl Dialog {
 					ui.end_row();
 				}
 				Dialog::Write(d) => write_rows(ui, d, vars),
+				_ => output_rows(ui, self),
 			}
 		});
 		// survival terms and models' match variable below the grid
@@ -530,7 +600,12 @@ impl Dialog {
 			Dialog::Cox(d) => cox_terms(ui, d, vars),
 			Dialog::Logistic(d) | Dialog::Regress(d) => {
 				ui.add_space(4.0);
-				ui.label(tr("Terms (tick to include; \"categories\" treats a number as groups)"));
+				ui.label(egui::RichText::new(tr("Predictors: tick one or more (several = multiple regression)")).heading().size(15.0));
+				ui.label(egui::RichText::new(tr(
+					"\"categories\" treats a number as groups",
+				))
+				.small()
+				.weak());
 				terms(ui, "lr-terms", &mut d.terms, &vars.names(any), &d.outcome);
 			}
 			_ => {}
@@ -586,6 +661,9 @@ fn model_command(cmd: &str, d: &ModelD) -> Result<String, String> {
 	let mut s = format!("{cmd} {} = {}", q(&d.outcome), terms.join(" "));
 	if cmd == "LOGISTIC" && !d.match_var.is_empty() {
 		s.push_str(&format!(" MATCHVAR={}", q(&d.match_var)));
+	}
+	if cmd == "REGRESS" && d.residuals {
+		s.push_str(" RESIDUALS");
 	}
 	if !d.weight.is_empty() {
 		s.push_str(&format!(" WEIGHTVAR={}", q(&d.weight)));
@@ -784,7 +862,13 @@ fn means_rows(ui: &mut egui::Ui, d: &mut MeansD, vars: &Vars) {
 }
 
 /// Logistic / Regress dialog: its rows.
-fn model_rows(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars, outcome_kind: fn(&str) -> bool) {
+fn model_rows(
+	ui: &mut egui::Ui,
+	d: &mut ModelD,
+	vars: &Vars,
+	outcome_kind: fn(&str) -> bool,
+	regress: bool,
+) {
 	ui.label(tr("Outcome"));
 	combo(ui, "lr-out", &mut d.outcome, &vars.names(outcome_kind), false);
 	ui.end_row();
@@ -796,6 +880,11 @@ fn model_rows(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars, outcome_kind: fn(&
 	ui.add(egui::DragValue::new(&mut d.confidence).range(50..=99));
 	ui.end_row();
 	weight_row(ui, "lr-weight", &mut d.weight, vars);
+	if regress {
+		ui.label("");
+		ui.checkbox(&mut d.residuals, tr("Residual plots (Q-Q, fitted vs residuals)"));
+		ui.end_row();
+	}
 }
 
 /// Km / Cox dialog: its rows.
@@ -834,7 +923,7 @@ fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 	let (main_label, keep): (&str, fn(&str) -> bool) = match d.kind {
 		"Epi Curve" => ("Date or time", time_like),
 		"Scatter" => ("Horizontal (x)", numeric),
-		"Box Plot" => ("Number", numeric),
+		"Box Plot" | "Normal Q-Q" => ("Number", numeric),
 		_ => ("Variable", any),
 	};
 	ui.label(main_label);
@@ -918,6 +1007,172 @@ fn select_rows(ui: &mut egui::Ui, d: &mut SimpleD, vars: &Vars) {
 	ui.end_row();
 }
 
+/// HEADER, TYPEOUT, ROUTEOUT, RUNPGM, DIALOG and SET: the command text.
+fn output_command(d: &Dialog) -> Result<String, String> {
+	match d {
+		Dialog::Header { level, text } => {
+			need(text, "the heading")?;
+			Ok(format!("HEADER {level} \"{}\"", quoted(text)))
+		}
+		Dialog::Typeout(text) => {
+			need(text, "the text")?;
+			Ok(format!("TYPEOUT \"{}\"", quoted(text)))
+		}
+		Dialog::RouteOut { path, append } => {
+			need(path, "the file")?;
+			let how = if *append { "APPEND" } else { "REPLACE" };
+			Ok(format!("ROUTEOUT {{{}}} {how}", path.trim()))
+		}
+		Dialog::RunPgm(path) => {
+			need(path, "the program file")?;
+			Ok(format!("RUNPGM {{{}}}", path.trim()))
+		}
+		Dialog::Ask(d) => {
+			need(&d.question, "the question")?;
+			let ask = format!("DIALOG \"{}\"", quoted(&d.question));
+			Ok(if d.var.trim().is_empty() {
+				ask
+			} else {
+				format!("{ask} {} {}", d.var.trim(), d.kind)
+			})
+		}
+		Dialog::Set(d) => {
+			let on = |b: bool| if b { "ON" } else { "OFF" };
+			Ok(format!(
+				"SET PROCESS = {} MISSING = {} PERCENTS = {} STATISTICS = {}",
+				d.process,
+				on(d.missing),
+				on(d.percents),
+				d.statistics
+			))
+		}
+		_ => Err("this window writes no command".into()),
+	}
+}
+
+/// Summarize dialog: its rows.
+fn summarize_rows(
+	ui: &mut egui::Ui,
+	mean: &mut String,
+	group: &mut String,
+	table: &mut String,
+	vars: &Vars,
+) {
+	ui.label(tr("Group by"));
+	combo(ui, "summary-group", group, &vars.names(any), true);
+	ui.end_row();
+	ui.label(tr("Also average"));
+	combo(ui, "summary-mean", mean, &vars.names(numeric), true);
+	ui.end_row();
+	ui.label(tr("Output table"));
+	ui.text_edit_singleline(table);
+	ui.end_row();
+}
+
+/// A quoted text: its own quotes become single ones.
+fn quoted(text: &str) -> String {
+	text.trim().replace('"', "'")
+}
+
+/// Output, program and option windows: their rows.
+fn output_rows(ui: &mut egui::Ui, d: &mut Dialog) {
+	match d {
+		Dialog::Header { level, text } => {
+			ui.label(tr("Heading"));
+			ui.text_edit_singleline(text);
+			ui.end_row();
+			ui.label(tr("Size"));
+			ui.horizontal(|ui| {
+				ui.radio_value(level, 1, tr("Title"));
+				ui.radio_value(level, 2, tr("Section"));
+				ui.radio_value(level, 3, tr("Small"));
+			});
+			ui.end_row();
+		}
+		Dialog::Typeout(text) => {
+			ui.label(tr("Text"));
+			ui.add(egui::TextEdit::singleline(text)
+				.hint_text(tr("e.g. Data cleaned on 3 May"))
+				.desired_width(300.0));
+			ui.end_row();
+		}
+		Dialog::RouteOut { path, append } => {
+			ui.label(tr("Web page"));
+			ui.add(egui::TextEdit::singleline(path).desired_width(300.0));
+			ui.end_row();
+			ui.label(tr("If it exists"));
+			ui.horizontal(|ui| {
+				ui.radio_value(append, false, tr("Replace"));
+				ui.radio_value(append, true, tr("Add to it"));
+			});
+			ui.end_row();
+			ui.label("");
+			ui.label(egui::RichText::new(tr(
+				"Results after this line also go to the file, until CLOSEOUT.",
+			))
+			.small()
+			.weak());
+			ui.end_row();
+		}
+		Dialog::RunPgm(path) => {
+			ui.label(tr("Program file"));
+			ui.add(egui::TextEdit::singleline(path)
+				.hint_text("~/Documents/EpiInfo/clean.pgm7")
+				.desired_width(300.0));
+			ui.end_row();
+		}
+		Dialog::Ask(a) => {
+			ui.label(tr("Question"));
+			ui.add(egui::TextEdit::singleline(&mut a.question)
+				.hint_text(tr("e.g. Oldest age to include?"))
+				.desired_width(300.0));
+			ui.end_row();
+			ui.label(tr("Keep the answer in"));
+			ui.add(egui::TextEdit::singleline(&mut a.var)
+				.hint_text(tr("a new name; empty = message only"))
+				.desired_width(200.0));
+			ui.end_row();
+			if !a.var.trim().is_empty() {
+				ui.label(tr("Answer is"));
+				ui.horizontal(|ui| {
+					for (k, l) in [
+						("NUMERIC", "a number"),
+						("TEXTINPUT", "text"),
+						("YN", "Yes/No"),
+						("DATEFORMAT", "a date"),
+					] {
+						ui.radio_value(&mut a.kind, k, tr(l));
+					}
+				});
+				ui.end_row();
+			}
+		}
+		Dialog::Set(s) => {
+			ui.label(tr("Records"));
+			ui.horizontal(|ui| {
+				ui.radio_value(&mut s.process, "UNDELETED", tr("Not deleted"));
+				ui.radio_value(&mut s.process, "DELETED", tr("Deleted only"));
+				ui.radio_value(&mut s.process, "BOTH", tr("All"));
+			});
+			ui.end_row();
+			ui.label("");
+			ui.checkbox(&mut s.missing, tr("Count missing values in tables"));
+			ui.end_row();
+			ui.label("");
+			ui.checkbox(&mut s.percents, tr("Show percents"));
+			ui.end_row();
+			ui.label(tr("Statistics"));
+			ui.horizontal(|ui| {
+				ui.radio_value(&mut s.statistics, "MINIMAL", tr("Few"));
+				ui.radio_value(&mut s.statistics, "INTERMEDIATE", tr("Some"));
+				ui.radio_value(&mut s.statistics, "COMPLETE", tr("All"));
+			});
+			ui.end_row();
+		}
+		_ => {}
+	}
+}
+
 /// Write dialog: its rows.
 fn write_rows(ui: &mut egui::Ui, d: &mut WriteD, vars: &Vars) {
 	ui.label(tr("Save as"));
@@ -973,7 +1228,7 @@ fn write_rows(ui: &mut egui::Ui, d: &mut WriteD, vars: &Vars) {
 /// Cox dialog: its terms below the grid.
 fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	ui.add_space(4.0);
-	ui.label(tr("Terms"));
+	ui.label(egui::RichText::new(tr("Predictors: tick one or more")).heading().size(15.0));
 	terms(ui, "cox-terms", &mut d.terms, &vars.names(any), &d.time);
 	ui.add_space(4.0);
 	ui.label(tr("Extended terms (a term times a function of time)"))
@@ -1181,11 +1436,34 @@ fn terms(
 		}
 		return;
 	}
+	// what is in the model so far, and a search for long variable lists
+	let picked = if chosen.is_empty() {
+		tr("none yet: tick one or more").to_string()
+	} else {
+		chosen.iter()
+			.map(|(v, c)| if *c { format!("({v})") } else { v.clone() })
+			.collect::<Vec<_>>()
+			.join(" + ")
+	};
+	ui.label(egui::RichText::new(format!("{} {picked}", tr("In the model:"))).strong());
+	let find_id = egui::Id::unique((id, "find"));
+	let mut find: String = ui.data_mut(|d| d.get_temp(find_id).unwrap_or_default());
+	if names.len() > 8
+		&& ui.add(egui::TextEdit::singleline(&mut find)
+			.hint_text(tr("Find a variable"))
+			.desired_width(200.0))
+			.changed()
+	{
+		ui.data_mut(|d| d.insert_temp(find_id, find.clone()));
+	}
+	let find = find.to_lowercase();
 	egui::ScrollArea::vertical().id_salt(id).min_scrolled_height(180.0).max_height(200.0).show(
 		ui,
 		|ui| {
 			egui::Grid::new(format!("{id}-grid")).num_columns(2).show(ui, |ui| {
-				for n in names.iter().filter(|n| n.as_str() != exclude) {
+				for n in names.iter().filter(|n| {
+					n.as_str() != exclude && n.to_lowercase().contains(&find)
+				}) {
 					let pos = chosen.iter().position(|(c, _)| c == n);
 					let mut on = pos.is_some();
 					if ui.checkbox(&mut on, n).changed() {
@@ -1254,6 +1532,7 @@ mod tests {
 			match_var: String::new(),
 			confidence: 90,
 			weight: String::new(),
+			residuals: false,
 		});
 		assert_eq!(
 			d.command().unwrap(),
@@ -1427,6 +1706,7 @@ mod tests {
 			Dialog::Regress(ModelD {
 				outcome: "Y".into(),
 				terms: vec![("X".into(), true)],
+				residuals: true,
 				confidence: 95,
 				..Default::default()
 			}),
@@ -1476,6 +1756,17 @@ mod tests {
 				vars: vec!["AGE".into(), "Onset date".into()],
 				browse: false,
 			}),
+			Dialog::Header { level: 2, text: "Say \"hi\"".into() },
+			Dialog::Typeout("Cleaned".into()),
+			Dialog::RouteOut { path: "~/r.html".into(), append: true },
+			Dialog::RunPgm("~/clean.pgm7".into()),
+			Dialog::Ask(AskD {
+				question: "Age?".into(),
+				var: "MAXAGE".into(),
+				kind: "NUMERIC",
+			}),
+			Dialog::Ask(AskD { question: "Done".into(), ..Default::default() }),
+			Dialog::Set(SetD::default()),
 		]
 	}
 
