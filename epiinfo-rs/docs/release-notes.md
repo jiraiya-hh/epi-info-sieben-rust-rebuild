@@ -4,6 +4,36 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.16
+
+Sieben in Spanish, French and Portuguese, Epi Info 7 maps and templates,
+epidemiology on the map, and an egret of its own.
+
+- A new icon, a little egret, on every window, the menus and the Windows
+  and Mac apps. The start window carries a one-line egret that writes
+  "epi"; tool titles sit level with their icons, and the Analyze Data band
+  runs across the window.
+- Dashboard opens Epi Info 7 maps (.map7) as point and shaded-area cards.
+  Save keeps them as a .pgm beside the original. Street backgrounds stay
+  off until you choose them.
+- Maps: dot density (one dot = N records, inside each area), rings of
+  R km around a group such as Facility ("12 of 40 records within 5 km"),
+  and time playback, a slider and ▶ that step a points map by day, week
+  or month.
+- Languages: Tools → Options → Language shows Sieben in Spanish, French
+  or Portuguese, or from your own language table (a CSV; Export language
+  table gives one to fill in). All five programs: buttons, menus, dialogs
+  and messages, in Epi Info 7's own words where it has them. Commands,
+  field names and statistics without an Epi Info 7 wording stay English.
+- Form Designer: Add a template takes Epi Info 7 templates (.xml) too:
+  their questions, choices, layout and check code. Anything that cannot
+  come over is named.
+- Dashboard adds Combined frequency, Rates and Aberration detection cards.
+  Rates can use groups, conditions and multipliers. Aberration detection
+  flags days more than two standard deviations above their baseline.
+  Opening an Epi Info 7 dashboard brings over combined-frequency and rates
+  gadgets, including their filters.
+
 ## Release notes for 0.1.15
 
 Epi Info 7 files and habits, brought closer: data packages, dashboards,

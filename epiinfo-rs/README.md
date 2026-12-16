@@ -21,6 +21,43 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 Nothing yet.
 
+## Release notes for 0.1.18
+
+Fixes from a tester on macOS and from daily use: nothing typed is lost,
+Epi Info 7 forms keep their layout, and numbers read the same way
+everywhere.
+
+- Analysis asks to save an unsaved program before it closes, and keeps
+  what you type in a recovery file that comes back the next time.
+- Epi Info 7 forms keep their designed layout in the Form Designer and in
+  Enter, even when a field carries no Sieben placement mark.
+- p-values are written as R writes them everywhere: 0.02134, 1.23e-05,
+  < 2.2e-16.
+- MEANS shows each group's mean with its 95% confidence interval, and the
+  t-test names its groups ("No minus Yes").
+- A 2 x 2 table with a zero cell says why the cross-product odds ratio is
+  Undefined while the MLE one is Infinity.
+- Analysis: Graphs come before Statistics; Normal Q-Q is in Graphs;
+  Linear Regression has a tick for residual plots. The predictor list says
+  "tick one or more", shows what is in the model, and has a search box.
+- Analysis: Heading, Note, Save output to a file, Run another program,
+  Ask a question and Settings open small windows with plain words.
+- Printed output keeps a table, a list or a graph whole on one page when
+  it fits.
+- Enter shows dates in the order set in Display, names an impossible date
+  (31/02/2020) as you leave the box, and warns, gently, about a date after
+  today. Dates from Access are stored as the day only.
+- Form Designer: Align in column lines up the boxes as well as the
+  questions; the field-type menu opens in front of the New field card.
+- Dashboard: the variable list is taller and has a search box. Column
+  charts have wider bars, bigger labels and the count on each bar.
+- StatCalc: Print and Save as picture are buttons above the result.
+- Times are local, not UTC (Dashboard "Updated", Enter's Now button).
+- Create Maps opens while the Dashboard is open.
+- macOS: Cmd-W and Cmd-Q close the window. Every program's Help has the
+  User guide and the Command reference. The Mac notes say how to let the
+  epi command-line tool run.
+
 ## Release notes for 0.1.17
 
 Small things asked for while using it: pickers where you had to type, a
@@ -39,36 +76,6 @@ Designer page you can zoom like a web page, and a calmer start window.
 - The start window is shorter: the name, Open a project… at the top
   right, the six tools, and the grey of Analyze Data running down to the
   footer.
-
-## Release notes for 0.1.16
-
-Sieben in Spanish, French and Portuguese, Epi Info 7 maps and templates,
-epidemiology on the map, and an egret of its own.
-
-- A new icon, a little egret, on every window, the menus and the Windows
-  and Mac apps. The start window carries a one-line egret that writes
-  "epi"; tool titles sit level with their icons, and the Analyze Data band
-  runs across the window.
-- Dashboard opens Epi Info 7 maps (.map7) as point and shaded-area cards.
-  Save keeps them as a .pgm beside the original. Street backgrounds stay
-  off until you choose them.
-- Maps: dot density (one dot = N records, inside each area), rings of
-  R km around a group such as Facility ("12 of 40 records within 5 km"),
-  and time playback, a slider and ▶ that step a points map by day, week
-  or month.
-- Languages: Tools → Options → Language shows Sieben in Spanish, French
-  or Portuguese, or from your own language table (a CSV; Export language
-  table gives one to fill in). All five programs: buttons, menus, dialogs
-  and messages, in Epi Info 7's own words where it has them. Commands,
-  field names and statistics without an Epi Info 7 wording stay English.
-- Form Designer: Add a template takes Epi Info 7 templates (.xml) too:
-  their questions, choices, layout and check code. Anything that cannot
-  come over is named.
-- Dashboard adds Combined frequency, Rates and Aberration detection cards.
-  Rates can use groups, conditions and multipliers. Aberration detection
-  flags days more than two standard deviations above their baseline.
-  Opening an Epi Info 7 dashboard brings over combined-frequency and rates
-  gadgets, including their filters.
 
 ## What's in it
 
