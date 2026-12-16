@@ -206,6 +206,9 @@ pub struct GraphD {
 	pub interval_n: u32,
 	pub interval_unit: &'static str,
 	pub title: String,
+	/// XTITLE / YTITLE: the axis labels; empty keeps the automatic ones.
+	pub x_title: String,
+	pub y_title: String,
 }
 
 impl Default for GraphD {
@@ -218,6 +221,8 @@ impl Default for GraphD {
 			interval_n: 1,
 			interval_unit: "Days",
 			title: String::new(),
+			x_title: String::new(),
+			y_title: String::new(),
 		}
 	}
 }
@@ -260,9 +265,18 @@ pub struct WriteD {
 pub enum Dialog {
 	Read(ReadD),
 	Freq(FreqD),
-	Summarize { mean: String, group: String, table: String },
+	Summarize {
+		mean: String,
+		group: String,
+		table: String,
+	},
 	Tables(TablesD),
 	Means(MeansD),
+	/// TTEST: two measurements on the same records.
+	TTest {
+		first: String,
+		second: String,
+	},
 	Logistic(ModelD),
 	Regress(ModelD),
 	Km(SurvD),
@@ -287,6 +301,7 @@ impl Dialog {
 			"FREQ" => Dialog::Freq(FreqD::default()),
 			"TABLES" => Dialog::Tables(TablesD::default()),
 			"MEANS" => Dialog::Means(MeansD::default()),
+			"TTEST" => Dialog::TTest { first: String::new(), second: String::new() },
 			"LOGISTIC" | "LOGISTIC (matched)" => {
 				Dialog::Logistic(ModelD { confidence: 95, ..Default::default() })
 			}
@@ -323,6 +338,7 @@ impl Dialog {
 			Dialog::Freq(_) => "FREQ: frequencies",
 			Dialog::Tables(_) => "TABLES: cross-tabulation",
 			Dialog::Means(_) => "MEANS",
+			Dialog::TTest { .. } => "TTEST: paired t-test",
 			Dialog::Logistic(_) => "LOGISTIC: logistic regression",
 			Dialog::Regress(_) => "REGRESS: linear regression",
 			Dialog::Km(_) => "KMSURVIVAL: Kaplan-Meier",
@@ -373,6 +389,11 @@ impl Dialog {
 				))
 			}
 			Dialog::Means(d) => means_command(d),
+			Dialog::TTest { first, second } => {
+				need(first, "the first measurement")?;
+				need(second, "the second measurement")?;
+				Ok(format!("TTEST {} {}", q(first), q(second)))
+			}
 			Dialog::Logistic(d) | Dialog::Regress(d) => model_command(
 				if matches!(self, Dialog::Logistic(_)) {
 					"LOGISTIC"
@@ -454,6 +475,9 @@ impl Dialog {
 				}
 				Dialog::Tables(d) => tables_rows(ui, d, vars),
 				Dialog::Means(d) => means_rows(ui, d, vars),
+				Dialog::TTest { first, second } => {
+					ttest_rows(ui, first, second, vars)
+				}
 				Dialog::Logistic(d) | Dialog::Regress(d) => {
 					model_rows(ui, d, vars, outcome_kind)
 				}
@@ -623,6 +647,11 @@ fn graph_command(d: &GraphD) -> Result<String, String> {
 	if !d.title.trim().is_empty() {
 		s.push_str(&format!(" TITLETEXT=\"{}\"", d.title.trim().replace('"', "'")));
 	}
+	for (key, text) in [("XTITLE", &d.x_title), ("YTITLE", &d.y_title)] {
+		if d.kind != "Pie" && !text.trim().is_empty() {
+			s.push_str(&format!(" {key}=\"{}\"", text.trim().replace('"', "'")));
+		}
+	}
 	Ok(s)
 }
 
@@ -690,6 +719,16 @@ fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
 	combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);
 	ui.end_row();
 	survey_rows(ui, "tables", &mut d.survey, vars);
+}
+
+/// TTest dialog: the two measurements, numbers only.
+fn ttest_rows(ui: &mut egui::Ui, first: &mut String, second: &mut String, vars: &Vars) {
+	ui.label(tr("First measurement"));
+	combo(ui, "tt-first", first, &vars.names(numeric), false);
+	ui.end_row();
+	ui.label(tr("Second measurement"));
+	combo(ui, "tt-second", second, &vars.names(numeric), false);
+	ui.end_row();
 }
 
 /// Means dialog: its rows.
@@ -800,6 +839,15 @@ fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 	ui.label(tr("Title"));
 	ui.text_edit_singleline(&mut d.title);
 	ui.end_row();
+	if d.kind != "Pie" {
+		for (label, text) in
+			[("X-axis label", &mut d.x_title), ("Y-axis label", &mut d.y_title)]
+		{
+			ui.label(tr(label));
+			ui.add(egui::TextEdit::singleline(text).hint_text(tr("automatic")));
+			ui.end_row();
+		}
+	}
 }
 
 /// Select dialog: its rows.
@@ -1217,6 +1265,24 @@ mod tests {
 			..Default::default()
 		});
 		assert_eq!(d.command().unwrap(), "GRAPH DATEONSET * SEX GRAPHTYPE=\"Epi Curve\" INTERVAL=\"2 Hours\" TITLETEXT=\"Onset\"");
+		// axis labels: written when given, never for a pie
+		let mut g = GraphD {
+			kind: "Column",
+			var: "AGE".into(),
+			x_title: "Age group".into(),
+			y_title: "Cases".into(),
+			..Default::default()
+		};
+		let c = Dialog::Graph(g.clone()).command().unwrap();
+		assert!(c.ends_with(" XTITLE=\"Age group\" YTITLE=\"Cases\""), "{c}");
+		epi_analysis::program::parse(&c).unwrap();
+		g.kind = "Pie";
+		assert!(!Dialog::Graph(g).command().unwrap().contains("XTITLE"));
+		let t = Dialog::for_command("TTEST").unwrap();
+		assert!(t.command().is_err(), "both measurements are needed");
+		let t = Dialog::TTest { first: "BEFORE".into(), second: "AFTER".into() };
+		assert_eq!(t.command().unwrap(), "TTEST BEFORE AFTER");
+		epi_analysis::program::parse(&t.command().unwrap()).unwrap();
 		let d = Dialog::Graph(GraphD {
 			kind: "Scatter",
 			var: "AGE".into(),

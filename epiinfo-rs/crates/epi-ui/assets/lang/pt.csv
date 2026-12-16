@@ -810,3 +810,9 @@ Print Program,Imprimir programa,review
 Sample size and power,Tamanho amostral e potência,EI7
 Upper {pct}%,Superior {pct}%,review
 "Write a program below, or pick a command on the left. Choose Run all to run it.",Escreva um programa abaixo ou escolha um comando à esquerda. Clique em Executar tudo para executá-lo.,review
+First measurement,Primeira medição,review
+Second measurement,Segunda medição,review
+TTEST: paired t-test,TTEST: teste t pareado,review
+X-axis label,Rótulo do eixo X,review
+Y-axis label,Rótulo do eixo Y,EI7
+automatic,automático,review

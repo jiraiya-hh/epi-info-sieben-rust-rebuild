@@ -810,3 +810,9 @@ Print Program,Imprimir programa,review
 Sample size and power,Tamaño de muestra y potencia,EI7
 Upper {pct}%,Superior {pct}%,review
 "Write a program below, or pick a command on the left. Choose Run all to run it.",Escriba un programa abajo o elija un comando a la izquierda. Pulse Ejecutar todo para ejecutarlo.,review
+First measurement,Primera medición,review
+Second measurement,Segunda medición,review
+TTEST: paired t-test,TTEST: prueba t pareada,review
+X-axis label,Etiqueta eje-X,EI7
+Y-axis label,Etiqueta eje-Y,review
+automatic,automático,review
