@@ -2698,7 +2698,7 @@ Backup file: {}",
 					}
 					if ui.selectable_label(
 						(d.panel || !d.arrange) && !d.show_preview,
-						"Properties",
+						tr("Properties"),
 					)
 					.clicked()
 					{
@@ -2771,7 +2771,7 @@ fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) 
 		ui,
 		|ui| {
 			ui.horizontal(|ui| {
-				ui.label(egui::RichText::new("Properties").strong());
+				ui.label(egui::RichText::new(tr("Properties")).strong());
 				ui.with_layout(
 					egui::Layout::right_to_left(egui::Align::Center),
 					|ui| {

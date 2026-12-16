@@ -828,7 +828,7 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 			d.open(Draft::new_field());
 		}
 	}
-	ui.collapsing("Page options", |ui| {
+	ui.collapsing(tr("Page options"), |ui| {
 		ui.horizontal(|ui| {
 			if ui.small_button(tr("+ Page")).clicked() {
 				let n = form.pages.len() + 1;
