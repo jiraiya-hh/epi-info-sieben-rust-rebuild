@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, Align, Layout, RichText};
 use epi_stats::sample_size::GroupSizes;
+use epi_ui::lang::tr;
 
 /// Confidence levels StatCalc offers in its sample-size drop-downs.
 pub const CONFIDENCE: [f64; 6] = [0.80, 0.90, 0.95, 0.99, 0.999, 0.9999];
@@ -29,7 +30,7 @@ pub fn level(c: f64) -> String {
 
 /// Confidence-level drop-down row for a grid.
 pub fn confidence_row(ui: &mut egui::Ui, id: &str, value: &mut f64) {
-	ui.label("Two-sided confidence level");
+	ui.label(tr("Two-sided confidence level"));
 	egui::ComboBox::from_id_salt(id).selected_text(level(*value)).show_ui(ui, |ui| {
 		for c in CONFIDENCE {
 			ui.selectable_value(value, c, level(c));
@@ -73,7 +74,7 @@ pub fn sizes_table(
 		ui.label("");
 		right(ui, RichText::new(group1).strong());
 		right(ui, RichText::new(group2).strong());
-		right(ui, RichText::new("Total").strong());
+		right(ui, RichText::new(tr("Total")).strong());
 		ui.end_row();
 		for (i, (name, g)) in rows.iter().enumerate() {
 			let bold = i == 2;
@@ -98,7 +99,7 @@ pub fn ready<T>(ui: &mut egui::Ui, r: Result<T, String>) -> Option<T> {
 	match r {
 		Ok(v) => Some(v),
 		Err(msg) if msg.is_empty() => {
-			ui.label(RichText::new("Fill in every field to see results.").weak());
+			ui.label(RichText::new(tr("Fill in every field to see results.")).weak());
 			None
 		}
 		Err(msg) => {

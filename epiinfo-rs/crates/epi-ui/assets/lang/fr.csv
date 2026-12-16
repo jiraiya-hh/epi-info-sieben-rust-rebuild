@@ -736,3 +736,65 @@ records,enregistrements,review
 records close together as one circle with their number,enregistrements proches en un cercle avec leur nombre,review
 "this card only, e.g. ILL = (+)","cette carte seulement, p. ex. ILL = (+)",review
 Add card,Ajouter une carte,review
+Chi square for trend,Chi carré de tendance,EI7
+Cohort or cross-sectional,Cohorte ou enquête transversale,EI7
+Estimate,Estimation,EI7
+Matched pair case-control,Cas-témoins appariés,EI7
+Mid-p exact,Mi-p exacte,EI7
+Odds ratio,Odds ratio,EI7
+Population survey,Enquête de population,EI7
+Statistical tests,Tests statistiques,EI7
+Tables (2 x 2 x N),Tables (2 x 2 x N),EI7
+Total,Total,EI7
+Unmatched case-control,Cas-témoins non appariés,EI7
+p-value,Valeur p,EI7
+95% confidence interval,Intervalle de confiance à 95 %,review
+Add row,Ajouter une ligne,review
+Add stratum,Ajouter une strate,review
+Age,Âge,review
+"CC = continuity correction; it gives the largest, most conservative sample.",CC = correction de continuité ; elle donne l'échantillon le plus grand et le plus prudent.,review
+Case-control counts at ordered exposure levels. Is there a dose-response?,Cas et témoins par niveaux d'exposition ordonnés. Y a-t-il une relation dose-réponse ?,review
+Confidence level,Niveau de confiance,review
+Confidence level:,Niveau de confiance :,review
+Control exposed,Témoin exposé,review
+Control unexposed,Témoin non exposé,review
+Counts of case-control pairs (1:1 matching) by who was exposed.,Nombre de paires cas-témoin (appariement 1:1) selon qui était exposé.,review
+"Counts of people by exposure and outcome, in one or more strata. Results update as you type.","Nombre de personnes par exposition et résultat, dans une ou plusieurs strates. Les résultats se mettent à jour pendant la saisie.",review
+Effect to detect (any one):,Effet à détecter (un seul suffit) :,review
+Effect to detect (either one):,Effet à détecter (l'un ou l'autre) :,review
+Enter all four cells to see results.,Saisissez les quatre cases pour voir les résultats.,review
+Exact tests are not computed: a row or column is empty.,Les tests exacts ne sont pas calculés : une ligne ou une colonne est vide.,review
+Fill in all four cells to see results.,Remplissez les quatre cases pour voir les résultats.,review
+Fill in at least two rows to see results.,Remplissez au moins deux lignes pour voir les résultats.,review
+Fill in at least two strata for the adjusted summary.,Remplissez au moins deux strates pour le résumé ajusté.,review
+Fill in every field to see results.,Remplissez tous les champs pour voir les résultats.,review
+From a file…,Depuis un fichier…,review
+"Is the number of events you observed unusual, given the number expected?","Le nombre d'événements observé est-il inhabituel, vu le nombre attendu ?",review
+"Is the proportion you observed unusual, given the percentage expected?","La proportion observée est-elle inhabituelle, vu le pourcentage attendu ?",review
+Lower 95%,Inférieure 95 %,review
+Measured,Mesuré,review
+Measurements,Mesures,review
+Measures of association,Mesures d'association,review
+Nutritional anthropometry,Anthropométrie nutritionnelle,review
+Oedema present,Œdème présent,review
+Outcome +,Résultat +,review
+Outcome −,Résultat −,review
+Per cluster,Par grappe,review
+Probability that the number of cases is,Probabilité que le nombre de cas soit,review
+Probability that the number of events is,Probabilité que le nombre d'événements soit,review
+Reference,Référence,review
+Remove last row,Retirer la dernière ligne,review
+Reset to defaults,Rétablir les valeurs par défaut,review
+Reset to example,Revenir à l'exemple,review
+Sample size,Taille d'échantillon,review
+"Sample size for estimating a proportion, e.g. the prevalence of a condition.","Taille d'échantillon pour estimer une proportion, p. ex. la prévalence d'une affection.",review
+Sample size to detect a difference in outcome between exposed and unexposed people.,Taille d'échantillon pour détecter une différence de résultat entre exposés et non exposés.,review
+Sample size to detect an association between an exposure and being a case.,Taille d'échantillon pour détecter une association entre une exposition et le fait d'être un cas.,review
+Save as picture…,Enregistrer comme image…,review
+Sex,Sexe,review
+Stratified example,Exemple stratifié,review
+Summary: crude and adjusted,Résumé : brut et ajusté,review
+Total sample,Échantillon total,review
+Two-sided confidence level,Niveau de confiance bilatéral,review
+Upper 95%,Supérieure 95 %,review
+as numbers of cases (Epi Info style),en nombre de cas (style Epi Info),review

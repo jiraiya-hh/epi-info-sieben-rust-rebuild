@@ -736,3 +736,65 @@ records,registros,review
 records close together as one circle with their number,registros próximos como um círculo com seu número,review
 "this card only, e.g. ILL = (+)","só este cartão, p. ex. ILL = (+)",review
 Add card,Adicionar cartão,review
+Chi square for trend,Qui-quadrado para tendência,EI7
+Cohort or cross-sectional,Coorte ou transversal,EI7
+Estimate,Estimativa,EI7
+Matched pair case-control,Caso-controle pareado,EI7
+Mid-p exact,Mid-P exato,EI7
+Odds ratio,Odds ratio,EI7
+Population survey,Estudo populacional,EI7
+Statistical tests,Testes estatísticos,EI7
+Tables (2 x 2 x N),Tabelas (2 x 2 x N),EI7
+Total,Total,EI7
+Unmatched case-control,Caso-controle não pareado,EI7
+p-value,Valor p,EI7
+95% confidence interval,Intervalo de confiança de 95%,review
+Add row,Adicionar linha,review
+Add stratum,Adicionar estrato,review
+Age,Idade,review
+"CC = continuity correction; it gives the largest, most conservative sample.",CC = correção de continuidade; dá a amostra maior e mais conservadora.,review
+Case-control counts at ordered exposure levels. Is there a dose-response?,Casos e controles por níveis ordenados de exposição. Há dose-resposta?,review
+Confidence level,Nível de confiança,review
+Confidence level:,Nível de confiança:,review
+Control exposed,Controle exposto,review
+Control unexposed,Controle não exposto,review
+Counts of case-control pairs (1:1 matching) by who was exposed.,Número de pares caso-controle (pareamento 1:1) segundo quem foi exposto.,review
+"Counts of people by exposure and outcome, in one or more strata. Results update as you type.","Número de pessoas por exposição e desfecho, em um ou mais estratos. Os resultados se atualizam enquanto você digita.",review
+Effect to detect (any one):,Efeito a detectar (qualquer um):,review
+Effect to detect (either one):,Efeito a detectar (um dos dois):,review
+Enter all four cells to see results.,Preencha as quatro células para ver os resultados.,review
+Exact tests are not computed: a row or column is empty.,Os testes exatos não são calculados: uma linha ou coluna está vazia.,review
+Fill in all four cells to see results.,Preencha as quatro células para ver os resultados.,review
+Fill in at least two rows to see results.,Preencha pelo menos duas linhas para ver os resultados.,review
+Fill in at least two strata for the adjusted summary.,Preencha pelo menos dois estratos para o resumo ajustado.,review
+Fill in every field to see results.,Preencha todos os campos para ver os resultados.,review
+From a file…,De um arquivo…,review
+"Is the number of events you observed unusual, given the number expected?","O número de eventos observado é incomum, dado o número esperado?",review
+"Is the proportion you observed unusual, given the percentage expected?","A proporção observada é incomum, dada a porcentagem esperada?",review
+Lower 95%,Inferior 95%,review
+Measured,Medido,review
+Measurements,Medidas,review
+Measures of association,Medidas de associação,review
+Nutritional anthropometry,Antropometria nutricional,review
+Oedema present,Edema presente,review
+Outcome +,Desfecho +,review
+Outcome −,Desfecho −,review
+Per cluster,Por conglomerado,review
+Probability that the number of cases is,Probabilidade de o número de casos ser,review
+Probability that the number of events is,Probabilidade de o número de eventos ser,review
+Reference,Referência,review
+Remove last row,Remover a última linha,review
+Reset to defaults,Restaurar padrões,review
+Reset to example,Voltar ao exemplo,review
+Sample size,Tamanho da amostra,review
+"Sample size for estimating a proportion, e.g. the prevalence of a condition.","Tamanho da amostra para estimar uma proporção, p. ex. a prevalência de uma condição.",review
+Sample size to detect a difference in outcome between exposed and unexposed people.,Tamanho da amostra para detectar uma diferença de desfecho entre expostos e não expostos.,review
+Sample size to detect an association between an exposure and being a case.,Tamanho da amostra para detectar uma associação entre uma exposição e ser caso.,review
+Save as picture…,Salvar como imagem…,review
+Sex,Sexo,review
+Stratified example,Exemplo estratificado,review
+Summary: crude and adjusted,Resumo: bruto e ajustado,review
+Total sample,Amostra total,review
+Two-sided confidence level,Nível de confiança bilateral,review
+Upper 95%,Superior 95%,review
+as numbers of cases (Epi Info style),como número de casos (estilo Epi Info),review

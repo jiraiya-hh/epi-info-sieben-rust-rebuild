@@ -1,5 +1,6 @@
 use base64::Engine;
 use eframe::egui;
+use epi_ui::lang::tr;
 use image::ImageEncoder;
 use std::io::Write;
 use std::sync::mpsc::{self, Receiver};
@@ -89,9 +90,9 @@ impl ResultExport {
 		}
 		let mut items = |ui: &mut egui::Ui| {
 			ui.add_enabled_ui(self.capture.is_none(), |ui| {
-				let action = if ui.button("Print").clicked() {
+				let action = if ui.button(tr("Print")).clicked() {
 					Some(Action::Print)
-				} else if ui.button("Save as picture…").clicked() {
+				} else if ui.button(tr("Save as picture…")).clicked() {
 					Some(Action::Save)
 				} else {
 					None

@@ -5,6 +5,7 @@
 use crate::widgets::{confidence_row, input, parse, ready, short, sizes_table};
 use eframe::egui::{self, RichText};
 use epi_stats::sample_size::{odds_ratio, p1_from_odds_ratio, TwoProportions};
+use epi_ui::lang::tr;
 
 pub struct CaseControlPanel {
 	confidence: f64,
@@ -73,8 +74,8 @@ impl CaseControlPanel {
 
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
-		ui.heading("Unmatched case-control");
-		ui.label("Sample size to detect an association between an exposure and being a case.");
+		ui.heading(tr("Unmatched case-control"));
+		ui.label(tr("Sample size to detect an association between an exposure and being a case."));
 		ui.add_space(12.0);
 
 		let mut resync = false;
@@ -88,7 +89,7 @@ impl CaseControlPanel {
 				&mut self.pct_controls_exposed,
 				"%",
 			);
-			ui.label(RichText::new("Effect to detect (either one):").weak());
+			ui.label(RichText::new(tr("Effect to detect (either one):")).weak());
 			ui.end_row();
 			if input(ui, "Odds ratio", &mut self.odds_ratio, "") {
 				self.anchor_cases = false;
@@ -104,14 +105,14 @@ impl CaseControlPanel {
 		}
 
 		ui.add_space(8.0);
-		if ui.button("Reset to example").clicked() {
+		if ui.button(tr("Reset to example")).clicked() {
 			*self = Self::default();
 		}
 		ui.add_space(16.0);
 
 		let Some(s) = ready(ui, self.inputs()) else { return };
 		let r = s.sizes();
-		epi_ui::section(ui, "Sample size");
+		epi_ui::section(ui, tr("Sample size"));
 		ui.add_space(4.0);
 		sizes_table(
 			ui,
@@ -127,7 +128,7 @@ impl CaseControlPanel {
 		ui.add_space(12.0);
 		ui.label(
 			RichText::new(
-				"CC = continuity correction; it gives the largest, most conservative sample.",
+				tr("CC = continuity correction; it gives the largest, most conservative sample."),
 			)
 			.weak(),
 		);

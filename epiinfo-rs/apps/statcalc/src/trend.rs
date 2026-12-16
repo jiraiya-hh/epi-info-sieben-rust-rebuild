@@ -7,6 +7,7 @@ mod import;
 use crate::widgets::{parse, right};
 use eframe::egui::{self, RichText};
 use epi_stats::trend::{chi_square_for_trend, validate, TrendLevel};
+use epi_ui::lang::tr;
 
 pub struct TrendPanel {
 	/// Score, cases, controls as typed.
@@ -90,16 +91,16 @@ impl TrendPanel {
 
 	fn buttons(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal(|ui| {
-			if ui.button("Add row").clicked() {
+			if ui.button(tr("Add row")).clicked() {
 				self.rows.push(Default::default());
 			}
-			if self.rows.len() > 2 && ui.button("Remove last row").clicked() {
+			if self.rows.len() > 2 && ui.button(tr("Remove last row")).clicked() {
 				self.rows.pop();
 			}
 			if epi_ui::primary_button(ui, "Example").clicked() {
 				self.fill_example();
 			}
-			if ui.button("From a file…").clicked() {
+			if ui.button(tr("From a file…")).clicked() {
 				self.files.show(
 					ui.ctx(),
 					"trend",
@@ -109,7 +110,7 @@ impl TrendPanel {
 					None,
 				);
 			}
-			if ui.button("Clear").clicked() {
+			if ui.button(tr("Clear")).clicked() {
 				*self = Self::default();
 			}
 		});
@@ -123,10 +124,10 @@ impl TrendPanel {
 		self.files.set_parent(frame);
 		self.receive(ui);
 		ui.add_space(8.0);
-		ui.heading("Chi square for trend");
-		ui.label(
+		ui.heading(tr("Chi square for trend"));
+		ui.label(tr(
 			"Case-control counts at ordered exposure levels. Is there a dose-response?",
-		);
+		));
 		ui.add_space(12.0);
 
 		let levels = self.levels();
@@ -141,7 +142,7 @@ impl TrendPanel {
 				for h in ["Exposure score", "Cases", "Controls"] {
 					ui.label(RichText::new(h).strong());
 				}
-				ui.label(RichText::new("Odds ratio").strong());
+				ui.label(RichText::new(tr("Odds ratio")).strong());
 				ui.end_row();
 				for (i, row) in self.rows.iter_mut().enumerate() {
 					for cell in row.iter_mut() {
@@ -169,9 +170,9 @@ impl TrendPanel {
 			(Ok(l), None) => {
 				let msg = validate(l).err().unwrap_or("");
 				if l.len() < 2 {
-					ui.label(RichText::new(
+					ui.label(RichText::new(tr(
 						"Fill in at least two rows to see results.",
-					)
+					))
 					.weak());
 				} else {
 					ui.colored_label(ui.visuals().error_fg_color, msg);
@@ -182,7 +183,7 @@ impl TrendPanel {
 					.striped(true)
 					.spacing([32.0, 6.0])
 					.show(ui, |ui| {
-						ui.label("Chi square for trend");
+						ui.label(tr("Chi square for trend"));
 						right(
 							ui,
 							RichText::new(format!(
@@ -192,7 +193,7 @@ impl TrendPanel {
 							.strong(),
 						);
 						ui.end_row();
-						ui.label("p-value");
+						ui.label(tr("p-value"));
 						right(ui, RichText::new(fmt_p(r.p)).strong());
 						ui.end_row();
 					});

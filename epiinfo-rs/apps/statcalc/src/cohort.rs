@@ -7,6 +7,7 @@
 use crate::widgets::{confidence_row, input, parse, ready, short, sizes_table};
 use eframe::egui::{self, RichText};
 use epi_stats::sample_size::{odds_ratio, p1_from_odds_ratio, p1_from_risk_ratio, TwoProportions};
+use epi_ui::lang::tr;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Effect {
@@ -92,9 +93,9 @@ impl CohortPanel {
 
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
-		ui.heading("Cohort or cross-sectional");
+		ui.heading(tr("Cohort or cross-sectional"));
 		ui.label(
-			"Sample size to detect a difference in outcome between exposed and unexposed people.",
+			tr("Sample size to detect a difference in outcome between exposed and unexposed people."),
 		);
 		ui.add_space(12.0);
 
@@ -109,7 +110,7 @@ impl CohortPanel {
 				p2_changed = true;
 			}
 
-			ui.label(RichText::new("Effect to detect (any one):").weak());
+			ui.label(RichText::new(tr("Effect to detect (any one):")).weak());
 			ui.end_row();
 			if input(ui, "Risk ratio", &mut self.risk_ratio, "") {
 				changed = Some(Effect::RiskRatio);
@@ -129,7 +130,7 @@ impl CohortPanel {
 		}
 
 		ui.add_space(8.0);
-		if ui.button("Reset to example").clicked() {
+		if ui.button(tr("Reset to example")).clicked() {
 			*self = Self::default();
 		}
 		ui.add_space(16.0);
@@ -137,7 +138,7 @@ impl CohortPanel {
 		let Some(s) = ready(ui, self.inputs()) else { return };
 		let r = s.sizes();
 
-		epi_ui::section(ui, "Sample size");
+		epi_ui::section(ui, tr("Sample size"));
 		ui.add_space(4.0);
 		sizes_table(
 			ui,

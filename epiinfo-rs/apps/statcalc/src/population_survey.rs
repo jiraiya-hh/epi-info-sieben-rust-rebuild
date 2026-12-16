@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align, Layout, RichText};
 use epi_stats::sample_size::PopulationSurvey;
+use epi_ui::lang::tr;
 
 pub struct PopulationSurveyPanel {
 	population: String,
@@ -72,8 +73,8 @@ impl PopulationSurveyPanel {
 
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
-		ui.heading("Population survey");
-		ui.label("Sample size for estimating a proportion, e.g. the prevalence of a condition.");
+		ui.heading(tr("Population survey"));
+		ui.label(tr("Sample size for estimating a proportion, e.g. the prevalence of a condition."));
 		ui.add_space(12.0);
 
 		egui::Grid::new("survey_inputs")
@@ -81,7 +82,7 @@ impl PopulationSurveyPanel {
 			.show(ui, |ui| self.inputs(ui));
 
 		ui.add_space(8.0);
-		if ui.button("Reset to defaults").clicked() {
+		if ui.button(tr("Reset to defaults")).clicked() {
 			*self = Self::default();
 		}
 		ui.add_space(16.0);
@@ -89,9 +90,8 @@ impl PopulationSurveyPanel {
 		let s = match self.parsed() {
 			Ok(s) => s,
 			Err(msg) if msg.is_empty() => {
-				ui.label(
-					RichText::new("Fill in every field to see results.").weak()
-				);
+				ui.label(RichText::new(tr("Fill in every field to see results."))
+					.weak());
 				return;
 			}
 			Err(msg) => {
@@ -100,7 +100,7 @@ impl PopulationSurveyPanel {
 			}
 		};
 
-		epi_ui::section(ui, "Sample size");
+		epi_ui::section(ui, tr("Sample size"));
 		ui.add_space(4.0);
 		let clustered = s.clusters > 1;
 		egui::Grid::new("survey_results")
@@ -108,11 +108,11 @@ impl PopulationSurveyPanel {
 			.spacing([32.0, 6.0])
 			.min_col_width(90.0)
 			.show(ui, |ui| {
-				ui.label(RichText::new("Confidence level").strong());
+				ui.label(RichText::new(tr("Confidence level")).strong());
 				if clustered {
-					right(ui, RichText::new("Per cluster").strong());
+					right(ui, RichText::new(tr("Per cluster")).strong());
 				}
-				right(ui, RichText::new("Total sample").strong());
+				right(ui, RichText::new(tr("Total sample")).strong());
 				ui.end_row();
 				for size in s.sizes() {
 					let level = size.confidence * 100.0;

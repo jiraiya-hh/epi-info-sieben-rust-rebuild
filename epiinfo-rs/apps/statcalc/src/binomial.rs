@@ -4,6 +4,7 @@
 use crate::widgets::{input, parse, ready, right, short};
 use eframe::egui::{self, RichText};
 use epi_stats::binomial::binomial;
+use epi_ui::lang::tr;
 
 pub struct BinomialPanel {
 	numerator: String,
@@ -47,7 +48,9 @@ impl BinomialPanel {
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading("Binomial (proportion vs. standard)");
-		ui.label("Is the proportion you observed unusual, given the percentage expected?");
+		ui.label(tr(
+			"Is the proportion you observed unusual, given the percentage expected?",
+		));
 		ui.add_space(12.0);
 
 		egui::Grid::new("binom_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
@@ -56,7 +59,7 @@ impl BinomialPanel {
 			input(ui, "Expected percentage", &mut self.expected, "%");
 		});
 		ui.add_space(8.0);
-		if ui.button("Reset to example").clicked() {
+		if ui.button(tr("Reset to example")).clicked() {
 			*self = Self::default();
 		}
 		ui.add_space(16.0);
@@ -67,7 +70,7 @@ impl BinomialPanel {
 		ui.label(format!("Observed: {x} of {n} = {}%", short(observed_pct)));
 		ui.add_space(8.0);
 
-		epi_ui::section(ui, "Probability that the number of cases is");
+		epi_ui::section(ui, tr("Probability that the number of cases is"));
 		ui.add_space(4.0);
 		egui::Grid::new("binom_results")
 			.striped(true)
@@ -93,7 +96,7 @@ impl BinomialPanel {
 		ui.add_space(16.0);
 		let (lo, hi) = r.ci_counts(n);
 		egui::Grid::new("binom_ci").spacing([32.0, 6.0]).show(ui, |ui| {
-			ui.label(RichText::new("95% confidence interval").strong());
+			ui.label(RichText::new(tr("95% confidence interval")).strong());
 			right(
 				ui,
 				RichText::new(format!(
@@ -104,7 +107,7 @@ impl BinomialPanel {
 				.strong(),
 			);
 			ui.end_row();
-			ui.label(RichText::new("as numbers of cases (Epi Info style)").weak());
+			ui.label(RichText::new(tr("as numbers of cases (Epi Info style)")).weak());
 			right(ui, format!("{lo} – {hi} of {n}"));
 			ui.end_row();
 		});

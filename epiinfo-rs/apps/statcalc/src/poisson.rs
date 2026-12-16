@@ -4,6 +4,7 @@
 use crate::widgets::{input, parse, ready, right};
 use eframe::egui::{self, RichText};
 use epi_stats::poisson::poisson_tails;
+use epi_ui::lang::tr;
 
 pub struct PoissonPanel {
 	observed: String,
@@ -35,9 +36,9 @@ impl PoissonPanel {
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading("Poisson (rare event vs. standard)");
-		ui.label(
+		ui.label(tr(
 			"Is the number of events you observed unusual, given the number expected?",
-		);
+		));
 		ui.add_space(12.0);
 
 		egui::Grid::new("poisson_inputs").spacing([16.0, 8.0]).show(ui, |ui| {
@@ -45,7 +46,7 @@ impl PoissonPanel {
 			input(ui, "Expected number of events", &mut self.expected, "");
 		});
 		ui.add_space(8.0);
-		if ui.button("Reset to example").clicked() {
+		if ui.button(tr("Reset to example")).clicked() {
 			*self = Self::default();
 		}
 		ui.add_space(16.0);
@@ -53,7 +54,7 @@ impl PoissonPanel {
 		let Some((x, lambda)) = ready(ui, self.inputs()) else { return };
 		let t = poisson_tails(x, lambda);
 
-		epi_ui::section(ui, "Probability that the number of events is");
+		epi_ui::section(ui, tr("Probability that the number of events is"));
 		ui.add_space(4.0);
 		egui::Grid::new("poisson_results")
 			.striped(true)

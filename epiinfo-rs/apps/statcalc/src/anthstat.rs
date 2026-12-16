@@ -5,6 +5,7 @@ use epi_stats::anthstat::{
 	cdc::{self, CdcSeries},
 	who2006_published, who2007, Indicator, Missing, Position, Score, Sex, Visit,
 };
+use epi_ui::lang::tr;
 
 #[derive(Default, PartialEq, Eq, Clone, Copy)]
 enum Reference {
@@ -245,9 +246,9 @@ impl Panel {
 	}
 
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
-		ui.heading("Nutritional anthropometry");
+		ui.heading(tr("Nutritional anthropometry"));
 		ui.horizontal_wrapped(|ui| {
-			ui.label("Reference");
+			ui.label(tr("Reference"));
 			for r in [
 				Reference::Who2006,
 				Reference::Who2007,
@@ -258,12 +259,12 @@ impl Panel {
 			}
 		});
 		ui.horizontal(|ui| {
-			ui.label("Sex");
+			ui.label(tr("Sex"));
 			ui.selectable_value(&mut self.female, Some(false), "Male");
 			ui.selectable_value(&mut self.female, Some(true), "Female");
 		});
 		ui.horizontal(|ui| {
-			ui.label("Age");
+			ui.label(tr("Age"));
 			ui.selectable_value(&mut self.unit, AgeUnit::Months, "Months");
 			ui.selectable_value(&mut self.unit, AgeUnit::Days, "Days");
 			ui.selectable_value(&mut self.unit, AgeUnit::Dates, "Dates");
@@ -283,7 +284,7 @@ impl Panel {
 			AgeUnit::Months => input(ui, "Age in months", &mut self.age),
 		}
 		ui.horizontal(|ui| {
-			ui.label("Measurements");
+			ui.label(tr("Measurements"));
 			ui.selectable_value(&mut self.imperial, false, "kg / cm");
 			ui.selectable_value(&mut self.imperial, true, "lb / in");
 		});
@@ -295,12 +296,12 @@ impl Panel {
 		let length = if self.imperial { "in" } else { "cm" };
 		input(ui, &format!("Length/height ({length})"), &mut self.height);
 		ui.horizontal(|ui| {
-			ui.label("Measured");
+			ui.label(tr("Measured"));
 			ui.selectable_value(&mut self.position, None, "Unknown");
 			ui.selectable_value(&mut self.position, Some(false), "Recumbent");
 			ui.selectable_value(&mut self.position, Some(true), "Standing");
 		});
-		ui.checkbox(&mut self.oedema, "Oedema present");
+		ui.checkbox(&mut self.oedema, tr("Oedema present"));
 		if matches!(self.reference, Reference::Who2006 | Reference::Cdc2000) {
 			input(ui, &format!("Head circumference ({length})"), &mut self.head);
 			if self.reference == Reference::Who2006 {

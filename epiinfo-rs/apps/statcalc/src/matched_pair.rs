@@ -4,6 +4,7 @@
 use crate::widgets::right;
 use eframe::egui::{self, Align, RichText};
 use epi_stats::matched::{MatchedPairs, MatchedResult};
+use epi_ui::lang::tr;
 
 pub struct MatchedPairPanel {
 	/// Both exposed, case only, control only, neither — as typed.
@@ -33,8 +34,8 @@ impl MatchedPairPanel {
 
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
-		ui.heading("Matched pair case-control");
-		ui.label("Counts of case-control pairs (1:1 matching) by who was exposed.");
+		ui.heading(tr("Matched pair case-control"));
+		ui.label(tr("Counts of case-control pairs (1:1 matching) by who was exposed."));
 		ui.add_space(12.0);
 
 		let parsed = self.parsed();
@@ -42,8 +43,8 @@ impl MatchedPairPanel {
 			ui,
 			|ui| {
 				ui.label("");
-				ui.label(RichText::new("Control exposed").strong());
-				ui.label(RichText::new("Control unexposed").strong());
+				ui.label(RichText::new(tr("Control exposed")).strong());
+				ui.label(RichText::new(tr("Control unexposed")).strong());
 				ui.end_row();
 				for (row, name) in [(0, "Case exposed"), (1, "Case unexposed")] {
 					ui.label(RichText::new(name).strong());
@@ -57,10 +58,10 @@ impl MatchedPairPanel {
 		);
 		ui.add_space(8.0);
 		ui.horizontal(|ui| {
-			if ui.button("Reset to example").clicked() {
+			if ui.button(tr("Reset to example")).clicked() {
 				*self = Self::default();
 			}
-			if ui.button("Clear").clicked() {
+			if ui.button(tr("Clear")).clicked() {
 				self.cells = Default::default();
 			}
 		});
@@ -69,8 +70,10 @@ impl MatchedPairPanel {
 		let c = match parsed {
 			Ok(c) => c,
 			Err(msg) if msg.is_empty() => {
-				ui.label(RichText::new("Fill in all four cells to see results.")
-					.weak());
+				ui.label(RichText::new(tr(
+					"Fill in all four cells to see results.",
+				))
+				.weak());
 				return;
 			}
 			Err(msg) => {
@@ -87,7 +90,7 @@ impl MatchedPairPanel {
 			return;
 		};
 
-		epi_ui::section(ui, "Odds ratio");
+		epi_ui::section(ui, tr("Odds ratio"));
 		ui.add_space(4.0);
 		egui::Grid::new("mp_or")
 			.striped(true)
@@ -96,7 +99,7 @@ impl MatchedPairPanel {
 			.show(ui, |ui| odds_ratio_rows(ui, &r));
 
 		ui.add_space(16.0);
-		epi_ui::section(ui, "Statistical tests");
+		epi_ui::section(ui, tr("Statistical tests"));
 		ui.add_space(4.0);
 		egui::Grid::new("mp_tests")
 			.striped(true)
@@ -150,12 +153,12 @@ fn p(v: f64) -> String {
 /// The odds-ratio table: estimate and confidence limits.
 fn odds_ratio_rows(ui: &mut egui::Ui, r: &MatchedResult) {
 	ui.label("");
-	right(ui, RichText::new("Estimate").strong());
-	right(ui, RichText::new("Lower 95%").strong());
-	right(ui, RichText::new("Upper 95%").strong());
+	right(ui, RichText::new(tr("Estimate")).strong());
+	right(ui, RichText::new(tr("Lower 95%")).strong());
+	right(ui, RichText::new(tr("Upper 95%")).strong());
 	ui.label("");
 	ui.end_row();
-	ui.label("Odds ratio");
+	ui.label(tr("Odds ratio"));
 	right(ui, num(r.odds_ratio));
 	let (tl, tu) =
 		r.taylor.map(|(a, b)| (num(a), num(b)))
@@ -189,7 +192,7 @@ fn test_rows(ui: &mut egui::Ui, r: &MatchedResult) {
 	ui.label("");
 	right(ui, p(r.mcnemar_corrected_p));
 	ui.end_row();
-	ui.label("Mid-p exact");
+	ui.label(tr("Mid-p exact"));
 	ui.label("");
 	right(ui, p(r.mid_p_one_tailed));
 	right(ui, p(r.mid_p_two_tailed));
