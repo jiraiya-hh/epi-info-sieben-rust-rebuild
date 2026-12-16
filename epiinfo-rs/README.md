@@ -81,8 +81,8 @@ check code written by choosing, and a child's growth chart from Enter.
 
 ## What's in it
 
-**The start window** (`epi-info`): a button for each tool, your recent
-projects, and Help, offline.
+**The start window** (`epi-info`): a button for each tool, Open a
+project, and Help, offline. Recent files are in each tool.
 
 **Enter and the Form Designer** (`epi-enter`)
 

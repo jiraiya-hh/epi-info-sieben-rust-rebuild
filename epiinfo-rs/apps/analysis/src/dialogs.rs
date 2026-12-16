@@ -116,6 +116,9 @@ pub struct ReadD {
 	pub note: String,
 	/// Choose… was pressed: the window shows the system's file window.
 	pub browse: bool,
+	/// Files opened lately in any Sieben tool, newest first (EI7's
+	/// "Recent data sources").
+	pub recent: Vec<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -292,7 +295,14 @@ impl Dialog {
 	/// The dialog for a command in the list, if it has one.
 	pub fn for_command(label: &str) -> Option<Dialog> {
 		Some(match label {
-			"READ" => Dialog::Read(ReadD::default()),
+			"READ" => Dialog::Read(ReadD {
+				recent: if cfg!(test) {
+					Vec::new()
+				} else {
+					epi_ui::recent::list()
+				},
+				..Default::default()
+			}),
 			"SUMMARIZE" => Dialog::Summarize {
 				mean: String::new(),
 				group: String::new(),
@@ -676,6 +686,32 @@ fn write_command(d: &WriteD) -> Result<String, String> {
 
 /// Read dialog: its rows.
 fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
+	if !d.recent.is_empty() {
+		ui.label(tr("Recent data sources"));
+		let mut picked = None;
+		egui::ComboBox::from_id_salt("read-recent")
+			.selected_text("choose…")
+			.width(300.0)
+			.show_ui(ui, |ui| {
+				for p in &d.recent {
+					let name = p.file_name().map_or_else(
+						|| p.display().to_string(),
+						|n| n.to_string_lossy().into_owned(),
+					);
+					if ui.selectable_label(false, name)
+						.on_hover_text(p.display().to_string())
+						.clicked()
+					{
+						picked = Some(p.display().to_string());
+					}
+				}
+			});
+		if let Some(p) = picked {
+			d.path = p;
+			d.look();
+		}
+		ui.end_row();
+	}
 	ui.label(tr("File"));
 	ui.horizontal(|ui| {
 		if ui.button(tr("Choose…"))

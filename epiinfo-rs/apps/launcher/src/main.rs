@@ -121,7 +121,6 @@ fn open_guide() -> String {
 }
 
 struct App {
-	recent: Vec<PathBuf>,
 	status: String,
 	/// When `status` said a tool was started (cleared a few seconds later).
 	started_at: Option<std::time::Instant>,
@@ -145,12 +144,13 @@ struct Shot {
 
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
 const TILE_W: f32 = 251.0;
-/// The start window: two tile rows, the analysis row and two recent projects.
-const START_SIZE: egui::Vec2 = egui::vec2(720.0, 740.0);
+/// The start window: two tile rows and the Analyze Data band. Recent files
+/// are in each tool, as in Epi Info 7 (READ, Dashboard's Recent, Enter).
+const START_SIZE: egui::Vec2 = egui::vec2(720.0, 580.0);
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 13.0;
-/// Widest the title and Recent projects column grows: the card grid, so the
-/// title, the cards and Recent projects share one left edge.
+/// Widest the title column grows: the card grid, so the title and the
+/// cards share one left edge.
 const HOME_MAX: f32 = 2.0 * TILE_W + TILE_GAP;
 /// A slim tile in a shorter window: icon, title and line in one row.
 const SLIM_H: f32 = 48.0;
@@ -166,7 +166,6 @@ enum Look {
 impl App {
 	fn new(shot: Option<PathBuf>) -> App {
 		App {
-			recent: epi_ui::recent::list(),
 			status: String::new(),
 			started_at: None,
 			children: Vec::new(),
@@ -282,7 +281,7 @@ impl App {
 		// one line: the buttons on the right, the note shortened (…) to fit;
 		// only a very narrow window stacks them
 		if ui.available_width() < 480.0 {
-			ui.horizontal(|ui| self.status_tools(ui));
+			ui.horizontal_wrapped(|ui| self.status_tools(ui));
 			self.status_label(ui);
 			return;
 		}
@@ -360,8 +359,8 @@ impl App {
 		}
 	}
 
-	/// The start page: the tools, then the recent projects.
-	fn home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+	/// The start page: the title and the tools.
+	fn home(&mut self, ui: &mut egui::Ui) {
 		// one centred column: the band's label, then two tiles
 		let col = ui.available_width().min(HOME_MAX);
 		let margin = (ui.available_width() - col) / 2.0;
@@ -369,13 +368,13 @@ impl App {
 			ui.add_space(margin);
 			ui.vertical(|ui| {
 				ui.set_width(col);
-				self.home_column(ui, ctx);
+				self.home_column(ui);
 			});
 		});
 	}
 
 	/// The start page inside its column.
-	fn home_column(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+	fn home_column(&mut self, ui: &mut egui::Ui) {
 		let short = ui.available_height() < 500.0;
 		ui.add_space(if short { 4.0 } else { 12.0 });
 		// the egret and the name at the top left, where Epi Info 7 has its logo
@@ -397,41 +396,14 @@ impl App {
 		ui.add_space(if short { 4.0 } else { 8.0 });
 
 		self.tool_tiles(ui);
-
-		// the Analyze Data band's padding already spaces Recent projects
-		ui.add_space(2.0);
-		ui.horizontal(|ui| {
-			epi_ui::section(ui, tr("Recent projects"));
-			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+		// on the grey, under the Analyze Data tiles
+		ui.add_space(4.0);
+		ui.vertical_centered(|ui| {
 			if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
-				self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
+				let ctx = ui.ctx().clone();
+				self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
 			}
-			});
 		});
-		ui.separator();
-		if self.recent.is_empty() {
-			ui.label(egui::RichText::new(tr("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.")).weak());
-			if ui.link(tr("Try the sample project"))
-				.on_hover_text(tr("Opens a small demo project in Enter Data"))
-				.clicked()
-			{
-				let sample = Tool { args: &["--demo"], ..TOOLS[1] };
-				self.start(&sample, None);
-			}
-		}
-		egui::ScrollArea::vertical().show(ui, |ui| self.recent_projects(ui));
-	}
-
-	fn recent_projects(&mut self, ui: &mut egui::Ui) {
-		let mut go: Option<(usize, PathBuf)> = None;
-		for p in &self.recent {
-			if let Some(i) = Self::recent_row(ui, p) {
-				go = Some((i, p.clone()));
-			}
-		}
-		if let Some((i, p)) = go {
-			self.start(&TOOLS[i], Some(&p));
-		}
 	}
 
 	/// The tools as Epi Info 7 lays them out: two columns (Create Forms,
@@ -443,9 +415,8 @@ impl App {
 			ui.available_width().min(ui.clip_rect().right() - ui.cursor().left());
 		let columns = if available_width < 2.0 * TILE_W + TILE_GAP { 1 } else { 2 };
 		// full cards: two rows, the Analyze Data band (label + one row) and
-		// about 80 px left for Recent projects
 		let rows = if columns == 2 { 3.0 } else { 6.0 };
-		let full_room = rows * (TILE_H + TILE_GAP) + 40.0 + 80.0;
+		let full_room = rows * (TILE_H + TILE_GAP) + 40.0;
 		let look = if room >= full_room {
 			Look::Tiles
 		} else if room >= 330.0 && (columns == 2 || room >= 420.0) {
@@ -569,31 +540,6 @@ impl App {
 		.inner
 	}
 
-	/// One recent project: fixed buttons, then the path shortened in the middle.
-	fn recent_row(ui: &mut egui::Ui, p: &Path) -> Option<usize> {
-		ui.horizontal(|ui| {
-			let mut go = None;
-			if ui.button(tr("Enter"))
-				.on_hover_text(tr("Enter data or design the forms"))
-				.clicked()
-			{
-				go = Some(1);
-			}
-			if ui.button(tr("Analysis")).clicked() {
-				go = Some(2);
-			}
-			if ui.button(tr("Dashboard")).clicked() {
-				go = Some(3);
-			}
-			let path = p.display().to_string();
-			let font = egui::TextStyle::Body.resolve(ui.style());
-			let text = ellipsize_middle(ui, &path, ui.available_width(), font);
-			ui.add(egui::Label::new(text).truncate()).on_hover_text(&path);
-			go
-		})
-		.inner
-	}
-
 	/// A tile as on Epi Info 7's start page: a round coloured icon, the
 	/// title beside it in Title Case, and a sentence below in at most two lines.
 	fn tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
@@ -675,37 +621,6 @@ impl App {
 	}
 }
 
-/// Keep both ends of a path: the folders at the start and the file name at the end.
-fn ellipsize_middle(ui: &egui::Ui, text: &str, max_width: f32, font: egui::FontId) -> String {
-	let fits = |s: &str| {
-		ui.fonts_mut(|f| {
-			f.layout_no_wrap(s.into(), font.clone(), egui::Color32::WHITE).size().x
-		}) <= max_width
-	};
-	if fits(text) {
-		return text.into();
-	}
-	let chars: Vec<char> = text.chars().collect();
-	let candidate = |keep: usize| {
-		let head = keep.div_ceil(2);
-		let tail = keep / 2;
-		let mut s: String = chars[..head].iter().collect();
-		s.push('…');
-		s.extend(chars[chars.len() - tail..].iter().copied());
-		s
-	};
-	let (mut low, mut high) = (0, chars.len().saturating_sub(1));
-	while low < high {
-		let keep = (low + high).div_ceil(2);
-		if fits(&candidate(keep)) {
-			low = keep;
-		} else {
-			high = keep - 1;
-		}
-	}
-	candidate(low)
-}
-
 /// The titles' colour: the theme's deep blue (light), a light blue (dark).
 fn accent(ui: &egui::Ui) -> egui::Color32 {
 	ui.visuals().hyperlink_color
@@ -758,13 +673,6 @@ impl eframe::App for App {
 		if let Some((_, f)) = self.files.take() {
 			self.start(&TOOLS[1], Some(&f));
 		}
-		// the list changes as the other programs open projects: read it
-		// again whenever this window comes back to the front
-		if ctx.input(|i| {
-			i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true)))
-		}) {
-			self.recent = epi_ui::recent::list();
-		}
 
 		egui::Panel::bottom("status")
 			.frame(footer_frame(&ctx))
@@ -772,7 +680,7 @@ impl eframe::App for App {
 			.show(ui, |ui| self.status_bar(ui));
 		self.credits_window(&ctx);
 
-		egui::CentralPanel::default().show(ui, |ui| self.home(ui, &ctx));
+		egui::CentralPanel::default().show(ui, |ui| self.home(ui));
 	}
 }
 
@@ -857,35 +765,11 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn recent_paths_keep_their_ends() {
-		const PATH: &str = "/tmp/ui-look-projects/community-health-survey/longitudinal-follow-up/community-health-survey-2026.db";
-		let ctx = egui::Context::default();
-		epi_ui::fonts::install(&ctx);
-		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
-		let mut output = ctx.run_ui(Default::default(), |ui| {
-			let font = egui::TextStyle::Body.resolve(ui.style());
-			let text = ellipsize_middle(ui, PATH, 180.0, font.clone());
-			assert!(text.starts_with("/tmp/"));
-			assert!(text.ends_with(".db"), "{text}");
-			assert!(text.contains('…') && text.len() < PATH.len());
-			let width = ui.fonts_mut(|f| {
-				f.layout_no_wrap(text, font, egui::Color32::WHITE).size().x
-			});
-			assert!(width <= 180.0);
-		});
-		output.textures_delta.clear();
-	}
-
-	#[test]
-	fn default_launcher_shows_footer_cards_and_two_recent_rows() {
+	fn default_launcher_shows_footer_and_cards() {
 		let ctx = egui::Context::default();
 		epi_ui::fonts::install(&ctx);
 		let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, START_SIZE);
 		let mut app = App::new(None);
-		app.recent = vec![
-			PathBuf::from("/tmp/community-health-survey/longitudinal-follow-up/community-health-survey-2026.db"),
-			PathBuf::from("/tmp/clinic/clinic.db"),
-		];
 		ctx.set_zoom_factor(1.0);
 		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
 		// two frames, as on screen: the first sizes the panels from a guess
@@ -895,15 +779,14 @@ mod tests {
 				|ui| {
 					egui::Panel::bottom("status")
 						.show(ui, |ui| app.status_bar(ui));
-					egui::CentralPanel::default()
-						.show(ui, |ui| app.home(ui, &ctx));
+					egui::CentralPanel::default().show(ui, |ui| app.home(ui));
 				},
 			)
 		};
 		frame().textures_delta.clear();
 		let mut output = frame();
 		output.textures_delta.clear();
-		let mut recent_rows = 0;
+		let mut seen = 0;
 		for shape in &output.shapes {
 			let egui::Shape::Text(text) = &shape.shape else { continue };
 			let label = text.galley.text();
@@ -915,12 +798,12 @@ mod tests {
 				"Classic Analysis",
 				"Visual Dashboard",
 				"Independent rebuild — not made or supported by CDC.",
+				"Open a project…",
 			];
-			if label.ends_with(".db") {
-				recent_rows += 1;
-			} else if !required.contains(&label) {
+			if !required.contains(&label) {
 				continue;
 			}
+			seen += 1;
 			let rect = text.visual_bounding_rect();
 			assert!(
 				shape.clip_rect.contains_rect(rect) && screen.contains_rect(rect),
@@ -928,7 +811,7 @@ mod tests {
 				shape.clip_rect
 			);
 		}
-		assert_eq!(recent_rows, 2);
+		assert_eq!(seen, 8, "every tool, the note and Open a project… in view");
 	}
 
 	#[test]
@@ -937,19 +820,23 @@ mod tests {
 		epi_ui::fonts::install(&ctx);
 		let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 420.0));
 		let mut app = App::new(None);
-		app.recent.clear();
 		ctx.set_zoom_factor(1.0);
 		ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
-		let mut output = ctx.run_ui(
-			egui::RawInput { screen_rect: Some(screen), ..Default::default() },
-			|ui| {
-				egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
-				egui::CentralPanel::default().show(ui, |ui| app.home(ui, &ctx));
-			},
-		);
+		// two frames, as on screen: the first sizes the panels from a guess
+		let mut frame = || {
+			ctx.run_ui(
+				egui::RawInput { screen_rect: Some(screen), ..Default::default() },
+				|ui| {
+					egui::Panel::bottom("status")
+						.show(ui, |ui| app.status_bar(ui));
+					egui::CentralPanel::default().show(ui, |ui| app.home(ui));
+				},
+			)
+		};
+		frame().textures_delta.clear();
+		let mut output = frame();
 		output.textures_delta.clear();
-		for label in ["Open a project…", "StatCalc", "Visual Dashboard", "None yet. Projects you open in Enter, Analysis or the Dashboard appear here."]
-		{
+		for label in ["Open a project…", "StatCalc", "Visual Dashboard"] {
 			let (rect, clip) = output
 				.shapes
 				.iter()

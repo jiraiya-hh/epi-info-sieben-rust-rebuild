@@ -18,9 +18,9 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] Each tile opens its tool. Clicking a tile again for a tool that is
       open says "already open" and starts no second copy; the note clears
       after a few seconds.
-- [ ] Recent projects lists projects opened in Enter and files read in
-      Analysis; Enter / Analysis / Dashboard buttons on each row work.
-- [ ] Open a project… accepts .db and Epi Info 7 .mdb / .accdb / .prj.
+- [ ] Recent files are in each tool, as in Epi Info 7: Analysis READ →
+      Recent data sources, Dashboard → Recent ▾, Enter's opening page.
+- [ ] Open a project… (under Analyze Data) accepts .db and Epi Info 7 .mdb / .accdb / .prj.
 
 ## 2. Enter: opening and importing
 

@@ -816,3 +816,6 @@ TTEST: paired t-test,TTEST: prueba t pareada,review
 X-axis label,Etiqueta eje-X,EI7
 Y-axis label,Etiqueta eje-Y,review
 automatic,automático,review
+Recent data sources,Fuentes de datos recientes,EI7
+Recent,Recientes,review
+Data files opened lately,Archivos de datos abiertos hace poco,review

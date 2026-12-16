@@ -24,6 +24,9 @@ const DEFAULT_FILE: &str = "~/Documents/EpiInfo/dashboard.pgm";
 
 struct App {
 	dash: Dashboard,
+	/// Files opened lately in any Sieben tool (Recent ▾), read at start,
+	/// after opening data and when the window comes to the front.
+	recent: Vec<PathBuf>,
 	read_cache: Option<epi_analysis::program::interp::ReadPreview>,
 	/// The dashboard file (open / save), as typed.
 	file: String,
@@ -103,6 +106,7 @@ impl App {
 			dirty: false,
 			files: Default::default(),
 			map_attrs: Default::default(),
+			recent: if cfg!(test) { Vec::new() } else { epi_ui::recent::list() },
 			shot: shot.map(|path| Shot {
 				path,
 				frames: 0,
@@ -329,6 +333,7 @@ impl App {
 		self.parts = epi_data::parts(&self.data_path()).unwrap_or_default();
 		if !self.parts.is_empty() && self.data_path().is_file() && !cfg!(test) {
 			epi_ui::recent::add(&self.data_path());
+			self.recent = epi_ui::recent::list();
 		}
 		if !self.parts.is_empty()
 			&& !self.parts.iter().any(|p| p.eq_ignore_ascii_case(self.dash.form.trim()))
@@ -429,6 +434,7 @@ impl App {
 				let ctx = ui.ctx().clone();
 				self.choose(&ctx, "data");
 			}
+			self.recent_menu(ui);
 			let r = epi_ui::files::project_path(ui, &mut self.dash.source, 220.0);
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_data();
@@ -776,6 +782,29 @@ impl App {
 			self.dirty = true;
 			ui.close();
 		}
+	}
+
+	/// Recent ▾: files opened lately in any Sieben tool (EI7's "Recent data
+	/// sources"); a menu, so it takes no room on the bar.
+	fn recent_menu(&mut self, ui: &mut egui::Ui) {
+		let recent = self.recent.clone();
+		if recent.is_empty() {
+			return;
+		}
+		ui.menu_button(tr("Recent"), |ui| {
+			for p in &recent {
+				let name =
+					epi_ui::files::file_name(&p.display().to_string(), "data");
+				if ui.button(name).on_hover_text(p.display().to_string()).clicked()
+				{
+					self.dash.source = p.display().to_string();
+					self.open_data();
+					ui.close();
+				}
+			}
+		})
+		.response
+		.on_hover_text(tr("Data files opened lately"));
 	}
 
 	/// No cards yet: what to do next, with Open data… when there is no data.
@@ -1600,6 +1629,13 @@ impl eframe::App for App {
 		let ctx = ui.ctx().clone();
 		self.screenshot_step(&ctx);
 		self.take_picked();
+		if !cfg!(test)
+			&& ctx.input(|i| {
+				i.events.iter()
+					.any(|e| matches!(e, egui::Event::WindowFocused(true)))
+			}) {
+			self.recent = epi_ui::recent::list();
+		}
 		if self.auto {
 			if self.last_run.elapsed() >= Duration::from_secs(30) {
 				self.dirty = true;
