@@ -129,12 +129,7 @@ pub fn html(project: &str, form: &Form, rules: &[Rule]) -> String {
 		}
 		body.push_str("</tbody></table>\n");
 	}
-	let today = {
-		let secs = std::time::SystemTime::now()
-			.duration_since(std::time::UNIX_EPOCH)
-			.map_or(0, |d| d.as_secs() as i64);
-		epi_data::DateTime { seconds: secs }.date().to_string()
-	};
+	let today = epi_data::DateTime::local_now().date().to_string();
 	let form_name = esc(&form.name);
 	let title = tr("{form} — data dictionary").replace("{form}", &form_name);
 	let heading = tr("{form}: data dictionary").replace("{form}", &form_name);

@@ -1563,11 +1563,9 @@ fn combined_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String])
 	changed
 }
 
+/// The time of day now, in the computer's own time zone.
 fn clock() -> String {
-	let secs = std::time::SystemTime::now()
-		.duration_since(std::time::UNIX_EPOCH)
-		.map_or(0, |d| d.as_secs() as i64);
-	let t = epi_data::DateTime { seconds: secs }.to_string();
+	let t = epi_data::DateTime::local_now().to_string();
 	t.split(' ').nth(1).unwrap_or(&t).to_string()
 }
 

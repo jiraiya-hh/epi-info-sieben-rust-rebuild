@@ -3457,10 +3457,7 @@ fn time_widget(ui: &mut egui::Ui, id: egui::Id, text: &mut String) {
 			.desired_width(90.0)
 			.hint_text("HH:MM"));
 		if ui.small_button(tr("Now")).clicked() {
-			let secs = std::time::SystemTime::now()
-				.duration_since(std::time::UNIX_EPOCH)
-				.map_or(0, |x| x.as_secs() as i64);
-			let t = epi_data::DateTime { seconds: secs }.to_string();
+			let t = epi_data::DateTime::local_now().to_string();
 			*text = t
 				.split(' ')
 				.nth(1)

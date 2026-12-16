@@ -188,8 +188,8 @@ impl App {
 		}
 		// a tool already open (and no project to give it): don't start a
 		// second copy that hides behind the first
-		// Nutrition has its own window but shares the StatCalc executable.
-		let key = if t.args == ["--anthstat"] { "anthstat" } else { t.exe };
+		// by tool, not program: Maps shares Dashboard's, Nutrition StatCalc's
+		let key = t.title;
 		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
 		if file.is_none() && self.children.iter().any(|(running, _)| *running == key) {
 			self.status = format!("{} is already open: look for its window.", t.title);
