@@ -1,15 +1,14 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="epiinfo-rs/docs/brand/egret-line-light.png">
-    <img src="epiinfo-rs/docs/brand/egret-line-blue.png" width="64" alt="The one-line egret that writes epi">
-  </picture>
-</p>
-
-<p align="center">
   <img src="epiinfo-rs/packaging/linux/icons/epi-info-sieben-256.png" width="128" alt="Epi Info Sieben's icon, a little egret">
 </p>
 
-<h1 align="center">Epi Info Sieben</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="epiinfo-rs/docs/brand/egret-line-light.png">
+    <img src="epiinfo-rs/docs/brand/egret-line-blue.png" height="46" alt="">
+  </picture>
+  Epi Info Sieben
+</h1>
 
 <p align="center">
   <b>Epi Info 7, rebuilt in Rust.</b> Design forms, enter records and analyse data,<br>
