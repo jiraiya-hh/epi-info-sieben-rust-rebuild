@@ -13,6 +13,7 @@
 use eframe::egui;
 use epi_data::project::{comment_code, FieldType, Project};
 use epi_ui::icons::{self, Icon};
+use epi_ui::lang::tr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -836,7 +837,10 @@ impl App {
 
 	fn top_bar(&mut self, ui: &mut egui::Ui) {
 		epi_ui::app_bar(ui, "Enter", |ui| {
-			if ui.button("Open…").on_hover_text("Open a project (.db)").clicked() {
+			if ui.button(tr("Open…"))
+				.on_hover_text(tr("Open a project (.db)"))
+				.clicked()
+			{
 				self.files.show(
 					ui.ctx(),
 					"open",
@@ -850,7 +854,7 @@ impl App {
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_project(None);
 			}
-			if ui.button("Demo project")
+			if ui.button(tr("Demo project"))
 				.on_hover_text(format!(
 					"Make (or open) {DEMO}: a small outbreak form to try"
 				))
@@ -911,7 +915,7 @@ impl App {
 		epi_ui::segmented(
 			ui,
 			&mut to,
-			&[(Mode::Enter, "Enter data"), (Mode::Design, "Design form")],
+			&[(Mode::Enter, tr("Enter data")), (Mode::Design, tr("Design form"))],
 		);
 		// design → entry: the field being edited is saved first;
 		// entry → design with unsaved typing: ask, never refuse silently
@@ -969,19 +973,19 @@ impl App {
 			("Dashboard", &[][..], "Open this form in the Dashboard"),
 			("Map", &["--map"][..], "Map this form's records"),
 		] {
-			if ui.add_enabled(local, egui::Button::new(label))
-				.on_hover_text(format!("{hover}{why}"))
+			if ui.add_enabled(local, egui::Button::new(tr(label)))
+				.on_hover_text(format!("{}{why}", tr(hover)))
 				.clicked()
 			{
 				self.open_in(label, extra);
 			}
 		}
-		ui.menu_button("More", |ui| self.more_menu(ui));
+		ui.menu_button(tr("More"), |ui| self.more_menu(ui));
 	}
 
 	fn more_menu(&mut self, ui: &mut egui::Ui) {
 		let local = !epi_data::db::is_url(&self.path);
-		if ui.button("Growth chart for this child")
+		if ui.button(tr("Growth chart for this child"))
 			.on_hover_text(
 				"This child's visits on a WHO growth chart, in the Dashboard",
 			)
@@ -990,22 +994,22 @@ impl App {
 			self.growth_chart();
 			ui.close();
 		}
-		if ui.add_enabled(local, egui::Button::new("Back up project…"))
-			.on_hover_text("A dated copy of the whole project, e.g. on a USB stick")
+		if ui.add_enabled(local, egui::Button::new(tr("Back up project…")))
+			.on_hover_text(tr("A dated copy of the whole project, e.g. on a USB stick"))
 			.clicked()
 		{
 			self.ask_backup(ui.ctx());
 			ui.close();
 		}
-		if ui.add_enabled(local, egui::Button::new("Bring in records…"))
-			.on_hover_text("Add the records from a copy of this project used on another laptop")
+		if ui.add_enabled(local, egui::Button::new(tr("Bring in records…")))
+			.on_hover_text(tr("Add the records from a copy of this project used on another laptop"))
 			.clicked()
 		{
 			let start = epi_ui::files::start_dir(&self.path);
 			self.files.show(ui.ctx(), "merge", "Bring in records from another copy", start, epi_ui::files::PROJECT, None);
 			ui.close();
 		}
-		if ui.add_enabled(local, egui::Button::new("Import records from Epi Info 7…"))
+		if ui.add_enabled(local, egui::Button::new(tr("Import records from Epi Info 7…")))
 			.clicked()
 		{
 			self.files.show(
@@ -1019,7 +1023,7 @@ impl App {
 			ui.close();
 		}
 		self.package_items(ui, local);
-		if ui.add_enabled(self.entry.is_some(), egui::Button::new("Export to Excel…"))
+		if ui.add_enabled(self.entry.is_some(), egui::Button::new(tr("Export to Excel…")))
 			.on_hover_text(
 				"This form's records as an Excel file, with Yes/No and list labels",
 			)
@@ -1041,10 +1045,10 @@ impl App {
 			);
 			ui.close();
 		}
-		ui.menu_button("Print", |ui| {
+		ui.menu_button(tr("Print"), |ui| {
 			if ui
-				.button("Blank form (for field collection)")
-				.on_hover_text("Answer lines and ☐ boxes to fill in by hand; type them in here later")
+				.button(tr("Blank form (for field collection)"))
+				.on_hover_text(tr("Answer lines and ☐ boxes to fill in by hand; type them in here later"))
 				.clicked()
 			{
 				if let Some(e) = &self.entry {
@@ -1052,11 +1056,11 @@ impl App {
 				}
 				ui.close();
 			}
-			if ui.button("This record").clicked() {
+			if ui.button(tr("This record")).clicked() {
 				self.print(false);
 				ui.close();
 			}
-			if ui.button("All records").clicked() {
+			if ui.button(tr("All records")).clicked() {
 				self.print(true);
 				ui.close();
 			}
@@ -1161,8 +1165,8 @@ impl App {
 				ui.label(egui::RichText::new(merge_counts(&ask.new_only)).small().weak());
 				ui.add_space(8.0);
 				ui.horizontal(|ui| {
-					apply = ui.button("Bring in").clicked();
-					cancel = ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+					apply = ui.button(tr("Bring in")).clicked();
+					cancel = ui.button(tr("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
 				});
 			});
 		if cancel {
@@ -1356,7 +1360,7 @@ Backup file: {}",
 				ui.set_max_width(480.0);
 				ui.label(text);
 				ui.add_space(8.0);
-				ok = ui.button("OK").clicked()
+				ok = ui.button(tr("OK")).clicked()
 					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 			});
 		if ok {
@@ -1400,11 +1404,11 @@ Backup file: {}",
 				dest.display(),
 				from.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
 			));
-			if ui.button("Show folder").clicked() {
+			if ui.button(tr("Show folder")).clicked() {
 				let dir = dest.parent().unwrap_or(dest);
 				self.status = epi_ui::files::open_with_desktop(dir);
 			}
-			close = ui.small_button("✕").on_hover_text("Hide this note").clicked();
+			close = ui.small_button("✕").on_hover_text(tr("Hide this note")).clicked();
 		});
 		if close {
 			self.imported = None;
@@ -1417,7 +1421,7 @@ Backup file: {}",
 			Icon::ChevronsLeft,
 			icons::Size::Small,
 		)))
-		.on_hover_text("First record")
+		.on_hover_text(tr("First record"))
 		.clicked() && n > 0
 		{
 			self.act("First record", |e| e.go(Position::Record(0)));
@@ -1427,7 +1431,7 @@ Backup file: {}",
 			Icon::ChevronLeft,
 			icons::Size::Small,
 		)))
-		.on_hover_text("Previous record (Page Up)")
+		.on_hover_text(tr("Previous record (Page Up)"))
 		.clicked()
 		{
 			self.act("Previous record", Entry::previous);
@@ -1438,7 +1442,7 @@ Backup file: {}",
 			Icon::ChevronRight,
 			icons::Size::Small,
 		)))
-		.on_hover_text("Next record (Page Down)")
+		.on_hover_text(tr("Next record (Page Down)"))
 		.clicked()
 		{
 			self.act("Next record", Entry::next);
@@ -1448,7 +1452,7 @@ Backup file: {}",
 			Icon::ChevronsRight,
 			icons::Size::Small,
 		)))
-		.on_hover_text("Last record")
+		.on_hover_text(tr("Last record"))
 		.clicked() && n > 0
 		{
 			self.act("Last record", |e| e.go(Position::Record(e.records.len() - 1)));
@@ -1476,13 +1480,13 @@ Backup file: {}",
 			}
 			let find = (icons::image(ui, Icon::Search, icons::Size::Small), "Find…");
 			if ui.add(egui::Button::new(find).selected(self.find.is_some()))
-				.on_hover_text("Find records (Ctrl+F)")
+				.on_hover_text(tr("Find records (Ctrl+F)"))
 				.clicked()
 			{
 				self.toggle_find();
 			}
 			if ui.add(icons::button(ui, Icon::Plus, "New Record"))
-				.on_hover_text("New record (Ctrl+N)")
+				.on_hover_text(tr("New record (Ctrl+N)"))
 				.clicked()
 			{
 				self.act("New record", |e| e.go(Position::New));
@@ -1491,7 +1495,9 @@ Backup file: {}",
 			self.record_navigation(ui, &pos, n);
 			ui.separator();
 			if ui.add_enabled(changed, save_button(ui, changed))
-				.on_hover_text("Save (Ctrl+S); moving to another record saves too")
+				.on_hover_text(tr(
+					"Save (Ctrl+S); moving to another record saves too",
+				))
 				.clicked()
 			{
 				self.act("Saved", Entry::save);
@@ -1542,7 +1548,7 @@ Backup file: {}",
 					.color(ui.visuals().warn_fg_color));
 			}
 			if !changed && in_record {
-				ui.label("Saved");
+				ui.label(tr("Saved"));
 			}
 			if deleted {
 				ui.label(egui::RichText::new("DELETED")
@@ -1569,8 +1575,8 @@ Backup file: {}",
 
 	/// More: receive and make Epi Info 7 data packages.
 	fn package_items(&mut self, ui: &mut egui::Ui, local: bool) {
-		if ui.add_enabled(local, egui::Button::new("Receive a data package (.edp7)…"))
-			.on_hover_text("Records an Epi Info 7 office packaged for transport")
+		if ui.add_enabled(local, egui::Button::new(tr("Receive a data package (.edp7)…")))
+			.on_hover_text(tr("Records an Epi Info 7 office packaged for transport"))
 			.clicked()
 		{
 			self.files.show(
@@ -1583,7 +1589,7 @@ Backup file: {}",
 			);
 			ui.close();
 		}
-		if ui.add_enabled(local, egui::Button::new("Package for transport (.edp7)…"))
+		if ui.add_enabled(local, egui::Button::new(tr("Package for transport (.edp7)…")))
 			.on_hover_text(
 				"Records for another Epi Info office, encrypted with a password",
 			)
