@@ -148,6 +148,16 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] Recodes: add a range recode; rows fit the side panel; ✕ removes a
       value.
 - [ ] Save and reopen a dashboard: the cards come back.
+- [ ] Combined frequency: choose several Yes/No fields; the counts and
+      percentages use the selected records; highest-first and form order work.
+- [ ] Rates: try COUNT and SUM, a condition on each side, and a group;
+      change the multiplier. A zero denominator shows –.
+- [ ] Aberration detection: a spike after 35 flat days is flagged; the flat
+      days are not; the chart shows counts and thresholds; lag and baseline
+      can be changed and survive Save / reopen.
+- [ ] Open copies of Salmonellosis/TrainingCanvas.cvs7 and the Rates sample
+      .cvs7: combined-frequency and rates cards appear with their fields,
+      groups and filters, and refresh with the data; Save makes a .pgm.
 - [ ] Open both sample .map7 files: points and shaded areas appear; Save
 - [ ] Dashboard map: Dot density with One dot = 5 shows dots inside the areas and "One dot = 5 records".
 - [ ] Points map with Rings 5 km and group Facility: rings round facilities only; "k of N records within 5 km".

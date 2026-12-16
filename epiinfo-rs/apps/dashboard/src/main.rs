@@ -9,6 +9,7 @@
 mod cvs7;
 mod map7;
 mod model;
+mod surveillance;
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
@@ -689,7 +690,13 @@ impl App {
 					};
 					ui.add(img.max_width(card_w - 26.0));
 				}
-				if o.graphs.is_empty() && !o.text.is_empty() {
+				if (o.graphs.is_empty()
+					|| self.dash
+						.cards
+						.get(i)
+						.is_some_and(|c| c.kind == Kind::Aberration))
+					&& !o.text.is_empty()
+				{
 					card_text(ui, i, o);
 				}
 			}
@@ -1305,6 +1312,9 @@ fn edit_card(
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
 			}
+			Kind::CombinedFrequency | Kind::Rates | Kind::Aberration => {
+				changed |= surveillance_settings(ui, i, c, vars, dates);
+			}
 			Kind::Table => {
 				ui.label("Exposure (rows)");
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
@@ -1389,6 +1399,136 @@ fn edit_card(
 	(changed, browse)
 }
 
+fn surveillance_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	dates: &[String],
+) -> bool {
+	match c.kind {
+		Kind::CombinedFrequency => combined_settings(ui, i, c, vars),
+		Kind::Rates => rate_settings(ui, i, c, vars),
+		Kind::Aberration => aberration_settings(ui, i, c, vars, dates),
+		_ => false,
+	}
+}
+
+fn aberration_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+	dates: &[String],
+) -> bool {
+	let settings = &mut c.surveillance;
+	ui.label("Date field");
+	let mut changed = pick(ui, (i, "aberration_date"), &mut settings.date_field, dates, false);
+	ui.end_row();
+	ui.label("Count field");
+	changed |= pick(ui, (i, "aberration_count"), &mut settings.count_field, vars, true);
+	ui.end_row();
+	ui.label("Lag (days)");
+	changed |= ui.add(egui::DragValue::new(&mut settings.lag).range(0..=365)).changed();
+	ui.end_row();
+	ui.label("Baseline (days)");
+	changed |= ui.add(egui::DragValue::new(&mut settings.baseline).range(2..=3650)).changed();
+	ui.end_row();
+	changed
+}
+
+fn aggregate_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	label: &str,
+	spec: &mut surveillance::Aggregate,
+	vars: &[String],
+) -> bool {
+	let mut changed = false;
+	ui.label(format!("{label} field"));
+	changed |= pick(ui, (i, label), &mut spec.field, vars, false);
+	ui.end_row();
+	ui.label(format!("{label} aggregation"));
+	ui.horizontal(|ui| {
+		changed |= ui.selectable_value(&mut spec.sum, false, "COUNT").changed();
+		changed |= ui.selectable_value(&mut spec.sum, true, "SUM").changed();
+	});
+	ui.end_row();
+	ui.label(format!("{label} only where"));
+	changed |= ui
+		.add(egui::TextEdit::singleline(&mut spec.condition).desired_width(220.0))
+		.lost_focus();
+	ui.end_row();
+	changed
+}
+
+fn rate_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	let settings = &mut c.surveillance;
+	let mut changed = aggregate_settings(ui, i, "Numerator", &mut settings.numerator, vars);
+	changed |= aggregate_settings(ui, i, "Denominator", &mut settings.denominator, vars);
+	ui.label("Multiplier");
+	let before = settings.multiplier;
+	egui::ComboBox::from_id_salt((i, "multiplier"))
+		.selected_text(epi_data::number_text(before))
+		.show_ui(ui, |ui| {
+			for value in [100.0, 1_000.0, 100_000.0] {
+				ui.selectable_value(
+					&mut settings.multiplier,
+					value,
+					epi_data::number_text(value),
+				);
+			}
+		});
+	changed |= settings.multiplier != before;
+	ui.end_row();
+	ui.label("By group");
+	changed |= pick(ui, (i, "rate_group"), &mut settings.group, vars, true);
+	ui.end_row();
+	changed
+}
+
+fn toggle_field(fields: &mut Vec<String>, var: &str, chosen: bool) {
+	if chosen {
+		fields.push(var.into());
+	} else {
+		fields.retain(|field| field != var);
+	}
+}
+
+fn field_menu(ui: &mut egui::Ui, fields: &mut Vec<String>, vars: &[String]) -> bool {
+	let mut changed = false;
+	ui.menu_button("Choose fields…", |ui| {
+		for var in vars {
+			let mut chosen = fields.contains(var);
+			if ui.checkbox(&mut chosen, var).changed() {
+				toggle_field(fields, var, chosen);
+				changed = true;
+			}
+		}
+	});
+	changed
+}
+
+fn combined_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+	let mut changed = false;
+	ui.label("Fields");
+	ui.vertical(|ui| {
+		let fields = &mut c.surveillance.fields;
+		let menu = ui.push_id(("combined", i), |ui| field_menu(ui, fields, vars));
+		changed |= menu.inner;
+		ui.label(if fields.is_empty() {
+			"None selected".into()
+		} else {
+			fields.join(", ")
+		});
+		changed |= ui
+			.checkbox(&mut c.surveillance.high_to_low, "Highest count first")
+			.changed();
+	});
+	ui.end_row();
+	changed
+}
+
 fn clock() -> String {
 	let secs = std::time::SystemTime::now()
 		.duration_since(std::time::UNIX_EPOCH)
@@ -1418,7 +1558,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 				epi_graph::svg(g, epi_graph::Theme::Light, 900.0, 480.0)
 			));
 		}
-		if o.graphs.is_empty() && !o.text.is_empty() {
+		if (o.graphs.is_empty() || c.kind == Kind::Aberration) && !o.text.is_empty() {
 			body.push_str(&format!("<pre>{}</pre>", esc(&o.text)));
 		}
 		body.push_str("</section>\n");
@@ -1541,9 +1681,9 @@ fn loading(ui: &mut egui::Ui, name: &str) {
 /// The canvas menu's groups, as Epi Info 7's Visual Dashboard has them.
 const GADGETS: &[(&str, &[Kind])] = &[
 	("Statistics", &[Kind::Frequency, Kind::Means]),
-	("Tables", &[Kind::Table, Kind::List]),
+	("Tables", &[Kind::Table, Kind::CombinedFrequency, Kind::Rates, Kind::List]),
 	("Advanced Statistics", &[Kind::Logistic, Kind::Linear]),
-	("Charts", &[Kind::Chart]),
+	("Charts", &[Kind::Chart, Kind::Aberration]),
 	("Maps", &[Kind::Map]),
 ];
 

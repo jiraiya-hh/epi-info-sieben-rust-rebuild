@@ -26,6 +26,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   or month.
   Save keeps them as a .pgm beside the original. Street backgrounds stay
   off until you choose them.
+- Dashboard adds Combined frequency, Rates and Aberration detection cards.
+  Rates can use groups, conditions and multipliers. Aberration detection
+  flags days more than two standard deviations above their baseline.
+  Opening an Epi Info 7 dashboard brings over combined-frequency and rates
+  gadgets, including their filters.
 
 ## Release notes for 0.1.15
 

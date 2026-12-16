@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
 	Frequency,
+	CombinedFrequency,
+	Rates,
+	Aberration,
 	Table,
 	Means,
 	Chart,
@@ -26,8 +29,11 @@ pub enum Kind {
 }
 
 impl Kind {
-	pub const ALL: [Kind; 8] = [
+	pub const ALL: [Kind; 11] = [
 		Kind::Frequency,
+		Kind::CombinedFrequency,
+		Kind::Rates,
+		Kind::Aberration,
 		Kind::Table,
 		Kind::Means,
 		Kind::Chart,
@@ -40,6 +46,9 @@ impl Kind {
 	pub fn label(self) -> &'static str {
 		match self {
 			Kind::Frequency => "Frequency",
+			Kind::CombinedFrequency => "Combined frequency",
+			Kind::Rates => "Rates",
+			Kind::Aberration => "Aberration detection",
 			Kind::Table => "Table (2×2 / M×N)",
 			Kind::Means => "Means",
 			Kind::Chart => "Chart",
@@ -73,6 +82,7 @@ pub const CHARTS: [&str; 9] = [
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
 	pub growth: epi_analysis::program::parser::GrowthSettings,
+	pub surveillance: crate::surveillance::Settings,
 	pub kind: Kind,
 	/// The variable (Frequency, Means, Chart), exposure (Table), or the
 	/// variables, space-separated (List).
@@ -118,6 +128,7 @@ impl Card {
 		};
 		Card {
 			growth: Default::default(),
+			surveillance: Default::default(),
 			kind,
 			a: String::new(),
 			b: String::new(),
@@ -146,6 +157,15 @@ impl Card {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {
 			Kind::Frequency => format!("Frequency of {a}"),
+			Kind::CombinedFrequency => "Combined frequency".into(),
+			Kind::Rates if self.surveillance.group.is_empty() => "Rates".into(),
+			Kind::Rates => format!("Rates by {}", self.surveillance.group),
+			Kind::Aberration => {
+				format!(
+					"Aberration detection by {}",
+					self.surveillance.date_field.trim()
+				)
+			}
 			Kind::Table => format!("{a} by {b}"),
 			Kind::Means if b.is_empty() => format!("Mean {a}"),
 			Kind::Means => format!("Mean {a} by {b}"),
@@ -213,7 +233,32 @@ impl Card {
 				_ => None,
 			};
 		}
+		if self.kind == Kind::CombinedFrequency && self.surveillance.fields.is_empty() {
+			return Some("choose at least one field");
+		}
+		if self.kind == Kind::Rates
+			&& (self.surveillance.numerator.field.trim().is_empty()
+				|| self.surveillance.denominator.field.trim().is_empty())
+		{
+			return Some("choose numerator and denominator fields");
+		}
+		if self.kind == Kind::Rates
+			&& (!self.surveillance.multiplier.is_finite()
+				|| self.surveillance.multiplier <= 0.0)
+		{
+			return Some("enter a multiplier greater than zero");
+		}
+		if self.kind == Kind::Aberration {
+			return if self.surveillance.date_field.trim().is_empty() {
+				Some("choose a date field")
+			} else if self.surveillance.baseline < 2 {
+				Some("choose a baseline of at least 2 days")
+			} else {
+				None
+			};
+		}
 		match (self.kind, self.a.trim().is_empty(), self.b.trim().is_empty()) {
+			(Kind::CombinedFrequency | Kind::Rates, _, _) => None,
 			(Kind::Logistic | Kind::Linear, true, _) => Some("choose the outcome"),
 			(Kind::Logistic | Kind::Linear, _, true) => {
 				Some("add at least one exposure")
@@ -293,6 +338,7 @@ impl Card {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {
 			Kind::Frequency => format!("FREQ {a}"),
+			Kind::CombinedFrequency | Kind::Rates | Kind::Aberration => String::new(),
 			Kind::Table => format!("TABLES {a} {b}"),
 			Kind::Means if b.is_empty() => format!("MEANS {a}"),
 			Kind::Means => format!("MEANS {a} {b}"),
@@ -1076,6 +1122,28 @@ fn map_times(s: &Session, c: &Card) -> Vec<Date> {
 		.unwrap_or_default()
 }
 
+fn restore_filter(s: &mut Session, canvas: &str) {
+	let _ = s.run(&parse("SELECT").unwrap_or_default());
+	if !canvas.is_empty() {
+		let _ = parse(&format!("SELECT {canvas}")).map(|p| s.run(&p));
+	}
+}
+
+fn apply_recodes(s: &mut Session, recodes: &[Recode]) -> Vec<Option<String>> {
+	// one that cannot run is reported, not fatal
+	recodes.iter()
+		.map(|r| {
+			match r.problem() {
+				Some(p) => Err(p),
+				None => parse(&r.statements())
+					.map_err(|e| e.message)
+					.and_then(|p| s.run(&p).map_err(|e| e.message)),
+			}
+			.err()
+		})
+		.collect()
+}
+
 impl Dashboard {
 	fn read_line(&self) -> String {
 		let f = self.form.trim();
@@ -1120,7 +1188,9 @@ impl Dashboard {
 			if !own.is_empty() {
 				p.push_str(&format!("{CARD_FILTER_MARK}\nSELECT {own}\n"));
 			}
-			if let Some(comment) = time_comment(c) {
+			if let Some(comment) =
+				time_comment(c).or_else(|| crate::surveillance::comment(c))
+			{
 				p.push_str(&format!("{comment}\n"));
 			}
 			p.push_str(&c.command());
@@ -1188,6 +1258,11 @@ impl Dashboard {
 
 	/// Read a saved dashboard (or any program with READ and card commands).
 	pub fn from_program(src: &str) -> Result<Dashboard, String> {
+		enum Event<'a> {
+			Statement(&'a epi_analysis::program::Located),
+			Surveillance(Box<Card>),
+		}
+
 		let prog = parse(src).map_err(|e| e.to_string())?;
 		let lines: Vec<&str> = src.lines().collect();
 		let mut d = Dashboard::default();
@@ -1199,10 +1274,25 @@ impl Dashboard {
 				d.recodes.push(r);
 			}
 		}
+		let mut events: Vec<(usize, Event)> =
+			prog.iter().map(|s| (s.line, Event::Statement(s))).collect();
+		events.extend(lines.iter().enumerate().filter_map(|(i, line)| {
+			crate::surveillance::from_comment(line)
+				.map(|c| (i + 1, Event::Surveillance(Box::new(c))))
+		}));
+		events.sort_by_key(|(line, _)| *line);
 		// a SELECT under the card mark belongs to the next card; any other
 		// is the dashboard's filter (set once, then restored after cards)
 		let mut pending: Option<String> = None;
-		for s in &prog {
+		for (_, event) in events {
+			let s = match event {
+				Event::Surveillance(mut c) => {
+					c.filter = pending.take().unwrap_or_default();
+					d.cards.push(*c);
+					continue;
+				}
+				Event::Statement(s) => s,
+			};
 			let card_filter = pending.take();
 			match &s.stmt {
 				Stmt::Read { path, what, .. } => {
@@ -1268,17 +1358,7 @@ impl Dashboard {
 			ReadPreview::for_refresh(cache, path, table).map_err(|e| e.to_string())?;
 		s.run(&read).map_err(|e| e.message)?;
 		let total = s.data.as_ref().map_or(0, |d| d.rows());
-		// the recoded variables (one that cannot run is reported, not fatal)
-		let mut recode_errors = Vec::new();
-		for r in &self.recodes {
-			let res = match r.problem() {
-				Some(p) => Err(p),
-				None => parse(&r.statements())
-					.map_err(|e| e.message)
-					.and_then(|p| s.run(&p).map_err(|e| e.message)),
-			};
-			recode_errors.push(res.err());
-		}
+		let recode_errors = apply_recodes(&mut s, &self.recodes);
 		let (vars, date_vars) = variable_names(&s);
 		let canvas = self.filter.trim();
 		let select = |s: &mut Session, cond: &str| -> Result<(), String> {
@@ -1318,9 +1398,18 @@ impl Dashboard {
 					error: Some(format!("This card's filter: {e}")),
 					..Default::default()
 				});
-				let _ = s.run(&parse("SELECT").unwrap_or_default());
-				if !canvas.is_empty() {
-					let _ = select(&mut s, canvas);
+				restore_filter(&mut s, canvas);
+				continue;
+			}
+			if crate::surveillance::is_card(c.kind) {
+				cards.push(CardOut {
+					children,
+					groups,
+					times,
+					..crate::surveillance::run(&s, c)
+				});
+				if !own.is_empty() {
+					restore_filter(&mut s, canvas);
 				}
 				continue;
 			}
@@ -1353,10 +1442,7 @@ impl Dashboard {
 				error: result.err(),
 			});
 			if !own.is_empty() {
-				let _ = s.run(&parse("SELECT").unwrap_or_default());
-				if !canvas.is_empty() {
-					let _ = select(&mut s, canvas);
-				}
+				restore_filter(&mut s, canvas);
 			}
 		}
 		Ok(Results { total, shown, cards, vars, date_vars, recode_errors })
