@@ -25,6 +25,26 @@ pub fn viewport() -> eframe::egui::ViewportBuilder {
 		.with_app_id("epi-info")
 }
 
+/// The one-line egret that writes "epi" (user01's drawing), `height` points
+/// tall, in the theme's title colour. The picture is a white mask; the tint
+/// gives it its colour, so it reads in light and dark themes alike.
+pub fn line_logo(ui: &mut eframe::egui::Ui, height: f32) -> eframe::egui::Response {
+	use eframe::egui;
+	let id = egui::Id::unique("epi-line-logo");
+	let texture = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(id));
+	let texture = texture.unwrap_or_else(|| {
+		let png = include_bytes!("../assets/app-icon/epi-line-logo.png");
+		let icon = eframe::icon_data::from_png_bytes(png).unwrap_or_default();
+		let size = [icon.width as usize, icon.height as usize];
+		let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
+		let t = ui.ctx().load_texture("epi-line-logo", image, egui::TextureOptions::LINEAR);
+		ui.ctx().data_mut(|d| d.insert_temp(id, t.clone()));
+		t
+	});
+	let size = texture.size_vec2() * (height / texture.size_vec2().y);
+	ui.add(egui::Image::new((texture.id(), size)).tint(ui.visuals().hyperlink_color))
+}
+
 pub fn text_box<'a>(
 	ui: &eframe::egui::Ui,
 	text: &'a mut dyn eframe::egui::TextBuffer,

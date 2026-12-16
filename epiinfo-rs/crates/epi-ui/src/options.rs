@@ -53,6 +53,7 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 			.collapsible(false)
 			.resizable(false)
 			.show(ctx, |ui| {
+				crate::line_logo(ui, 72.0);
 				ui.label(concat!("Version ", env!("CARGO_PKG_VERSION")));
 				ui.label(concat!("Licence  ", env!("CARGO_PKG_LICENSE")));
 				ui.label(tr("An independent rebuild. CDC does not make or support Sieben."));

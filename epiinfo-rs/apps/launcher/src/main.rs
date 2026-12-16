@@ -378,20 +378,28 @@ impl App {
 	fn home_column(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		let short = ui.available_height() < 500.0;
 		ui.add_space(if short { 4.0 } else { 12.0 });
-		// the name at the top left, where Epi Info 7 has its logo
-		ui.label(egui::RichText::new("Epi Info Sieben").heading().color(accent(ui)));
-		ui.label(egui::RichText::new(format!(
-			"{} · {}",
-			tr("Epi Info 7, rebuilt in Rust · Windows, Mac and Linux"),
-			env!("CARGO_PKG_VERSION")
-		))
-		.size(epi_ui::fonts::SMALL)
-		.weak());
-		ui.add_space(if short { 4.0 } else { 12.0 });
+		// the egret and the name at the top left, where Epi Info 7 has its logo
+		ui.horizontal(|ui| {
+			epi_ui::line_logo(ui, if short { 36.0 } else { 48.0 });
+			ui.vertical(|ui| {
+				ui.label(egui::RichText::new("Epi Info Sieben")
+					.heading()
+					.color(accent(ui)));
+				ui.label(egui::RichText::new(format!(
+					"{} · {}",
+					tr("Epi Info 7, rebuilt in Rust · Windows, Mac and Linux"),
+					env!("CARGO_PKG_VERSION")
+				))
+				.size(epi_ui::fonts::SMALL)
+				.weak());
+			});
+		});
+		ui.add_space(if short { 4.0 } else { 8.0 });
 
 		self.tool_tiles(ui);
 
-		ui.add_space(8.0);
+		// the Analyze Data band's padding already spaces Recent projects
+		ui.add_space(2.0);
 		ui.horizontal(|ui| {
 			epi_ui::section(ui, tr("Recent projects"));
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -474,7 +482,6 @@ impl App {
 			Look::Buttons => 28.0,
 		};
 		let compact = look == Look::Buttons;
-		let grid_width = columns as f32 * width + (columns - 1) as f32 * gap;
 		let mut picked = None;
 		for group in [&[0, 1][..], &[4, 5][..]] {
 			for row in group.chunks(columns) {
@@ -482,6 +489,8 @@ impl App {
 				ui.add_space(gap);
 			}
 		}
+		// the band's own padding spaces it from the cards above
+		ui.add_space(-gap / 2.0);
 		// the Analyze Data band
 		let label = egui::RichText::new(tr("Analyze Data"))
 			.heading()
@@ -493,23 +502,26 @@ impl App {
 		} else {
 			egui::Color32::from_rgb(0xE6, 0xE7, 0xE8)
 		};
-		egui::Frame::new().fill(band).inner_margin(egui::Margin::symmetric(0, 6)).show(
-			ui,
-			|ui| {
-				ui.set_width(grid_width);
-				ui.vertical_centered(|ui| {
-					ui.label(label);
-				});
-				ui.add_space(4.0);
-				for (n, row) in [2, 3].chunks(columns).enumerate() {
-					if n > 0 {
-						ui.add_space(gap);
-					}
-					picked = Self::tile_row(ui, row, width, tall, look)
-						.or(picked);
-				}
-			},
-		);
+		// the band runs across the whole window (no ends showing), with
+		// room above the label and below the tiles so the cards breathe
+		let pad = if compact { 6.0 } else { 12.0 };
+		let behind = ui.painter().add(egui::Shape::Noop);
+		let top = ui.cursor().top();
+		ui.add_space(pad);
+		ui.vertical_centered(|ui| {
+			ui.label(label);
+		});
+		ui.add_space(if compact { 4.0 } else { 6.0 });
+		for (n, row) in [2, 3].chunks(columns).enumerate() {
+			if n > 0 {
+				ui.add_space(gap);
+			}
+			picked = Self::tile_row(ui, row, width, tall, look).or(picked);
+		}
+		ui.add_space(pad);
+		let across = ui.ctx().content_rect().x_range();
+		let rect = egui::Rect::from_x_y_ranges(across, top..=ui.cursor().top());
+		ui.painter().set(behind, egui::Shape::rect_filled(rect, 0.0, band));
 		if let Some(t) = picked {
 			self.start(t, None);
 		}
@@ -607,24 +619,21 @@ impl App {
 		tool_icon(ui, i, centre, 18.0);
 		// the title in its icon's colour (deep tones: light theme only)
 		let colour = if v.dark_mode { accent(ui) } else { ICONS[i].1 };
-		let title = egui::RichText::new(tr(t.title))
-			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
-			.size(epi_ui::fonts::SECTION)
-			.color(colour);
+		// the title's middle level with the icon's middle; a two-line title
+		// (Nutritional Anthropometry) grows from there, never above the tile
+		let font = egui::FontId::new(
+			epi_ui::fonts::SECTION,
+			egui::FontFamily::Name(epi_ui::fonts::BOLD.into()),
+		);
+		let wrap = rect.right() - 8.0 - (rect.left() + 52.0);
+		let title = ui.painter().layout(tr(t.title).to_string(), font, colour, wrap);
+		let top = (centre.y - title.size().y / 2.0).max(rect.top() + 6.0);
+		let bottom = top + title.size().y;
+		ui.painter().galley(egui::pos2(rect.left() + 52.0, top), title, colour);
 		let weak = v.weak_text_color();
-		let title_rect = egui::Rect::from_min_max(
-			egui::pos2(rect.left() + 52.0, rect.top() + 8.0),
-			egui::pos2(rect.right() - 8.0, rect.top() + 52.0),
-		);
-		let mut heading = ui.new_child(
-			egui::UiBuilder::new()
-				.max_rect(title_rect)
-				.layout(egui::Layout::top_down(egui::Align::LEFT)),
-		);
-		heading.add(egui::Label::new(title).selectable(false).wrap());
 		let what = egui::RichText::new(tr(t.what)).size(epi_ui::fonts::SMALL).color(weak);
-		// a two-line title (Nutritional Anthropometry) pushes the description down
-		let below = (heading.min_rect().bottom() + 6.0).max(rect.top() + 50.0);
+		// a two-line title pushes the description down
+		let below = (bottom + 6.0).max(rect.top() + 50.0);
 		let text = egui::Rect::from_min_max(
 			egui::pos2(rect.left() + 12.0, below),
 			rect.max - egui::vec2(12.0, 8.0),
