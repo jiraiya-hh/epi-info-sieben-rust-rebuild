@@ -4,6 +4,7 @@
 use crate::record_import::Lock;
 use eframe::egui;
 use epi_data::project::{FieldType, Form, PackageChoice, Project};
+use epi_ui::lang::tr;
 use std::path::Path;
 
 pub struct PackageExport {
@@ -39,10 +40,10 @@ impl PackageExport {
 	/// Why the package cannot be made yet, if it cannot.
 	fn problem(&self) -> Option<String> {
 		if self.lock.password.is_empty() {
-			return Some("Type a password.".into());
+			return Some(tr("Type a password.").into());
 		}
 		if self.lock.password != self.confirm {
-			return Some("The two passwords are not the same.".into());
+			return Some(tr("The two passwords are not the same.").into());
 		}
 		self.lock.options().err()
 	}
@@ -79,22 +80,20 @@ impl PackageExport {
 		let mut action = Action::KeepOpen;
 		let modal = egui::Modal::new(egui::Id::unique("package-export")).show(ctx, |ui| {
 			ui.set_width(460.0);
-			ui.heading("Package for transport");
-			ui.label(format!(
-				"Records of {}, encrypted, for another Epi Info office.",
-				form.name
-			));
+			ui.heading(tr("Package for transport"));
+			ui.label(tr("Records of {form}, encrypted, for another Epi Info office.")
+				.replace("{form}", &form.name));
 			ui.horizontal(|ui| {
-				ui.radio_value(&mut self.only_current, false, "All records");
+				ui.radio_value(&mut self.only_current, false, tr("All records"));
 				ui.add_enabled_ui(self.current.is_some(), |ui| {
 					ui.radio_value(
 						&mut self.only_current,
 						true,
-						"This record only",
+						tr("This record only"),
 					);
 				});
 			});
-			ui.label("Tick what to leave out (e.g. names, phone numbers):");
+			ui.label(tr("Tick what to leave out (e.g. names, phone numbers):"));
 			egui::ScrollArea::vertical()
 				.max_height(220.0)
 				.show(ui, |ui| self.fields_ui(ui, form));
@@ -113,13 +112,13 @@ impl PackageExport {
 
 	fn buttons_ui(&mut self, ui: &mut egui::Ui, action: &mut Action) {
 		ui.horizontal(|ui| {
-			if ui.button("Save package…").clicked() {
+			if ui.button(tr("Save package…")).clicked() {
 				self.error = self.problem();
 				if self.error.is_none() {
 					*action = Action::Save;
 				}
 			}
-			if ui.button("Cancel").clicked() {
+			if ui.button(tr("Cancel")).clicked() {
 				*action = Action::Cancel;
 			}
 		});
@@ -157,16 +156,16 @@ impl PackageExport {
 
 	fn password_ui(&mut self, ui: &mut egui::Ui) {
 		egui::Grid::new("package-password").num_columns(2).show(ui, |ui| {
-			ui.label("Password");
+			ui.label(tr("Password"));
 			ui.add(egui::TextEdit::singleline(&mut self.lock.password).password(true));
 			ui.end_row();
-			ui.label("Again");
+			ui.label(tr("Again"));
 			ui.add(egui::TextEdit::singleline(&mut self.confirm).password(true));
 			ui.end_row();
 		});
-		ui.label(
+		ui.label(tr(
 			"The receiver needs this password. Send it another way, not with the file.",
-		);
+		));
 		self.lock.advanced_ui(ui);
 	}
 }

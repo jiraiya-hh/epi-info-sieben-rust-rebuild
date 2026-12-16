@@ -418,3 +418,38 @@ Fields to show in matches (optional),Campos que mostrar en los resultados (opcio
 Run even if this record already matches (ALWAYS),Ejecutar aunque este registro ya coincida (ALWAYS),review
 Commands,Comandos,review
 Insert,Insertar,EI7
+Type a password.,Escriba una contraseña.,review
+The two passwords are not the same.,Las dos contraseñas no coinciden.,review
+Package for transport,Paquete para transporte,EI7
+"Records of {form}, encrypted, for another Epi Info office.","Registros de {form}, cifrados, para otra oficina de Epi Info.",review
+This record only,Solo este registro,review
+"Tick what to leave out (e.g. names, phone numbers):","Marque lo que desea omitir (p. ej., nombres, números de teléfono):",review
+Save package…,Guardar paquete…,review
+Again,Repetir,review
+"The receiver needs this password. Send it another way, not with the file.","El destinatario necesita esta contraseña. Envíela por otro medio, no con el archivo.",review
+Advanced,Avanzado,EI7
+Only if both offices set their own in Epi Info 7.,Solo si ambas oficinas establecieron sus propios valores en Epi Info 7.,review
+Salt (32 characters),Sal (32 caracteres),review
+Init vector (16 characters),Vector de inicialización (16 caracteres),review
+Iterations (1–100),Iteraciones (1–100),review
+Iterations must be a number from 1 to 100.,Las iteraciones deben ser un número de 1 a 100.,review
+The source project has no forms.,El proyecto de origen no tiene formularios.,review
+The package has no forms.,El paquete no tiene formularios.,review
+Could not preview the import: {error},No se pudo obtener una vista previa de la importación: {error},review
+Preview the import first.,Obtenga primero una vista previa de la importación.,review
+Open the package first.,Abra primero el paquete.,review
+Import records from Epi Info 7,Importar registros de Epi Info 7,review
+Receive a data package,Recibir un paquete de datos,review
+From {file},De {file},review
+Into {form},En {form},review
+Records match by GlobalRecordId.,Los registros se comparan por GlobalRecordId.,review
+Matching records,Registros coincidentes,review
+Update,Actualizar,EI7
+New records,Registros nuevos,review
+Append,Anexar,EI7
+Back up and import,Hacer copia de seguridad e importar,review
+"Will add {added}, update {updated}, skip {skipped}.","Se añadirán {added}, se actualizarán {updated}, se omitirán {skipped}.",review
+Fields left out: {fields},Campos omitidos: {fields},review
+{count} record(s) skipped because a unique field value is already used.,{count} registro(s) omitido(s) porque ya se usa un valor de campo único.,review
+Values the package leaves empty do not change what is here.,Los valores que el paquete deja vacíos no cambian los existentes.,review
+Import first makes a backup of this project.,La importación primero hace una copia de seguridad de este proyecto.,review

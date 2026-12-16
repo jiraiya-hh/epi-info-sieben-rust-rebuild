@@ -5,6 +5,7 @@ use eframe::egui;
 use epi_data::edp7::{self, CryptoOptions, DataPackage};
 use epi_data::project::{FormMerge, ImportRules, Project};
 use epi_data::DataError;
+use epi_ui::lang::tr;
 use std::path::{Path, PathBuf};
 
 /// Where the records come from.
@@ -43,16 +44,16 @@ impl Lock {
 	/// CDC's advanced settings, folded: only if the sender changed them.
 	pub fn advanced_ui(&mut self, ui: &mut egui::Ui) {
 		let lock = self;
-		egui::CollapsingHeader::new("Advanced").default_open(false).show(ui, |ui| {
-			ui.label("Only if both offices set their own in Epi Info 7.");
+		egui::CollapsingHeader::new(tr("Advanced")).default_open(false).show(ui, |ui| {
+			ui.label(tr("Only if both offices set their own in Epi Info 7."));
 			egui::Grid::new("package-advanced").num_columns(2).show(ui, |ui| {
-				ui.label("Salt (32 characters)");
+				ui.label(tr("Salt (32 characters)"));
 				ui.text_edit_singleline(&mut lock.salt);
 				ui.end_row();
-				ui.label("Init vector (16 characters)");
+				ui.label(tr("Init vector (16 characters)"));
 				ui.text_edit_singleline(&mut lock.init_vector);
 				ui.end_row();
-				ui.label("Iterations (1–100)");
+				ui.label(tr("Iterations (1–100)"));
 				ui.text_edit_singleline(&mut lock.iterations);
 				ui.end_row();
 			});
@@ -62,7 +63,8 @@ impl Lock {
 	pub fn options(&self) -> Result<CryptoOptions<'_>, String> {
 		let iterations = match self.iterations.trim() {
 			"" => 4,
-			t => t.parse().map_err(|_| "Iterations must be a number from 1 to 100.")?,
+			t => t.parse()
+				.map_err(|_| tr("Iterations must be a number from 1 to 100."))?,
 		};
 		Ok(CryptoOptions {
 			salt: some(&self.salt),
@@ -96,7 +98,9 @@ impl RecordImport {
 		let db = Project::import_mdb(path, &scratch.path().join("source.db"))?;
 		let forms = db.form_names()?;
 		if forms.is_empty() {
-			return Err(DataError::Format("The source project has no forms.".into()));
+			return Err(DataError::Format(
+				tr("The source project has no forms.").into(),
+			));
 		}
 		let mut import = Self::new(Source::Project { db, _scratch: scratch }, path, target);
 		import.set_forms(forms);
@@ -137,7 +141,7 @@ impl RecordImport {
 		});
 		match read {
 			Ok(p) if p.forms.is_empty() => {
-				self.error = Some("The package has no forms.".into())
+				self.error = Some(tr("The package has no forms.").into())
 			}
 			Ok(p) => {
 				let forms = p.forms.iter().map(|f| f.name.clone()).collect();
@@ -168,7 +172,8 @@ impl RecordImport {
 		match report {
 			Ok(report) => self.preview = Some(report),
 			Err(err) => {
-				self.error = Some(format!("Could not preview the import: {err}"))
+				self.error = Some(tr("Could not preview the import: {error}")
+					.replace("{error}", &err.to_string()))
 			}
 		}
 	}
@@ -177,7 +182,7 @@ impl RecordImport {
 		let preview = self
 			.preview
 			.take()
-			.ok_or_else(|| DataError::Format("Preview the import first.".into()))?;
+			.ok_or_else(|| DataError::Format(tr("Preview the import first.").into()))?;
 		match &self.source {
 			Source::Project { db, .. } => dest.apply_import(
 				db,
@@ -193,7 +198,7 @@ impl RecordImport {
 				backup,
 			),
 			Source::Package { package: None, .. } => {
-				Err(DataError::Format("Open the package first.".into()))
+				Err(DataError::Format(tr("Open the package first.").into()))
 			}
 		}
 	}
@@ -207,13 +212,13 @@ impl RecordImport {
 		let modal = egui::Modal::new(egui::Id::unique("record-import")).show(ctx, |ui| {
 			ui.set_width(440.0);
 			ui.heading(match self.source {
-				Source::Project { .. } => "Import records from Epi Info 7",
-				Source::Package { .. } => "Receive a data package",
+				Source::Project { .. } => tr("Import records from Epi Info 7"),
+				Source::Package { .. } => tr("Receive a data package"),
 			});
 			let file = self.path.file_name().unwrap_or(self.path.as_os_str());
-			ui.label(format!("From {}", file.to_string_lossy()))
+			ui.label(tr("From {file}").replace("{file}", &file.to_string_lossy()))
 				.on_hover_text(self.path.display().to_string());
-			ui.label(format!("Into {}", self.target));
+			ui.label(tr("Into {form}").replace("{form}", &self.target));
 			if self.locked() {
 				self.lock_ui(ui, &mut action);
 			} else {
@@ -230,7 +235,7 @@ impl RecordImport {
 	/// The package's password (and, folded, CDC's advanced settings).
 	fn lock_ui(&mut self, ui: &mut egui::Ui, action: &mut Action) {
 		let Source::Package { lock, .. } = &mut self.source else { return };
-		ui.label("Password");
+		ui.label(tr("Password"));
 		let field = ui.add(egui::TextEdit::singleline(&mut lock.password).password(true));
 		// the cursor starts in the password, but may move to Advanced
 		if ui.memory(|m| m.focused().is_none()) {
@@ -240,10 +245,10 @@ impl RecordImport {
 		lock.advanced_ui(ui);
 		self.error_ui(ui);
 		ui.horizontal(|ui| {
-			if ui.button("Open").clicked() || entered {
+			if ui.button(tr("Open")).clicked() || entered {
 				self.unlock();
 			}
-			if ui.button("Cancel").clicked() {
+			if ui.button(tr("Cancel")).clicked() {
 				*action = Action::Cancel;
 			}
 		});
@@ -265,15 +270,15 @@ impl RecordImport {
 					ui.selectable_value(&mut self.selected, i, name);
 				}
 			});
-		ui.label("Records match by GlobalRecordId.");
+		ui.label(tr("Records match by GlobalRecordId."));
 		egui::Grid::new("import-rules").show(ui, |ui| {
-			ui.label("Matching records");
-			ui.radio_value(&mut self.rules.update_matches, true, "Update");
-			ui.radio_value(&mut self.rules.update_matches, false, "Skip");
+			ui.label(tr("Matching records"));
+			ui.radio_value(&mut self.rules.update_matches, true, tr("Update"));
+			ui.radio_value(&mut self.rules.update_matches, false, tr("Skip"));
 			ui.end_row();
-			ui.label("New records");
-			ui.radio_value(&mut self.rules.append_new, true, "Append");
-			ui.radio_value(&mut self.rules.append_new, false, "Skip");
+			ui.label(tr("New records"));
+			ui.radio_value(&mut self.rules.append_new, true, tr("Append"));
+			ui.radio_value(&mut self.rules.append_new, false, tr("Skip"));
 			ui.end_row();
 		});
 		if previous != (self.selected, self.rules) {
@@ -283,17 +288,17 @@ impl RecordImport {
 		self.preview_ui(ui);
 		self.error_ui(ui);
 		ui.horizontal(|ui| {
-			if ui.button("Preview").clicked() {
+			if ui.button(tr("Preview")).clicked() {
 				self.preview(dest);
 			}
 			let changes =
 				self.preview.as_ref().is_some_and(|p| p.added + p.updated > 0);
-			if ui.add_enabled(changes, egui::Button::new("Back up and import"))
+			if ui.add_enabled(changes, egui::Button::new(tr("Back up and import")))
 				.clicked()
 			{
 				*action = Action::Apply;
 			}
-			if ui.button("Cancel").clicked() {
+			if ui.button(tr("Cancel")).clicked() {
 				*action = Action::Cancel;
 			}
 		});
@@ -301,25 +306,24 @@ impl RecordImport {
 
 	fn preview_ui(&self, ui: &mut egui::Ui) {
 		let Some(p) = &self.preview else { return };
-		ui.strong(format!(
-			"Will add {}, update {}, skip {}.",
-			p.added,
-			p.updated,
-			p.skipped()
-		));
+		ui.strong(tr("Will add {added}, update {updated}, skip {skipped}.")
+			.replace("{added}", &p.added.to_string())
+			.replace("{updated}", &p.updated.to_string())
+			.replace("{skipped}", &p.skipped().to_string()));
 		if !p.fields_left_out.is_empty() {
-			ui.label(format!("Fields left out: {}", p.fields_left_out.join(", ")));
+			ui.label(tr("Fields left out: {fields}")
+				.replace("{fields}", &p.fields_left_out.join(", ")));
 		}
 		if !p.clashes.is_empty() {
-			ui.label(format!(
-				"{} record(s) skipped because a unique field value is already used.",
-				p.clashes.len()
-			));
+			ui.label(
+				tr("{count} record(s) skipped because a unique field value is already used.")
+					.replace("{count}", &p.clashes.len().to_string()),
+			);
 		}
 		if matches!(self.source, Source::Package { .. }) {
-			ui.label("Values the package leaves empty do not change what is here.");
+			ui.label(tr("Values the package leaves empty do not change what is here."));
 		}
-		ui.label("Import first makes a backup of this project.");
+		ui.label(tr("Import first makes a backup of this project."));
 	}
 }
 

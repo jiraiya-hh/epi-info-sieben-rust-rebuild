@@ -418,3 +418,38 @@ Fields to show in matches (optional),Campos a mostrar nas correspondências (opc
 Run even if this record already matches (ALWAYS),Executar mesmo se este registro já corresponder (ALWAYS),review
 Commands,Comandos,review
 Insert,Inserir,EI7
+Type a password.,Digite uma senha.,review
+The two passwords are not the same.,As duas senhas não são iguais.,review
+Package for transport,Comprimir para enviar,EI7
+"Records of {form}, encrypted, for another Epi Info office.","Registros de {form}, criptografados, para outro escritório do Epi Info.",review
+This record only,Apenas este registro,review
+"Tick what to leave out (e.g. names, phone numbers):","Marque o que deve ser omitido (ex.: nomes, números de telefone):",review
+Save package…,Salvar pacote…,review
+Again,Repetir,review
+"The receiver needs this password. Send it another way, not with the file.","O destinatário precisa desta senha. Envie-a por outro meio, não com o arquivo.",review
+Advanced,Avançado,EI7
+Only if both offices set their own in Epi Info 7.,Somente se ambos os escritórios definiram seus próprios valores no Epi Info 7.,review
+Salt (32 characters),Sal (32 caracteres),review
+Init vector (16 characters),Vetor de inicialização (16 caracteres),review
+Iterations (1–100),Iterações (1–100),review
+Iterations must be a number from 1 to 100.,As iterações devem ser um número de 1 a 100.,review
+The source project has no forms.,O projeto de origem não tem formulários.,review
+The package has no forms.,O pacote não tem formulários.,review
+Could not preview the import: {error},Não foi possível visualizar a importação: {error},review
+Preview the import first.,Visualize a importação primeiro.,review
+Open the package first.,Abra o pacote primeiro.,review
+Import records from Epi Info 7,Importar registros do Epi Info 7,review
+Receive a data package,Receber um pacote de dados,review
+From {file},De {file},review
+Into {form},Em {form},review
+Records match by GlobalRecordId.,Os registros correspondem por GlobalRecordId.,review
+Matching records,Registros correspondentes,review
+Update,Atualizar,EI7
+New records,Novos registros,review
+Append,Acrescentar,EI7
+Back up and import,Fazer backup e importar,review
+"Will add {added}, update {updated}, skip {skipped}.","Serão adicionados {added}, atualizados {updated}, omitidos {skipped}.",review
+Fields left out: {fields},Campos omitidos: {fields},review
+{count} record(s) skipped because a unique field value is already used.,{count} registro(s) omitido(s) porque um valor de campo exclusivo já está em uso.,review
+Values the package leaves empty do not change what is here.,Os valores deixados vazios pelo pacote não alteram os existentes.,review
+Import first makes a backup of this project.,A importação primeiro faz um backup deste projeto.,review
