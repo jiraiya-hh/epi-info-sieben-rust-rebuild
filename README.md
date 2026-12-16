@@ -1,4 +1,11 @@
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="epiinfo-rs/docs/brand/egret-line-light.png">
+    <img src="epiinfo-rs/docs/brand/egret-line-blue.png" width="64" alt="The one-line egret that writes epi">
+  </picture>
+</p>
+
+<p align="center">
   <img src="epiinfo-rs/packaging/linux/icons/epi-info-sieben-256.png" width="128" alt="Epi Info Sieben's icon, a little egret">
 </p>
 
@@ -52,7 +59,8 @@
   <tr>
     <td align="center"><img src="epiinfo-rs/docs/form-designer.png" width="260" alt="Form Designer"><br><sub>Form Designer</sub></td>
     <td align="center"><img src="epiinfo-rs/docs/analysis-window.png" width="260" alt="Classic Analysis"><br><sub>Classic Analysis</sub></td>
-    <td align="center"><img src="epiinfo-rs/docs/dashboard-map.png" width="260" alt="Visual Dashboard with a map"><br><sub>Visual Dashboard and maps</sub></td>
+    <td align="center"><img src="epiinfo-rs/docs/dashboard.png" width="260" alt="Visual Dashboard"><br><sub>Visual Dashboard</sub></td>
+    <td align="center"><img src="epiinfo-rs/docs/map-johnsnow.png" width="260" alt="John Snow's cholera map"><br><sub>Maps</sub></td>
   </tr>
 </table>
 
@@ -80,12 +88,6 @@ Full terms: [NOTICE](epiinfo-rs/NOTICE).
 
 [Release notes](epiinfo-rs/README.md) · [Feature check](epiinfo-rs/docs/feature-check.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How we work](epiinfo-rs/HOW_WE_WORK.md) · [Who made it](epiinfo-rs/docs/who-made-it.md)
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="epiinfo-rs/docs/brand/egret-line-light.png">
-    <img src="epiinfo-rs/docs/brand/egret-line-blue.png" width="72" alt="The one-line egret that writes epi">
-  </picture>
-</p>
 
 The Rust rebuild lives in `epiinfo-rs/`. CDC’s original source is in `cdc-epi-info-7/` for reference. Its original README follows.
 
