@@ -855,12 +855,12 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 			.parse::<f64>()
 			.map(FieldValue::Number)
 			.map_err(|_| format!("\"{t}\" is not a number")),
-		FieldType::Date => Date::parse(t)
-			.map(FieldValue::Date)
-			.ok_or_else(|| format!("\"{t}\" is not a date (e.g. 2026-11-30)")),
+		FieldType::Date => Date::parse(t).map(FieldValue::Date).ok_or_else(|| {
+			format!("\"{t}\" is not a real date: check the day and month")
+		}),
 		FieldType::DateTime => {
 			DateTime::parse(t).map(FieldValue::DateTime).ok_or_else(|| {
-				format!("\"{t}\" is not a date and time (e.g. 2026-11-30 14:30)")
+				format!("\"{t}\" is not a real date and time: check the day, month and HH:MM")
 			})
 		}
 		FieldType::Time => parse_time(t)
@@ -1035,7 +1035,34 @@ impl Project {
 		p.upgrade()?;
 		// Access projects already carry explicit canvas positions.
 		p.db.exec("UPDATE metaFields SET ManualPlacement = 1 WHERE ControlLeftPositionPercentage IS NOT NULL AND ControlTopPositionPercentage IS NOT NULL", &[])?;
+		p.plain_dates()?;
 		Ok(p)
+	}
+
+	/// Access keeps a date as a date and time ("1995-07-04 00:00:00"); a
+	/// Date field keeps only the day, as Sieben saves it, so one column
+	/// never holds the same kind of value two ways.
+	fn plain_dates(&self) -> Result<(), DataError> {
+		for name in self.form_names()? {
+			let form = self.form(&name)?;
+			for f in form.fields.iter().filter(|f| f.def.kind == FieldType::Date) {
+				let table = form.page_table(f.page_id);
+				if !self.db
+					.columns(&table)
+					.unwrap_or_default()
+					.iter()
+					.any(|c| c.eq_ignore_ascii_case(&f.def.name))
+				{
+					continue;
+				}
+				let col = format!("\"{}\"", f.def.name.replace('"', "\"\""));
+				self.db.exec(
+					&format!("UPDATE \"{table}\" SET {col} = substr({col}, 1, 10) WHERE {col} LIKE '____-__-__ 00:00:00'"),
+					&[],
+				)?;
+			}
+		}
+		Ok(())
 	}
 
 	/// Bring an older project up to what entry needs: every form's base

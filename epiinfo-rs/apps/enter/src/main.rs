@@ -2949,7 +2949,7 @@ fn answer_problem(kind: &checkcode::AskKind, text: &str) -> Option<&'static str>
 	match kind {
 		AskKind::Number if text.parse::<f64>().is_err() => Some("Type a number."),
 		AskKind::Date if epi_data::DateTime::parse(text).is_none() => {
-			Some("Type a date, e.g. 2024-03-01.")
+			Some("Type a date, e.g. 2024-03-01 or as set in Display.")
 		}
 		_ => None,
 	}
@@ -3316,7 +3316,15 @@ fn date_widget(
 		} else {
 			format!("{} HH:MM", order.label())
 		};
-		let response = ui.add(egui::TextEdit::singleline(text)
+		// the box shows the date in the Display order; the record keeps
+		// YYYY-MM-DD. While typing, what was typed stays as it is.
+		let shown_id = id.with("shown");
+		let focused = ui.memory(|m| m.has_focus(id));
+		let mut shown = ui
+			.data(|m| m.get_temp::<String>(shown_id))
+			.filter(|_| focused)
+			.unwrap_or_else(|| local_date(text, order));
+		let response = ui.add(egui::TextEdit::singleline(&mut shown)
 			.id(id)
 			.desired_width(if compact { ui.available_width() } else { 160.0 })
 			.min_size(if compact { size } else { egui::Vec2::ZERO })
@@ -3326,24 +3334,21 @@ fn date_widget(
 				egui::Align2::LEFT_TOP
 			})
 			.hint_text(hint));
-		// a date typed the local way is stored as YYYY-MM-DD once its year
-		// is complete, and shown in words, so it cannot be misread
-		let (date_part, rest) = text.split_once(' ').unwrap_or((text.as_str(), ""));
-		if let Some(day) = order.read(date_part) {
-			let iso = if rest.is_empty() {
-				day.to_string()
-			} else {
-				format!("{day} {rest}")
+		if response.changed() {
+			let (date_part, rest) =
+				shown.trim().split_once(' ').unwrap_or((shown.trim(), ""));
+			*text = match order.read(date_part) {
+				Some(day) if rest.is_empty() => day.to_string(),
+				Some(day) => format!("{day} {rest}"),
+				None => shown.trim().to_string(),
 			};
-			if *text != iso {
-				*text = iso;
-			}
-			if compact {
-				response.clone().on_hover_text(day.words());
-			} else {
-				ui.label(egui::RichText::new(day.words()).weak());
-			}
 		}
+		if response.has_focus() {
+			ui.data_mut(|m| m.insert_temp(shown_id, shown.clone()));
+		} else {
+			ui.data_mut(|m| m.remove::<String>(shown_id));
+		}
+		date_note(ui, &response, text, order, compact);
 		let mut today = false;
 		if compact {
 			response.context_menu(|ui| {
@@ -3364,6 +3369,75 @@ fn date_widget(
 			};
 		}
 	});
+}
+
+/// Under or on a date box: the date in words, "after today", or why it is
+/// not a real date.
+fn date_note(
+	ui: &mut egui::Ui,
+	response: &egui::Response,
+	text: &str,
+	order: epi_data::DateOrder,
+	compact: bool,
+) {
+	let (date_part, _) = text.split_once(' ').unwrap_or((text, ""));
+	match order.read(date_part) {
+		Some(day) if compact => {
+			let future = day > epi_data::DateTime::local_now().date();
+			if future {
+				ui.painter().rect_stroke(
+					response.rect.expand(1.0),
+					3.0,
+					egui::Stroke::new(1.5, ui.visuals().warn_fg_color),
+					egui::StrokeKind::Outside,
+				);
+			}
+			let tip = if future {
+				format!("{} · {}", day.words(), tr("after today"))
+			} else {
+				day.words()
+			};
+			response.clone().on_hover_text(tip);
+		}
+		Some(day) => {
+			ui.label(egui::RichText::new(day.words()).weak());
+			// a soft check, never a block: a birth or onset date after
+			// today is usually a typing slip
+			if day > epi_data::DateTime::local_now().date() {
+				ui.colored_label(ui.visuals().warn_fg_color, tr("after today"));
+			}
+		}
+		// an impossible date (31/02/2020) is named on leaving the box,
+		// not only on Save
+		None if !text.trim().is_empty() && !response.has_focus() => {
+			let why = tr("Not a real date: check the day and month");
+			ui.painter().rect_stroke(
+				response.rect.expand(1.0),
+				3.0,
+				egui::Stroke::new(1.5, ui.visuals().error_fg_color),
+				egui::StrokeKind::Outside,
+			);
+			if compact {
+				response.clone().on_hover_text(why);
+			} else {
+				ui.colored_label(ui.visuals().error_fg_color, why);
+			}
+		}
+		None => {}
+	}
+}
+
+/// A stored YYYY-MM-DD (with any time after it) in the Display order;
+/// anything else as it is.
+fn local_date(text: &str, order: epi_data::DateOrder) -> String {
+	let (date_part, rest) = text.split_once(' ').unwrap_or((text, ""));
+	match epi_data::Date::parse(date_part) {
+		Some(day) if rest.is_empty() => order.write(day),
+		// a time of 00:00:00 from an old Access record says nothing
+		Some(day) if rest.trim() == "00:00:00" => order.write(day),
+		Some(day) => format!("{} {rest}", order.write(day)),
+		None => text.to_string(),
+	}
 }
 
 /// Read a typed letter only while this list has keyboard focus.

@@ -99,6 +99,16 @@ impl DateOrder {
 		DateOrder::ALL.into_iter().find(|o| o.name() == s.trim())
 	}
 
+	/// A date written this way: 10/12/2026, 12/10/2026 or 2026-12-10.
+	pub fn write(self, d: Date) -> String {
+		let (y, m, day) = d.ymd();
+		match self {
+			DateOrder::DayMonthYear => format!("{day:02}/{m:02}/{y:04}"),
+			DateOrder::MonthDayYear => format!("{m:02}/{day:02}/{y:04}"),
+			DateOrder::YearMonthDay => d.to_string(),
+		}
+	}
+
 	/// A date typed by hand: YYYY-MM-DD always works; otherwise three
 	/// numbers with / . or - between, in this order, with a 4-digit year
 	/// (so nothing is read while the year is still being typed).

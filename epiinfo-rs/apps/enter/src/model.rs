@@ -2265,7 +2265,7 @@ mod tests {
 		assert!(!e.save().unwrap());
 		let msgs: Vec<&str> = e.errors.iter().map(|(_, m)| m.as_str()).collect();
 		assert!(msgs.iter().any(|m| m.contains("not a number")), "{msgs:?}");
-		assert!(msgs.iter().any(|m| m.contains("not a date")), "{msgs:?}");
+		assert!(msgs.iter().any(|m| m.contains("not a real date")), "{msgs:?}");
 		set(&mut e, "Age", "30");
 		set(&mut e, "Onset", "2025-06-01"); // before the allowed range
 		assert!(!e.save().unwrap());

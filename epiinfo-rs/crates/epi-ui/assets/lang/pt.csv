@@ -856,3 +856,5 @@ Save changes to the program?,Salvar as alterações do programa?,review
 "Your unsaved program from last time is back. Save it, or Clear it.",Seu programa não salvo da última vez voltou. Salve-o ou limpe-o.,review
 Command reference,Referência de comandos,review
 "A cell is 0: the cross-product odds ratio divides by 0, so it is Undefined; the MLE odds ratio is 0 or Infinity, and its exact limits still hold.","Uma célula é 0: a razão de chances do produto cruzado divide por 0, então é Indefinida; a razão de chances MLE é 0 ou Infinito, e seus limites exatos continuam válidos.",review
+Not a real date: check the day and month,Não é uma data real: confira o dia e o mês,review
+after today,depois de hoje,review

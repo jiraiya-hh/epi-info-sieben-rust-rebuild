@@ -1739,17 +1739,14 @@ impl App {
 	fn output_header(&mut self, ui: &mut egui::Ui) {
 		epi_ui::section(ui, tr("Output"));
 		let latest = self.history.len();
-		if ui.add_enabled(self.viewed_run > 0, egui::Button::new(tr("Back")).small())
-			.clicked()
-		{
+		if ui.add_enabled(self.viewed_run > 0, egui::Button::new(tr("Back"))).clicked() {
 			self.viewed_run -= 1;
 		}
-		if ui.add_enabled(self.viewed_run < latest, egui::Button::new(tr("Next")).small())
-			.clicked()
+		if ui.add_enabled(self.viewed_run < latest, egui::Button::new(tr("Next"))).clicked()
 		{
 			self.viewed_run += 1;
 		}
-		let history_button = ui.button(egui::RichText::new(tr("History")).small());
+		let history_button = ui.button(tr("History"));
 		let mut popup = egui::Popup::menu(&history_button);
 		if self.history_example {
 			popup = popup.open(true);
@@ -1761,7 +1758,7 @@ impl App {
 		});
 		if let Some(id) = self.viewed_output().2.map(|run| run.id) {
 			let marked = self.bookmarks.contains(&id);
-			if ui.small_button(if marked { "★" } else { "☆" })
+			if ui.button(if marked { "★" } else { "☆" })
 				.on_hover_text(if marked {
 					"Remove the bookmark"
 				} else {
@@ -1773,13 +1770,13 @@ impl App {
 			}
 		}
 		if !self.viewed_output().0.is_empty() {
-			if ui.small_button(tr("Print"))
+			if ui.button(tr("Print"))
 				.on_hover_text(tr("Results and graphs, printed from your browser"))
 				.clicked()
 			{
 				self.print_output();
 			}
-			if ui.small_button(tr("Save as web page"))
+			if ui.button(tr("Save as web page"))
 				.on_hover_text(tr(
 					"Results and graphs as an .html file, next to the program",
 				))
@@ -1787,11 +1784,8 @@ impl App {
 			{
 				self.save_as = Some(self.suggested_output_path());
 			}
-			if ui.add_enabled(
-				self.running.is_none(),
-				egui::Button::new(tr("Clear")).small(),
-			)
-			.clicked()
+			if ui.add_enabled(self.running.is_none(), egui::Button::new(tr("Clear")))
+				.clicked()
 			{
 				self.archive_output(false);
 			}

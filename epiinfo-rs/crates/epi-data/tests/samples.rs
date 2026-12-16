@@ -435,6 +435,26 @@ fn ei7_fields_without_a_placement_mark_keep_their_place() {
 	let _ = std::fs::remove_file(&dest);
 	drop(Project::import_mdb(&mdb, &dest).unwrap());
 	let conn = rusqlite::Connection::open(&dest).unwrap();
+	// Access date-times in Date fields keep only the day
+	let tables: Vec<String> = conn
+		.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'FoodHistory%'")
+		.unwrap()
+		.query_map([], |r| r.get(0))
+		.unwrap()
+		.map(Result::unwrap)
+		.collect();
+	let mut checked = 0;
+	for t in tables {
+		if let Ok(n) = conn.query_row(
+			&format!("SELECT COUNT(DOB), SUM(DOB LIKE '% 00:00:00') FROM \"{t}\""),
+			[],
+			|r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)),
+		) {
+			checked += n.0;
+			assert_eq!(n.1.unwrap_or(0), 0, "{t}: DOB still has a time");
+		}
+	}
+	assert!(checked > 0, "some DOB values were checked");
 	conn.execute("UPDATE metaFields SET ManualPlacement = NULL", []).unwrap();
 	drop(conn);
 	let p = Project::open(&dest).unwrap();
