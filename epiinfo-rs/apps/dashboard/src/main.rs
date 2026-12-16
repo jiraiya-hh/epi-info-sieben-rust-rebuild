@@ -13,6 +13,7 @@ mod surveillance;
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
+use epi_ui::lang::tr;
 use model::{Card, Dashboard, Kind, Results, AGGS, CHARTS, MAPS};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -419,10 +420,10 @@ impl App {
 
 	fn top(&mut self, ui: &mut egui::Ui) {
 		epi_ui::app_bar(ui, "Dashboard", |ui| {
-			ui.label("Data");
+			ui.label(tr("Data"));
 			if ui
-				.button("Open…")
-				.on_hover_text("Choose a data file: CSV, Excel, Epi Info project (.db, .mdb)")
+				.button(tr("Open…"))
+				.on_hover_text(tr("Choose a data file: CSV, Excel, Epi Info project (.db, .mdb)"))
 				.clicked()
 			{
 				let ctx = ui.ctx().clone();
@@ -456,15 +457,15 @@ impl App {
 				(icons::image(ui, Icon::Filter, icons::Size::Small), filter_label),
 			);
 			ui.separator();
-			if ui.add(icons::button(ui, Icon::Refresh, "Refresh"))
-				.on_hover_text(
+			if ui.add(icons::button(ui, Icon::Refresh, tr("Refresh")))
+				.on_hover_text(tr(
 					"Read the data again (new records from Enter appear)",
-				)
+				))
 				.clicked()
 			{
 				self.dirty = true;
 			}
-			ui.checkbox(&mut self.auto, "every 30 s");
+			ui.checkbox(&mut self.auto, tr("every 30 s"));
 			// the data's record count, as Epi Info 7's Data Source strip
 			if let Some(r) = self.results.as_ref().filter(|_| self.error.is_none()) {
 				ui.separator();
@@ -478,30 +479,30 @@ impl App {
 		// wraps on a narrow window rather than running off the edge
 		ui.horizontal_wrapped(|ui| {
 			// one menu instead of a row of eight buttons; right-click adds too
-			ui.menu_button((icons::image(ui, Icon::Plus, icons::Size::Small), "Add card"), |ui| {
+			ui.menu_button((icons::image(ui, Icon::Plus, icons::Size::Small), tr("Add card")), |ui| {
 				self.add_card_menu(ui);
 			})
 			.response
-			.on_hover_text("Add a card (or right-click the page)");
+			.on_hover_text(tr("Add a card (or right-click the page)"));
 			let n = self.dash.recodes.len();
 			let label = if n == 0 { "Defined variables".to_string() } else { format!("Defined variables ({n})") };
-			if ui.selectable_label(self.recoding, label).on_hover_text("New variables made from others, such as age groups (Epi Info's Defined Variables)").clicked() {
+			if ui.selectable_label(self.recoding, label).on_hover_text(tr("New variables made from others, such as age groups (Epi Info's Defined Variables)")).clicked() {
 				self.recoding = !self.recoding;
 			}
 			ui.separator();
-			if ui.button("Open dashboard…").on_hover_text("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)").clicked() {
+			if ui.button(tr("Open dashboard…")).on_hover_text(tr("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)")).clicked() {
 				let ctx = ui.ctx().clone();
 				self.choose(&ctx, "open");
 			}
-			if ui.button("Save").on_hover_text(format!("Save to {} (it also runs in Analysis)", self.file)).clicked() {
+			if ui.button(tr("Save")).on_hover_text(format!("Save to {} (it also runs in Analysis)", self.file)).clicked() {
 				self.save_file();
 			}
-			ui.menu_button("More", |ui| {
-				if ui.button("Save as…").clicked() {
+			ui.menu_button(tr("More"), |ui| {
+				if ui.button(tr("Save as…")).clicked() {
 					let ctx = ui.ctx().clone();
 					self.choose(&ctx, "save");
 				}
-				if ui.button("Save as web page").clicked() {
+				if ui.button(tr("Save as web page")).clicked() {
 					self.save_page();
 				}
 			});
@@ -518,8 +519,8 @@ impl App {
 		let mut changed = false;
 		let mut remove = None;
 		egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| {
-			epi_ui::section(ui, "Recoded variables");
-			ui.label(egui::RichText::new("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.").small().weak());
+			epi_ui::section(ui, tr("Recoded variables"));
+			ui.label(egui::RichText::new(tr("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.")).small().weak());
 			ui.add_space(6.0);
 			for (k, r) in self.dash.recodes.iter_mut().enumerate() {
 				let (edited, delete) = recode_header(ui, k, r, &vars);
@@ -544,7 +545,7 @@ impl App {
 				changed |= range_rows(ui, k, r, &mut self.fill, &mut self.status);
 				ui.separator();
 			}
-			if ui.button("+ New recoded variable").clicked() {
+			if ui.button(tr("+ New recoded variable")).clicked() {
 				self.dash.recodes.push(model::Recode { rows: vec![Default::default()], ..Default::default() });
 			}
 		});
@@ -610,11 +611,11 @@ impl App {
 		if card.kind == Kind::Map
 			&& ui.checkbox(
 				&mut card.background,
-				"Show street background (OpenStreetMap, uses internet)",
+				tr("Show street background (OpenStreetMap, uses internet)"),
 			)
-			.on_hover_text(
+			.on_hover_text(tr(
 				"Downloads tiles for this map area. Tiles stay cached for 30 days.",
-			)
+			))
 			.changed()
 		{
 			self.dirty = true;
@@ -701,7 +702,8 @@ impl App {
 				}
 			}
 			None => {
-				ui.label(egui::RichText::new("Open data to see this card.").weak());
+				ui.label(egui::RichText::new(tr("Open data to see this card."))
+					.weak());
 			}
 		}
 	}
@@ -757,7 +759,7 @@ impl App {
 	/// Epi Info 7's canvas menu: right-click the dashboard to add a gadget,
 	/// grouped as there.
 	fn gadget_menu(&mut self, ui: &mut egui::Ui) {
-		ui.label(egui::RichText::new("Add Analysis Gadget").strong());
+		ui.label(egui::RichText::new(tr("Add Analysis Gadget")).strong());
 		let mut chosen = None;
 		for &(group, kinds) in GADGETS {
 			ui.menu_button(group, |ui| {
@@ -784,14 +786,14 @@ impl App {
 		ui.add_space(30.0);
 		let open = ui
 			.vertical_centered(|ui| {
-				ui.label(egui::RichText::new("No cards yet").heading());
+				ui.label(egui::RichText::new(tr("No cards yet")).heading());
 				if loaded {
-					ui.label("Use Add card above, or right-click here.");
+					ui.label(tr("Use Add card above, or right-click here."));
 					return false;
 				}
-				ui.label(
+				ui.label(tr(
 					"Choose the data first: CSV, Excel or an Epi Info project.",
-				);
+				));
 				ui.add_space(epi_ui::fonts::SPACE);
 				epi_ui::primary_button(ui, "Open data…").clicked()
 			})
@@ -951,27 +953,27 @@ fn card_header(
 		}
 		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 			if ui.add(icons::icon_button(ui, Icon::X))
-				.on_hover_text("Remove the card")
+				.on_hover_text(tr("Remove the card"))
 				.clicked()
 			{
 				action = Some((i, "remove"));
 			}
 			if i + 1 < n
 				&& ui.add(icons::icon_button(ui, Icon::ArrowRight))
-					.on_hover_text("Move later")
+					.on_hover_text(tr("Move later"))
 					.clicked()
 			{
 				action = Some((i, "down"));
 			}
 			if i > 0 && ui
 				.add(icons::icon_button(ui, Icon::ArrowLeft))
-				.on_hover_text("Move earlier")
+				.on_hover_text(tr("Move earlier"))
 				.clicked()
 			{
 				action = Some((i, "up"));
 			}
 			if ui.add(icons::icon_button(ui, Icon::Pencil))
-				.on_hover_text("Change the card")
+				.on_hover_text(tr("Change the card"))
 				.clicked()
 			{
 				action = Some((i, "edit"));
@@ -982,11 +984,11 @@ fn card_header(
 }
 
 fn time_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, dates: &[String]) -> bool {
-	ui.label("Time field");
+	ui.label(tr("Time field"));
 	let mut changed = pick(ui, (i, "time_field"), &mut c.time_field, dates, true);
 	ui.end_row();
 	if !c.time_field.is_empty() {
-		ui.label("Time step");
+		ui.label(tr("Time step"));
 		let before = c.time_step.clone();
 		egui::ComboBox::from_id_salt((i, "time_step")).selected_text(&c.time_step).show_ui(
 			ui,
@@ -998,7 +1000,7 @@ fn time_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, dates: &[String]) ->
 		);
 		changed |= c.time_step != before;
 		ui.end_row();
-		ui.label("Show");
+		ui.label(tr("Show"));
 		changed |= ui
 			.selectable_value(&mut c.time_cumulative, true, "Up to this date")
 			.changed();
@@ -1019,31 +1021,34 @@ fn map_point_rows(
 	groups: &[String],
 ) -> bool {
 	let mut changed = false;
-	ui.label("Latitude");
+	ui.label(tr("Latitude"));
 	changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 	ui.end_row();
-	ui.label("Longitude");
+	ui.label(tr("Longitude"));
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 	ui.end_row();
-	ui.label("Colour by");
+	ui.label(tr("Colour by"));
 	if pick(ui, (i, "c"), &mut c.c, vars, true) {
 		c.radius_group.clear();
 		changed = true;
 	}
 	ui.end_row();
-	ui.label("Clusters");
+	ui.label(tr("Clusters"));
 	changed |= ui
-		.checkbox(&mut c.cluster, "records close together as one circle with their number")
+		.checkbox(
+			&mut c.cluster,
+			tr("records close together as one circle with their number"),
+		)
 		.changed();
 	ui.end_row();
-	ui.label("Rings (km)");
+	ui.label(tr("Rings (km)"));
 	changed |= ui
 		.add(egui::DragValue::new(&mut c.radius).range(0.0..=1_000_000.0).speed(0.1))
-		.on_hover_text("0 draws no rings")
+		.on_hover_text(tr("0 draws no rings"))
 		.changed();
 	ui.end_row();
 	if c.radius > 0.0 && !c.c.is_empty() {
-		ui.label("Ring centre group");
+		ui.label(tr("Ring centre group"));
 		changed |= pick(ui, (i, "radius_group"), &mut c.radius_group, groups, true);
 		ui.end_row();
 	}
@@ -1072,28 +1077,28 @@ fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> 
 	});
 	ui.end_row();
 	if dots {
-		ui.label("One dot =");
+		ui.label(tr("One dot ="));
 		ui.horizontal(|ui| {
 			changed |= ui
 				.add(egui::DragValue::new(&mut c.dot_value).range(1..=1_000_000))
 				.changed();
-			ui.label("records");
+			ui.label(tr("records"));
 		});
 		ui.end_row();
 	}
-	ui.label("Area variable");
+	ui.label(tr("Area variable"));
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 	ui.end_row();
-	ui.label("Records on top");
+	ui.label(tr("Records on top"));
 	ui.horizontal(|ui| {
 		changed |= pick(ui, (i, "lat"), &mut c.lat, vars, true);
 		changed |= pick(ui, (i, "lon"), &mut c.lon, vars, true);
 	})
 	.response
-	.on_hover_text("Latitude and longitude: the records as points over the shaded areas");
+	.on_hover_text(tr("Latitude and longitude: the records as points over the shaded areas"));
 	ui.end_row();
 	if !c.lat.is_empty() && !c.lon.is_empty() {
-		ui.label("Colour points by");
+		ui.label(tr("Colour points by"));
 		changed |= pick(ui, (i, "point_group"), &mut c.point_group, vars, true);
 		ui.end_row();
 	}
@@ -1107,10 +1112,10 @@ fn map_file_row(ui: &mut egui::Ui, c: &mut Card, points: bool) -> (bool, bool) {
 	ui.label(if points { "Areas under (optional)" } else { "Map file" });
 	ui.horizontal(|ui| {
 		browse = ui
-			.button("Choose…")
-			.on_hover_text("A .kml, .geojson or .shp file of the areas")
+			.button(tr("Choose…"))
+			.on_hover_text(tr("A .kml, .geojson or .shp file of the areas"))
 			.clicked();
-		if ui.button("Built-in countries").clicked() {
+		if ui.button(tr("Built-in countries")).clicked() {
 			c.file = epi_map::COUNTRIES.into();
 			if !points {
 				c.c = "country".into();
@@ -1140,14 +1145,14 @@ fn map_match_row(
 	attrs: Option<&Result<Vec<String>, String>>,
 ) -> bool {
 	let mut changed = false;
-	ui.label("Matches the map's");
+	ui.label(tr("Matches the map's"));
 	match attrs {
 		Some(Ok(a)) if !a.is_empty() => changed |= pick(ui, (i, "c"), &mut c.c, a, false),
 		Some(Err(e)) => {
 			ui.label(egui::RichText::new(e).color(ui.visuals().warn_fg_color));
 		}
 		_ => {
-			ui.label(egui::RichText::new("choose the map file first").weak());
+			ui.label(egui::RichText::new(tr("choose the map file first")).weak());
 		}
 	}
 	ui.end_row();
@@ -1164,7 +1169,7 @@ fn edit_map(
 	attrs: Option<&Result<Vec<String>, String>>,
 ) -> (bool, bool) {
 	let mut changed = false;
-	ui.label("Map");
+	ui.label(tr("Map"));
 	ui.horizontal(|ui| {
 		for m in MAPS {
 			if ui.selectable_label(c.chart == m, m).clicked() && c.chart != m {
@@ -1199,7 +1204,7 @@ fn edit_chart(
 	children: &[String],
 ) -> (bool, bool) {
 	let mut changed = false;
-	ui.label("Chart");
+	ui.label(tr("Chart"));
 	let before = c.chart.clone();
 	egui::ComboBox::from_id_salt((i, "chart")).selected_text(&c.chart).show_ui(ui, |ui| {
 		for k in CHARTS {
@@ -1263,7 +1268,7 @@ fn edit_chart(
 			changed |= pick(ui, (i, "size"), &mut c.c, vars, false);
 			ui.end_row();
 		}
-		ui.label("Child ID");
+		ui.label(tr("Child ID"));
 		if pick(ui, (i, "child"), &mut g.child, children, false) {
 			// another child: the name no longer fits
 			g.name.clear();
@@ -1284,9 +1289,9 @@ fn edit_chart(
 	changed |= pick(ui, (i, "b"), &mut c.b, vars, !scatter);
 	ui.end_row();
 	if c.chart == "Epi Curve" {
-		ui.label("Interval");
+		ui.label(tr("Interval"));
 		let r = ui.add(egui::TextEdit::singleline(&mut c.interval)
-			.hint_text("1 day, 1 week, 2 hours")
+			.hint_text(tr("1 day, 1 week, 2 hours"))
 			.desired_width(120.0));
 		changed |= r.lost_focus();
 		ui.end_row();
@@ -1308,7 +1313,7 @@ fn edit_card(
 	egui::Grid::new(("edit", i)).num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
 		match c.kind {
 			Kind::Frequency => {
-				ui.label("Variable");
+				ui.label(tr("Variable"));
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
 			}
@@ -1316,18 +1321,18 @@ fn edit_card(
 				changed |= surveillance_settings(ui, i, c, vars, dates);
 			}
 			Kind::Table => {
-				ui.label("Exposure (rows)");
+				ui.label(tr("Exposure (rows)"));
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
-				ui.label("Outcome (columns)");
+				ui.label(tr("Outcome (columns)"));
 				changed |= pick(ui, (i, "b"), &mut c.b, vars, false);
 				ui.end_row();
 			}
 			Kind::Means => {
-				ui.label("Number variable");
+				ui.label(tr("Number variable"));
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
-				ui.label("By group");
+				ui.label(tr("By group"));
 				changed |= pick(ui, (i, "b"), &mut c.b, vars, true);
 				ui.end_row();
 			}
@@ -1354,10 +1359,10 @@ fn edit_card(
 				});
 				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 				ui.end_row();
-				ui.label("Exposures");
+				ui.label(tr("Exposures"));
 				ui.vertical(|ui| {
 					let r = ui.add(egui::TextEdit::singleline(&mut c.b)
-						.hint_text("names; (GROUP) for categories")
+						.hint_text(tr("names; (GROUP) for categories"))
 						.desired_width(260.0));
 					changed |= r.lost_focus();
 					let mut add = String::new();
@@ -1371,10 +1376,10 @@ fn edit_card(
 				ui.end_row();
 			}
 			Kind::List => {
-				ui.label("Variables");
+				ui.label(tr("Variables"));
 				ui.vertical(|ui| {
 					let r = ui.add(egui::TextEdit::singleline(&mut c.a)
-						.hint_text("* for all, or names")
+						.hint_text(tr("* for all, or names"))
 						.desired_width(260.0));
 					changed |= r.lost_focus();
 					let mut add = String::new();
@@ -1389,9 +1394,9 @@ fn edit_card(
 			}
 		}
 		// every card: its own filter, added to the dashboard's
-		ui.label("Only where");
+		ui.label(tr("Only where"));
 		let r = ui.add(egui::TextEdit::singleline(&mut c.filter)
-			.hint_text("this card only, e.g. ILL = (+)")
+			.hint_text(tr("this card only, e.g. ILL = (+)"))
 			.desired_width(220.0));
 		changed |= r.lost_focus();
 		ui.end_row();
@@ -1422,16 +1427,16 @@ fn aberration_settings(
 	dates: &[String],
 ) -> bool {
 	let settings = &mut c.surveillance;
-	ui.label("Date field");
+	ui.label(tr("Date field"));
 	let mut changed = pick(ui, (i, "aberration_date"), &mut settings.date_field, dates, false);
 	ui.end_row();
-	ui.label("Count field");
+	ui.label(tr("Count field"));
 	changed |= pick(ui, (i, "aberration_count"), &mut settings.count_field, vars, true);
 	ui.end_row();
-	ui.label("Lag (days)");
+	ui.label(tr("Lag (days)"));
 	changed |= ui.add(egui::DragValue::new(&mut settings.lag).range(0..=365)).changed();
 	ui.end_row();
-	ui.label("Baseline (days)");
+	ui.label(tr("Baseline (days)"));
 	changed |= ui.add(egui::DragValue::new(&mut settings.baseline).range(2..=3650)).changed();
 	ui.end_row();
 	changed
@@ -1466,7 +1471,7 @@ fn rate_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> 
 	let settings = &mut c.surveillance;
 	let mut changed = aggregate_settings(ui, i, "Numerator", &mut settings.numerator, vars);
 	changed |= aggregate_settings(ui, i, "Denominator", &mut settings.denominator, vars);
-	ui.label("Multiplier");
+	ui.label(tr("Multiplier"));
 	let before = settings.multiplier;
 	egui::ComboBox::from_id_salt((i, "multiplier"))
 		.selected_text(epi_data::number_text(before))
@@ -1481,7 +1486,7 @@ fn rate_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> 
 		});
 	changed |= settings.multiplier != before;
 	ui.end_row();
-	ui.label("By group");
+	ui.label(tr("By group"));
 	changed |= pick(ui, (i, "rate_group"), &mut settings.group, vars, true);
 	ui.end_row();
 	changed
@@ -1497,7 +1502,7 @@ fn toggle_field(fields: &mut Vec<String>, var: &str, chosen: bool) {
 
 fn field_menu(ui: &mut egui::Ui, fields: &mut Vec<String>, vars: &[String]) -> bool {
 	let mut changed = false;
-	ui.menu_button("Choose fields…", |ui| {
+	ui.menu_button(tr("Choose fields…"), |ui| {
 		for var in vars {
 			let mut chosen = fields.contains(var);
 			if ui.checkbox(&mut chosen, var).changed() {
@@ -1511,7 +1516,7 @@ fn field_menu(ui: &mut egui::Ui, fields: &mut Vec<String>, vars: &[String]) -> b
 
 fn combined_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
 	let mut changed = false;
-	ui.label("Fields");
+	ui.label(tr("Fields"));
 	ui.vertical(|ui| {
 		let fields = &mut c.surveillance.fields;
 		let menu = ui.push_id(("combined", i), |ui| field_menu(ui, fields, vars));
@@ -1522,7 +1527,7 @@ fn combined_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String])
 			fields.join(", ")
 		});
 		changed |= ui
-			.checkbox(&mut c.surveillance.high_to_low, "Highest count first")
+			.checkbox(&mut c.surveillance.high_to_low, tr("Highest count first"))
 			.changed();
 	});
 	ui.end_row();
@@ -1627,18 +1632,18 @@ impl eframe::App for App {
 				.resizable(true)
 				.default_size(240.0)
 				.show(ui, |ui| {
-					ui.heading("Data filters");
+					ui.heading(tr("Data filters"));
 					let r = ui.add(egui::TextEdit::singleline(
 						&mut self.dash.filter,
 					)
-					.hint_text("e.g. AGE >= 15 AND ILL = (+)")
+					.hint_text(tr("e.g. AGE >= 15 AND ILL = (+)"))
 					.desired_width(f32::INFINITY));
 					if r.lost_focus()
 						&& ui.input(|i| i.key_pressed(egui::Key::Enter))
 					{
 						self.dirty = true;
 					}
-					if ui.button("Apply").clicked() {
+					if ui.button(tr("Apply")).clicked() {
 						self.dirty = true;
 					}
 				});
@@ -1818,13 +1823,13 @@ fn recode_header(
 	let mut changed = false;
 	let mut delete = false;
 	ui.horizontal(|ui| {
-		ui.label("New variable");
+		ui.label(tr("New variable"));
 		changed |= ui
 			.add(egui::TextEdit::singleline(&mut r.name)
-				.hint_text("e.g. AgeGroup")
+				.hint_text(tr("e.g. AgeGroup"))
 				.desired_width(130.0))
 			.lost_focus();
-		delete = ui.small_button("Delete").clicked();
+		delete = ui.small_button(tr("Delete")).clicked();
 	});
 	ui.horizontal(|ui| {
 		for h in model::How::ALL {
@@ -1836,7 +1841,7 @@ fn recode_header(
 	});
 	ui.horizontal(|ui| {
 		if r.how == model::How::Ranges {
-			ui.label("from");
+			ui.label(tr("from"));
 			let own: Vec<String> = vars
 				.iter()
 				.filter(|v| !v.eq_ignore_ascii_case(&r.name))
@@ -1844,7 +1849,7 @@ fn recode_header(
 				.collect();
 			changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
 		}
-		changed |= ui.checkbox(&mut r.numeric, "holds numbers").changed();
+		changed |= ui.checkbox(&mut r.numeric, tr("holds numbers")).changed();
 	});
 	(changed, delete)
 }
@@ -1865,13 +1870,13 @@ fn conditional_rows(ui: &mut egui::Ui, k: usize, r: &mut model::Recode) -> bool 
 	let mut changed = false;
 	let mut drop_row = None;
 	egui::Grid::new(("cond-rows", k)).num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
-		ui.label(egui::RichText::new("When (the first that holds)").weak());
-		ui.label(egui::RichText::new("Value").weak());
+		ui.label(egui::RichText::new(tr("When (the first that holds)")).weak());
+		ui.label(egui::RichText::new(tr("Value")).weak());
 		ui.end_row();
 		for (j, (c, _, v)) in r.rows.iter_mut().enumerate() {
 			changed |= ui
 				.add(egui::TextEdit::singleline(c)
-					.hint_text("e.g. AGE < 5 AND ILL = (+)")
+					.hint_text(tr("e.g. AGE < 5 AND ILL = (+)"))
 					.desired_width(220.0))
 				.lost_focus();
 			let (edited, drop) = value_and_drop(ui, v, 120.0);
@@ -1887,13 +1892,13 @@ fn conditional_rows(ui: &mut egui::Ui, k: usize, r: &mut model::Recode) -> bool 
 		changed = true;
 	}
 	ui.horizontal(|ui| {
-		if ui.small_button("+ Condition").clicked() {
+		if ui.small_button(tr("+ Condition")).clicked() {
 			r.rows.push(Default::default());
 		}
-		ui.label("Otherwise");
+		ui.label(tr("Otherwise"));
 		changed |= ui
 			.add(egui::TextEdit::singleline(&mut r.otherwise)
-				.hint_text("(left empty)")
+				.hint_text(tr("(left empty)"))
 				.desired_width(140.0))
 			.lost_focus();
 	});
@@ -1915,9 +1920,9 @@ fn range_rows(
 		.spacing([8.0, 4.0])
 		.min_col_width(80.0)
 		.show(ui, |ui| {
-			ui.label(egui::RichText::new("From").weak());
-			ui.label(egui::RichText::new("To (not included)").weak());
-			ui.label(egui::RichText::new("New value").weak());
+			ui.label(egui::RichText::new(tr("From")).weak());
+			ui.label(egui::RichText::new(tr("To (not included)")).weak());
+			ui.label(egui::RichText::new(tr("New value")).weak());
 			ui.end_row();
 			for (j, (f, t, v)) in r.rows.iter_mut().enumerate() {
 				changed |= ui
@@ -1938,20 +1943,20 @@ fn range_rows(
 		r.rows.remove(j);
 		changed = true;
 	}
-	if ui.small_button("+ Row").clicked() {
+	if ui.small_button(tr("+ Row")).clicked() {
 		r.rows.push(Default::default());
 	}
 	ui.horizontal(|ui| {
 		let (a, b, c) =
 			fill.entry(k).or_insert_with(|| ("0".into(), "65".into(), "5".into()));
-		ui.label("Fill ranges from");
+		ui.label(tr("Fill ranges from"));
 		ui.add(egui::TextEdit::singleline(a).desired_width(44.0));
-		ui.label("to");
+		ui.label(tr("to"));
 		ui.add(egui::TextEdit::singleline(b).desired_width(44.0));
-		ui.label("by");
+		ui.label(tr("by"));
 		ui.add(egui::TextEdit::singleline(c).desired_width(36.0));
-		if ui.small_button("Fill")
-			.on_hover_text("Rows 0-4, 5-9, … and one for the rest (65+)")
+		if ui.small_button(tr("Fill"))
+			.on_hover_text(tr("Rows 0-4, 5-9, … and one for the rest (65+)"))
 			.clicked()
 		{
 			match (
@@ -1968,10 +1973,10 @@ fn range_rows(
 		}
 	});
 	ui.horizontal(|ui| {
-		ui.label("Any other value becomes");
+		ui.label(tr("Any other value becomes"));
 		changed |= ui
 			.add(egui::TextEdit::singleline(&mut r.otherwise)
-				.hint_text("(left empty)")
+				.hint_text(tr("(left empty)"))
 				.desired_width(140.0))
 			.lost_focus();
 	});

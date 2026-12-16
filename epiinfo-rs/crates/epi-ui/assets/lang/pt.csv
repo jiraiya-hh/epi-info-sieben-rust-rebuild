@@ -650,3 +650,89 @@ COXPH: Cox regression,COXPH: regressão de Cox,review
 SELECT records,SELECT: selecionar registros,review
 LIST records,LIST: listar registros,review
 WRITE: save the data,WRITE: gravar os dados,review
+Add Analysis Gadget,Adicionar um dispositivo de análise,EI7
+Apply,Aplicar,EI7
+Chart,Gráfico,EI7
+Data filters,Filtros de dados,EI7
+Fields,Campos,EI7
+From,De,EI7
+New variable,Nova variável,EI7
+Refresh,Atualizar,EI7
+Show,Mostrar,EI7
+Time field,Campo de tempo,EI7
+Value,Valor,EI7
+by,de,review
+from,de,EI7
+to,a,EI7
+(left empty),(vazio),review
+"* for all, or names","* para todas, ou nomes",review
++ Condition,+ Condição,review
++ New recoded variable,+ Nova variável recodificada,review
+0 draws no rings,0 não desenha anéis,review
+"1 day, 1 week, 2 hours","1 dia, 1 semana, 2 horas",review
+"A .kml, .geojson or .shp file of the areas","Um arquivo .kml, .geojson ou .shp das áreas",review
+"A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.","Uma nova variável a partir de outra: um intervalo vai de De até Até, sem incluí-lo (LOVALUE / HIVALUE sem limite); deixe Até vazio para um único valor. Use em qualquer cartão.",review
+Add a card (or right-click the page),Adicionar um cartão (ou clique direito na página),review
+Any other value becomes,Qualquer outro valor passa a ser,review
+Area variable,Variável de área,review
+Baseline (days),Linha de base (dias),review
+Built-in countries,Países incluídos,review
+By group,Por grupo,review
+Change the card,Alterar o cartão,review
+Child ID,ID da criança,review
+"Choose a data file: CSV, Excel, Epi Info project (.db, .mdb)","Escolha um arquivo de dados: CSV, Excel, projeto do Epi Info (.db, .mdb)",review
+Choose fields…,Escolher campos…,review
+"Choose the data first: CSV, Excel or an Epi Info project.","Escolha primeiro os dados: CSV, Excel ou um projeto do Epi Info.",review
+Clusters,Aglomerados,review
+Colour by,Cor conforme,review
+Colour points by,Cor dos pontos conforme,review
+Count field,Campo de contagem,review
+Date field,Campo de data,review
+Downloads tiles for this map area. Tiles stay cached for 30 days.,Baixa os mosaicos desta área do mapa. Ficam guardados por 30 dias.,review
+Exposure (rows),Exposição (linhas),review
+Exposures,Exposições,review
+Fill,Preencher,review
+Fill ranges from,Preencher intervalos de,review
+Highest count first,Maior contagem primeiro,review
+Lag (days),Defasagem (dias),review
+Latitude,Latitude,review
+Latitude and longitude: the records as points over the shaded areas,Latitude e longitude: os registros como pontos sobre as áreas sombreadas,review
+Longitude,Longitude,review
+Matches the map's,Corresponde ao do mapa:,review
+Move earlier,Mover para antes,review
+Move later,Mover para depois,review
+Multiplier,Multiplicador,review
+New value,Novo valor,review
+"New variables made from others, such as age groups (Epi Info's Defined Variables)","Novas variáveis feitas a partir de outras, como faixas etárias (as Variáveis definidas do Epi Info)",review
+No cards yet,Ainda não há cartões,review
+Number variable,Variável numérica,review
+One dot =,Um ponto =,review
+Only where,Somente onde,review
+"Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)","Abrir um painel salvo (.pgm) ou um do Epi Info 7 (.cvs7, .map7)",review
+Open dashboard…,Abrir painel…,review
+Open data to see this card.,Abra dados para ver este cartão.,review
+Otherwise,Caso contrário,review
+Outcome (columns),Desfecho (colunas),review
+Read the data again (new records from Enter appear),Ler os dados de novo (aparecem os registros novos de Gravar dados),review
+Recoded variables,Variáveis recodificadas,review
+Records on top,Registros por cima,review
+Remove the card,Remover o cartão,review
+Ring centre group,Grupo central dos anéis,review
+Rings (km),Anéis (km),review
+"Rows 0-4, 5-9, … and one for the rest (65+)","Linhas 0-4, 5-9, … e uma para o resto (65+)",review
+"Show street background (OpenStreetMap, uses internet)","Mostrar fundo de ruas (OpenStreetMap, usa internet)",review
+Time step,Passo de tempo,review
+To (not included),Até (não incluído),review
+"Use Add card above, or right-click here.",Use Adicionar cartão acima ou clique com o botão direito aqui.,review
+When (the first that holds),Quando (a primeira que valer),review
+choose the map file first,escolha primeiro o arquivo do mapa,review
+e.g. AGE < 5 AND ILL = (+),p. ex. AGE < 5 AND ILL = (+),review
+e.g. AGE >= 15 AND ILL = (+),p. ex. AGE >= 15 AND ILL = (+),review
+e.g. AgeGroup,p. ex. FaixaEtaria,review
+every 30 s,a cada 30 s,review
+holds numbers,contém números,review
+names; (GROUP) for categories,nomes; (GRUPO) para categorias,review
+records,registros,review
+records close together as one circle with their number,registros próximos como um círculo com seu número,review
+"this card only, e.g. ILL = (+)","só este cartão, p. ex. ILL = (+)",review
+Add card,Adicionar cartão,review
