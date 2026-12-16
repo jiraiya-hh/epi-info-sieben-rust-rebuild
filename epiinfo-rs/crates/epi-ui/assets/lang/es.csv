@@ -1,227 +1,227 @@
 English,Español,check
-About,Acerca de,
-Help,Ayuda,
-Tools,Herramientas,
-Options…,Opciones…,
-Options,Opciones,
-About Epi Info Sieben,Acerca de Epi Info Sieben,
-An independent rebuild. CDC does not make or support Sieben.,Una reconstrucción independiente. Los CDC no crean ni dan soporte a Sieben.,
-Credits,Créditos,
-Display,Pantalla,
-Display changes apply as you choose them.,Los cambios de pantalla se aplican al elegirlos.,
-Language,Idioma,
-Language table,Tabla de idioma,
-Or a language table (CSV):,O una tabla de idioma (CSV):,
-"Save defaults, then open a window again to see it.",Guarde los valores predeterminados y vuelva a abrir una ventana para verlo.,
-Export language table,Exportar tabla de idioma,
-Saved,Guardado,
-Working folder,Carpeta de trabajo,
-"Starting folder for file pickers and new projects, and for analysis output.","Carpeta inicial para elegir archivos, proyectos nuevos y resultados del análisis.",
-Save defaults,Guardar valores predeterminados,
-Theme,Tema,
-Light,Claro,
-Dark,Oscuro,
-Auto,Automático,
-High contrast,Alto contraste,
-Typing dates,Escritura de fechas,
-Text size,Tamaño del texto,
-Normal,Normal,
-Large,Grande,
-Larger,Más grande,
-User guide,Guía del usuario,
-Report a problem,Informar un problema,
-Nutritional Anthropometry…,Antropometría nutricional…,
-Recent projects,Proyectos recientes,
-Open a project…,Abrir un proyecto…,
-"Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data","Elija un proyecto (.db) o un proyecto antiguo de Epi Info (.mdb, .accdb, .prj) para introducir datos",
-"None yet. Projects you open in Enter, Analysis or the Dashboard appear here.","Ninguno todavía. Aquí aparecen los proyectos que abra en Enter, Analysis o el Dashboard.",
-Try the sample project,Probar el proyecto de ejemplo,
-Opens a small demo project in Enter Data,Abre un pequeño proyecto de demostración en Introducir datos,
-Analyze Data,Analizar datos,
-Enter,Introducir,
-Enter data or design the forms,Introducir datos o diseñar los formularios,
-Analysis,Análisis,
-Dashboard,Panel,
-Create Forms,Crear formularios,
-"Design questions, pages and checks for a form.","Diseñe preguntas, páginas y controles de un formulario.",
-Enter Data,Introducir datos,
-"Type records, browse them and search the data.","Escriba registros, recórralos y busque en los datos.",
-Classic Analysis,Análisis clásico,
-"Run READ, FREQ, TABLES, MEANS and more.","Ejecute READ, FREQ, TABLES, MEANS y más.",
-Visual Dashboard,Panel visual,
-Tables and charts as cards on one page.,Tablas y gráficos como tarjetas en una página.,
-Create Maps,Crear mapas,
-Map data by area shading or by points.,Mapee datos por áreas sombreadas o por puntos.,
-StatCalc,StatCalc,
-"Sample size, power and summary-data calculators.","Calculadoras de tamaño de muestra, potencia y datos resumidos.",
-Nutritional Anthropometry,Antropometría nutricional,
-Child growth scores for one visit.,Puntuaciones de crecimiento infantil de una visita.,
-Independent rebuild — not made or supported by CDC.,Reconstrucción independiente: los CDC no la crean ni la respaldan.,
-"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux","Epi Info 7, reconstruido en Rust · Windows, Mac y Linux",
-All files,Todos los archivos,
-or type a path and press Enter,o escriba una ruta y pulse Intro,
-Open…,Abrir…,
-Open a project (.db),Abrir un proyecto (.db),
-Demo project,Proyecto de demostración,
-More,Más,
-Growth chart for this child,Curva de crecimiento de este niño,
-Back up project…,Copia de seguridad del proyecto…,
-"A dated copy of the whole project, e.g. on a USB stick","Una copia fechada de todo el proyecto, p. ej. en una memoria USB",
-Bring in records…,Traer registros…,
-Add the records from a copy of this project used on another laptop,Añadir los registros de una copia de este proyecto usada en otra computadora,
-Import records from Epi Info 7…,Importar registros de Epi Info 7…,
-Export to Excel…,Exportar a Excel…,
-Print,Imprimir,
-Blank form (for field collection),Formulario en blanco (para el trabajo de campo),
-Answer lines and ☐ boxes to fill in by hand; type them in here later,Líneas de respuesta y casillas ☐ para llenar a mano; escríbalas aquí después,
-This record,Este registro,
-All records,Todos los registros,
-Bring in,Traer,
-Cancel,Cancelar,
-OK,Aceptar,
-Show folder,Mostrar carpeta,
-Hide this note,Ocultar esta nota,
-First record,Primer registro,
-Previous record (Page Up),Registro anterior (Re Pág),
-Next record (Page Down),Registro siguiente (Av Pág),
-Last record,Último registro,
-Find records (Ctrl+F),Buscar registros (Ctrl+F),
-New record (Ctrl+N),Nuevo registro (Ctrl+N),
-Save (Ctrl+S); moving to another record saves too,Guardar (Ctrl+S); al pasar a otro registro también se guarda,
-Receive a data package (.edp7)…,Recibir un paquete de datos (.edp7)…,
-Records an Epi Info 7 office packaged for transport,Registros que una oficina de Epi Info 7 empaquetó para enviar,
-Package for transport (.edp7)…,Empaquetar para enviar (.edp7)…,
-Enter data,Introducir datos,
-Design form,Diseñar formulario,
-Line Listing,Listado de registros,
-"All records in a table, in the Dashboard","Todos los registros en una tabla, en el Panel",
-Open this form in the Dashboard,Abrir este formulario en el Panel,
-Map,Mapa,
-Map this form's records,Mapear los registros de este formulario,
-Record {n} of {total},Registro {n} de {total},
-New record ({total} saved),Registro nuevo ({total} guardados),
-Last backup: {d} days ago.,Última copia de seguridad: hace {d} días.,
-This project has never been backed up.,Este proyecto nunca se ha respaldado.,
-Back up now,Respaldar ahora,
-Find…,Buscar…,
-New Record,Nuevo registro,
-Undelete,Recuperar,
-Delete,Eliminar,
-Save,Guardar,
-Deleted records stay in the file and can be restored,Los registros eliminados quedan en el archivo y se pueden recuperar,
-Found,Encontrado,
-Next record,Registro siguiente,
-Previous record,Registro anterior,
-New record,Registro nuevo,
-Pages,Páginas,
-Don't save,No guardar,
-✕,✕,
-Restore it,Recuperarlo,
-Discard,Descartar,
-"Type a project file above and press Open, or press Demo project.","Escriba un archivo de proyecto arriba y pulse Abrir, o pulse Proyecto de demostración.",
-New form,Formulario nuevo,
-"Open a .db project above, import an Epi Info 7 project, or try Demo project.","Abra un proyecto .db arriba, importe un proyecto de Epi Info 7 o pruebe el Proyecto de demostración.",
-Choose and import…,Elegir e importar…,
-Import,Importar,
-"Make a project, then design its first form.",Cree un proyecto y luego diseñe su primer formulario.,
-Open project,Abrir proyecto,
-Make a new project there,Crear un proyecto nuevo allí,
-Server,Servidor,
-port,puerto,
-Database,Base de datos,
-User,Usuario,
-Password,Contraseña,
-Page,Página,
-Preview,Vista previa,
-Close,Cerrar,
-Today,Hoy,
-Now,Ahora,
-clear,borrar,
-Remove this row,Quitar esta fila,
-+ Row,+ Fila,
-Remove,Quitar,
-Choose boundary file…,Elegir archivo de límites…,
-Accept,Aceptar,
-Waiting for the external program to close.,Esperando a que se cierre el programa externo.,
-Skip,Omitir,
-Run,Ejecutar,
-Keep entering this record,Seguir con este registro,
-Opening a match discards unsaved changes to this record.,Abrir un resultado descarta los cambios no guardados de este registro.,
-Search,Buscar,
-Reset,Restablecer,
-Back to the form,Volver al formulario,
-Esc,Esc,
-Open this record,Abrir este registro,
-Open,Abrir,
-Fonts,Fuentes,
-Fields on this page,Campos de esta página,
-none yet,ninguno todavía,
-+ Page,+ Página,
-Delete page,Eliminar página,
-Rename,Cambiar nombre,
-+ Add field,+ Añadir campo,
-More fields,Más campos,
-+ GPS location,+ Ubicación GPS,
-"Two number fields, Latitude (−90 to 90) and Longitude (−180 to 180); in Enter a pasted location or map link fills both","Dos campos numéricos, Latitud (−90 a 90) y Longitud (−180 a 180); en Introducir datos, una ubicación o enlace de mapa pegado llena ambos",
-+ Case classification,+ Clasificación del caso,
-"A list field CaseClass: Confirmed, Probable, Suspected, Not a case","Un campo de lista CaseClass: Confirmed, Probable, Suspected, Not a case",
-Blocks of questions saved once and added to any form,Bloques de preguntas guardados una vez y añadidos a cualquier formulario,
-Add to this page,Añadir a esta página,
-your template,su plantilla,
-Choose a file…,Elegir un archivo…,
-Save as a template,Guardar como plantilla,
-Form name,Nombre del formulario,
-Make the form,Crear el formulario,
-Another form in this project,Otro formulario en este proyecto,
-From a spreadsheet…,Desde una hoja de cálculo…,
-"A questionnaire sheet (Question, Type… one row per question) or a line list (one column per variable)","Una hoja de cuestionario (Pregunta, Tipo… una fila por pregunta) o un listado (una columna por variable)",
-Change the type of field,Cambiar el tipo de campo,
-Type,Tipo,
-Name,Nombre,
-from the question; type to change,de la pregunta; escriba para cambiarlo,
-"A new record starts with the last record's answer (same village, interviewer, date…)","Un registro nuevo empieza con la respuesta del último registro (misma aldea, entrevistador, fecha…)",
-"On the same line, as on a paper form","En la misma línea, como en un formulario de papel",
-Load from file…,Cargar desde archivo…,
-Max length,Longitud máxima,
-Columns,Columnas,
-"One column per line: heading, then : type (text, number, date, yes/no, list: choices)","Una columna por línea: encabezado, luego : tipo (text, number, date, yes/no, list: opciones)",
-Choices,Opciones,
-Shows,Muestra,
-Code table,Tabla de códigos,
-"First line: this field, then the fields to fill (they must exist). Separate with tabs (paste from Excel), commas or |","Primera línea: este campo y luego los campos que se llenan (deben existir). Separe con tabulaciones (pegar desde Excel), comas o |",
-In the box,En el recuadro,
-The question above is the box's title,La pregunta de arriba es el título del recuadro,
-Opens form,Abre el formulario,
-In Enter the button lists that form's records for this record; new ones are linked to it.,En Introducir datos el botón lista los registros de ese formulario para este registro; los nuevos quedan vinculados.,
-Add to page,Añadir a la página,
-or press Enter in the question box,o pulse Intro en la pregunta,
-Clear this question without adding it,Borrar esta pregunta sin añadirla,
-Save changes,Guardar cambios,
-Discard changes,Descartar cambios,
-Delete field,Eliminar campo,
-New field,Campo nuevo,
-Check Code…,Código de verificación…,
-"Build and edit the form's Before, After and Click code","Crear y editar el código Before, After y Click del formulario",
-Data dictionary,Diccionario de datos,
-"Every field, its question, type, choices and rules, as a web page to read, print or share","Cada campo con su pregunta, tipo, opciones y reglas, como página web para leer, imprimir o compartir",
-Print blank form,Imprimir formulario en blanco,
-"The form on paper: answer lines, ☐ boxes for choices, skip rules written out; opens in the browser to print","El formulario en papel: líneas de respuesta, casillas ☐ para opciones y saltos escritos; se abre en el navegador para imprimir",
-Delete this form…,Eliminar este formulario…,
-and,y,
-+ condition,+ condición,
-Condition,Condición,
-Show only if,Mostrar solo si,
-Calculated as,Calculado como,
-"worked out from other fields, not typed: YEARS(a, b), DAYS(a, b), Weight / (Height * Height) …","calculado a partir de otros campos, no escrito: YEARS(a, b), DAYS(a, b), Weight / (Height * Height) …",
-Check,Verificación,
-Starts as,Empieza como,
-Save in,Guardar en,
-Change folder…,Cambiar carpeta…,
-Start with,Empezar con,
-First form,Primer formulario,
-Patients and related Visits,Pacientes y Visitas relacionadas,
-Create,Crear,
-Open it,Abrirlo,
-Use a new name,Usar otro nombre,
-Page options,Opciones de página,
-Properties,Propiedades,
+About,Acerca de,review
+Help,Ayuda,EI7
+Tools,Herramientas,EI7
+Options…,Opciones…,EI7
+Options,Opciones,EI7
+About Epi Info Sieben,Acerca de Epi Info Sieben,review
+An independent rebuild. CDC does not make or support Sieben.,Una reconstrucción independiente. Los CDC no crean ni dan soporte a Sieben.,review
+Credits,Créditos,review
+Display,Pantalla,review
+Display changes apply as you choose them.,Los cambios de pantalla se aplican al elegirlos.,review
+Language,Idioma,EI7
+Language table,Tabla de idioma,review
+Or a language table (CSV):,O una tabla de idioma (CSV):,review
+"Save defaults, then open a window again to see it.",Guarde los valores predeterminados y vuelva a abrir una ventana para verlo.,review
+Export language table,Exportar tabla de idioma,review
+Saved,Guardado,review
+Working folder,Carpeta de trabajo,review
+"Starting folder for file pickers and new projects, and for analysis output.","Carpeta inicial para elegir archivos, proyectos nuevos y resultados del análisis.",review
+Save defaults,Guardar valores predeterminados,review
+Theme,Tema,review
+Light,Claro,review
+Dark,Oscuro,review
+Auto,Automático,review
+High contrast,Alto contraste,review
+Typing dates,Escritura de fechas,review
+Text size,Tamaño del texto,review
+Normal,Normal,review
+Large,Grande,review
+Larger,Más grande,review
+User guide,Guía del usuario,review
+Report a problem,Informar un problema,review
+Nutritional Anthropometry…,Antropometría nutricional…,review
+Recent projects,Proyectos recientes,EI7
+Open a project…,Abrir un proyecto…,review
+"Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data","Elija un proyecto (.db) o un proyecto antiguo de Epi Info (.mdb, .accdb, .prj) para grabar datos",review
+"None yet. Projects you open in Enter, Analysis or the Dashboard appear here.","Ninguno todavía. Aquí aparecen los proyectos que abra en Enter, Analysis o el Dashboard.",review
+Try the sample project,Probar el proyecto de ejemplo,review
+Opens a small demo project in Enter Data,Abre un pequeño proyecto de demostración en Grabar datos,review
+Analyze Data,Análisis de datos,EI7
+Enter,Entrar,EI7
+Enter data or design the forms,Grabar datos o diseñar los formularios,review
+Analysis,Análisis,EI7
+Dashboard,Tablero visual,EI7
+Create Forms,Crear formularios,EI7
+"Design questions, pages and checks for a form.","Diseñe preguntas, páginas y controles de un formulario.",review
+Enter Data,Grabar datos,EI7
+"Type records, browse them and search the data.","Escriba registros, recórralos y busque en los datos.",review
+Classic Analysis,Análisis clásico,review
+"Run READ, FREQ, TABLES, MEANS and more.","Ejecute READ, FREQ, TABLES, MEANS y más.",review
+Visual Dashboard,Tablero visual,EI7
+Tables and charts as cards on one page.,Tablas y gráficos como tarjetas en una página.,review
+Create Maps,Crear mapas,EI7
+Map data by area shading or by points.,Mapee datos por áreas sombreadas o por puntos.,review
+StatCalc,StatCalc,EI7
+"Sample size, power and summary-data calculators.","Calculadoras de tamaño de muestra, potencia y datos resumidos.",review
+Nutritional Anthropometry,Antropometría nutricional,review
+Child growth scores for one visit.,Puntuaciones de crecimiento infantil de una visita.,review
+Independent rebuild — not made or supported by CDC.,Reconstrucción independiente: los CDC no la crean ni la respaldan.,review
+"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux","Epi Info 7, reconstruido en Rust · Windows, Mac y Linux",review
+All files,Todos los archivos,review
+or type a path and press Enter,o escriba una ruta y pulse Intro,review
+Open…,Abrir…,EI7
+Open a project (.db),Abrir un proyecto (.db),review
+Demo project,Proyecto de demostración,review
+More,Más,review
+Growth chart for this child,Curva de crecimiento de este niño,review
+Back up project…,Copia de seguridad del proyecto…,review
+"A dated copy of the whole project, e.g. on a USB stick","Una copia fechada de todo el proyecto, p. ej. en una memoria USB",review
+Bring in records…,Traer registros…,review
+Add the records from a copy of this project used on another laptop,Añadir los registros de una copia de este proyecto usada en otra computadora,review
+Import records from Epi Info 7…,Importar registros de Epi Info 7…,review
+Export to Excel…,Exportar a Excel…,review
+Print,Imprimir,EI7
+Blank form (for field collection),Formulario en blanco (para el trabajo de campo),review
+Answer lines and ☐ boxes to fill in by hand; type them in here later,Líneas de respuesta y casillas ☐ para llenar a mano; escríbalas aquí después,review
+This record,Este registro,review
+All records,Todos los registros,review
+Bring in,Traer,review
+Cancel,Cancelar,EI7
+OK,Aceptar,EI7
+Show folder,Mostrar carpeta,review
+Hide this note,Ocultar esta nota,review
+First record,Primer registro,EI7
+Previous record (Page Up),Registro anterior (Re Pág),review
+Next record (Page Down),Registro siguiente (Av Pág),review
+Last record,Último registro,EI7
+Find records (Ctrl+F),Buscar registros (Ctrl+F),review
+New record (Ctrl+N),Nuevo registro (Ctrl+N),review
+Save (Ctrl+S); moving to another record saves too,Guardar (Ctrl+S); al pasar a otro registro también se guarda,review
+Receive a data package (.edp7)…,Recibir un paquete de datos (.edp7)…,review
+Records an Epi Info 7 office packaged for transport,Registros que una oficina de Epi Info 7 empaquetó para enviar,review
+Package for transport (.edp7)…,Empaquetar para enviar (.edp7)…,review
+Enter data,Grabar datos,EI7
+Design form,Diseñar formulario,review
+Line Listing,Listado de registros,EI7
+"All records in a table, in the Dashboard","Todos los registros en una tabla, en el Tablero visual",review
+Open this form in the Dashboard,Abrir este formulario en el Tablero visual,review
+Map,Mapa,EI7
+Map this form's records,Mapear los registros de este formulario,review
+Record {n} of {total},Registro {n} de {total},review
+New record ({total} saved),Registro nuevo ({total} guardados),review
+Last backup: {d} days ago.,Última copia de seguridad: hace {d} días.,review
+This project has never been backed up.,Este proyecto nunca se ha respaldado.,review
+Back up now,Respaldar ahora,review
+Find…,Encontrar…,EI7
+New Record,Nuevo registro,EI7
+Undelete,Recuperar,review
+Delete,Borrar,EI7
+Save,Guardar,EI7
+Deleted records stay in the file and can be restored,Los registros eliminados quedan en el archivo y se pueden recuperar,review
+Found,Encontrado,review
+Next record,Registro siguiente,EI7
+Previous record,Registro anterior,EI7
+New record,Nuevo registro,EI7
+Pages,Páginas,EI7
+Don't save,No guardar,review
+✕,✕,review
+Restore it,Recuperarlo,review
+Discard,Descartar,review
+"Type a project file above and press Open, or press Demo project.","Escriba un archivo de proyecto arriba y pulse Abrir, o pulse Proyecto de demostración.",review
+New form,Nuevo formulario,EI7
+"Open a .db project above, import an Epi Info 7 project, or try Demo project.","Abra un proyecto .db arriba, importe un proyecto de Epi Info 7 o pruebe el Proyecto de demostración.",review
+Choose and import…,Elegir e importar…,review
+Import,Importar,EI7
+"Make a project, then design its first form.",Cree un proyecto y luego diseñe su primer formulario.,review
+Open project,Abrir proyecto,EI7
+Make a new project there,Crear un proyecto nuevo allí,review
+Server,Servidor,review
+port,puerto,review
+Database,Base de datos,review
+User,Usuario,review
+Password,Contraseña,EI7
+Page,Página,EI7
+Preview,Vista previa,review
+Close,Cerrar,EI7
+Today,Hoy,review
+Now,Ahora,review
+clear,borrar,EI7
+Remove this row,Quitar esta fila,review
++ Row,+ Fila,review
+Remove,Quitar,EI7
+Choose boundary file…,Elegir archivo de límites…,review
+Accept,Aceptar,review
+Waiting for the external program to close.,Esperando a que se cierre el programa externo.,review
+Skip,Omitir,review
+Run,Ejecutar,EI7
+Keep entering this record,Seguir con este registro,review
+Opening a match discards unsaved changes to this record.,Abrir un resultado descarta los cambios no guardados de este registro.,review
+Search,Buscar,review
+Reset,Restablecer,review
+Back to the form,Volver al formulario,review
+Esc,Esc,review
+Open this record,Abrir este registro,review
+Open,Abrir,EI7
+Fonts,Fuentes,review
+Fields on this page,Campos de esta página,review
+none yet,ninguno todavía,review
++ Page,+ Página,review
+Delete page,Borrar página,EI7
+Rename,Renombrar,EI7
++ Add field,+ Añadir campo,review
+More fields,Más campos,review
++ GPS location,+ Ubicación GPS,review
+"Two number fields, Latitude (−90 to 90) and Longitude (−180 to 180); in Enter a pasted location or map link fills both","Dos campos numéricos, Latitud (−90 a 90) y Longitud (−180 a 180); en Grabar datos, una ubicación o enlace de mapa pegado llena ambos",review
++ Case classification,+ Clasificación del caso,review
+"A list field CaseClass: Confirmed, Probable, Suspected, Not a case","Un campo de lista CaseClass: Confirmed, Probable, Suspected, Not a case",review
+Blocks of questions saved once and added to any form,Bloques de preguntas guardados una vez y añadidos a cualquier formulario,review
+Add to this page,Añadir a esta página,review
+your template,su plantilla,review
+Choose a file…,Elegir un archivo…,review
+Save as a template,Guardar como plantilla,review
+Form name,Nombre del formulario,EI7
+Make the form,Crear el formulario,review
+Another form in this project,Otro formulario en este proyecto,review
+From a spreadsheet…,Desde una hoja de cálculo…,review
+"A questionnaire sheet (Question, Type… one row per question) or a line list (one column per variable)","Una hoja de cuestionario (Pregunta, Tipo… una fila por pregunta) o un listado (una columna por variable)",review
+Change the type of field,Cambiar el tipo de campo,review
+Type,Tipo,EI7
+Name,Nombre,EI7
+from the question; type to change,de la pregunta; escriba para cambiarlo,review
+"A new record starts with the last record's answer (same village, interviewer, date…)","Un registro nuevo empieza con la respuesta del último registro (misma aldea, entrevistador, fecha…)",review
+"On the same line, as on a paper form","En la misma línea, como en un formulario de papel",review
+Load from file…,Cargar desde archivo…,review
+Max length,Longitud máxima,review
+Columns,Columnas,EI7
+"One column per line: heading, then : type (text, number, date, yes/no, list: choices)","Una columna por línea: encabezado, luego : tipo (text, number, date, yes/no, list: opciones)",review
+Choices,Opciones,review
+Shows,Muestra,review
+Code table,Tabla de códigos,review
+"First line: this field, then the fields to fill (they must exist). Separate with tabs (paste from Excel), commas or |","Primera línea: este campo y luego los campos que se llenan (deben existir). Separe con tabulaciones (pegar desde Excel), comas o |",review
+In the box,En el recuadro,review
+The question above is the box's title,La pregunta de arriba es el título del recuadro,review
+Opens form,Abre el formulario,review
+In Enter the button lists that form's records for this record; new ones are linked to it.,En Grabar datos el botón lista los registros de ese formulario para este registro; los nuevos quedan vinculados.,review
+Add to page,Añadir a la página,review
+or press Enter in the question box,o pulse Intro en la pregunta,review
+Clear this question without adding it,Borrar esta pregunta sin añadirla,review
+Save changes,Guardar cambios,review
+Discard changes,Descartar cambios,review
+Delete field,Borrar campo,review
+New field,Nuevo campo,EI7
+Check Code…,Código check…,EI7
+"Build and edit the form's Before, After and Click code","Crear y editar el código Before, After y Click del formulario",review
+Data dictionary,Diccionario de datos,EI7
+"Every field, its question, type, choices and rules, as a web page to read, print or share","Cada campo con su pregunta, tipo, opciones y reglas, como página web para leer, imprimir o compartir",review
+Print blank form,Imprimir formulario en blanco,review
+"The form on paper: answer lines, ☐ boxes for choices, skip rules written out; opens in the browser to print","El formulario en papel: líneas de respuesta, casillas ☐ para opciones y saltos escritos; se abre en el navegador para imprimir",review
+Delete this form…,Borrar este formulario…,review
+and,y,EI7
++ condition,+ condición,review
+Condition,Condición,EI7
+Show only if,Mostrar solo si,review
+Calculated as,Calculado como,review
+"worked out from other fields, not typed: YEARS(a, b), DAYS(a, b), Weight / (Height * Height) …","calculado a partir de otros campos, no escrito: YEARS(a, b), DAYS(a, b), Weight / (Height * Height) …",review
+Check,Verificación,review
+Starts as,Empieza como,review
+Save in,Guardar en,review
+Change folder…,Cambiar carpeta…,review
+Start with,Empezar con,review
+First form,Primer formulario,review
+Patients and related Visits,Pacientes y Visitas relacionadas,review
+Create,Crear,review
+Open it,Abrirlo,review
+Use a new name,Usar otro nombre,review
+Page options,Opciones de página,review
+Properties,Propiedades,EI7
