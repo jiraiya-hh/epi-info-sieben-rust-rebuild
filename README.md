@@ -59,7 +59,11 @@
     <td align="center"><img src="epiinfo-rs/docs/form-designer.png" width="260" alt="Form Designer"><br><sub>Form Designer</sub></td>
     <td align="center"><img src="epiinfo-rs/docs/analysis-window.png" width="260" alt="Classic Analysis"><br><sub>Classic Analysis</sub></td>
     <td align="center"><img src="epiinfo-rs/docs/dashboard.png" width="260" alt="Visual Dashboard"><br><sub>Visual Dashboard</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="epiinfo-rs/docs/map-johnsnow.png" width="260" alt="John Snow's cholera map"><br><sub>Maps</sub></td>
+    <td align="center"><img src="epiinfo-rs/docs/statcalc-strata.png" width="260" alt="StatCalc stratified 2 by 2 tables"><br><sub>StatCalc</sub></td>
+    <td></td>
   </tr>
 </table>
 
