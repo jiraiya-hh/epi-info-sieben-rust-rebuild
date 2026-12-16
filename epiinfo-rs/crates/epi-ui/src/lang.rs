@@ -4,6 +4,11 @@
 //! A language table is a UTF-8 CSV: a header `English,<language>[,check]`,
 //! then one row per text. A text with no row (or an empty one) stays in
 //! English. The choice is read once, when a window opens.
+//!
+//! Where Epi Info 7 has the same text, its own Spanish, French and
+//! Portuguese wording is used (CDC, Apache License 2.0), so people trained
+//! on EI7 meet the words they know; the `check` column says "EI7" for those
+//! and "review" for texts a native speaker should still read.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
