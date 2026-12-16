@@ -25,6 +25,7 @@ mod checkcode_window;
 mod clinic;
 mod design;
 mod dictionary;
+mod ei7_template;
 mod find;
 mod growth;
 mod list_import;
@@ -68,6 +69,44 @@ fn merge_counts(r: &epi_data::project::MergeReport) -> String {
 		s += &format!("; {clashes} not brought in, their ID is already used here");
 	}
 	s + "."
+}
+
+/// A template file: ours (.json) or Epi Info 7's (.xml, with its check
+/// code and notes on what could not come over).
+fn read_template(p: &Path) -> Result<ei7_template::Ei7Template, String> {
+	let text = std::fs::read_to_string(p).map_err(|x| x.to_string())?;
+	if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("xml")) {
+		let stem =
+			p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+		return ei7_template::read(&text, &stem);
+	}
+	Ok(ei7_template::Ei7Template {
+		template: templates::Template::from_json(&text)?,
+		..Default::default()
+	})
+}
+
+/// An EI7 template's check code goes on below the form's own (it runs in
+/// Enter, and the Check Code window shows it); then what was left out.
+fn keep_ei7_code(e: &mut model::Entry, t: &ei7_template::Ei7Template) -> String {
+	let mut note = String::new();
+	if !t.check_code.trim().is_empty() {
+		let code = e.project.foreign_check_code(&e.form).unwrap_or_default();
+		let joined =
+			format!("{}\n{}", code.trim_end(), t.check_code).trim_start().to_string();
+		note = match e
+			.project
+			.write_foreign_check_code(&e.form, &joined)
+			.and_then(|()| e.reload())
+		{
+			Ok(()) => ". Its check code was added".into(),
+			Err(err) => format!(". Its check code could not be added: {err}"),
+		};
+	}
+	if !t.notes.is_empty() {
+		note.push_str(&format!(". {}", t.notes.join(" ")));
+	}
+	note
 }
 
 /// Bring in records: the copy and what each choice would do.
@@ -2592,7 +2631,7 @@ Backup file: {}",
 				"template",
 				"Add a template",
 				templates::folder(),
-				("Epi Info template (.json)", &["json"]),
+				("Template (Sieben .json, Epi Info 7 .xml)", &["json", "xml"]),
 				None,
 			),
 			_ => self.files.show(
@@ -4036,17 +4075,17 @@ impl App {
 						e.form.pages
 							.get(self.designer.page)
 							.map(|p| p.page_id);
-					self.designer.message = match (
-						std::fs::read_to_string(&p)
-							.map_err(|x| x.to_string())
-							.and_then(|t| {
-								templates::Template::from_json(&t)
-							}),
-						page_id,
-					) {
+					self.designer.message = match (read_template(&p), page_id) {
 						(Ok(t), Some(pg)) => {
 							let form = e.form.name.clone();
-							design::add_template(e, &form, pg, &t)
+							let mut m = design::add_template(
+								e,
+								&form,
+								pg,
+								&t.template,
+							);
+							m.push_str(&keep_ei7_code(e, &t));
+							m
 						}
 						(Err(err), _) => err,
 						(_, None) => "Add a page first".into(),

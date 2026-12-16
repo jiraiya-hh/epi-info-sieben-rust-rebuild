@@ -20,12 +20,15 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 ## Next release (in progress)
 
 - Dashboard opens Epi Info 7 maps (.map7) as point and shaded-area cards.
+  Save keeps them as a .pgm beside the original. Street backgrounds stay
+  off until you choose them.
 - Maps: dot density (one dot = N records, inside each area), rings of
   R km around a group such as Facility ("12 of 40 records within 5 km"),
   and time playback, a slider and ▶ that step a points map by day, week
   or month.
-  Save keeps them as a .pgm beside the original. Street backgrounds stay
-  off until you choose them.
+- Form Designer: Add a template takes Epi Info 7 templates (.xml) too:
+  their questions, choices, layout and check code. Anything that cannot
+  come over is named.
 - Dashboard adds Combined frequency, Rates and Aberration detection cards.
   Rates can use groups, conditions and multipliers. Aberration detection
   flags days more than two standard deviations above their baseline.

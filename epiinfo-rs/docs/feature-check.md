@@ -106,6 +106,8 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] Renaming a field names the check-code lines that still use it.
 - [ ] Templates: the clinic template makes Patients and Visits; Load from
       file fills a list.
+- [ ] Add a template → an Epi Info 7 Pages/Antibiotics.xml: 30-odd questions on the page, positions
+      kept; ticking Azithro enables its dates (its check code came too); notes name what was left out.
 - [ ] Data dictionary shows every field with its type and rules.
 
 ## 6. Classic Analysis
