@@ -23,7 +23,7 @@ pub const BUILT_IN: [(&str, &str, &str); 3] = [
 static TABLE: OnceLock<HashMap<String, &'static str>> = OnceLock::new();
 
 /// `english` in the chosen language (unchanged when it has no row).
-pub fn tr(english: &'static str) -> &'static str {
+pub fn tr(english: &str) -> &str {
 	TABLE.get_or_init(|| load(&crate::settings::Defaults::load().language))
 		.get(english)
 		.copied()

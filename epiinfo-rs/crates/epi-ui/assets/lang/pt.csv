@@ -519,3 +519,134 @@ Choose a meaning column for code {code},Escolha uma coluna de significado para o
 Load choices,Carregar opções,review
 Add to choices,Adicionar às opções,review
 Choices added. Save the field to keep them.,Opções adicionadas. Salve o campo para mantê-las.,review
+Exposure,Exposição,EI7
+File,Arquivo,EI7
+Group by,Agrupar por,EI7
+History,Histórico,EI7
+Interval,Intervalo,EI7
+Means of,Médias de,EI7
+Output,Saída,EI7
+Program,Programa,EI7
+Save as,Salvar como,EI7
+Save as…,Salvar como…,EI7
+Stratify by,Estratificar por,EI7
+Table,Tabela,EI7
+Time,Tempo,review
+Variable,Variável,EI7
+Variables,Variáveis,EI7
+Weight,Peso,EI7
+variable name,nome da variável,EI7
+A file with this name exists and will be replaced.,Já existe um arquivo com este nome e ele será substituído.,review
+All except selected,Todas exceto as selecionadas,review
+Also average,Calcular também a média de,review
+CSV file,Arquivo CSV,review
+Confidence %,Confiança %,review
+Database table (.db),Tabela de banco de dados (.db),review
+Descending,Decrescente,review
+Design strata,Estratos do desenho,review
+Empty the program (Undo brings it back),Esvaziar o programa (Desfazer o recupera),review
+Extended terms (a term times a function of time),Termos estendidos (um termo vezes uma função do tempo),review
+Failure value,Valor de falha,review
+Fields ({n}),Campos ({n}),review
+"File name (results, graphs and the program in one .html):","Nome do arquivo (resultados, gráficos e o programa em um .html):",review
+For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable.,Para riscos que mudam com o tempo: o termo é multiplicado pela função em cada tempo de falha. A função só pode usar a variável de tempo.,review
+For matched case-control data: conditional logistic regression,Para dados de caso-controle pareados: regressão logística condicional,review
+Form / table,Formulário / tabela,review
+Group (curves),Grupo (curvas),review
+Grouped by,Agrupado por,review
+If it exists,Se já existir,review
+Keep records where,Manter os registros em que,review
+Leave empty for all records,Deixe vazio para todos os registros,review
+"List the forms, tables or sheets","Listar os formulários, tabelas ou planilhas",review
+Look inside,Ver conteúdo,review
+Matched sets (MATCHVAR),Conjuntos pareados (MATCHVAR),review
+More terms,Mais termos,review
+No data yet. Use READ to open a file; its variables appear here.,Ainda não há dados. Use READ para abrir um arquivo; suas variáveis aparecem aqui.,review
+"No data yet: READ a file and run, or type variable names.","Ainda não há dados: leia um arquivo com READ e execute, ou digite nomes de variáveis.",review
+No runs yet.,Nenhuma execução ainda.,review
+One graph per,Um gráfico por,review
+Open a program (.pgm),Abrir um programa (.pgm),review
+Open folder,Abrir pasta,review
+Open it in the web browser,Abrir no navegador,review
+Open page,Abrir página,review
+Open the file window,Abrir a janela de arquivos,review
+Outcome,Desfecho,review
+Output table,Tabela de saída,review
+PSU (cluster),UPA (conglomerado),review
+"Pick the file: CSV, Excel, Epi Info project","Escolha o arquivo: CSV, Excel, projeto do Epi Info",review
+Pick where to write,Escolha onde gravar,review
+Print the current editor text in your browser,Imprimir o texto do editor pelo navegador,review
+Program cleared.,Programa esvaziado.,review
+"Results and graphs as an .html file, next to the program","Resultados e gráficos como arquivo .html, ao lado do programa",review
+"Results and graphs, printed from your browser","Resultados e gráficos, impressos pelo navegador",review
+Results appear here when the program runs.,Os resultados aparecem aqui quando o programa é executado.,review
+Run all,Executar tudo,review
+Run selection,Executar seleção,review
+Save as web page,Salvar como página web,review
+Sort by,Ordenar por,review
+Status (censoring),Status (censura),review
+Terms,Termos,review
+"Terms (tick to include; ""categories"" treats a number as groups)","Termos (marque para incluir; ""categorias"" trata um número como grupos)",review
+Treat this number as categories: (VAR),Tratar este número como categorias: (VAR),review
+Vertical (y),Vertical (y),review
+categories,categorias,review
+complex sample: cluster or stratified surveys; leave empty otherwise,"amostra complexa: inquéritos por conglomerados ou estratificados; caso contrário, deixe vazio",review
+e.g. Cases,p. ex. Casos,review
+find a variable,procurar uma variável,review
+"interactions, e.g. VANILLA*SEX","interações, p. ex. VANILLA*SEX",review
+no file yet,nenhum arquivo ainda,review
+none ticked = all; only selected records are written,nenhuma marcada = todas; só os registros selecionados são gravados,review
+"variable names, separated by spaces","nomes de variáveis, separados por espaços",review
+Data,Dados,EI7
+Select/If,Selecionar/Se,EI7
+Statistics,Estatísticas,EI7
+Graphs,Gráficos,review
+Advanced Statistics,Estatísticas Avançadas,EI7
+User-Defined Commands,Comandos Definidos pelo Usuário,EI7
+User Interaction,Interação com o Usuário,EI7
+Cancel Sort,Cancelar Ordenação,EI7
+CloseOut,Fechar Saída,EI7
+Cox Proportional Hazards,Modelo de Cox de Riscos Proporcionais,EI7
+Delete Records,Apagar Registros,EI7
+Frequencies,Frequências,EI7
+Header,Cabeçalho,EI7
+Kaplan-Meier Survival,Análise de Sobrevida de Kaplan Meier,EI7
+Linear Regression,Regressão Linear,EI7
+List,Lista,EI7
+Logistic Regression,Regressão Logística,EI7
+Logistic Regression (Matched),Regressão Logística (Pareada),review
+Map (Areas),Mapa (Áreas),review
+Map (Points),Mapa (Pontos),review
+Match,Parear,EI7
+Means,Médias,EI7
+Merge,Unir,EI7
+Quit,Sair,EI7
+Read,Abrir (LER),EI7
+Recode,Recodificar,EI7
+Relate,Relacionar,EI7
+RouteOut,RouteOut,EI7
+Run Saved Program,Executar Programa Salvo,EI7
+Select,Selecionar,EI7
+Set,Configurar,EI7
+Sort,Ordenar,EI7
+Summarize,Resumir,EI7
+T-Test,Teste T,review
+Tables,Tabelas,EI7
+Undefine,Anular Definir,EI7
+Undelete Records,Recuperar Registros Apagados,EI7
+Write (Export),Gravar (Exportar),EI7
+Replace,Substituir,EI7
+Add records,Acrescentar registros,review
+Stop,Parar,review
+(none),(nenhum),review
+READ: open data,READ: abrir dados,review
+SUMMARIZE: count records,SUMMARIZE: contar registros,review
+FREQ: frequencies,FREQ: frequências,review
+TABLES: cross-tabulation,TABLES: tabulação cruzada,review
+LOGISTIC: logistic regression,LOGISTIC: regressão logística,review
+REGRESS: linear regression,REGRESS: regressão linear,review
+KMSURVIVAL: Kaplan-Meier,KMSURVIVAL: Kaplan-Meier,review
+COXPH: Cox regression,COXPH: regressão de Cox,review
+SELECT records,SELECT: selecionar registros,review
+LIST records,LIST: listar registros,review
+WRITE: save the data,WRITE: gravar os dados,review

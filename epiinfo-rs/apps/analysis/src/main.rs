@@ -17,6 +17,7 @@
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
+use epi_ui::lang::tr;
 
 mod dialogs;
 use dialogs::{Dialog, Vars};
@@ -565,12 +566,12 @@ impl App {
 				ui.add_space(6.0);
 				ui.horizontal(|ui| {
 					if !matches!(a.ask.kind, AskKind::YesNo)
-						&& (ui.button("OK").clicked() || enter)
+						&& (ui.button(tr("OK")).clicked() || enter)
 					{
 						done = Some(Some(a.answer.clone()));
 					}
 					if !matches!(a.ask.kind, AskKind::Message)
-						&& ui.button("Cancel").clicked()
+						&& ui.button(tr("Cancel")).clicked()
 					{
 						done = Some(None);
 					}
@@ -767,15 +768,15 @@ impl App {
 	fn save_window(&mut self, ctx: &egui::Context) {
 		let Some(mut written) = self.save_as.take() else { return };
 		let (mut keep, mut save) = (true, false);
-		egui::Window::new("Save as web page")
+		egui::Window::new(tr("Save as web page"))
 			.collapsible(false)
 			.resizable(false)
 			.min_width(520.0)
 			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
 			.show(ctx, |ui| {
-				ui.label(
+				ui.label(tr(
 					"File name (results, graphs and the program in one .html):",
-				);
+				));
 				let r = ui.add(egui::TextEdit::singleline(&mut written)
 					.desired_width(500.0));
 				if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -790,7 +791,7 @@ impl App {
 				.weak());
 				if file.exists() {
 					ui.label(
-						egui::RichText::new("A file with this name exists and will be replaced.")
+						egui::RichText::new(tr("A file with this name exists and will be replaced."))
 							.small()
 							.color(ui.visuals().warn_fg_color),
 					);
@@ -805,7 +806,7 @@ impl App {
 					{
 						save = true;
 					}
-					if ui.button("Cancel").clicked()
+					if ui.button(tr("Cancel")).clicked()
 						|| ui.input(|i| i.key_pressed(egui::Key::Escape))
 					{
 						keep = false;
@@ -900,7 +901,7 @@ impl App {
 	fn dialog_window(&mut self, ctx: &egui::Context) {
 		let Some(mut d) = self.dialog.take() else { return };
 		let (mut keep, mut insert, mut run) = (true, false, false);
-		egui::Window::new(d.title())
+		egui::Window::new(tr(d.title()))
 			.collapsible(false)
 			.resizable(false)
 			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
@@ -908,7 +909,7 @@ impl App {
 				if self.vars.list.is_empty() && !matches!(d, Dialog::Read(_)) {
 					ui.label(
 						egui::RichText::new(
-							"No data yet: READ a file and run, or type variable names.",
+							tr("No data yet: READ a file and run, or type variable names."),
 						)
 						.weak(),
 					);
@@ -970,7 +971,7 @@ impl App {
 						insert = true;
 						run = true;
 					}
-					if ui.button("Cancel").clicked()
+					if ui.button(tr("Cancel")).clicked()
 						|| ui.input(|i| i.key_pressed(egui::Key::Escape))
 					{
 						keep = false;
@@ -1354,7 +1355,7 @@ impl App {
 
 	/// The program's file and editing buttons.
 	fn file_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		if ui.button("Open…").on_hover_text("Open a program (.pgm)").clicked() {
+		if ui.button(tr("Open…")).on_hover_text(tr("Open a program (.pgm)")).clicked() {
 			self.files.show(
 				ctx,
 				"open",
@@ -1364,7 +1365,7 @@ impl App {
 				None,
 			);
 		}
-		if ui.button("Save")
+		if ui.button(tr("Save"))
 			.on_hover_text(if self.path.trim().is_empty() {
 				"Choose where to save".to_string()
 			} else {
@@ -1389,7 +1390,7 @@ impl App {
 			!self.program.trim().is_empty(),
 			egui::Button::new("Print Program"),
 		)
-		.on_hover_text("Print the current editor text in your browser")
+		.on_hover_text(tr("Print the current editor text in your browser"))
 		.clicked()
 		{
 			match program_print_page(&self.program, &self.path) {
@@ -1405,13 +1406,13 @@ impl App {
 			}
 		}
 		if ui.add_enabled(!self.program.is_empty(), egui::Button::new("Clear"))
-			.on_hover_text("Empty the program (Undo brings it back)")
+			.on_hover_text(tr("Empty the program (Undo brings it back)"))
 			.clicked()
 		{
 			self.clear_program();
 		}
-		ui.menu_button("More", |ui| {
-			if ui.button("Save as…").clicked() {
+		ui.menu_button(tr("More"), |ui| {
+			if ui.button(tr("Save as…")).clicked() {
 				let name = epi_ui::files::file_name(&self.path, "analysis.pgm");
 				self.files.show(
 					ctx,
@@ -1423,15 +1424,15 @@ impl App {
 				);
 			}
 			ui.add(egui::TextEdit::singleline(&mut self.path)
-				.hint_text("no file yet")
+				.hint_text(tr("no file yet"))
 				.desired_width(220.0));
 		});
 	}
 
 	fn program_status(&mut self, ui: &mut egui::Ui) {
 		if self.cleared.is_some() {
-			ui.label(egui::RichText::new("Program cleared.").small().weak());
-			if ui.link("Undo").clicked() {
+			ui.label(egui::RichText::new(tr("Program cleared.")).small().weak());
+			if ui.link(tr("Undo")).clicked() {
 				self.undo_clear();
 			}
 		} else {
@@ -1444,8 +1445,8 @@ impl App {
 		egui::Panel::bottom("editor").resizable(true).default_size(260.0).show(ui, |ui| {
 			ui.add_space(6.0);
 			ui.horizontal_wrapped(|ui| {
-				epi_ui::section(ui, "Program");
-				if ui.add(icons::button(ui, Icon::Play, "Run all"))
+				epi_ui::section(ui, tr("Program"));
+				if ui.add(icons::button(ui, Icon::Play, tr("Run all")))
 					.on_hover_text(if cfg!(target_os = "macos") {
 						"Run the whole program (⌘+Return)"
 					} else {
@@ -1455,13 +1456,17 @@ impl App {
 				{
 					self.run();
 				}
-				if ui.add(icons::button(ui, Icon::TextCursorInput, "Run selection"))
-					.on_hover_text(if cfg!(target_os = "macos") {
-						"Run the selection or current line (⌘+Shift+Return)"
-					} else {
-						"Run the selection or current line (Ctrl+Shift+Enter)"
-					})
-					.clicked()
+				if ui.add(icons::button(
+					ui,
+					Icon::TextCursorInput,
+					tr("Run selection"),
+				))
+				.on_hover_text(if cfg!(target_os = "macos") {
+					"Run the selection or current line (⌘+Shift+Return)"
+				} else {
+					"Run the selection or current line (Ctrl+Shift+Enter)"
+				})
+				.clicked()
 				{
 					self.run_selection(ctx);
 				}
@@ -1495,7 +1500,10 @@ impl App {
 		if let Some((summary, vars)) = &self.dataset {
 			ui.add_space(8.0);
 			egui::CollapsingHeader::new(
-				egui::RichText::new(format!("Fields ({})", vars.len())).strong(),
+				egui::RichText::new(
+					tr("Fields ({n})").replace("{n}", &vars.len().to_string()),
+				)
+				.strong(),
 			)
 			.id_salt("vars")
 			.default_open(true)
@@ -1503,7 +1511,7 @@ impl App {
 				ui.label(egui::RichText::new(summary).small().weak());
 				if vars.len() > 12 {
 					ui.add(egui::TextEdit::singleline(&mut self.var_filter)
-						.hint_text("find a variable")
+						.hint_text(tr("find a variable"))
 						.desired_width(f32::INFINITY));
 				}
 				let f = self.var_filter.to_lowercase();
@@ -1516,9 +1524,9 @@ impl App {
 			});
 		} else {
 			ui.add_space(8.0);
-			ui.label(egui::RichText::new(
+			ui.label(egui::RichText::new(tr(
 				"No data yet. Use READ to open a file; its variables appear here.",
-			)
+			))
 			.small()
 			.weak());
 		}
@@ -1578,7 +1586,7 @@ impl App {
 	/// "Output", then Save as web page and Clear, then links to the last
 	/// saved page and its folder.
 	fn output_header(&mut self, ui: &mut egui::Ui) {
-		epi_ui::section(ui, "Output");
+		epi_ui::section(ui, tr("Output"));
 		let latest = self.history.len();
 		if ui.add_enabled(self.viewed_run > 0, egui::Button::new("Back").small()).clicked()
 		{
@@ -1589,7 +1597,7 @@ impl App {
 		{
 			self.viewed_run += 1;
 		}
-		let history_button = ui.button(egui::RichText::new("History").small());
+		let history_button = ui.button(egui::RichText::new(tr("History")).small());
 		let mut popup = egui::Popup::menu(&history_button);
 		if self.history_example {
 			popup = popup.open(true);
@@ -1613,16 +1621,16 @@ impl App {
 			}
 		}
 		if !self.viewed_output().0.is_empty() {
-			if ui.small_button("Print")
-				.on_hover_text("Results and graphs, printed from your browser")
+			if ui.small_button(tr("Print"))
+				.on_hover_text(tr("Results and graphs, printed from your browser"))
 				.clicked()
 			{
 				self.print_output();
 			}
-			if ui.small_button("Save as web page")
-				.on_hover_text(
+			if ui.small_button(tr("Save as web page"))
+				.on_hover_text(tr(
 					"Results and graphs as an .html file, next to the program",
-				)
+				))
 				.clicked()
 			{
 				self.save_as = Some(self.suggested_output_path());
@@ -1644,13 +1652,13 @@ impl App {
 				.unwrap_or_default();
 			ui.label(egui::RichText::new(format!("Saved: {name}")).small().weak())
 				.on_hover_text(f.display().to_string());
-			if ui.small_button("Open page")
-				.on_hover_text("Open it in the web browser")
+			if ui.small_button(tr("Open page"))
+				.on_hover_text(tr("Open it in the web browser"))
 				.clicked()
 			{
 				self.status = open_with_desktop(&f);
 			}
-			if ui.small_button("Open folder")
+			if ui.small_button(tr("Open folder"))
 				.on_hover_text(
 					f.parent()
 						.map(|p| p.display().to_string())
@@ -1671,7 +1679,7 @@ impl App {
 			.enumerate()
 			.chain(self.latest_run.iter().map(|run| (self.history.len(), run)));
 		if self.history.is_empty() && self.latest_run.is_none() {
-			ui.label("No runs yet.");
+			ui.label(tr("No runs yet."));
 		}
 		// bookmarked first, then newest first
 		let mut runs: Vec<_> = runs.rev().collect();
@@ -1709,7 +1717,7 @@ impl App {
 				.show(ui, |ui| {
 					if blocks.is_empty() {
 						ui.label(
-						egui::RichText::new("Results appear here when the program runs.").weak(),
+						egui::RichText::new(tr("Results appear here when the program runs.")).weak(),
 					);
 					}
 					for b in blocks {
@@ -1982,7 +1990,7 @@ fn command_tree(
 ) {
 	for (group, cmds) in COMMANDS {
 		ui.add_space(6.0);
-		egui::CollapsingHeader::new(egui::RichText::new(*group).strong())
+		egui::CollapsingHeader::new(egui::RichText::new(tr(group)).strong())
 			.id_salt(*group)
 			.default_open(true)
 			.show(ui, |ui| command_group(ui, cmds, dialog, insert));
@@ -2045,7 +2053,7 @@ fn command_group(
 	insert: &mut Option<(String, bool)>,
 ) {
 	for (label, help, example, template) in cmds {
-		if ui.selectable_label(false, tree_name(label))
+		if ui.selectable_label(false, tr(tree_name(label)))
 			.on_hover_ui(|ui| {
 				ui.label(*help);
 				ui.monospace(*example);
@@ -2127,7 +2135,7 @@ fn choose_file(
 	write: &bool,
 	extensions: &[String],
 ) {
-	if ui.button("Choose…").on_hover_text("Open the file window").clicked() {
+	if ui.button(tr("Choose…")).on_hover_text(tr("Open the file window")).clicked() {
 		let exts: Vec<&str> = if extensions.is_empty() {
 			(if *write { epi_ui::files::OUTPUT.1 } else { epi_ui::files::DATA.1 })
 				.to_vec()
