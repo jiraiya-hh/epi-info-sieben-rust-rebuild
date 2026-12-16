@@ -1449,10 +1449,11 @@ impl Entry {
 	/// "Record 3 of 12", "New record".
 	pub fn position_text(&self) -> String {
 		match self.at {
-			Position::Record(i) => {
-				format!("Record {} of {}", i + 1, self.records.len())
-			}
-			Position::New => format!("New record ({} saved)", self.records.len()),
+			Position::Record(i) => epi_ui::lang::tr("Record {n} of {total}")
+				.replace("{n}", &(i + 1).to_string())
+				.replace("{total}", &self.records.len().to_string()),
+			Position::New => epi_ui::lang::tr("New record ({total} saved)")
+				.replace("{total}", &self.records.len().to_string()),
 		}
 	}
 

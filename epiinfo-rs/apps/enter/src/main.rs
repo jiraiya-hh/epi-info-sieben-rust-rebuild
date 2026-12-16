@@ -601,7 +601,7 @@ impl App {
 	/// Run a move/save and report.
 	fn act(
 		&mut self,
-		what: &str,
+		what: &'static str,
 		f: impl FnOnce(&mut Entry) -> Result<bool, epi_data::DataError>,
 	) {
 		// the field being typed in is finished first (its After block), as
@@ -611,7 +611,7 @@ impl App {
 		}
 		let Some(e) = &mut self.entry else { return };
 		self.status = match f(e) {
-			Ok(true) => format!("{what}. {}", e.position_text()),
+			Ok(true) => format!("{}. {}", tr(what), e.position_text()),
 			Ok(false) => self.not_saved(),
 			Err(err) => format!("Problem: {err}"),
 		};
@@ -1383,12 +1383,12 @@ Backup file: {}",
 		});
 		let text = match age {
 			Some(d) if d < 7 => return,
-			Some(d) => format!("Last backup: {d} days ago."),
-			None => "This project has never been backed up.".to_string(),
+			Some(d) => tr("Last backup: {d} days ago.").replace("{d}", &d.to_string()),
+			None => tr("This project has never been backed up.").to_string(),
 		};
 		ui.horizontal(|ui| {
 			ui.label(egui::RichText::new(text).color(ui.visuals().warn_fg_color));
-			if ui.small_button("Back up now").clicked() {
+			if ui.small_button(tr("Back up now")).clicked() {
 				self.ask_backup(ui.ctx());
 			}
 		});
@@ -1478,14 +1478,15 @@ Backup file: {}",
 				ui.label(egui::RichText::new(&name).strong());
 				ui.separator();
 			}
-			let find = (icons::image(ui, Icon::Search, icons::Size::Small), "Find…");
+			let find =
+				(icons::image(ui, Icon::Search, icons::Size::Small), tr("Find…"));
 			if ui.add(egui::Button::new(find).selected(self.find.is_some()))
 				.on_hover_text(tr("Find records (Ctrl+F)"))
 				.clicked()
 			{
 				self.toggle_find();
 			}
-			if ui.add(icons::button(ui, Icon::Plus, "New Record"))
+			if ui.add(icons::button(ui, Icon::Plus, tr("New Record")))
 				.on_hover_text(tr("New record (Ctrl+N)"))
 				.clicked()
 			{
@@ -1506,16 +1507,16 @@ Backup file: {}",
 				self.entry.as_ref().map(|e| e.at),
 				Some(Position::Record(_))
 			);
-			let del_label = if deleted { "Undelete" } else { "Delete" };
+			let del_label = if deleted { tr("Undelete") } else { tr("Delete") };
 			let delete_button = if deleted {
 				egui::Button::new(del_label)
 			} else {
 				icons::button(ui, Icon::Trash, del_label)
 			};
 			if ui.add_enabled(in_record, delete_button)
-				.on_hover_text(
+				.on_hover_text(tr(
 					"Deleted records stay in the file and can be restored",
-				)
+				))
 				.clicked()
 			{
 				self.act(
@@ -2216,7 +2217,7 @@ Backup file: {}",
 	fn page_panel(&mut self, ui: &mut egui::Ui) {
 		let Some(e) = &self.entry else { return };
 		ui.add_space(6.0);
-		ui.label(egui::RichText::new("Pages").strong());
+		ui.label(egui::RichText::new(tr("Pages")).strong());
 		// one line per page, numbered as in the Form Designer
 		ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
 		let mut page = e.page;
@@ -2967,11 +2968,11 @@ fn duplicate_rows(ui: &mut egui::Ui, hits: &[find::Hit]) -> Option<usize> {
 /// unsaved changes, a plain one otherwise.
 fn save_button(ui: &egui::Ui, changed: bool) -> egui::Button<'static> {
 	if !changed {
-		return icons::button(ui, Icon::Save, "Save");
+		return icons::button(ui, Icon::Save, tr("Save"));
 	}
 	let p = epi_ui::fonts::palette(ui.visuals());
 	let icon = icons::tinted(ui, Icon::Save, icons::Size::Small, p.primary_text);
-	egui::Button::new((icon, egui::RichText::new("Save").color(p.primary_text)))
+	egui::Button::new((icon, egui::RichText::new(tr("Save")).color(p.primary_text)))
 		.fill(p.primary)
 		.corner_radius(epi_ui::fonts::RADIUS)
 }
