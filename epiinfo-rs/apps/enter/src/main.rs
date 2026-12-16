@@ -5236,7 +5236,9 @@ mod tests {
 			.iter()
 			.any(|t| t.contains("calculated")
 				|| t.contains("Today") || t.contains("Feb")));
-		for (value, i) in [("1970-02-03", 0), ("35", 1)] {
+		// the date shows in the Display order (the settings' own)
+		let shown = local_date("1970-02-03", epi_ui::fonts::date_order(&ctx));
+		for (value, i) in [(shown.as_str(), 0), ("35", 1)] {
 			let text = out
 				.shapes
 				.iter()
