@@ -88,7 +88,9 @@ impl FileWindow {
 			let d = d.add_filter(&fname, &exts);
 			match save_as {
 				Some(name) => d.set_file_name(&name).save_file(),
-				None => d.add_filter("All files", &["*"]).pick_file(),
+				None => d
+					.add_filter(crate::lang::tr("All files"), &["*"])
+					.pick_file(),
 			}
 		});
 	}
@@ -167,7 +169,7 @@ pub fn project_path(ui: &mut egui::Ui, path: &mut String, width: f32) -> egui::R
 	let edit = egui::TextEdit::singleline(path)
 		.id(id)
 		.desired_width(width)
-		.hint_text("or type a path and press Enter");
+		.hint_text(crate::lang::tr("or type a path and press Enter"));
 	let edit = if compact { edit.text_color(egui::Color32::TRANSPARENT) } else { edit };
 	let output = edit.show(ui);
 	if compact {

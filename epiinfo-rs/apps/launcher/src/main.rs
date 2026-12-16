@@ -8,6 +8,7 @@
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon, Size};
+use epi_ui::lang::tr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -243,13 +244,13 @@ impl App {
 	}
 
 	fn help_menu(&mut self, ui: &mut egui::Ui) {
-		ui.menu_button("Help", |ui| {
+		ui.menu_button(tr("Help"), |ui| {
 			epi_ui::options::about_item(ui);
-			if ui.button("User guide").clicked() {
+			if ui.button(tr("User guide")).clicked() {
 				self.status = open_guide();
 				ui.close();
 			}
-			if ui.button("Report a problem").clicked() {
+			if ui.button(tr("Report a problem")).clicked() {
 				epi_ui::report::problem(ui.ctx());
 				ui.close();
 			}
@@ -262,9 +263,9 @@ impl App {
 	fn tools_menu(&mut self, ui: &mut egui::Ui) {
 		let nutrition = &TOOLS[6];
 		let mut go = false;
-		ui.menu_button("Tools", |ui| {
-			go = ui.button("Nutritional Anthropometry…")
-				.on_hover_text(nutrition.what)
+		ui.menu_button(tr("Tools"), |ui| {
+			go = ui.button(tr("Nutritional Anthropometry…"))
+				.on_hover_text(tr(nutrition.what))
 				.clicked();
 			if go {
 				ui.close();
@@ -297,7 +298,7 @@ impl App {
 
 	fn status_text(&self) -> &str {
 		if self.status.is_empty() {
-			"Independent rebuild — not made or supported by CDC."
+			tr("Independent rebuild — not made or supported by CDC.")
 		} else {
 			&self.status
 		}
@@ -308,7 +309,7 @@ impl App {
 		ui.separator();
 		self.help_menu(ui);
 		self.tools_menu(ui);
-		if ui.button("Credits").clicked() {
+		if ui.button(tr("Credits")).clicked() {
 			self.credits = !self.credits;
 		}
 	}
@@ -384,7 +385,8 @@ impl App {
 		// the name at the top left, where Epi Info 7 has its logo
 		ui.label(egui::RichText::new("Epi Info Sieben").heading().color(accent(ui)));
 		ui.label(egui::RichText::new(format!(
-			"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux · {}",
+			"{} · {}",
+			tr("Epi Info 7, rebuilt in Rust · Windows, Mac and Linux"),
 			env!("CARGO_PKG_VERSION")
 		))
 		.size(epi_ui::fonts::SMALL)
@@ -395,16 +397,16 @@ impl App {
 
 		ui.add_space(8.0);
 		ui.horizontal(|ui| {
-			epi_ui::section(ui, "Recent projects");
-			if ui.button("Open a project…").on_hover_text("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data").clicked() {
+			epi_ui::section(ui, tr("Recent projects"));
+			if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
 				self.files.show(ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
 			}
 		});
 		ui.separator();
 		if self.recent.is_empty() {
-			ui.label(egui::RichText::new("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.").weak());
-			if ui.link("Try the sample project")
-				.on_hover_text("Opens a small demo project in Enter Data")
+			ui.label(egui::RichText::new(tr("None yet. Projects you open in Enter, Analysis or the Dashboard appear here.")).weak());
+			if ui.link(tr("Try the sample project"))
+				.on_hover_text(tr("Opens a small demo project in Enter Data"))
 				.clicked()
 			{
 				let sample = Tool { args: &["--demo"], ..TOOLS[1] };
@@ -483,7 +485,7 @@ impl App {
 			}
 		}
 		// the Analyze Data band
-		let label = egui::RichText::new("Analyze Data")
+		let label = egui::RichText::new(tr("Analyze Data"))
 			.heading()
 			.size(if compact { epi_ui::fonts::SMALL } else { epi_ui::fonts::SECTION })
 			.color(accent(ui));
@@ -543,8 +545,11 @@ impl App {
 				let size = egui::vec2(width, height);
 				let clicked = match look {
 					Look::Buttons => ui
-						.add_sized(size, egui::Button::new(t.title).wrap())
-						.on_hover_text(t.what)
+						.add_sized(
+							size,
+							egui::Button::new(tr(t.title)).wrap(),
+						)
+						.on_hover_text(tr(t.what))
 						.clicked(),
 					Look::Slim => Self::slim_tile(ui, t, i, size),
 					Look::Tiles => Self::tile(ui, t, i, size),
@@ -562,16 +567,16 @@ impl App {
 	fn recent_row(ui: &mut egui::Ui, p: &Path) -> Option<usize> {
 		ui.horizontal(|ui| {
 			let mut go = None;
-			if ui.button("Enter")
-				.on_hover_text("Enter data or design the forms")
+			if ui.button(tr("Enter"))
+				.on_hover_text(tr("Enter data or design the forms"))
 				.clicked()
 			{
 				go = Some(1);
 			}
-			if ui.button("Analysis").clicked() {
+			if ui.button(tr("Analysis")).clicked() {
 				go = Some(2);
 			}
-			if ui.button("Dashboard").clicked() {
+			if ui.button(tr("Dashboard")).clicked() {
 				go = Some(3);
 			}
 			let path = p.display().to_string();
@@ -587,8 +592,9 @@ impl App {
 	/// title beside it in Title Case, and a sentence below in at most two lines.
 	fn tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-		let resp =
-			resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.what);
+		let resp = resp
+			.on_hover_cursor(egui::CursorIcon::PointingHand)
+			.on_hover_text(tr(t.what));
 		let v = ui.visuals();
 		let fill =
 			if resp.hovered() { v.widgets.hovered.bg_fill } else { v.extreme_bg_color };
@@ -601,7 +607,7 @@ impl App {
 		);
 		let centre = egui::pos2(rect.left() + 26.0, rect.top() + 26.0);
 		tool_icon(ui, i, centre, 18.0);
-		let title = egui::RichText::new(t.title)
+		let title = egui::RichText::new(tr(t.title))
 			.family(egui::FontFamily::Name(epi_ui::fonts::BOLD.into()))
 			.size(epi_ui::fonts::SECTION)
 			.color(accent(ui));
@@ -616,7 +622,7 @@ impl App {
 				.layout(egui::Layout::top_down(egui::Align::LEFT)),
 		);
 		heading.add(egui::Label::new(title).selectable(false).wrap());
-		let what = egui::RichText::new(t.what).size(epi_ui::fonts::SMALL).color(weak);
+		let what = egui::RichText::new(tr(t.what)).size(epi_ui::fonts::SMALL).color(weak);
 		// a two-line title (Nutritional Anthropometry) pushes the description down
 		let below = (heading.min_rect().bottom() + 6.0).max(rect.top() + 50.0);
 		let text = egui::Rect::from_min_max(
@@ -636,8 +642,9 @@ impl App {
 	/// the hover text.
 	fn slim_tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-		let resp =
-			resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.what);
+		let resp = resp
+			.on_hover_cursor(egui::CursorIcon::PointingHand)
+			.on_hover_text(tr(t.what));
 		let v = ui.visuals();
 		let fill =
 			if resp.hovered() { v.widgets.hovered.bg_fill } else { v.extreme_bg_color };

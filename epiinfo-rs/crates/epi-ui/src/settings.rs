@@ -31,6 +31,9 @@ pub struct Defaults {
 	pub include_missing: bool,
 	pub statistics: String,
 	pub records: String,
+	/// "" (English), a built-in language ("es", "fr", "pt"), or the path
+	/// of a language table (CSV).
+	pub language: String,
 }
 
 impl Default for Defaults {
@@ -44,6 +47,7 @@ impl Default for Defaults {
 			include_missing: false,
 			statistics: "Complete".into(),
 			records: "Undeleted".into(),
+			language: String::new(),
 		}
 	}
 }

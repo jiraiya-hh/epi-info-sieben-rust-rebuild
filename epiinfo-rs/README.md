@@ -26,6 +26,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   R km around a group such as Facility ("12 of 40 records within 5 km"),
   and time playback, a slider and ▶ that step a points map by day, week
   or month.
+- Languages: Tools → Options → Language shows Sieben in Spanish, French
+  or Portuguese, or from your own language table (a CSV; Export language
+  table gives one to fill in). The start window, Options and Enter's main
+  bar so far.
 - Form Designer: Add a template takes Epi Info 7 templates (.xml) too:
   their questions, choices, layout and check code. Anything that cannot
   come over is named.

@@ -1,5 +1,6 @@
 //! Shared Tools → Options and Help → About windows.
 
+use crate::lang::tr;
 use crate::{fonts, settings};
 use eframe::egui;
 
@@ -19,7 +20,7 @@ pub fn open_about(ctx: &egui::Context) {
 }
 
 pub fn about_item(ui: &mut egui::Ui) {
-	if ui.button("About").clicked() {
+	if ui.button(tr("About")).clicked() {
 		open_about(ui.ctx());
 		ui.close();
 	}
@@ -27,16 +28,16 @@ pub fn about_item(ui: &mut egui::Ui) {
 
 pub fn menus(ui: &mut egui::Ui) {
 	tools_menu(ui);
-	ui.menu_button("Help", about_item);
+	ui.menu_button(tr("Help"), about_item);
 }
 
 pub fn tools_menu(ui: &mut egui::Ui) {
-	ui.menu_button("Tools", options_item);
+	ui.menu_button(tr("Tools"), options_item);
 }
 
 /// The Options… item, for a window that builds its own Tools menu.
 pub fn options_item(ui: &mut egui::Ui) {
-	if ui.button("Options…").clicked() {
+	if ui.button(tr("Options…")).clicked() {
 		open_options(ui.ctx());
 		ui.close();
 	}
@@ -47,16 +48,16 @@ pub fn options_item(ui: &mut egui::Ui) {
 pub fn windows(ctx: &egui::Context, analysis: bool) {
 	let mut about = ctx.data(|d| d.get_temp::<bool>(about_id())).unwrap_or(false);
 	if about {
-		egui::Window::new("About Epi Info Sieben")
+		egui::Window::new(tr("About Epi Info Sieben"))
 			.open(&mut about)
 			.collapsible(false)
 			.resizable(false)
 			.show(ctx, |ui| {
 				ui.label(concat!("Version ", env!("CARGO_PKG_VERSION")));
 				ui.label(concat!("Licence  ", env!("CARGO_PKG_LICENSE")));
-				ui.label("An independent rebuild. CDC does not make or support Sieben.");
+				ui.label(tr("An independent rebuild. CDC does not make or support Sieben."));
 				ui.hyperlink_to(
-					"Credits",
+					tr("Credits"),
 					concat!(
 						env!("CARGO_PKG_REPOSITORY"),
 						"/blob/rust-rebuild/docs/who-made-it.md"
@@ -72,20 +73,22 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 	};
 	let mut open = true;
 	let mut done = false;
-	egui::Window::new("Options")
+	egui::Window::new(tr("Options"))
 		.open(&mut open)
 		.collapsible(false)
 		.default_width(430.0)
 		.default_height(660.0)
 		.show(ctx, |ui| {
 			egui::ScrollArea::vertical().show(ui, |ui| {
-				ui.heading("Display");
-				ui.label("Display changes apply as you choose them.");
+				ui.heading(tr("Display"));
+				ui.label(tr("Display changes apply as you choose them."));
 				fonts::display_controls(ui);
 				ui.separator();
-				ui.heading("Working folder");
+				language_controls(ui, &mut defaults, &mut error);
+				ui.separator();
+				ui.heading(tr("Working folder"));
 				ui.text_edit_singleline(&mut defaults.folder);
-				ui.label("Starting folder for file pickers and new projects, and for analysis output.");
+				ui.label(tr("Starting folder for file pickers and new projects, and for analysis output."));
 				ui.separator();
 				if analysis {
 					analysis_defaults(ui, &mut defaults);
@@ -93,7 +96,7 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 				if !error.is_empty() {
 					ui.label(&error);
 				}
-				if ui.button("Save defaults").clicked() {
+				if ui.button(tr("Save defaults")).clicked() {
 					match defaults.save() {
 						Ok(()) => done = true,
 						Err(err) => {
@@ -112,6 +115,47 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 			d.remove::<(settings::Defaults, String)>(options_id());
 		}
 	});
+}
+
+/// Language: English, a built-in one, or a coordinator's table; Export
+/// writes every text with its translation, to fill in.
+fn language_controls(ui: &mut egui::Ui, defaults: &mut settings::Defaults, note: &mut String) {
+	ui.heading(tr("Language"));
+	let current = crate::lang::BUILT_IN
+		.iter()
+		.find(|(code, _, _)| *code == defaults.language)
+		.map_or(
+			if defaults.language.is_empty() { "English" } else { tr("Language table") },
+			|(_, name, _)| name,
+		);
+	egui::ComboBox::from_id_salt("language").selected_text(current).show_ui(ui, |ui| {
+		ui.selectable_value(&mut defaults.language, String::new(), "English");
+		for (code, name, _) in crate::lang::BUILT_IN {
+			ui.selectable_value(&mut defaults.language, code.to_string(), name);
+		}
+	});
+	ui.horizontal(|ui| {
+		ui.label(tr("Or a language table (CSV):"));
+		let mut path =
+			if crate::lang::BUILT_IN.iter().any(|(c, _, _)| *c == defaults.language) {
+				String::new()
+			} else {
+				defaults.language.clone()
+			};
+		if ui.text_edit_singleline(&mut path).changed() {
+			defaults.language = path;
+		}
+	});
+	ui.label(tr("Save defaults, then open a window again to see it."));
+	if ui.button(tr("Export language table")).clicked() {
+		let file = defaults.working_folder().join("language-table.csv");
+		*note = match std::fs::create_dir_all(defaults.working_folder()).and_then(|()| {
+			std::fs::write(&file, crate::lang::export(&defaults.language))
+		}) {
+			Ok(()) => format!("{} {}", tr("Saved"), file.display()),
+			Err(err) => format!("{err}"),
+		};
+	}
 }
 
 fn analysis_defaults(ui: &mut egui::Ui, defaults: &mut settings::Defaults) {

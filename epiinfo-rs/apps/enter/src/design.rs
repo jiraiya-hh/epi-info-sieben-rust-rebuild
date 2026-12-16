@@ -817,7 +817,7 @@ fn field_list(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 /// The left column: pages and their fields.
 pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	let form = e.form.clone();
-	ui.label(egui::RichText::new("Pages").strong());
+	ui.label(egui::RichText::new(epi_ui::lang::tr("Pages")).strong());
 	for (i, p) in form.pages.iter().enumerate() {
 		if ui.selectable_label(d.page == i, format!("{}. {}", i + 1, p.name)).clicked()
 			&& d.page != i && leave(e, d)
