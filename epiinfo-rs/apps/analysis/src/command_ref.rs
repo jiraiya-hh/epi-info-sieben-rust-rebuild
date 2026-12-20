@@ -1,5 +1,5 @@
 //! Generate the offline reference from the same entries as the command tree.
-use super::COMMANDS;
+use super::{tree_name, ADDED_IN_SIEBEN, COMMANDS, NOT_IN_EPI_INFO_7};
 use std::{fmt::Write, path::Path};
 
 const GUIDE: &str = include_str!("../../launcher/src/guide.html");
@@ -171,15 +171,19 @@ fn reference() -> String {
 					),
 				"Missing page for {label}"
 			);
+			let added = NOT_IN_EPI_INFO_7.iter().any(|(name, hover)| {
+				*name == tree_name(label) && hover.starts_with(ADDED_IN_SIEBEN)
+			});
 			let mut note = difference(label);
-			if page.is_none() && note == SAME {
+			if (added || page.is_none()) && note == SAME {
 				note = "";
 			}
-			let link = match (page, label) {
-				(Some(page), _) => guide(page),
+			let link = match (added, page, label) {
+				(true, _, _) => ADDED.into(),
+				(false, Some(page), _) => guide(page),
 				// In Epi Info 7 but not in the printed chapter 13.
-				(None, "HEADER") => guide("9-60"),
-				(None, _) => ADDED.into(),
+				(false, None, "HEADER") => guide("9-60"),
+				(false, None, _) => "—".into(),
 			};
 			row(&mut html, label, &link, description, example, note);
 		}

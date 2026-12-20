@@ -883,9 +883,6 @@ Days,Dias,review
 "choose latitude, longitude and a date field","escolha latitude, longitude e um campo de data",review
 Describe,Descrever,review
 NEW,NOVO,review
-New in Sieben 0.1.19,Novo no Sieben 0.1.19,review
-"New in 0.1.19: rates per population, smoothing, hotspots, facilities","Novo na versão 0.1.19: taxas por população, suavização, pontos quentes e unidades de saúde",review
-"New in 0.1.19: facilities, buffers, rings around groups","Novo na versão 0.1.19: unidades de saúde, zonas de influência e anéis ao redor de grupos",review
 Show time per command,Mostrar o tempo por comando,review
 Stopping… {seconds} s,Parando… {seconds} s,review
 Running {command} (line {line})… {seconds} s,Executando {command} (linha {line})… {seconds} s,review
@@ -896,3 +893,20 @@ Ran {count} commands in {seconds} s,{count} comandos executados em {seconds} s,r
 Stopped at an error after {seconds} s.,Parou devido a um erro após {seconds} s.,review
 Syntax error after {seconds} s. See Output.,Erro de sintaxe após {seconds} s. Consulte a saída.,review
 Could not save defaults: {error},Não foi possível salvar os padrões: {error},review
+Not in Epi Info 7 — added in Sieben,Ausente no Epi Info 7 — adicionado no Sieben,review
+Not in Epi Info 7 — added in Sieben. Hides variables from wildcard output.,Ausente no Epi Info 7 — adicionado no Sieben. Oculta variáveis da saída com curingas.,review
+Not in Epi Info 7 — added in Sieben. Restores variables to wildcard output.,Ausente no Epi Info 7 — adicionado no Sieben. Restaura variáveis na saída com curingas.,review
+Not in Epi Info 7 — added in Sieben. Compares paired measurements.,Ausente no Epi Info 7 — adicionado no Sieben. Compara medições pareadas.,review
+Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rings or facility buffers.,Ausente no Epi Info 7 — adicionado no Sieben. Plota coordenadas com anéis de grupos ou zonas ao redor de unidades de saúde opcionais.,review
+"In Epi Info 7, with new: a preview of the first five selected values per variable.","Existe no Epi Info 7, com novidades: uma prévia dos cinco primeiros valores selecionados de cada variável.",review
+"In Epi Info 7, with new: Cramér's V.","Existe no Epi Info 7, com novidades: V de Cramér.",review
+"In Epi Info 7, with new: eta-squared, 95% confidence intervals per group, group names in t-tests, Shapiro–Wilk tests and Tukey HSD comparisons.","Existe no Epi Info 7, com novidades: eta quadrado, intervalos de confiança de 95% por grupo, nomes de grupos em testes t, testes de Shapiro–Wilk e comparações HSD de Tukey.",review
+"In Epi Info 7, with new: matched-pair and matched-set analysis in Classic Analysis.","Existe no Epi Info 7, com novidades: análise de pares e conjuntos pareados na Análise Clássica.",review
+"In Epi Info 7, with new: rates from boundary population attributes with custom scales, empirical Bayes smoothing, hotspots and facility overlays.","Existe no Epi Info 7, com novidades: taxas baseadas nos atributos de população dos limites com escalas personalizadas, suavização bayesiana empírica, pontos quentes e camadas de unidades de saúde.",review
+"In Epi Info 7, with new: RESIDUALS diagnostic plots and one-predictor Spearman bootstrap confidence intervals.","Existe no Epi Info 7, com novidades: gráficos de diagnóstico com RESIDUALS e intervalos de confiança bootstrap de Spearman com um preditor.",review
+"In Epi Info 7, with new: coefficients for every level of the first categorical predictor with NOINTERCEPT.","Existe no Epi Info 7, com novidades: coeficientes para todos os níveis do primeiro preditor categórico com NOINTERCEPT.",review
+"In Epi Info 7, with new: exact conditional logistic regression for matched sets with multiple cases.","Existe no Epi Info 7, com novidades: regressão logística condicional exata para conjuntos pareados com vários casos.",review
+"In Epi Info 7, with new: OUTTABLE saves a life table for use in later commands.","Existe no Epi Info 7, com novidades: OUTTABLE salva uma tabela de sobrevivência para uso em comandos posteriores.",review
+"In Epi Info 7, with new: extended Cox models with time-dependent covariates.","Existe no Epi Info 7, com novidades: modelos de Cox estendidos com covariáveis dependentes do tempo.",review
+"In Epi Info 7, with new: SET TIMING shows the time for each command.","Existe no Epi Info 7, com novidades: SET TIMING mostra o tempo de cada comando.",review
+"In Epi Info 7, with new: DATETIMEFORMAT and TIMEFORMAT input for DIALOG.","Existe no Epi Info 7, com novidades: entrada DATETIMEFORMAT e TIMEFORMAT em DIALOG.",review

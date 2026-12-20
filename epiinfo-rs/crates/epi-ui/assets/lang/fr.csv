@@ -883,9 +883,6 @@ Days,Jours,review
 "choose latitude, longitude and a date field","choisissez la latitude, la longitude et un champ de date",review
 Describe,Décrire,review
 NEW,NOUVEAU,review
-New in Sieben 0.1.19,Nouveau dans Sieben 0.1.19,review
-"New in 0.1.19: rates per population, smoothing, hotspots, facilities","Nouveau dans la version 0.1.19 : taux par population, lissage, zones chaudes et établissements de santé",review
-"New in 0.1.19: facilities, buffers, rings around groups","Nouveau dans la version 0.1.19 : établissements de santé, zones tampons et anneaux autour des groupes",review
 Show time per command,Afficher le temps par commande,review
 Stopping… {seconds} s,Arrêt en cours… {seconds} s,review
 Running {command} (line {line})… {seconds} s,Exécution de {command} (ligne {line})… {seconds} s,review
@@ -896,3 +893,20 @@ Ran {count} commands in {seconds} s,{count} commandes exécutées en {seconds} s
 Stopped at an error after {seconds} s.,Arrêt sur erreur après {seconds} s.,review
 Syntax error after {seconds} s. See Output.,Erreur de syntaxe après {seconds} s. Consultez les résultats.,review
 Could not save defaults: {error},Impossible d’enregistrer les valeurs par défaut : {error},review
+Not in Epi Info 7 — added in Sieben,Absent d’Epi Info 7 — ajouté dans Sieben,review
+Not in Epi Info 7 — added in Sieben. Hides variables from wildcard output.,Absent d’Epi Info 7 — ajouté dans Sieben. Masque les variables dans les résultats avec caractères génériques.,review
+Not in Epi Info 7 — added in Sieben. Restores variables to wildcard output.,Absent d’Epi Info 7 — ajouté dans Sieben. Rétablit les variables dans les résultats avec caractères génériques.,review
+Not in Epi Info 7 — added in Sieben. Compares paired measurements.,Absent d’Epi Info 7 — ajouté dans Sieben. Compare des mesures appariées.,review
+Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rings or facility buffers.,Absent d’Epi Info 7 — ajouté dans Sieben. Trace les coordonnées avec des anneaux de groupes ou des zones tampons autour des établissements en option.,review
+"In Epi Info 7, with new: a preview of the first five selected values per variable.","Présent dans Epi Info 7, avec des nouveautés : un aperçu des cinq premières valeurs sélectionnées pour chaque variable.",review
+"In Epi Info 7, with new: Cramér's V.","Présent dans Epi Info 7, avec des nouveautés : V de Cramér.",review
+"In Epi Info 7, with new: eta-squared, 95% confidence intervals per group, group names in t-tests, Shapiro–Wilk tests and Tukey HSD comparisons.","Présent dans Epi Info 7, avec des nouveautés : êta carré, intervalles de confiance à 95 % par groupe, noms des groupes dans les tests t, tests de Shapiro–Wilk et comparaisons HSD de Tukey.",review
+"In Epi Info 7, with new: matched-pair and matched-set analysis in Classic Analysis.","Présent dans Epi Info 7, avec des nouveautés : analyse des paires et ensembles appariés dans l’analyse classique.",review
+"In Epi Info 7, with new: rates from boundary population attributes with custom scales, empirical Bayes smoothing, hotspots and facility overlays.","Présent dans Epi Info 7, avec des nouveautés : taux selon les attributs de population des limites avec échelles personnalisées, lissage bayésien empirique, zones chaudes et couches d’établissements de santé.",review
+"In Epi Info 7, with new: RESIDUALS diagnostic plots and one-predictor Spearman bootstrap confidence intervals.","Présent dans Epi Info 7, avec des nouveautés : graphiques de diagnostic avec RESIDUALS et intervalles de confiance bootstrap de Spearman avec un prédicteur.",review
+"In Epi Info 7, with new: coefficients for every level of the first categorical predictor with NOINTERCEPT.","Présent dans Epi Info 7, avec des nouveautés : coefficients pour tous les niveaux du premier prédicteur catégoriel avec NOINTERCEPT.",review
+"In Epi Info 7, with new: exact conditional logistic regression for matched sets with multiple cases.","Présent dans Epi Info 7, avec des nouveautés : régression logistique conditionnelle exacte pour les ensembles appariés à plusieurs cas.",review
+"In Epi Info 7, with new: OUTTABLE saves a life table for use in later commands.","Présent dans Epi Info 7, avec des nouveautés : OUTTABLE enregistre une table de survie utilisable par les commandes suivantes.",review
+"In Epi Info 7, with new: extended Cox models with time-dependent covariates.","Présent dans Epi Info 7, avec des nouveautés : modèles de Cox étendus avec covariables dépendantes du temps.",review
+"In Epi Info 7, with new: SET TIMING shows the time for each command.","Présent dans Epi Info 7, avec des nouveautés : SET TIMING affiche le temps de chaque commande.",review
+"In Epi Info 7, with new: DATETIMEFORMAT and TIMEFORMAT input for DIALOG.","Présent dans Epi Info 7, avec des nouveautés : saisie DATETIMEFORMAT et TIMEFORMAT dans DIALOG.",review

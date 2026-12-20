@@ -39,12 +39,30 @@ mod command_ref;
 /// for the user to replace.
 type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
 
-const NEW_IN_THIS_VERSION: &[(&str, &str)] = &[
-	("Describe", "New in Sieben 0.1.19"),
-	("Nearest", "New in Sieben 0.1.19"),
-	("Space-time clusters", "New in Sieben 0.1.19"),
-	("Map (Areas)", "New in 0.1.19: rates per population, smoothing, hotspots, facilities"),
-	("Map (Points)", "New in 0.1.19: facilities, buffers, rings around groups"),
+const ADDED_IN_SIEBEN: &str = "Not in Epi Info 7 — added in Sieben";
+
+const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
+	("Describe", ADDED_IN_SIEBEN),
+	("Hide", "Not in Epi Info 7 — added in Sieben. Hides variables from wildcard output."),
+	("Unhide", "Not in Epi Info 7 — added in Sieben. Restores variables to wildcard output."),
+	("Box Plot", ADDED_IN_SIEBEN),
+	("Normal Q-Q", ADDED_IN_SIEBEN),
+	("T-Test", "Not in Epi Info 7 — added in Sieben. Compares paired measurements."),
+	("Nearest", ADDED_IN_SIEBEN),
+	("Space-time clusters", ADDED_IN_SIEBEN),
+	("Map (Points)", "Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rings or facility buffers."),
+	("Display", "In Epi Info 7, with new: a preview of the first five selected values per variable."),
+	("Tables", "In Epi Info 7, with new: Cramér's V."),
+	("Means", "In Epi Info 7, with new: eta-squared, 95% confidence intervals per group, group names in t-tests, Shapiro–Wilk tests and Tukey HSD comparisons."),
+	("Match", "In Epi Info 7, with new: matched-pair and matched-set analysis in Classic Analysis."),
+	("Map (Areas)", "In Epi Info 7, with new: rates from boundary population attributes with custom scales, empirical Bayes smoothing, hotspots and facility overlays."),
+	("Linear Regression", "In Epi Info 7, with new: RESIDUALS diagnostic plots and one-predictor Spearman bootstrap confidence intervals."),
+	("Logistic Regression", "In Epi Info 7, with new: coefficients for every level of the first categorical predictor with NOINTERCEPT."),
+	("Logistic Regression (Matched)", "In Epi Info 7, with new: exact conditional logistic regression for matched sets with multiple cases."),
+	("Kaplan-Meier Survival", "In Epi Info 7, with new: OUTTABLE saves a life table for use in later commands."),
+	("Cox Proportional Hazards", "In Epi Info 7, with new: extended Cox models with time-dependent covariates."),
+	("Settings", "In Epi Info 7, with new: SET TIMING shows the time for each command."),
+	("Ask a question", "In Epi Info 7, with new: DATETIMEFORMAT and TIMEFORMAT input for DIALOG."),
 ];
 
 const COMMANDS: &[(&str, &[Command<'_>])] = &[
@@ -2341,7 +2359,7 @@ fn command_group(
 }
 
 fn new_badge(ui: &mut egui::Ui, row: &egui::Response, name: &str) {
-	let Some((_, hover)) = NEW_IN_THIS_VERSION.iter().find(|(label, _)| *label == name) else {
+	let Some((_, hover)) = NOT_IN_EPI_INFO_7.iter().find(|(label, _)| *label == name) else {
 		return;
 	};
 	let mut font = egui::TextStyle::Body.resolve(ui.style());
@@ -2463,7 +2481,7 @@ mod tests {
 		let display = variables.iter().position(|command| command.0 == "DISPLAY").unwrap();
 		let (label, _, _, template) = variables[display + 1];
 		assert_eq!((tree_name(label), template), ("Describe", "DESCRIBE *"));
-		for (label, _) in NEW_IN_THIS_VERSION {
+		for (label, _) in NOT_IN_EPI_INFO_7 {
 			assert_eq!(
 				COMMANDS.iter()
 					.flat_map(|(_, commands)| commands.iter())
