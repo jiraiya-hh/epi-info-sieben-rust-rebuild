@@ -24,6 +24,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Use Tools → Show time per command or SET TIMING = ON to include each command’s time in Analysis output.
 - Run a program with `epi run --timing` to see command times and the total.
 - NEW marks commands Epi Info 7 does not have and options or output Sieben adds to existing commands.
+- Enter can make a separate form from each selected sheet in a workbook.
 
 ## Release notes for 0.1.19
 

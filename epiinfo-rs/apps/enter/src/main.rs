@@ -4097,7 +4097,7 @@ impl App {
 			.file_stem()
 			.map(|s| s.to_string_lossy().to_string())
 			.unwrap_or_else(|| "Form".into());
-		let taken = self.forms.clone();
+		let mut taken = self.forms.clone();
 		// the name typed beside the button, else one from the file
 		let typed = self.designer.new_form.trim().to_string();
 		let form_name = if typed.is_empty() {
@@ -4110,30 +4110,39 @@ impl App {
 			.as_ref()
 			.filter(|e| e.form.fields.is_empty() && e.records.is_empty())
 			.map(|e| e.form.name.clone());
-		self.designer.message =
-			match epi_data::open(p, None).map_err(|x| x.to_string()).and_then(|data| {
-				templates::from_sheet(&data, &form_name)
-					.map(|(t, design)| (t, design, data))
-			}) {
-				Ok((template, design, data)) => {
-					self.designer.arrange = false;
-					self.designer.show_preview = false;
-					self.designer.sheet = Some(design::SheetPlan {
-						file: p.to_path_buf(),
-						form_name,
-						template,
-						design,
-						data,
-						bring_rows: true,
-						replace_empty: empty_form.is_some(),
-						empty_form,
-					});
+		let mut plan = design::SheetPlan {
+			file: p.to_path_buf(),
+			replace_empty: empty_form.is_some(),
+			empty_form,
+			..Default::default()
+		};
+		let ext = p.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+		let names = match ext.as_str() {
+			"xlsx" | "xls" | "xlsb" | "xlsm" | "ods" => epi_data::excel::sheet_names(p),
+			_ => Ok(Vec::new()),
+		};
+		let setup = match names {
+			Ok(names) if names.len() > 1 => plan.read_workbook(names, &mut taken),
+			Ok(_) => epi_data::open(p, None)
+				.map_err(|error| error.to_string())
+				.and_then(|data| design::SheetForm::new(form_name, data))
+				.map(|form| plan.forms.push(form)),
+			Err(error) => Err(error.to_string()),
+		};
+		self.designer.message = match setup {
+			Ok(()) => {
+				self.designer.arrange = false;
+				self.designer.show_preview = false;
+				let workbook = plan.sheet_count > 1;
+				self.designer.sheet = Some(plan);
+				if workbook {
+					String::new()
+				} else {
 					"Check the new form below, then press Make the form".into()
 				}
-				Err(err) => {
-					format!("Could not read {}: {err}", p.display())
-				}
-			};
+			}
+			Err(error) => format!("Could not read {}: {error}", p.display()),
+		};
 	}
 
 	fn file_chosen(&mut self, tag: String, p: PathBuf) {
@@ -5422,18 +5431,7 @@ mod tests {
 		app.designer.templates_open = true;
 		let csv = dir.join("draw.csv");
 		std::fs::write(&csv, "Name,Age\nMya,3\nHla,40\n").unwrap();
-		let data = epi_data::open(&csv, None).unwrap();
-		let (template, design) = templates::from_sheet(&data, "People").unwrap();
-		app.designer.sheet = Some(design::SheetPlan {
-			file: csv,
-			form_name: "People".into(),
-			template,
-			design,
-			data,
-			bring_rows: true,
-			empty_form: None,
-			replace_empty: false,
-		});
+		app.sheet_chosen(&csv);
 		let ctx = egui::Context::default();
 		for w in [800.0, 1600.0] {
 			let input = egui::RawInput {

@@ -910,3 +910,8 @@ Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rin
 "In Epi Info 7, with new: extended Cox models with time-dependent covariates.","Présent dans Epi Info 7, avec des nouveautés : modèles de Cox étendus avec covariables dépendantes du temps.",review
 "In Epi Info 7, with new: SET TIMING shows the time for each command.","Présent dans Epi Info 7, avec des nouveautés : SET TIMING affiche le temps de chaque commande.",review
 "In Epi Info 7, with new: DATETIMEFORMAT and TIMEFORMAT input for DIALOG.","Présent dans Epi Info 7, avec des nouveautés : saisie DATETIMEFORMAT et TIMEFORMAT dans DIALOG.",review
+This workbook has {n} sheets — one form each:,"Ce classeur contient {n} feuilles, un formulaire par feuille :",review
+Make {n} forms,Créer {n} formulaires,review
+Empty sheet skipped: {sheet},Feuille vide ignorée : {sheet},review
+Could not make the forms: {error},Impossible de créer les formulaires : {error},review
+Also bring in its {n} record(s),Importer aussi ses {n} enregistrements,review

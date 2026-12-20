@@ -1144,6 +1144,29 @@ impl Project {
 			.collect())
 	}
 
+	/// Apply a group of project changes in one transaction.
+	pub fn edit<T>(
+		&mut self,
+		apply: impl FnOnce(&mut Self) -> Result<T, DataError>,
+	) -> Result<T, DataError> {
+		let nested = self.db.in_transaction.get();
+		self.db.batch(if nested { "SAVEPOINT project_edit" } else { "BEGIN" })?;
+		self.db.in_transaction.set(true);
+		let result = apply(self).and_then(|value| {
+			self.db.batch(if nested { "RELEASE project_edit" } else { "COMMIT" })?;
+			Ok(value)
+		});
+		if result.is_err() {
+			let _ = self.db.batch(if nested {
+				"ROLLBACK TO project_edit; RELEASE project_edit"
+			} else {
+				"ROLLBACK"
+			});
+		}
+		self.db.in_transaction.set(nested);
+		result
+	}
+
 	/// Add a form with one page ("Page 1"); its data tables are made.
 	pub fn add_form(&mut self, name: &str) -> Result<Form, DataError> {
 		self.create_form(name)
