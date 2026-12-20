@@ -227,6 +227,14 @@ impl Card {
 
 	/// The card's heading.
 	pub fn title(&self) -> String {
+		let base = self.base_title();
+		if self.kind == Kind::Map && self.chart != "Points" && self.hotspots {
+			return format!("Hotspots: {base}");
+		}
+		base
+	}
+
+	fn base_title(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {
 			Kind::Frequency => format!("Frequency of {a}"),
