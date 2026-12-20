@@ -165,6 +165,8 @@ pub struct Card {
 	/// Points map: ring radius in kilometres, and the one group at their centres.
 	pub radius: f64,
 	pub radius_group: String,
+	pub hotspots: bool,
+	pub group_rings: bool,
 	pub population_rate: bool,
 	pub population: String,
 	pub per: u32,
@@ -206,6 +208,8 @@ impl Card {
 			dot_value: 1,
 			radius: 0.0,
 			radius_group: String::new(),
+			hotspots: false,
+			group_rings: false,
 			population_rate: false,
 			population: String::new(),
 			per: 1000,
@@ -436,6 +440,12 @@ impl Card {
 				command.push_str(" SMOOTH");
 			}
 		}
+		if self.chart == "Shaded areas" && self.hotspots {
+			command.push_str(" HOTSPOTS");
+		}
+		if self.chart == "Points" && !c.is_empty() && self.group_rings {
+			command.push_str(" GROUPRINGS");
+		}
 		let file = self.facilities.trim();
 		let name = self.facility_name.trim();
 		if !file.is_empty() {
@@ -602,6 +612,7 @@ impl Card {
 			agg: agg.clone(),
 			background: *background,
 			dot_value: dot_value.unwrap_or(1),
+			hotspots: m.hotspots,
 			population_rate: m.population.is_some(),
 			population: m.population.clone().unwrap_or_default(),
 			per: m.per,
@@ -642,6 +653,7 @@ impl Card {
 				cluster,
 				radius,
 				radius_group,
+				group_rings,
 				facilities,
 				facility_name,
 				..
@@ -655,6 +667,7 @@ impl Card {
 				cluster: *cluster,
 				radius: radius.unwrap_or(0.0),
 				radius_group: radius_group.clone().unwrap_or_default(),
+				group_rings: *group_rings,
 				facilities: facilities.clone().unwrap_or_default(),
 				facility_name: facility_name.clone().unwrap_or_default(),
 				..Card::new(Kind::Map)
@@ -800,6 +813,7 @@ fn terms_text(terms: &[epi_analysis::TermSpec]) -> String {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Recode {
 	pub nearest: Nearest,
+	pub clusters: ClusterFields,
 	pub how: How,
 	pub name: String,
 	pub source: String,
@@ -821,6 +835,66 @@ pub struct Nearest {
 	pub name_variable: String,
 }
 
+impl Nearest {
+	fn statement(&self, name: &str) -> String {
+		let mut o = format!("NEAREST {name}");
+		if !self.name_variable.trim().is_empty() {
+			o.push_str(&format!(" {}", self.name_variable.trim()));
+		}
+		o.push_str(&format!(
+			" = {} {} :: {{{}}}",
+			self.lat.trim(),
+			self.lon.trim(),
+			self.file.trim()
+		));
+		if !self.name_field.trim().is_empty() {
+			o.push_str(&format!(
+				" FACILITYNAME=\"{}\"",
+				self.name_field.trim().replace('"', "\"\"")
+			));
+		}
+		o.push('\n');
+		o
+	}
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClusterFields {
+	pub lat: String,
+	pub lon: String,
+	pub date: String,
+	pub km: f64,
+	pub days: u32,
+	pub min_cases: u32,
+}
+
+impl ClusterFields {
+	fn statement(&self, name: &str) -> String {
+		format!(
+			"CLUSTERS {name} = {} {} {} KM={} DAYS={} MINCASES={}\n",
+			self.lat.trim(),
+			self.lon.trim(),
+			self.date.trim(),
+			self.km,
+			self.days,
+			self.min_cases
+		)
+	}
+}
+
+impl Default for ClusterFields {
+	fn default() -> Self {
+		Self {
+			lat: String::new(),
+			lon: String::new(),
+			date: String::new(),
+			km: 1.0,
+			days: 14,
+			min_cases: 2,
+		}
+	}
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum How {
 	#[default]
@@ -828,16 +902,19 @@ pub enum How {
 	Expression,
 	Conditional,
 	Nearest,
+	Clusters,
 }
 
 impl How {
-	pub const ALL: [How; 4] = [How::Ranges, How::Expression, How::Conditional, How::Nearest];
+	pub const ALL: [How; 5] =
+		[How::Ranges, How::Expression, How::Conditional, How::Nearest, How::Clusters];
 	pub fn label(self) -> &'static str {
 		match self {
 			How::Ranges => "Recoded values",
 			How::Expression => "Expression",
 			How::Conditional => "Conditions",
 			How::Nearest => "Distance to nearest facility",
+			How::Clusters => "Space-time cluster",
 		}
 	}
 	fn key(self) -> &'static str {
@@ -846,6 +923,7 @@ impl How {
 			How::Expression => "expression",
 			How::Conditional => "conditional",
 			How::Nearest => "nearest",
+			How::Clusters => "clusters",
 		}
 	}
 }
@@ -1033,6 +1111,17 @@ impl Recode {
 				return expr_ok(self.expr.trim(), "the expression");
 			}
 			How::Conditional => return self.conditional_problem(),
+			How::Clusters => {
+				let c = &self.clusters;
+				if [&c.lat, &c.lon, &c.date]
+					.into_iter()
+					.any(|field| field.trim().is_empty())
+				{
+					return Some("choose latitude, longitude and a date field"
+						.into());
+				}
+				return parse(&self.statements()).err().map(|error| error.message);
+			}
 			How::Nearest => {
 				let n = &self.nearest;
 				if n.lat.is_empty() || n.lon.is_empty() || n.file.is_empty() {
@@ -1058,6 +1147,10 @@ impl Recode {
 			}
 			How::Ranges => {}
 		}
+		self.range_problem()
+	}
+
+	fn range_problem(&self) -> Option<String> {
 		if parse_expr_name(self.source.trim()).is_err() {
 			return Some("choose the variable to recode".into());
 		}
@@ -1127,25 +1220,12 @@ impl Recode {
 	pub fn statements(&self) -> String {
 		let (name, src) = (self.name.trim(), self.source.trim());
 		let mut o = format!("{RECODE_MARK}{}\n", self.to_json());
+		if self.how == How::Clusters {
+			o.push_str(&self.clusters.statement(name));
+			return o;
+		}
 		if self.how == How::Nearest {
-			let n = &self.nearest;
-			o.push_str(&format!("NEAREST {name}"));
-			if !n.name_variable.trim().is_empty() {
-				o.push_str(&format!(" {}", n.name_variable.trim()));
-			}
-			o.push_str(&format!(
-				" = {} {} :: {{{}}}",
-				n.lat.trim(),
-				n.lon.trim(),
-				n.file.trim()
-			));
-			if !n.name_field.trim().is_empty() {
-				o.push_str(&format!(
-					" FACILITYNAME=\"{}\"",
-					n.name_field.trim().replace('"', "\"\"")
-				));
-			}
-			o.push('\n');
+			o.push_str(&self.nearest.statement(name));
 			return o;
 		}
 		o.push_str(&format!(
@@ -1185,7 +1265,7 @@ impl Recode {
 				return o;
 			}
 			How::Ranges => {}
-			How::Nearest => unreachable!(),
+			How::Nearest | How::Clusters => unreachable!(),
 		}
 		for (f, t, v) in self.rows.iter().filter(|r| !r.0.trim().is_empty()) {
 			let (lo, hi) = (
@@ -1230,6 +1310,13 @@ impl Recode {
 				"name_field": n.name_field, "name_variable": n.name_variable,
 			});
 		}
+		if self.clusters != ClusterFields::default() || self.how == How::Clusters {
+			let c = &self.clusters;
+			mark["clusters"] = serde_json::json!({
+				"lat": c.lat, "lon": c.lon, "date": c.date,
+				"km": c.km, "days": c.days, "min_cases": c.min_cases,
+			});
+		}
 		mark.to_string()
 	}
 
@@ -1251,7 +1338,20 @@ impl Recode {
 			.find(|h| Some(h.key()) == v["how"].as_str())
 			.unwrap_or_default();
 		let n = |key: &str| v["nearest"][key].as_str().unwrap_or_default().to_owned();
+		let c = &v["clusters"];
+		let field = |key: &str| c[key].as_str().unwrap_or_default().to_owned();
+		let whole = |key: &str, default| {
+			c[key].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(default)
+		};
 		Some(Recode {
+			clusters: ClusterFields {
+				lat: field("lat"),
+				lon: field("lon"),
+				date: field("date"),
+				km: c["km"].as_f64().unwrap_or(1.0),
+				days: whole("days", 14),
+				min_cases: whole("min_cases", 2),
+			},
 			nearest: Nearest {
 				lat: n("lat"),
 				lon: n("lon"),
@@ -2506,4 +2606,30 @@ fn thousands(n: u32) -> String {
 		out.push(c);
 	}
 	out
+}
+
+#[cfg(test)]
+#[test]
+fn hotspots_and_cluster_rings_round_trip() {
+	let mut dashboard = Dashboard::from_program(
+		"READ {cases.csv}\nMAP COUNT(ID) AREA :: {areas.geojson} : name HOTSPOTS\nMAP POINTS LAT LON * ClusterID GROUPRINGS\n"
+	).unwrap();
+	assert!(dashboard.cards[0].hotspots && dashboard.cards[1].group_rings);
+	dashboard.recodes.push(Recode {
+		name: "ClusterID".into(),
+		how: How::Clusters,
+		clusters: ClusterFields {
+			lat: "LAT".into(),
+			lon: "LON".into(),
+			date: "ONSETDATE".into(),
+			..Default::default()
+		},
+		..Default::default()
+	});
+	dashboard.place_cards();
+	let saved = dashboard.to_program();
+	assert!(saved.contains("CLUSTERS ClusterID = LAT LON ONSETDATE KM=1 DAYS=14 MINCASES=2"));
+	assert!(saved.contains(": name HOTSPOTS"));
+	assert!(saved.contains("* ClusterID GROUPRINGS"));
+	assert_eq!(Dashboard::from_program(&saved).unwrap(), dashboard);
 }

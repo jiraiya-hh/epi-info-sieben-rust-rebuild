@@ -638,7 +638,12 @@ impl App {
 				}
 				let problem = r.problem().or_else(|| errors.get(k).cloned().flatten());
 				if let Some(p) = problem {
-					ui.label(egui::RichText::new(p).small().color(ui.visuals().warn_fg_color));
+					ui.label(egui::RichText::new(tr(&p)).small().color(ui.visuals().warn_fg_color));
+				}
+				if r.how == model::How::Clusters {
+					changed |= cluster_rows(ui, k, &mut r.clusters, &vars);
+					ui.separator();
+					continue;
 				}
 				if r.how == model::How::Nearest {
 					let (edited, pick_file) = nearest_rows(ui, k, &mut r.nearest, &vars, attrs[k].as_ref());
@@ -1256,6 +1261,14 @@ fn map_point_rows(
 		changed = true;
 	}
 	ui.end_row();
+	ui.label(tr("Rings"));
+	changed |= ui
+		.add_enabled(
+			!c.c.trim().is_empty(),
+			egui::Checkbox::new(&mut c.group_rings, tr("Ring each group")),
+		)
+		.changed();
+	ui.end_row();
 	ui.label(tr("Clusters"));
 	changed |= ui
 		.checkbox(
@@ -1494,6 +1507,13 @@ fn edit_map(
 	changed |= ch;
 	if !points {
 		changed |= map_match_row(ui, i, c, attrs);
+		if c.chart == "Shaded areas" {
+			ui.label("");
+			changed |= ui
+				.checkbox(&mut c.hotspots, tr("Show hotspots (Getis-Ord Gi*)"))
+				.changed();
+			ui.end_row();
+		}
 		if c.chart == "Shaded areas" && c.population_rate {
 			let names = attrs
 				.and_then(|result| result.as_ref().ok())
@@ -2159,6 +2179,9 @@ fn recode_header(
 	if how != r.how {
 		r.how = how;
 		changed = true;
+		if how == model::How::Clusters && r.name.is_empty() {
+			r.name = "ClusterID".into();
+		}
 		if how == model::How::Nearest && r.name.is_empty() {
 			r.name = "DistKm".into();
 		}
@@ -2176,11 +2199,45 @@ fn recode_header(
 				.collect();
 			changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
 		}
-		if r.how != model::How::Nearest {
+		if !matches!(r.how, model::How::Nearest | model::How::Clusters) {
 			changed |= ui.checkbox(&mut r.numeric, tr("holds numbers")).changed();
 		}
 	});
 	(changed, delete)
+}
+
+fn cluster_rows(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut model::ClusterFields,
+	vars: &[String],
+) -> bool {
+	let mut changed = false;
+	egui::Grid::new(("cluster_fields", i)).show(ui, |ui| {
+		for (key, field) in [
+			("Latitude", &mut c.lat),
+			("Longitude", &mut c.lon),
+			("Date field", &mut c.date),
+		] {
+			ui.label(tr(key));
+			changed |= pick(ui, (i, key), field, vars, false);
+			ui.end_row();
+		}
+		ui.label(tr("Distance (km)"));
+		changed |= ui
+			.add(egui::DragValue::new(&mut c.km).speed(0.1).range(0.0..=f64::MAX))
+			.changed();
+		ui.end_row();
+		ui.label(tr("Days"));
+		changed |= ui.add(egui::DragValue::new(&mut c.days)).changed();
+		ui.end_row();
+		ui.label(tr("Minimum cases"));
+		changed |= ui
+			.add(egui::DragValue::new(&mut c.min_cases).range(1..=u32::MAX))
+			.changed();
+		ui.end_row();
+	});
+	changed
 }
 
 fn nearest_rows(

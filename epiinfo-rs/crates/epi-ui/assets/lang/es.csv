@@ -873,3 +873,11 @@ Population attribute,Atributo de población,review
 Per,Por,review
 Smooth small areas (empirical Bayes),Suavizar áreas pequeñas (Bayes empírico),review
 choose the population attribute,elige el atributo de población,review
+Show hotspots (Getis-Ord Gi*),Mostrar puntos calientes (Gi* de Getis-Ord),review
+Ring each group,Rodear cada grupo,review
+Space-time cluster,Conglomerado espaciotemporal,review
+Distance (km),Distancia (km),review
+Minimum cases,Mínimo de casos,review
+Rings,Anillos,review
+Days,Días,review
+"choose latitude, longitude and a date field","elige latitud, longitud y un campo de fecha",review

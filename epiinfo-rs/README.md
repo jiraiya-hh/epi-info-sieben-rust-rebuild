@@ -19,6 +19,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Shaded maps show hot and cold areas using Getis-Ord Gi*.
+- Dashboard Defined variables can group cases linked by distance and date. Points maps can draw a ring around each group.
+
 - Shaded maps show rates using the populations in the boundary file, with optional empirical Bayes smoothing.
 - Points maps draw distance rings around facilities and count the records within each ring.
 
