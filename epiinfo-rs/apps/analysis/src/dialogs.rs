@@ -1571,6 +1571,10 @@ mod tests {
 			"COXPH T = AGE AGE :LN(T): (CLINIC) :T >= 365: * DIED (1)"
 		);
 		epi_analysis::program::parse(&d.command().unwrap()).unwrap();
+		assert_other_command_syntax();
+	}
+
+	fn assert_other_command_syntax() {
 		let d = Dialog::Graph(GraphD {
 			var: "DATEONSET".into(),
 			second: "SEX".into(),

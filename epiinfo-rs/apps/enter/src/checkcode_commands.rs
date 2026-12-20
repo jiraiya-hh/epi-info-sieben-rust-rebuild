@@ -603,11 +603,11 @@ mod tests {
 		d.selected = vec!["Age".into()];
 		d.expression = "= Age + 1".into();
 		d.name = "Answer".into();
-		d.scope = "GLOBAL".into();
+		d.scope = "GLOBAL";
 		d.prompt = "Continue?".into();
 		d.title = "Check".into();
 		d.question = true;
-		d.data_type = "YN".into();
+		d.data_type = "YN";
 		d.condition = "Age > 0".into();
 		d.then_text = "BEEP".into();
 		d.else_text = "CLEAR Name".into();

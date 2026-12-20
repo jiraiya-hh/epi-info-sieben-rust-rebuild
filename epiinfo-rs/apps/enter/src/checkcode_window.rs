@@ -285,13 +285,15 @@ mod tests {
 			.unwrap();
 		let mut e = Entry::open(project, "Outbreak").unwrap();
 		let code = e.project.foreign_check_code(&e.form).unwrap();
-		let mut d = Designer::default();
-		d.check_code = Some(Editor::new(
-			e.form.view_id,
-			code,
-			Scope::Field("Age".into()),
-			When::After,
-		));
+		let mut d = Designer {
+			check_code: Some(Editor::new(
+				e.form.view_id,
+				code,
+				Scope::Field("Age".into()),
+				When::After,
+			)),
+			..Default::default()
+		};
 		*d.check_code.as_mut().unwrap().body() = "BEEP".into();
 		let ctx = egui::Context::default();
 		let input = egui::RawInput {

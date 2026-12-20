@@ -142,6 +142,20 @@ mod tests {
 		);
 	}
 
+	fn collect_translatable_text(text: &str, used: &mut std::collections::BTreeSet<String>) {
+		for (at, _) in text.match_indices("tr(\"") {
+			// a call of tr, not attr( or str(
+			let before = text[..at].chars().next_back().unwrap_or(' ');
+			if before.is_alphanumeric() || before == '_' {
+				continue;
+			}
+			let rest = &text[at + 4..];
+			if let Some(end) = rest.find("\")") {
+				used.insert(rest[..end].replace("\\\"", "\""));
+			}
+		}
+	}
+
 	/// Every tr("…") text in the sources has a row in each built-in table,
 	/// so Export lists them all and no language misses one.
 	#[test]
@@ -159,17 +173,7 @@ mod tests {
 			let Ok(entries) = std::fs::read_dir(root.join(dir)) else { continue };
 			for e in entries.flatten().filter(|e| e.file_name() != "lang.rs") {
 				let text = std::fs::read_to_string(e.path()).unwrap_or_default();
-				for (at, _) in text.match_indices("tr(\"") {
-					// a call of tr, not attr( or str(
-					let before = text[..at].chars().next_back().unwrap_or(' ');
-					if before.is_alphanumeric() || before == '_' {
-						continue;
-					}
-					let rest = &text[at + 4..];
-					if let Some(end) = rest.find("\")") {
-						used.insert(rest[..end].replace("\\\"", "\""));
-					}
-				}
+				collect_translatable_text(&text, &mut used);
 			}
 		}
 		for (code, _, t) in BUILT_IN {

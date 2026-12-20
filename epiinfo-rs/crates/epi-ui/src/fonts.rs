@@ -516,6 +516,20 @@ mod tests {
 		}
 	}
 
+	fn assert_control_contrast(v: &egui::Visuals) {
+		let p = palette(v);
+		assert!(contrast(p.primary_text, p.primary) >= 4.5);
+		for bg in [p.paper, p.window, p.field] {
+			assert!(contrast(p.primary, bg) >= 3.0);
+			assert!(contrast(p.control_border, bg) >= 3.0);
+		}
+		for bg in [p.button, p.button_hover, p.button_down, p.selected, p.stripe] {
+			for ink in [v.text_color(), v.weak_text_color()] {
+				assert!(contrast(ink, bg) >= 4.5);
+			}
+		}
+	}
+
 	#[test]
 	fn text_meets_aa_on_both_themes() {
 		let ctx = egui::Context::default();
@@ -526,23 +540,7 @@ mod tests {
 				let v = &style.visuals;
 				assert_contrast(theme, v);
 				if !high {
-					let p = palette(v);
-					assert!(contrast(p.primary_text, p.primary) >= 4.5);
-					for bg in [p.paper, p.window, p.field] {
-						assert!(contrast(p.primary, bg) >= 3.0);
-						assert!(contrast(p.control_border, bg) >= 3.0);
-					}
-					for bg in [
-						p.button,
-						p.button_hover,
-						p.button_down,
-						p.selected,
-						p.stripe,
-					] {
-						for ink in [v.text_color(), v.weak_text_color()] {
-							assert!(contrast(ink, bg) >= 4.5);
-						}
-					}
+					assert_control_contrast(v);
 				}
 			}
 		}
