@@ -335,3 +335,41 @@ fn nearest_facility_distance_and_name() {
 		ColumnData::Number(vec![Some(111.20), Some(0.0), None])
 	);
 }
+
+#[test]
+fn population_rates() {
+	let dir = std::env::temp_dir().join(format!("epi-population-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("cases.csv"), "ID,AREA,CASES\n1,A,4\n2,A,2\n3,C,7\n").unwrap();
+	std::fs::write(dir.join("areas.geojson"), r#"{"type":"FeatureCollection","features":[
+		{"type":"Feature","properties":{"name":"A","POP":200},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}},
+		{"type":"Feature","properties":{"name":"B","POP":500},"geometry":{"type":"Polygon","coordinates":[[[1,0],[2,0],[2,1],[1,0]]]}},
+		{"type":"Feature","properties":{"name":"C"},"geometry":{"type":"Polygon","coordinates":[[[2,0],[3,0],[3,1],[2,0]]]}}
+	]}"#).unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse(r#"READ {cases.csv}
+MAP COUNT(ID) AREA :: {areas.geojson} : name POPULATION="POP"
+MAP SUM(CASES) AREA :: {areas.geojson} : name POPULATION="POP" PER=100000
+"#)
+	.unwrap())
+		.unwrap();
+	let count = plot(&s, 0);
+	assert_eq!(s.graphs[0].title, "Cases per 1,000");
+	assert_eq!(count.areas[0].value.as_deref(), Some("10"));
+	assert_eq!(count.areas[1].value.as_deref(), Some("0"));
+	assert_eq!(count.areas[1].class, Some(0));
+	assert_eq!(count.areas[2].class, None);
+	assert_eq!(count.note, "1 areas without population");
+	assert_eq!(plot(&s, 1).areas[0].value.as_deref(), Some("3000"));
+	assert_eq!(s.graphs[1].title, "Cases per 100,000");
+
+	for (agg, options, message) in [
+		("AVG", "POPULATION=\"POP\"", "POPULATION works with COUNT or SUM"),
+		("COUNT", "POPULATION=\"POP\" DENOMINATOR=ID", "either POPULATION or DENOMINATOR"),
+		("COUNT", "POPULATION=\"POP\" PER=500", "PER is 100"),
+		("COUNT", "PER=100", "PER needs POPULATION"),
+	] {
+		let cmd = format!("MAP {agg}(ID) AREA :: {{areas.geojson}} : name {options}");
+		assert!(parse(&cmd).unwrap_err().message.contains(message));
+	}
+}

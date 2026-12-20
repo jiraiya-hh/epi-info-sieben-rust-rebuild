@@ -343,6 +343,34 @@ pub fn area_map(
 	join: AreaJoin,
 	look: MapLook,
 ) -> Result<(Chart, MapSummary), String> {
+	area_map_with_rate(data, agg, var, denominator, None, join, look)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PopulationRate<'a> {
+	pub attribute: &'a str,
+	pub per: u32,
+}
+
+impl PopulationRate<'_> {
+	fn title(self) -> String {
+		if self.per < 1000 {
+			format!("Cases per {}", self.per)
+		} else {
+			format!("Cases per {},000", self.per / 1000)
+		}
+	}
+}
+
+pub(crate) fn area_map_with_rate(
+	data: &Dataset,
+	agg: Agg,
+	var: &str,
+	denominator: Option<&str>,
+	rate: Option<PopulationRate>,
+	join: AreaJoin,
+	look: MapLook,
+) -> Result<(Chart, MapSummary), String> {
 	let AreaJoin { key, shapes, feature_key } = join;
 	let MapLook { title, background } = look;
 	let col = |n: &str| {
@@ -393,10 +421,22 @@ pub fn area_map(
 		..Default::default()
 	};
 	let mut used = vec![false; groups.len()];
+	let mut without_population = 0;
 	for (i, f) in features.iter().enumerate() {
 		let (fk, name) = area_key(f, i, countries, feature_key);
 		let g = groups.iter().position(|g| g.0 == fk && !fk.is_empty());
-		let val = g.map(|g| value(&groups[g].2)).filter(|x| x.is_finite());
+		let val = g.map(|g| value(&groups[g].2));
+		let val = if let Some(rate) = rate {
+			let population = f
+				.prop(rate.attribute)
+				.and_then(|p| p.trim().parse::<f64>().ok())
+				.filter(|p| p.is_finite() && *p > 0.0);
+			without_population += usize::from(population.is_none());
+			population.map(|p| val.unwrap_or(0.0) / p * f64::from(rate.per))
+		} else {
+			val
+		}
+		.filter(|x| x.is_finite());
 		if let Some(g) = g {
 			used[g] = true;
 		}
@@ -413,26 +453,41 @@ pub fn area_map(
 	}
 	summary.unmatched =
 		groups.iter().zip(&used).filter(|(_, u)| !**u).map(|(g, _)| g.1.clone()).collect();
-	let (cls, labels) = classes(&vals.iter().map(|v| v.1).collect::<Vec<_>>());
-	for ((ai, _), c) in vals.iter().zip(cls) {
-		areas[*ai].class = Some(c);
-	}
 	summary.values.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
 	let nodata = summary.areas - summary.values.len();
-	let title =
-		title.map(str::to_string).unwrap_or_else(|| area_title(agg, var, denominator, key));
-	let mut note = if nodata > 0 {
+	let title = title.map(str::to_string).unwrap_or_else(|| {
+		rate.map(PopulationRate::title)
+			.unwrap_or_else(|| area_title(agg, var, denominator, key))
+	});
+	let note = if without_population > 0 {
+		format!("{without_population} areas without population")
+	} else if nodata > 0 {
 		format!("{nodata} of {} areas without data", summary.areas)
 	} else {
 		String::new()
 	};
+	let plot = shaded_plot(areas, &vals, note, background, geo);
+	Ok((map_chart(title, plot), summary))
+}
+
+fn shaded_plot(
+	mut areas: Vec<MapArea>,
+	vals: &[(usize, f64)],
+	mut note: String,
+	background: bool,
+	geo: bool,
+) -> MapPlot {
+	let (cls, labels) = classes(&vals.iter().map(|v| v.1).collect::<Vec<_>>());
+	for ((ai, _), c) in vals.iter().zip(cls) {
+		areas[*ai].class = Some(c);
+	}
 	let (bg, credit) = street_map(
 		background,
 		geo,
 		areas.iter().flat_map(|a| a.rings.iter().flatten().copied()),
 		&mut note,
 	);
-	let plot = MapPlot {
+	MapPlot {
 		sites: Vec::new(),
 		areas,
 		rings: Vec::new(),
@@ -442,8 +497,7 @@ pub fn area_map(
 		note,
 		background: bg,
 		credit,
-	};
-	Ok((map_chart(title, plot), summary))
+	}
 }
 
 /// Points from latitude/longitude, coloured by `group`, over `shapes`.

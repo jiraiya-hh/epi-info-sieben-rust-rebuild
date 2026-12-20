@@ -426,6 +426,8 @@ pub struct MapAreasSpec {
 	pub shapes: String,
 	pub feature_key: String,
 	pub denominator: Option<String>,
+	pub population: Option<String>,
+	pub per: u32,
 	pub dot_value: Option<usize>,
 	pub title: Option<String>,
 	pub background: bool,
@@ -521,6 +523,8 @@ impl std::fmt::Display for ParseError {
 #[derive(Default)]
 struct MapOptions {
 	denominator: Option<String>,
+	population: Option<String>,
+	per: Option<u32>,
 	dot_value: Option<usize>,
 	title: Option<String>,
 	background: bool,
@@ -1697,6 +1701,7 @@ impl Parser {
 						"RADIUS goes with MAP POINTS".into(),
 					));
 				}
+				self.validate_population(line, &agg, &opts)?;
 				let dots = agg.eq_ignore_ascii_case("DOTS");
 				if dots != opts.dot_value.is_some() {
 					let message = if dots {
@@ -1720,6 +1725,8 @@ impl Parser {
 					shapes,
 					feature_key,
 					denominator: opts.denominator,
+					population: opts.population,
+					per: opts.per.unwrap_or(1000),
 					dot_value: opts.dot_value,
 					title: opts.title,
 					background: opts.background,
@@ -1733,12 +1740,42 @@ impl Parser {
 		})
 	}
 
+	fn validate_population(
+		&self,
+		line: usize,
+		agg: &str,
+		opts: &MapOptions,
+	) -> Result<(), ParseError> {
+		if opts.population.is_some() {
+			if agg != "COUNT" && agg != "SUM" {
+				return Err(self.err_at(
+					line,
+					"POPULATION works with COUNT or SUM".into(),
+				));
+			}
+			if opts.denominator.is_some() {
+				return Err(self.err_at(
+					line,
+					"choose either POPULATION or DENOMINATOR".into(),
+				));
+			}
+		} else if opts.per.is_some() {
+			return Err(self.err_at(line, "PER needs POPULATION".into()));
+		}
+		Ok(())
+	}
+
 	fn map_point_options(
 		&self,
 		line: usize,
 		mut m: MapPointsSpec,
 		o: MapOptions,
 	) -> Result<Stmt, ParseError> {
+		if o.population.is_some() || o.per.is_some() {
+			return Err(
+				self.err_at(line, "POPULATION and PER go with shaded areas".into())
+			);
+		}
 		if o.denominator.is_some() {
 			return Err(self.err_at(
 				line,
@@ -1886,6 +1923,8 @@ impl Parser {
 			shapes,
 			feature_key,
 			denominator: None,
+			population: None,
+			per: 1000,
 			dot_value: None,
 			title: None,
 			background: false,
@@ -1910,6 +1949,18 @@ impl Parser {
 			self.expect_op("=")?;
 			match (k.as_str(), self.next()) {
 				("DENOMINATOR", Some(Tok::Ident(v))) => o.denominator = Some(v),
+				("POPULATION", Some(Tok::Str(attr))) => o.population = Some(attr),
+				("PER", Some(Tok::Num(n)))
+					if [100.0, 1000.0, 10000.0, 100000.0].contains(&n) =>
+				{
+					o.per = Some(n as u32);
+				}
+				("PER", _) => {
+					return Err(self.err_at(
+						line,
+						"PER is 100, 1000, 10000, or 100000".into(),
+					))
+				}
 				("DOTVALUE", Some(Tok::Num(n))) => {
 					if !n.is_finite()
 						|| n <= 0.0 || n.fract() != 0.0 || n > usize::MAX as f64

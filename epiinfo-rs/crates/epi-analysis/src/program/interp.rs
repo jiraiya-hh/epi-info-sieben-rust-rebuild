@@ -2989,6 +2989,8 @@ impl Session {
 			shapes,
 			feature_key,
 			denominator,
+			population,
+			per,
 			dot_value,
 			title,
 			background,
@@ -3008,11 +3010,15 @@ impl Session {
 		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
 		let result = match dot_value {
 			Some(n) => crate::map_extras::dot_map(&cur, var, *n, join, look),
-			None => crate::map::area_map(
+			None => crate::map::area_map_with_rate(
 				&cur,
 				a,
 				var,
 				denominator.as_deref(),
+				population.as_deref().map(|attribute| crate::map::PopulationRate {
+					attribute,
+					per: *per,
+				}),
 				join,
 				look,
 			),
