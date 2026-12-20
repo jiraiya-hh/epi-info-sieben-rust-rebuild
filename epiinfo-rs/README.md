@@ -19,6 +19,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Analysis DISPLAY DBVARIABLES previews the first five values of each variable.
+- Analysis DESCRIBE shows missing counts, numeric spread, common text values, yes/no counts and date ranges.
+
 - Shaded maps show hot and cold areas using Getis-Ord Gi*.
 - Dashboard Defined variables can group cases linked by distance and date. Points maps can draw a ring around each group.
 

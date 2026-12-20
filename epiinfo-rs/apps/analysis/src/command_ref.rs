@@ -7,7 +7,6 @@ const CH13: &str = include_str!("../../../docs/chapter-13.md");
 const PDF: &str = "https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf";
 const SAME: &str = "Same as Epi Info 7";
 const ADDED: &str = "Added in Sieben";
-const DESCRIBE_HELP: &str = "Summarise every variable: missing values, spread and top values.";
 
 fn difference(name: &str) -> &str {
 	match name {
@@ -15,6 +14,7 @@ fn difference(name: &str) -> &str {
 		"DEFINE" => "Permanent variables live in permanent-variables.json.",
 		"DELETE" | "UNDELETE" => "On read-only sources, changes last for the session.",
 		"DIALOG" => "Input masks are ignored. DBVIEWS lists project forms.",
+		"DESCRIBE" => "List variable names to summarise just those variables. DESCRIBE uses the selected records and ignores weights.",
 		"DISPLAY" => "First values previews up to five selected records per variable (printed only; OUTTABLE keeps its Epi Info 7 columns).",
 		"IF" => "In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.",
 		"KMSURVIVAL" => "OUTTABLE saves the life table.",
@@ -167,7 +167,7 @@ fn reference() -> String {
 						label,
 						"HEADER" | "MATCH"
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
-							| "CLUSTERS" | "TTEST"
+							| "CLUSTERS" | "TTEST" | "DESCRIBE"
 					),
 				"Missing page for {label}"
 			);
@@ -182,10 +182,6 @@ fn reference() -> String {
 				(None, _) => ADDED.into(),
 			};
 			row(&mut html, label, &link, description, example, note);
-			if label == "DISPLAY" {
-				row(&mut html, "DESCRIBE", ADDED, DESCRIBE_HELP, "DESCRIBE *",
-					"List variable names to summarise just those variables. DESCRIBE uses the selected records and ignores weights.");
-			}
 		}
 		html.push_str("</tbody></table>\n");
 	}

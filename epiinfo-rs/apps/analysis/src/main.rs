@@ -38,6 +38,14 @@ mod command_ref;
 /// for the user to replace.
 type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
 
+const NEW_IN_THIS_VERSION: &[(&str, &str)] = &[
+	("Describe", "New in Sieben 0.1.19"),
+	("Nearest", "New in Sieben 0.1.19"),
+	("Space-time clusters", "New in Sieben 0.1.19"),
+	("Map (Areas)", "New in 0.1.19: rates per population, smoothing, hotspots, facilities"),
+	("Map (Points)", "New in 0.1.19: facilities, buffers, rings around groups"),
+];
+
 const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Data",
@@ -58,6 +66,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
 			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
 			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
+			("DESCRIBE", "Summarise every variable: missing values, spread and top values.", "DESCRIBE *", "DESCRIBE *"),
 			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
 			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
 		],
@@ -2165,6 +2174,7 @@ fn tree_name(label: &str) -> &str {
 		"ASSIGN" => "Assign",
 		"RECODE" => "Recode",
 		"DISPLAY" => "Display",
+		"DESCRIBE" => "Describe",
 		"HIDE" => "Hide",
 		"UNHIDE" => "Unhide",
 		"SELECT" => "Select",
@@ -2209,18 +2219,38 @@ fn command_group(
 	insert: &mut Option<(String, bool)>,
 ) {
 	for (label, help, example, template) in cmds {
-		if ui.selectable_label(false, tr(tree_name(label)))
-			.on_hover_ui(|ui| {
-				ui.label(*help);
-				ui.monospace(*example);
-			})
-			.clicked()
-		{
+		let name = tree_name(label);
+		let row = ui.selectable_label(false, tr(name)).on_hover_ui(|ui| {
+			ui.label(*help);
+			ui.monospace(*example);
+		});
+		new_badge(ui, &row, name);
+		if row.clicked() {
 			match Dialog::for_command(label) {
 				Some(d) => *dialog = Some(d),
 				None => *insert = Some((template.to_string(), true)),
 			}
 		}
+	}
+}
+
+fn new_badge(ui: &mut egui::Ui, row: &egui::Response, name: &str) {
+	let Some((_, hover)) = NEW_IN_THIS_VERSION.iter().find(|(label, _)| *label == name) else {
+		return;
+	};
+	let mut font = egui::TextStyle::Body.resolve(ui.style());
+	font.size *= 0.75;
+	let color = ui.visuals().selection.bg_fill;
+	let badge = ui.painter().layout_no_wrap(tr("NEW").to_owned(), font, color);
+	let right = ui.max_rect().right() - 2.0;
+	let rect = egui::Rect::from_min_size(
+		egui::pos2(right - badge.size().x, row.rect.center().y - badge.size().y / 2.0),
+		badge.size(),
+	);
+	if rect.left() > row.rect.right() {
+		ui.painter().galley(rect.min, badge, color);
+		ui.interact(rect, row.id.with("new"), egui::Sense::hover())
+			.on_hover_text(tr(hover));
 	}
 }
 
@@ -2318,6 +2348,25 @@ fn choose_file(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn describe_follows_display_and_new_badges_match_tree_rows() {
+		let (_, variables) =
+			COMMANDS.iter().find(|(group, _)| *group == "Variables").unwrap();
+		let display = variables.iter().position(|command| command.0 == "DISPLAY").unwrap();
+		let (label, _, _, template) = variables[display + 1];
+		assert_eq!((tree_name(label), template), ("Describe", "DESCRIBE *"));
+		for (label, _) in NEW_IN_THIS_VERSION {
+			assert_eq!(
+				COMMANDS.iter()
+					.flat_map(|(_, commands)| commands.iter())
+					.filter(|command| tree_name(command.0) == *label)
+					.count(),
+				1,
+				"{label}"
+			);
+		}
+	}
 
 	#[test]
 	fn typed_program_counts_as_unsaved_until_saved() {
