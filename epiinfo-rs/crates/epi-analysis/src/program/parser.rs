@@ -428,6 +428,8 @@ pub struct MapAreasSpec {
 	pub dot_value: Option<usize>,
 	pub title: Option<String>,
 	pub background: bool,
+	pub facilities: Option<String>,
+	pub facility_name: Option<String>,
 	pub points: Option<(String, String, Option<String>)>,
 }
 
@@ -443,6 +445,8 @@ pub struct MapPointsSpec {
 	pub cluster: bool,
 	pub radius: Option<f64>,
 	pub radius_group: Option<String>,
+	pub facilities: Option<String>,
+	pub facility_name: Option<String>,
 }
 
 /// A GRAPH command's settings.
@@ -511,6 +515,8 @@ struct MapOptions {
 	cluster: bool,
 	radius: Option<f64>,
 	radius_group: Option<String>,
+	facilities: Option<String>,
+	facility_name: Option<String>,
 }
 
 impl From<LexError> for ParseError {
@@ -1644,11 +1650,16 @@ impl Parser {
 				cluster: false,
 				radius: None,
 				radius_group: None,
+				facilities: None,
+				facility_name: None,
 			})
 		} else {
 			self.map_areas(line)?
 		};
 		let opts = self.map_options(line)?;
+		if opts.facility_name.is_some() && opts.facilities.is_none() {
+			return Err(self.err_at(line, "FACILITYNAME needs FACILITIES".into()));
+		}
 		self.skip_newlines();
 		Ok(match stmt {
 			Stmt::MapAreas(MapAreasSpec {
@@ -1699,6 +1710,8 @@ impl Parser {
 					dot_value: opts.dot_value,
 					title: opts.title,
 					background: opts.background,
+					facilities: opts.facilities,
+					facility_name: opts.facility_name,
 					points,
 				})
 			}
@@ -1736,6 +1749,8 @@ impl Parser {
 		m.cluster = o.cluster;
 		m.radius = o.radius;
 		m.radius_group = o.radius_group;
+		m.facilities = o.facilities;
+		m.facility_name = o.facility_name;
 		Ok(Stmt::MapPoints(m))
 	}
 
@@ -1816,6 +1831,8 @@ impl Parser {
 			dot_value: None,
 			title: None,
 			background: false,
+			facilities: None,
+			facility_name: None,
 			points,
 		}))
 	}
@@ -1857,6 +1874,12 @@ impl Parser {
 					o.radius_group = Some(value)
 				}
 				("TITLETEXT", Some(Tok::Str(t))) => o.title = Some(t),
+				("FACILITIES", Some(Tok::Brace(path) | Tok::Str(path))) => {
+					o.facilities = Some(path)
+				}
+				("FACILITYNAME", Some(Tok::Str(name))) => {
+					o.facility_name = Some(name)
+				}
 				("BACKGROUND", Some(Tok::Ident(v) | Tok::Str(v))) => {
 					o.background = self.map_background(line, &v)?;
 				}

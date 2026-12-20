@@ -2991,6 +2991,8 @@ impl Session {
 			dot_value,
 			title,
 			background,
+			facilities,
+			facility_name,
 			points,
 		} = spec;
 		let fail = |message: String| RunError { line, message };
@@ -3028,6 +3030,13 @@ impl Session {
 			)
 			.map_err(fail)?;
 			crate::map::add_points(&mut chart, top);
+		}
+		if let Some(file) = facilities {
+			let features = epi_map::read(&path).map_err(&fail)?;
+			if !epi_map::geographic(&features) {
+				return Err(fail("the map file is not in longitude/latitude, so facilities cannot be placed on it".into()));
+			}
+			self.add_facilities(line, &mut chart, file, facility_name.as_deref())?;
 		}
 		let mut t = format!(
 			"\n  {}\n  {} of {} areas have data",
@@ -3080,6 +3089,8 @@ impl Session {
 			cluster,
 			radius,
 			radius_group,
+			facilities,
+			facility_name,
 		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
@@ -3115,7 +3126,10 @@ impl Session {
 				*cluster,
 			),
 		};
-		let (chart, sum) = result.map_err(fail)?;
+		let (mut chart, sum) = result.map_err(fail)?;
+		if let Some(file) = facilities {
+			self.add_facilities(line, &mut chart, file, facility_name.as_deref())?;
+		}
 		let (n, k) = match &chart.kind {
 			epi_graph::Kind::Map(m) => {
 				(m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
@@ -3130,6 +3144,20 @@ impl Session {
 		let groups = if *cluster { format!(", in {k} clusters") } else { String::new() };
 		self.say(format!("\n  {}\n  {n} records mapped{groups}{note}\n", chart.title));
 		self.add_graph(chart);
+		Ok(())
+	}
+
+	fn add_facilities(
+		&self,
+		line: usize,
+		chart: &mut epi_graph::Chart,
+		file: &str,
+		name: Option<&str>,
+	) -> Result<(), RunError> {
+		let path = epi_data::resolve(&self.base_dir, file);
+		let (sites, skipped) = crate::facilities::read_sites_with_skipped(&path, name)
+			.map_err(|message| RunError { line, message })?;
+		crate::map::add_facilities(chart, sites, skipped);
 		Ok(())
 	}
 

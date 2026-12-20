@@ -433,6 +433,7 @@ pub fn area_map(
 		&mut note,
 	);
 	let plot = MapPlot {
+		sites: Vec::new(),
 		areas,
 		rings: Vec::new(),
 		points: Vec::new(),
@@ -526,6 +527,7 @@ pub fn point_map(
 	let (bg, credit) =
 		street_map(background, true, points.iter().map(|q| (q.x, q.y)), &mut note);
 	let plot = MapPlot {
+		sites: Vec::new(),
 		areas,
 		rings: Vec::new(),
 		points,
@@ -585,6 +587,28 @@ pub fn clusters(points: Vec<MapPoint>) -> Vec<MapPoint> {
 			count: n,
 		})
 		.collect()
+}
+
+/// Add geographic facility points and report any rows skipped by the reader.
+pub fn add_facilities(chart: &mut Chart, sites: Vec<crate::facilities::Site>, skipped: usize) {
+	if let Kind::Map(plot) = &mut chart.kind {
+		plot.sites = sites
+			.into_iter()
+			.map(|site| {
+				let (x, y) = mercator(site.lon, site.lat);
+				MapPoint { x, y, group: 0, label: site.name, count: 1 }
+			})
+			.collect();
+		if skipped > 0 {
+			if !plot.note.is_empty() {
+				plot.note.push_str("; ");
+			}
+			let label = if skipped == 1 { "facility" } else { "facilities" };
+			plot.note.push_str(&format!(
+				"{skipped} {label} without a valid location left out"
+			));
+		}
+	}
 }
 
 /// Put another map's points on top of a shaded map (a second layer).

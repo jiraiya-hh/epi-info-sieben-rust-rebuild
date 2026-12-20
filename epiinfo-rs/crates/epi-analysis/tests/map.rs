@@ -279,3 +279,28 @@ fn radius_zones_need_a_centre_group() {
 	assert!(m.rings.is_empty(), "no rings around every record");
 	assert!(m.note.contains("choose the group at their centres"), "{}", m.note);
 }
+
+#[test]
+fn facilities_on_points_and_shaded_areas() {
+	let dir = PathBuf::from("/tmp/codex-gis1").join(format!("map-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	let csv = dir.join("facilities.csv");
+	std::fs::write(&csv, "lat,lon,label\n19,97,West site\n20,98,East site\n91,98,Skipped\n")
+		.unwrap();
+	let options = format!("FACILITIES={{{}}} FACILITYNAME=\"label\"", csv.display());
+	let s = run(&format!(
+		"READ {{cases_gps.csv}}\nMAP POINTS LAT LON CLUSTER {options}\nMAP COUNT(ID) VILLAGE :: {{villages.geojson}} : name {options}\n",
+	)).unwrap();
+	for (i, fill) in [(0, false), (1, true)] {
+		let m = plot(&s, i);
+		assert_eq!(m.sites.len(), 2);
+		assert!(m.note.contains("1 facility without a valid location left out"));
+		let svg = epi_graph::svg(&s.graphs[i], epi_graph::Theme::Light, 900.0, 480.0);
+		assert_eq!(svg.matches("width=\"9\" height=\"9\"").count(), 2);
+		assert!(svg.contains("<title>West site</title>"));
+		assert!(svg.contains("Facilities (2)"));
+		assert_eq!(svg.contains("width=\"9\" height=\"9\" fill=\"#fff\""), fill);
+	}
+	let err = parse("MAP POINTS LAT LON FACILITYNAME=\"label\"").unwrap_err();
+	assert!(err.message.contains("FACILITYNAME needs FACILITIES"));
+}

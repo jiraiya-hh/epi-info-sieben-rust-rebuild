@@ -1,6 +1,6 @@
 //! Read geographic points for facility maps and distance calculations.
 
-use epi_data::csv_reader::read_csv_path;
+use epi_data::{csv_reader::read_csv_path, ColumnData};
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,8 +44,8 @@ pub fn read_sites_with_skipped(
 		let name = name.and_then(|name| data.column(name));
 		for row in 0..data.rows() {
 			add(
-				crate::map::num_at(&lat.data, row).unwrap_or(f64::NAN),
-				crate::map::num_at(&lon.data, row).unwrap_or(f64::NAN),
+				coordinate(&lat.data, row).unwrap_or(f64::NAN),
+				coordinate(&lon.data, row).unwrap_or(f64::NAN),
 				name.and_then(|col| col.label(row)),
 			);
 		}
@@ -83,6 +83,13 @@ fn default_name<'a>(fields: impl Iterator<Item = &'a str> + Clone) -> Option<&'a
 					.is_some_and(|prefix| prefix.eq_ignore_ascii_case("name"))
 			})
 		})
+}
+
+pub(crate) fn coordinate(data: &ColumnData, row: usize) -> Option<f64> {
+	match data {
+		ColumnData::Number(_) | ColumnData::Text(_) => crate::map::num_at(data, row),
+		_ => None,
+	}
 }
 
 pub(crate) fn valid_location(lat: f64, lon: f64) -> bool {

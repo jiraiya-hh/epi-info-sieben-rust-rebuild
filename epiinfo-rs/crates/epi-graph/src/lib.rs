@@ -100,6 +100,7 @@ pub struct BoxGroup {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MapPlot {
+	pub sites: Vec<MapPoint>,
 	pub areas: Vec<MapArea>,
 	/// Distance-zone outlines, in the same projected coordinates as the map.
 	pub rings: Vec<Vec<(f64, f64)>>,
@@ -504,7 +505,7 @@ fn map_bounds(m: &MapPlot) -> Option<[f64; 4]> {
 		m.areas.iter()
 			.flat_map(|a| a.rings.iter().flatten().copied())
 			.chain(m.rings.iter().flat_map(|r| r.iter().copied()))
-			.chain(m.points.iter().map(|q| (q.x, q.y)))
+			.chain(m.points.iter().chain(&m.sites).map(|q| (q.x, q.y)))
 	{
 		if x.is_finite() && y.is_finite() {
 			(x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
@@ -643,7 +644,9 @@ fn draw_map(
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
 	let groups = &m.groups;
 	let head = header(o, c, p, width, groups);
-	let legend_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
+	let class_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
+	let site_h = if m.sites.is_empty() { 0.0 } else { 18.0 };
+	let legend_h = class_h + site_h;
 	let note_h = if m.note.is_empty() { 0.0 } else { 18.0 };
 	let (left, right, top, bottom) =
 		(16.0, width - 16.0, head + 8.0, height - 12.0 - legend_h - note_h);
@@ -684,9 +687,24 @@ fn draw_map(
 	map_areas(o, p, m, &view, dark, bg);
 	map_rings(o, p, m, &view);
 	map_points(o, p, m, &view, font);
+	let fill = if m.classes.is_empty() { p.ink } else { "#fff" };
+	for site in &m.sites {
+		let (x, y) = view.screen(site.x, site.y);
+		writeln!(o, r##"<rect x="{:.1}" y="{:.1}" width="9" height="9" fill="{fill}" stroke="#20201f"><title>{}</title></rect>"##, x - 4.5, y - 4.5, esc(&site.label)).unwrap();
+	}
 	// legend: the classes, then "No data" if any area has none
 	let mut x = left;
-	let ly = height - 12.0 - note_h - 6.0;
+	let ly = height - 12.0 - note_h - 6.0 - site_h;
+	if !m.sites.is_empty() {
+		writeln!(
+			o,
+			r#"<text x="{left}" y="{:.1}" {font} font-size="12" fill="{}">■ Facilities ({})</text>"#,
+			ly + site_h,
+			p.ink2,
+			m.sites.len()
+		)
+		.unwrap();
+	}
 	for (k, label) in m.classes.iter().enumerate() {
 		writeln!(o, r#"<rect x="{x:.1}" y="{:.1}" width="14" height="12" rx="2" fill="{}"/><text x="{:.1}" y="{ly:.1}" {font} font-size="12" fill="{}">{}</text>"#, ly - 10.0, seq(dark, k, m.classes.len()), x + 19.0, p.ink2, esc(label)).unwrap();
 		x += text_w(label, 12.0) + 34.0;
