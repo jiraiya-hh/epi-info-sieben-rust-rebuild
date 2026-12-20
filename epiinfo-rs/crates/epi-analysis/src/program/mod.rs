@@ -6,7 +6,8 @@ pub mod parser;
 pub mod permanent;
 
 pub use interp::{
-	eval, eval_with_notes, holds, Ask, AskKind, Asker, RunError, Session, TypeoutOutput, Val,
+	elapsed_seconds, eval, eval_with_notes, holds, Ask, AskKind, Asker, Progress, RunError,
+	Session, TypeoutOutput, Val,
 };
 pub use parser::{
 	parse, parse_expr, BinOp, ClustersSpec, CoxPhSpec, DefineScope, DialogKind, Expr,

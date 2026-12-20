@@ -10,7 +10,7 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: epi tables <a> <b> <c> <d> [--conf 0.95]
        epi tables <file> [--form NAME] [--strata VAR] EXPOSURE OUTCOME
        epi freq <file> [--form NAME] [--missing] [--codes] VARIABLE...
-       epi run <program.pgm>   (Epi Info Analysis commands)
+       epi run [--timing] <program.pgm>   (Epi Info Analysis commands)
        epi means <file> [--form NAME] VARIABLE [BY]
        epi means <file> [--form NAME] --hours FROM TO [BY]   (hours between two date-times)
        epi logistic <file> [--form NAME] [--conf 0.95] [--match SET] OUTCOME TERM...
@@ -738,8 +738,9 @@ fn write_cmd(args: &[String]) -> ExitCode {
 }
 
 fn run_cmd(args: &[String]) -> ExitCode {
-	let [path] = args else {
-		eprintln!("usage: epi run <program.pgm>");
+	let timing = args.first().is_some_and(|arg| arg == "--timing");
+	let [path] = &args[usize::from(timing)..] else {
+		eprintln!("usage: epi run [--timing] <program.pgm>");
 		return ExitCode::from(2);
 	};
 	let path = std::path::Path::new(path);
@@ -759,7 +760,10 @@ fn run_cmd(args: &[String]) -> ExitCode {
 	};
 	let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
 	let mut session = epi_analysis::program::Session::new(dir.clone());
+	session.timing = timing;
+	let started = std::time::Instant::now();
 	let result = session.run(&program);
+	let elapsed = started.elapsed();
 	print!("{}", session.output);
 	// charts: <program>_graph1.svg, ... next to the program
 	let stem = path
@@ -775,6 +779,9 @@ fn run_cmd(args: &[String]) -> ExitCode {
 			Ok(()) => println!("  graph {} written to {}", i + 1, file.display()),
 			Err(e) => eprintln!("{}: {e}", file.display()),
 		}
+	}
+	if timing {
+		println!("Total: {} s", epi_analysis::program::elapsed_seconds(elapsed));
 	}
 	match result {
 		Ok(()) => {

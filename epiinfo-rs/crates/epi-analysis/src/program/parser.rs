@@ -2366,6 +2366,11 @@ impl Parser {
 					break;
 				}
 			}
+			if key == "TIMING"
+				&& !matches!(&vals[..], [value] if value.eq_ignore_ascii_case("ON") || value.eq_ignore_ascii_case("OFF"))
+			{
+				return Err(self.err_at(line, "SET TIMING is ON or OFF".into()));
+			}
 			opts.push((key, vals));
 		}
 		self.skip_newlines();

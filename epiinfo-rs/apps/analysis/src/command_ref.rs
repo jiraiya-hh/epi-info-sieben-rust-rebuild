@@ -23,7 +23,7 @@ fn difference(name: &str) -> &str {
 		"QUIT" => "The Analysis window stays open.",
 		"READ" => "Use a CSV export for REDCap. SQL Server, MySQL, MongoDB and Web Survey are unavailable.",
 		"RUNPGM" => "Reads programs saved in Epi Info 7 projects. Sieben saves new programs as files.",
-		"SET" => "STATISTICS changes the detail shown by FREQ and TABLES.",
+		"SET" => "STATISTICS changes the detail shown by FREQ and TABLES. SET TIMING = ON shows elapsed time after each command. SET TIMING = OFF hides it (the default).",
 		"TYPEOUT" => "Text styles appear in saved HTML. The window shows plain text.",
 		"WRITE" => "Access files are read-only. Write to CSV, Excel, SQLite or PostgreSQL.",
 		"COXPH" => "Time functions such as AGE :LN(STIME): fit an extended Cox model.",

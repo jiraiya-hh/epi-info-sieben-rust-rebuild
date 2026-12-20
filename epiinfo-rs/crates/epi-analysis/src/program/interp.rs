@@ -18,6 +18,30 @@ use crate::{crosstab, crosstab_strata, freq, means, paired_means, FreqOptions};
 use epi_data::db::{Db, Val as DbVal};
 use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Progress for one top-level run. Only the worker writes the current command.
+#[derive(Debug, Default)]
+pub struct Progress {
+	current: Mutex<Option<(&'static str, usize, usize)>>,
+	pub total: AtomicUsize,
+	pub completed: AtomicUsize,
+	pub stop: AtomicBool,
+}
+
+impl Progress {
+	pub fn current(&self) -> Option<(&'static str, usize, usize)> {
+		self.current.try_lock().ok().and_then(|current| *current)
+	}
+}
+
+pub fn elapsed_seconds(elapsed: Duration) -> String {
+	let seconds = elapsed.as_secs_f64();
+	let precision = if seconds < 10.0 { 2 } else { 1 };
+	format!("{seconds:.precision$}")
+}
 
 /// A value during evaluation.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,6 +58,12 @@ pub enum Val {
 pub struct RunError {
 	pub line: usize,
 	pub message: String,
+}
+
+impl RunError {
+	pub fn is_stopped(&self) -> bool {
+		self.line == 0 && self.message == "Stopped"
+	}
 }
 
 impl std::fmt::Display for RunError {
@@ -122,6 +152,8 @@ pub struct Session {
 	defined: Vec<(String, Option<String>)>,
 	/// Text output so far.
 	pub output: String,
+	pub timing: bool,
+	progress: Option<Arc<Progress>>,
 	/// Windows opt in to structured FREQ and MEANS tables alongside the plain report.
 	pub frequency_output: Option<Vec<report::FrequencyOutput>>,
 	/// Windows opt in to TYPEOUT formatting alongside the plain report.
@@ -366,16 +398,44 @@ impl Session {
 		}
 	}
 
-	/// Run statements; stops at the first error.
+	pub fn set_progress(&mut self, progress: Arc<Progress>) {
+		self.progress = Some(progress);
+	}
+
+	/// Run statements; stops at the first error or at a requested stop.
 	pub fn run(&mut self, program: &[Located]) -> Result<(), RunError> {
-		for s in program {
+		let top_level = self.depth == 0;
+		let progress = self.progress.clone().filter(|_| top_level);
+		if let Some(p) = &progress {
+			p.total.store(program.len(), Relaxed);
+			p.completed.store(0, Relaxed);
+			*p.current.lock().unwrap() = None;
+		}
+		for (index, s) in program.iter().enumerate() {
 			if self.quit {
 				break;
 			}
+			if let Some(p) = &progress {
+				if p.stop.load(Relaxed) {
+					return Err(RunError {
+						line: 0,
+						message: "Stopped".into(),
+					});
+				}
+				*p.current.lock().unwrap() =
+					Some((command_name(&s.stmt), s.line, index + 1));
+			}
+			let started = top_level.then(Instant::now);
 			let all = self.selection();
 			if let Err(mut error) = self.exec(s, &all) {
 				self.suggest_name(&mut error);
 				return Err(error);
+			}
+			if let Some(started) = started.filter(|_| self.timing) {
+				self.say(format!("  ({} s)\n", elapsed_seconds(started.elapsed())));
+			}
+			if let Some(p) = &progress {
+				p.completed.store(index + 1, Relaxed);
 			}
 		}
 		Ok(())
@@ -3334,6 +3394,7 @@ impl Session {
 					}
 				}
 				"MISSING" => self.settings.include_missing = onoff("MISSING")?,
+				"TIMING" => self.timing = onoff("TIMING")?,
 				"PERCENTS" => self.settings.percents = onoff("PERCENTS")?,
 				"STATISTICS" => {
 					self.settings.statistics = match v.as_str() {
