@@ -54,6 +54,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">SUMMARIZE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=592">p. 13-82</a></td><td>Write summary counts to a table.<pre>SUMMARIZE N::COUNT() TO Summary</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">MATCH</th><td>Added in Sieben</td><td>Analyse matched cases and controls.<pre>MATCH Milk Ill MATCHVAR = Pair</pre>Shows exact and mid-p values and keeps zero or infinite odds ratios.</td></tr>
 <tr><th scope="row">MAP (areas)</th><td>Added in Sieben</td><td>Shade areas by their counts.<pre>MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name</pre></td></tr>
+<tr><th scope="row">NEAREST</th><td>Added in Sieben</td><td>Save the straight-line distance in km to the nearest facility.<pre>NEAREST DistKm NearestFacility = LAT LON :: {facilities.csv} FACILITYNAME="name"</pre>The facility name output and name field are optional.</td></tr>
 <tr><th scope="row">MAP (points)</th><td>Added in Sieben</td><td>Plot locations on a map.<pre>MAP POINTS Latitude Longitude * Village</pre></td></tr>
 </tbody></table>
 <h2>Advanced Statistics</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>

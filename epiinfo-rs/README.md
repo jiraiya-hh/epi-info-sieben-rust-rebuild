@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- NEAREST measures straight-line distance in km to the nearest facility and can record its name.
+
 - MAP can show health facilities as squares over case points or shaded areas.
 - Dashboard cards can be moved by their titles and resized from the bottom-right corner.
 - Saved dashboards keep their card layout, and narrow windows show cards in one column.

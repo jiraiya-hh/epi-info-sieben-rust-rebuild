@@ -10,8 +10,8 @@ pub use interp::{
 };
 pub use parser::{
 	parse, parse_expr, BinOp, CoxPhSpec, DefineScope, DialogKind, Expr, KmSurvivalSpec,
-	Located, LogisticSpec, MapAreasSpec, MapPointsSpec, ParseError, RecodeFrom, Stmt,
-	TablesSpec, TypeoutStyle, WriteSpec,
+	Located, LogisticSpec, MapAreasSpec, MapPointsSpec, NearestSpec, ParseError, RecodeFrom,
+	Stmt, TablesSpec, TypeoutStyle, WriteSpec,
 };
 pub use permanent::{load_permanents, permanent_file, save_permanent_file, settings_dir};
 

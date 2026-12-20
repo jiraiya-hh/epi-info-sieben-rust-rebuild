@@ -28,6 +28,7 @@ fn difference(name: &str) -> &str {
 		"COXPH" => "Time functions such as AGE :LN(STIME): fit an extended Cox model.",
 		"FREQ" => "Code tables show labels by default.",
 		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ. Output includes Cramér's V.",
+		"NEAREST" => "The facility name output and name field are optional.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
 		"LOGISTIC" => "With NOINTERCEPT, the first categorical predictor keeps every level.",
 		"REGRESS" => "With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215).",
@@ -161,7 +162,8 @@ fn reference() -> String {
 					|| matches!(
 						label,
 						"HEADER" | "MATCH"
-							| "MAP (areas)" | "MAP (points)" | "TTEST"
+							| "MAP (areas)" | "MAP (points)" | "NEAREST"
+							| "TTEST"
 					),
 				"Missing page for {label}"
 			);

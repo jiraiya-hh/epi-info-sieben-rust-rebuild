@@ -9,8 +9,8 @@
 
 use super::parser::{
 	BinOp, CoxPhSpec, DefineScope, DisplayFilter, Expr, KmSurvivalSpec, Located, LogisticSpec,
-	MapAreasSpec, MapPointsSpec, RecodeFrom, RunPgm, Source, Stmt, TablesSpec, TypeoutStyle,
-	WriteSpec,
+	MapAreasSpec, MapPointsSpec, NearestSpec, RecodeFrom, RunPgm, Source, Stmt, TablesSpec,
+	TypeoutStyle, WriteSpec,
 };
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
@@ -1284,6 +1284,7 @@ impl Session {
 			Undelete(cond) => self.cmd_undelete(line, cond)?,
 			MapAreas(spec) => self.cmd_map_areas(line, spec)?,
 			MapPoints(spec) => self.cmd_map_points(line, spec)?,
+			Nearest(spec) => self.cmd_nearest(line, mask, spec)?,
 			Match { exposure, outcome, match_vars } => {
 				self.cmd_match(line, exposure, outcome, match_vars)?
 			}
@@ -3161,6 +3162,71 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_nearest(
+		&mut self,
+		line: usize,
+		mask: &[bool],
+		spec: &NearestSpec,
+	) -> Result<(), RunError> {
+		use crate::facilities::{coordinate, nearest_site, read_sites, valid_location};
+		use crate::map::num_at;
+
+		let fail = |message| RunError { line, message };
+		let path = epi_data::resolve(&self.base_dir, &spec.file);
+		let sites = read_sites(&path, spec.name_field.as_deref()).map_err(fail)?;
+		let data = self.data(line)?;
+		let column = |name: &str| {
+			data.column(name).ok_or_else(|| {
+				fail(format!("there is no variable called \"{name}\""))
+			})
+		};
+		let (lat, lon) = (column(&spec.lat)?, column(&spec.lon)?);
+		let outputs = std::iter::once(spec.distance.as_str()).chain(spec.name.as_deref());
+		for name in outputs {
+			if self.groups.contains_key(&name.to_ascii_uppercase())
+				|| self.global_kinds
+					.iter()
+					.any(|(n, _)| n.eq_ignore_ascii_case(name))
+				|| self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
+			{
+				return Err(fail(format!(
+					"\"{name}\" cannot be a NEAREST output variable"
+				)));
+			}
+		}
+		let previous_distance = data.column(&spec.distance);
+		let previous_name = spec.name.as_ref().and_then(|name| data.column(name));
+		let mut distances: Vec<_> = (0..data.rows())
+			.map(|i| previous_distance.and_then(|c| num_at(&c.data, i)))
+			.collect();
+		let mut names: Option<Vec<_>> = spec.name.as_ref().map(|_| {
+			(0..data.rows())
+				.map(|i| previous_name.and_then(|c| c.data.display(i)))
+				.collect()
+		});
+		for i in self.current_rows().filter(|&i| mask[i]) {
+			let nearest = coordinate(&lat.data, i)
+				.zip(coordinate(&lon.data, i))
+				.filter(|&(lat, lon)| valid_location(lat, lon))
+				.and_then(|point| nearest_site(point, &sites));
+			distances[i] = nearest.map(|(km, _)| (km * 100.0).round() / 100.0);
+			if let Some(names) = &mut names {
+				names[i] = nearest.map(|(_, site)| site.name.clone());
+			}
+		}
+		self.set_nearest_column(&spec.distance, ColumnData::Number(distances), "NUMERIC");
+		if let (Some(name), Some(values)) = (&spec.name, names) {
+			self.set_nearest_column(name, ColumnData::Text(values), "TEXT");
+		}
+		Ok(())
+	}
+
+	fn set_nearest_column(&mut self, name: &str, values: ColumnData, kind: &str) {
+		self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+		self.defined.push((name.to_string(), Some(kind.to_string())));
+		self.data.as_mut().expect("checked").set_column(Column::new(name, values));
+	}
+
 	/// Set command (one arm of `exec`).
 	fn cmd_set(&mut self, line: usize, opts: &[(String, Vec<String>)]) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
@@ -3533,6 +3599,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Hide { .. } => "HIDE",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
 		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",
+		Stmt::Nearest(_) => "NEAREST",
 		Stmt::Match { .. } => "MATCH",
 		Stmt::Set(_) => "SET",
 		Stmt::Dialog { .. } => "DIALOG",

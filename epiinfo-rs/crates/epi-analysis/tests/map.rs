@@ -304,3 +304,30 @@ fn facilities_on_points_and_shaded_areas() {
 	let err = parse("MAP POINTS LAT LON FACILITYNAME=\"label\"").unwrap_err();
 	assert!(err.message.contains("FACILITYNAME needs FACILITIES"));
 }
+
+#[test]
+fn nearest_facility_distance_and_name() {
+	use epi_data::ColumnData;
+	let dir = PathBuf::from("/tmp/codex-gis1").join(format!("nearest-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("cases.csv"), "LAT,LON,DistKm\n0,0,7\n0,3,8\n,2,9\n").unwrap();
+	std::fs::write(dir.join("sites.csv"), "lat,lon,label\n0,1,West\n0,3.5,East\n").unwrap();
+	let mut s = Session::new(dir.clone());
+	s.run(&parse("READ {cases.csv}\nNEAREST DistKm NearestName = LAT LON :: {sites.csv} FACILITYNAME=\"label\"").unwrap()).unwrap();
+	let data = s.data.as_ref().unwrap();
+	assert_eq!(
+		data.column("DistKm").unwrap().data,
+		ColumnData::Number(vec![Some(111.20), Some(55.60), None])
+	);
+	assert_eq!(
+		data.column("NearestName").unwrap().data,
+		ColumnData::Text(vec![Some("West".into()), Some("East".into()), None])
+	);
+	std::fs::write(dir.join("sites.csv"), "lat,lon,label\n0,3,Middle\n").unwrap();
+	s.run(&parse("SELECT LON = 3\nNEAREST DistKm = LAT LON :: {sites.csv}\nSELECT").unwrap())
+		.unwrap();
+	assert_eq!(
+		s.data.as_ref().unwrap().column("DistKm").unwrap().data,
+		ColumnData::Number(vec![Some(111.20), Some(0.0), None])
+	);
+}

@@ -92,6 +92,13 @@ pub(crate) fn coordinate(data: &ColumnData, row: usize) -> Option<f64> {
 	}
 }
 
+/// The nearest facility and its distance in kilometres from (latitude, longitude).
+pub fn nearest_site(point: (f64, f64), sites: &[Site]) -> Option<(f64, &Site)> {
+	sites.iter()
+		.map(|site| (crate::map_extras::haversine(point, (site.lat, site.lon)), site))
+		.min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
 pub(crate) fn valid_location(lat: f64, lon: f64) -> bool {
 	(-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)
 }

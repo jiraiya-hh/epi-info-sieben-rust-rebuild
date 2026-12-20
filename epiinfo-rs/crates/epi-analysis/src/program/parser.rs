@@ -240,6 +240,7 @@ pub enum Stmt {
 	/// MAP POINTS LAT LON [* GROUP] [:: {areas}] [TITLETEXT = ""]
 	/// `cluster`: nearby records as one circle with their number.
 	MapPoints(MapPointsSpec),
+	Nearest(NearestSpec),
 	/// MATCH exposure outcome MATCHVAR = set variable(s)
 	Match {
 		exposure: String,
@@ -447,6 +448,17 @@ pub struct MapPointsSpec {
 	pub radius_group: Option<String>,
 	pub facilities: Option<String>,
 	pub facility_name: Option<String>,
+}
+
+/// NEAREST distance [name] = latitude longitude :: {facilities}.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NearestSpec {
+	pub distance: String,
+	pub name: Option<String>,
+	pub lat: String,
+	pub lon: String,
+	pub file: String,
+	pub name_field: Option<String>,
 }
 
 /// A GRAPH command's settings.
@@ -1350,6 +1362,7 @@ impl Parser {
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),
 			"MAP" => self.parse_map(line),
+			"NEAREST" => self.parse_nearest(line),
 			"MATCH" => self.parse_match(line),
 			"DIALOG" => self.parse_dialog(line),
 			"SET" => self.parse_set(line),
@@ -1752,6 +1765,51 @@ impl Parser {
 		m.facilities = o.facilities;
 		m.facility_name = o.facility_name;
 		Ok(Stmt::MapPoints(m))
+	}
+
+	fn parse_nearest(&mut self, line: usize) -> Result<Stmt, ParseError> {
+		let distance = self.ident("the distance variable")?;
+		let name = if self.is_op("=") {
+			None
+		} else {
+			Some(self.ident("the nearest facility variable")?)
+		};
+		if name.as_ref().is_some_and(|name| name.eq_ignore_ascii_case(&distance)) {
+			return Err(self.err_at(
+				line,
+				"NEAREST needs two different output variables".into(),
+			));
+		}
+		self.expect_op("=")?;
+		let lat = self.ident("the latitude variable")?;
+		let lon = self.ident("the longitude variable")?;
+		self.double_colon()?;
+		let file = match self.next() {
+			Some(Tok::Brace(file) | Tok::Str(file)) => file,
+			_ => {
+				return Err(self.err_at(
+					line,
+					"NEAREST needs a facilities file in braces".into(),
+				))
+			}
+		};
+		let name_field = if self.is_kw("FACILITYNAME") {
+			self.pos += 1;
+			self.expect_op("=")?;
+			match self.next() {
+				Some(Tok::Str(name)) => Some(name),
+				_ => {
+					return Err(self.err_at(
+						line,
+						"FACILITYNAME needs a field name in quotes".into(),
+					))
+				}
+			}
+		} else {
+			None
+		};
+		self.end_line()?;
+		Ok(Stmt::Nearest(NearestSpec { distance, name, lat, lon, file, name_field }))
 	}
 
 	/// The map file in braces or quotes.
