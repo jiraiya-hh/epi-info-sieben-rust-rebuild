@@ -2772,9 +2772,7 @@ fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) 
 		.default_size(340.0)
 		// rows wrap, so the page can take the room it needs
 		.size_range(280.0..=720.0)
-		.show(
-		ui,
-		|ui| {
+		.show(ui, |ui| {
 			ui.horizontal(|ui| {
 				ui.label(egui::RichText::new(tr("Properties")).strong());
 				ui.with_layout(
@@ -2795,8 +2793,7 @@ fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) 
 			egui::ScrollArea::vertical()
 				.id_salt("design-properties-scroll")
 				.show(ui, |ui| design::editor(ui, e, d));
-		},
-	);
+		});
 }
 
 /// Which fields are worked out by a rule (not typed).
