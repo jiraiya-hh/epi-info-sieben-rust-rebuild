@@ -100,13 +100,13 @@ pub fn radius_map(
 }
 
 /// Great-circle distance in kilometres; arguments are (latitude, longitude).
-fn haversine(a: (f64, f64), b: (f64, f64)) -> f64 {
+pub fn haversine(a: (f64, f64), b: (f64, f64)) -> f64 {
 	const EARTH_KM: f64 = 6371.0088;
 	let (lat1, lon1) = (a.0.to_radians(), a.1.to_radians());
 	let (lat2, lon2) = (b.0.to_radians(), b.1.to_radians());
 	let h = ((lat2 - lat1) / 2.0).sin().powi(2)
 		+ lat1.cos() * lat2.cos() * ((lon2 - lon1) / 2.0).sin().powi(2);
-	2.0 * EARTH_KM * h.sqrt().asin()
+	2.0 * EARTH_KM * h.sqrt().min(1.0).asin()
 }
 
 /// A 64-vertex ring at a true distance from (latitude, longitude).

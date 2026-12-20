@@ -4,6 +4,7 @@
 pub mod combine;
 pub mod complex;
 pub mod coxph;
+pub mod facilities;
 pub mod freq;
 pub mod graph;
 pub mod kmsurvival;

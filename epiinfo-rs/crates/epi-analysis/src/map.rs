@@ -68,7 +68,7 @@ fn key_text(s: &str) -> String {
 	s.trim().to_lowercase()
 }
 
-fn num_at(c: &ColumnData, i: usize) -> Option<f64> {
+pub(crate) fn num_at(c: &ColumnData, i: usize) -> Option<f64> {
 	match c {
 		ColumnData::Number(v) => v[i],
 		ColumnData::YesNo(v) => v[i].map(|b| if b { 1.0 } else { 0.0 }),
