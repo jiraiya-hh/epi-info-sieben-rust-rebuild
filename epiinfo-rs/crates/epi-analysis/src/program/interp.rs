@@ -875,7 +875,7 @@ impl Session {
 		}
 	}
 
-	/// One DISPLAY DBVARIABLES row: name, type, values, missing, notes.
+	/// One DISPLAY DBVARIABLES row: name, type, values, missing, notes, first values.
 	fn variable_row(
 		&self,
 		d: &Dataset,
@@ -900,6 +900,7 @@ impl Session {
 				format!("{}", d.rows() - missing),
 				format!("{missing}"),
 				notes.join(", "),
+				first_values(&c.data, self.current_rows()),
 			))
 		} else if matches!(filter, DisplayFilter::Define) {
 			let kind = self
@@ -910,7 +911,7 @@ impl Session {
 				.to_string();
 			let note = if self.is_permanent(&name) { "permanent" } else { "global" }
 				.to_string();
-			Ok((name, kind, "-".to_string(), "-".to_string(), note))
+			Ok((name, kind, "-".to_string(), "-".to_string(), note, String::new()))
 		} else {
 			Err(format!("there is no variable called \"{name}\""))
 		}
@@ -957,14 +958,15 @@ impl Session {
 			.map(|name| self.variable_row(d, name, filter))
 			.collect::<Result<Vec<_>, _>>()?;
 		let width = rows.iter().map(|r| r.0.chars().count() + 1).max().unwrap_or(0).max(24);
+		let note_width = rows.iter().map(|r| r.4.chars().count()).max().unwrap_or(0);
 		let mut text = format!(
-			"\n  {:<width$}{:<11}{:>8}{:>9}\n",
-			"Variable", "Type", "Values", "Missing"
+			"\n  {:<width$}{:<11}{:>8}{:>9}  {:note_width$}  First values\n",
+			"Variable", "Type", "Values", "Missing", ""
 		);
-		for (n, k, v, m, note) in &rows {
+		for (n, k, v, m, note, first) in &rows {
 			text.push_str(&format!(
-				"  {:<width$}{:<11}{:>8}{:>9}  {}\n",
-				n, k, v, m, note
+				"  {:<width$}{:<11}{:>8}{:>9}  {note:<note_width$}  {first}\n",
+				n, k, v, m
 			));
 		}
 		let table = Dataset {
@@ -3777,8 +3779,21 @@ fn delete_rowids(file: &std::path::Path, table: &str, rowids: &[i64]) -> Result<
 	Ok(())
 }
 
-/// A DISPLAY DBVARIABLES row: name, type, values, missing, notes.
-type VarRow = (String, String, String, String, String);
+/// A DISPLAY DBVARIABLES row: name, type, values, missing, notes, first values.
+type VarRow = (String, String, String, String, String, String);
+
+fn first_values(data: &ColumnData, rows: impl Iterator<Item = usize>) -> String {
+	let values = rows
+		.take(5)
+		.map(|row| data.display(row).unwrap_or_else(|| ".".into()))
+		.collect::<Vec<_>>()
+		.join(", ");
+	if values.char_indices().nth(40).is_some() {
+		values.chars().take(39).chain(['…']).collect()
+	} else {
+		values
+	}
+}
 
 /// GRAPH STRATAVAR: one dataset per value of `sv`, named "SV = value".
 fn graph_strata(line: usize, cur: &Dataset, sv: &str) -> Result<Vec<(String, Dataset)>, RunError> {

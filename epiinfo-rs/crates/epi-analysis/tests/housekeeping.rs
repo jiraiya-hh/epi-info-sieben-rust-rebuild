@@ -62,8 +62,27 @@ fn display_outtable_writes_a_session_table_not_the_source() {
 	run(&mut s, "READ Vars\n").unwrap();
 	let d = s.data.clone().unwrap();
 	let names: Vec<&str> = d.columns.iter().map(|c| c.name.as_str()).collect();
+	// OUTTABLE keeps the Epi Info 7 columns; First values is printed only
 	assert_eq!(names, ["Variable", "Type", "Values", "Missing", "Note"], "{}", s.output);
 	assert_eq!(d.rows(), 6, "{}", s.output); // the six cases.csv fields
+}
+
+#[test]
+fn display_previews_selected_values() {
+	let path = std::env::temp_dir().join(format!("epi-display-{}.csv", std::process::id()));
+	std::fs::write(
+		&path,
+		format!("ID,Value,Label\n1,11,short\n2,,{}\n3,33,last\n", "é".repeat(45)),
+	)
+	.unwrap();
+	let mut s = epi_analysis::program::Session::new(std::env::temp_dir());
+	run(&mut s, &format!("READ {{{}}}\nSELECT ID > 1\nDISPLAY DBVARIABLES\n", path.display()))
+		.unwrap();
+	std::fs::remove_file(path).unwrap();
+	assert!(s.output.contains("First values"));
+	assert!(s.output.contains("., 33"));
+	assert!(s.output.contains(&format!("{}…", "é".repeat(39))));
+	assert!(!s.output.contains("short"));
 }
 
 #[test]
