@@ -7,6 +7,7 @@ pub mod coxph;
 pub mod facilities;
 pub mod freq;
 pub mod graph;
+pub mod hotspots;
 pub mod kmsurvival;
 pub mod logistic;
 pub mod map;
