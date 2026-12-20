@@ -858,3 +858,5 @@ Command reference,Referencia de comandos,review
 "A cell is 0: the cross-product odds ratio divides by 0, so it is Undefined; the MLE odds ratio is 0 or Infinity, and its exact limits still hold.","Una celda es 0: la razón de momios de productos cruzados divide entre 0, así que es Indefinida; la razón de momios MLE es 0 o Infinito, y sus límites exactos siguen siendo válidos.",review
 Not a real date: check the day and month,No es una fecha real: revise el día y el mes,review
 after today,posterior a hoy,review
+Drag to move,Arrastra para mover,review
+Drag to resize,Arrastra para cambiar el tamaño,review

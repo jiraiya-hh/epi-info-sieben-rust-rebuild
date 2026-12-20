@@ -17,9 +17,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release (in progress)
+## Next release notes (draft)
 
-Nothing yet.
+- Dashboard cards can be moved by their titles and resized from the bottom-right corner.
+- Saved dashboards keep their card layout, and narrow windows show cards in one column.
 
 ## Release notes for 0.1.18
 

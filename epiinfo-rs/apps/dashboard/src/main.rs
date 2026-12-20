@@ -14,13 +14,67 @@ mod surveillance;
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
 use epi_ui::lang::tr;
-use model::{Card, Dashboard, Kind, Results, AGGS, CHARTS, MAPS};
+use model::{Card, Dashboard, Kind, Place, Results, AGGS, CHARTS, MAPS};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const DEFAULT_FILE: &str = "~/Documents/EpiInfo/dashboard.pgm";
+
+const GRID_ROW: f32 = 40.0;
+const GRID_GAP: f32 = 16.0;
+
+type CardAction = (usize, &'static str);
+
+fn grid_rect(origin: egui::Pos2, step: f32, p: Place) -> egui::Rect {
+	egui::Rect::from_min_size(
+		origin + egui::vec2(f32::from(p.col) * step, f32::from(p.row) * GRID_ROW),
+		egui::vec2(f32::from(p.w) * step - GRID_GAP, f32::from(p.h) * GRID_ROW - GRID_GAP),
+	)
+}
+
+fn dragged_place(r: &egui::Response, step: f32, p: Place, resize: bool) -> Option<Place> {
+	if r.drag_started() {
+		let origin = r.ctx.input(|i| i.pointer.press_origin())?;
+		r.ctx.data_mut(|d| d.insert_temp(r.id, origin));
+	}
+	if !r.dragged() && !r.drag_stopped() {
+		return None;
+	}
+	let origin: egui::Pos2 = r.ctx.data_mut(|d| d.get_temp(r.id))?;
+	let delta = r.interact_pointer_pos()? - origin;
+	let dx = (delta.x / step).round();
+	let dy = (delta.y / GRID_ROW).round();
+	Some(if resize {
+		Place {
+			w: (f32::from(p.w) + dx).clamp(3.0, f32::from(12 - p.col)) as u8,
+			h: (f32::from(p.h) + dy).clamp(4.0, f32::from(u16::MAX - p.row).max(4.0))
+				as u16,
+			..p
+		}
+	} else {
+		Place {
+			col: (f32::from(p.col) + dx).clamp(0.0, f32::from(12 - p.w)) as u8,
+			row: (f32::from(p.row) + dy).clamp(0.0, f32::from(u16::MAX - p.h)) as u16,
+			..p
+		}
+	})
+}
+
+fn resize_grip(ui: &egui::Ui, rect: egui::Rect) -> egui::Response {
+	let grip = egui::Rect::from_min_max(rect.max - egui::vec2(14.0, 14.0), rect.max);
+	let ink = ui.visuals().weak_text_color();
+	for len in [6.0, 10.0] {
+		ui.painter().line_segment(
+			[grip.max - egui::vec2(len, 3.0), grip.max - egui::vec2(3.0, len)],
+			egui::Stroke::new(1.0, ink),
+		);
+	}
+	ui.interact(grip, ui.scope_id().with("resize"), egui::Sense::drag())
+		.on_hover_and_drag_cursor(egui::CursorIcon::ResizeNwSe)
+		.on_hover_text(tr("Drag to resize"))
+}
 
 struct App {
 	dash: Dashboard,
@@ -299,6 +353,7 @@ impl App {
 
 	/// Run every card (after any change, Refresh, or the timer).
 	fn refresh(&mut self) {
+		self.dash.place_cards();
 		self.dirty = false;
 		self.last_run = Instant::now();
 		self.run_id += 1;
@@ -576,44 +631,41 @@ impl App {
 		&mut self,
 		ui: &mut egui::Ui,
 		i: usize,
-		n: usize,
-		card_w: f32,
+		movable: bool,
 		vars: &[String],
 		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
-	) -> Option<(usize, &'static str)> {
-		ui.vertical(|ui| {
-			ui.set_width(card_w);
-			egui::Frame::group(ui.style())
-				.corner_radius(8.0)
-				.inner_margin(12.0)
-				.show(ui, |ui| {
-					ui.vertical(|ui| {
-						self.card_body(ui, i, n, card_w, vars, map_attrs)
+	) -> (Option<CardAction>, Option<egui::Response>) {
+		let card_w = ui.available_width();
+		egui::Frame::group(ui.style())
+			.corner_radius(8.0)
+			.inner_margin(12.0)
+			.show(ui, |ui| {
+				ui.set_width(card_w - 26.0);
+				let (action, title) =
+					card_header(ui, &self.dash.cards[i], i, movable);
+				let body = egui::ScrollArea::both()
+					.id_salt(("card", i))
+					.max_height((ui.available_height() - 2.0).max(1.0))
+					.auto_shrink(false)
+					.show(ui, |ui| {
+						self.card_body(ui, i, card_w, vars, map_attrs)
 					})
-					.inner
-				})
-				.inner
-		})
-		.inner
+					.inner;
+				(action.or(body), title)
+			})
+			.inner
 	}
 
-	/// One card: title bar, settings when editing, then its result;
-	/// returns the button clicked, if any.
 	fn card_body(
 		&mut self,
 		ui: &mut egui::Ui,
 		i: usize,
-		n: usize,
 		card_w: f32,
 		vars: &[String],
 		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
-	) -> Option<(usize, &'static str)> {
+	) -> Option<CardAction> {
 		let mut action = None;
-		ui.set_width(card_w - 26.0);
 		let card = &mut self.dash.cards[i];
-		if let Some(a) = card_header(ui, card, i, n) {
-			action = Some(a);
-		}
 		if card.kind == Kind::Map
 			&& ui.checkbox(
 				&mut card.background,
@@ -704,7 +756,7 @@ impl App {
 						.is_some_and(|c| c.kind == Kind::Aberration))
 					&& !o.text.is_empty()
 				{
-					card_text(ui, i, o);
+					card_text(ui, o);
 				}
 			}
 			None => {
@@ -714,7 +766,7 @@ impl App {
 		}
 	}
 
-	/// Do what a card's button asked: remove, move, edit or choose a map file.
+	/// Remove or edit a card, or choose its map file.
 	fn card_action(&mut self, ui: &mut egui::Ui, i: usize, what: &str) {
 		match what {
 			"remove" => {
@@ -740,8 +792,6 @@ impl App {
 					None,
 				);
 			}
-			"up" => self.dash.cards.swap(i, i - 1),
-			"down" => self.dash.cards.swap(i, i + 1),
 			_ => self.editing = if self.editing == Some(i) { None } else { Some(i) },
 		}
 		if what != "edit" && what != "map-file" {
@@ -751,14 +801,20 @@ impl App {
 		}
 	}
 
+	fn add_card(&mut self, kind: Kind) {
+		self.dash.cards.push(Card::new(kind));
+		self.editing = self.dash.place_cards();
+		self.time_index.clear();
+		self.playing = None;
+		self.dirty = true;
+	}
+
 	/// The toolbar's Add card menu: every card type, one click.
 	fn add_card_menu(&mut self, ui: &mut egui::Ui) {
 		let Some(k) = Kind::ALL.into_iter().find(|k| ui.button(k.label()).clicked()) else {
 			return;
 		};
-		self.dash.cards.push(Card::new(k));
-		self.editing = Some(self.dash.cards.len() - 1);
-		self.dirty = true;
+		self.add_card(k);
 		ui.close();
 	}
 
@@ -777,9 +833,7 @@ impl App {
 			});
 		}
 		if let Some(k) = chosen {
-			self.dash.cards.push(Card::new(k));
-			self.editing = Some(self.dash.cards.len() - 1);
-			self.dirty = true;
+			self.add_card(k);
 			ui.close();
 		}
 	}
@@ -842,11 +896,7 @@ impl App {
 			return;
 		}
 		let vars = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
-		let width = ui.available_width();
-		let cols = ((width / 560.0).floor() as usize).clamp(1, 3);
-		let card_w = (width - 16.0 * (cols as f32 - 1.0)) / cols as f32;
-		let mut action: Option<(usize, &'static str)> = None;
-		let n = self.dash.cards.len();
+		self.dash.place_cards();
 		// attributes of the map files of the card being edited
 		let mut map_attrs = std::collections::HashMap::new();
 		if let Some(i) = self.editing {
@@ -860,18 +910,60 @@ impl App {
 				map_attrs.insert(i, self.attrs(&f));
 			}
 		}
-		for row in (0..n).collect::<Vec<_>>().chunks(cols) {
-			ui.horizontal_top(|ui| {
-				for &i in row {
-					action = self
-						.card(ui, i, n, card_w, &vars, &map_attrs)
-						.or(action);
-					ui.add_space(8.0);
-				}
-			});
-			ui.add_space(12.0);
+		let width = ui.available_width();
+		let movable = width >= 700.0;
+		let step = (width + GRID_GAP) / 12.0;
+		let origin = ui.next_widget_position();
+		let mut bottom = 0.0_f32;
+		let mut action = None;
+		let mut drag = None;
+		for i in 0..self.dash.cards.len() {
+			let Some(p) = self.dash.cards[i].place else { continue };
+			let pos = if movable { p } else { Place { col: 0, row: 0, w: 12, ..p } };
+			let start = origin + egui::vec2(0.0, if movable { 0.0 } else { bottom });
+			let rect = grid_rect(start, step, pos);
+			bottom = bottom.max(rect.bottom() - origin.y + GRID_GAP);
+			let mut child =
+				ui.new_child(egui::UiBuilder::new().id_salt(i).max_rect(rect));
+			child.set_clip_rect(ui.clip_rect().intersect(rect));
+			let (clicked, title) = self.card(&mut child, i, movable, &vars, &map_attrs);
+			action = clicked.or(action);
+			if let Some(title) = title {
+				let grip = resize_grip(&child, rect);
+				drag = drag.or([(&title, false), (&grip, true)]
+					.into_iter()
+					.find_map(|(r, resize)| {
+						dragged_place(r, step, p, resize)
+							.map(|place| (i, place, r.drag_stopped()))
+					}));
+			}
 		}
-		if let Some((i, what)) = action {
+		ui.allocate_space(egui::vec2(width, bottom + GRID_ROW));
+		if let Some((i, place, released)) = drag {
+			if released
+				&& self.dash.cards[i].place != Some(place)
+				&& self.dash.settle_places(Some((i, place)))
+			{
+				self.editing = None;
+				self.time_index.clear();
+				self.playing = None;
+				self.dirty = true;
+			} else if !released {
+				ui.painter().rect_stroke(
+					grid_rect(origin, step, place),
+					8.0,
+					egui::Stroke::new(
+						2.0,
+						ui.visuals()
+							.selection
+							.stroke
+							.color
+							.gamma_multiply(0.5),
+					),
+					egui::StrokeKind::Inside,
+				);
+			}
+		} else if let Some((i, what)) = action {
 			self.card_action(ui, i, what);
 		}
 	}
@@ -957,8 +1049,8 @@ fn pick(
 }
 
 /// A card's text result, with its frequency and means tables drawn as tables.
-fn card_text(ui: &mut egui::Ui, i: usize, o: &model::CardOut) {
-	egui::ScrollArea::both().id_salt(("card", i)).max_height(380.0).show(ui, |ui| {
+fn card_text(ui: &mut egui::Ui, o: &model::CardOut) {
+	ui.vertical(|ui| {
 		let mut start = 0;
 		for table in &o.frequencies {
 			let prefix = o.text[start..table.range.start].trim();
@@ -985,16 +1077,23 @@ fn card_text(ui: &mut egui::Ui, i: usize, o: &model::CardOut) {
 	});
 }
 
-/// A card's title bar; returns the button clicked: remove, down, up or edit.
+/// A card’s title bar with its move area and action buttons.
 fn card_header(
 	ui: &mut egui::Ui,
 	card: &Card,
 	i: usize,
-	n: usize,
-) -> Option<(usize, &'static str)> {
+	movable: bool,
+) -> (Option<CardAction>, Option<egui::Response>) {
 	let mut action = None;
+	let mut handle = None;
 	ui.horizontal(|ui| {
-		epi_ui::section(ui, card.title());
+		let title = epi_ui::section(ui, card.title());
+		if movable {
+			handle = Some(title
+				.interact(egui::Sense::drag())
+				.on_hover_and_drag_cursor(egui::CursorIcon::Grab)
+				.on_hover_text(tr("Drag to move")));
+		}
 		if !card.filter.trim().is_empty() {
 			ui.label(egui::RichText::new(format!("where {}", card.filter.trim()))
 				.small()
@@ -1007,20 +1106,6 @@ fn card_header(
 			{
 				action = Some((i, "remove"));
 			}
-			if i + 1 < n
-				&& ui.add(icons::icon_button(ui, Icon::ArrowRight))
-					.on_hover_text(tr("Move later"))
-					.clicked()
-			{
-				action = Some((i, "down"));
-			}
-			if i > 0 && ui
-				.add(icons::icon_button(ui, Icon::ArrowLeft))
-				.on_hover_text(tr("Move earlier"))
-				.clicked()
-			{
-				action = Some((i, "up"));
-			}
 			if ui.add(icons::icon_button(ui, Icon::Pencil))
 				.on_hover_text(tr("Change the card"))
 				.clicked()
@@ -1029,7 +1114,7 @@ fn card_header(
 			}
 		});
 	});
-	action
+	(action, handle)
 }
 
 fn time_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, dates: &[String]) -> bool {
