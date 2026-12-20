@@ -227,6 +227,17 @@ impl App {
 				self.file = f.display().to_string();
 				self.open_file();
 			}
+			t if t.starts_with("facility:") => {
+				if let Some(card) = t[9..]
+					.parse::<usize>()
+					.ok()
+					.and_then(|i| self.dash.cards.get_mut(i))
+				{
+					card.facilities = f.display().to_string();
+					card.facility_name.clear();
+					self.dirty = true;
+				}
+			}
 			t if t.starts_with("map:") => {
 				if let Some(c) = t[4..]
 					.parse::<usize>()
@@ -255,7 +266,20 @@ impl App {
 		self.map_attrs
 			.entry(key)
 			.or_insert_with(|| {
-				epi_map::read(&path).map(|f| epi_map::attribute_names(&f))
+				if path.extension()
+					.is_some_and(|ext| ext.eq_ignore_ascii_case("csv"))
+				{
+					epi_data::csv_reader::read_csv_path(&path)
+						.map(|data| {
+							data.columns
+								.into_iter()
+								.map(|col| col.name)
+								.collect()
+						})
+						.map_err(|err| err.to_string())
+				} else {
+					epi_map::read(&path).map(|f| epi_map::attribute_names(&f))
+				}
 			})
 			.clone()
 	}
@@ -669,6 +693,9 @@ impl App {
 		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
 	) -> Option<CardAction> {
 		let mut action = None;
+		let facilities = self.dash.cards[i].facilities.clone();
+		let site_attrs = (self.editing == Some(i) && !facilities.is_empty())
+			.then(|| self.attrs(&facilities));
 		let card = &mut self.dash.cards[i];
 		if card.kind == Kind::Map
 			&& ui.checkbox(
@@ -709,6 +736,19 @@ impl App {
 					self.playing = None;
 				}
 				self.dirty = true;
+			}
+			if card.kind == Kind::Map {
+				let (changed, pick_file) = facility_settings(
+					ui,
+					i,
+					&mut card.facilities,
+					&mut card.facility_name,
+					site_attrs.as_ref(),
+				);
+				self.dirty |= changed;
+				if pick_file {
+					action = Some((i, "facility-file"));
+				}
 			}
 			if browse {
 				action = Some((i, "map-file"));
@@ -770,12 +810,28 @@ impl App {
 		}
 	}
 
+	fn pick_facilities(&mut self, ui: &egui::Ui, tag: &str, file: &str) {
+		let path = epi_data::resolve(&self.base(), file);
+		self.files.show(
+			ui.ctx(),
+			tag,
+			tr("Facilities file"),
+			epi_ui::files::start_dir(&path.to_string_lossy()),
+			(tr("Facilities file"), &["csv", "shp", "geojson", "kml"]),
+			None,
+		);
+	}
+
 	/// Remove or edit a card, or choose its map file.
 	fn card_action(&mut self, ui: &mut egui::Ui, i: usize, what: &str) {
 		match what {
 			"remove" => {
 				self.dash.cards.remove(i);
 				self.editing = None;
+			}
+			"facility-file" => {
+				let file = self.dash.cards[i].facilities.clone();
+				self.pick_facilities(ui, &format!("facility:{i}"), &file);
 			}
 			"map-file" => {
 				let start = epi_ui::files::start_dir(
@@ -798,7 +854,7 @@ impl App {
 			}
 			_ => self.editing = if self.editing == Some(i) { None } else { Some(i) },
 		}
-		if what != "edit" && what != "map-file" {
+		if !matches!(what, "edit" | "map-file" | "facility-file") {
 			self.time_index.clear();
 			self.playing = None;
 			self.dirty = true;
@@ -1241,6 +1297,45 @@ fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> 
 		ui.end_row();
 	}
 	changed
+}
+
+fn facility_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	file: &mut String,
+	name: &mut String,
+	attrs: Option<&Result<Vec<String>, String>>,
+) -> (bool, bool) {
+	let mut changed = false;
+	let mut browse = false;
+	ui.horizontal(|ui| {
+		ui.label(tr("Facilities file"));
+		browse = ui.button(tr("Choose…")).clicked();
+		if let Some(filename) = std::path::Path::new(file).file_name() {
+			ui.label(filename.to_string_lossy());
+			if ui.add(icons::icon_button(ui, Icon::X)).clicked() {
+				file.clear();
+				name.clear();
+				changed = true;
+			}
+		}
+	});
+	if !file.is_empty() {
+		match attrs {
+			Some(Ok(fields)) => {
+				ui.horizontal(|ui| {
+					ui.label(tr("Facility name"));
+					changed |=
+						pick(ui, (i, "facility-name"), name, fields, true);
+				});
+			}
+			Some(Err(err)) => {
+				ui.label(err);
+			}
+			None => {}
+		}
+	}
+	(changed, browse)
 }
 
 /// Map card: the map file; returns (changed, Choose… clicked).

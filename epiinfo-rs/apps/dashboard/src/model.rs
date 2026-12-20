@@ -165,6 +165,8 @@ pub struct Card {
 	/// Points map: ring radius in kilometres, and the one group at their centres.
 	pub radius: f64,
 	pub radius_group: String,
+	pub facilities: String,
+	pub facility_name: String,
 	/// Points map: playback date field, calendar step, and cumulative/one-period mode.
 	pub time_field: String,
 	pub time_step: String,
@@ -200,6 +202,8 @@ impl Card {
 			dot_value: 1,
 			radius: 0.0,
 			radius_group: String::new(),
+			facilities: String::new(),
+			facility_name: String::new(),
 			time_field: String::new(),
 			time_step: "Day".into(),
 			time_cumulative: true,
@@ -333,7 +337,7 @@ impl Card {
 	fn map_command(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		let (file, c) = (self.file.trim(), self.c.trim());
-		if self.chart == "Points" {
+		let mut command = if self.chart == "Points" {
 			let mut m = format!("MAP POINTS {a} {b}");
 			if !c.is_empty() {
 				m.push_str(&format!(" * {c}"));
@@ -387,7 +391,19 @@ impl Card {
 				"MAP {agg}({a}) {b} :: {{{file}}} : {c}{layer}{}{dot}",
 				if self.background { " BACKGROUND=STREETS" } else { "" }
 			)
+		};
+		let file = self.facilities.trim();
+		let name = self.facility_name.trim();
+		if !file.is_empty() {
+			command.push_str(&format!(" FACILITIES={{{file}}}"));
+			if !name.is_empty() {
+				command.push_str(&format!(
+					" FACILITYNAME=\"{}\"",
+					name.replace('"', "\"\"")
+				));
+			}
 		}
+		command
 	}
 
 	/// The Analysis command.
@@ -531,6 +547,8 @@ impl Card {
 			a: var.clone(),
 			b: key.clone(),
 			file: shapes.clone(),
+			facilities: m.facilities.clone().unwrap_or_default(),
+			facility_name: m.facility_name.clone().unwrap_or_default(),
 			c: feature_key.clone(),
 			chart: if dot_value.is_some() {
 				"Dot density".into()
@@ -576,6 +594,8 @@ impl Card {
 				cluster,
 				radius,
 				radius_group,
+				facilities,
+				facility_name,
 				..
 			}) => Card {
 				a: lat.clone(),
@@ -587,6 +607,8 @@ impl Card {
 				cluster: *cluster,
 				radius: radius.unwrap_or(0.0),
 				radius_group: radius_group.clone().unwrap_or_default(),
+				facilities: facilities.clone().unwrap_or_default(),
+				facility_name: facility_name.clone().unwrap_or_default(),
 				..Card::new(Kind::Map)
 			},
 			Stmt::Graph(g) => Card {
@@ -2296,4 +2318,17 @@ fn compaction_closes_gaps() {
 	let mut places = [p, Place { row: 20, ..p }];
 	compact_places(&mut places).unwrap();
 	assert_eq!(places.map(|p| p.row), [0, 4]);
+}
+
+#[cfg(test)]
+#[test]
+fn facility_settings_round_trip() {
+	let source = "READ {cases.csv}\nMAP POINTS LAT LON FACILITIES={facilities.csv} FACILITYNAME=\"Facility label\"\nMAP COUNT(ID) AREA :: {areas.geojson} : name FACILITIES={facilities.csv}\n";
+	let mut dash = Dashboard::from_program(source).unwrap();
+	dash.place_cards();
+	assert_eq!(dash.cards.len(), 2);
+	assert_eq!(dash.cards[0].facility_name, "Facility label");
+	assert_eq!(dash.cards[1].facilities, "facilities.csv");
+	let saved = dash.to_program();
+	assert_eq!(Dashboard::from_program(&saved).unwrap(), dash);
 }

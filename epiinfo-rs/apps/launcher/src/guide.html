@@ -115,7 +115,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p><b>Open dashboard…</b> also opens Epi Info 7 dashboards (<code>.cvs7</code>). Dashboard fits imported gadgets to its grid using their original positions and sizes. Combined-frequency and rates gadgets keep their fields, groups and filters. Save makes a <code>.pgm</code> beside the original.</p>
 
 <h2 id="maps">Maps</h2>
-<p>Add <code>FACILITIES={facilities.csv}</code> to a MAP command to show facilities as squares. Use <code>FACILITYNAME="field"</code> to choose which field names the facilities.</p>
+<p>In Dashboard map settings, choose a Facilities file and optionally a Facility name field to show facilities as squares. In an Analysis MAP command, add <code>FACILITIES={facilities.csv}</code> and optionally <code>FACILITYNAME="field"</code>.</p>
 <p>Choose <b>Built-in countries</b> for an offline shaded map. Select the data column containing country names or ISO codes. Analysis reports how many records matched, had no match or matched more than one country. For example, <code>MAP COUNT(ID) Place :: {builtin:countries} : country</code>.</p>
 <p>To show records over shaded areas, choose latitude and longitude under <b>Records on top</b>. Choose <b>Colour points by</b> for a group legend.</p>
 <p>In Enter, use <b>Place pin</b> beside a coordinate pair. Use the country outlines or choose a local boundary file. Click to preview coordinates. <b>Accept</b> fills both fields for the next save. <b>Cancel</b> keeps the original values.</p>
