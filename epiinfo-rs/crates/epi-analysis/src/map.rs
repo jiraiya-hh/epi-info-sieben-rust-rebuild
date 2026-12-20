@@ -350,14 +350,16 @@ pub fn area_map(
 pub(crate) struct PopulationRate<'a> {
 	pub attribute: &'a str,
 	pub per: u32,
+	pub smooth: bool,
 }
 
 impl PopulationRate<'_> {
 	fn title(self) -> String {
+		let suffix = if self.smooth { " (smoothed)" } else { "" };
 		if self.per < 1000 {
-			format!("Cases per {}", self.per)
+			format!("Cases per {}{suffix}", self.per)
 		} else {
-			format!("Cases per {},000", self.per / 1000)
+			format!("Cases per {},000{suffix}", self.per / 1000)
 		}
 	}
 }
@@ -421,7 +423,7 @@ pub(crate) fn area_map_with_rate(
 		..Default::default()
 	};
 	let mut used = vec![false; groups.len()];
-	let mut without_population = 0;
+	let mut populations = Vec::new();
 	for (i, f) in features.iter().enumerate() {
 		let (fk, name) = area_key(f, i, countries, feature_key);
 		let g = groups.iter().position(|g| g.0 == fk && !fk.is_empty());
@@ -431,18 +433,16 @@ pub(crate) fn area_map_with_rate(
 				.prop(rate.attribute)
 				.and_then(|p| p.trim().parse::<f64>().ok())
 				.filter(|p| p.is_finite() && *p > 0.0);
-			without_population += usize::from(population.is_none());
-			population.map(|p| val.unwrap_or(0.0) / p * f64::from(rate.per))
+			populations.push(population.map(|p| (val.unwrap_or(0.0), p)));
+			None
 		} else {
-			val
-		}
-		.filter(|x| x.is_finite());
+			val.filter(|x| x.is_finite())
+		};
 		if let Some(g) = g {
 			used[g] = true;
 		}
 		if let Some(x) = val {
 			vals.push((areas.len(), x));
-			summary.values.push((name.clone(), x));
 		}
 		areas.push(MapArea {
 			name,
@@ -453,21 +453,73 @@ pub(crate) fn area_map_with_rate(
 	}
 	summary.unmatched =
 		groups.iter().zip(&used).filter(|(_, u)| !**u).map(|(g, _)| g.1.clone()).collect();
+	if let Some(rate) = rate {
+		vals = population_values(&mut areas, &populations, rate);
+	}
+	summary.values = vals.iter().map(|&(i, value)| (areas[i].name.clone(), value)).collect();
 	summary.values.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-	let nodata = summary.areas - summary.values.len();
 	let title = title.map(str::to_string).unwrap_or_else(|| {
 		rate.map(PopulationRate::title)
 			.unwrap_or_else(|| area_title(agg, var, denominator, key))
 	});
-	let note = if without_population > 0 {
+	let note = area_note(&summary, &populations);
+	let plot = shaded_plot(areas, &vals, note, background, geo);
+	Ok((map_chart(title, plot), summary))
+}
+
+fn area_note(summary: &MapSummary, populations: &[Option<(f64, f64)>]) -> String {
+	let nodata = summary.areas - summary.values.len();
+	let without_population = populations.iter().filter(|p| p.is_none()).count();
+	if without_population > 0 {
 		format!("{without_population} areas without population")
 	} else if nodata > 0 {
 		format!("{nodata} of {} areas without data", summary.areas)
 	} else {
 		String::new()
+	}
+}
+
+fn population_values(
+	areas: &mut [MapArea],
+	populations: &[Option<(f64, f64)>],
+	rate: PopulationRate,
+) -> Vec<(usize, f64)> {
+	let valid: Vec<_> = populations.iter().flatten().copied().collect();
+	let estimates = if rate.smooth {
+		empirical_bayes(&valid)
+	} else {
+		valid.iter().map(|&(cases, population)| cases / population).collect()
 	};
-	let plot = shaded_plot(areas, &vals, note, background, geo);
-	Ok((map_chart(title, plot), summary))
+	let indices = populations.iter().enumerate().filter_map(|(i, p)| p.map(|_| i));
+	let mut values = Vec::new();
+	for (i, estimate) in indices.zip(estimates) {
+		let value = estimate * f64::from(rate.per);
+		if value.is_finite() {
+			areas[i].value = Some(label(value));
+			values.push((i, value));
+		}
+	}
+	values
+}
+
+/// Global empirical Bayes rates by the method of moments (Marshall, 1991).
+/// Each input is (cases, positive population).
+fn empirical_bayes(areas: &[(f64, f64)]) -> Vec<f64> {
+	let population: f64 = areas.iter().map(|&(_, x)| x).sum();
+	let cases: f64 = areas.iter().map(|&(n, _)| n).sum();
+	let mean = cases / population;
+	let variance =
+		areas.iter().map(|&(n, x)| x * (n / x - mean).powi(2)).sum::<f64>() / population;
+	let between = (variance - mean / (population / areas.len() as f64)).max(0.0);
+	areas.iter()
+		.map(|&(n, x)| {
+			if between == 0.0 {
+				mean
+			} else {
+				mean + between / (between + mean / x) * (n / x - mean)
+			}
+		})
+		.collect()
 }
 
 fn shaded_plot(
@@ -779,5 +831,43 @@ mod tests {
 		let (c, l) = classes(&[5.0, 5.0, 7.0]);
 		assert_eq!((c, l), (vec![0, 0, 1], vec!["5".to_string(), "7".to_string()]));
 		assert_eq!(classes(&[]).1.len(), 0);
+	}
+}
+
+#[cfg(test)]
+mod population_tests {
+	use super::empirical_bayes;
+
+	#[test]
+	fn empirical_bayes_matches_spdep() {
+		let areas = [
+			(0.0, 500.0),
+			(8.0, 1200.0),
+			(12.0, 900.0),
+			(2.0, 25.0),
+			(40.0, 1600.0),
+			(6.0, 1000.0),
+			(22.0, 700.0),
+			(3.0, 800.0),
+		];
+		// oracle/r_ebest.R
+		let expected = [
+			0.00285392325,
+			0.007366833483,
+			0.01339590048,
+			0.02450047082,
+			0.02416045043,
+			0.006900793907,
+			0.02867168211,
+			0.005159063649,
+		];
+		let estimates = empirical_bayes(&areas);
+		let mut max_relative: f64 = 0.0;
+		for (&got, want) in estimates.iter().zip(expected) {
+			max_relative = max_relative.max(((got - want) / want).abs());
+		}
+		eprintln!("Rust estmm: {estimates:?}; max relative difference: {max_relative:.3e}");
+		assert!(max_relative <= 1e-9);
+		assert_eq!(empirical_bayes(&[(0.0, 500.0), (0.0, 1.0)]), [0.0, 0.0]);
 	}
 }

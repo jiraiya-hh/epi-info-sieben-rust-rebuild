@@ -350,6 +350,7 @@ fn population_rates() {
 	s.run(&parse(r#"READ {cases.csv}
 MAP COUNT(ID) AREA :: {areas.geojson} : name POPULATION="POP"
 MAP SUM(CASES) AREA :: {areas.geojson} : name POPULATION="POP" PER=100000
+MAP COUNT(ID) AREA :: {areas.geojson} : name POPULATION="POP" SMOOTH
 "#)
 	.unwrap())
 		.unwrap();
@@ -362,12 +363,17 @@ MAP SUM(CASES) AREA :: {areas.geojson} : name POPULATION="POP" PER=100000
 	assert_eq!(count.note, "1 areas without population");
 	assert_eq!(plot(&s, 1).areas[0].value.as_deref(), Some("3000"));
 	assert_eq!(s.graphs[1].title, "Cases per 100,000");
+	assert_eq!(s.graphs[2].title, "Cases per 1,000 (smoothed)");
+	let smooth = plot(&s, 2);
+	assert_ne!(smooth.areas[1].value.as_deref(), Some("0"));
+	assert_eq!(smooth.areas[2].class, None);
 
 	for (agg, options, message) in [
 		("AVG", "POPULATION=\"POP\"", "POPULATION works with COUNT or SUM"),
 		("COUNT", "POPULATION=\"POP\" DENOMINATOR=ID", "either POPULATION or DENOMINATOR"),
 		("COUNT", "POPULATION=\"POP\" PER=500", "PER is 100"),
 		("COUNT", "PER=100", "PER needs POPULATION"),
+		("COUNT", "SMOOTH", "SMOOTH needs POPULATION"),
 	] {
 		let cmd = format!("MAP {agg}(ID) AREA :: {{areas.geojson}} : name {options}");
 		assert!(parse(&cmd).unwrap_err().message.contains(message));

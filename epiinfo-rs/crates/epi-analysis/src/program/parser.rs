@@ -428,6 +428,7 @@ pub struct MapAreasSpec {
 	pub denominator: Option<String>,
 	pub population: Option<String>,
 	pub per: u32,
+	pub smooth: bool,
 	pub dot_value: Option<usize>,
 	pub title: Option<String>,
 	pub background: bool,
@@ -525,6 +526,7 @@ struct MapOptions {
 	denominator: Option<String>,
 	population: Option<String>,
 	per: Option<u32>,
+	smooth: bool,
 	dot_value: Option<usize>,
 	title: Option<String>,
 	background: bool,
@@ -1727,6 +1729,7 @@ impl Parser {
 					denominator: opts.denominator,
 					population: opts.population,
 					per: opts.per.unwrap_or(1000),
+					smooth: opts.smooth,
 					dot_value: opts.dot_value,
 					title: opts.title,
 					background: opts.background,
@@ -1759,6 +1762,8 @@ impl Parser {
 					"choose either POPULATION or DENOMINATOR".into(),
 				));
 			}
+		} else if opts.smooth {
+			return Err(self.err_at(line, "SMOOTH needs POPULATION".into()));
 		} else if opts.per.is_some() {
 			return Err(self.err_at(line, "PER needs POPULATION".into()));
 		}
@@ -1771,10 +1776,11 @@ impl Parser {
 		mut m: MapPointsSpec,
 		o: MapOptions,
 	) -> Result<Stmt, ParseError> {
-		if o.population.is_some() || o.per.is_some() {
-			return Err(
-				self.err_at(line, "POPULATION and PER go with shaded areas".into())
-			);
+		if o.population.is_some() || o.per.is_some() || o.smooth {
+			return Err(self.err_at(
+				line,
+				"POPULATION, PER and SMOOTH go with shaded areas".into(),
+			));
 		}
 		if o.denominator.is_some() {
 			return Err(self.err_at(
@@ -1925,6 +1931,7 @@ impl Parser {
 			denominator: None,
 			population: None,
 			per: 1000,
+			smooth: false,
 			dot_value: None,
 			title: None,
 			background: false,
@@ -1940,6 +1947,10 @@ impl Parser {
 		while !self.at_eol() {
 			let k = self.ident("an option (DENOMINATOR = var, TITLETEXT = \"...\", BACKGROUND = STREETS, CLUSTER)")?.to_ascii_uppercase();
 			if k == "RUNSILENT" {
+				continue;
+			}
+			if k == "SMOOTH" {
+				o.smooth = true;
 				continue;
 			}
 			if k == "CLUSTER" {

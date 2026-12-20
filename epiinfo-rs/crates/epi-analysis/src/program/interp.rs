@@ -2989,14 +2989,13 @@ impl Session {
 			shapes,
 			feature_key,
 			denominator,
-			population,
-			per,
 			dot_value,
 			title,
 			background,
 			facilities,
 			facility_name,
 			points,
+			..
 		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
@@ -3015,9 +3014,12 @@ impl Session {
 				a,
 				var,
 				denominator.as_deref(),
-				population.as_deref().map(|attribute| crate::map::PopulationRate {
-					attribute,
-					per: *per,
+				spec.population.as_deref().map(|attribute| {
+					crate::map::PopulationRate {
+						attribute,
+						per: spec.per,
+						smooth: spec.smooth,
+					}
 				}),
 				join,
 				look,
@@ -3045,40 +3047,7 @@ impl Session {
 			}
 			self.add_facilities(line, &mut chart, file, facility_name.as_deref())?;
 		}
-		let mut t = format!(
-			"\n  {}\n  {} of {} areas have data",
-			chart.title,
-			sum.values.len(),
-			sum.areas
-		);
-		if sum.missing > 0 {
-			t.push_str(&format!(
-				"; {} records with a missing key or value left out",
-				sum.missing
-			));
-		}
-		t.push('\n');
-		if let Some([matched, unmatched, ambiguous]) = sum.country_counts {
-			t.push_str(&format!("  Country records: {matched} matched, {unmatched} unmatched, {ambiguous} ambiguous\n"));
-		}
-		if !sum.unmatched.is_empty() {
-			let shown: Vec<&str> =
-				sum.unmatched.iter().take(10).map(String::as_str).collect();
-			t.push_str(&format!(
-				"  {} {} match no area: {}{}\n",
-				sum.unmatched.len(),
-				key,
-				shown.join(", "),
-				if sum.unmatched.len() > 10 { ", …" } else { "" }
-			));
-		}
-		let w = sum.values.iter().map(|v| v.0.chars().count()).max().unwrap_or(4).max(4);
-		for (name, v) in &sum.values {
-			t.push_str(&format!(
-				"  {name:<w$}  {:>12}\n",
-				report::num(*v).trim_end_matches('0').trim_end_matches('.')
-			));
-		}
+		let t = area_summary(&chart.title, &sum, key);
 		self.say(t);
 		self.add_graph(chart);
 		Ok(())
@@ -4959,6 +4928,41 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
 		_ if dt.is_some() && s.chars().any(|c| "yMdHhmns".contains(c)) => date_pat(s)?,
 		_ => return None,
 	})
+}
+
+/// The text under an area map: areas with data, records left out, unmatched keys,
+/// then one line per area with its value.
+fn area_summary(title: &str, sum: &crate::map::MapSummary, key: &str) -> String {
+	let mut t =
+		format!("\n  {}\n  {} of {} areas have data", title, sum.values.len(), sum.areas);
+	if sum.missing > 0 {
+		t.push_str(&format!(
+			"; {} records with a missing key or value left out",
+			sum.missing
+		));
+	}
+	t.push('\n');
+	if let Some([matched, unmatched, ambiguous]) = sum.country_counts {
+		t.push_str(&format!("  Country records: {matched} matched, {unmatched} unmatched, {ambiguous} ambiguous\n"));
+	}
+	if !sum.unmatched.is_empty() {
+		let shown: Vec<&str> = sum.unmatched.iter().take(10).map(String::as_str).collect();
+		t.push_str(&format!(
+			"  {} {} match no area: {}{}\n",
+			sum.unmatched.len(),
+			key,
+			shown.join(", "),
+			if sum.unmatched.len() > 10 { ", …" } else { "" }
+		));
+	}
+	let w = sum.values.iter().map(|v| v.0.chars().count()).max().unwrap_or(4).max(4);
+	for (name, v) in &sum.values {
+		t.push_str(&format!(
+			"  {name:<w$}  {:>12}\n",
+			report::num(*v).trim_end_matches('0').trim_end_matches('.')
+		));
+	}
+	t
 }
 
 #[cfg(test)]
