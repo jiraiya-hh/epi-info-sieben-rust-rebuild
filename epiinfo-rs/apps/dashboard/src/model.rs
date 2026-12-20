@@ -78,9 +78,65 @@ pub const CHARTS: [&str; 9] = [
 	"Growth chart",
 ];
 
+/// A card's rectangle in dashboard grid units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+	pub col: u8,
+	pub row: u16,
+	pub w: u8,
+	pub h: u16,
+}
+
+impl Place {
+	fn bottom(self) -> u32 {
+		u32::from(self.row) + u32::from(self.h)
+	}
+
+	fn overlaps(self, other: Self) -> bool {
+		self.col < other.col + other.w
+			&& other.col < self.col + self.w
+			&& u32::from(self.row) < other.bottom()
+			&& u32::from(other.row) < self.bottom()
+	}
+}
+
+fn first_free(placed: &[Place]) -> Option<Place> {
+	(0..=u16::MAX)
+		.flat_map(|row| (0..=6).map(move |col| Place { col, row, w: 6, h: 10 }))
+		.find(|p| placed.iter().all(|q| !p.overlaps(*q)))
+}
+
+// The changed card comes first, followed by the others in reading order.
+fn compact_places(places: &mut [Place]) -> Option<()> {
+	for i in 0..places.len() {
+		let (earlier, rest) = places.split_at_mut(i);
+		let p = &mut rest[0];
+		while let Some(bottom) =
+			earlier.iter().filter(|q| p.overlaps(**q)).map(|q| q.bottom()).max()
+		{
+			p.row = bottom.try_into().ok()?;
+		}
+	}
+	let mut order: Vec<_> = (0..places.len()).collect();
+	order.sort_by_key(|&i| places[i].row);
+	for i in order {
+		let (earlier, rest) = places.split_at_mut(i);
+		let (p, later) = rest.split_first_mut()?;
+		while p.row > 0 {
+			let above = Place { row: p.row - 1, ..*p };
+			if earlier.iter().chain(later.iter()).any(|q| above.overlaps(*q)) {
+				break;
+			}
+			*p = above;
+		}
+	}
+	Some(())
+}
+
 /// One card.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
+	pub place: Option<Place>,
 	pub growth: epi_analysis::program::parser::GrowthSettings,
 	pub surveillance: crate::surveillance::Settings,
 	pub kind: Kind,
@@ -127,6 +183,7 @@ impl Card {
 			_ => "",
 		};
 		Card {
+			place: None,
 			growth: Default::default(),
 			surveillance: Default::default(),
 			kind,
@@ -579,6 +636,65 @@ pub struct Dashboard {
 	pub cards: Vec<Card>,
 }
 
+impl Dashboard {
+	/// Fill missing places and return the last original card’s new index.
+	pub fn place_cards(&mut self) -> Option<usize> {
+		let mut placed: Vec<_> = self.cards.iter().filter_map(|c| c.place).collect();
+		for card in self.cards.iter_mut().filter(|c| c.place.is_none()) {
+			card.place = first_free(&placed);
+			placed.extend(card.place);
+		}
+		let last = self.cards.last().and_then(|c| c.place);
+		self.sort_cards();
+		self.cards.iter().position(|c| c.place == last)
+	}
+
+	fn sort_cards(&mut self) {
+		self.cards.sort_by_key(|c| c.place.map(|p| (p.row, p.col)));
+	}
+
+	fn restore_places(&mut self) {
+		let places: Vec<_> = self.cards.iter().filter_map(|c| c.place).collect();
+		let overlap = places
+			.iter()
+			.enumerate()
+			.any(|(i, p)| places[..i].iter().any(|q| p.overlaps(*q)));
+		if overlap && !self.settle_places(None) {
+			for card in &mut self.cards {
+				card.place = None;
+			}
+		}
+		if places.len() == self.cards.len() {
+			self.place_cards();
+		}
+	}
+
+	pub fn settle_places(&mut self, changed: Option<(usize, Place)>) -> bool {
+		let mut order: Vec<_> = self
+			.cards
+			.iter()
+			.enumerate()
+			.filter_map(|(i, c)| {
+				let place = changed
+					.filter(|&(j, _)| j == i)
+					.map(|(_, p)| p)
+					.or(c.place)?;
+				Some((i, place))
+			})
+			.collect();
+		order.sort_by_key(|(i, p)| (Some(*i) != changed.map(|(j, _)| j), p.row, p.col));
+		let mut places: Vec<_> = order.iter().map(|(_, p)| *p).collect();
+		if compact_places(&mut places).is_none() {
+			return false;
+		}
+		for ((i, _), place) in order.into_iter().zip(places) {
+			self.cards[i].place = Some(place);
+		}
+		self.sort_cards();
+		true
+	}
+}
+
 /// Regression terms as typed: AGE (GROUP) VANILLA*SEX.
 fn terms_text(terms: &[epi_analysis::TermSpec]) -> String {
 	terms.iter()
@@ -712,6 +828,32 @@ const CARD_FILTER_MARK: &str = "* For the next card only:";
 /// The line that keeps a recode's settings in a saved dashboard.
 const RECODE_MARK: &str = "* Recoded variable: ";
 const TIME_MARK: &str = "* Map time playback: ";
+
+const PLACE_MARK: &str = "* Card place: ";
+
+fn read_place(line: Option<&&str>) -> Option<Place> {
+	let json = line?.trim().strip_prefix(PLACE_MARK)?;
+	let v: serde_json::Value = serde_json::from_str(json).ok()?;
+	let col: u8 = v["col"].as_u64()?.try_into().ok()?;
+	let row = v["row"].as_u64()?.try_into().ok()?;
+	let w: u8 = v["w"].as_u64()?.try_into().ok()?;
+	let h = v["h"].as_u64()?.try_into().ok()?;
+	(w >= 3 && u16::from(col) + u16::from(w) <= 12 && h >= 4).then_some(Place {
+		col,
+		row,
+		w,
+		h,
+	})
+}
+
+fn read_saved_time(c: &mut Card, lines: &[&str], line: usize, above: Option<&&str>) {
+	let time = if above.is_some_and(|l| l.trim().starts_with(PLACE_MARK.trim_end())) {
+		line.checked_sub(3).and_then(|i| lines.get(i))
+	} else {
+		above
+	};
+	read_time_comment(c, time.copied().unwrap_or_default());
+}
 
 fn time_comment(c: &Card) -> Option<String> {
 	(c.kind == Kind::Map && c.chart == "Points" && !c.time_field.trim().is_empty()).then(|| {
@@ -1188,9 +1330,15 @@ impl Dashboard {
 			if !own.is_empty() {
 				p.push_str(&format!("{CARD_FILTER_MARK}\nSELECT {own}\n"));
 			}
-			if let Some(comment) =
-				time_comment(c).or_else(|| crate::surveillance::comment(c))
-			{
+			if let Some(comment) = time_comment(c) {
+				p.push_str(&format!("{comment}\n"));
+			}
+			if let Some(Place { col, row, w, h }) = c.place {
+				p.push_str(&format!(
+				"{PLACE_MARK}{{\"col\":{col},\"row\":{row},\"w\":{w},\"h\":{h}}}\n"
+			));
+			}
+			if let Some(comment) = crate::surveillance::comment(c) {
 				p.push_str(&format!("{comment}\n"));
 			}
 			p.push_str(&c.command());
@@ -1284,9 +1432,12 @@ impl Dashboard {
 		// a SELECT under the card mark belongs to the next card; any other
 		// is the dashboard's filter (set once, then restored after cards)
 		let mut pending: Option<String> = None;
-		for (_, event) in events {
+		for (line, event) in events {
+			let above = line.checked_sub(2).and_then(|i| lines.get(i));
+			let place = read_place(above);
 			let s = match event {
 				Event::Surveillance(mut c) => {
+					c.place = place;
 					c.filter = pending.take().unwrap_or_default();
 					d.cards.push(*c);
 					continue;
@@ -1319,14 +1470,8 @@ impl Dashboard {
 				}
 				st => {
 					if let Some(mut c) = Card::from_stmt(st) {
-						// the playback line just above the card's command
-						let above =
-							s.line.checked_sub(2)
-								.and_then(|i| lines.get(i));
-						read_time_comment(
-							&mut c,
-							above.copied().unwrap_or_default(),
-						);
+						read_saved_time(&mut c, &lines, line, above);
+						c.place = place;
 						c.filter = card_filter.unwrap_or_default();
 						d.cards.push(c);
 					}
@@ -1336,6 +1481,7 @@ impl Dashboard {
 		if d.source.is_empty() {
 			return Err("this file has no READ, so it is not a dashboard".into());
 		}
+		d.restore_places();
 		Ok(d)
 	}
 
@@ -2097,4 +2243,50 @@ mod map_tests {
 		half.a = "ID".into();
 		assert_eq!(half.problem(), Some("choose the variable naming each area"));
 	}
+}
+
+#[test]
+fn places_round_trip() {
+	let place = Place { col: 3, row: 7, w: 8, h: 5 };
+	let mut d = Dashboard::from_program("READ {cases.csv}\nFREQ ILL\n").unwrap();
+	d.cards[0].place = Some(place);
+	let p = d.to_program();
+	assert!(p.contains("* Card place: {\"col\":3,\"row\":7,\"w\":8,\"h\":5}"));
+	assert_eq!(Dashboard::from_program(&p).unwrap().cards[0].place, Some(place));
+}
+
+#[test]
+fn missing_and_bad_places_get_defaults() {
+	let p = "READ {cases.csv}\nFREQ ILL\n* Card place: broken\nFREQ AGE\nLIST NAME\n";
+	let mut d = Dashboard::from_program(p).unwrap();
+	assert!(d.cards.iter().all(|c| c.place.is_none()));
+	d.place_cards();
+	let positions: Vec<_> = d.cards.iter().map(|c| c.place.unwrap()).collect();
+	assert_eq!(
+		positions,
+		[
+			Place { col: 0, row: 0, w: 6, h: 10 },
+			Place { col: 6, row: 0, w: 6, h: 10 },
+			Place { col: 0, row: 10, w: 6, h: 10 },
+		]
+	);
+}
+
+#[test]
+fn a_moved_card_pushes_others_down() {
+	let mut d = Dashboard::from_program("READ {cases.csv}\nFREQ ILL\nFREQ AGE\n").unwrap();
+	d.place_cards();
+	assert!(d.settle_places(Some((1, d.cards[0].place.unwrap()))));
+	assert_eq!(d.cards[0].a, "AGE");
+	let (moved, pushed) = (d.cards[0].place.unwrap(), d.cards[1].place.unwrap());
+	assert_eq!(pushed.row, 10);
+	assert!(!moved.overlaps(pushed));
+}
+
+#[test]
+fn compaction_closes_gaps() {
+	let p = Place { col: 0, row: 6, w: 6, h: 4 };
+	let mut places = [p, Place { row: 20, ..p }];
+	compact_places(&mut places).unwrap();
+	assert_eq!(places.map(|p| p.row), [0, 4]);
 }
