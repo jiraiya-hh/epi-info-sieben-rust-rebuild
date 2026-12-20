@@ -495,3 +495,30 @@ fn space_time_clusters_link_cases_and_respect_selection() {
 	);
 	std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn group_rings_skip_missing_and_keep_unringed_points() {
+	let dir = std::env::temp_dir().join(format!("epi-group-rings-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("cases.csv"), "LAT,LON,GroupID\n0,0,1\n0,0.01,1\n1,1,2\n2,2,\n")
+		.unwrap();
+	let mut s = Session::new(&dir);
+	s.run(&parse("READ {cases.csv}\nMAP POINTS LAT LON * GroupID GROUPRINGS\n").unwrap())
+		.unwrap();
+	let map = plot(&s, 0);
+	assert_eq!(map.points.len(), 4);
+	assert_eq!(map.rings.len(), 2);
+	assert!(map.rings.iter().all(|r| r.len() == 64));
+	let h = epi_analysis::map_extras::haversine((0.0, 0.0), (0.0, 0.005));
+	for (ring, lat, lon, radius) in
+		[(&map.rings[0], 0.0, 0.005, h + 0.1), (&map.rings[1], 1.0, 1.0, 0.2)]
+	{
+		let north = lat + (radius / 6371.0088).to_degrees();
+		let expected = epi_map::mercator(lon, north);
+		assert!((ring[0].0 - expected.0).abs() < 1e-10);
+		assert!((ring[0].1 - expected.1).abs() < 1e-10);
+	}
+	assert!(map.note.contains("2 groups ringed"));
+	assert!(parse("MAP POINTS LAT LON GROUPRINGS").is_err());
+	std::fs::remove_dir_all(dir).unwrap();
+}

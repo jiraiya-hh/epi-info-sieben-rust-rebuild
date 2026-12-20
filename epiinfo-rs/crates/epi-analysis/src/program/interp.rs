@@ -3075,6 +3075,7 @@ impl Session {
 			cluster,
 			radius,
 			radius_group,
+			group_rings,
 			facilities,
 			facility_name,
 		} = spec;
@@ -3128,6 +3129,10 @@ impl Session {
 			crate::map::add_facilities(&mut chart, sites, skipped);
 		}
 		self.say(point_summary(&chart, sum.missing, *cluster));
+		if let Some(group) = group.as_deref().filter(|_| *group_rings) {
+			let k = crate::map_extras::group_rings(&mut chart, &cur, lat, lon, group);
+			self.say(format!("  {k} groups ringed\n"));
+		}
 		if let Some(km) = radius.filter(|_| facilities.is_some()) {
 			self.say(facility_buffer_table(km, &sum.values));
 		}

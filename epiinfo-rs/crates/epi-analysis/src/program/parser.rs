@@ -451,6 +451,7 @@ pub struct MapPointsSpec {
 	pub cluster: bool,
 	pub radius: Option<f64>,
 	pub radius_group: Option<String>,
+	pub group_rings: bool,
 	pub facilities: Option<String>,
 	pub facility_name: Option<String>,
 }
@@ -548,6 +549,7 @@ struct MapOptions {
 	cluster: bool,
 	radius: Option<f64>,
 	radius_group: Option<String>,
+	group_rings: bool,
 	facilities: Option<String>,
 	facility_name: Option<String>,
 }
@@ -1685,6 +1687,7 @@ impl Parser {
 				cluster: false,
 				radius: None,
 				radius_group: None,
+				group_rings: false,
 				facilities: None,
 				facility_name: None,
 			})
@@ -1706,19 +1709,7 @@ impl Parser {
 				points,
 				..
 			}) => {
-				if opts.cluster && points.is_none() {
-					return Err(self.err_at(
-						line,
-						"CLUSTER goes with points (MAP POINTS …, or POINTS after a shaded map)"
-							.into(),
-					));
-				}
-				if opts.radius.is_some() || opts.radius_group.is_some() {
-					return Err(self.err_at(
-						line,
-						"RADIUS goes with MAP POINTS".into(),
-					));
-				}
+				self.validate_area_layers(line, &opts, points.is_some())?;
 				self.validate_population(line, &agg, &opts)?;
 				let dots = agg.eq_ignore_ascii_case("DOTS");
 				if dots && opts.hotspots {
@@ -1764,6 +1755,28 @@ impl Parser {
 			Stmt::MapPoints(m) => return self.map_point_options(line, m, opts),
 			other => other,
 		})
+	}
+
+	fn validate_area_layers(
+		&self,
+		line: usize,
+		opts: &MapOptions,
+		has_points: bool,
+	) -> Result<(), ParseError> {
+		if opts.cluster && !has_points {
+			return Err(self.err_at(
+				line,
+				"CLUSTER goes with points (MAP POINTS …, or POINTS after a shaded map)"
+					.into(),
+			));
+		}
+		if opts.group_rings {
+			return Err(self.err_at(line, "GROUPRINGS goes with MAP POINTS".into()));
+		}
+		if opts.radius.is_some() || opts.radius_group.is_some() {
+			return Err(self.err_at(line, "RADIUS goes with MAP POINTS".into()));
+		}
+		Ok(())
 	}
 
 	fn validate_population(
@@ -1835,6 +1848,11 @@ impl Parser {
 		m.background = o.background;
 		m.cluster = o.cluster;
 		m.radius = o.radius;
+		if o.group_rings && m.group.is_none() {
+			return Err(self
+				.err_at(line, "GROUPRINGS needs a group variable after *".into()));
+		}
+		m.group_rings = o.group_rings;
 		m.radius_group = o.radius_group;
 		m.facilities = o.facilities;
 		m.facility_name = o.facility_name;
@@ -2033,6 +2051,10 @@ impl Parser {
 		while !self.at_eol() {
 			let k = self.ident("an option (DENOMINATOR = var, TITLETEXT = \"...\", BACKGROUND = STREETS, CLUSTER)")?.to_ascii_uppercase();
 			if k == "RUNSILENT" {
+				continue;
+			}
+			if k == "GROUPRINGS" {
+				o.group_rings = true;
 				continue;
 			}
 			if k == "HOTSPOTS" {

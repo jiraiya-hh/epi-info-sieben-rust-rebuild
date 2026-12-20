@@ -153,6 +153,42 @@ pub fn haversine(a: (f64, f64), b: (f64, f64)) -> f64 {
 	2.0 * EARTH_KM * h.sqrt().min(1.0).asin()
 }
 
+/// Ring every nonmissing group using the point map’s coordinates.
+pub(crate) fn group_rings(
+	chart: &mut Chart,
+	data: &Dataset,
+	lat: &str,
+	lon: &str,
+	group: &str,
+) -> usize {
+	use crate::facilities::valid_location;
+	use crate::map::num_at;
+
+	let Kind::Map(plot) = &mut chart.kind else { return 0 };
+	let lat = &data.column(lat).expect("checked by point map").data;
+	let lon = &data.column(lon).expect("checked by point map").data;
+	let group = data.column(group).expect("checked by point map");
+	let mut members = std::collections::BTreeMap::<_, Vec<_>>::new();
+	for i in 0..data.rows() {
+		let Some(point) = num_at(lat, i).zip(num_at(lon, i)) else { continue };
+		if let Some(key) =
+			group.data.display(i).filter(|_| valid_location(point.0, point.1))
+		{
+			members.entry(key).or_default().push(point);
+		}
+	}
+	for points in members.values() {
+		let centre = centre(points.iter().copied(), points.len());
+		let radius = points.iter().map(|&p| haversine(p, centre)).fold(0.0, f64::max);
+		plot.rings.push(radius_ring(centre, (radius + 0.1).max(0.2)));
+	}
+	if !plot.note.is_empty() {
+		plot.note.push_str("; ");
+	}
+	plot.note.push_str(&format!("{} groups ringed", members.len()));
+	members.len()
+}
+
 /// Arithmetic mean of latitude and longitude for a nonempty group.
 pub(crate) fn centre(points: impl Iterator<Item = (f64, f64)>, count: usize) -> (f64, f64) {
 	let (lat, lon) = points.fold((0.0, 0.0), |(y, x), (lat, lon)| (y + lat, x + lon));
