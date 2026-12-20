@@ -17,29 +17,44 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release notes (draft)
+## Release notes for 0.1.19
 
-- Analysis DISPLAY DBVARIABLES previews the first five values of each variable.
-- Analysis DESCRIBE shows missing counts, numeric spread, common text values, yes/no counts and date ranges.
+A Dashboard you can arrange, epidemiology on the map, and a quick look at
+any dataset.
 
-- Shaded maps show hot and cold areas using Getis-Ord Gi*.
-- Dashboard Defined variables can group cases linked by distance and date. Points maps can draw a ring around each group.
+**Dashboard**
+- Drag a card by its title to move it; drag its bottom-right corner to
+  resize it. Cards snap to a grid and never overlap. Saved dashboards keep
+  their layout; narrow windows show one column. More → Auto-arrange puts
+  cards back at their default sizes.
+- Web pages keep the card widths on wide screens and use one column on
+  small screens and in print. Epi Info 7 dashboards (.cvs7) keep their
+  gadgets' positions and sizes.
 
-- Shaded maps show rates using the populations in the boundary file, with optional empirical Bayes smoothing.
-- Points maps draw distance rings around facilities and count the records within each ring.
+**Maps**
+- Facilities from their own file (CSV with latitude/longitude, or point
+  shapefile, GeoJSON, KML) as squares over case points or shaded areas.
+- Distance to the nearest facility: a new Defined variable, or `NEAREST`
+  in Analysis.
+- Rates per population from the boundary file's own attribute (per 100 to
+  100,000), with optional empirical Bayes smoothing for small areas
+  (checked against R `spdep::EBest`).
+- Rings of a chosen radius around each facility, with the number of
+  records inside each.
+- Hotspots: Getis-Ord Gi* shades hot and cold areas at 90, 95 and 99%
+  (checked against R `spdep::localG`).
+- Space-time clusters: cases within, say, 1 km and 14 days get a cluster
+  number and a table; "Ring each group" circles each cluster on the map.
+  `CLUSTERS` in Analysis.
 
-- Dashboard Defined variables can measure the distance to the nearest facility.
-
-- Dashboard Map cards can show facilities from a separate file.
-
-- NEAREST measures straight-line distance in km to the nearest facility and can record its name.
-
-- MAP can show health facilities as squares over case points or shaded areas.
-- Dashboard cards can be moved by their titles and resized from the bottom-right corner.
-- Saved dashboards keep their card layout, and narrow windows show cards in one column.
-- Choose Auto-arrange in the Dashboard’s More menu to put cards back at their default sizes.
-- Dashboard web pages use the saved card widths on wide screens and one column on smaller screens and in print.
-- Epi Info 7 dashboards use gadget positions and sizes from the original file.
+**Analysis**
+- `DESCRIBE`, like R's skim() and summary(): missing values, complete %,
+  mean, SD, quartiles and a small histogram for numbers; top values for
+  text; yes/no counts; date ranges. `DESCRIBE … BY group` splits it by
+  group.
+- `DISPLAY DBVARIABLES` previews the first five values of each variable,
+  like glimpse().
+- New commands carry a small NEW tag in the command tree.
 
 ## Release notes for 0.1.18
 
@@ -77,25 +92,6 @@ everywhere.
 - macOS: Cmd-W and Cmd-Q close the window. Every program's Help has the
   User guide and the Command reference. The Mac notes say how to let the
   epi command-line tool run.
-
-## Release notes for 0.1.17
-
-Small things asked for while using it: pickers where you had to type, a
-Designer page you can zoom like a web page, and a calmer start window.
-
-- Analysis: T-Test opens a dialog. Pick the first and second measurement
-  from the number variables; it writes `TTEST Before After` for you.
-- Analysis: the Graph dialogs take an X-axis label and a Y-axis label
-  (XTITLE, YTITLE), as well as the title. A pie has no axes, so no labels.
-- Form Designer: Ctrl + mouse wheel zooms the page, as in a web browser.
-  Ctrl + = and Ctrl + − do the same; Ctrl + 0 goes back to 100%. The Zoom
-  box shows the size.
-- Recent files live in each tool, as in Epi Info 7: Analysis READ has
-  Recent data sources, the Dashboard has Recent beside Open…, and Enter
-  keeps its own list.
-- The start window is shorter: the name, Open a project… at the top
-  right, the six tools, and the grey of Analyze Data running down to the
-  footer.
 
 ## What's in it
 

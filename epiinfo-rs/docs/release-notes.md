@@ -4,6 +4,25 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.17
+
+Small things asked for while using it: pickers where you had to type, a
+Designer page you can zoom like a web page, and a calmer start window.
+
+- Analysis: T-Test opens a dialog. Pick the first and second measurement
+  from the number variables; it writes `TTEST Before After` for you.
+- Analysis: the Graph dialogs take an X-axis label and a Y-axis label
+  (XTITLE, YTITLE), as well as the title. A pie has no axes, so no labels.
+- Form Designer: Ctrl + mouse wheel zooms the page, as in a web browser.
+  Ctrl + = and Ctrl + − do the same; Ctrl + 0 goes back to 100%. The Zoom
+  box shows the size.
+- Recent files live in each tool, as in Epi Info 7: Analysis READ has
+  Recent data sources, the Dashboard has Recent beside Open…, and Enter
+  keeps its own list.
+- The start window is shorter: the name, Open a project… at the top
+  right, the six tools, and the grey of Analyze Data running down to the
+  footer.
+
 ## Release notes for 0.1.16
 
 Sieben in Spanish, French and Portuguese, Epi Info 7 maps and templates,
