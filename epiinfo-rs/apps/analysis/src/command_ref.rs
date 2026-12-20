@@ -30,6 +30,7 @@ fn difference(name: &str) -> &str {
 		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ. Output includes Cramér's V.",
 		"MAP (areas)" => "For rates, use COUNT or SUM with POPULATION=\"attr\", where attr is a population field in the boundary file. PER sets the scale (100, 1000, 10000 or 100000, with 1000 as the default). SMOOTH applies global empirical Bayes smoothing. Choose POPULATION or DENOMINATOR.",
 		"MAP (points)" => "Add FACILITIES={facilities.csv} RADIUS=2 to draw a 2 km ring around each facility and count records inside each ring. Choose FACILITIES or RADIUSGROUP.",
+		"CLUSTERS" => "Cases can link through other cases. MINCASES defaults to 2.",
 		"NEAREST" => "The facility name output and name field are optional.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
 		"LOGISTIC" => "With NOINTERCEPT, the first categorical predictor keeps every level.",
@@ -165,7 +166,7 @@ fn reference() -> String {
 						label,
 						"HEADER" | "MATCH"
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
-							| "TTEST"
+							| "CLUSTERS" | "TTEST"
 					),
 				"Missing page for {label}"
 			);

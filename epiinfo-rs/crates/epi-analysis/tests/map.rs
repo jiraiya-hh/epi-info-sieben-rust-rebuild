@@ -434,3 +434,64 @@ fn hotspots_are_only_for_shaded_areas() {
 	let svg = epi_graph::svg(&s.graphs[0], epi_graph::Theme::Light, 900.0, 480.0);
 	assert!(svg.contains("Hot 99%") && svg.contains("Cold 99%"));
 }
+
+#[test]
+fn space_time_clusters_link_cases_and_respect_selection() {
+	use epi_data::ColumnData;
+	let dir = std::env::temp_dir().join(format!("epi-case-clusters-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("cases.csv"), "ID,LAT,LON,ONSETDATE\n1,0,0,2026-01-01\n2,0,0.007,2026-01-02\n3,0,0.014,2026-01-03\n4,0,0.014,2026-01-04\n5,1,1,2026-01-05\n6,1,1.005,2026-01-05\n7,0,0.014,2026-01-19\n8,0,0,\n").unwrap();
+	let mut s = Session::new(&dir);
+	s.run(&parse("READ {cases.csv}\nSELECT ID < 8\nCLUSTERS ClusterID = LAT LON ONSETDATE KM=1 DAYS=14\n").unwrap()).unwrap();
+	let ids = |s: &Session| s.data.as_ref().unwrap().column("ClusterID").unwrap().data.clone();
+	assert_eq!(
+		ids(&s),
+		ColumnData::Number(vec![
+			Some(1.),
+			Some(1.),
+			Some(1.),
+			Some(1.),
+			Some(2.),
+			Some(2.),
+			None,
+			None
+		])
+	);
+	assert!(s
+		.output
+		.contains("2 clusters, 6 of 7 records in a cluster (within 1 km and 14 days)"));
+	assert!(s.output.contains("1 | 4 | 2026-01-01 | 2026-01-04 | 3"));
+	s.run(&parse("SELECT\nCLUSTERS ClusterID = LAT LON ONSETDATE KM=1 DAYS=14 MINCASES=3\n")
+		.unwrap())
+		.unwrap();
+	assert_eq!(
+		ids(&s),
+		ColumnData::Number(vec![
+			Some(1.),
+			Some(1.),
+			Some(1.),
+			Some(1.),
+			None,
+			None,
+			None,
+			None
+		])
+	);
+	s.run(&parse("SELECT ID = 1\nCLUSTERS ClusterID = LAT LON ONSETDATE KM=1 DAYS=14\n")
+		.unwrap())
+		.unwrap();
+	assert_eq!(
+		ids(&s),
+		ColumnData::Number(vec![
+			None,
+			Some(1.),
+			Some(1.),
+			Some(1.),
+			None,
+			None,
+			None,
+			None
+		])
+	);
+	std::fs::remove_dir_all(dir).unwrap();
+}
