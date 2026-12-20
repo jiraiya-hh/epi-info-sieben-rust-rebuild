@@ -1791,6 +1791,11 @@ impl Parser {
 		if o.dot_value.is_some() {
 			return Err(self.err_at(line, "DOTVALUE goes with MAP DOTS".into()));
 		}
+		if o.radius_group.is_some() && o.facilities.is_some() {
+			return Err(
+				self.err_at(line, "choose either RADIUSGROUP or FACILITIES".into())
+			);
+		}
 		if o.radius_group.is_some() && o.radius.is_none() {
 			return Err(self.err_at(line, "RADIUSGROUP needs RADIUS".into()));
 		}

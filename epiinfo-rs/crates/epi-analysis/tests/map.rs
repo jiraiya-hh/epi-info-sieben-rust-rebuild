@@ -379,3 +379,35 @@ MAP COUNT(ID) AREA :: {areas.geojson} : name POPULATION="POP" SMOOTH
 		assert!(parse(&cmd).unwrap_err().message.contains(message));
 	}
 }
+
+#[test]
+fn facility_buffers_count_records_in_both_rings() {
+	let dir = std::env::temp_dir().join(format!("epi-facility-buffers-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("sites.csv"), "LAT,LON,NAME\n0,0.012,East\n0,0,West\n").unwrap();
+	std::fs::write(
+		dir.join("cases.csv"),
+		"LAT,LON\n0,0\n0,0.001\n0,0.006\n0,0.012\n0,0.03\n0,0.04\n",
+	)
+	.unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse(
+		"READ {cases.csv}\nMAP POINTS LAT LON CLUSTER FACILITIES={sites.csv} RADIUS=1\n",
+	)
+	.unwrap())
+		.unwrap();
+	let m = plot(&s, 0);
+	assert_eq!(m.rings.len(), 2);
+	assert_eq!(m.sites.len(), 2);
+	assert!(m.note.contains("4 of 6 records within 1 km of a facility"));
+	assert!(s.output.contains("Facility | Records within 1 km"));
+	let west = s.output.find("West     | 3").unwrap();
+	let east = s.output.find("East     | 2").unwrap();
+	assert!(west < east);
+	assert!(s.output.contains("counts in both rows"));
+	let error = parse(
+		"MAP POINTS LAT LON * AREA FACILITIES={sites.csv} RADIUS=1 RADIUSGROUP=\"West\"",
+	)
+	.unwrap_err();
+	assert!(error.message.contains("either RADIUSGROUP or FACILITIES"));
+}

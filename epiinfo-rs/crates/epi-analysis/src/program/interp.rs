@@ -3078,7 +3078,7 @@ impl Session {
 			}
 		});
 		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
-		let result = match radius {
+		let result = match radius.filter(|_| facilities.is_none()) {
 			Some(km) => crate::map_extras::radius_map(
 				&cur,
 				lat,
@@ -3087,7 +3087,7 @@ impl Session {
 				path.as_deref(),
 				look,
 				crate::map_extras::RadiusOptions {
-					km: *km,
+					km,
 					group: radius_group.as_deref(),
 					cluster: *cluster,
 				},
@@ -3102,23 +3102,21 @@ impl Session {
 				*cluster,
 			),
 		};
-		let (mut chart, sum) = result.map_err(fail)?;
+		let (mut chart, mut sum) = result.map_err(fail)?;
 		if let Some(file) = facilities {
-			self.add_facilities(line, &mut chart, file, facility_name.as_deref())?;
-		}
-		let (n, k) = match &chart.kind {
-			epi_graph::Kind::Map(m) => {
-				(m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
+			let (sites, skipped) =
+				self.facility_sites(line, file, facility_name.as_deref())?;
+			if let Some(km) = radius {
+				crate::map_extras::facility_buffers(
+					&mut chart, &cur, lat, lon, &sites, *km, &mut sum,
+				);
 			}
-			_ => (0, 0),
-		};
-		let note = if sum.missing > 0 {
-			format!(" ({} without a location left out)", sum.missing)
-		} else {
-			String::new()
-		};
-		let groups = if *cluster { format!(", in {k} clusters") } else { String::new() };
-		self.say(format!("\n  {}\n  {n} records mapped{groups}{note}\n", chart.title));
+			crate::map::add_facilities(&mut chart, sites, skipped);
+		}
+		self.say(point_summary(&chart, sum.missing, *cluster));
+		if let Some(km) = radius.filter(|_| facilities.is_some()) {
+			self.say(facility_buffer_table(km, &sum.values));
+		}
 		self.add_graph(chart);
 		Ok(())
 	}
@@ -3130,11 +3128,20 @@ impl Session {
 		file: &str,
 		name: Option<&str>,
 	) -> Result<(), RunError> {
-		let path = epi_data::resolve(&self.base_dir, file);
-		let (sites, skipped) = crate::facilities::read_sites_with_skipped(&path, name)
-			.map_err(|message| RunError { line, message })?;
+		let (sites, skipped) = self.facility_sites(line, file, name)?;
 		crate::map::add_facilities(chart, sites, skipped);
 		Ok(())
+	}
+
+	fn facility_sites(
+		&self,
+		line: usize,
+		file: &str,
+		name: Option<&str>,
+	) -> Result<(Vec<crate::facilities::Site>, usize), RunError> {
+		let path = epi_data::resolve(&self.base_dir, file);
+		crate::facilities::read_sites_with_skipped(&path, name)
+			.map_err(|message| RunError { line, message })
 	}
 
 	fn cmd_nearest(
@@ -4963,6 +4970,32 @@ fn area_summary(title: &str, sum: &crate::map::MapSummary, key: &str) -> String 
 		));
 	}
 	t
+}
+
+fn point_summary(chart: &epi_graph::Chart, missing: usize, cluster: bool) -> String {
+	let (n, k) = match &chart.kind {
+		epi_graph::Kind::Map(m) => {
+			(m.points.iter().map(|q| q.count).sum::<usize>(), m.points.len())
+		}
+		_ => (0, 0),
+	};
+	let note = if missing > 0 {
+		format!(" ({} without a location left out)", missing)
+	} else {
+		String::new()
+	};
+	let groups = if cluster { format!(", in {k} clusters") } else { String::new() };
+	format!("\n  {}\n  {n} records mapped{groups}{note}\n", chart.title)
+}
+
+fn facility_buffer_table(km: f64, values: &[(String, f64)]) -> String {
+	let width = values.iter().map(|(name, _)| name.chars().count()).max().unwrap_or(0).max(8);
+	let mut text = format!("  {:<width$} | Records within {km} km\n", "Facility");
+	for (name, count) in values {
+		text.push_str(&format!("  {name:<width$} | {count:.0}\n"));
+	}
+	text.push_str("  A record within range of two facilities counts in both rows.\n");
+	text
 }
 
 #[cfg(test)]

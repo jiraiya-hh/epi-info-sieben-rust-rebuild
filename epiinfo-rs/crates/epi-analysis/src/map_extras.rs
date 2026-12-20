@@ -99,6 +99,50 @@ pub fn radius_map(
 	Ok((chart, summary))
 }
 
+/// Facility rings and counts from the original coordinates, even when points cluster.
+pub(crate) fn facility_buffers(
+	chart: &mut Chart,
+	data: &Dataset,
+	lat: &str,
+	lon: &str,
+	sites: &[crate::facilities::Site],
+	km: f64,
+	summary: &mut MapSummary,
+) {
+	let Kind::Map(plot) = &mut chart.kind else { return };
+	let lat = &data.column(lat).expect("checked by point_map").data;
+	let lon = &data.column(lon).expect("checked by point_map").data;
+	let locations: Vec<_> = (0..data.rows())
+		.filter_map(|i| {
+			let y = crate::map::num_at(lat, i)?;
+			let x = crate::map::num_at(lon, i)?;
+			crate::facilities::valid_location(y, x).then_some((y, x))
+		})
+		.collect();
+	let mut covered = vec![false; locations.len()];
+	for site in sites {
+		let centre = (site.lat, site.lon);
+		plot.rings.push(radius_ring(centre, km));
+		let mut count = 0_usize;
+		for (p, hit) in locations.iter().zip(&mut covered) {
+			if haversine(*p, centre) <= km {
+				*hit = true;
+				count += 1;
+			}
+		}
+		summary.values.push((site.name.clone(), count as f64));
+	}
+	summary.values.sort_by(|a, b| b.1.total_cmp(&a.1));
+	let within = covered.iter().filter(|&&hit| hit).count();
+	if !plot.note.is_empty() {
+		plot.note.push_str("; ");
+	}
+	plot.note.push_str(&format!(
+		"{within} of {} records within {km} km of a facility",
+		locations.len()
+	));
+}
+
 /// Great-circle distance in kilometres; arguments are (latitude, longitude).
 pub fn haversine(a: (f64, f64), b: (f64, f64)) -> f64 {
 	const EARTH_KM: f64 = 6371.0088;
