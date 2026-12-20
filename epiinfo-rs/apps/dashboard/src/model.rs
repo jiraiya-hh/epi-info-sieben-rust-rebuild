@@ -251,6 +251,13 @@ impl Card {
 			Kind::Map if self.chart == "Points" => {
 				format!("Map of records by {}", self.c.trim())
 			}
+			Kind::Map if self.population_rate && !self.population.trim().is_empty() => {
+				format!(
+					"Rate per {} by {b}{}",
+					thousands(self.per),
+					if self.smooth { " (smoothed)" } else { "" }
+				)
+			}
 			Kind::Map if self.agg == "COUNT" => format!("Records by {b}"),
 			Kind::Map => format!("{} of {a} by {b}", self.agg),
 			Kind::Logistic => format!(
@@ -2486,4 +2493,17 @@ MAP POINTS LAT LON RADIUS=2 FACILITIES={facilities.csv} FACILITYNAME="NAME"
 	assert!(p.contains(r#"POPULATION="POP" PER=100000 SMOOTH"#), "{p}");
 	assert!(p.contains(r#"RADIUS=2 FACILITIES={facilities.csv} FACILITYNAME="NAME""#), "{p}");
 	assert_eq!(Dashboard::from_program(&p).unwrap(), d);
+}
+
+/// 100000 -> "100,000" for card titles.
+fn thousands(n: u32) -> String {
+	let digits = n.to_string();
+	let mut out = String::new();
+	for (i, c) in digits.chars().enumerate() {
+		if i > 0 && (digits.len() - i).is_multiple_of(3) {
+			out.push(',');
+		}
+		out.push(c);
+	}
+	out
 }
