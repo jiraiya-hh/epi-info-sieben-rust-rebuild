@@ -1450,7 +1450,7 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	}
 	ui.add_space(16.0);
 	ui.separator();
-	ui.horizontal(|ui| form_tools(ui, e, d, &form));
+	ui.horizontal_wrapped(|ui| form_tools(ui, e, d, &form));
 	// a form made in Epi Info 7: its own check code, kept and run
 	if !e.cc.blocks.is_empty() {
 		let skipped = e.cc.skipped();
@@ -1468,7 +1468,7 @@ pub fn editor(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	}
 	ui.add_space(8.0);
 	ui.label(egui::RichText::new(tr("Another form in this project")).strong());
-	ui.horizontal(|ui| {
+	ui.horizontal_wrapped(|ui| {
 		ui.add(egui::TextEdit::singleline(&mut d.new_form).hint_text("e.g. Contacts").desired_width(160.0));
 		if ui.button(tr("New form")).clicked() {
 			d.message = match e.project.add_form(d.new_form.trim()) {
@@ -1649,7 +1649,7 @@ fn draft_grid(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form, n
 		ui.end_row();
 		if d.draft.kind.has_data() {
 			ui.label("");
-			ui.horizontal(|ui| {
+			ui.horizontal_wrapped(|ui| {
 				ui.checkbox(&mut d.draft.required, "Required");
 				if matches!(d.draft.kind, FieldType::Text | FieldType::Uppercase) { ui.checkbox(&mut d.draft.unique, "Unique"); }
 				ui.checkbox(&mut d.draft.read_only, "Read only");

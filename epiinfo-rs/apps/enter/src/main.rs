@@ -2767,7 +2767,12 @@ Backup file: {}",
 /// Properties beside the page: new and changed fields are filled in here
 /// while the page stays in view (Epi Info 7's Field Definition, docked).
 fn properties_panel(ui: &mut egui::Ui, e: &mut Entry, d: &mut design::Designer) {
-	egui::Panel::right("design-properties").resizable(true).default_size(340.0).show(
+	egui::Panel::right("design-properties")
+		.resizable(true)
+		.default_size(340.0)
+		// rows wrap, so the page can take the room it needs
+		.size_range(280.0..=720.0)
+		.show(
 		ui,
 		|ui| {
 			ui.horizontal(|ui| {
