@@ -27,7 +27,7 @@ jobs:
   test:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: epiinfo-rs }
@@ -45,7 +45,7 @@ jobs:
           - { os: ubuntu-22.04, kind: linux }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.kind == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
@@ -104,7 +104,7 @@ jobs:
           cp LICENSE LICENSE-MIT NOTICE WHO-NOTICE.txt CDC-2000-NOTICE.txt crates/epi-ui/assets/fonts/OFL-*.txt crates/epi-ui/assets/icons/LICENSE-Lucide.txt "$OUT/"
           cd dist && tar czf "EpiInfoSieben-${VERSION}-linux-x86_64.tar.gz" "epiinfo-sieben-${VERSION}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: EpiInfoSieben-${{ matrix.kind }}
           path: |
@@ -117,7 +117,7 @@ jobs:
     needs: build
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: out, merge-multiple: true }
       - name: publish
         working-directory: .
