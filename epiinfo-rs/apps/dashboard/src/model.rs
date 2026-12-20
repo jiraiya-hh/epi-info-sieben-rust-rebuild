@@ -165,6 +165,10 @@ pub struct Card {
 	/// Points map: ring radius in kilometres, and the one group at their centres.
 	pub radius: f64,
 	pub radius_group: String,
+	pub population_rate: bool,
+	pub population: String,
+	pub per: u32,
+	pub smooth: bool,
 	pub facilities: String,
 	pub facility_name: String,
 	/// Points map: playback date field, calendar step, and cumulative/one-period mode.
@@ -202,6 +206,10 @@ impl Card {
 			dot_value: 1,
 			radius: 0.0,
 			radius_group: String::new(),
+			population_rate: false,
+			population: String::new(),
+			per: 1000,
+			smooth: false,
 			facilities: String::new(),
 			facility_name: String::new(),
 			time_field: String::new(),
@@ -291,6 +299,14 @@ impl Card {
 					Some("choose the map file (.kml, .geojson, .shp)")
 				}
 				(_, _, _, true) => Some("choose the map's matching attribute"),
+				_ if self.chart == "Shaded areas"
+					&& self.population_rate && self
+					.population
+					.trim()
+					.is_empty() =>
+				{
+					Some("choose the population attribute")
+				}
 				_ => None,
 			};
 		}
@@ -333,6 +349,15 @@ impl Card {
 		}
 	}
 
+	/// Cards that show a text summary below their graph.
+	pub fn shows_graph_text(&self) -> bool {
+		self.kind == Kind::Aberration
+			|| (self.kind == Kind::Map
+				&& ((self.chart == "Points"
+					&& self.radius > 0.0 && !self.facilities.trim().is_empty())
+					|| (self.chart == "Shaded areas" && self.population_rate)))
+	}
+
 	/// The MAP command: points, dot density, or areas shaded by a value.
 	fn map_command(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
@@ -353,7 +378,9 @@ impl Card {
 			}
 			if self.radius > 0.0 {
 				m.push_str(&format!(" RADIUS={}", self.radius));
-				if !self.radius_group.trim().is_empty() {
+				if self.facilities.trim().is_empty()
+					&& !self.radius_group.trim().is_empty()
+				{
 					m.push_str(&format!(
 						" RADIUSGROUP=\"{}\"",
 						self.radius_group.trim().replace('"', "\"\"")
@@ -392,6 +419,16 @@ impl Card {
 				if self.background { " BACKGROUND=STREETS" } else { "" }
 			)
 		};
+		if self.chart == "Shaded areas" && self.population_rate {
+			command.push_str(&format!(
+				" POPULATION=\"{}\" PER={}",
+				self.population.trim().replace('"', "\"\""),
+				self.per,
+			));
+			if self.smooth {
+				command.push_str(" SMOOTH");
+			}
+		}
 		let file = self.facilities.trim();
 		let name = self.facility_name.trim();
 		if !file.is_empty() {
@@ -558,6 +595,10 @@ impl Card {
 			agg: agg.clone(),
 			background: *background,
 			dot_value: dot_value.unwrap_or(1),
+			population_rate: m.population.is_some(),
+			population: m.population.clone().unwrap_or_default(),
+			per: m.per,
+			smooth: m.smooth,
 			lat,
 			lon,
 			point_group,
@@ -2427,4 +2468,22 @@ fn nearest_defined_variable_round_trip() {
 	let saved = dashboard.to_program();
 	assert!(saved.contains("NEAREST DistKm NearestFacility = LAT LON :: {facilities.csv} FACILITYNAME=\"name\""));
 	assert_eq!(Dashboard::from_program(&saved).unwrap(), dashboard);
+}
+
+#[test]
+fn population_rates_and_facility_buffers_round_trip() {
+	let source = r#"READ {cases.csv}
+MAP COUNT(ID) AREA :: {areas.geojson} : NAME POPULATION="POP" PER=100000 SMOOTH
+MAP POINTS LAT LON RADIUS=2 FACILITIES={facilities.csv} FACILITYNAME="NAME"
+"#;
+	let d = Dashboard::from_program(source).unwrap();
+	let area = &d.cards[0];
+	assert!(area.population_rate && area.smooth);
+	assert_eq!((area.population.as_str(), area.per), ("POP", 100000));
+	let points = &d.cards[1];
+	assert_eq!((points.facilities.as_str(), points.radius), ("facilities.csv", 2.0));
+	let p = d.to_program();
+	assert!(p.contains(r#"POPULATION="POP" PER=100000 SMOOTH"#), "{p}");
+	assert!(p.contains(r#"RADIUS=2 FACILITIES={facilities.csv} FACILITYNAME="NAME""#), "{p}");
+	assert_eq!(Dashboard::from_program(&p).unwrap(), d);
 }

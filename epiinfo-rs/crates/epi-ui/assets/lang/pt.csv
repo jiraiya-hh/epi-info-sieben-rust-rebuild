@@ -866,3 +866,10 @@ Facility name,Nome da unidade de saúde,review
 Distance to nearest facility,Distância até a unidade de saúde mais próxima,review
 Straight-line distance in km,Distância em linha reta em km,review
 Name variable (optional),Variável do nome (opcional),review
+Count,Contagem,review
+Shade by,Sombrear por,review
+Rate per population,Taxa por população,review
+Population attribute,Atributo de população,review
+Per,Por,review
+Smooth small areas (empirical Bayes),Suavizar áreas pequenas (Bayes empírico),review
+choose the population attribute,escolha o atributo de população,review

@@ -257,6 +257,7 @@ impl App {
 				{
 					c.file = f.display().to_string();
 					c.c.clear();
+					c.population.clear();
 					self.dirty = true;
 				}
 			}
@@ -825,7 +826,7 @@ impl App {
 					|| self.dash
 						.cards
 						.get(i)
-						.is_some_and(|c| c.kind == Kind::Aberration))
+						.is_some_and(Card::shows_graph_text))
 					&& !o.text.is_empty()
 				{
 					card_text(ui, o);
@@ -1269,7 +1270,7 @@ fn map_point_rows(
 		.on_hover_text(tr("0 draws no rings"))
 		.changed();
 	ui.end_row();
-	if c.radius > 0.0 && !c.c.is_empty() {
+	if c.radius > 0.0 && c.facilities.trim().is_empty() && !c.c.is_empty() {
 		ui.label(tr("Ring centre group"));
 		changed |= pick(ui, (i, "radius_group"), &mut c.radius_group, groups, true);
 		ui.end_row();
@@ -1281,22 +1282,11 @@ fn map_point_rows(
 fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
 	let mut changed = false;
 	let dots = c.chart == "Dot density";
-	ui.label(if dots { "Count" } else { "Shade by" });
-	ui.horizontal(|ui| {
-		if !dots {
-			let before = c.agg.clone();
-			egui::ComboBox::from_id_salt((i, "agg"))
-				.width(80.0)
-				.selected_text(&c.agg)
-				.show_ui(ui, |ui| {
-					for a in AGGS {
-						ui.selectable_value(&mut c.agg, a.to_string(), a);
-					}
-				});
-			changed |= c.agg != before;
-		}
-		changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
-	});
+	if !dots {
+		changed |= map_shade_row(ui, i, c);
+	}
+	ui.label(if dots { tr("Count") } else { tr("Variable") });
+	changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
 	ui.end_row();
 	if dots {
 		ui.label(tr("One dot ="));
@@ -1324,6 +1314,58 @@ fn map_area_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> 
 		changed |= pick(ui, (i, "point_group"), &mut c.point_group, vars, true);
 		ui.end_row();
 	}
+	changed
+}
+
+fn map_shade_row(ui: &mut egui::Ui, i: usize, c: &mut Card) -> bool {
+	ui.label(tr("Shade by"));
+	let selected = if c.population_rate {
+		tr("Rate per population")
+	} else if c.agg == "COUNT" {
+		tr("Count")
+	} else {
+		&c.agg
+	};
+	let mut changed = false;
+	egui::ComboBox::from_id_salt((i, "agg")).selected_text(selected).show_ui(ui, |ui| {
+		for agg in AGGS {
+			let label = if agg == "COUNT" { tr("Count") } else { agg };
+			if ui.selectable_label(!c.population_rate && c.agg == agg, label).clicked()
+			{
+				changed |= c.population_rate || c.agg != agg;
+				c.population_rate = false;
+				c.agg = agg.into();
+			}
+		}
+		if ui.selectable_label(c.population_rate, tr("Rate per population")).clicked() {
+			changed |= !c.population_rate;
+			c.population_rate = true;
+			if c.agg != "COUNT" && c.agg != "SUM" {
+				c.agg = "COUNT".into();
+			}
+		}
+	});
+	ui.end_row();
+	changed
+}
+
+fn population_rows(ui: &mut egui::Ui, i: usize, c: &mut Card, attrs: &[String]) -> bool {
+	ui.label(tr("Population attribute"));
+	let mut changed = pick(ui, (i, "population"), &mut c.population, attrs, false);
+	ui.end_row();
+	ui.label(tr("Per"));
+	let scales = [(100, "100"), (1000, "1,000"), (10000, "10,000"), (100000, "100,000")];
+	let current =
+		scales.iter().find(|&&(per, _)| per == c.per).map_or("1,000", |&(_, label)| label);
+	egui::ComboBox::from_id_salt((i, "per")).selected_text(current).show_ui(ui, |ui| {
+		for (per, label) in scales {
+			changed |= ui.selectable_value(&mut c.per, per, label).changed();
+		}
+	});
+	ui.end_row();
+	ui.label("");
+	changed |= ui.checkbox(&mut c.smooth, tr("Smooth small areas (empirical Bayes)")).changed();
+	ui.end_row();
 	changed
 }
 
@@ -1378,6 +1420,7 @@ fn map_file_row(ui: &mut egui::Ui, c: &mut Card, points: bool) -> (bool, bool) {
 			.clicked();
 		if ui.button(tr("Built-in countries")).clicked() {
 			c.file = epi_map::COUNTRIES.into();
+			c.population.clear();
 			if !points {
 				c.c = "country".into();
 			}
@@ -1451,6 +1494,12 @@ fn edit_map(
 	changed |= ch;
 	if !points {
 		changed |= map_match_row(ui, i, c, attrs);
+		if c.chart == "Shaded areas" && c.population_rate {
+			let names = attrs
+				.and_then(|result| result.as_ref().ok())
+				.map_or(&[][..], Vec::as_slice);
+			changed |= population_rows(ui, i, c, names);
+		}
 	}
 	(changed, browse)
 }
@@ -1826,7 +1875,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 				epi_graph::svg(g, epi_graph::Theme::Light, 900.0, 480.0)
 			));
 		}
-		if (o.graphs.is_empty() || c.kind == Kind::Aberration) && !o.text.is_empty() {
+		if (o.graphs.is_empty() || c.shows_graph_text()) && !o.text.is_empty() {
 			body.push_str(&format!("<pre>{}</pre>", esc(&o.text)));
 		}
 		body.push_str("</section>\n");

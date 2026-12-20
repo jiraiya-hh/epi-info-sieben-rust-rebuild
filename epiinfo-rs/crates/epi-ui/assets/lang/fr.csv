@@ -866,3 +866,10 @@ Facility name,Nom de l’établissement,review
 Distance to nearest facility,Distance à l’établissement le plus proche,review
 Straight-line distance in km,Distance en ligne droite en km,review
 Name variable (optional),Variable du nom (facultatif),review
+Count,Effectif,review
+Shade by,Colorer selon,review
+Rate per population,Taux par population,review
+Population attribute,Attribut de population,review
+Per,Pour,review
+Smooth small areas (empirical Bayes),Lisser les petites zones (Bayes empirique),review
+choose the population attribute,choisissez l’attribut de population,review
