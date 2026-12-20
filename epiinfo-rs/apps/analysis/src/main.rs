@@ -24,11 +24,12 @@ use dialogs::{Dialog, Vars};
 use epi_analysis::program::interp::ReadPreview;
 
 type PreviewResult = Result<(Vars, String, ReadPreview), String>;
-use epi_analysis::program::{parse, Ask, AskKind, Asker, RunError, Session, Stmt};
+use epi_analysis::program::{parse, Ask, AskKind, Asker, Progress, RunError, Session, Stmt};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod command_ref;
@@ -153,6 +154,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 #[derive(Clone)]
 enum Block {
 	Text(String),
+	Timing(String),
 	Frequency(epi_analysis::report::FrequencyOutput, String),
 	/// A TYPEOUT with formatting: the styled web-page fragment, plus the
 	/// plain text for the window.
@@ -170,6 +172,7 @@ enum Block {
 enum Piece {
 	Freq(epi_analysis::report::FrequencyOutput),
 	Typeout(String),
+	Timing,
 }
 
 struct RunInfo {
@@ -254,10 +257,58 @@ struct App {
 }
 
 struct Running {
-	done: Receiver<(Session, Result<(), RunError>, Option<Vars>)>,
+	done: Receiver<RunResult>,
 	questions: Receiver<(Ask, Sender<Option<String>>)>,
 	before: usize,
-	label: Option<String>,
+	progress: Arc<Progress>,
+	started: Instant,
+}
+
+struct RunResult {
+	session: Session,
+	result: Result<(), RunError>,
+	vars: Option<Vars>,
+	elapsed: Duration,
+}
+
+impl Running {
+	fn status(&self) -> String {
+		let seconds = format!("{:.1}", self.started.elapsed().as_secs_f64());
+		let status = match self.progress.current() {
+			_ if self.progress.stop.load(Ordering::Relaxed) => {
+				tr("Stopping… {seconds} s").into()
+			}
+			Some((command, line, _)) => {
+				tr("Running {command} (line {line})… {seconds} s")
+					.replace("{command}", command)
+					.replace("{line}", &line.to_string())
+			}
+			None => tr("Running… {seconds} s").into(),
+		};
+		status.replace("{seconds}", &seconds)
+	}
+
+	fn final_status(&self, result: &RunResult) -> String {
+		let completed = self.progress.completed.load(Ordering::Relaxed);
+		let status = match &result.result {
+			Ok(()) => {
+				let message = if completed == 1 {
+					tr("Ran 1 command in {seconds} s")
+				} else {
+					tr("Ran {count} commands in {seconds} s")
+				};
+				message.replace("{count}", &completed.to_string())
+			}
+			Err(error) if error.is_stopped() => {
+				let total = self.progress.total.load(Ordering::Relaxed);
+				tr("Stopped after {count} of {total} commands, {seconds} s")
+					.replace("{count}", &completed.to_string())
+					.replace("{total}", &total.to_string())
+			}
+			Err(_) => tr("Stopped at an error after {seconds} s.").into(),
+		};
+		status.replace("{seconds}", &format!("{:.2}", result.elapsed.as_secs_f64()))
+	}
 }
 
 struct Asking {
@@ -276,6 +327,7 @@ struct Screenshot {
 fn new_session(base: PathBuf) -> Session {
 	let defaults = epi_ui::settings::Defaults::load();
 	let mut session = Session::new(base);
+	session.timing = defaults.timing;
 	session.settings.yes = defaults.yes;
 	session.settings.no = defaults.no;
 	session.settings.missing = defaults.missing;
@@ -547,8 +599,8 @@ impl App {
 		self.program = source.into();
 		self.run();
 		let worker = self.running.take().expect("example program started");
-		let (session, result, _) = worker.done.recv().expect("example program finished");
-		self.finish(session, result, worker.before, worker.label);
+		let result = worker.done.recv().expect("example program finished");
+		self.finish(worker, result);
 	}
 
 	/// Run the selected lines (or the cursor's line) in the current session,
@@ -586,6 +638,7 @@ impl App {
 			self.status = "Still running the last program…".into();
 			return;
 		}
+		let started = Instant::now();
 		self.preview = None;
 		self.archive_output(!fresh);
 		if fresh {
@@ -615,7 +668,11 @@ impl App {
 				self.output.push(Block::Error(format!(
 					"{e}. No commands ran in this run."
 				)));
-				self.status = "Syntax error. See Output.".into();
+				self.status = tr("Syntax error after {seconds} s. See Output.")
+					.replace(
+						"{seconds}",
+						&format!("{:.2}", started.elapsed().as_secs_f64()),
+					);
 				return;
 			}
 		};
@@ -631,6 +688,7 @@ impl App {
 		session.command_context = Some(epi_ui::crash::replace_command);
 		session.frequency_output = Some(Vec::new());
 		session.typeout_output = Some(Vec::new());
+		session.timing_output = Some(Vec::new());
 		let before = session.output.len();
 		// DIALOG questions come to the window; the program waits for the answer
 		let (qtx, qrx) = channel::<(Ask, Sender<Option<String>>)>();
@@ -657,16 +715,19 @@ impl App {
 				)
 			});
 		let cached = reuse_vars.then(|| self.vars.clone());
+		let progress = Arc::new(Progress::default());
+		session.set_progress(progress.clone());
 		std::thread::spawn(move || {
-			let r = session.run(&program);
+			let result = session.run(&program);
+			let elapsed = started.elapsed();
 			let vars = cached.or_else(|| session.data.as_ref().map(vars_of));
-			let _ = dtx.send((session, r, vars));
+			let _ = dtx.send(RunResult { session, result, vars, elapsed });
 			if let Some(c) = wake {
 				c.request_repaint();
 			}
 		});
-		self.running = Some(Running { done: drx, questions: qrx, before, label });
-		self.status = "Running…".into();
+		self.running =
+			Some(Running { done: drx, questions: qrx, before, progress, started });
 	}
 
 	/// Pick up a question or the end of the running program.
@@ -683,9 +744,9 @@ impl App {
 				self.asking = Some(Asking { ask, reply, answer });
 			}
 		}
-		let Ok((session, result, vars)) = run.done.try_recv() else { return };
+		let Ok(result) = run.done.try_recv() else { return };
 		// the file read: offered next time, and on the start window's list
-		if let Some(f) = session.source_file() {
+		if let Some(f) = result.session.source_file() {
 			self.last_read = f.display().to_string();
 			if !cfg!(test) {
 				epi_ui::recent::add(f);
@@ -693,11 +754,26 @@ impl App {
 		}
 		let run = self.running.take().expect("running");
 		self.asking = None;
-		self.vars_from_session = vars.is_some();
-		if let Some(vars) = vars {
-			self.vars = vars;
+		self.finish(run, result);
+	}
+
+	fn stop_shortcut(&self, ctx: &egui::Context) {
+		let Some(run) = &self.running else { return };
+		if self.asking.is_some()
+			|| self.dialog.is_some()
+			|| self.ask_close || self.save_as.is_some()
+			|| self.files.is_open()
+			|| epi_ui::options::windows_open(ctx)
+			|| egui::Popup::is_any_open(ctx)
+		{
+			return;
 		}
-		self.finish(session, result, run.before, run.label);
+		if ctx.input_mut(|i| {
+			i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)
+				|| i.consume_key(egui::Modifiers::CTRL, egui::Key::Period)
+		}) {
+			run.progress.stop.store(true, Ordering::Relaxed);
+		}
 	}
 
 	/// The DIALOG box.
@@ -736,17 +812,17 @@ impl App {
 	}
 
 	/// Show what a finished run printed and drew.
-	fn finish(
-		&mut self,
-		mut session: Session,
-		result: Result<(), RunError>,
-		before: usize,
-		label: Option<String>,
-	) {
+	fn finish(&mut self, run: Running, result: RunResult) {
+		self.status = run.final_status(&result);
+		let RunResult { mut session, result, vars, .. } = result;
+		self.vars_from_session = vars.is_some();
+		if let Some(vars) = vars {
+			self.vars = vars;
+		}
 		session.asker = None;
 		// "[graph n: title]" lines mark where each graph goes; FREQ, MEANS and
 		// TYPEOUT ranges carry their own richer pieces, in the order they ran.
-		let mut start = before;
+		let mut start = run.before;
 		let mut pieces: Vec<(std::ops::Range<usize>, Piece)> = Vec::new();
 		for table in session.frequency_output.take().unwrap_or_default() {
 			let range = table.range.clone();
@@ -756,6 +832,12 @@ impl App {
 			let range = typed.range.clone();
 			pieces.push((range, Piece::Typeout(typed.html)));
 		}
+		pieces.extend(session
+			.timing_output
+			.take()
+			.unwrap_or_default()
+			.into_iter()
+			.map(|range| (range, Piece::Timing)));
 		pieces.sort_by_key(|a| a.0.start);
 		for (range, piece) in pieces {
 			append_output(&mut self.output, &session.output[start..range.start]);
@@ -764,6 +846,9 @@ impl App {
 					let plain = session.output[range.clone()].to_owned();
 					self.output.push(Block::Frequency(table, plain));
 				}
+				Piece::Timing => self.output.push(Block::Timing(
+					session.output[range.clone()].to_owned(),
+				)),
 				Piece::Typeout(html) => {
 					let plain = session.output[range.clone()].to_owned();
 					self.output.push(Block::Typeout { html, plain });
@@ -799,18 +884,9 @@ impl App {
 				vars,
 			)
 		});
-		match result {
-			Ok(()) => {
-				let what = label.unwrap_or_else(|| "the program".into());
-				self.status = format!(
-					"Ran {what}. {} graph{} so far.",
-					self.graphs.len(),
-					if self.graphs.len() == 1 { "" } else { "s" }
-				);
-			}
-			Err(e) => {
-				self.output.push(Block::Error(e.to_string()));
-				self.status = "Stopped at an error.".into();
+		if let Err(error) = result {
+			if !error.is_stopped() {
+				self.output.push(Block::Error(error.to_string()));
 			}
 		}
 		self.session = Some(session);
@@ -1360,6 +1436,10 @@ fn output_html(
 			Block::Text(t) => {
 				body.push_str(&format!("<pre>{}</pre>\n", esc(t.trim_end())))
 			}
+			Block::Timing(t) => body.push_str(&format!(
+				"<pre class=\"timing\">{}</pre>\n",
+				esc(t.trim_end())
+			)),
 			Block::Typeout { html, .. } => body.push_str(&format!("{html}\n")),
 			Block::Note(t) => {
 				body.push_str(&format!("<p class=\"note\">{}</p>\n", esc(t)))
@@ -1383,7 +1463,7 @@ fn output_html(
 	}
 	let (title, program) = (esc(title), esc(program.trim_end()));
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\nfigure {{ margin: 12px 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.note {{ color:#66645e; font-size: 12px; border-top: 1px solid #e1e0d9; padding-top: 6px; }}\n.error {{ color:#c0392b; }}\ndetails {{ color:#52514e; margin-top: 24px; }}\n{PRINT_CSS}</style></head><body>\n<h1>{title}</h1>\n{body}<details><summary>Program</summary><pre>{program}</pre></details>\n</body></html>\n"
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\nfigure {{ margin: 12px 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.note {{ color:#66645e; font-size: 12px; border-top: 1px solid #e1e0d9; padding-top: 6px; }}\n.timing {{ color:#66645e; }}\n.error {{ color:#c0392b; }}\ndetails {{ color:#52514e; margin-top: 24px; }}\n{PRINT_CSS}</style></head><body>\n<h1>{title}</h1>\n{body}<details><summary>Program</summary><pre>{program}</pre></details>\n</body></html>\n"
 	)
 }
 
@@ -1592,7 +1672,13 @@ impl App {
 	}
 
 	fn program_status(&mut self, ui: &mut egui::Ui) {
-		if self.cleared.is_some() {
+		if let Some(run) = &self.running {
+			ui.label(egui::RichText::new(run.status()).weak());
+			let can_stop = !run.progress.stop.load(Ordering::Relaxed);
+			if ui.add_enabled(can_stop, egui::Button::new(tr("Stop"))).clicked() {
+				run.progress.stop.store(true, Ordering::Relaxed);
+			}
+		} else if self.cleared.is_some() {
 			ui.label(egui::RichText::new(tr("Program cleared.")).small().weak());
 			if ui.link(tr("Undo")).clicked() {
 				self.undo_clear();
@@ -1699,6 +1785,9 @@ impl App {
 	fn show_block(ui: &mut egui::Ui, b: &Block, graphs: &[epi_graph::Chart], run_id: u64) {
 		match b {
 			Block::Text(t) => mono_text(ui, t),
+			Block::Timing(t) => {
+				ui.label(egui::RichText::new(t.trim_end()).monospace().weak());
+			}
 			Block::Typeout { html: _, plain } => {
 				ui.add(egui::Label::new(
 					egui::RichText::new(plain.trim_end()).monospace(),
@@ -1915,7 +2004,8 @@ impl eframe::App for App {
 		}
 		self.poll_run();
 		if self.running.is_some() {
-			ctx.request_repaint_after(std::time::Duration::from_millis(100));
+			ctx.request_repaint_after(Duration::from_millis(100));
+			self.stop_shortcut(&ctx);
 		}
 		self.dialog_box(&ctx);
 		self.screenshot_step(&ctx);
@@ -1935,11 +2025,16 @@ impl eframe::App for App {
 
 		egui::Panel::top("app-bar").show(ui, |ui| {
 			ui.add_space(6.0);
-			epi_ui::app_bar(ui, "Analysis", |ui| {
-				if let Some((source, _)) = &self.dataset {
-					ui.label(source);
-				}
-			});
+			epi_ui::app_bar_with_tools(
+				ui,
+				"Analysis",
+				|ui| {
+					if let Some((source, _)) = &self.dataset {
+						ui.label(source);
+					}
+				},
+				|ui| timing_option(ui, &mut self.status),
+			);
 			ui.add_space(4.0);
 		});
 		self.commands_panel(ui, &ctx);
@@ -1950,6 +2045,17 @@ impl eframe::App for App {
 		self.save_window(&ctx);
 
 		self.output_panel(ui);
+	}
+}
+
+fn timing_option(ui: &mut egui::Ui, status: &mut String) {
+	let mut defaults = epi_ui::settings::Defaults::load();
+	if !ui.checkbox(&mut defaults.timing, tr("Show time per command")).changed() {
+		return;
+	}
+	if let Err(error) = defaults.save() {
+		*status = tr("Could not save defaults: {error}")
+			.replace("{error}", &error.to_string());
 	}
 }
 
@@ -2544,6 +2650,33 @@ mod tests {
 		assert!(html.contains("<figure><svg"));
 		assert!(html.contains("<p class=\"error\">Error: x</p>"));
 		assert!(html.contains("<summary>Program</summary><pre>FREQ ILL</pre>"));
+	}
+
+	#[test]
+	fn stopping_keeps_completed_output() {
+		let mut app = App::new(None, None);
+		app.program = "TYPEOUT \"Kept\"\nDIALOG \"Continue?\" TARGET TEXTINPUT\nTYPEOUT \"Skipped\"".into();
+		app.run();
+		let run = app.running.take().unwrap();
+		let (_, reply) = run.questions.recv_timeout(Duration::from_secs(5)).unwrap();
+		assert!(run.status().starts_with("Running DIALOG (line 2)… "));
+		run.progress.stop.store(true, Ordering::Relaxed);
+		reply.send(Some("yes".into())).unwrap();
+		let result = run.done.recv_timeout(Duration::from_secs(5)).unwrap();
+		app.finish(run, result);
+		assert!(app.status.starts_with("Stopped after 2 of 3 commands, "));
+		let html = output_html("Stopped", &app.output, &[], "");
+		assert!(html.contains("Kept"));
+		assert!(!html.contains("Skipped"));
+	}
+
+	#[test]
+	fn timing_is_kept_in_saved_output() {
+		let mut app = App::new(None, None);
+		app.run_history_example("SET TIMING = ON\nTYPEOUT \"Summary\"");
+		assert!(app.status.starts_with("Ran 2 commands in "));
+		let html = output_html("Timing", &app.output, &[], "");
+		assert_eq!(html.matches("<pre class=\"timing\">  (").count(), 2);
 	}
 
 	#[test]

@@ -27,7 +27,14 @@ pub fn about_item(ui: &mut egui::Ui) {
 }
 
 pub fn menus(ui: &mut egui::Ui) {
-	tools_menu(ui);
+	menus_with_tools(ui, |_| {});
+}
+
+pub(crate) fn menus_with_tools(ui: &mut egui::Ui, tools: impl FnOnce(&mut egui::Ui)) {
+	ui.menu_button(tr("Tools"), |ui| {
+		options_item(ui);
+		tools(ui);
+	});
 	ui.menu_button(tr("Help"), |ui| {
 		about_item(ui);
 		guide_items(ui);
@@ -73,6 +80,13 @@ pub fn options_item(ui: &mut egui::Ui) {
 		open_options(ui.ctx());
 		ui.close();
 	}
+}
+
+pub fn windows_open(ctx: &egui::Context) -> bool {
+	ctx.data(|d| {
+		d.get_temp::<bool>(about_id()).unwrap_or(false)
+			|| d.get_temp::<(settings::Defaults, String)>(options_id()).is_some()
+	})
 }
 
 /// About and Options. `analysis`: this program reads data, so Options also

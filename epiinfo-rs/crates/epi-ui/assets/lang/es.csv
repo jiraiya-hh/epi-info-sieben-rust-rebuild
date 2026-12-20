@@ -886,3 +886,13 @@ NEW,NUEVO,review
 New in Sieben 0.1.19,Nuevo en Sieben 0.1.19,review
 "New in 0.1.19: rates per population, smoothing, hotspots, facilities","Nuevo en 0.1.19: tasas por población, suavizado, puntos calientes y centros de salud",review
 "New in 0.1.19: facilities, buffers, rings around groups","Nuevo en 0.1.19: centros de salud, zonas de influencia y anillos alrededor de grupos",review
+Show time per command,Mostrar el tiempo por comando,review
+Stopping… {seconds} s,Deteniendo… {seconds} s,review
+Running {command} (line {line})… {seconds} s,Ejecutando {command} (línea {line})… {seconds} s,review
+Running… {seconds} s,Ejecutando… {seconds} s,review
+Ran 1 command in {seconds} s,Se ejecutó 1 comando en {seconds} s,review
+Ran {count} commands in {seconds} s,Se ejecutaron {count} comandos en {seconds} s,review
+"Stopped after {count} of {total} commands, {seconds} s","Detenido tras {count} de {total} comandos, {seconds} s",review
+Stopped at an error after {seconds} s.,Se detuvo por un error después de {seconds} s.,review
+Syntax error after {seconds} s. See Output.,Error de sintaxis después de {seconds} s. Consulte la salida.,review
+Could not save defaults: {error},No se pudieron guardar las opciones predeterminadas: {error},review

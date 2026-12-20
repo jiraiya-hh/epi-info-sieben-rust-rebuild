@@ -17,6 +17,13 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next release notes (draft)
+
+- Analysis shows the current command and elapsed time while running and summarizes the run when it ends.
+- Stop an Analysis run between commands with Stop or the Esc or Ctrl+. shortcut.
+- Use Tools → Show time per command or SET TIMING = ON to include each command’s time in Analysis output.
+- Run a program with `epi run --timing` to see command times and the total.
+
 ## Release notes for 0.1.19
 
 A Dashboard you can arrange, epidemiology on the map, and a quick look at

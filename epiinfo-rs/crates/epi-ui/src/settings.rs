@@ -29,6 +29,7 @@ pub struct Defaults {
 	pub missing: String,
 	pub percents: bool,
 	pub include_missing: bool,
+	pub timing: bool,
 	pub statistics: String,
 	pub records: String,
 	/// "" (English), a built-in language ("es", "fr", "pt"), or the path
@@ -45,6 +46,7 @@ impl Default for Defaults {
 			missing: "(.)".into(),
 			percents: true,
 			include_missing: false,
+			timing: false,
 			statistics: "Complete".into(),
 			records: "Undeleted".into(),
 			language: String::new(),
@@ -86,6 +88,7 @@ mod tests {
 			serde_json::from_str(r#"{"yes":"Present","percents":false}"#).unwrap();
 		assert_eq!(options.yes, "Present");
 		assert!(!options.percents);
+		assert!(!options.timing);
 		assert_eq!(options.no, "No");
 		assert_eq!(options.folder, "~/Documents/EpiInfo");
 		let saved = serde_json::to_vec(&options).unwrap();

@@ -86,6 +86,15 @@ pub fn app_bar(
 	name: impl Into<eframe::egui::RichText>,
 	left: impl FnOnce(&mut eframe::egui::Ui),
 ) {
+	app_bar_with_tools(ui, name, left, |_| {});
+}
+
+pub fn app_bar_with_tools(
+	ui: &mut eframe::egui::Ui,
+	name: impl Into<eframe::egui::RichText>,
+	left: impl FnOnce(&mut eframe::egui::Ui),
+	tools: impl FnOnce(&mut eframe::egui::Ui),
+) {
 	use eframe::egui;
 	ui.horizontal(|ui| {
 		ui.heading(name);
@@ -93,7 +102,7 @@ pub fn app_bar(
 		left(ui);
 		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 			fonts::display_menu(ui);
-			options::menus(ui);
+			options::menus_with_tools(ui, tools);
 		});
 	});
 }

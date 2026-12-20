@@ -153,6 +153,8 @@ pub struct Session {
 	/// Text output so far.
 	pub output: String,
 	pub timing: bool,
+	/// Windows opt in to the byte ranges of the timing lines.
+	pub timing_output: Option<Vec<std::ops::Range<usize>>>,
 	progress: Option<Arc<Progress>>,
 	/// Windows opt in to structured FREQ and MEANS tables alongside the plain report.
 	pub frequency_output: Option<Vec<report::FrequencyOutput>>,
@@ -432,7 +434,11 @@ impl Session {
 				return Err(error);
 			}
 			if let Some(started) = started.filter(|_| self.timing) {
+				let offset = self.output.len();
 				self.say(format!("  ({} s)\n", elapsed_seconds(started.elapsed())));
+				if let Some(ranges) = &mut self.timing_output {
+					ranges.push(offset..self.output.len());
+				}
 			}
 			if let Some(p) = &progress {
 				p.completed.store(index + 1, Relaxed);
