@@ -4,6 +4,43 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.18
+
+Fixes from a tester on macOS and from daily use: nothing typed is lost,
+Epi Info 7 forms keep their layout, and numbers read the same way
+everywhere.
+
+- Analysis asks to save an unsaved program before it closes, and keeps
+  what you type in a recovery file that comes back the next time.
+- Epi Info 7 forms keep their designed layout in the Form Designer and in
+  Enter, even when a field carries no Sieben placement mark.
+- p-values are written as R writes them everywhere: 0.02134, 1.23e-05,
+  < 2.2e-16.
+- MEANS shows each group's mean with its 95% confidence interval, and the
+  t-test names its groups ("No minus Yes").
+- A 2 x 2 table with a zero cell says why the cross-product odds ratio is
+  Undefined while the MLE one is Infinity.
+- Analysis: Graphs come before Statistics; Normal Q-Q is in Graphs;
+  Linear Regression has a tick for residual plots. The predictor list says
+  "tick one or more", shows what is in the model, and has a search box.
+- Analysis: Heading, Note, Save output to a file, Run another program,
+  Ask a question and Settings open small windows with plain words.
+- Printed output keeps a table, a list or a graph whole on one page when
+  it fits.
+- Enter shows dates in the order set in Display, names an impossible date
+  (31/02/2020) as you leave the box, and warns, gently, about a date after
+  today. Dates from Access are stored as the day only.
+- Form Designer: Align in column lines up the boxes as well as the
+  questions; the field-type menu opens in front of the New field card.
+- Dashboard: the variable list is taller and has a search box. Column
+  charts have wider bars, bigger labels and the count on each bar.
+- StatCalc: Print and Save as picture are buttons above the result.
+- Times are local, not UTC (Dashboard "Updated", Enter's Now button).
+- Create Maps opens while the Dashboard is open.
+- macOS: Cmd-W and Cmd-Q close the window. Every program's Help has the
+  User guide and the Command reference. The Mac notes say how to let the
+  epi command-line tool run.
+
 ## Release notes for 0.1.17
 
 Small things asked for while using it: pickers where you had to type, a
