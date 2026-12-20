@@ -282,7 +282,9 @@ fn radius_zones_need_a_centre_group() {
 
 #[test]
 fn facilities_on_points_and_shaded_areas() {
-	let dir = PathBuf::from("/tmp/codex-gis1").join(format!("map-{}", std::process::id()));
+	let dir = std::env::temp_dir()
+		.join("epi-gis-tests")
+		.join(format!("map-{}", std::process::id()));
 	std::fs::create_dir_all(&dir).unwrap();
 	let csv = dir.join("facilities.csv");
 	std::fs::write(&csv, "lat,lon,label\n19,97,West site\n20,98,East site\n91,98,Skipped\n")
@@ -308,7 +310,9 @@ fn facilities_on_points_and_shaded_areas() {
 #[test]
 fn nearest_facility_distance_and_name() {
 	use epi_data::ColumnData;
-	let dir = PathBuf::from("/tmp/codex-gis1").join(format!("nearest-{}", std::process::id()));
+	let dir = std::env::temp_dir()
+		.join("epi-gis-tests")
+		.join(format!("nearest-{}", std::process::id()));
 	std::fs::create_dir_all(&dir).unwrap();
 	std::fs::write(dir.join("cases.csv"), "LAT,LON,DistKm\n0,0,7\n0,3,8\n,2,9\n").unwrap();
 	std::fs::write(dir.join("sites.csv"), "lat,lon,label\n0,1,West\n0,3.5,East\n").unwrap();

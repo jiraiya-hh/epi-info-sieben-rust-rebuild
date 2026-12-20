@@ -110,8 +110,9 @@ mod tests {
 
 	#[test]
 	fn reads_csv_and_geojson() {
-		let dir =
-			Path::new("/tmp/codex-gis1").join(format!("sites-{}", std::process::id()));
+		let dir = std::env::temp_dir()
+			.join("epi-gis-tests")
+			.join(format!("sites-{}", std::process::id()));
 		std::fs::create_dir_all(&dir).unwrap();
 		let csv = dir.join("facilities.csv");
 		std::fs::write(&csv, "LAT,Lng,Name\n1,2,Clinic\nbad,3,Skip\n4,5,\n").unwrap();
