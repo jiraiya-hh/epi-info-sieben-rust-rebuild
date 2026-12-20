@@ -429,6 +429,7 @@ pub struct MapAreasSpec {
 	pub population: Option<String>,
 	pub per: u32,
 	pub smooth: bool,
+	pub hotspots: bool,
 	pub dot_value: Option<usize>,
 	pub title: Option<String>,
 	pub background: bool,
@@ -527,6 +528,7 @@ struct MapOptions {
 	population: Option<String>,
 	per: Option<u32>,
 	smooth: bool,
+	hotspots: bool,
 	dot_value: Option<usize>,
 	title: Option<String>,
 	background: bool,
@@ -1705,6 +1707,12 @@ impl Parser {
 				}
 				self.validate_population(line, &agg, &opts)?;
 				let dots = agg.eq_ignore_ascii_case("DOTS");
+				if dots && opts.hotspots {
+					return Err(self.err_at(
+						line,
+						"HOTSPOTS goes with shaded areas".into(),
+					));
+				}
 				if dots != opts.dot_value.is_some() {
 					let message = if dots {
 						"MAP DOTS needs DOTVALUE = a positive whole number"
@@ -1730,6 +1738,7 @@ impl Parser {
 					population: opts.population,
 					per: opts.per.unwrap_or(1000),
 					smooth: opts.smooth,
+					hotspots: opts.hotspots,
 					dot_value: opts.dot_value,
 					title: opts.title,
 					background: opts.background,
@@ -1776,6 +1785,9 @@ impl Parser {
 		mut m: MapPointsSpec,
 		o: MapOptions,
 	) -> Result<Stmt, ParseError> {
+		if o.hotspots {
+			return Err(self.err_at(line, "HOTSPOTS goes with shaded areas".into()));
+		}
 		if o.population.is_some() || o.per.is_some() || o.smooth {
 			return Err(self.err_at(
 				line,
@@ -1937,6 +1949,7 @@ impl Parser {
 			population: None,
 			per: 1000,
 			smooth: false,
+			hotspots: false,
 			dot_value: None,
 			title: None,
 			background: false,
@@ -1952,6 +1965,10 @@ impl Parser {
 		while !self.at_eol() {
 			let k = self.ident("an option (DENOMINATOR = var, TITLETEXT = \"...\", BACKGROUND = STREETS, CLUSTER)")?.to_ascii_uppercase();
 			if k == "RUNSILENT" {
+				continue;
+			}
+			if k == "HOTSPOTS" {
+				o.hotspots = true;
 				continue;
 			}
 			if k == "SMOOTH" {

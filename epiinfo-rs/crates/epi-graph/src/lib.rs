@@ -107,6 +107,7 @@ pub struct MapPlot {
 	pub points: Vec<MapPoint>,
 	/// Shading classes, light to dark ("0.0 – 5.2"); empty: areas unshaded.
 	pub classes: Vec<String>,
+	pub diverging: bool,
 	/// Point groups (one colour each); fewer than 2: one colour, no legend.
 	pub groups: Vec<String>,
 	/// A line under the map ("8 counties without data").
@@ -175,6 +176,18 @@ fn seq(dark: bool, k: usize, n: usize) -> &'static str {
 	let ramp = if dark { &SEQ_DARK } else { &SEQ_LIGHT };
 	let start = 5usize.saturating_sub(n.max(1));
 	ramp[(start + k).min(4)]
+}
+
+fn area_color(m: &MapPlot, dark: bool, k: usize) -> &'static str {
+	const LIGHT: [&str; 7] =
+		["#17509a", "#3d79b8", "#8ab9e3", "#c9c9c9", "#ec9c91", "#ce5147", "#9c211c"];
+	const DARK: [&str; 7] =
+		["#4794db", "#3778b2", "#2c597e", "#a9a9a9", "#8d4b45", "#bf6154", "#ef8171"];
+	if m.diverging {
+		(if dark { DARK } else { LIGHT })[k]
+	} else {
+		seq(dark, k, m.classes.len())
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -546,7 +559,7 @@ fn map_areas(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView, dark: boo
 			ring_path(&mut d, ring, view);
 		}
 		let fill = match a.class {
-			Some(k) => seq(dark, k, m.classes.len()),
+			Some(k) => area_color(m, dark, k),
 			None if m.classes.is_empty() => {
 				if dark {
 					"#262625"
@@ -706,7 +719,7 @@ fn draw_map(
 		.unwrap();
 	}
 	for (k, label) in m.classes.iter().enumerate() {
-		writeln!(o, r#"<rect x="{x:.1}" y="{:.1}" width="14" height="12" rx="2" fill="{}"/><text x="{:.1}" y="{ly:.1}" {font} font-size="12" fill="{}">{}</text>"#, ly - 10.0, seq(dark, k, m.classes.len()), x + 19.0, p.ink2, esc(label)).unwrap();
+		writeln!(o, r#"<rect x="{x:.1}" y="{:.1}" width="14" height="12" rx="2" fill="{}"/><text x="{:.1}" y="{ly:.1}" {font} font-size="12" fill="{}">{}</text>"#, ly - 10.0, area_color(m, dark, k), x + 19.0, p.ink2, esc(label)).unwrap();
 		x += text_w(label, 12.0) + 34.0;
 	}
 	if !m.classes.is_empty() && m.areas.iter().any(|a| a.class.is_none()) {

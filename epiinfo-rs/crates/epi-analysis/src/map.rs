@@ -57,6 +57,7 @@ pub struct MapSummary {
 	/// (area, value) for the areas with data, largest first.
 	pub values: Vec<(String, f64)>,
 	pub areas: usize,
+	pub(crate) hotspots: Option<String>,
 	pub country_counts: Option<[usize; 3]>,
 	/// Data keys that matched no area.
 	pub unmatched: Vec<String>,
@@ -323,6 +324,7 @@ fn agg_value(agg: Agg, rate: bool, a: &[f64; 5]) -> f64 {
 pub struct MapLook<'a> {
 	pub title: Option<&'a str>,
 	pub background: bool,
+	pub hotspots: bool,
 }
 
 /// How records meet areas: the data's `key` column matches the areas'
@@ -374,7 +376,7 @@ pub(crate) fn area_map_with_rate(
 	look: MapLook,
 ) -> Result<(Chart, MapSummary), String> {
 	let AreaJoin { key, shapes, feature_key } = join;
-	let MapLook { title, background } = look;
+	let MapLook { title, background, .. } = look;
 	let col = |n: &str| {
 		data.column(n).ok_or_else(|| format!("there is no variable called \"{n}\""))
 	};
@@ -427,17 +429,13 @@ pub(crate) fn area_map_with_rate(
 	for (i, f) in features.iter().enumerate() {
 		let (fk, name) = area_key(f, i, countries, feature_key);
 		let g = groups.iter().position(|g| g.0 == fk && !fk.is_empty());
-		let val = g.map(|g| value(&groups[g].2));
-		let val = if let Some(rate) = rate {
-			let population = f
-				.prop(rate.attribute)
-				.and_then(|p| p.trim().parse::<f64>().ok())
-				.filter(|p| p.is_finite() && *p > 0.0);
-			populations.push(population.map(|p| (val.unwrap_or(0.0), p)));
-			None
-		} else {
-			val.filter(|x| x.is_finite())
-		};
+		let val = feature_value(
+			f,
+			g.map(|g| value(&groups[g].2)),
+			rate,
+			&mut populations,
+			look.hotspots && denominator.is_none(),
+		);
 		if let Some(g) = g {
 			used[g] = true;
 		}
@@ -463,8 +461,33 @@ pub(crate) fn area_map_with_rate(
 			.unwrap_or_else(|| area_title(agg, var, denominator, key))
 	});
 	let note = area_note(&summary, &populations);
-	let plot = shaded_plot(areas, &vals, note, background, geo);
+	let mut plot = shaded_plot(areas, &vals, note, background, geo);
+	let title = if look.hotspots {
+		summary.hotspots = Some(crate::hotspots::shade(&mut plot, &vals));
+		format!("Hotspots of {title} (Getis-Ord Gi*)")
+	} else {
+		title
+	};
 	Ok((map_chart(title, plot), summary))
+}
+
+fn feature_value(
+	feature: &epi_map::Feature,
+	value: Option<f64>,
+	rate: Option<PopulationRate>,
+	populations: &mut Vec<Option<(f64, f64)>>,
+	zero_missing: bool,
+) -> Option<f64> {
+	if let Some(rate) = rate {
+		let population = feature
+			.prop(rate.attribute)
+			.and_then(|p| p.trim().parse::<f64>().ok())
+			.filter(|p| p.is_finite() && *p > 0.0);
+		populations.push(population.map(|p| (value.unwrap_or(0.0), p)));
+		None
+	} else {
+		value.or(zero_missing.then_some(0.0)).filter(|x| x.is_finite())
+	}
 }
 
 fn area_note(summary: &MapSummary, populations: &[Option<(f64, f64)>]) -> String {
@@ -541,6 +564,7 @@ fn shaded_plot(
 	);
 	MapPlot {
 		sites: Vec::new(),
+		diverging: false,
 		areas,
 		rings: Vec::new(),
 		points: Vec::new(),
@@ -562,7 +586,7 @@ pub fn point_map(
 	look: MapLook,
 	cluster: bool,
 ) -> Result<(Chart, MapSummary), String> {
-	let MapLook { title, background } = look;
+	let MapLook { title, background, .. } = look;
 	let col = |n: &str| {
 		data.column(n).ok_or_else(|| format!("there is no variable called \"{n}\""))
 	};
@@ -634,6 +658,7 @@ pub fn point_map(
 		street_map(background, true, points.iter().map(|q| (q.x, q.y)), &mut note);
 	let plot = MapPlot {
 		sites: Vec::new(),
+		diverging: false,
 		areas,
 		rings: Vec::new(),
 		points,

@@ -411,3 +411,26 @@ fn facility_buffers_count_records_in_both_rings() {
 	.unwrap_err();
 	assert!(error.message.contains("either RADIUSGROUP or FACILITIES"));
 }
+
+#[test]
+fn hotspots_are_only_for_shaded_areas() {
+	for cmd in [
+		"MAP POINTS LAT LON HOTSPOTS",
+		"MAP DOTS(ID) AREA :: {areas.geojson} : name DOTVALUE=1 HOTSPOTS",
+	] {
+		assert!(parse(cmd).is_err(), "{cmd}");
+	}
+	let s = run("READ {cases_gps.csv}\nMAP COUNT(ID) VILLAGE :: {villages.geojson} : name HOTSPOTS\n").unwrap();
+	let map = plot(&s, 0);
+	assert!(map.diverging);
+	assert_eq!(map.classes.len(), 7);
+	assert_eq!(
+		map.areas.iter().find(|a| a.name == "Shadaw").unwrap().value.as_deref(),
+		Some("0")
+	);
+	assert!(s.graphs[0].title.starts_with("Hotspots of "));
+	assert!(s.output.contains("| Value | Gi* z | Class"));
+	assert!(s.output.contains("some will look significant by chance"));
+	let svg = epi_graph::svg(&s.graphs[0], epi_graph::Theme::Light, 900.0, 480.0);
+	assert!(svg.contains("Hot 99%") && svg.contains("Cold 99%"));
+}

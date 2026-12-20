@@ -65,6 +65,60 @@ pub fn local_g_star(values: &[Option<f64>], neighbours: &[Vec<usize>]) -> Vec<Op
 		.collect()
 }
 
+const CLASSES: [&str; 7] =
+	["Cold 99%", "Cold 95%", "Cold 90%", "Not significant", "Hot 90%", "Hot 95%", "Hot 99%"];
+
+fn class(z: f64) -> usize {
+	if z <= -2.58 {
+		0
+	} else if z <= -1.96 {
+		1
+	} else if z <= -1.65 {
+		2
+	} else if z < 1.65 {
+		3
+	} else if z < 1.96 {
+		4
+	} else if z < 2.58 {
+		5
+	} else {
+		6
+	}
+}
+
+pub(crate) fn shade(plot: &mut epi_graph::MapPlot, values: &[(usize, f64)]) -> String {
+	use std::fmt::Write as _;
+
+	let rings: Vec<_> = plot.areas.iter().map(|area| area.rings.clone()).collect();
+	let neighbours = queen_neighbours(&rings);
+	let mut x = vec![None; rings.len()];
+	for &(i, value) in values {
+		x[i] = Some(value);
+	}
+	let scores = local_g_star(&x, &neighbours);
+	plot.diverging = true;
+	plot.classes = CLASSES.map(str::to_owned).to_vec();
+	let mut order: Vec<_> = (0..x.len()).collect();
+	order.sort_by(|&i, &j| scores[j].partial_cmp(&scores[i]).unwrap());
+	let width = plot.areas.iter().map(|a| a.name.chars().count()).max().unwrap_or(0).max(4);
+	let mut text = format!("  {:<width$} | Value | Gi* z | Class\n", "Area");
+	for i in order {
+		let area = &mut plot.areas[i];
+		area.class = x[i].map(|_| scores[i].map_or(3, class));
+		let value = area.value.as_deref().unwrap_or("—");
+		let z = scores[i].map_or_else(|| "—".into(), |z| format!("{z:.2}"));
+		let label = match scores[i].map(class) {
+			Some(k) => CLASSES[k],
+			None if x[i].is_none() => "No data",
+			None if neighbours[i].iter().all(|&j| x[j].is_none()) => "No neighbours",
+			None => "Undefined",
+		};
+		writeln!(text, "  {:<width$} | {value} | {z} | {label}", area.name).unwrap();
+	}
+	text.push_str("  Gi* compares each area and its neighbours with the whole map. With many areas some will look significant by chance.\n");
+	text
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
 	use super::*;
@@ -131,6 +185,17 @@ pub(crate) mod tests {
 			.fold(0.0, f64::max);
 		eprintln!("Maximum relative difference from R: {error:.3e}");
 		assert!(error < 1e-9);
+	}
+
+	#[test]
+	fn class_breaks_and_grid() {
+		assert_eq!(
+			[-2.58, -1.96, -1.65, 0., 1.65, 1.96, 2.58].map(class),
+			[0, 1, 2, 3, 4, 5, 6]
+		);
+		let z = local_g_star(&VALUES.map(Some), &queen_neighbours(&grid()));
+		let classes: Vec<_> = z.into_iter().flatten().map(class).collect();
+		assert_eq!(classes, [6, 6, 3, 3, 6, 5, 3, 2, 3, 3, 3, 2, 3, 3, 2, 3]);
 	}
 
 	#[test]

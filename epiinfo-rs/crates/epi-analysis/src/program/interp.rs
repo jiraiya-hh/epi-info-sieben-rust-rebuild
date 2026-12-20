@@ -3006,7 +3006,12 @@ impl Session {
 		};
 		let a = crate::map::Agg::parse(agg).expect("checked by the parser");
 		let join = crate::map::AreaJoin { key, shapes: &path, feature_key };
-		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
+		let look = crate::map::MapLook {
+			title: title.as_deref(),
+			background: *background,
+			..Default::default()
+		};
+		let look = crate::map::MapLook { hotspots: spec.hotspots, ..look };
 		let result = match dot_value {
 			Some(n) => crate::map_extras::dot_map(&cur, var, *n, join, look),
 			None => crate::map::area_map_with_rate(
@@ -3047,9 +3052,13 @@ impl Session {
 			}
 			self.add_facilities(line, &mut chart, file, facility_name.as_deref())?;
 		}
-		let t = area_summary(&chart.title, &sum, key);
-		self.say(t);
-		self.add_graph(chart);
+		if let Some(table) = sum.hotspots {
+			self.add_graph(chart);
+			self.say(table);
+		} else {
+			self.say(area_summary(&chart.title, &sum, key));
+			self.add_graph(chart);
+		}
 		Ok(())
 	}
 
@@ -3077,7 +3086,11 @@ impl Session {
 				epi_data::resolve(&self.base_dir, s)
 			}
 		});
-		let look = crate::map::MapLook { title: title.as_deref(), background: *background };
+		let look = crate::map::MapLook {
+			title: title.as_deref(),
+			background: *background,
+			..Default::default()
+		};
 		let result = match radius.filter(|_| facilities.is_none()) {
 			Some(km) => crate::map_extras::radius_map(
 				&cur,
