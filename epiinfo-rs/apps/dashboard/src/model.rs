@@ -649,6 +649,13 @@ impl Dashboard {
 		self.cards.iter().position(|c| c.place == last)
 	}
 
+	pub fn reset_places(&mut self) {
+		for card in &mut self.cards {
+			card.place = None;
+		}
+		self.place_cards();
+	}
+
 	fn sort_cards(&mut self) {
 		self.cards.sort_by_key(|c| c.place.map(|p| (p.row, p.col)));
 	}

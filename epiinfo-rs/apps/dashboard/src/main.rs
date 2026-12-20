@@ -559,6 +559,10 @@ impl App {
 				self.save_file();
 			}
 			ui.menu_button(tr("More"), |ui| {
+				if ui.button(tr("Auto-arrange")).clicked() {
+					self.dash.reset_places();
+					ui.close();
+				}
 				if ui.button(tr("Save as…")).clicked() {
 					let ctx = ui.ctx().clone();
 					self.choose(&ctx, "save");
@@ -1679,7 +1683,11 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 	let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
 	let mut body = String::new();
 	for (c, o) in d.cards.iter().zip(&r.cards) {
-		body.push_str(&format!("<section><h2>{}</h2>", esc(&c.title())));
+		let (col, w) = c.place.map_or((1, 6), |p| (p.col + 1, p.w));
+		body.push_str(&format!(
+			"<section style=\"grid-column: {col} / span {w}\"><h2>{}</h2>",
+			esc(&c.title())
+		));
 		if !c.filter.trim().is_empty() {
 			body.push_str(&format!(
 				"<p class=\"meta\">where {}</p>",
@@ -1711,7 +1719,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 		format!(" · filter: {}", esc(d.filter.trim()))
 	};
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 16px; }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }}\n@media print, (width < 900px) {{ .grid {{ grid-template-columns: 1fr; }} .grid section {{ grid-column: 1 !important; }} }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
 		esc(&source),
 		r.shown,
 		r.total,
@@ -2173,6 +2181,7 @@ mod tests {
 			.join("../../crates/epi-analysis/tests");
 		let mut chart = Card::new(Kind::Chart);
 		chart.a = "VILLAGE".into();
+		chart.place = Some(Place { col: 7, row: 0, w: 5, h: 6 });
 		let d = Dashboard {
 			source: "cases.csv".into(),
 			cards: vec![Card { a: "ILL".into(), ..Card::new(Kind::Frequency) }, chart],
@@ -2183,6 +2192,9 @@ mod tests {
 		assert!(html.starts_with("<!doctype html>")
 			&& html.contains("<h2>Frequency of ILL</h2>")
 			&& html.contains("<figure><svg"));
+		assert!(html.contains("grid-template-columns: repeat(12, 1fr)"));
+		assert!(html.contains("grid-column: 8 / span 5"));
+		assert!(html.contains("@media print, (width < 900px)"));
 		assert!(html.contains("4 of 4 records"));
 	}
 

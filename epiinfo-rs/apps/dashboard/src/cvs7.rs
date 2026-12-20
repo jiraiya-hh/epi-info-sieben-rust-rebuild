@@ -6,7 +6,7 @@
 //! bottom, then left to right). The rest are listed by name and place, so
 //! whoever owns the report can see what still needs rebuilding.
 
-use crate::model::{Card, Dashboard, How, Kind, Recode};
+use crate::model::{Card, Dashboard, How, Kind, Place, Recode};
 use roxmltree::Node;
 use std::path::Path;
 
@@ -32,13 +32,13 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 	let mut gadgets: Vec<Node> = child(root, "Gadgets")
 		.map(|g| g.children().filter(Node::is_element).collect())
 		.unwrap_or_default();
-	let at = |g: &Node, a: &str| {
-		g.attribute(a).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0)
-	};
 	gadgets.sort_by(|x, y| {
-		(at(x, "top"), at(x, "left"))
-			.partial_cmp(&(at(y, "top"), at(y, "left")))
+		(coordinate(*x, "top"), coordinate(*x, "left"))
+			.partial_cmp(&(coordinate(*y, "top"), coordinate(*y, "left")))
 			.unwrap_or(std::cmp::Ordering::Equal)
+	});
+	let span = gadgets.iter().fold(1200.0_f64, |span, &g| {
+		span.max(coordinate(g, "left") + dimension(g, "width").unwrap_or(0.0))
 	});
 	// EI7 group fields (Group_Symptoms) stand for their member fields
 	let uses_groups =
@@ -51,18 +51,45 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 		Default::default()
 	};
 	for g in gadgets {
-		let cards = cards(g, &groups);
+		let mut cards = cards(g, &groups);
 		if cards.is_empty() {
 			left_out.push(format!(
 				"{} at {:.0}, {:.0} (left, top) has no Sieben card yet.",
 				gadget_name(g),
-				at(&g, "left"),
-				at(&g, "top")
+				coordinate(g, "left"),
+				coordinate(g, "top")
 			));
+		}
+		let place = gadget_place(g, span / 12.0);
+		for card in &mut cards {
+			card.place = Some(place);
 		}
 		dash.cards.extend(cards);
 	}
+	if !dash.settle_places(None) {
+		dash.reset_places();
+	}
 	Ok(Read { dash, left_out })
+}
+
+fn coordinate(g: Node, attr: &str) -> f64 {
+	g.attribute(attr).and_then(pixel_value).unwrap_or(0.0)
+}
+
+fn pixel_value(value: &str) -> Option<f64> {
+	value.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0)
+}
+
+fn dimension(g: Node, name: &str) -> Option<f64> {
+	pixel_value(&text(g, name)).or_else(|| g.attribute(name).and_then(pixel_value))
+}
+
+fn gadget_place(g: Node, step: f64) -> Place {
+	let w = dimension(g, "width").map_or(6, |v| (v / step).round().clamp(3.0, 12.0) as u8);
+	let h = dimension(g, "height").map_or(10, |v| (v / 40.0).round().max(4.0) as u16);
+	let col = ((coordinate(g, "left") / step).round() as u8).min(12 - w);
+	let row = ((coordinate(g, "top") / 40.0).round() as u16).min(u16::MAX - h);
+	Place { col, row, w, h }
 }
 
 /// The project, form, filters and recodes in an Epi Info 7 helper block.
@@ -525,6 +552,24 @@ mod tests {
     <lineListGadget top="1200" left="76" gadgetType="EpiDashboard.LineListControl"><listFields><listField>Age</listField><listField>Sex</listField></listFields></lineListGadget>
   </Gadgets>
 </DashboardCanvas>"#;
+
+	#[test]
+	fn oswego_gadgets_keep_their_columns_and_sizes() {
+		let projects = std::env::var_os("EPI_SAMPLES").map_or_else(
+			|| {
+				Path::new(env!("CARGO_MANIFEST_DIR"))
+					.join("../../../cdc-epi-info-7/Epi.Core/Projects")
+			},
+			std::path::PathBuf::from,
+		);
+		let path = projects.join("Sample/Oswego.cvs7");
+		let xml = std::fs::read_to_string(&path).unwrap();
+		let r = read(&xml, &path).unwrap();
+		let places: Vec<_> = r.dash.cards.iter().map(|c| c.place.unwrap()).collect();
+		assert_eq!(places[0], Place { col: 1, row: 0, w: 5, h: 8 });
+		assert_eq!(places[1], Place { col: 6, row: 0, w: 6, h: 10 });
+		assert!(places.windows(2).all(|p| (p[0].row, p[0].col) <= (p[1].row, p[1].col)));
+	}
 
 	#[test]
 	fn reads_cards_in_order_filters_and_recodes() {

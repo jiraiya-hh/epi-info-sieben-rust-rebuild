@@ -21,6 +21,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - Dashboard cards can be moved by their titles and resized from the bottom-right corner.
 - Saved dashboards keep their card layout, and narrow windows show cards in one column.
+- Choose Auto-arrange in the Dashboard’s More menu to put cards back at their default sizes.
+- Dashboard web pages use the saved card widths on wide screens and one column on smaller screens and in print.
+- Epi Info 7 dashboards use gadget positions and sizes from the original file.
 
 ## Release notes for 0.1.18
 
