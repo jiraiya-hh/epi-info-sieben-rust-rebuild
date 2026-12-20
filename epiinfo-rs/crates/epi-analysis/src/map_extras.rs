@@ -153,6 +153,12 @@ pub fn haversine(a: (f64, f64), b: (f64, f64)) -> f64 {
 	2.0 * EARTH_KM * h.sqrt().min(1.0).asin()
 }
 
+/// Arithmetic mean of latitude and longitude for a nonempty group.
+pub(crate) fn centre(points: impl Iterator<Item = (f64, f64)>, count: usize) -> (f64, f64) {
+	let (lat, lon) = points.fold((0.0, 0.0), |(y, x), (lat, lon)| (y + lat, x + lon));
+	(lat / count as f64, lon / count as f64)
+}
+
 /// A 64-vertex ring at a true distance from (latitude, longitude).
 fn radius_ring(centre: (f64, f64), km: f64) -> Vec<(f64, f64)> {
 	const EARTH_KM: f64 = 6371.0088;

@@ -241,6 +241,7 @@ pub enum Stmt {
 	/// `cluster`: nearby records as one circle with their number.
 	MapPoints(MapPointsSpec),
 	Nearest(NearestSpec),
+	Clusters(ClustersSpec),
 	/// MATCH exposure outcome MATCHVAR = set variable(s)
 	Match {
 		exposure: String,
@@ -452,6 +453,18 @@ pub struct MapPointsSpec {
 	pub radius_group: Option<String>,
 	pub facilities: Option<String>,
 	pub facility_name: Option<String>,
+}
+
+/// Fields of the CLUSTERS command.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClustersSpec {
+	pub output: String,
+	pub lat: String,
+	pub lon: String,
+	pub date: String,
+	pub km: f64,
+	pub days: i64,
+	pub min_cases: usize,
 }
 
 /// NEAREST distance [name] = latitude longitude :: {facilities}.
@@ -1371,6 +1384,7 @@ impl Parser {
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),
 			"MAP" => self.parse_map(line),
 			"NEAREST" => self.parse_nearest(line),
+			"CLUSTERS" => self.parse_clusters(line),
 			"MATCH" => self.parse_match(line),
 			"DIALOG" => self.parse_dialog(line),
 			"SET" => self.parse_set(line),
@@ -1825,6 +1839,60 @@ impl Parser {
 		m.facilities = o.facilities;
 		m.facility_name = o.facility_name;
 		Ok(Stmt::MapPoints(m))
+	}
+
+	fn parse_clusters(&mut self, line: usize) -> Result<Stmt, ParseError> {
+		let output = self.ident("the cluster ID variable")?;
+		self.expect_op("=")?;
+		let lat = self.ident("the latitude variable")?;
+		let lon = self.ident("the longitude variable")?;
+		let date = self.ident("the date variable")?;
+		let (mut km, mut days, mut min_cases) = (None, None, None);
+		while !self.at_eol() {
+			let key = self.ident("KM, DAYS or MINCASES")?.to_ascii_uppercase();
+			self.expect_op("=")?;
+			let Some(Tok::Num(value)) = self.next() else {
+				return Err(self.err_at(line, format!("{key} needs a number")));
+			};
+			match key.as_str() {
+				"KM" if km.is_none() && value.is_finite() && value >= 0.0 => {
+					km = Some(value)
+				}
+				"DAYS" if days.is_none()
+					&& (0.0..=f64::from(u32::MAX)).contains(&value)
+					&& value.fract() == 0.0 =>
+				{
+					days = Some(value as i64)
+				}
+				"MINCASES"
+					if min_cases.is_none()
+						&& (1.0..=f64::from(u32::MAX)).contains(&value)
+						&& value.fract() == 0.0 =>
+				{
+					min_cases = Some(value as usize)
+				}
+				_ => {
+					return Err(self.err_at(
+						line,
+						format!(
+							"invalid or repeated CLUSTERS option {key}"
+						),
+					))
+				}
+			}
+		}
+		self.end_line()?;
+		let km = km.ok_or_else(|| self.err_at(line, "CLUSTERS needs KM".into()))?;
+		let days = days.ok_or_else(|| self.err_at(line, "CLUSTERS needs DAYS".into()))?;
+		Ok(Stmt::Clusters(ClustersSpec {
+			output,
+			lat,
+			lon,
+			date,
+			km,
+			days,
+			min_cases: min_cases.unwrap_or(2),
+		}))
 	}
 
 	fn parse_nearest(&mut self, line: usize) -> Result<Stmt, ParseError> {

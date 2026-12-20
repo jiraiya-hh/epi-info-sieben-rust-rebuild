@@ -8,9 +8,9 @@
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
 use super::parser::{
-	BinOp, CoxPhSpec, DefineScope, DisplayFilter, Expr, KmSurvivalSpec, Located, LogisticSpec,
-	MapAreasSpec, MapPointsSpec, NearestSpec, RecodeFrom, RunPgm, Source, Stmt, TablesSpec,
-	TypeoutStyle, WriteSpec,
+	BinOp, ClustersSpec, CoxPhSpec, DefineScope, DisplayFilter, Expr, KmSurvivalSpec, Located,
+	LogisticSpec, MapAreasSpec, MapPointsSpec, NearestSpec, RecodeFrom, RunPgm, Source, Stmt,
+	TablesSpec, TypeoutStyle, WriteSpec,
 };
 use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
@@ -1285,6 +1285,7 @@ impl Session {
 			MapAreas(spec) => self.cmd_map_areas(line, spec)?,
 			MapPoints(spec) => self.cmd_map_points(line, spec)?,
 			Nearest(spec) => self.cmd_nearest(line, mask, spec)?,
+			Clusters(spec) => self.cmd_clusters(line, mask, spec)?,
 			Match { exposure, outcome, match_vars } => {
 				self.cmd_match(line, exposure, outcome, match_vars)?
 			}
@@ -3178,16 +3179,7 @@ impl Session {
 		let (lat, lon) = (column(&spec.lat)?, column(&spec.lon)?);
 		let outputs = std::iter::once(spec.distance.as_str()).chain(spec.name.as_deref());
 		for name in outputs {
-			if self.groups.contains_key(&name.to_ascii_uppercase())
-				|| self.global_kinds
-					.iter()
-					.any(|(n, _)| n.eq_ignore_ascii_case(name))
-				|| self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
-			{
-				return Err(fail(format!(
-					"\"{name}\" cannot be a NEAREST output variable"
-				)));
-			}
+			self.check_record_output(line, name, "NEAREST")?;
 		}
 		let previous_distance = data.column(&spec.distance);
 		let previous_name = spec.name.as_ref().and_then(|name| data.column(name));
@@ -3209,14 +3201,81 @@ impl Session {
 				names[i] = nearest.map(|(_, site)| site.name.clone());
 			}
 		}
-		self.set_nearest_column(&spec.distance, ColumnData::Number(distances), "NUMERIC");
+		self.set_record_output(&spec.distance, ColumnData::Number(distances), "NUMERIC");
 		if let (Some(name), Some(values)) = (&spec.name, names) {
-			self.set_nearest_column(name, ColumnData::Text(values), "TEXT");
+			self.set_record_output(name, ColumnData::Text(values), "TEXT");
 		}
 		Ok(())
 	}
 
-	fn set_nearest_column(&mut self, name: &str, values: ColumnData, kind: &str) {
+	fn cmd_clusters(
+		&mut self,
+		line: usize,
+		mask: &[bool],
+		spec: &ClustersSpec,
+	) -> Result<(), RunError> {
+		use crate::case_clusters::{groups, summary, Case};
+		use crate::facilities::{coordinate, valid_location};
+		use crate::map::num_at;
+
+		self.check_record_output(line, &spec.output, "CLUSTERS")?;
+		let data = self.data(line)?;
+		let column = |name: &str| {
+			data.column(name).ok_or_else(|| RunError {
+				line,
+				message: format!("there is no variable called \"{name}\""),
+			})
+		};
+		let (lat, lon, date) =
+			(column(&spec.lat)?, column(&spec.lon)?, column(&spec.date)?);
+		let previous = data.column(&spec.output);
+		let mut ids: Vec<_> = (0..data.rows())
+			.map(|i| previous.and_then(|c| num_at(&c.data, i)))
+			.collect();
+		let mut records = Vec::new();
+		let mut selected = 0;
+		for row in self.current_rows().filter(|&i| mask[i]) {
+			selected += 1;
+			ids[row] = None;
+			let point = coordinate(&lat.data, row)
+				.zip(coordinate(&lon.data, row))
+				.filter(|&(lat, lon)| valid_location(lat, lon));
+			if let (Some(point), Some(date)) = (point, cluster_date(&date.data, row)) {
+				records.push(Case { row, date, point });
+			}
+		}
+		let groups = groups(&mut records, spec.km, spec.days, spec.min_cases);
+		for (i, group) in groups.iter().enumerate() {
+			for case in group {
+				ids[case.row] = Some((i + 1) as f64);
+			}
+		}
+		self.set_record_output(&spec.output, ColumnData::Number(ids), "NUMERIC");
+		self.say(summary(&groups, selected, spec.km, spec.days));
+		Ok(())
+	}
+
+	fn check_record_output(
+		&self,
+		line: usize,
+		name: &str,
+		command: &str,
+	) -> Result<(), RunError> {
+		if self.groups.contains_key(&name.to_ascii_uppercase())
+			|| self.global_kinds.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
+			|| self.globals.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
+		{
+			return Err(RunError {
+				line,
+				message: format!(
+					"\"{name}\" cannot be a {command} output variable"
+				),
+			});
+		}
+		Ok(())
+	}
+
+	fn set_record_output(&mut self, name: &str, values: ColumnData, kind: &str) {
 		self.defined.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
 		self.defined.push((name.to_string(), Some(kind.to_string())));
 		self.data.as_mut().expect("checked").set_column(Column::new(name, values));
@@ -3595,6 +3654,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
 		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",
 		Stmt::Nearest(_) => "NEAREST",
+		Stmt::Clusters(_) => "CLUSTERS",
 		Stmt::Match { .. } => "MATCH",
 		Stmt::Set(_) => "SET",
 		Stmt::Dialog { .. } => "DIALOG",
@@ -4952,6 +5012,15 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
 
 /// The text under an area map: areas with data, records left out, unmatched keys,
 /// then one line per area with its value.
+fn cluster_date(data: &ColumnData, row: usize) -> Option<Date> {
+	match data {
+		ColumnData::Date(values) => values[row],
+		ColumnData::DateTime(values) => values[row].map(|value| value.date()),
+		ColumnData::Text(values) => values[row].as_deref().and_then(Date::parse),
+		_ => None,
+	}
+}
+
 fn area_summary(title: &str, sum: &crate::map::MapSummary, key: &str) -> String {
 	let mut t =
 		format!("\n  {}\n  {} of {} areas have data", title, sum.values.len(), sum.areas);

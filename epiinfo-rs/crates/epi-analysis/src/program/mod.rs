@@ -9,9 +9,9 @@ pub use interp::{
 	eval, eval_with_notes, holds, Ask, AskKind, Asker, RunError, Session, TypeoutOutput, Val,
 };
 pub use parser::{
-	parse, parse_expr, BinOp, CoxPhSpec, DefineScope, DialogKind, Expr, KmSurvivalSpec,
-	Located, LogisticSpec, MapAreasSpec, MapPointsSpec, NearestSpec, ParseError, RecodeFrom,
-	Stmt, TablesSpec, TypeoutStyle, WriteSpec,
+	parse, parse_expr, BinOp, ClustersSpec, CoxPhSpec, DefineScope, DialogKind, Expr,
+	KmSurvivalSpec, Located, LogisticSpec, MapAreasSpec, MapPointsSpec, NearestSpec,
+	ParseError, RecodeFrom, Stmt, TablesSpec, TypeoutStyle, WriteSpec,
 };
 pub use permanent::{load_permanents, permanent_file, save_permanent_file, settings_dir};
 

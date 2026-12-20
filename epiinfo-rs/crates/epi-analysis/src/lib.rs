@@ -1,6 +1,7 @@
 //! Epi Info Analysis commands on datasets: FREQ first, then TABLES, MEANS,
 //! and the rest (see the README's roadmap).
 
+mod case_clusters;
 pub mod combine;
 pub mod complex;
 pub mod coxph;
