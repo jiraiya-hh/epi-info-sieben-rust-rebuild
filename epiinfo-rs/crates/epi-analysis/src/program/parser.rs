@@ -188,9 +188,10 @@ pub enum Stmt {
 		strata: Option<String>,
 		out: Option<String>,
 	},
-	/// DESCRIBE [var1 var2 … | *]
+	/// DESCRIBE [var1 var2 … | *] [BY group]
 	Describe {
 		vars: Vec<String>,
+		by: Option<String>,
 	},
 	/// Paired t-test and effect size for two measurements on the same records.
 	TTest {
@@ -1450,7 +1451,7 @@ impl Parser {
 			"FREQ" => self.analysis(line, "FREQ"),
 			"TABLES" => self.analysis(line, "TABLES"),
 			"MEANS" => self.analysis(line, "MEANS"),
-			"DESCRIBE" => self.parse_describe(line),
+			"DESCRIBE" => self.parse_describe(),
 			"TTEST" => self.ttest(),
 			"LOGISTIC" => self.model(line, "LOGISTIC"),
 			"REGRESS" => self.model(line, "REGRESS"),
@@ -1595,15 +1596,24 @@ impl Parser {
 		Ok(vars)
 	}
 
-	fn parse_describe(&mut self, line: usize) -> Result<Stmt, ParseError> {
-		let vars = if self.is_op("*") {
+	fn parse_describe(&mut self) -> Result<Stmt, ParseError> {
+		let mut vars = Vec::new();
+		if self.is_op("*") {
 			self.pos += 1;
-			vec!["*".into()]
+			vars.push("*".into());
 		} else {
-			self.display_vars(line, "in DESCRIBE")?
+			while !self.at_eol() && !self.is_kw("BY") {
+				vars.push(self.ident("a variable name")?);
+			}
+		}
+		let by = if self.is_kw("BY") {
+			self.pos += 1;
+			Some(self.ident("a group variable")?)
+		} else {
+			None
 		};
 		self.end_line()?;
-		Ok(Stmt::Describe { vars })
+		Ok(Stmt::Describe { vars, by })
 	}
 
 	/// DISPLAY (one arm of `statement`).

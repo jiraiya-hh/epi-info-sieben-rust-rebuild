@@ -66,7 +66,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
 			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
 			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
-			("DESCRIBE", "Summarise every variable: missing values, spread and top values.", "DESCRIBE *", "DESCRIBE *"),
+			("DESCRIBE", "Summarise every variable: missing values, spread and top values.", "DESCRIBE *\nDESCRIBE Age Weight BY Sex", "DESCRIBE *"),
 			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
 			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
 		],
@@ -2240,7 +2240,8 @@ fn new_badge(ui: &mut egui::Ui, row: &egui::Response, name: &str) {
 	};
 	let mut font = egui::TextStyle::Body.resolve(ui.style());
 	font.size *= 0.75;
-	let color = ui.visuals().selection.bg_fill;
+	font.family = egui::FontFamily::Name(epi_ui::fonts::BOLD.into());
+	let color = ui.visuals().hyperlink_color;
 	let badge = ui.painter().layout_no_wrap(tr("NEW").to_owned(), font, color);
 	let right = ui.max_rect().right() - 2.0;
 	let rect = egui::Rect::from_min_size(

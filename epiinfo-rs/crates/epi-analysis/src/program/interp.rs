@@ -1255,7 +1255,7 @@ impl Session {
 			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
 			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
 			Write(spec) => self.cmd_write(line, spec)?,
-			Describe { vars } => self.cmd_describe(line, vars)?,
+			Describe { vars, by } => self.cmd_describe(line, vars, by.as_deref())?,
 			Means { var, by, weight, strata, out } => {
 				self.cmd_means(line, var, by, weight, strata, out)?
 			}
@@ -2189,9 +2189,14 @@ impl Session {
 		Ok(())
 	}
 
-	fn cmd_describe(&mut self, line: usize, vars: &[String]) -> Result<(), RunError> {
+	fn cmd_describe(
+		&mut self,
+		line: usize,
+		vars: &[String],
+		by: Option<&str>,
+	) -> Result<(), RunError> {
 		let data = self.current(line)?;
-		let text = crate::describe::describe(&data, vars, self.display_date_order)
+		let text = crate::describe::describe(&data, vars, by, self.display_date_order)
 			.map_err(|message| RunError { line, message })?;
 		self.say(text);
 		Ok(())

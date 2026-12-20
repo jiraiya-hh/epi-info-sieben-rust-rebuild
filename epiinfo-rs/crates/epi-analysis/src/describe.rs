@@ -1,5 +1,6 @@
 //! Unweighted summaries of the selected records, by variable type.
-use epi_data::{Column, ColumnData, Dataset, Date, DateOrder, DateTime};
+use crate::values::key;
+use epi_data::{Column, ColumnData, Dataset, Date, DateOrder, DateTime, Kind};
 use epi_stats::means::{describe as number_stats, Descriptives};
 use std::collections::BTreeMap;
 
@@ -10,39 +11,97 @@ const TABLES: &[(&str, &[&str])] = &[
 	("Dates", &["Earliest", "Latest", "Median", "Unique"]),
 ];
 
-pub fn describe(data: &Dataset, vars: &[String], order: DateOrder) -> Result<String, String> {
-	let cols = if vars.is_empty() || vars == ["*"] {
+pub fn describe(
+	data: &Dataset,
+	vars: &[String],
+	by: Option<&str>,
+	order: DateOrder,
+) -> Result<String, String> {
+	let column = |name: &str| {
+		data.column(name).ok_or_else(|| format!("there is no variable called \"{name}\""))
+	};
+	let group = by.map(column).transpose()?;
+	let mut cols = if vars.is_empty() || vars == ["*"] {
 		data.columns.iter().collect::<Vec<_>>()
 	} else {
-		vars.iter()
-			.map(|v| {
-				data.column(v).ok_or_else(|| {
-					format!("there is no variable called \"{v}\"")
-				})
-			})
-			.collect::<Result<_, _>>()?
+		vars.iter().map(|name| column(name)).collect::<Result<_, _>>()?
 	};
-	let mut tables = [vec![], vec![], vec![], vec![]];
-	for col in &cols {
-		let (kind, row) = describe_column(col, order);
-		tables[kind].push(row);
+	if let Some(group) = group {
+		cols.retain(|col| !col.name.eq_ignore_ascii_case(&group.name));
 	}
-	let [a, b, c, d] = tables.each_ref().map(Vec::len);
+	let groups = group.map(|col| group_rows(col, order));
+	let mut tables = [vec![], vec![], vec![], vec![]];
+	let mut counts = [0; 4];
+	for col in &cols {
+		let kind = match col.data.kind() {
+			Kind::Number => 0,
+			Kind::Text => 1,
+			Kind::YesNo => 2,
+			Kind::Date | Kind::DateTime => 3,
+		};
+		counts[kind] += 1;
+		let table = &mut tables[kind];
+		if let Some(groups) = &groups {
+			for (label, rows) in groups {
+				table.push(describe_column(
+					&col.take_rows(rows),
+					Some(label),
+					order,
+				));
+			}
+		} else {
+			table.push(describe_column(col, None, order));
+		}
+	}
+	let [a, b, c, d] = counts;
+	let records = data.rows();
+	let variables = cols.len();
 	let mut out = format!(
-		"\n{} records, {} variables: {a} numbers, {b} text, {c} yes/no, {d} dates\n",
-		data.rows(),
-		cols.len()
+		"\n{records} record{}, {variables} variable{}: {a} number{}, {b} text, {c} yes/no, {d} date{}\n",
+		plural_suffix(records),
+		plural_suffix(variables),
+		plural_suffix(a),
+		plural_suffix(d)
 	);
-	for ((title, columns), rows) in TABLES.iter().zip(tables) {
-		if !rows.is_empty() {
+	for (((title, columns), rows), count) in TABLES.iter().zip(tables).zip(counts) {
+		if count > 0 {
 			out.push_str(&format!("\n  {title}\n"));
-			let header = ["Variable", "Missing", "Complete %"]
+			let header = ["Variable"]
 				.into_iter()
+				.chain(by.map(|_| "Group"))
+				.chain(["Missing", "Complete %"])
 				.chain(columns.iter().copied());
 			write_table(&mut out, header.collect(), &rows);
 		}
 	}
 	Ok(out)
+}
+
+fn plural_suffix(count: usize) -> &'static str {
+	if count == 1 {
+		""
+	} else {
+		"s"
+	}
+}
+
+fn group_rows(col: &Column, order: DateOrder) -> Vec<(String, Vec<usize>)> {
+	let mut keyed: Vec<_> = (0..col.data.len()).map(|row| (key(&col.data, row), row)).collect();
+	keyed.sort_by(|a, b| a.0.cmp(&b.0));
+	keyed.chunk_by(|a, b| a.0 == b.0 || a.0.cmp(&b.0).is_eq())
+		.map(|group| {
+			let first = group[0].1;
+			let label = match &col.data {
+				ColumnData::Date(dates) => dates[first].map(|d| order.write(d)),
+				ColumnData::DateTime(dates) => {
+					dates[first].map(|d| date_time_text(d, order))
+				}
+				_ => col.label(first),
+			}
+			.unwrap_or_else(|| "(missing)".into());
+			(label, group.iter().map(|&(_, row)| row).collect())
+		})
+		.collect()
 }
 
 fn write_table(out: &mut String, header: Vec<&str>, rows: &[Vec<String>]) {
@@ -61,54 +120,47 @@ fn write_table(out: &mut String, header: Vec<&str>, rows: &[Vec<String>]) {
 	}
 }
 
-fn describe_column(col: &Column, order: DateOrder) -> (usize, Vec<String>) {
+fn describe_column(col: &Column, group: Option<&str>, order: DateOrder) -> Vec<String> {
 	let n = col.data.len();
 	let missing = (0..n).filter(|&i| col.data.is_missing(i)).count();
-	let mut row = vec![col.name.clone(), missing.to_string(), percent(n - missing, n)];
-	let (kind, stats) = match &col.data {
+	let mut row = vec![col.name.clone()];
+	row.extend(group.map(str::to_owned));
+	row.extend([missing.to_string(), percent(n - missing, n)]);
+	let stats = match &col.data {
 		ColumnData::Number(values) => {
-			(0, numbers(&values.iter().flatten().copied().collect::<Vec<_>>()))
+			numbers(&values.iter().flatten().copied().collect::<Vec<_>>())
 		}
-		ColumnData::Text(values) => (1, text(values)),
+		ColumnData::Text(values) => text(values),
 		ColumnData::YesNo(values) => {
 			let yes = values.iter().flatten().filter(|&&v| v).count();
 			let complete = n - missing;
 			let no = complete - yes;
-			(
-				2,
-				vec![
-					format!("{yes} ({})", percent(yes, complete)),
-					format!("{no} ({})", percent(no, complete)),
-				],
-			)
+			vec![
+				format!("{yes} ({})", percent(yes, complete)),
+				format!("{no} ({})", percent(no, complete)),
+			]
 		}
-		ColumnData::Date(values) => (
-			3,
-			dates(
-				values,
-				|d| order.write(d),
-				|a, b| Date {
-					days: ((i64::from(a.days) + i64::from(b.days)) / 2) as i32,
-				},
-			),
+		ColumnData::Date(values) => dates(
+			values,
+			|d| order.write(d),
+			|a, b| Date { days: ((i64::from(a.days) + i64::from(b.days)) / 2) as i32 },
 		),
-		ColumnData::DateTime(values) => (
-			3,
-			dates(
-				values,
-				|d| {
-					let (h, m, s) = d.time();
-					format!("{} {h:02}:{m:02}:{s:02}", order.write(d.date()))
-				},
-				|a, b| DateTime {
-					seconds: ((i128::from(a.seconds) + i128::from(b.seconds))
-						/ 2) as i64,
-				},
-			),
+		ColumnData::DateTime(values) => dates(
+			values,
+			|d| date_time_text(d, order),
+			|a, b| DateTime {
+				seconds: ((i128::from(a.seconds) + i128::from(b.seconds)) / 2)
+					as i64,
+			},
 		),
 	};
 	row.extend(stats);
-	(kind, row)
+	row
+}
+
+fn date_time_text(value: DateTime, order: DateOrder) -> String {
+	let (h, m, s) = value.time();
+	format!("{} {h:02}:{m:02}:{s:02}", order.write(value.date()))
 }
 
 fn percent(count: usize, total: usize) -> String {
@@ -247,7 +299,7 @@ mod tests {
 		session.run(&parse("SELECT Age < 10\nDESCRIBE\n").unwrap()).unwrap();
 		let out = &session.output;
 		for text in [
-			"2 records, 5 variables: 2 numbers, 1 text, 1 yes/no, 1 dates",
+			"2 records, 5 variables: 2 numbers, 1 text, 1 yes/no, 1 date",
 			"3.0000",
 			"Hill (2)",
 			"1 (50.0%)",
@@ -260,6 +312,60 @@ mod tests {
 		session.run(&parse("DESCRIBE Place Age\n").unwrap()).unwrap();
 		assert!(session
 			.output
-			.contains("2 records, 2 variables: 1 numbers, 1 text, 0 yes/no, 0 dates"));
+			.contains("2 records, 2 variables: 1 number, 1 text, 0 yes/no, 0 dates"));
+	}
+
+	#[test]
+	fn grouped_command_matches_means_and_includes_missing_group() {
+		use crate::program::{parse, Session};
+
+		let data = Dataset {
+			columns: vec![
+				Column::new(
+					"Age",
+					ColumnData::Number([20., 9., 8., 1., 30.].map(Some).into()),
+				),
+				Column::new(
+					"Sex",
+					ColumnData::Text(vec![
+						Some("B".into()),
+						Some("A".into()),
+						None,
+						Some("A".into()),
+						Some("B".into()),
+					]),
+				),
+				Column::new(
+					"Place",
+					ColumnData::Text(vec![Some("Hill".into()); 5]),
+				),
+			],
+		};
+		let means = crate::means::means(&data, "Age", Some("Sex")).unwrap();
+		let mut session = Session::new(".");
+		session.data = Some(data);
+		session.run(&parse("DESCRIBE * BY Sex\n").unwrap()).unwrap();
+		let out = &session.output;
+		assert!(out.contains("5 records, 2 variables: 1 number, 1 text"));
+		let rows: Vec<Vec<_>> = out
+			.lines()
+			.map(|line| line.split_whitespace().collect())
+			.filter(|row: &Vec<_>| row.first() == Some(&"Age"))
+			.collect();
+		assert_eq!(rows.len(), 3);
+		assert_eq!(&rows[0][..5], ["Age", "(missing)", "0", "100.0%", "8.0000"]);
+		for ((label, d), row) in means.groups.iter().zip(&rows[1..]) {
+			assert_eq!(row[1], label);
+			let mut expected =
+				vec![format!("{:.4}", d.mean), format!("{:.4}", d.std_dev)];
+			expected.extend(
+				[d.min, d.p25, d.median, d.p75, d.max].map(|v| v.to_string())
+			);
+			assert_eq!(row[4..11], expected);
+		}
+		session.output.clear();
+		session.run(&parse("DESCRIBE Age Place BY Sex\n").unwrap()).unwrap();
+		assert_eq!(session.output.matches("Variable").count(), 2);
+		assert_eq!(session.output.matches("(missing)").count(), 2);
 	}
 }

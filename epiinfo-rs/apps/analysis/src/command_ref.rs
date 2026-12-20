@@ -14,7 +14,7 @@ fn difference(name: &str) -> &str {
 		"DEFINE" => "Permanent variables live in permanent-variables.json.",
 		"DELETE" | "UNDELETE" => "On read-only sources, changes last for the session.",
 		"DIALOG" => "Input masks are ignored. DBVIEWS lists project forms.",
-		"DESCRIBE" => "List variable names to summarise just those variables. DESCRIBE uses the selected records and ignores weights.",
+		"DESCRIBE" => "List variable names to summarise just those variables. Add BY and a variable name to summarise each group. DESCRIBE uses the selected records and ignores weights.",
 		"DISPLAY" => "First values previews up to five selected records per variable (printed only; OUTTABLE keeps its Epi Info 7 columns).",
 		"IF" => "In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.",
 		"KMSURVIVAL" => "OUTTABLE saves the life table.",
