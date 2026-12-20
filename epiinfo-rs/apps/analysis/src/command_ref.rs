@@ -7,6 +7,7 @@ const CH13: &str = include_str!("../../../docs/chapter-13.md");
 const PDF: &str = "https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf";
 const SAME: &str = "Same as Epi Info 7";
 const ADDED: &str = "Added in Sieben";
+const DESCRIBE_HELP: &str = "Summarise every variable: missing values, spread and top values.";
 
 fn difference(name: &str) -> &str {
 	match name {
@@ -181,6 +182,10 @@ fn reference() -> String {
 				(None, _) => ADDED.into(),
 			};
 			row(&mut html, label, &link, description, example, note);
+			if label == "DISPLAY" {
+				row(&mut html, "DESCRIBE", ADDED, DESCRIBE_HELP, "DESCRIBE *",
+					"List variable names to summarise just those variables. DESCRIBE uses the selected records and ignores weights.");
+			}
 		}
 		html.push_str("</tbody></table>\n");
 	}

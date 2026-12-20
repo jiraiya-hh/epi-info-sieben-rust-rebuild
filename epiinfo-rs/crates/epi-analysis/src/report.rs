@@ -630,6 +630,22 @@ impl FrequencyOutput {
 	}
 }
 
+pub(crate) fn text_row(
+	out: &mut String,
+	cells: impl IntoIterator<Item = impl AsRef<str>>,
+	widths: &[usize],
+) {
+	let mut cells = cells.into_iter().zip(widths);
+	if let Some((first, width)) = cells.next() {
+		write!(out, "  {:<width$}", first.as_ref(), width = *width).unwrap();
+	}
+	for (cell, width) in cells {
+		write!(out, "  {:>width$}", cell.as_ref(), width = *width).unwrap();
+	}
+	out.truncate(out.trim_end_matches(' ').len());
+	out.push('\n');
+}
+
 pub fn freq_with(t: &FreqTable, show: Show) -> String {
 	let mut o = String::new();
 	let w =
@@ -639,12 +655,12 @@ pub fn freq_with(t: &FreqTable, show: Show) -> String {
 			.unwrap_or(0)
 			.max(t.variable.len())
 			.max(5);
-	writeln!(
-		o,
-		"\n  {:<w$}  {:>9}  {:>8}  {:>12}",
-		t.variable, "Frequency", "Percent", "Cum. Percent"
-	)
-	.unwrap();
+	o.push('\n');
+	text_row(
+		&mut o,
+		[t.variable.as_str(), "Frequency", "Percent", "Cum. Percent"],
+		&[w, 9, 8, 12],
+	);
 	for r in &t.rows {
 		writeln!(
 			o,

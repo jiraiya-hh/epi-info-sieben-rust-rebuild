@@ -188,6 +188,10 @@ pub enum Stmt {
 		strata: Option<String>,
 		out: Option<String>,
 	},
+	/// DESCRIBE [var1 var2 … | *]
+	Describe {
+		vars: Vec<String>,
+	},
 	/// Paired t-test and effect size for two measurements on the same records.
 	TTest {
 		first: String,
@@ -1446,6 +1450,7 @@ impl Parser {
 			"FREQ" => self.analysis(line, "FREQ"),
 			"TABLES" => self.analysis(line, "TABLES"),
 			"MEANS" => self.analysis(line, "MEANS"),
+			"DESCRIBE" => self.parse_describe(line),
 			"TTEST" => self.ttest(),
 			"LOGISTIC" => self.model(line, "LOGISTIC"),
 			"REGRESS" => self.model(line, "REGRESS"),
@@ -1588,6 +1593,17 @@ impl Parser {
 			}
 		}
 		Ok(vars)
+	}
+
+	fn parse_describe(&mut self, line: usize) -> Result<Stmt, ParseError> {
+		let vars = if self.is_op("*") {
+			self.pos += 1;
+			vec!["*".into()]
+		} else {
+			self.display_vars(line, "in DESCRIBE")?
+		};
+		self.end_line()?;
+		Ok(Stmt::Describe { vars })
 	}
 
 	/// DISPLAY (one arm of `statement`).

@@ -294,7 +294,7 @@ fn editor_id() -> egui::Id {
 }
 
 impl App {
-	fn new(file: Option<PathBuf>, run: bool, shot: Option<PathBuf>) -> App {
+	fn new(file: Option<PathBuf>, shot: Option<PathBuf>) -> App {
 		let mut app = App {
 			program: String::new(),
 			saved_program: String::new(),
@@ -371,9 +371,6 @@ impl App {
 		app.autosaved.clone_from(&app.program);
 		if app.program.trim().is_empty() && !cfg!(test) && app.shot.is_none() {
 			app.recover();
-		}
-		if run {
-			app.run();
 		}
 		app
 	}
@@ -615,6 +612,9 @@ impl App {
 		};
 		let base = self.base_dir();
 		let mut session = self.session.take().unwrap_or_else(|| new_session(base));
+		if let Some(ctx) = &self.ctx {
+			session.display_date_order = epi_ui::fonts::date_order(ctx);
+		}
 		if let Some(l) = &label {
 			self.output.push(Block::Note(format!("Ran {l}")));
 		}
@@ -2058,7 +2058,11 @@ fn main() -> eframe::Result {
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);
 			}
-			let mut app = App::new(file, run, shot);
+			let mut app = App::new(file, shot);
+			app.ctx = Some(cc.egui_ctx.clone());
+			if run {
+				app.run();
+			}
 			if history_example && app.shot.is_some() && !run {
 				app.run_history_example("TYPEOUT \"First report\"");
 				app.run_history_example("TYPEOUT \"Updated report\"");
@@ -2317,7 +2321,7 @@ mod tests {
 
 	#[test]
 	fn typed_program_counts_as_unsaved_until_saved() {
-		let mut app = App::new(None, false, None);
+		let mut app = App::new(None, None);
 		assert!(!app.unsaved());
 		app.program = "FREQ ILL".into();
 		assert!(app.unsaved());
@@ -2329,7 +2333,7 @@ mod tests {
 
 	#[test]
 	fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
-		let mut app = App::new(None, false, None);
+		let mut app = App::new(None, None);
 		app.run_history_example("TYPEOUT \"First report\"");
 		app.run_history_example("TYPEOUT \"Second report\"");
 		assert_eq!(app.history.len(), 1);
@@ -2348,7 +2352,7 @@ mod tests {
 
 	#[test]
 	fn undo_clear_restores_program_and_path() {
-		let mut app = App::new(None, false, None);
+		let mut app = App::new(None, None);
 		app.program = "LIST AGE".into();
 		app.path = "survey.pgm".into();
 		app.clear_program();
@@ -2417,7 +2421,7 @@ mod tests {
 	#[test]
 	fn command_goes_after_the_cursor_line() {
 		let ctx = egui::Context::default();
-		let mut app = App::new(None, false, None);
+		let mut app = App::new(None, None);
 		app.program = "DEFINE ratio NUMERIC\nLIST".into();
 		let mut s = egui::text_edit::TextEditState::default();
 		s.cursor.set_char_range(Some(egui::text::CCursorRange::one(
@@ -2526,7 +2530,7 @@ mod tests {
 	fn dialog_waits_for_the_answer() {
 		let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 			.join("../../crates/epi-analysis/tests/cases.csv");
-		let mut app = App::new(None, false, None);
+		let mut app = App::new(None, None);
 		app.program = format!("READ {{{}}}\nDIALOG \"Which village?\" V DBVALUES cases VILLAGE\nSELECT VILLAGE = V\nLIST NAME\n", cases.display());
 		let ctx = egui::Context::default();
 		let frame = |app: &mut App| {
