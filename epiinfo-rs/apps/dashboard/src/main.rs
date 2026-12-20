@@ -227,6 +227,17 @@ impl App {
 				self.file = f.display().to_string();
 				self.open_file();
 			}
+			t if t.starts_with("nearest:") => {
+				if let Some(r) = t[8..]
+					.parse::<usize>()
+					.ok()
+					.and_then(|i| self.dash.recodes.get_mut(i))
+				{
+					r.nearest.file = f.display().to_string();
+					r.nearest.name_field.clear();
+					self.dirty = true;
+				}
+			}
 			t if t.starts_with("facility:") => {
 				if let Some(card) = t[9..]
 					.parse::<usize>()
@@ -607,6 +618,13 @@ impl App {
 			self.results.as_ref().map(|r| r.recode_errors.clone()).unwrap_or_default();
 		let mut changed = false;
 		let mut remove = None;
+		let mut browse = None;
+		let files: Vec<_> =
+			self.dash.recodes.iter().map(|r| r.nearest.file.clone()).collect();
+		let attrs: Vec<_> = files
+			.iter()
+			.map(|file| (!file.is_empty()).then(|| self.attrs(file)))
+			.collect();
 		egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(12.0).show(ui, |ui| {
 			epi_ui::section(ui, tr("Recoded variables"));
 			ui.label(egui::RichText::new(tr("A new variable from another: a range runs From up to, not including, To (LOVALUE / HIVALUE for no limit); leave To empty for one value. Use it in any card.")).small().weak());
@@ -620,6 +638,13 @@ impl App {
 				let problem = r.problem().or_else(|| errors.get(k).cloned().flatten());
 				if let Some(p) = problem {
 					ui.label(egui::RichText::new(p).small().color(ui.visuals().warn_fg_color));
+				}
+				if r.how == model::How::Nearest {
+					let (edited, pick_file) = nearest_rows(ui, k, &mut r.nearest, &vars, attrs[k].as_ref());
+					changed |= edited;
+					browse = pick_file.then_some(k).or(browse);
+					ui.separator();
+					continue;
 				}
 				if r.how == model::How::Expression {
 					changed |= expression_row(ui, r);
@@ -638,6 +663,9 @@ impl App {
 				self.dash.recodes.push(model::Recode { rows: vec![Default::default()], ..Default::default() });
 			}
 		});
+		if let Some(k) = browse {
+			self.pick_facilities(ui, &format!("nearest:{k}"), &files[k]);
+		}
 		if let Some(k) = remove {
 			self.dash.recodes.remove(k);
 			if let Some(results) = &mut self.results {
@@ -2073,14 +2101,22 @@ fn recode_header(
 			.lost_focus();
 		delete = ui.small_button(tr("Delete")).clicked();
 	});
-	ui.horizontal(|ui| {
+	let mut how = r.how;
+	ui.horizontal_wrapped(|ui| {
 		for h in model::How::ALL {
-			if ui.selectable_label(r.how == h, h.label()).clicked() && r.how != h {
-				r.how = h;
-				changed = true;
-			}
+			ui.selectable_value(&mut how, h, tr(h.label()));
 		}
 	});
+	if how != r.how {
+		r.how = how;
+		changed = true;
+		if how == model::How::Nearest && r.name.is_empty() {
+			r.name = "DistKm".into();
+		}
+		if how == model::How::Nearest && r.nearest == model::Nearest::default() {
+			r.nearest.name_variable = "NearestFacility".into();
+		}
+	}
 	ui.horizontal(|ui| {
 		if r.how == model::How::Ranges {
 			ui.label(tr("from"));
@@ -2091,9 +2127,39 @@ fn recode_header(
 				.collect();
 			changed |= pick(ui, (k, "recode-src"), &mut r.source, &own, false);
 		}
-		changed |= ui.checkbox(&mut r.numeric, tr("holds numbers")).changed();
+		if r.how != model::How::Nearest {
+			changed |= ui.checkbox(&mut r.numeric, tr("holds numbers")).changed();
+		}
 	});
 	(changed, delete)
+}
+
+fn nearest_rows(
+	ui: &mut egui::Ui,
+	i: usize,
+	n: &mut model::Nearest,
+	vars: &[String],
+	attrs: Option<&Result<Vec<String>, String>>,
+) -> (bool, bool) {
+	let mut changed = false;
+	ui.label(tr("Straight-line distance in km"));
+	ui.horizontal(|ui| {
+		ui.label(tr("Latitude"));
+		changed |= pick(ui, (i, "nearest-lat"), &mut n.lat, vars, false);
+		ui.label(tr("Longitude"));
+		changed |= pick(ui, (i, "nearest-lon"), &mut n.lon, vars, false);
+	});
+	let (edited, browse) = ui
+		.push_id("nearest", |ui| {
+			facility_settings(ui, i, &mut n.file, &mut n.name_field, attrs)
+		})
+		.inner;
+	changed |= edited;
+	ui.horizontal(|ui| {
+		ui.label(tr("Name variable (optional)"));
+		changed |= ui.text_edit_singleline(&mut n.name_variable).lost_focus();
+	});
+	(changed, browse)
 }
 
 /// A recode row's new value with its ✕ beside it, in one grid cell.

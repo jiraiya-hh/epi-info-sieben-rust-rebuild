@@ -416,8 +416,8 @@ fn recode(rule: Node) -> Option<Recode> {
 		source: text(rule, "sourceColumnName"),
 		rows,
 		otherwise: text(rule, "elseValue"),
-		expr: String::new(),
 		numeric,
+		..Default::default()
 	})
 }
 

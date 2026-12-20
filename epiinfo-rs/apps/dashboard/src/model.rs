@@ -751,6 +751,7 @@ fn terms_text(terms: &[epi_analysis::TermSpec]) -> String {
 ///   for the rest.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Recode {
+	pub nearest: Nearest,
 	pub how: How,
 	pub name: String,
 	pub source: String,
@@ -763,21 +764,32 @@ pub struct Recode {
 	pub numeric: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Nearest {
+	pub lat: String,
+	pub lon: String,
+	pub file: String,
+	pub name_field: String,
+	pub name_variable: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum How {
 	#[default]
 	Ranges,
 	Expression,
 	Conditional,
+	Nearest,
 }
 
 impl How {
-	pub const ALL: [How; 3] = [How::Ranges, How::Expression, How::Conditional];
+	pub const ALL: [How; 4] = [How::Ranges, How::Expression, How::Conditional, How::Nearest];
 	pub fn label(self) -> &'static str {
 		match self {
 			How::Ranges => "Recoded values",
 			How::Expression => "Expression",
 			How::Conditional => "Conditions",
+			How::Nearest => "Distance to nearest facility",
 		}
 	}
 	fn key(self) -> &'static str {
@@ -785,6 +797,7 @@ impl How {
 			How::Ranges => "ranges",
 			How::Expression => "expression",
 			How::Conditional => "conditional",
+			How::Nearest => "nearest",
 		}
 	}
 }
@@ -972,6 +985,29 @@ impl Recode {
 				return expr_ok(self.expr.trim(), "the expression");
 			}
 			How::Conditional => return self.conditional_problem(),
+			How::Nearest => {
+				let n = &self.nearest;
+				if n.lat.is_empty() || n.lon.is_empty() || n.file.is_empty() {
+					return Some(
+						"choose latitude, longitude and a facilities file"
+							.into(),
+					);
+				}
+				let other = n.name_variable.trim();
+				if !other.is_empty()
+					&& (!ok_name(other)
+						|| RESERVED
+							.iter()
+							.any(|w| w.eq_ignore_ascii_case(other)) || other
+						.eq_ignore_ascii_case(self.name.trim()))
+				{
+					return Some(
+						"give the nearest facility its own variable name"
+							.into(),
+					);
+				}
+				return parse(&self.statements()).err().map(|error| error.message);
+			}
 			How::Ranges => {}
 		}
 		if parse_expr_name(self.source.trim()).is_err() {
@@ -1043,6 +1079,27 @@ impl Recode {
 	pub fn statements(&self) -> String {
 		let (name, src) = (self.name.trim(), self.source.trim());
 		let mut o = format!("{RECODE_MARK}{}\n", self.to_json());
+		if self.how == How::Nearest {
+			let n = &self.nearest;
+			o.push_str(&format!("NEAREST {name}"));
+			if !n.name_variable.trim().is_empty() {
+				o.push_str(&format!(" {}", n.name_variable.trim()));
+			}
+			o.push_str(&format!(
+				" = {} {} :: {{{}}}",
+				n.lat.trim(),
+				n.lon.trim(),
+				n.file.trim()
+			));
+			if !n.name_field.trim().is_empty() {
+				o.push_str(&format!(
+					" FACILITYNAME=\"{}\"",
+					n.name_field.trim().replace('"', "\"\"")
+				));
+			}
+			o.push('\n');
+			return o;
+		}
 		o.push_str(&format!(
 			"DEFINE {name} {}\n",
 			if self.numeric { "NUMERIC" } else { "TEXTINPUT" }
@@ -1080,6 +1137,7 @@ impl Recode {
 				return o;
 			}
 			How::Ranges => {}
+			How::Nearest => unreachable!(),
 		}
 		for (f, t, v) in self.rows.iter().filter(|r| !r.0.trim().is_empty()) {
 			let (lo, hi) = (
@@ -1116,7 +1174,15 @@ impl Recode {
 	}
 
 	fn to_json(&self) -> String {
-		serde_json::json!({ "how": self.how.key(), "name": self.name.trim(), "source": self.source.trim(), "expr": self.expr.trim(), "numeric": self.numeric, "otherwise": self.otherwise, "rows": self.rows.iter().map(|(f, t, v)| [f, t, v]).collect::<Vec<_>>() }).to_string()
+		let mut mark = serde_json::json!({ "how": self.how.key(), "name": self.name.trim(), "source": self.source.trim(), "expr": self.expr.trim(), "numeric": self.numeric, "otherwise": self.otherwise, "rows": self.rows.iter().map(|(f, t, v)| [f, t, v]).collect::<Vec<_>>() });
+		let n = &self.nearest;
+		if *n != Nearest::default() {
+			mark["nearest"] = serde_json::json!({
+				"lat": n.lat, "lon": n.lon, "file": n.file,
+				"name_field": n.name_field, "name_variable": n.name_variable,
+			});
+		}
+		mark.to_string()
 	}
 
 	fn from_json(t: &str) -> Option<Recode> {
@@ -1136,7 +1202,15 @@ impl Recode {
 			.into_iter()
 			.find(|h| Some(h.key()) == v["how"].as_str())
 			.unwrap_or_default();
+		let n = |key: &str| v["nearest"][key].as_str().unwrap_or_default().to_owned();
 		Some(Recode {
+			nearest: Nearest {
+				lat: n("lat"),
+				lon: n("lon"),
+				file: n("file"),
+				name_field: n("name_field"),
+				name_variable: n("name_variable"),
+			},
 			how,
 			name: v["name"].as_str()?.into(),
 			source: v["source"].as_str().unwrap_or("").into(),
@@ -2331,4 +2405,26 @@ fn facility_settings_round_trip() {
 	assert_eq!(dash.cards[1].facilities, "facilities.csv");
 	let saved = dash.to_program();
 	assert_eq!(Dashboard::from_program(&saved).unwrap(), dash);
+}
+
+#[cfg(test)]
+#[test]
+fn nearest_defined_variable_round_trip() {
+	let mut dashboard = Dashboard::from_program("READ {cases.csv}\nMEANS DistKm ILL").unwrap();
+	dashboard.recodes.push(Recode {
+		how: How::Nearest,
+		name: "DistKm".into(),
+		nearest: Nearest {
+			lat: "LAT".into(),
+			lon: "LON".into(),
+			file: "facilities.csv".into(),
+			name_field: "name".into(),
+			name_variable: "NearestFacility".into(),
+		},
+		..Default::default()
+	});
+	dashboard.place_cards();
+	let saved = dashboard.to_program();
+	assert!(saved.contains("NEAREST DistKm NearestFacility = LAT LON :: {facilities.csv} FACILITYNAME=\"name\""));
+	assert_eq!(Dashboard::from_program(&saved).unwrap(), dashboard);
 }

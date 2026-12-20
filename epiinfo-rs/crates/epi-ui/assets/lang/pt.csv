@@ -863,3 +863,6 @@ Drag to resize,Arraste para redimensionar,review
 Auto-arrange,Organizar automaticamente,review
 Facilities file,Arquivo de unidades de saúde,review
 Facility name,Nome da unidade de saúde,review
+Distance to nearest facility,Distância até a unidade de saúde mais próxima,review
+Straight-line distance in km,Distância em linha reta em km,review
+Name variable (optional),Variável do nome (opcional),review
