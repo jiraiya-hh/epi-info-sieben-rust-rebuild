@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- The command reference documents that ROUND rounds halfway values away from zero, as Epi Info 7 does.
+
 - EXCELDATE converts Excel 1900-system serial numbers to dates.
 
 - DUPLICATES lists repeated records in groups and reports how many records each group contains.

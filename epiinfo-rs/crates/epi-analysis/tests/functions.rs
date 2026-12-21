@@ -55,6 +55,7 @@ fn text(expr: &str, row: usize) -> String {
 fn round_is_half_away_from_zero_with_optional_decimals() {
 	assert_eq!(num("ROUND(X)", 0), -3.0);
 	assert_eq!(num("ROUND(2.5)", 0), 3.0);
+	assert_eq!(num("ROUND(-2.5)", 0), -3.0);
 	assert_eq!(num("ROUND(X, 2)", 1), 3.57);
 	assert_eq!(num("ROUND(X, 1)", 0), -2.5);
 }

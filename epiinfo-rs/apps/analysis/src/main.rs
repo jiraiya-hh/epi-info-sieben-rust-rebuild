@@ -86,6 +86,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		&[
 			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
 			("DUPLICATES", "List records that share the same variable values.", "DUPLICATES PatientID VisitDate", "DUPLICATES variable [variable ...] | DUPLICATES *"),
+			("ROUND", "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
 			("EXCELDATE", "Convert an Excel serial number to a date.", "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)", "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)"),
 			("CLEANNAMES", "Standardise variable names.", "CLEANNAMES", "CLEANNAMES"),
 			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
@@ -2368,6 +2369,7 @@ fn tree_name(label: &str) -> &str {
 		"TTEST" => "T-Test",
 		"REMOVE EMPTY" => "Remove empty records and variables",
 		"DUPLICATES" => "Find duplicates",
+		"ROUND" => "Round numbers",
 		"EXCELDATE" => "Convert Excel dates",
 		"CLEANNAMES" => "Clean names",
 		"RESHAPE" => "Reshape",

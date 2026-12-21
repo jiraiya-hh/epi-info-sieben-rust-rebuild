@@ -101,6 +101,11 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Checks the selected records. Use * to compare all variables. Missing values match other missing values in the same variable. The report groups repeat records and shows each group size in DupeCount. If the data already contain DupeCount, its heading gets a numeric suffix in the report. In R: janitor::get_dupes().",
 			"Epi Info 7 has no DUPLICATES command.",
 		),
+		"ROUND" => (
+			"ROUND(number [, decimals])",
+			"Omit decimals to round to a whole number. Midpoints round away from zero: ROUND(2.5) gives 3 and ROUND(-2.5) gives -3.",
+			"Same midpoint rule as Epi Info 7 Classic Analysis. The CDC Rule_Round implementation uses Math.Round with MidpointRounding.AwayFromZero.",
+		),
 		"EXCELDATE" => (
 			"EXCELDATE(number)",
 			"Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded. In R: janitor::excel_numeric_to_date().",
@@ -166,7 +171,6 @@ fn function_example(name: &str) -> String {
 		"NUMTOTIME" => "9, 30, 0",
 		"RECORDCOUNT" | "SYSTEMDATE" | "SYSTEMTIME" => return name.into(),
 		"RND" => "1, 7",
-		"ROUND" => "Weight, 1",
 		"SUBSTRING" => "District, 1, 3",
 		"TXTTODATE" => r#""2024-03-01""#,
 		"TXTTONUM" => r#""12.5""#,
@@ -207,6 +211,10 @@ fn functions(html: &mut String) {
 			_ => SAME,
 		};
 		let link = page.map(guide).unwrap_or_else(|| "Unlisted in the guide".into());
+		if name == "ROUND" {
+			data_row(html, "ROUND", &link, "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)");
+			continue;
+		}
 		row(html, &name.replace('`', ""), &link, "", &function_example(name), note);
 	}
 	for (name, example, note) in [
@@ -247,7 +255,7 @@ fn reference() -> String {
 	for (group, commands) in COMMANDS {
 		table(&mut html, group, "Command");
 		for &(label, description, example, _) in *commands {
-			if label == "EXCELDATE" {
+			if matches!(label, "EXCELDATE" | "ROUND") {
 				continue; // Documented under functions.
 			}
 			let page = pages.get(guide_name(label, group)).copied();
