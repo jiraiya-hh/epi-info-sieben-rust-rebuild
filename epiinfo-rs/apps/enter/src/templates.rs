@@ -1,7 +1,7 @@
 //! Reuse in form design, as in Epi Info's MakeView: templates (a block of
 //! questions saved once and added to any form) and forms made from a
 //! spreadsheet — either a questionnaire design sheet (one row per question:
-//! Question, Name, Type, Required, Choices, Page, Show if; Epi Info's "form
+//! Question, Name, Type, Required, Choices, Page, limits, Show only if; Epi Info's "form
 //! from Excel") or a line list (one column per variable, its rows can come
 //! in as records).
 //!
@@ -533,15 +533,96 @@ fn from_line_list(d: &epi_data::Dataset, name: &str) -> Template {
 	Template { name: name.into(), pages: vec![("Page 1".into(), fields)], rules: Vec::new() }
 }
 
+/// Find a dash between two numbers, allowing signed bounds.
+fn numeric_range(range: &str) -> Option<(&str, &str)> {
+	range.match_indices('-').find_map(|(i, _)| {
+		let (lo, hi) = (range[..i].trim(), range[i + 1..].trim());
+		let finite = |s: &str| s.parse::<f64>().is_ok_and(f64::is_finite);
+		(finite(lo) && finite(hi)).then_some((lo, hi))
+	})
+}
+
+fn apply_sheet_range(def: &mut FieldDef, bounds: &str, ignored: &mut Vec<String>) {
+	if let Some((lo, hi)) = numeric_range(bounds) {
+		def.lower.get_or_insert_with(|| lo.into());
+		def.upper.get_or_insert_with(|| hi.into());
+	} else {
+		ignored.push(format!("Range ({}): {bounds}", def.name));
+	}
+}
+
+/// Accept one field-to-literal equality, using the same parser as check code.
+fn sheet_condition(condition: &str, fields: &[String]) -> Option<String> {
+	use epi_analysis::program::parser::{parse_expr, BinOp, Expr};
+
+	let Expr::Bin(BinOp::Eq, left, right) = parse_expr(condition).ok()? else {
+		return None;
+	};
+	let Expr::Var(field) = *left else { return None };
+	let known = |name: &str| fields.iter().any(|f| f.eq_ignore_ascii_case(name));
+	if !known(&field) {
+		return None;
+	}
+	let quote = |value: &str| format!("\"{}\"", value.replace('"', "\"\""));
+	let literal = match *right {
+		Expr::Str(value) => quote(&value),
+		Expr::Yes => "(+)".into(),
+		Expr::No => "(-)".into(),
+		Expr::Num(n) if n.is_finite() => n.to_string(),
+		Expr::Neg(n) => match *n {
+			Expr::Num(x) if x.is_finite() => (-x).to_string(),
+			_ => return None,
+		},
+		Expr::Var(value)
+			if !known(&value)
+				&& value.chars().all(|c| c.is_alphanumeric() || c == '_') =>
+		{
+			quote(&value)
+		}
+		_ => return None,
+	};
+	Some(format!("{field} = {literal}"))
+}
+
+fn sheet_choices(
+	text: Option<String>,
+	kind: FieldType,
+	question: &str,
+	row: usize,
+) -> Result<Vec<String>, String> {
+	let choices: Vec<_> = text
+		.as_deref()
+		.unwrap_or_default()
+		.split([';', '|', '\n', ','])
+		.map(str::trim)
+		.filter(|x| !x.is_empty())
+		.map(str::to_owned)
+		.collect();
+	if matches!(kind, FieldType::Option | FieldType::LegalValues | FieldType::CommentLegal)
+		&& choices.is_empty()
+	{
+		return Err(format!(
+			"row {row}: {question} needs its choices (e.g. Rice; Fish; Salad)"
+		));
+	}
+	Ok(choices)
+}
+
 /// A form from a spreadsheet. A design sheet (a "Question" and a "Type"
 /// column) gives one field per row; any other sheet is a line list: one
 /// field per column, its type from the values (numbers, dates, yes/no;
 /// text with up to 12 different values becomes a drop-down list).
-pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool), String> {
-	let col = |names: &[&str]| {
-		d.columns
-			.iter()
-			.find(|c| names.iter().any(|n| c.name.trim().eq_ignore_ascii_case(n)))
+pub fn from_sheet(
+	d: &epi_data::Dataset,
+	name: &str,
+) -> Result<(Template, bool, Vec<String>), String> {
+	let mut used = Vec::new();
+	let mut col = |names: &[&str]| {
+		let (index, column) = d.columns.iter().enumerate().find(|(_, c)| {
+			names.iter().any(|n| c.name.trim().eq_ignore_ascii_case(n))
+		})?;
+		used.push(index);
+		Some(column)
 	};
 	if let (Some(q), Some(ty)) = (
 		col(&["Question", "Prompt", "Label"]),
@@ -551,9 +632,19 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
 		let req_c = col(&["Required"]);
 		let list_c = col(&["Choices", "List", "List_Values", "Values", "Options"]);
 		let page_c = col(&["Page", "PageId", "Page name"]);
-		let show_c = col(&["Show if", "Show_if", "Relevant", "If_Condition"]);
+		let show_c =
+			col(&["Show only if", "Show if", "Show_if", "Relevant", "If_Condition"]);
+		let (lower, upper) = (col(&["Lower", "Min"]), col(&["Upper", "Max"]));
+		let range = col(&["Range"]);
+		let mut ignored: Vec<_> = d
+			.columns
+			.iter()
+			.enumerate()
+			.filter(|(index, _)| !used.contains(index))
+			.map(|(_, c)| c.name.clone())
+			.collect();
 		let mut pages: Vec<(String, Vec<FieldDef>)> = Vec::new();
-		let mut rules = Vec::new();
+		let mut conditions = Vec::new();
 		let mut taken: Vec<String> = Vec::new();
 		for i in 0..d.rows() {
 			let get = |c: Option<&epi_data::Column>| {
@@ -570,37 +661,19 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
 			};
 			taken.push(fname.clone());
 			let mut def = FieldDef::new(&fname, &question, kind);
+			(def.lower, def.upper) = (get(lower), get(upper));
+			if let Some(bounds) = get(range) {
+				apply_sheet_range(&mut def, &bounds, &mut ignored);
+			}
 			def.required = get(req_c).is_some_and(|r| {
 				matches!(
 					r.to_lowercase().as_str(),
 					"yes" | "true" | "1" | "y" | "required"
 				)
 			});
-			if let Some(l) = get(list_c) {
-				def.choices = l
-					.split([';', '|', '\n', ','])
-					.map(|x| x.trim().to_string())
-					.filter(|x| !x.is_empty())
-					.collect();
-			}
-			if matches!(
-				kind,
-				FieldType::Option
-					| FieldType::LegalValues | FieldType::CommentLegal
-			) && def.choices.is_empty()
-			{
-				return Err(format!(
-					"row {}: {question} needs its choices (e.g. Rice; Fish; Salad)",
-					i + 2
-				));
-			}
+			def.choices = sheet_choices(get(list_c), kind, &question, i + 2)?;
 			if let Some(cond) = get(show_c) {
-				rules.push(Rule {
-					field: fname.clone(),
-					kind: RuleKind::ShowIf,
-					expression: cond,
-					message: String::new(),
-				});
+				conditions.push((fname, cond));
 			}
 			let page = get(page_c)
 				.map(|p| {
@@ -619,10 +692,18 @@ pub fn from_sheet(d: &epi_data::Dataset, name: &str) -> Result<(Template, bool),
 		if pages.is_empty() {
 			return Err("the sheet has no questions".into());
 		}
-		return Ok((Template { name: name.into(), pages, rules }, true));
+		let mut rules = Vec::new();
+		for (field, condition) in conditions {
+			if let Some(expression) = sheet_condition(&condition, &taken) {
+				rules.push(rule(&field, RuleKind::ShowIf, &expression, ""));
+			} else if let Some(column) = show_c {
+				ignored.push(format!("{} ({field}): {condition}", column.name));
+			}
+		}
+		return Ok((Template { name: name.into(), pages, rules }, true, ignored));
 	}
 	// a line list
-	Ok((from_line_list(d, name), false))
+	Ok((from_line_list(d, name), false, Vec::new()))
 }
 
 /// Bring a line list's rows into the form made from it (same order of
@@ -699,8 +780,9 @@ mod tests {
 		let csv = tmp("design.csv");
 		std::fs::write(&csv, "Question,Name,Type,Required,Choices,Page,Show if\nWhat is your age?,,Numeric,yes,,1,\nSex,,Dropdown,,Male;Female,1,\nPregnant?,,Yes/No,,,2,Sex = \"Female\"\nMain food,,Options,,Rice;Fish,2,\n").unwrap();
 		let d = epi_data::open(&csv, None).unwrap();
-		let (t, design) = from_sheet(&d, "Survey").unwrap();
+		let (t, design, ignored) = from_sheet(&d, "Survey").unwrap();
 		assert!(design);
+		assert!(ignored.is_empty());
 		assert_eq!(t.pages.len(), 2);
 		let p1: Vec<&str> = t.pages[0].1.iter().map(|f| f.name.as_str()).collect();
 		assert_eq!(p1, ["WhatIsYourAge", "Sex"]);
@@ -727,8 +809,9 @@ mod tests {
 		let csv = tmp("list.csv");
 		std::fs::write(&csv, "Case no,Village,Age,Ill,Onset\n1,Loikaw,34,Yes,2026-11-20\n2,Demoso,8,No,\n3,Loikaw,61,Yes,2026-11-22\n4,Loikaw,19,No,\n").unwrap();
 		let d = epi_data::open(&csv, None).unwrap();
-		let (t, design) = from_sheet(&d, "Cases").unwrap();
+		let (t, design, ignored) = from_sheet(&d, "Cases").unwrap();
 		assert!(!design);
+		assert!(ignored.is_empty());
 		let kinds: Vec<(String, FieldType)> =
 			t.pages[0].1.iter().map(|f| (f.name.clone(), f.kind)).collect();
 		assert_eq!(

@@ -54,6 +54,21 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <li><b>Import</b> an Epi Info 7 project: choose its <code>.mdb</code>, <code>.accdb</code> or <code>.prj</code> with Enter’s <b>Choose and import…</b>. Its forms, fields and records are copied into a new project; the original is not changed.</li>
 <li><b>+ GPS location</b> adds Latitude and Longitude; <b>+ Case classification</b> adds Confirmed, Probable, Suspected and Not a case.</li>
 </ul>
+<p>For a questionnaire, use one row per question. Headings are case-insensitive. The preview lists unused columns and skipped conditions.</p>
+<table>
+<thead><tr><th>Accepted headings</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Question, Prompt, Label</td><td>Question text (required column)</td></tr>
+<tr><td>Type, Question_Type, Field type</td><td>Field type (required column; blank means Text)</td></tr>
+<tr><td>Name, Variable, Variable_Name, Field, Field name</td><td>Field name</td></tr>
+<tr><td>Choices, List, List_Values, Values, Options</td><td>List choices, e.g. <code>Rice; Fish</code></td></tr>
+<tr><td>Required</td><td>Use <code>Yes</code> for a required answer</td></tr>
+<tr><td>Page, PageId, Page name</td><td>Page name or number</td></tr>
+<tr><td>Min or Lower; Max or Upper</td><td>Separate lower and upper limits</td></tr>
+<tr><td>Range</td><td>Numeric limits such as <code>30-150</code>; fills in missing separate limits</td></tr>
+<tr><td>Show only if, Show if, Show_if, Relevant, If_Condition</td><td>One equality, e.g. <code>SelfMed = (+)</code> for Yes, <code>SelfMed = (-)</code> for No, or <code>Village = "North End"</code></td></tr>
+</tbody>
+</table>
 <p><b>Print blank form</b> gives the form on paper, with boxes for choices and the skip rules written out. <b>Data dictionary</b> lists every field.</p>
 
 <h2 id="enter">Enter data</h2>

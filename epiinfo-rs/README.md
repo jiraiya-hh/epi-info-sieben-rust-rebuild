@@ -24,6 +24,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - On macOS, Cmd-Q uses the same close checks as the window button, and Cmd-W works with a Dashboard button focused.
 - Dashboard asks about unsaved changes when closing on macOS.
 - Dashboard web pages show the same exact 95% frequency limits as the cards.
+- Create Forms imports spreadsheet field limits from Min/Max, Lower/Upper or Range.
+- Create Forms imports simple Show only if rules from questionnaires.
+- The spreadsheet preview lists unused headings and skipped conditions.
 
 ## Release notes for 0.1.20
 

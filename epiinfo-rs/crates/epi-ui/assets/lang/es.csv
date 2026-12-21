@@ -915,3 +915,4 @@ Make {n} forms,Crear {n} formularios,review
 Empty sheet skipped: {sheet},Se omitió la hoja vacía: {sheet},review
 Could not make the forms: {error},No se pudieron crear los formularios: {error},review
 Also bring in its {n} record(s),Importar también sus {n} registros,review
+Not used: {items},Sin usar: {items},review

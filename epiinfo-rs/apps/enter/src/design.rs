@@ -530,12 +530,13 @@ pub struct SheetForm {
 	/// A design sheet (questions) rather than a line list (data).
 	design: bool,
 	data: Dataset,
+	ignored: Vec<String>,
 	bring_rows: bool,
 }
 
 impl SheetForm {
 	pub fn new(form_name: String, data: Dataset) -> Result<Self, String> {
-		let (template, design) = crate::templates::from_sheet(&data, &form_name)?;
+		let (template, design, ignored) = crate::templates::from_sheet(&data, &form_name)?;
 		Ok(Self {
 			sheet_name: String::new(),
 			selected: true,
@@ -543,8 +544,16 @@ impl SheetForm {
 			template,
 			design,
 			data,
+			ignored,
 			bring_rows: true,
 		})
+	}
+
+	fn ignored_preview(&self, ui: &mut egui::Ui) {
+		if !self.ignored.is_empty() {
+			ui.label(tr("Not used: {items}")
+				.replace("{items}", &self.ignored.join(", ")));
+		}
 	}
 
 	fn row_option(&mut self, ui: &mut egui::Ui) {
@@ -1131,6 +1140,7 @@ fn single_sheet_preview(ui: &mut egui::Ui, file: &std::path::Path, form: &mut Sh
 		ui.add(egui::TextEdit::singleline(&mut form.form_name).desired_width(160.0));
 	});
 	form.row_option(ui);
+	form.ignored_preview(ui);
 	sheet_preview(ui, &form.template);
 }
 
@@ -1150,6 +1160,7 @@ fn workbook_preview(ui: &mut egui::Ui, plan: &mut SheetPlan) {
 		});
 		if form.selected {
 			form.row_option(ui);
+			form.ignored_preview(ui);
 		}
 	}
 	for name in &plan.empty_sheets {
@@ -1895,6 +1906,75 @@ fn make_sheet_form(
 	} else {
 		format!("Form {name} made: {n} fields")
 	})
+}
+
+#[test]
+fn spreadsheet_limits_reach_the_form() {
+	use epi_data::project::{validate, FieldValue};
+	use epi_data::write::{write_xlsx, WriteMode};
+
+	let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+	let file = dir.path().join("limits.xlsx");
+	let mut project = Project::create(&dir.path().join("survey.db"), "Survey").unwrap();
+
+	for (name, csv, lo, hi) in [
+		("MinMax", "Question,Type,Min,Max\nAge,Number,60,110\n", "60", "110"),
+		("LowerUpper", "Question,Type,Lower,Upper\nAge,Number,40,95\n", "40", "95"),
+		("Range", "Question,Type,Range\nAge,Number,30-150\n", "30", "150"),
+		("Signed", "Question,Type,Range\nAge,Number,-30--10\n", "-30", "-10"),
+	] {
+		let data = epi_data::csv_reader::read_csv(csv.as_bytes()).unwrap();
+		write_xlsx(&file, None, &data, WriteMode::Replace).unwrap();
+		let plan =
+			SheetForm::new(name.into(), epi_data::open(&file, None).unwrap()).unwrap();
+		assert!(plan.ignored.is_empty());
+		make_sheet_form(&mut project, name, &plan).unwrap();
+		let form = project.form(name).unwrap();
+		let def = &form.field("Age").unwrap().def;
+		assert_eq!((def.lower.as_deref(), def.upper.as_deref()), (Some(lo), Some(hi)));
+		let (lo, hi): (f64, f64) = (lo.parse().unwrap(), hi.parse().unwrap());
+		assert!(validate(def, &FieldValue::Number(lo - 1.0)).is_err());
+		assert!(validate(def, &FieldValue::Number(hi + 1.0)).is_err());
+		assert!(validate(def, &FieldValue::Number(lo)).is_ok());
+	}
+}
+
+#[test]
+fn spreadsheet_skip_rules_and_ignored_columns() {
+	let csv = b"Question,Name,Type,Show only if,Notes,Colour\n\
+		Drug,Drug,Text,SelfMed = (+),,\n\
+		Reason,Reason,Text,SelfMed = (-),,\n\
+		Food,Food,Text,Drug = aspirin,,\n\
+		Details,Details,Text,SelfMed = (+) AND Drug = aspirin,,\n\
+		Other,Other,Text,Unknown = 1,,\n\
+		Self-medication,SelfMed,Yes/No,,,\n";
+	let data = epi_data::csv_reader::read_csv(csv.as_slice()).unwrap();
+	let plan = SheetForm::new("Survey".into(), data).unwrap();
+	assert_eq!(
+		plan.ignored,
+		[
+			"Notes",
+			"Colour",
+			"Show only if (Details): SelfMed = (+) AND Drug = aspirin",
+			"Show only if (Other): Unknown = 1",
+		]
+	);
+
+	let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+	let mut project = Project::create(&dir.path().join("survey.db"), "Test").unwrap();
+	make_sheet_form(&mut project, "Survey", &plan).unwrap();
+	let form = project.form("Survey").unwrap();
+	let rules = project.show_if_rules(&form).unwrap();
+	let code = project.check_code(&form).unwrap();
+	assert_eq!(rules.len(), 3);
+	for (field, expression) in [
+		("Drug", "SelfMed = (+)"),
+		("Reason", "SelfMed = (-)"),
+		("Food", "Drug = \"aspirin\""),
+	] {
+		assert!(rules.contains(&(field.into(), expression.into())));
+		assert!(code.contains(expression));
+	}
 }
 
 #[test]
