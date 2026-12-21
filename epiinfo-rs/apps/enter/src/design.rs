@@ -477,8 +477,8 @@ pub struct Designer {
 	pub format: Option<super::canvas::Format>,
 	/// Hand-written Check Code, open in a window over the canvas.
 	pub check_code: Option<crate::checkcode_edit::Editor>,
-	/// How large the page is drawn: `None` fits the window's width.
-	pub zoom: Option<f32>,
+	/// The current canvas zoom setting.
+	pub(super) zoom: crate::canvas::Zoom,
 	pub draft: Draft,
 	pub page: usize,
 	pub page_name: String,
@@ -636,7 +636,11 @@ impl Default for Designer {
 			format: None,
 			check_code: None,
 			// tests work in Epi Info 7's pixels
-			zoom: if cfg!(test) { Some(1.0) } else { None },
+			zoom: if cfg!(test) {
+				crate::canvas::Zoom::Fixed(1.0)
+			} else {
+				crate::canvas::Zoom::FitWidth
+			},
 			draft: Draft::new_field(),
 			page: 0,
 			page_name: String::new(),

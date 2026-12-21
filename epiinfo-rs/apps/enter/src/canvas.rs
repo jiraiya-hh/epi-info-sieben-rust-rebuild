@@ -49,15 +49,34 @@ fn unzoomed() -> ZoomGuard {
 	set_zoom(1.0)
 }
 
-/// The Designer's zoom: `None` fits the page to the window's width.
-pub(super) const ZOOMS: &[(&str, Option<f32>)] = &[
-	("Fit width", None),
-	("50%", Some(0.5)),
-	("75%", Some(0.75)),
-	("100%", Some(1.0)),
-	("125%", Some(1.25)),
-	("150%", Some(1.5)),
-	("200%", Some(2.0)),
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Zoom {
+	FitWidth,
+	FitPage,
+	Fixed(f32),
+}
+
+impl Zoom {
+	fn scale(self, paper: Vec2, available: Vec2) -> f32 {
+		let room = (available - Vec2::splat(24.0)).max(Vec2::splat(1.0));
+		let width = room.x / paper.x;
+		match self {
+			Self::FitWidth => width.clamp(0.5, 3.0),
+			Self::FitPage => width.min(room.y / paper.y).min(3.0),
+			Self::Fixed(scale) => scale,
+		}
+	}
+}
+
+const ZOOMS: &[(&str, Zoom)] = &[
+	("Fit width", Zoom::FitWidth),
+	("Fit page", Zoom::FitPage),
+	("50%", Zoom::Fixed(0.5)),
+	("75%", Zoom::Fixed(0.75)),
+	("100%", Zoom::Fixed(1.0)),
+	("125%", Zoom::Fixed(1.25)),
+	("150%", Zoom::Fixed(1.5)),
+	("200%", Zoom::Fixed(2.0)),
 ];
 
 /// A stored place on the page, on whole pixels (as Windows draws them).
@@ -2756,29 +2775,31 @@ fn dragged_places(
 	}
 }
 
-/// The next Zoom step up or down from the current zoom ("Fit width" counts
-/// as its own size). At either end the zoom stays as it is.
-fn zoom_step(current: Option<f32>, fit: f32, up: bool) -> Option<f32> {
-	let now = current.unwrap_or(fit);
-	let steps = ZOOMS.iter().filter_map(|(_, v)| *v);
+/// The next fixed zoom step from the current scale. At either end, keep
+/// the current zoom setting.
+fn zoom_step(current: Zoom, now: f32, up: bool) -> Zoom {
+	let steps = ZOOMS.iter().filter_map(|&(_, mode)| match mode {
+		Zoom::Fixed(scale) => Some(scale),
+		_ => None,
+	});
 	let next = if up {
 		steps.filter(|v| *v > now + 0.01).reduce(f32::min)
 	} else {
 		steps.filter(|v| *v < now - 0.01).reduce(f32::max)
 	};
-	next.or(current)
+	next.map_or(current, Zoom::Fixed)
 }
 
 /// Ctrl + mouse wheel and Ctrl + / - / 0 zoom the page, as in a web browser.
 /// The keys are taken before egui's own whole-window zoom sees them.
-fn zoom_input(ui: &Ui, d: &mut Designer, fit: f32) {
+fn zoom_input(ui: &Ui, d: &mut Designer, paper: Vec2) {
 	let ctx = ui.ctx();
 	let mut up = None;
 	if !ctx.egui_wants_keyboard_input() {
 		ctx.input_mut(|i| {
 			let cmd = egui::Modifiers::COMMAND;
 			if i.consume_key(cmd, egui::Key::Num0) {
-				d.zoom = Some(1.0);
+				d.zoom = Zoom::Fixed(1.0);
 			}
 			if i.consume_key(cmd, egui::Key::Plus)
 				|| i.consume_key(cmd, egui::Key::Equals)
@@ -2806,7 +2827,7 @@ fn zoom_input(ui: &Ui, d: &mut Designer, fit: f32) {
 		}
 	}
 	if let Some(up) = up {
-		d.zoom = zoom_step(d.zoom, fit, up);
+		d.zoom = zoom_step(d.zoom, d.zoom.scale(paper, ui.available_size()), up);
 	}
 }
 
@@ -2817,9 +2838,6 @@ fn guides_enabled(m: egui::Modifiers) -> bool {
 
 pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	let Some(page_id) = e.form.pages.get(d.page).map(|p| p.page_id) else { return };
-	let fit = ((ui.available_width() - 24.0) / page_size(&e.form).x).clamp(0.5, 3.0);
-	zoom_input(ui, d, fit);
-	let z = d.zoom.unwrap_or(fit);
 	if d.tabs.page != Some(page_id) {
 		if d.tabs.page.is_some() {
 			d.selected.clear(); // another page: its own selection
@@ -2832,6 +2850,9 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	if !d.message.is_empty() {
 		ui.label(&d.message);
 	}
+	let paper = page_size(&e.form);
+	zoom_input(ui, d, paper);
+	let z = d.zoom.scale(paper, ui.available_size());
 	let _z = set_zoom(z);
 	egui::ScrollArea::both().id_salt("design-page").show(ui, |ui| {
 		let (page, response) = ui.allocate_exact_size(
@@ -3321,15 +3342,18 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			Err(err) => d.message = err.to_string(),
 		}
 		let hint = match d.selected.len() {
-			0 => tr("Right-click to add a field").to_string(),
+			0 => tr("Drag around questions to select them").to_string(),
 			1 => tr("1 selected · right-click for more").to_string(),
 			n => tr("{n} selected")
 				.replace("{n}", &n.to_string()),
 		};
-		ui.add(egui::Label::new(hint).truncate()).on_hover_text(tr(
+		let gestures = tr(
 			"Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. \
 			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
-		));
+		);
+		let add_field = tr("Right-click to add a field");
+		ui.add(egui::Label::new(hint).truncate())
+			.on_hover_text(format!("{add_field}\n{gestures}"));
 		toolbar_arrange(ui, e, d, page_id);
 	});
 }
@@ -4646,18 +4670,7 @@ mod tests {
 			placed_project("shift-prompt", &[("Age", FieldType::Number, (0.1, 0.1))]);
 		let before = e.form.field("Age").unwrap().def.clone();
 		let ctx = Context::default();
-		assert_eq!(zoom_step(Some(1.0), 0.9, true), Some(1.25));
-		assert_eq!(zoom_step(Some(1.25), 0.9, false), Some(1.0));
-		assert_eq!(
-			zoom_step(None, 0.9, true),
-			Some(1.0),
-			"fit width goes to the next step"
-		);
-		assert_eq!(zoom_step(None, 0.9, false), Some(0.75));
-		assert_eq!(zoom_step(Some(2.0), 0.9, true), Some(2.0), "top end stays");
-		assert_eq!(zoom_step(Some(0.5), 0.9, false), Some(0.5), "bottom end stays");
-		assert_eq!(zoom_step(None, 2.5, true), None, "fit wider than 200% stays");
-		let mut d = Designer { snap: false, zoom: Some(1.0), ..Default::default() };
+		let mut d = Designer { snap: false, zoom: Zoom::Fixed(1.0), ..Default::default() };
 		frame(&ctx, &mut e, &mut d, vec![]);
 		let from = ctx
 			.read_response(
@@ -4692,6 +4705,22 @@ mod tests {
 	}
 
 	#[test]
+	fn zoom_fits_both_canvas_dimensions_and_steps_through_fixed_scales() {
+		use Zoom::{FitPage, FitWidth, Fixed};
+		assert_eq!(zoom_step(Fixed(1.0), 1.0, true), Fixed(1.25));
+		assert_eq!(zoom_step(Fixed(1.25), 1.25, false), Fixed(1.0));
+		assert_eq!(zoom_step(FitWidth, 0.9, true), Fixed(1.0));
+		assert_eq!(zoom_step(FitWidth, 0.9, false), Fixed(0.75));
+		assert_eq!(zoom_step(Fixed(2.0), 2.0, true), Fixed(2.0));
+		assert_eq!(zoom_step(Fixed(0.5), 0.5, false), Fixed(0.5));
+		assert_eq!(zoom_step(FitWidth, 2.5, true), FitWidth);
+		assert_eq!(zoom_step(FitPage, 0.3, false), FitPage);
+		let available = vec2(624.0, 324.0);
+		assert_eq!(Zoom::FitPage.scale(vec2(800.0, 1200.0), available), 0.25);
+		assert_eq!(Zoom::FitPage.scale(vec2(1200.0, 500.0), available), 0.5);
+	}
+
+	#[test]
 	fn dragging_near_another_field_snaps_into_line() {
 		let (path, mut e, page_id) = placed_project(
 			"guides",
@@ -4701,7 +4730,7 @@ mod tests {
 			],
 		);
 		let ctx = Context::default();
-		let mut d = Designer { snap: true, zoom: Some(1.0), ..Default::default() };
+		let mut d = Designer { snap: true, zoom: Zoom::Fixed(1.0), ..Default::default() };
 		d.grid.snap_prompt = false;
 		d.grid.snap_field = false;
 		frame(&ctx, &mut e, &mut d, vec![]);
@@ -4732,7 +4761,7 @@ mod tests {
 		let (path, mut e, page_id) =
 			placed_project("nudge", &[("Age", FieldType::Number, (0.1, 0.1))]);
 		let ctx = Context::default();
-		let mut d = Designer { zoom: Some(0.5), ..Default::default() };
+		let mut d = Designer { zoom: Zoom::Fixed(0.5), ..Default::default() };
 		d.grid.size = 12.0;
 		let field = e.form.field("Age").unwrap().clone();
 		frame(&ctx, &mut e, &mut d, vec![]);
