@@ -139,5 +139,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">ADDMONTHS</th><td>Added in Sieben</td><td><pre>ADDMONTHS(Onset, 1)</pre>Move by a whole number of months. If the day is too large, use the last day of the destination month.</td></tr>
 <tr><th scope="row">WEEKDAY</th><td>Added in Sieben</td><td><pre>WEEKDAY(Onset)</pre>Day of the week from 1 (Sunday) through 7 (Saturday).</td></tr>
 <tr><th scope="row">QUARTER</th><td>Added in Sieben</td><td><pre>QUARTER(Onset)</pre>Calendar quarter from 1 (January through March) through 4 (October through December).</td></tr>
+<tr><th scope="row">EXCELDATE</th><td>Added in Sieben</td><td><b>Description</b><p>Convert an Excel serial number to a date.</p><b>Syntax</b><pre>EXCELDATE(number)</pre><b>Comments</b><p>Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded. In R: janitor::excel_numeric_to_date().</p><b>Example</b><pre>DEFINE VisitDate DATEFORMAT&#10;ASSIGN VisitDate = EXCELDATE(VisitSerial)</pre><b>Difference from Epi Info 7</b><p>Epi Info 7 has no EXCELDATE function.</p></td></tr>
 </tbody></table>
 </html>

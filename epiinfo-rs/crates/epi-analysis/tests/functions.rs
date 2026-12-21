@@ -215,3 +215,26 @@ fn format_custom_date_patterns() {
 	}
 	assert_eq!(text(r#"FORMAT(VISIT, "hh:nn:ss")"#, 0), "00:00:00");
 }
+
+#[test]
+fn exceldate_handles_the_excel_leap_year_bug_and_missing_values() {
+	for (expression, y, m, d) in [
+		("EXCELDATE(0)", 1899, 12, 31),
+		("EXCELDATE(1)", 1900, 1, 1),
+		("EXCELDATE(59.75)", 1900, 2, 28),
+		("EXCELDATE(61)", 1900, 3, 1),
+		("EXCELDATE(25569)", 1970, 1, 1),
+	] {
+		assert_eq!(at(expression, 0), Val::Date(Date::from_ymd(y, m, d).unwrap()));
+	}
+	for expression in [
+		"EXCELDATE(60)",
+		"EXCELDATE(60.5)",
+		"EXCELDATE((.))",
+		"EXCELDATE(1000000000000)",
+		"EXCELDATE(\"unknown\")",
+	] {
+		assert_eq!(at(expression, 0), Val::Missing);
+	}
+	assert!(eval(&parse_expr("EXCELDATE(1, 2)").unwrap(), &data(), 0).is_err());
+}

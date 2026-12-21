@@ -5196,11 +5196,29 @@ fn call_calendar(c: &Call) -> Result<Option<Val>, String> {
 	}))
 }
 
-/// Dates made from text or numbers: TXTTODATE, NUMTOTIME, NUMTODATE,
+fn excel_serial_date(serial: f64) -> Option<Date> {
+	let day = serial.floor();
+	// Excel assigns serial 60 to a day that never existed.
+	if day == 60.0 {
+		return None;
+	}
+	// The Unix epoch is serial 25,569 after Excel inserts the extra day.
+	let epoch = if day < 61.0 { 25_568.0 } else { 25_569.0 };
+	let days = day - epoch;
+	(f64::from(i32::MIN)..=f64::from(i32::MAX))
+		.contains(&days)
+		.then_some(Date { days: days as i32 })
+}
+
+/// Dates made from text or numbers: EXCELDATE, TXTTODATE, NUMTOTIME, NUMTODATE,
 /// EPIWEEK and EPIYEARWEEK.
 fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 	let (f, a) = (c.f, c.a);
 	Ok(Some(match c.f {
+		"EXCELDATE" => {
+			c.argc(1)?;
+			num(&a[0]).and_then(excel_serial_date).map_or(Val::Missing, Val::Date)
+		}
 		"TXTTODATE" => {
 			// CDC Rule_TxtToDate: DateTime.TryParse, else the text unchanged
 			c.argc(1)?;

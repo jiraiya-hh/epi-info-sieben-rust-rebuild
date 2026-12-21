@@ -101,6 +101,11 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Checks the selected records. Use * to compare all variables. Missing values match other missing values in the same variable. The report groups repeat records and shows each group size in DupeCount. If the data already contain DupeCount, its heading gets a numeric suffix in the report. In R: janitor::get_dupes().",
 			"Epi Info 7 has no DUPLICATES command.",
 		),
+		"EXCELDATE" => (
+			"EXCELDATE(number)",
+			"Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded. In R: janitor::excel_numeric_to_date().",
+			"Epi Info 7 has no EXCELDATE function.",
+		),
 		"CLEANNAMES" => (
 			"CLEANNAMES",
 			"Read a dataset first. Names use lowercase ASCII letters, digits and underscores. A name beginning with a digit gets an x prefix. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names. In R: janitor::clean_names().",
@@ -220,6 +225,13 @@ fn functions(html: &mut String) {
 		row(html, name, ADDED, "", example, note);
 	}
 
+	data_row(
+		html,
+		"EXCELDATE",
+		ADDED,
+		"Convert an Excel serial number to a date.",
+		"DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)",
+	);
 	html.push_str("</tbody></table>\n");
 }
 
@@ -235,6 +247,9 @@ fn reference() -> String {
 	for (group, commands) in COMMANDS {
 		table(&mut html, group, "Command");
 		for &(label, description, example, _) in *commands {
+			if label == "EXCELDATE" {
+				continue; // Documented under functions.
+			}
 			let page = pages.get(guide_name(label, group)).copied();
 			assert!(
 				page.is_some()

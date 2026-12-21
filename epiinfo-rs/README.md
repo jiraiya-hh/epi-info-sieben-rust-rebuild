@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- EXCELDATE converts Excel 1900-system serial numbers to dates.
+
 - DUPLICATES lists repeated records in groups and reports how many records each group contains.
 
 - REMOVE EMPTY drops entirely missing records and variables and reports both counts.
@@ -157,6 +159,7 @@ project, and Help, offline. Recent files are in each tool.
 - FREQ, TABLES (with an attack-rate table), MEANS, LOGISTIC, REGRESS,
   KMSURVIVAL, COXPH, MATCH, complex samples, weights.
 - GRAPH and MAP. Results save as one web page.
+- [Coming from R](docs/coming-from-r.md) lists the matching janitor functions.
 
 **Dashboard** (`epi-dashboard`): cards for frequencies, tables, means,
 charts, maps, line lists and regression, refreshing as data come in;
