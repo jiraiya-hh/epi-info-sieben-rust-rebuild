@@ -90,6 +90,40 @@ fn row(html: &mut String, label: &str, guide: &str, description: &str, example: 
 	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td>{}<pre>{example}</pre>{}</td></tr>", escape(label), escape(description), escape(note)).unwrap();
 }
 
+fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
+	Some(match label {
+		"READ" | "Combine files" => (
+			"READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]",
+			"List CSV and Excel files in record order, or use * and ? in a file name to take matching files in name order. SOURCE gives each row the file name without its extension. Headings match by name, ignoring case and extra spaces. FILL allows missing columns and converts conflicting types to text. Completely empty rows and columns, title rows above the headings, and repeated headings are reported. OUT leaves problem rows out, IN keeps them with a Problem column, and STOP ends the read. Use READ Problems to inspect them.",
+			"Epi Info 7 lacks file patterns and lists in READ, SOURCE, FILL, PROBLEMS and the Combine files dialog.",
+		),
+		"MERGE" => (
+			"MERGE {file}[:table] current_key::other_key [AND current_key::other_key ...] [APPEND|UPDATE]",
+			"APPEND adds records whose keys are absent from the current data. UPDATE copies values into matching records. Omit both options to update matches and add new records. Changes stay in this session until WRITE.",
+			"Sieben lists the keys of records skipped by APPEND and can merge CSV, Excel and SQLite data.",
+		),
+		"RELATE" => (
+			"RELATE {file}[:table] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [UNIQUE]",
+			"By default or with ALL, current records without a match stay in the data. MATCHING leaves them out. A repeated lookup key repeats each matching record; UNIQUE stops if any lookup key repeats. Related fields with a name already in use get the table or sheet name (or file stem) and a dot before the field name.",
+			"Sieben accepts CSV, Excel and SQLite sources, warns about repeated lookup keys, lists unmatched keys, and adds UNIQUE. Epi Info 7 Classic Analysis relates Epi Info 7 projects and uses sequence numbers for duplicate field names.",
+		),
+		_ => return None,
+	})
+}
+
+fn data_row(html: &mut String, label: &str, guide: &str, description: &str, example: &str) -> bool {
+	let Some((syntax, comments, difference)) = data_details(label) else { return false };
+	let (description, syntax, comments, example, difference) = (
+		escape(description),
+		escape(syntax),
+		escape(comments),
+		escape(example).replace('\n', "&#10;"),
+		escape(difference),
+	);
+	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td><b>Description</b><p>{description}</p><b>Syntax</b><pre>{syntax}</pre><b>Comments</b><p>{comments}</p><b>Example</b><pre>{example}</pre><b>Difference from Epi Info 7</b><p>{difference}</p></td></tr>", escape(label)).unwrap();
+	true
+}
+
 fn function_example(name: &str) -> String {
 	let args = match name {
 		"AND, OR, XOR, NOT" => return "Age >= 18 AND Ill = (+)".into(),
@@ -191,6 +225,7 @@ fn reference() -> String {
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
 							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
+							| "Combine files"
 					),
 				"Missing page for {label}"
 			);
@@ -208,7 +243,9 @@ fn reference() -> String {
 				(false, None, "HEADER") => guide("9-60"),
 				(false, None, _) => "—".into(),
 			};
-			row(&mut html, label, &link, description, example, note);
+			if !data_row(&mut html, label, &link, description, example) {
+				row(&mut html, label, &link, description, example, note);
+			}
 		}
 		html.push_str("</tbody></table>\n");
 	}

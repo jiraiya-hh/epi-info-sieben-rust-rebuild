@@ -44,6 +44,10 @@ type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
 const ADDED_IN_SIEBEN: &str = "Not in Epi Info 7 — added in Sieben";
 
 const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
+	(stack_dialog::LABEL, ADDED_IN_SIEBEN),
+	("Read", "In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=."),
+	("Relate", "In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys."),
+	("Merge", "In Epi Info 7, with new: APPEND lists keys it skipped."),
 	("Reshape", ADDED_IN_SIEBEN),
 	("Keep variables", ADDED_IN_SIEBEN),
 	("Drop variables", ADDED_IN_SIEBEN),
@@ -78,9 +82,10 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		&[
 			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
 			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
-			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID", "RELATE {lab.csv} <key>::<related_key>"),
+			(stack_dialog::LABEL, "Stack records from CSV or Excel files in order.", "READ {clinic_*.csv} SOURCE=Clinic FILL PROBLEMS=OUT", "READ {clinic_*.csv}"),
+			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID UNIQUE", "RELATE {lab.csv} <key>::<related_key>"),
 			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
-			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID", "MERGE {other.csv} <key>::<key>"),
+			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID APPEND", "MERGE {other.csv} <key>::<key>"),
 			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
 			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
 		],

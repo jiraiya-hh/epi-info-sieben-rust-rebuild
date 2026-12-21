@@ -19,6 +19,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Combine files stacks CSV and Excel records in file order, with an optional source column.
+- Combine files checks headings and types, reports rows that need review, and can save a problem list to Excel.
+- MERGE APPEND lists records skipped because their keys already exist.
+- RELATE warns about repeated lookup keys, lists unmatched keys and offers UNIQUE to stop on repeats.
+- The Merge and Relate dialogs let you choose keys from both files.
 - DMY, MDY and YMD read dates in a specified order.
 - FLOORDATE starts a week, month, quarter or year.
 - ADDMONTHS shifts a date by whole months and clamps to the last day when needed.

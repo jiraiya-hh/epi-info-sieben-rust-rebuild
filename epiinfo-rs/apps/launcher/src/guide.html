@@ -125,6 +125,29 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Use <b>Back</b> and <b>Next</b> in Output to move between runs. <b>History</b> lists runs in this session by time and first command. <b>Save as web page</b> saves the output you are viewing.</p>
 <p>Results are checked against CDC's code and R. Where they differ from Epi Info 7, the README lists both numbers and the reason.</p>
 
+<h3>Putting several clinics' files together</h3>
+<p>Use Combine files when clinics send CSV files or Excel sheets with the same headings. Analysis puts the records from one file after the records from the previous file. No key is needed. If two clinics use the same patient ID, both records stay in the combined file.</p>
+<ol>
+<li>In the Analysis command tree, open <b>Data → Combine files</b>. You can also click <b>Pick several files</b> in the Read dialog.</li>
+<li>Click <b>Add files…</b> to choose several files, or click <b>Add a folder…</b>. Use <b>Move up</b> and <b>Move down</b> to set their order. For Excel, choose a sheet name shared by the workbooks. <b>First sheet</b> uses the name of the first sheet in the first workbook.</li>
+<li>To keep track of the source, tick <b>Add a column with the file name</b> and enter a name such as <code>Clinic</code>.</li>
+<li>Click <b>Check</b>. The list shows the record count and column or row differences for each file. Fix headings in the source files, or tick <b>Fill missing columns</b> to continue with missing values and use text where types clash.</li>
+<li>Under <b>Problem rows</b>, choose <b>Leave them out</b>, <b>Bring them in as they are</b>, or <b>Stop</b>. Click <b>OK</b> to add the command to the program and run it.</li>
+</ol>
+<p>Output lists the files and counts their records. Analysis skips empty and repeated heading rows and reports any problem row with its file and row number. To send the list back, run <code>READ Problems</code> and then <code>WRITE "Excel" {problems.xlsx} *</code>. Rerun the original READ command to return to the combined records.</p>
+<p>For example, to combine the clinic CSV files in name order and identify each record's clinic, run:</p>
+<pre>READ {clinic_*.csv} SOURCE=Clinic</pre>
+<h3>Looking up details in another file</h3>
+<ol>
+<li>Open the patient file with <b>Read</b>.</li>
+<li>Open <b>Relate</b>, click <b>Choose…</b>, and select the village list. Choose the village ID field from each file.</li>
+<li>Choose whether to keep all current records or only records with a match. Tick <b>Stop if a lookup key repeats</b> if you expect one village per ID. Click <b>Insert &amp; Run</b>.</li>
+</ol>
+<p>Output lists unmatched IDs. A repeating village ID in the lookup file repeats matching patient records. For example:</p>
+<pre>READ {patients.csv}
+RELATE {villages.csv} VillageID::VillageID UNIQUE</pre>
+<p>Use <b>Merge</b> to add or update records by key. When you choose <b>Append new records</b>, Output lists the keys it skipped because they were already in the current data.</p>
+
 <h2 id="dashboard">Visual Dashboard</h2>
 <p>Open the data, then right-click the empty dashboard and choose a gadget, as in Epi Info 7 (or use <b>Add card</b> in the toolbar): frequency, combined frequency, rates, table, means, chart, aberration detection, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>
 <p>Drag a card by its title to move it, or drag its bottom-right corner to resize it. Save to keep the layout, choose <b>More → Auto-arrange</b> to reset it, or choose <b>Save as web page</b> to share it.</p>

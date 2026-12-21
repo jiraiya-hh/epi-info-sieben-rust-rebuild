@@ -965,3 +965,7 @@ Stop if a lookup key repeats,Detener si se repite una clave de búsqueda,review
 Key in current data,Clave en los datos actuales,review
 Key in other file,Clave en el otro archivo,review
 Add another key,Añadir otra clave,review
+"In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=.","En Epi Info 7, con novedades: patrones y listas de archivos, SOURCE=, FILL y PROBLEMS=.",review
+"In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys.","En Epi Info 7, con novedades: UNIQUE, avisos de claves repetidas y lista de claves sin coincidencia.",review
+"In Epi Info 7, with new: APPEND lists keys it skipped.","En Epi Info 7, con una novedad: APPEND muestra las claves omitidas.",review
+Stack records from CSV or Excel files in order.,Junte en orden los registros de archivos CSV o Excel.,review
