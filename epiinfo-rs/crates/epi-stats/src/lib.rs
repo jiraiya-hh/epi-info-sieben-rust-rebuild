@@ -5,6 +5,7 @@
 
 pub mod anthstat;
 pub mod binomial;
+pub mod cancel;
 pub mod dist;
 pub mod exact;
 pub mod freq;

@@ -15,7 +15,7 @@
 //! Exposed-        c         d
 //! ```
 
-use crate::dist::ln_choose;
+use crate::{cancel, dist::ln_choose};
 
 /// Exact results. `f64::INFINITY` stands for an infinite estimate or limit
 /// (CDC reports these as -1).
@@ -75,10 +75,26 @@ fn log_add(x: f64, y: f64) -> f64 {
 	}
 }
 
+fn convolve(left: &[f64], right: &[f64], stop_at: &impl Fn(usize) -> bool) -> Option<Vec<f64>> {
+	let mut out = vec![f64::NEG_INFINITY; left.len() + right.len() - 1];
+	for (i, x) in left.iter().enumerate() {
+		for (j, y) in right.iter().enumerate() {
+			if stop_at(j) {
+				return None;
+			}
+			out[i + j] = log_add(out[i + j], x + y);
+		}
+	}
+	Some(out)
+}
+
 impl Conditional {
 	/// The distribution of Σa: each stratum's hypergeometric weights,
 	/// convolved in log space.
-	fn strata(tables: &[(i64, i64, i64, i64)]) -> Self {
+	fn strata(
+		tables: &[(i64, i64, i64, i64)],
+		stop_at: impl Fn(usize) -> bool,
+	) -> Option<Self> {
 		let (mut lo, mut hi, mut obs) = (0, 0, 0);
 		let mut lw = vec![0.0]; // the empty sum: Σa = 0 with weight 1
 		for &(a, b, c, d) in tables {
@@ -87,21 +103,19 @@ impl Conditional {
 			let m1 = a + c; // cases
 			let l = (m1 - (c + d)).max(0);
 			let h = m1.min(a + b);
-			let w: Vec<f64> = (l..=h)
-				.map(|x| ln_choose(n1, x as f64) + ln_choose(n0, (m1 - x) as f64))
-				.collect();
-			let mut out = vec![f64::NEG_INFINITY; lw.len() + w.len() - 1];
-			for (i, x) in lw.iter().enumerate() {
-				for (j, y) in w.iter().enumerate() {
-					out[i + j] = log_add(out[i + j], x + y);
+			let mut w = Vec::with_capacity((h - l + 1) as usize);
+			for (i, x) in (l..=h).enumerate() {
+				if stop_at(i) {
+					return None;
 				}
+				w.push(ln_choose(n1, x as f64) + ln_choose(n0, (m1 - x) as f64));
 			}
-			lw = out;
+			lw = convolve(&lw, &w, &stop_at)?;
 			lo += l;
 			hi += h;
 			obs += a;
 		}
-		Self { lo, obs, hi, lw }
+		Some(Self { lo, obs, hi, lw })
 	}
 
 	/// Normalised log-probabilities at ln(OR) = t.
@@ -141,19 +155,22 @@ impl Conditional {
 }
 
 /// Solve f(t) = target for an increasing function f of t = ln(OR); returns OR.
-fn solve_increasing(f: impl Fn(f64) -> f64, target: f64) -> f64 {
+fn solve_increasing(f: impl Fn(f64) -> f64, target: f64) -> Option<f64> {
 	let (mut lo, mut hi) = (-1.0, 1.0);
 	let mut guard = 0;
-	while f(lo) > target && guard < 200 {
+	while !cancel::requested() && f(lo) > target && guard < 200 {
 		lo *= 2.0;
 		guard += 1;
 	}
 	guard = 0;
-	while f(hi) < target && guard < 200 {
+	while !cancel::requested() && f(hi) < target && guard < 200 {
 		hi *= 2.0;
 		guard += 1;
 	}
 	for _ in 0..200 {
+		if cancel::requested() {
+			return None;
+		}
 		let mid = 0.5 * (lo + hi);
 		if f(mid) < target {
 			lo = mid;
@@ -164,7 +181,7 @@ fn solve_increasing(f: impl Fn(f64) -> f64, target: f64) -> f64 {
 			break;
 		}
 	}
-	(0.5 * (lo + hi)).exp()
+	Some((0.5 * (lo + hi)).exp())
 }
 
 /// Exact results for one 2x2 table, or `None` when the table carries no
@@ -190,7 +207,7 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 	if !informative {
 		return None;
 	}
-	let dist = Conditional::strata(&ints);
+	let dist = Conditional::strata(&ints, cancel::checkpoint)?;
 	let a = dist.obs;
 	let alpha2 = 0.5 * (1.0 - conf);
 
@@ -214,7 +231,7 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 	} else if at_max {
 		f64::INFINITY
 	} else {
-		solve_increasing(|t| dist.mean(t), a as f64)
+		solve_increasing(|t| dist.mean(t), a as f64)?
 	};
 
 	// Lower limits: P(X >= a) (Fisher) or P(X > a) + P(X = a)/2 (mid-p) = alpha/2.
@@ -228,7 +245,7 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 				e + g
 			},
 			alpha2,
-		)
+		)?
 	};
 	let midp_lower = if at_min {
 		0.0
@@ -239,7 +256,7 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 				g + 0.5 * e
 			},
 			alpha2,
-		)
+		)?
 	};
 	let fisher_upper = if at_max {
 		f64::INFINITY
@@ -250,7 +267,7 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 				-(l + e)
 			},
 			-alpha2,
-		)
+		)?
 	};
 	let midp_upper = if at_max {
 		f64::INFINITY
@@ -261,7 +278,7 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 				-(l + 0.5 * e)
 			},
 			-alpha2,
-		)
+		)?
 	};
 
 	Some(ExactResults {
@@ -276,4 +293,34 @@ pub fn stratified(tables: &[(f64, f64, f64, f64)], conf: f64) -> Option<ExactRes
 		midp_p_upper,
 		fisher_p_two_tailed,
 	})
+}
+
+#[cfg(test)]
+mod cancellation_tests {
+	use super::*;
+	use std::cell::Cell;
+	use std::sync::{
+		atomic::{AtomicBool, Ordering::Relaxed},
+		Arc,
+	};
+
+	#[test]
+	fn convolution_checks_for_stop_within_a_block() {
+		let flag = Arc::new(AtomicBool::new(false));
+		let calls = Cell::new(0);
+		// Both sets of weights and the first convolution take 6,003 checks.
+		// Stop partway through the next convolution.
+		let stop_after = 7_000;
+		let result = cancel::with_stop(flag.clone(), || {
+			Conditional::strata(&[(1000, 1000, 1000, 1000); 2], |i| {
+				calls.set(calls.get() + 1);
+				if calls.get() == stop_after {
+					flag.store(true, Relaxed);
+				}
+				cancel::checkpoint(i)
+			})
+		});
+		assert!(result.is_none());
+		assert!((stop_after..stop_after + 1_024).contains(&calls.get()));
+	}
 }

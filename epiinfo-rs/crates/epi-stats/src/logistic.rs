@@ -41,6 +41,7 @@ pub struct LogisticFit {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FitError {
+	Stopped,
 	NoData,
 	/// The outcome has only one value.
 	OutcomeConstant,
@@ -51,6 +52,7 @@ pub enum FitError {
 impl std::fmt::Display for FitError {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
+			FitError::Stopped => write!(f, "Stopped"),
 			FitError::NoData => write!(f, "no complete records to fit"),
 			FitError::OutcomeConstant => {
 				write!(f, "the outcome has only one value, so there is nothing to model")
@@ -113,17 +115,21 @@ pub fn logistic_fit(
 	}
 
 	let loglik = |b: &[f64]| -> f64 {
-		(0..n).map(|i| {
-			let eta: f64 = row(i).iter().zip(b).map(|(a, c)| a * c).sum();
-			wt(i) * (y[i] * eta - log1p_exp(eta))
-		})
-		.sum()
+		(0..n).take_while(|&i| !crate::cancel::checkpoint(i))
+			.map(|i| {
+				let eta: f64 = row(i).iter().zip(b).map(|(a, c)| a * c).sum();
+				wt(i) * (y[i] * eta - log1p_exp(eta))
+			})
+			.sum()
 	};
 	// gradient and information at b
 	let grad_info = |b: &[f64]| -> (Vec<f64>, Vec<Vec<f64>>) {
 		let mut g = vec![0.0; k];
 		let mut h = vec![vec![0.0; k]; k];
 		for i in 0..n {
+			if crate::cancel::checkpoint(i) {
+				break;
+			}
 			let r = row(i);
 			let eta: f64 = r.iter().zip(b).map(|(a, c)| a * c).sum();
 			let p = 1.0 / (1.0 + (-eta).exp());
@@ -150,10 +156,12 @@ pub fn logistic_fit(
 	// singular while fitting means the estimates are running off
 	// (separation), reported as non-convergence.
 	let (g0, h0) = grad_info(&b0);
+	check_stop()?;
 	if invert(&h0).is_none() {
 		return Err(FitError::Singular);
 	}
 	let (b, ll, converged, iterations) = newton(b0.clone(), ll0, &loglik, &grad_info);
+	check_stop()?;
 	let mut converged = converged;
 	let (_, h) = grad_info(&b);
 	let cov = invert(&h).unwrap_or_else(|| {
@@ -191,6 +199,13 @@ pub fn logistic_fit(
 }
 
 /// log(1 + e^eta), computed stably.
+fn check_stop() -> Result<(), FitError> {
+	if crate::cancel::requested() {
+		return Err(FitError::Stopped);
+	}
+	Ok(())
+}
+
 fn log1p_exp(eta: f64) -> f64 {
 	if eta > 0.0 {
 		eta + (-eta).exp().ln_1p()
@@ -249,6 +264,9 @@ pub(crate) fn newton(
 ) -> (Vec<f64>, f64, bool, usize) {
 	let (mut converged, mut iterations) = (false, 0);
 	for it in 1..=50 {
+		if crate::cancel::requested() {
+			break;
+		}
 		iterations = it;
 		let (g, h) = grad_info(&b);
 		let Some(step) = solve(&h, &g) else { break };
@@ -259,7 +277,7 @@ pub(crate) fn newton(
 		loop {
 			nb = b.iter().zip(&step).map(|(a, s)| a + t * s).collect();
 			nll = loglik(&nb);
-			if nll >= ll - 1e-12 || t < 1e-6 {
+			if nll >= ll - 1e-12 || t < 1e-6 || crate::cancel::requested() {
 				break;
 			}
 			t /= 2.0;
@@ -341,6 +359,9 @@ fn clogit_eval(
 			let xi = &x[i];
 			let top = m.min(idx + 1);
 			for j in (1..=top).rev() {
+				if crate::cancel::checkpoint(top - j) {
+					return (ll, g, h);
+				}
 				let rb = r[idx] * bk[j - 1];
 				if want_derivs {
 					add_subset_derivs(
@@ -427,10 +448,12 @@ pub fn conditional_logistic(
 	};
 	let b0 = vec![0.0; k];
 	let (ll0, g0, h0) = eval(&b0, true);
+	check_stop()?;
 	if invert(&h0).is_none() {
 		return Err(FitError::Singular);
 	}
 	let (b, ll, mut converged, iterations) = newton(b0, ll0, &loglik, &grad_info);
+	check_stop()?;
 	let (_, h) = grad_info(&b);
 	let cov = invert(&h).unwrap_or_else(|| {
 		converged = false;

@@ -73,6 +73,9 @@ pub fn spearman_bootstrap(
 	let mut rng = SplitMix64(seed);
 	let mut values = Vec::with_capacity(resamples as usize);
 	for _ in 0..resamples {
+		if crate::cancel::requested() {
+			return None;
+		}
 		let indices: Vec<usize> =
 			(0..x.len()).map(|_| (rng.next() % x.len() as u64) as usize).collect();
 		let bx: Vec<f64> = indices.iter().map(|&i| x[i]).collect();
@@ -137,6 +140,7 @@ pub struct LinearFit {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LinearError {
+	Stopped,
 	/// Fewer records than coefficients + 1.
 	TooFewRecords,
 	/// The terms are collinear (or a term is constant).
@@ -146,6 +150,7 @@ pub enum LinearError {
 impl std::fmt::Display for LinearError {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
+			LinearError::Stopped => write!(f, "Stopped"),
 			LinearError::TooFewRecords => {
 				write!(f, "too few complete records for this many terms")
 			}
@@ -311,17 +316,21 @@ fn householder(
 		let mut v: Vec<f64> = a[j][j..].to_vec();
 		v[0] -= alpha;
 		let vv: f64 = v.iter().map(|t| t * t).sum();
-		let reflect = |col: &mut [f64]| {
+		let reflect = |col: &mut [f64]| -> Result<(), LinearError> {
 			let d: f64 = v.iter().zip(col.iter()).map(|(p, q)| p * q).sum::<f64>()
 				* 2.0 / vv;
-			for (c, vi) in col.iter_mut().zip(&v) {
+			for (i, (c, vi)) in col.iter_mut().zip(&v).enumerate() {
+				if crate::cancel::checkpoint(i) {
+					return Err(LinearError::Stopped);
+				}
 				*c -= d * vi;
 			}
+			Ok(())
 		};
 		for c in j..k {
-			reflect(&mut a[c][j..]);
+			reflect(&mut a[c][j..])?;
 		}
-		reflect(&mut qty[j..]);
+		reflect(&mut qty[j..])?;
 		for c in j..k {
 			r[j][c] = a[c][j];
 		}

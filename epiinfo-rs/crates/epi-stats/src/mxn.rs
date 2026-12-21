@@ -73,7 +73,7 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 	let rows: Vec<u64> = t.iter().map(|row| row.iter().sum()).collect();
 	let mut cols: Vec<u64> = (0..c).map(|j| t.iter().map(|row| row[j]).sum()).collect();
 	let n: u64 = rows.iter().sum();
-	let lf = LnFact::new(n as usize);
+	let lf = LnFact::build(n as usize)?;
 
 	// ln P(table) = K − Σ ln x_ij!, with K = Σ ln r_i! + Σ ln c_j! − ln n!.
 	let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>()
@@ -106,7 +106,10 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 		for (remaining, paths) in stage {
 			// Exact most / least probable ways to finish from this node.
 			let (hi, lo) = bounds.get(j, &remaining, &cols, &lf, &mut work);
-			if work > max_work || bounds.0.len() > MAX_STORED {
+			if work > max_work
+				|| bounds.0.len() > MAX_STORED
+				|| crate::cancel::requested()
+			{
 				return None;
 			}
 			// Σ over all completions of Π 1/x! = m! / (Π R_i! Π C_j!).
@@ -115,7 +118,10 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 				- remaining.iter().map(|&x| lf.get(x)).sum::<f64>()
 				- rest_cols.iter().map(|&x| lf.get(x)).sum::<f64>();
 			let mut expand = Vec::new();
-			for (past, w) in paths {
+			for (i, (past, w)) in paths.into_iter().enumerate() {
+				if crate::cancel::checkpoint(i) {
+					return None;
+				}
 				if k + past + hi <= cut {
 					p_total = log_add(p_total, w + k + mass);
 				} else if k + past + lo > cut {
@@ -136,7 +142,11 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 					remaining.iter().zip(alloc).map(|(a, b)| a - b).collect();
 				key.sort_unstable();
 				let bucket = next.entry(key).or_default();
-				for &(past, w) in &expand {
+				for (_, &(past, w)) in expand
+					.iter()
+					.enumerate()
+					.take_while(|(i, _)| !crate::cancel::checkpoint(*i))
+				{
 					stored += usize::from(add_to_bucket(
 						bucket,
 						past + step,
@@ -144,7 +154,7 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 					));
 				}
 			});
-			if work > max_work || stored > MAX_STORED {
+			if work > max_work || stored > MAX_STORED || crate::cancel::requested() {
 				return None;
 			}
 		}
@@ -152,7 +162,10 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 	}
 	// After the last column every surviving path is one complete table.
 	for (_, paths) in stage {
-		for (past, w) in paths {
+		for (i, (past, w)) in paths.into_iter().enumerate() {
+			if crate::cancel::checkpoint(i) {
+				return None;
+			}
 			if k + past <= cut {
 				p_total = log_add(p_total, w + k);
 			}
@@ -199,7 +212,10 @@ impl Bounds {
 			children.push((step, key));
 		});
 		*work += children.len();
-		for (step, key) in children {
+		for (i, (step, key)) in children.into_iter().enumerate() {
+			if crate::cancel::checkpoint(i) {
+				break;
+			}
 			let (h, l) = self.get(j + 1, &key, cols, lf, work);
 			hi = hi.max(step + h);
 			lo = lo.min(step + l);
@@ -222,6 +238,9 @@ fn split(caps: &[u64], total: u64, i: usize, x: &mut Vec<u64>, f: &mut impl FnMu
 	let lo = total.saturating_sub(room);
 	let hi = caps[i].min(total);
 	for v in lo..=hi {
+		if crate::cancel::checkpoint((v - lo) as usize) {
+			break;
+		}
 		x[i] = v;
 		split(caps, total - v, i + 1, x, f);
 	}
@@ -264,11 +283,14 @@ pub fn fisher(table: &[Vec<u64>]) -> FisherResult {
 /// at most as probable as the observed table) / (b + 1), as R. Time is
 /// proportional to b × n; memory is one table.
 pub fn fisher_simulated(table: &[Vec<u64>], b: u32, seed: u64) -> f64 {
+	if crate::cancel::requested() {
+		return f64::NAN;
+	}
 	let r = table.len();
 	let c = table[0].len();
 	let rows: Vec<u64> = table.iter().map(|row| row.iter().sum()).collect();
 	let n: u64 = rows.iter().sum();
-	let lf = LnFact::new(n as usize);
+	let Some(lf) = LnFact::build(n as usize) else { return f64::NAN };
 	// Only Σ −ln x! varies between tables with the same margins.
 	let stat = |t: &[u64]| -t.iter().map(|&x| lf.get(x)).sum::<f64>();
 	let obs = stat(&table.iter().flatten().copied().collect::<Vec<_>>());
@@ -286,6 +308,9 @@ pub fn fisher_simulated(table: &[Vec<u64>], b: u32, seed: u64) -> f64 {
 	for _ in 0..b {
 		// Fisher–Yates shuffle
 		for i in (1..people.len()).rev() {
+			if crate::cancel::checkpoint(people.len() - 1 - i) {
+				return f64::NAN;
+			}
 			let k = (rng.next() % (i as u64 + 1)) as usize;
 			people.swap(i, k);
 		}
@@ -352,13 +377,16 @@ fn log_add(x: f64, y: f64) -> f64 {
 struct LnFact(Vec<f64>);
 
 impl LnFact {
-	fn new(n: usize) -> Self {
+	fn build(n: usize) -> Option<Self> {
 		let mut v = Vec::with_capacity(n + 1);
 		v.push(0.0);
 		for k in 1..=n {
+			if crate::cancel::checkpoint(k - 1) {
+				return None;
+			}
 			v.push(v[k - 1] + (k as f64).ln());
 		}
-		Self(v)
+		Some(Self(v))
 	}
 	fn get(&self, k: u64) -> f64 {
 		self.0[k as usize]
@@ -376,7 +404,7 @@ mod tests {
 		let rows: Vec<u64> = table.iter().map(|x| x.iter().sum()).collect();
 		let cols: Vec<u64> = (0..c).map(|j| table.iter().map(|x| x[j]).sum()).collect();
 		let n: u64 = rows.iter().sum();
-		let lf = LnFact::new(n as usize);
+		let lf = LnFact::build(n as usize).unwrap();
 		let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>()
 			+ cols.iter().map(|&x| lf.get(x)).sum::<f64>()
 			- lf.get(n);

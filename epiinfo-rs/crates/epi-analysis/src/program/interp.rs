@@ -28,7 +28,7 @@ pub struct Progress {
 	current: Mutex<Option<(&'static str, usize, usize)>>,
 	pub total: AtomicUsize,
 	pub completed: AtomicUsize,
-	pub stop: AtomicBool,
+	pub stop: Arc<AtomicBool>,
 }
 
 impl Progress {
@@ -61,6 +61,17 @@ pub struct RunError {
 }
 
 impl RunError {
+	fn stopped() -> Self {
+		Self { line: 0, message: "Stopped".into() }
+	}
+
+	fn check_stop() -> Result<(), Self> {
+		if epi_stats::cancel::requested() {
+			return Err(Self::stopped());
+		}
+		Ok(())
+	}
+
 	pub fn is_stopped(&self) -> bool {
 		self.line == 0 && self.message == "Stopped"
 	}
@@ -416,6 +427,17 @@ impl Session {
 
 	/// Run statements; stops at the first error or at a requested stop.
 	pub fn run(&mut self, program: &[Located]) -> Result<(), RunError> {
+		match self.progress.clone().filter(|_| self.depth == 0) {
+			Some(progress) => {
+				epi_stats::cancel::with_stop(progress.stop.clone(), || {
+					self.run_statements(program)
+				})
+			}
+			None => self.run_statements(program),
+		}
+	}
+
+	fn run_statements(&mut self, program: &[Located]) -> Result<(), RunError> {
 		let top_level = self.depth == 0;
 		let progress = self.progress.clone().filter(|_| top_level);
 		if let Some(p) = &progress {
@@ -427,19 +449,15 @@ impl Session {
 			if self.quit {
 				break;
 			}
+			RunError::check_stop()?;
 			if let Some(p) = &progress {
-				if p.stop.load(Relaxed) {
-					return Err(RunError {
-						line: 0,
-						message: "Stopped".into(),
-					});
-				}
 				*p.current.lock().unwrap() =
 					Some((command_name(&s.stmt), s.line, index + 1));
 			}
 			let started = top_level.then(Instant::now);
 			let all = self.selection();
 			if let Err(mut error) = self.exec(s, &all) {
+				RunError::check_stop()?;
 				self.suggest_name(&mut error);
 				return Err(error);
 			}
@@ -1178,7 +1196,13 @@ impl Session {
 	/// uses (names that are not columns are skipped; the command reports them).
 	fn current_of(&self, line: usize, vars: &[Option<&str>]) -> Result<Dataset, RunError> {
 		let d = self.data(line)?;
-		let rows: Vec<_> = self.current_rows().collect();
+		let rows: Vec<_> = self
+			.current_rows()
+			.enumerate()
+			.take_while(|(i, _)| !epi_stats::cancel::checkpoint(*i))
+			.map(|(_, row)| row)
+			.collect();
+		RunError::check_stop()?;
 		let names: Vec<&str> = vars.iter().flatten().copied().collect();
 		Ok(d.take(&names, &rows))
 	}
@@ -2158,7 +2182,7 @@ impl Session {
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
 			self.say(n);
 		}
-		match strata {
+		let output = match strata {
 			Some(sv) => {
 				let mut st = crosstab_strata(&cur, exposure, outcome, sv)
 					.map_err(|e| fail(e.to_string()))?;
@@ -2169,11 +2193,7 @@ impl Session {
 						.chain(t.col_labels.iter_mut())
 						.for_each(|x| self.settings.yn(x));
 				}
-				self.say(report::strata_with_exact(
-					&st,
-					self.settings.show(),
-					*force_exact,
-				));
+				report::strata_with_exact(&st, self.settings.show(), *force_exact)
 			}
 			None => {
 				let mut t = crosstab(&cur, exposure, outcome, None)
@@ -2182,9 +2202,11 @@ impl Session {
 					.iter_mut()
 					.chain(t.col_labels.iter_mut())
 					.for_each(|x| self.settings.yn(x));
-				self.say(report::crosstab_with(&t, self.settings.show()));
+				report::crosstab_with(&t, self.settings.show())
 			}
-		}
+		};
+		RunError::check_stop()?;
+		self.say(output);
 		Ok(())
 	}
 
@@ -2552,6 +2574,7 @@ impl Session {
 				}
 				let m = means(&part, field, by.as_deref())
 					.map_err(|e| fail(e.to_string()))?;
+				RunError::check_stop()?;
 				let start = self.output.len();
 				self.say(report::means(&m));
 				if let Some(tables) = &mut self.frequency_output {
@@ -2563,6 +2586,7 @@ impl Session {
 				results.push((m, label));
 			}
 		}
+		RunError::check_stop()?;
 		if let Some(to) = out {
 			let parts: Vec<_> = results.iter().map(|(m, l)| (m, l.clone())).collect();
 			let t = crate::means::means_table(&parts, strata.as_deref());
@@ -2615,6 +2639,7 @@ impl Session {
 			),
 		}
 		.map_err(|e| fail(e.to_string()))?;
+		RunError::check_stop()?;
 		if let Some(w) = weight {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
@@ -2920,6 +2945,7 @@ impl Session {
 			)
 		}
 		.map_err(|e| fail(e.to_string()))?;
+		RunError::check_stop()?;
 		if let Some(w) = weight {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}

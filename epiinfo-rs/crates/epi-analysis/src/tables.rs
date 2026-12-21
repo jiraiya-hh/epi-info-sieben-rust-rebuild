@@ -10,6 +10,7 @@
 
 use crate::values::{key, yes_first, Key};
 use epi_data::Dataset;
+use epi_stats::cancel;
 use epi_stats::mxn::{fisher, pearson, FisherResult, PearsonResult};
 use epi_stats::{TwoByTwo, TwoByTwoResults};
 
@@ -33,6 +34,7 @@ pub enum TableStats {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TablesError {
+	Stopped,
 	NoSuchVariable(String),
 	TooFewValues(String),
 }
@@ -40,6 +42,7 @@ pub enum TablesError {
 impl std::fmt::Display for TablesError {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
+			TablesError::Stopped => write!(f, "Stopped"),
 			TablesError::NoSuchVariable(v) => {
 				write!(f, "there is no variable called \"{v}\"")
 			}
@@ -56,7 +59,10 @@ impl std::error::Error for TablesError {}
 fn levels(data: &Dataset, var: &str, rows: &[usize], descending: bool) -> Vec<(Key, String)> {
 	let col = data.column(var).expect("checked");
 	let mut out: Vec<(Key, String)> = Vec::new();
-	for &i in rows {
+	for (n, &i) in rows.iter().enumerate() {
+		if cancel::checkpoint(n) {
+			break;
+		}
 		let k = key(&col.data, i);
 		if !out.iter().any(|(o, _)| *o == k) {
 			out.push((k, col.label(i).unwrap_or_default()));
@@ -98,6 +104,9 @@ fn complete_rows(
 		data.column(outcome).ok_or_else(|| TablesError::NoSuchVariable(outcome.into()))?;
 	Ok(rows.iter()
 		.copied()
+		.enumerate()
+		.take_while(|(n, _)| !cancel::checkpoint(*n))
+		.map(|(_, i)| i)
 		.filter(|&i| !ecol.data.is_missing(i) && !ocol.data.is_missing(i))
 		.collect())
 }
@@ -142,7 +151,10 @@ fn count(
 	let ecol = data.column(exposure).expect("checked");
 	let ocol = data.column(outcome).expect("checked");
 	let mut counts = vec![vec![0u64; o.len()]; e.len()];
-	for &i in complete {
+	for (n, &i) in complete.iter().enumerate() {
+		if cancel::checkpoint(n) {
+			break;
+		}
 		let (ek, ok) = (key(&ecol.data, i), key(&ocol.data, i));
 		if let (Some(r), Some(c)) =
 			(e.iter().position(|(k, _)| *k == ek), o.iter().position(|(k, _)| *k == ok))
@@ -180,8 +192,10 @@ pub fn crosstab_strata(
 	let scol = data
 		.column(strata_var)
 		.ok_or_else(|| TablesError::NoSuchVariable(strata_var.into()))?;
-	let with_stratum: Vec<usize> =
-		(0..data.rows()).filter(|&i| !scol.data.is_missing(i)).collect();
+	let with_stratum: Vec<usize> = (0..data.rows())
+		.take_while(|&i| !cancel::checkpoint(i))
+		.filter(|&i| !scol.data.is_missing(i))
+		.collect();
 	let strata_missing = (data.rows() - with_stratum.len()) as u64;
 	let complete = complete_rows(data, exposure, outcome, &with_stratum)?;
 	let (e, o) = table_levels(data, exposure, outcome, &complete);
@@ -191,15 +205,24 @@ pub fn crosstab_strata(
 	}
 	let mut strata = Vec::new();
 	for (sk, label) in levels(data, strata_var, &with_stratum, false) {
+		if cancel::requested() {
+			return Err(TablesError::Stopped);
+		}
 		let in_stratum: Vec<usize> = with_stratum
 			.iter()
 			.copied()
+			.enumerate()
+			.take_while(|(n, _)| !cancel::checkpoint(*n))
+			.map(|(_, i)| i)
 			.filter(|&i| key(&scol.data, i) == sk)
 			.collect();
 		let comp: Vec<usize> =
 			in_stratum.iter().copied().filter(|&i| is_complete[i]).collect();
 		let missing = (in_stratum.len() - comp.len()) as u64;
 		strata.push((label, count(data, exposure, outcome, &comp, missing, &e, &o)));
+	}
+	if cancel::requested() {
+		return Err(TablesError::Stopped);
 	}
 	Ok(StratifiedTables { strata_var: scol.name.clone(), strata, strata_missing })
 }

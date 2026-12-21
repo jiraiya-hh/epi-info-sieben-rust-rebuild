@@ -778,3 +778,34 @@ fn relate_reports_repeated_lookup_keys_and_unmatched_keys() {
 	assert!(error.message.contains("V01 appears 2 times"), "{error}");
 	assert_eq!(s.data.as_ref().unwrap().rows(), 3);
 }
+
+#[test]
+fn stop_interrupts_a_running_stratified_table() {
+	use epi_analysis::program::Progress;
+	use std::sync::{atomic::Ordering::Relaxed, Arc};
+	use std::time::{Duration, Instant};
+
+	let progress = Arc::new(Progress::default());
+	let mut s = Session::new(".");
+	let csv = format!(
+		"A,B,Group\n{}",
+		"1,1,X\n1,0,X\n0,1,X\n0,0,X\n1,1,Y\n1,0,Y\n0,1,Y\n0,0,Y\n".repeat(4_000)
+	);
+	s.data = Some(epi_data::csv_reader::read_csv(csv.as_bytes()).unwrap());
+	s.set_progress(progress.clone());
+	let commands = parse("TABLES A B STRATAVAR=Group EXACT=ON\nFREQ A\n").unwrap();
+	let worker = std::thread::spawn(move || {
+		let error = s.run(&commands).unwrap_err();
+		assert!(error.is_stopped());
+		assert!(!s.output.contains("SUMMARY: crude and adjusted"));
+	});
+	let deadline = Instant::now() + Duration::from_secs(5);
+	while progress.current().is_none() && !worker.is_finished() && Instant::now() < deadline {
+		std::thread::yield_now();
+	}
+	assert_eq!(progress.current(), Some(("TABLES", 1, 1)));
+	std::thread::sleep(Duration::from_millis(20));
+	progress.stop.store(true, Relaxed);
+	worker.join().unwrap();
+	assert_eq!(progress.completed.load(Relaxed), 0);
+}

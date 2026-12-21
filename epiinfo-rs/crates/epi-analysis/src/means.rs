@@ -34,6 +34,7 @@ pub struct PairedMeans {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum MeansError {
+	Stopped,
 	NoSuchVariable(String),
 	NotNumeric(String),
 	NoData(String),
@@ -43,6 +44,7 @@ pub enum MeansError {
 impl std::fmt::Display for MeansError {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
+			MeansError::Stopped => write!(f, "Stopped"),
 			MeansError::NoSuchVariable(v) => {
 				write!(f, "there is no variable called \"{v}\"")
 			}
@@ -98,6 +100,7 @@ pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansRe
 		None => None,
 	};
 	let rows: Vec<usize> = (0..data.rows())
+		.take_while(|&i| !epi_stats::cancel::checkpoint(i))
 		.filter(|&i| values[i].is_some() && by_col.is_none_or(|c| !c.data.is_missing(i)))
 		.collect();
 	let missing = (data.rows() - rows.len()) as u64;
@@ -106,7 +109,10 @@ pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansRe
 	}
 
 	let mut groups: Vec<(Key, String, Vec<f64>)> = Vec::new();
-	for &i in &rows {
+	for (n, &i) in rows.iter().enumerate() {
+		if epi_stats::cancel::checkpoint(n) {
+			return Err(MeansError::Stopped);
+		}
 		let (k, label) = match by_col {
 			Some(c) => (key(&c.data, i), c.label(i).unwrap_or_default()),
 			None => (Key::Missing, String::new()),

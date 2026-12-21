@@ -381,6 +381,9 @@ pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 pub(crate) fn strata_with_exact(st: &StratifiedTables, show: Show, force_exact: bool) -> String {
 	let mut o = String::new();
 	for (label, t) in &st.strata {
+		if epi_stats::cancel::requested() {
+			return String::new();
+		}
 		writeln!(o, "\n  {} = {}", st.strata_var, label).unwrap();
 		o.push_str(&cells_with(
 			&t.exposure,
