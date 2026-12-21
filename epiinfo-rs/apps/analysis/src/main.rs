@@ -20,6 +20,7 @@ use epi_ui::icons::{self, Icon};
 use epi_ui::lang::tr;
 
 mod dialogs;
+mod join_dialog;
 mod stack_dialog;
 use dialogs::{Dialog, Vars};
 use epi_analysis::program::interp::ReadPreview;
@@ -1174,6 +1175,7 @@ impl App {
 				}
 				let base = self.base_dir();
 				match &mut d {
+					Dialog::Join(join) => join.ui(ui, &base, &self.vars),
 					Dialog::Stack(stack) => {
 						stack.ui(ui, &mut self.files, &base)
 					}
@@ -1247,6 +1249,18 @@ impl App {
 					"read",
 					"Choose the data",
 					epi_ui::files::start_dir(&r.path),
+					epi_ui::files::DATA,
+					None,
+				);
+			}
+			Dialog::Join(join) if join.browse => {
+				join.browse = false;
+				let base = self.base_dir();
+				self.files.show(
+					ctx,
+					"join",
+					tr("Choose the other file"),
+					base,
 					epi_ui::files::DATA,
 					None,
 				);
@@ -1572,6 +1586,13 @@ impl App {
 				if let Some(Dialog::Read(r)) = &mut self.dialog {
 					r.path = path;
 					r.look();
+				}
+			}
+			"join" => {
+				let base = self.base_dir();
+				if let Some(Dialog::Join(join)) = &mut self.dialog {
+					join.path = path;
+					join.look(&base);
 				}
 			}
 			"write" => {

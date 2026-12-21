@@ -950,3 +950,18 @@ Problem rows,Linhas com problemas,review
 Leave them out,Excluí-las,review
 Bring them in as they are,Incluí-las como estão,review
 Sheet,Planilha,review
+MERGE: add or update records,MERGE: adicionar ou atualizar registros,review
+RELATE: look up records,RELATE: buscar registros,review
+Choose the other file,Escolha o outro arquivo,review
+Choose a key from each file,Escolha uma chave de cada arquivo,review
+Other file,Outro arquivo,review
+"Form, table or sheet","Formulário, tabela ou planilha",review
+Update matches and add new records,Atualizar correspondências e adicionar novos registros,review
+Append new records,Adicionar novos registros,review
+Update matching records,Atualizar registros correspondentes,review
+Keep all current records,Manter todos os registros atuais,review
+Keep matching records,Manter registros correspondentes,review
+Stop if a lookup key repeats,Parar se uma chave de busca se repetir,review
+Key in current data,Chave nos dados atuais,review
+Key in other file,Chave no outro arquivo,review
+Add another key,Adicionar outra chave,review

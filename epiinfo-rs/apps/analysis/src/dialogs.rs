@@ -302,6 +302,7 @@ impl Default for SetD {
 #[derive(Debug, Clone)]
 pub enum Dialog {
 	Read(ReadD),
+	Join(Box<super::join_dialog::JoinDialog>),
 	Stack(Box<super::stack_dialog::StackDialog>),
 	Freq(FreqD),
 	Summarize {
@@ -359,6 +360,9 @@ impl Dialog {
 	/// The dialog for a command in the list, if it has one.
 	pub fn for_command(label: &str) -> Option<Dialog> {
 		Some(match label {
+			"MERGE" | "RELATE" => Dialog::Join(Box::new(
+				super::join_dialog::JoinDialog::new(label == "MERGE"),
+			)),
 			super::stack_dialog::LABEL => Dialog::Stack(Box::default()),
 			"READ" => Dialog::Read(ReadD {
 				recent: if cfg!(test) {
@@ -418,6 +422,7 @@ impl Dialog {
 	pub fn title(&self) -> &'static str {
 		match self {
 			Dialog::Read(_) => "READ: open data",
+			Dialog::Join(d) => d.title(),
 			Dialog::Stack(_) => super::stack_dialog::LABEL,
 			Dialog::Summarize { .. } => "SUMMARIZE: count records",
 			Dialog::Freq(_) => "FREQ: frequencies",
@@ -446,6 +451,7 @@ impl Dialog {
 	pub fn command(&self) -> Result<String, String> {
 		match self {
 			Dialog::Stack(d) => d.command(),
+			Dialog::Join(d) => d.command(),
 			Dialog::Read(d) => {
 				need(&d.path, "a file")?;
 				let part = if d.part.is_empty() {
@@ -534,7 +540,7 @@ impl Dialog {
 		egui::Grid::new("dialog-grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 			match self {
 				Dialog::Read(d) => read_rows(ui, d),
-				Dialog::Stack(_) => {}
+				Dialog::Stack(_) | Dialog::Join(_) => {}
 				Dialog::Summarize { mean, group, table } => {
 					summarize_rows(ui, mean, group, table, vars)
 				}
@@ -1341,7 +1347,13 @@ fn insert_field(text: &mut String, range: Option<(usize, usize)>, field: &str) -
 }
 
 /// A variable picker; free text when there is no dataset yet.
-fn combo(ui: &mut egui::Ui, id: &str, value: &mut String, names: &[String], optional: bool) {
+pub(super) fn combo(
+	ui: &mut egui::Ui,
+	id: &str,
+	value: &mut String,
+	names: &[String],
+	optional: bool,
+) {
 	if names.is_empty() {
 		ui.add(egui::TextEdit::singleline(value)
 			.hint_text(tr("variable name"))
