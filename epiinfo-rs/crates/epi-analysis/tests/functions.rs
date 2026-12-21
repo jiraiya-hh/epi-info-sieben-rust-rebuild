@@ -156,3 +156,37 @@ fn grouprowindex_and_lagvalue_follow_sort_order() {
 		s.output
 	);
 }
+
+#[test]
+fn ordered_date_functions() {
+	let leap_day = Val::Date(Date::from_ymd(2024, 2, 29).unwrap());
+	for expr in [r#"DMY("29/2/2024")"#, r#"MDY("2-29-2024")"#, r#"YMD("2024.2.29")"#] {
+		assert_eq!(at(expr, 0), leap_day, "{expr}");
+	}
+	assert_ne!(at(r#"DMY("3/5/2026")"#, 0), at(r#"MDY("3/5/2026")"#, 0));
+	for expr in [r#"DMY("29/2/2023")"#, r#"MDY("2-29-24")"#, r#"DMY("2024-02-29")"#] {
+		assert_eq!(at(expr, 0), Val::Missing, "{expr}");
+	}
+}
+
+#[test]
+fn calendar_functions() {
+	for (expr, expected) in [
+		(r#"FLOORDATE(YMD("2021-01-01"), "week")"#, "2020-12-27"),
+		(r#"FLOORDATE(YMD("2021-01-01"), "week", 2)"#, "2020-12-28"),
+		(r#"FLOORDATE(VISIT, "month")"#, "2024-02-01"),
+		(r#"FLOORDATE(YMD("2024-11-30"), "quarter")"#, "2024-10-01"),
+		(r#"FLOORDATE(VISIT, "year")"#, "2024-01-01"),
+		(r#"ADDMONTHS(YMD("2024-01-31"), 1)"#, "2024-02-29"),
+		(r#"ADDMONTHS(YMD("2023-03-31"), -1)"#, "2023-02-28"),
+		(r#"ADDMONTHS(YMD("2023-12-31"), 2)"#, "2024-02-29"),
+	] {
+		assert_eq!(at(expr, 0), Val::Date(Date::parse(expected).unwrap()), "{expr}");
+	}
+	assert_eq!(num(r#"WEEKDAY(YMD("1969-12-28"))"#, 0), 1.0);
+	assert_eq!(num(r#"WEEKDAY(YMD("2024-03-02"))"#, 0), 7.0);
+	assert_eq!(num(r#"QUARTER(YMD("2024-10-01"))"#, 0), 4.0);
+	assert_eq!(at(r#"FLOORDATE(VISIT, "week", 8)"#, 0), Val::Missing);
+	assert_eq!(at("ADDMONTHS(VISIT, 1.5)", 0), Val::Missing);
+	assert_eq!(at("ADDMONTHS(VISIT, 2147483647)", 0), Val::Missing);
+}

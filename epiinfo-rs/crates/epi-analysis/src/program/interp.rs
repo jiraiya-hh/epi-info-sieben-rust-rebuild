@@ -16,7 +16,7 @@ use super::permanent::{load_permanents, save_permanent_file};
 use crate::report;
 use crate::{crosstab, crosstab_strata, freq, means, paired_means, FreqOptions};
 use epi_data::db::{Db, Val as DbVal};
-use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
+use epi_data::{Column, ColumnData, Dataset, Date, DateOrder, DateTime};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -4880,6 +4880,75 @@ fn call_text(c: &Call) -> Result<Option<Val>, String> {
 	}))
 }
 
+fn ordered_date(order: DateOrder, text: &str) -> Option<Date> {
+	// The form reader also accepts a leading year in DMY and MDY mode.
+	let first = text.trim().split(['/', '-', '.']).next()?;
+	if (first.len() == 4) != (order == DateOrder::YearMonthDay) {
+		return None;
+	}
+	order.read(text)
+}
+
+fn weekday_index(date: Date) -> i32 {
+	// 1970-01-01 was a Thursday.
+	(date.days.rem_euclid(7) + 4) % 7
+}
+
+fn quarter(month: u32) -> u32 {
+	(month - 1) / 3 + 1
+}
+
+fn floor_date(date: Date, unit: &str, first: f64) -> Option<Date> {
+	let (year, month, _) = date.ymd();
+	match unit.to_ascii_lowercase().as_str() {
+		"week" if (1.0..=7.0).contains(&first) && first.fract() == 0.0 => {
+			let offset = (weekday_index(date) + 1 - first as i32).rem_euclid(7);
+			Some(Date { days: date.days.checked_sub(offset)? })
+		}
+		"month" => Date::from_ymd(year, month, 1),
+		"quarter" => Date::from_ymd(year, (quarter(month) - 1) * 3 + 1, 1),
+		"year" => Date::from_ymd(year, 1, 1),
+		_ => None,
+	}
+}
+
+fn call_calendar(c: &Call) -> Result<Option<Val>, String> {
+	let (f, a) = (c.f, c.a);
+	if let Some(order) = DateOrder::from_name(&f.to_ascii_lowercase()) {
+		c.argc(1)?;
+		return Ok(Some(
+			ordered_date(order, &show_text(&a[0])).map_or(Val::Missing, Val::Date)
+		));
+	}
+	match f {
+		"FLOORDATE" if !(2..=3).contains(&a.len()) => {
+			return Err("FLOORDATE takes a date, a unit and an optional first weekday (1–7).".into());
+		}
+		"FLOORDATE" => {}
+		"ADDMONTHS" => c.argc(2)?,
+		"WEEKDAY" | "QUARTER" => c.argc(1)?,
+		_ => return Ok(None),
+	}
+	let Some(time) = as_datetime(&a[0]) else { return Ok(Some(Val::Missing)) };
+	let date = time.date();
+	Ok(Some(match f {
+		"FLOORDATE" => {
+			let first = a.get(2).map_or(Some(1.0), num);
+			first.and_then(|first| floor_date(date, &show_text(&a[1]), first))
+				.map_or(Val::Missing, Val::Date)
+		}
+		"ADDMONTHS" => num(&a[1])
+			.filter(|n| {
+				n.fract() == 0.0
+					&& (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(n)
+			})
+			.and_then(|n| date.add_months(n as i32))
+			.map_or(Val::Missing, Val::Date),
+		"WEEKDAY" => Val::Num(f64::from(weekday_index(date) + 1)),
+		_ => Val::Num(f64::from(quarter(date.ymd().1))),
+	}))
+}
+
 /// Dates made from text or numbers: TXTTODATE, NUMTOTIME, NUMTODATE,
 /// EPIWEEK and EPIYEARWEEK.
 fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
@@ -4944,7 +5013,7 @@ fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 				}
 			};
 			// The fourth day of a week determines its epidemiological year.
-			let start = date.days - (date.days + 4 - first).rem_euclid(7);
+			let start = date.days - (weekday_index(date) - first).rem_euclid(7);
 			let year = Date { days: start + 3 }.ymd().0;
 			let jan4 = Date::from_ymd(year, 1, 4).unwrap().days;
 			let week = 1 + (start - (jan4 - (jan4 + 4 - first).rem_euclid(7))) / 7;
@@ -4954,7 +5023,7 @@ fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 				Val::Text(format!("{year}:{week:02}"))
 			}
 		}
-		_ => return Ok(None),
+		_ => return call_calendar(c),
 	}))
 }
 

@@ -149,6 +149,22 @@ fn functions(html: &mut String) {
 		let link = page.map(guide).unwrap_or_else(|| "Unlisted in the guide".into());
 		row(html, &name.replace('`', ""), &link, "", &function_example(name), note);
 	}
+	for (name, example, note) in [
+		("DMY", r#"DMY("29/02/2024")"#, "Read day, month, year."),
+		("MDY", r#"MDY("02-29-2024")"#, "Read month, day, year."),
+		("YMD", r#"YMD("2024.02.29")"#, "Read year, month, day."),
+	] {
+		row(html, name, ADDED, note, example, "Use four-digit years and /, - or . separators. Invalid dates give a missing value.");
+	}
+	for (name, example, note) in [
+		("FLOORDATE", r#"FLOORDATE(Onset, "week", 2)"#, "First day of a week, month, quarter or year. Weeks start Sunday by default. For weeks, give 1 (Sunday) through 7 (Saturday) to choose a different start."),
+		("ADDMONTHS", "ADDMONTHS(Onset, 1)", "Move by a whole number of months. If the day is too large, use the last day of the destination month."),
+		("WEEKDAY", "WEEKDAY(Onset)", "Day of the week from 1 (Sunday) through 7 (Saturday)."),
+		("QUARTER", "QUARTER(Onset)", "Calendar quarter from 1 (January through March) through 4 (October through December)."),
+	] {
+		row(html, name, ADDED, "", example, note);
+	}
+
 	html.push_str("</tbody></table>\n");
 }
 

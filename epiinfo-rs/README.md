@@ -19,6 +19,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- DMY, MDY and YMD read dates in a specified order.
+- FLOORDATE starts a week, month, quarter or year.
+- ADDMONTHS shifts a date by whole months and clamps to the last day when needed.
+- WEEKDAY and QUARTER return the weekday and calendar quarter numbers.
 - Analysis RESHAPE LONG and WIDE move repeated measurements between columns and rows.
 - Analysis KEEP, DROP and RENAME change variables in the working dataset for the session.
 - TABLE1 shows a chi-square p-value with a footnote when Fisher’s exact test exceeds its work limit.

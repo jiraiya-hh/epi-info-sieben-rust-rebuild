@@ -16,17 +16,17 @@ impl Date {
 		if !(1..=12).contains(&m) || d == 0 || d > days_in_month(y, m) {
 			return None;
 		}
-		let y = if m <= 2 { y - 1 } else { y };
+		let y = i64::from(y) - i64::from(m <= 2);
 		let era = if y >= 0 { y } else { y - 399 } / 400;
 		let yoe = y - era * 400;
 		let mp = (m as i32 + 9) % 12;
-		let doy = (153 * mp + 2) / 5 + d as i32 - 1;
+		let doy = i64::from((153 * mp + 2) / 5 + d as i32 - 1);
 		let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-		Some(Date { days: era * 146_097 + doe - 719_468 })
+		Some(Date { days: (era * 146_097 + doe - 719_468).try_into().ok()? })
 	}
 
 	pub fn ymd(self) -> (i32, u32, u32) {
-		let z = self.days + 719_468;
+		let z = i64::from(self.days) + 719_468;
 		let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
 		let doe = z - era * 146_097;
 		let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -35,7 +35,16 @@ impl Date {
 		let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
 		let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
 		let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
-		(y, m, d)
+		(y as i32, m, d)
+	}
+
+	/// Shift by whole calendar months, clamping the day to the destination month.
+	pub fn add_months(self, months: i32) -> Option<Date> {
+		let (year, month, day) = self.ymd();
+		let index = i64::from(year) * 12 + i64::from(month) - 1 + i64::from(months);
+		let year = index.div_euclid(12) as i32;
+		let month = index.rem_euclid(12) as u32 + 1;
+		Date::from_ymd(year, month, day.min(days_in_month(year, month)))
 	}
 
 	/// Parse the date part of common forms: `2009-04-12`, `2009-04-12 00:00:00`,
