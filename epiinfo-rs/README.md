@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- REGRESS, LOGISTIC and MEANS keep wide numbers separated in their reports.
 - Stop interrupts running TABLES, MEANS and regression calculations.
 - Large stratified TABLES run faster and show Mantel–Haenszel limits by default. EXACT=ON requests exact adjusted odds-ratio limits.
 - Combine files stacks CSV and Excel records in file order, with an optional source column.

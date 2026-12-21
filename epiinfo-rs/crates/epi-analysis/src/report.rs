@@ -759,14 +759,14 @@ fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests
 			.unwrap();
 		writeln!(
 			o,
-			"  {:<15}{:>10}{:>12}{:>12}{:>10}{:>9}{:>14}",
+			"  {:<15} {:>9} {:>11} {:>11} {:>9} {:>8} {:>13}",
 			"Method", "Mean", "LCL 95%", "UCL 95%", "t", "df", "p"
 		)
 		.unwrap();
 		for (name, x) in [("Pooled", pooled), ("Satterthwaite", welch)] {
 			writeln!(
 				o,
-				"  {:<15}{:>10.4}{:>12.4}{:>12.4}{:>10.4}{:>9.2}{:>14}",
+				"  {:<15} {:>9.4} {:>11.4} {:>11.4} {:>9.4} {:>8.2} {:>13}",
 				name,
 				x.diff,
 				x.lower,
@@ -782,13 +782,13 @@ fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests
 	writeln!(o, "\n  ANOVA, a parametric test for inequality of population means").unwrap();
 	writeln!(
 		o,
-		"  {:<10}{:>14}{:>6}{:>14}{:>12}{:>14}",
+		"  {:<10} {:>13} {:>5} {:>13} {:>11} {:>13}",
 		"Variation", "SS", "df", "MS", "F", "p"
 	)
 	.unwrap();
 	writeln!(
 		o,
-		"  {:<10}{:>14.4}{:>6}{:>14.4}{:>12.4}{:>14}",
+		"  {:<10} {:>13.4} {:>5} {:>13.4} {:>11.4} {:>13}",
 		"Between",
 		a.ss_between,
 		a.df_between,
@@ -799,13 +799,13 @@ fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means::GroupTests
 	.unwrap();
 	writeln!(
 		o,
-		"  {:<10}{:>14.4}{:>6}{:>14.4}",
+		"  {:<10} {:>13.4} {:>5} {:>13.4}",
 		"Within", a.ss_within, a.df_within, a.ms_within
 	)
 	.unwrap();
 	writeln!(
 		o,
-		"  {:<10}{:>14.4}{:>6}",
+		"  {:<10} {:>13.4} {:>5}",
 		"Total",
 		a.ss_between + a.ss_within,
 		a.df_between + a.df_within
@@ -853,7 +853,7 @@ fn means_ci(o: &mut String, m: &MeansResult, w: usize) {
 	writeln!(o, "\n  Mean with 95% confidence interval (R: t.test(x)$conf.int)").unwrap();
 	writeln!(
 		o,
-		"  {:<w$}{:>12}{:>12}{:>12}",
+		"  {:<w$} {:>11} {:>11} {:>11}",
 		m.by.as_deref().unwrap_or(""),
 		"Mean",
 		"LCL 95%",
@@ -863,19 +863,19 @@ fn means_ci(o: &mut String, m: &MeansResult, w: usize) {
 	for (label, d) in &m.groups {
 		let (lo, hi) =
 			mean_ci(d).map_or(("—".into(), "—".into()), |(a, b)| (num(a), num(b)));
-		writeln!(o, "  {:<w$}{:>12}{lo:>12}{hi:>12}", label, num(d.mean)).unwrap();
+		writeln!(o, "  {:<w$} {:>11} {lo:>11} {hi:>11}", label, num(d.mean)).unwrap();
 	}
 }
 
 fn means_shapiro(o: &mut String, m: &MeansResult, w: usize) {
 	writeln!(o, "\n  Shapiro–Wilk normality test (R: shapiro.test)").unwrap();
-	writeln!(o, "  {:<w$}{:>12}{:>14}", m.by.as_deref().unwrap_or(""), "W", "p").unwrap();
+	writeln!(o, "  {:<w$} {:>11} {:>13}", m.by.as_deref().unwrap_or(""), "W", "p").unwrap();
 	for (label, d) in &m.groups {
 		match d.shapiro {
 			Some(s) => {
-				writeln!(o, "  {:<w$}{:>12.4}{:>14}", label, s.w, p(s.p)).unwrap()
+				writeln!(o, "  {:<w$} {:>11.4} {:>13}", label, s.w, p(s.p)).unwrap()
 			}
-			None => writeln!(o, "  {:<w$}{:>12}{:>14}", label, "—", "—").unwrap(),
+			None => writeln!(o, "  {:<w$} {:>11} {:>13}", label, "—", "—").unwrap(),
 		}
 	}
 	if m.groups.iter().any(|(_, d)| d.shapiro.is_none()) {
@@ -915,7 +915,7 @@ fn means_tukey(o: &mut String, m: &MeansResult, comparisons: &[epi_stats::means:
 	writeln!(o, "\n  Tukey HSD pairwise comparisons (R: TukeyHSD(aov()))").unwrap();
 	writeln!(
 		o,
-		"  {:<20}{:>12}{:>12}{:>12}{:>14}",
+		"  {:<20} {:>11} {:>11} {:>11} {:>13}",
 		"Comparison", "Difference", "95% LCL", "95% UCL", "Adjusted p"
 	)
 	.unwrap();
@@ -923,7 +923,7 @@ fn means_tukey(o: &mut String, m: &MeansResult, comparisons: &[epi_stats::means:
 		let pair = format!("{} - {}", m.groups[c.second].0, m.groups[c.first].0);
 		writeln!(
 			o,
-			"  {:<20}{:>12.4}{:>12.4}{:>12.4}{:>14}",
+			"  {:<20} {:>11.4} {:>11.4} {:>11.4} {:>13}",
 			pair,
 			c.diff,
 			c.lower,
@@ -942,13 +942,13 @@ pub fn paired_ttest(paired: &PairedMeans) -> String {
 	writeln!(o, "  Complete pairs: {}", r.n).unwrap();
 	writeln!(
 		o,
-		"\n  {:<18}{:>12}{:>12}{:>12}{:>10}{:>7}{:>14}",
+		"\n  {:<18} {:>11} {:>11} {:>11} {:>9} {:>6} {:>13}",
 		"Mean difference", "Std Dev", "LCL 95%", "UCL 95%", "t", "df", "p"
 	)
 	.unwrap();
 	writeln!(
 		o,
-		"  {:<18.4}{:>12.4}{:>12.4}{:>12.4}{:>10.4}{:>7.0}{:>14}",
+		"  {:<18.4} {:>11.4} {:>11.4} {:>11.4} {:>9.4} {:>6.0} {:>13}",
 		r.mean,
 		r.std_dev,
 		r.lower,
@@ -986,21 +986,21 @@ pub fn means(m: &MeansResult) -> String {
 	.unwrap();
 	writeln!(
 		o,
-		"\n  {:<w$}{:>8} {:>12} {:>12} {:>12} {:>12}",
+		"\n  {:<w$} {:>7} {:>12} {:>12} {:>12} {:>12}",
 		head, "Obs", "Total", "Mean", "Variance", "Std Dev"
 	)
 	.unwrap();
 	for (l, d) in &m.groups {
 		writeln!(
 			o,
-			"  {:<w$}{:>8} {:>12.4} {:>12.4} {:>12.4} {:>12.4}",
+			"  {:<w$} {:>7} {:>12.4} {:>12.4} {:>12.4} {:>12.4}",
 			l, d.obs, d.total, d.mean, d.variance, d.std_dev
 		)
 		.unwrap();
 	}
 	writeln!(
 		o,
-		"\n  {:<w$}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}",
+		"\n  {:<w$} {:>9} {:>9} {:>9} {:>9} {:>9} {:>9}",
 		head, "Minimum", "25%", "Median", "75%", "Maximum", "Mode"
 	)
 	.unwrap();
@@ -1008,7 +1008,7 @@ pub fn means(m: &MeansResult) -> String {
 		let tie = if d.mode_tied { " (multiple)" } else { "" };
 		writeln!(
 			o,
-			"  {:<w$}{:>10}{:>10}{:>10}{:>10}{:>10}{:>10}{tie}",
+			"  {:<w$} {:>9} {:>9} {:>9} {:>9} {:>9} {:>9}{tie}",
 			l, d.min, d.p25, d.median, d.p75, d.max, d.mode
 		)
 		.unwrap();
@@ -1124,7 +1124,7 @@ fn ratio_fit(
 			if c == 0 {
 				o.push_str(&format!("{cell:<0$}", w[0]));
 			} else {
-				o.push_str(&format!("{cell:>0$}", w[c]));
+				o.push_str(&format!(" {cell:>0$}", w[c] - 1));
 			}
 		}
 		o.push('\n');
@@ -1153,9 +1153,10 @@ fn ratio_fit(
 	if missing > 0 {
 		writeln!(o, "  ({missing} records with a missing value left out)").unwrap();
 	}
-	writeln!(o, "\n  {:<20}{:>12}{:>6}{:>14}", "Test", "Statistic", "D.F.", "P-Value").unwrap();
+	writeln!(o, "\n  {:<20} {:>11} {:>5} {:>13}", "Test", "Statistic", "D.F.", "P-Value")
+		.unwrap();
 	for (name, (s, df, pv)) in [("Score", f.score), ("Likelihood Ratio", f.likelihood_ratio)] {
-		writeln!(o, "  {:<20}{:>12}{:>6}{:>14}", name, num(s), df, p(pv)).unwrap();
+		writeln!(o, "  {:<20} {:>11} {:>5} {:>13}", name, num(s), df, p(pv)).unwrap();
 	}
 	o.push('\n');
 	o
@@ -1169,14 +1170,14 @@ fn regress_partial_f(o: &mut String, r: &RegressResult) {
 		.unwrap();
 	writeln!(
 		o,
-		"  {:<20}{:>8}{:>18}{:>14}{:>14}",
+		"  {:<20} {:>7} {:>17} {:>13} {:>13}",
 		"Predictor", "df", "Sum of Squares", "F-statistic", "P-Value"
 	)
 	.unwrap();
 	for (name, test) in &r.partial_f {
 		writeln!(
 			o,
-			"  {:<20}{:>8.0}{:>18.4}{:>14}{:>14}",
+			"  {:<20} {:>7.0} {:>17.4} {:>13} {:>13}",
 			name,
 			test.df,
 			test.ss,
@@ -1197,7 +1198,7 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	writeln!(o, "\n  Linear Regression: {}", r.outcome).unwrap();
 	writeln!(
 		o,
-		"\n  {:<w$}{:>13}{:>12}{:>12}{:>12}{:>12}{:>14}",
+		"\n  {:<w$} {:>12} {:>11} {:>11} {:>11} {:>11} {:>13}",
 		"Variable",
 		"Coefficient",
 		format!("{pct} LCL"),
@@ -1210,7 +1211,7 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	for t in &f.terms {
 		writeln!(
 			o,
-			"  {:<w$}{:>13}{:>12}{:>12}{:>12}{:>12}{:>14}",
+			"  {:<w$} {:>12} {:>11} {:>11} {:>11} {:>11} {:>13}",
 			t.name,
 			num(t.coef),
 			num(t.lower),
@@ -1227,13 +1228,13 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	writeln!(o, "\n  R-squared = {:.4}", f.r_squared).unwrap();
 	writeln!(
 		o,
-		"\n  {:<12}{:>6}{:>18}{:>16}{:>14}{:>14}",
+		"\n  {:<12} {:>5} {:>17} {:>15} {:>13} {:>13}",
 		"Source", "df", "Sum of Squares", "Mean Square", "F-statistic", "P-Value"
 	)
 	.unwrap();
 	writeln!(
 		o,
-		"  {:<12}{:>6}{:>18.4}{:>16.4}{:>14}{:>14}",
+		"  {:<12} {:>5} {:>17.4} {:>15.4} {:>13} {:>13}",
 		"Regression",
 		f.regression_df,
 		f.regression_ss,
@@ -1244,22 +1245,29 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	.unwrap();
 	writeln!(
 		o,
-		"  {:<12}{:>6}{:>18.4}{:>16.4}",
+		"  {:<12} {:>5} {:>17.4} {:>15.4}",
 		"Residuals", f.residual_df, f.residual_ss, f.residual_ms
 	)
 	.unwrap();
-	writeln!(o, "  {:<12}{:>6}{:>18.4}", "Total", f.total_df, f.total_ss).unwrap();
+	writeln!(o, "  {:<12} {:>5} {:>17.4}", "Total", f.total_df, f.total_ss).unwrap();
 	regress_partial_f(&mut o, r);
 	if let (Some(pe), Some(sp)) = (f.pearson, f.spearman) {
 		writeln!(
 			o,
-			"\n  {:<30}{:>12}{:>12}{:>14}",
+			"\n  {:<30} {:>11} {:>11} {:>13}",
 			"Correlation", "Coefficient", "t", "P-Value"
 		)
 		.unwrap();
 		for (name, c) in [("Pearson", pe), ("Spearman (ranks)", sp)] {
-			writeln!(o, "  {:<30}{:>12}{:>12}{:>14}", name, num(c.r), num(c.t), p(c.p))
-				.unwrap();
+			writeln!(
+				o,
+				"  {:<30} {:>11} {:>11} {:>13}",
+				name,
+				num(c.r),
+				num(c.t),
+				p(c.p)
+			)
+			.unwrap();
 		}
 	}
 	if let Some(b) = r.spearman_bootstrap {
@@ -1793,6 +1801,62 @@ fn means_display_has_striped_sections_and_the_t_statistic() {
 	// R: t.test(c(1, 2, 3))$conf.int = -0.4841377 4.4841377
 	let (lo, hi) = mean_ci(&result.groups[0].1).unwrap();
 	assert!((lo + 0.484_137_7).abs() < 1e-6 && (hi - 4.484_137_7).abs() < 1e-6);
+}
+
+#[cfg(test)]
+#[test]
+fn wide_numbers_stay_in_separate_report_columns() {
+	let data = epi_data::csv_reader::read_csv(
+		"X,Y,Ill\n1,3,Yes\n2,5,No\n3,4,Yes\n4,8,No\n5,9,Yes\n6,10,No\n".as_bytes(),
+	)
+	.unwrap();
+	let terms = [crate::TermSpec::parse("X")];
+	let mut linear = crate::regress(&data, "Y", &terms, 0.95).unwrap();
+	let constant = linear.fit.terms.last_mut().unwrap();
+	constant.se = 0.0793;
+	constant.f = 128_825_555.521_6;
+	let output = regress(&linear, 0.95);
+	let constant =
+		output.lines().find(|line| line.trim_start().starts_with("CONSTANT")).unwrap();
+	let fields: Vec<_> = constant.split_whitespace().collect();
+	assert_eq!(&fields[4..6], ["0.0793", "128825555.5216"]);
+
+	let mut logit = crate::logistic(&data, "Ill", &terms, 0.95).unwrap();
+	logit.fit.terms[0].odds_ratio = 1e15;
+	logit.fit.terms[0].lower = 1e14;
+	logit.fit.terms[0].upper = 1e16;
+	logit.fit.score = (1e15, 12_345_678.0, 0.02);
+	let output = logistic(&logit, 0.95);
+	assert!(output.lines().any(|line| {
+		let fields: Vec<_> = line.split_whitespace().collect();
+		fields.get(1..4)
+			== Some([
+				"1000000000000000.0000",
+				"100000000000000.0000",
+				"10000000000000000.0000",
+			]
+			.as_slice())
+	}));
+
+	let score = output.lines().find(|line| line.trim_start().starts_with("Score")).unwrap();
+	let fields: Vec<_> = score.split_whitespace().collect();
+	assert_eq!(&fields[1..3], ["1000000000000000.0000", "12345678"]);
+
+	let large = epi_data::csv_reader::read_csv(
+		"Y\n1000000000000\n1000000000001\n1000000000002\n".as_bytes(),
+	)
+	.unwrap();
+	let summary = crate::means(&large, "Y", None).unwrap();
+	let output = means(&summary);
+	assert!(output.lines().any(|line| {
+		let fields: Vec<_> = line.split_whitespace().collect();
+		fields.get(..3)
+			== Some(["3", "3000000000003.0000", "1000000000001.0000"].as_slice())
+	}));
+	assert!(output.lines().any(|line| {
+		let fields: Vec<_> = line.split_whitespace().collect();
+		fields.first() == Some(&"1000000000000") && fields.get(2) == Some(&"1000000000001")
+	}));
 }
 
 /// One exposure's line in the attack-rate table: the 2x2 counts and the
