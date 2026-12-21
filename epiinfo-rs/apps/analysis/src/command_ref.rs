@@ -96,6 +96,11 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Checks the entire working dataset for records and variables whose values are all missing. Reports both counts. Changes last until the next READ. Use WRITE to save them. In R: janitor::remove_empty().",
 			"Epi Info 7 has no REMOVE EMPTY command.",
 		),
+		"DUPLICATES" => (
+			"DUPLICATES variable [variable ...] | DUPLICATES *",
+			"Checks the selected records. Use * to compare all variables. Missing values match other missing values in the same variable. The report groups repeat records and shows each group size in DupeCount. If the data already contain DupeCount, its heading gets a numeric suffix in the report. In R: janitor::get_dupes().",
+			"Epi Info 7 has no DUPLICATES command.",
+		),
 		"CLEANNAMES" => (
 			"CLEANNAMES",
 			"Read a dataset first. Names use lowercase ASCII letters, digits and underscores. A name beginning with a digit gets an x prefix. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names. In R: janitor::clean_names().",
@@ -239,7 +244,8 @@ fn reference() -> String {
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
 							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
-							| "Combine files" | "CLEANNAMES" | "REMOVE EMPTY"
+							| "Combine files" | "CLEANNAMES" | "DUPLICATES"
+							| "REMOVE EMPTY"
 					),
 				"Missing page for {label}"
 			);

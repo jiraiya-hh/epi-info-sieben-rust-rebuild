@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- DUPLICATES lists repeated records in groups and reports how many records each group contains.
+
 - REMOVE EMPTY drops entirely missing records and variables and reports both counts.
 
 - CLEANNAMES standardises variable names and shows the old and new names.

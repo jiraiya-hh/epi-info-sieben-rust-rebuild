@@ -1348,19 +1348,14 @@ impl Session {
 				self.cmd_freq(line, vars, except, strata, weight)?
 			}
 			Tables(spec) => self.cmd_tables(line, mask, spec)?,
-			CsFreq { vars, except, design } => {
-				self.cmd_cs_freq(line, vars, except, design)?
-			}
-			CsTables { exposure, outcome, design } => {
-				self.cmd_cs_tables(line, exposure, outcome, design)?
-			}
-			CsMeans { var, by, design } => {
-				self.cmd_cs_means(line, var, by.as_deref(), design)?
-			}
 			ReadTable(_)
 			| SelectColumns { .. }
 			| CleanNames
 			| RemoveEmpty
+			| CsFreq { .. }
+			| CsTables { .. }
+			| CsMeans { .. }
+			| Duplicates(_)
 			| RenameColumn { .. }
 			| ReshapeLong { .. }
 			| ReshapeWide { .. }
@@ -1428,10 +1423,20 @@ impl Session {
 			Table1 { vars, by, median, pvalue } => {
 				self.cmd_table1(line, vars, by.as_deref(), *median, *pvalue)?
 			}
+			CsFreq { vars, except, design } => {
+				self.cmd_cs_freq(line, vars, except, design)?
+			}
+			CsTables { exposure, outcome, design } => {
+				self.cmd_cs_tables(line, exposure, outcome, design)?
+			}
+			CsMeans { var, by, design } => {
+				self.cmd_cs_means(line, var, by.as_deref(), design)?
+			}
 			ReadTable(name) => self.cmd_read_table(line, name)?,
 			SelectColumns { patterns, keep } => {
 				self.cmd_select_columns(line, patterns, *keep)?
 			}
+			Duplicates(vars) => self.cmd_duplicates(line, vars)?,
 			RemoveEmpty => self.cmd_remove_empty(line)?,
 			CleanNames => self.cmd_clean_names(line)?,
 			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
@@ -3781,6 +3786,16 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_duplicates(&mut self, line: usize, vars: &[String]) -> Result<(), RunError> {
+		let data = self.data(line)?;
+		let result = super::clean::duplicates(data, vars, self.current_rows())
+			.map_err(|message| RunError { line, message })?;
+		let columns = result.columns.iter().collect::<Vec<_>>();
+		self.say(format!("\n  DUPLICATES: {} repeated record(s).\n", result.rows()));
+		self.say(table_text(&result, &columns, self.display_date_order));
+		Ok(())
+	}
+
 	fn cmd_remove_empty(&mut self, line: usize) -> Result<(), RunError> {
 		let data = self.data(line)?;
 		let (kept, rows, removed_vars) = super::clean::remove_empty(data);
@@ -4184,6 +4199,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Hide { .. } => "HIDE",
 		Stmt::SelectColumns { keep: true, .. } => "KEEP",
 		Stmt::SelectColumns { keep: false, .. } => "DROP",
+		Stmt::Duplicates(_) => "DUPLICATES",
 		Stmt::RemoveEmpty => "REMOVE EMPTY",
 		Stmt::CleanNames => "CLEANNAMES",
 		Stmt::RenameColumn { .. } => "RENAME",

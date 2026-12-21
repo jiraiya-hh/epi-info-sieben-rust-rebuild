@@ -56,3 +56,49 @@ fn remove_empty_accepts_an_all_missing_dataset() {
 	assert_eq!(session.data.unwrap(), Dataset::default());
 	assert!(session.output.contains("2 empty record(s) and 1 empty variable(s) removed"));
 }
+
+#[test]
+fn duplicates_groups_records_without_removing_them() {
+	let mut session = Session::new(std::env::temp_dir());
+	let data = Dataset {
+		columns: vec![
+			Column::new(
+				"ID",
+				ColumnData::Number(vec![
+					Some(2.0),
+					None,
+					Some(2.0),
+					None,
+					Some(3.0),
+				]),
+			),
+			Column::new(
+				"Visit",
+				ColumnData::Number(vec![
+					Some(1.0),
+					Some(2.0),
+					Some(2.0),
+					Some(2.0),
+					Some(1.0),
+				]),
+			),
+		],
+	};
+	session.data = Some(data.clone());
+	run(&mut session, "DUPLICATES ID");
+	assert!(session.output.contains("4 repeated record(s)"));
+	let rows: Vec<_> = session
+		.output
+		.lines()
+		.filter(|line| line.trim_start().starts_with("(.)"))
+		.map(|line| line.split_whitespace().collect::<Vec<_>>())
+		.collect();
+	assert_eq!(rows, [vec!["(.)", "2", "2"], vec!["(.)", "2", "2"]]);
+	session.output.clear();
+	run(&mut session, "DUPLICATES *");
+	assert!(session.output.contains("2 repeated record(s)"));
+	assert_eq!(session.data.as_ref().unwrap(), &data);
+	let error = session.run(&parse("DUPLICATES Unknown").unwrap()).unwrap_err();
+	assert!(error.message.contains("Unknown"));
+	assert!(parse("DUPLICATES * ID").is_err());
+}

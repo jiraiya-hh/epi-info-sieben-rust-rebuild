@@ -306,6 +306,7 @@ pub enum Stmt {
 	},
 	CleanNames,
 	RemoveEmpty,
+	Duplicates(Vec<String>),
 	RenameColumn {
 		from: String,
 		to: String,
@@ -1000,6 +1001,18 @@ impl Parser {
 				self.end_line()?;
 				Ok(Stmt::RemoveEmpty)
 			}
+			"DUPLICATES" => {
+				let (vars, options) = self.vars_and_options()?;
+				if !options.is_empty()
+					|| vars.is_empty() || (vars.len() > 1
+					&& vars.iter().any(|v| v == "*"))
+				{
+					return Err(self.err(
+						"use DUPLICATES followed by variable names or *",
+					));
+				}
+				Ok(Stmt::Duplicates(vars))
+			}
 			"RENAME" => self.parse_rename_column(),
 			_ => unreachable!("expected a column command"),
 		}
@@ -1519,9 +1532,8 @@ impl Parser {
 				Ok(Stmt::Beep)
 			}
 			"SUMMARIZE" => self.summarize(line),
-			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "REMOVE" | "RENAME" => {
-				self.parse_columns_command(&cmd.to_ascii_uppercase())
-			}
+			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "REMOVE" | "DUPLICATES"
+			| "RENAME" => self.parse_columns_command(&cmd.to_ascii_uppercase()),
 			"DISPLAY" => self.parse_display(line),
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),

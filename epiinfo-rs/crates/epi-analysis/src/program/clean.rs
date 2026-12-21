@@ -70,3 +70,62 @@ pub(super) fn remove_empty(data: &Dataset) -> (Dataset, Vec<usize>, HashSet<Stri
 		.collect();
 	(Dataset { columns }, rows, removed)
 }
+
+pub(super) fn duplicates(
+	data: &Dataset,
+	vars: &[String],
+	rows: impl Iterator<Item = usize>,
+) -> Result<Dataset, String> {
+	let columns = if vars == ["*"] {
+		data.columns.iter().collect::<Vec<_>>()
+	} else {
+		vars.iter()
+			.map(|name| {
+				data.column(name).ok_or_else(|| {
+					format!("there is no variable called \"{name}\"")
+				})
+			})
+			.collect::<Result<_, _>>()?
+	};
+	let mut keyed: Vec<_> = rows
+		.map(|i| {
+			let keys: Vec<_> = columns
+				.iter()
+				.map(|c| match crate::values::key(&c.data, i) {
+					crate::values::Key::Num(0.0) => {
+						crate::values::Key::Num(0.0)
+					}
+					key => key,
+				})
+				.collect();
+			(i, keys)
+		})
+		.collect();
+	let compare = |a: &[crate::values::Key], b: &[crate::values::Key]| {
+		a.iter().zip(b)
+			.map(|(x, y)| x.cmp(y))
+			.find(|cmp| !cmp.is_eq())
+			.unwrap_or(std::cmp::Ordering::Equal)
+	};
+	keyed.sort_by(|(_, a), (_, b)| compare(a, b));
+	let mut rows = Vec::new();
+	let mut counts = Vec::new();
+	for group in keyed.chunk_by(|(_, a), (_, b)| compare(a, b).is_eq()).filter(|g| g.len() > 1)
+	{
+		rows.extend(group.iter().map(|(i, _)| *i));
+		counts.extend(std::iter::repeat_n(Some(group.len() as f64), group.len()));
+	}
+	let mut result = data.take_rows(&rows);
+	if let Some(index) =
+		result.columns.iter().position(|c| c.name.eq_ignore_ascii_case("DupeCount"))
+	{
+		let name = (2..)
+			.map(|i| format!("DupeCount_{i}"))
+			.find(|name| result.column(name).is_none())
+			.unwrap();
+		result.columns[index].name = name;
+	}
+	result.columns
+		.push(epi_data::Column::new("DupeCount", epi_data::ColumnData::Number(counts)));
+	Ok(result)
+}
