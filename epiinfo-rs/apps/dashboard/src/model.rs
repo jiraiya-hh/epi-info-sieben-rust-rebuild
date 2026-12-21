@@ -1438,6 +1438,7 @@ pub struct CardOut {
 	pub groups: Vec<String>,
 	/// Dates available for a point map's playback slider.
 	pub times: Vec<Date>,
+	pub list: Option<epi_analysis::program::interp::ListOutput>,
 	pub frequencies: Vec<epi_analysis::report::FrequencyOutput>,
 	pub text: String,
 	pub graphs: Vec<epi_graph::Chart>,
@@ -1821,6 +1822,7 @@ impl Dashboard {
 				continue;
 			}
 			s.frequency_output = Some(Vec::new());
+			s.list_output = (c.kind == Kind::List).then(Default::default);
 			let (before, graphs_before) = (s.output.len(), s.graphs.len());
 			let result = parse(&c.command())
 				.map_err(|e| e.message)
@@ -1843,6 +1845,7 @@ impl Dashboard {
 				children,
 				groups,
 				times,
+				list: s.list_output.take().filter(|_| result.is_ok()),
 				frequencies,
 				text,
 				graphs: s.graphs[graphs_before..].to_vec(),

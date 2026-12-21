@@ -31,6 +31,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - DESCRIBE rounds the numeric summary to four decimal places so long Float values leave room for the histogram.
 - Hover over a facility square in Analysis or Dashboard maps to see its name.
 - Defined variables puts the Longitude picker on its own row so it fits the panel.
+- Dashboard controls wrap at narrow widths and leave room for the record count.
+- Dashboard web pages show the first 50 line-list records, count the remaining records, and wrap long values.
+- Dashboard web pages keep chart cards together when printed.
+- DESCRIBE trims trailing zeros from means as it does for quartiles.
 
 ## Release notes for 0.1.20
 

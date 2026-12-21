@@ -166,18 +166,20 @@ fn numbers(values: &[f64]) -> Vec<String> {
 		empty.push(String::new());
 		return empty;
 	};
-	let mut row = vec![format!("{:.4}", d.mean), format!("{:.4}", d.std_dev)];
-	row.extend([d.min, d.p25, d.median, d.p75, d.max].map(|v| {
-		let shown = format!("{v:.4}");
-		let shown = shown.trim_end_matches('0').trim_end_matches('.');
-		if shown == "-0" {
-			"0".to_owned()
-		} else {
-			shown.to_owned()
-		}
-	}));
+	let mut row = vec![trimmed_four(d.mean), format!("{:.4}", d.std_dev)];
+	row.extend([d.min, d.p25, d.median, d.p75, d.max].map(trimmed_four));
 	row.push(histogram(values, &d));
 	row
+}
+
+fn trimmed_four(value: f64) -> String {
+	let shown = format!("{value:.4}");
+	let shown = shown.trim_end_matches('0').trim_end_matches('.');
+	if shown == "-0" {
+		"0".to_owned()
+	} else {
+		shown.to_owned()
+	}
 }
 
 fn histogram(values: &[f64], d: &Descriptives) -> String {
@@ -297,7 +299,6 @@ mod tests {
 		let out = &session.output;
 		for text in [
 			"2 records, 5 variables: 2 numbers, 1 text, 1 yes/no, 1 date",
-			"3.0000",
 			"Hill (2)",
 			"1 (50.0%)",
 			"01/03/2026",
@@ -316,7 +317,7 @@ mod tests {
 	fn float_summary_uses_four_decimal_places() {
 		let value = f64::from(33.585_f32);
 		let row = numbers(&[value; 4]);
-		assert_eq!(row[0], "33.5850");
+		assert_eq!(row[0], "33.585");
 		assert_eq!(&row[2..7], ["33.585"; 5]);
 		assert_eq!(row[7], "████████");
 	}
@@ -359,11 +360,10 @@ mod tests {
 			.filter(|row: &Vec<_>| row.first() == Some(&"Age"))
 			.collect();
 		assert_eq!(rows.len(), 3);
-		assert_eq!(&rows[0][..5], ["Age", "(missing)", "0", "100.0%", "8.0000"]);
+		assert_eq!(&rows[0][..5], ["Age", "(missing)", "0", "100.0%", "8"]);
 		for ((label, d), row) in means.groups.iter().zip(&rows[1..]) {
 			assert_eq!(row[1], label);
-			let mut expected =
-				vec![format!("{:.4}", d.mean), format!("{:.4}", d.std_dev)];
+			let mut expected = vec![trimmed_four(d.mean), format!("{:.4}", d.std_dev)];
 			expected.extend(
 				[d.min, d.p25, d.median, d.p75, d.max].map(|v| v.to_string())
 			);

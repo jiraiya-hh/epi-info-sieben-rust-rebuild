@@ -916,3 +916,4 @@ Empty sheet skipped: {sheet},Feuille vide ignorée : {sheet},review
 Could not make the forms: {error},Impossible de créer les formulaires : {error},review
 Also bring in its {n} record(s),Importer aussi ses {n} enregistrements,review
 Not used: {items},Non utilisé: {items},review
+…and {n} more,…et {n} de plus,review

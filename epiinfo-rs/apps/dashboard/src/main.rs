@@ -574,7 +574,13 @@ impl App {
 	}
 
 	fn top(&mut self, ui: &mut egui::Ui) {
-		epi_ui::app_bar(ui, "Dashboard", |ui| {
+		ui.horizontal_wrapped(|ui| {
+			ui.heading("Dashboard");
+			ui.add_space(epi_ui::fonts::SPACE_L);
+			epi_ui::options::menus(ui);
+			epi_ui::fonts::display_menu(ui);
+		});
+		ui.horizontal_wrapped(|ui| {
 			ui.label(tr("Data"));
 			if ui
 				.button(tr("Open…"))
@@ -1951,6 +1957,32 @@ fn card_report_html(out: &model::CardOut, esc: impl Fn(&str) -> String) -> Strin
 	html
 }
 
+fn line_list_html(
+	list: &epi_analysis::program::interp::ListOutput,
+	esc: impl Fn(&str) -> String,
+) -> String {
+	use std::fmt::Write as _;
+
+	let mut html = String::from("<table class=\"line-list\"><thead><tr>");
+	for heading in &list.headings {
+		write!(html, "<th>{}</th>", esc(heading)).unwrap();
+	}
+	html.push_str("</tr></thead><tbody>");
+	for row in &list.rows {
+		html.push_str("<tr>");
+		for cell in row {
+			write!(html, "<td>{}</td>", esc(cell)).unwrap();
+		}
+		html.push_str("</tr>");
+	}
+	html.push_str("</tbody></table>");
+	if list.omitted > 0 {
+		let note = tr("…and {n} more").replace("{n}", &list.omitted.to_string());
+		write!(html, "<p>{}</p>", esc(&note)).unwrap();
+	}
+	html
+}
+
 /// The dashboard as one web page: cards in a grid, charts as pictures.
 fn page_html(d: &Dashboard, r: &Results) -> String {
 	let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
@@ -1958,8 +1990,9 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 	for (c, o) in d.cards.iter().zip(&r.cards) {
 		let (col, w) = c.place.map_or((1, 6), |p| (p.col + 1, p.w));
 		body.push_str(&format!(
-			"<section style=\"grid-column: {col} / span {w}\"><h2>{}</h2>",
-			esc(&c.title())
+			"<section{class} style=\"grid-column: {col} / span {w}\"><h2>{}</h2>",
+			esc(&c.title()),
+			class = if o.graphs.is_empty() { "" } else { " class=\"chart\"" }
 		));
 		if !c.filter.trim().is_empty() {
 			body.push_str(&format!(
@@ -1976,7 +2009,9 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 				epi_graph::svg(g, epi_graph::Theme::Light, 900.0, 480.0)
 			));
 		}
-		if (o.graphs.is_empty() || c.shows_graph_text()) && !o.text.is_empty() {
+		if let Some(list) = &o.list {
+			body.push_str(&line_list_html(list, esc));
+		} else if (o.graphs.is_empty() || c.shows_graph_text()) && !o.text.is_empty() {
 			body.push_str(&card_report_html(o, esc));
 		}
 		body.push_str("</section>\n");
@@ -1992,7 +2027,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 		format!(" · filter: {}", esc(d.filter.trim()))
 	};
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }}\n@media print, (max-width: 899px) {{ .grid {{ grid-template-columns: 1fr; }} .grid section {{ grid-column: 1 !important; }} }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\ntable {{ border-collapse: collapse; width: 100%; font-size: 13px; }}\nth, td {{ padding: 4px 8px; border-bottom: 1px solid #e1e0d9; text-align: right; }}\nth:first-child, td:first-child {{ text-align: left; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }}\n@media print, (max-width: 899px) {{ .grid {{ grid-template-columns: 1fr; }} .grid section {{ grid-column: 1 !important; }} }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\n@media print {{ .grid {{ display:block; }} section {{ overflow:visible; margin-bottom:16px; }} section.chart {{ break-inside:avoid; page-break-inside:avoid; }} figure svg {{ max-height:18cm; }} tr {{ break-inside:avoid; }} }}\n.line-list {{ table-layout:fixed; }}\n.line-list th, .line-list td {{ text-align:left; overflow-wrap:anywhere; white-space:pre-wrap; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\ntable {{ border-collapse: collapse; width: 100%; font-size: 13px; }}\nth, td {{ padding: 4px 8px; border-bottom: 1px solid #e1e0d9; text-align: right; }}\nth:first-child, td:first-child {{ text-align: left; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
 		esc(&source),
 		r.shown,
 		r.total,
@@ -2558,6 +2593,30 @@ mod tests {
 		assert!(html.contains("grid-column: 8 / span 5"));
 		assert!(html.contains("@media print, (max-width: 899px)"));
 		assert!(html.contains("4 of 4 records"));
+		assert!(html.contains("class=\"chart\""));
+		assert!(html.contains("section.chart { break-inside:avoid"));
+	}
+
+	#[test]
+	fn web_line_list_limits_records_and_escapes_cells() {
+		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+		let csv = (1..=360).fold(String::from("Label,Number\n"), |mut csv, i| {
+			use std::fmt::Write as _;
+			writeln!(csv, "\"A  <&>\nB\",{i}").unwrap();
+			csv
+		});
+		std::fs::write(dir.path().join("list.csv"), csv).unwrap();
+		let d = Dashboard {
+			source: "list.csv".into(),
+			cards: vec![Card { a: "*".into(), ..Card::new(Kind::List) }],
+			..Default::default()
+		};
+		let r = d.run(dir.path()).unwrap();
+		assert!(r.cards[0].text.contains("360"));
+		let html = page_html(&d, &r);
+		assert_eq!(html.matches("<td>A  &lt;&amp;&gt;\nB</td>").count(), 50);
+		assert!(html.contains("<td>50</td>") && !html.contains("<td>51</td>"));
+		assert!(html.contains("…and 310 more"));
 	}
 
 	#[test]
@@ -2580,6 +2639,55 @@ mod tests {
 		assert!(html.contains("<th>Exact 95% lower</th><th>Exact 95% upper</th>"));
 		assert!(html.contains("<td>0.01%</td><td>1.84%</td></tr>"));
 		assert!(!html.contains("Wilson"));
+	}
+
+	#[test]
+	fn toolbar_controls_and_count_fit_at_narrow_and_medium_widths() {
+		fn has_text(shape: &egui::Shape, clip: egui::Rect, label: &str) -> bool {
+			match shape {
+				egui::Shape::Text(text) => {
+					text.galley.text() == label
+						&& clip.contains_rect(text.visual_bounding_rect())
+				}
+				egui::Shape::Vec(shapes) => {
+					shapes.iter().any(|shape| has_text(shape, clip, label))
+				}
+				_ => false,
+			}
+		}
+
+		let mut app = App::new(None, None);
+		app.parts = vec!["FoodHistory".into()];
+		app.dash.form = app.parts[0].clone();
+		app.results = Some(Results { total: 360, shown: 360, ..Default::default() });
+		for width in [420.0, 760.0] {
+			let ctx = egui::Context::default();
+			let frame = || egui::RawInput {
+				screen_rect: Some(egui::Rect::from_min_size(
+					egui::Pos2::ZERO,
+					egui::vec2(width, 600.0),
+				)),
+				..Default::default()
+			};
+			let mut draw = |ui: &mut egui::Ui| {
+				egui::Panel::top("top").show(ui, |ui| app.top(ui));
+			};
+			ctx.run_ui(frame(), &mut draw).textures_delta.clear();
+			let mut out = ctx.run_ui(frame(), &mut draw);
+			out.textures_delta.clear();
+			for label in
+				["Tools", "Help", "Display", "Filters", "Refresh", "360 records"]
+			{
+				assert!(
+					out.shapes.iter().any(|s| has_text(
+						&s.shape,
+						s.clip_rect,
+						label
+					)),
+					"{label} is clipped at {width} points"
+				);
+			}
+		}
 	}
 
 	#[test]

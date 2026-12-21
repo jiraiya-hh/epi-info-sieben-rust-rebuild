@@ -160,6 +160,8 @@ pub struct Session {
 	pub frequency_output: Option<Vec<report::FrequencyOutput>>,
 	/// Windows opt in to TYPEOUT formatting alongside the plain report.
 	pub typeout_output: Option<Vec<TypeoutOutput>>,
+	/// Dashboard opts in to the first 50 LIST rows as structured cells.
+	pub list_output: Option<ListOutput>,
 	/// Charts drawn so far (GRAPH, KMSURVIVAL), in order.
 	pub graphs: Vec<epi_graph::Chart>,
 	/// Tables made in this session (SUMMARIZE ... TO name), for READ name.
@@ -196,6 +198,14 @@ pub struct Session {
 	global_kinds: Vec<(String, Option<String>)>,
 	/// Names of GLOBAL / PERMANENT variables kept in permanent-variables.json.
 	permanent: Vec<String>,
+}
+
+/// Preview of a LIST report for the Dashboard web page.
+#[derive(Debug, Clone, Default)]
+pub struct ListOutput {
+	pub headings: Vec<String>,
+	pub rows: Vec<Vec<String>>,
+	pub omitted: usize,
 }
 
 /// A DIALOG question, for the window to show.
@@ -1516,6 +1526,15 @@ impl Session {
 				})
 			})
 			.collect::<Result<_, _>>()?;
+		if let Some(out) = &mut self.list_output {
+			*out = ListOutput {
+				headings: cols.iter().map(|c| c.name.clone()).collect(),
+				rows: (0..cur.rows().min(50))
+					.map(|i| table_row(&cols, i, self.display_date_order))
+					.collect(),
+				omitted: cur.rows().saturating_sub(50),
+			};
+		}
 		self.say(table_text(&cur, &cols, self.display_date_order));
 		Ok(())
 	}
@@ -3805,15 +3824,13 @@ fn typeout_html(text: &str, style: &TypeoutStyle) -> String {
 	format!("{}{}", inner.replacen("{0}", &esc(text), 1), "<BR/>")
 }
 
+fn table_row(cols: &[&Column], i: usize, order: epi_data::DateOrder) -> Vec<String> {
+	cols.iter().map(|c| c.label_in(i, order).unwrap_or_else(|| "(.)".into())).collect()
+}
+
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.
 fn table_text(d: &Dataset, cols: &[&Column], order: epi_data::DateOrder) -> String {
-	let text: Vec<Vec<String>> = (0..d.rows())
-		.map(|i| {
-			cols.iter()
-				.map(|c| c.label_in(i, order).unwrap_or_else(|| "(.)".into()))
-				.collect()
-		})
-		.collect();
+	let text: Vec<Vec<String>> = (0..d.rows()).map(|i| table_row(cols, i, order)).collect();
 	let w: Vec<usize> = cols
 		.iter()
 		.enumerate()
