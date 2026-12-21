@@ -14,10 +14,22 @@ pub struct Table1 {
 }
 
 impl Table1 {
+	pub(crate) fn footnote(&self) -> &'static str {
+		if self.rows.iter().any(|row| row.fisher_fallback) {
+			"* chi-square (Fisher too large to compute)"
+		} else {
+			""
+		}
+	}
+
 	pub fn row_cells(&self, row: &Row) -> Vec<String> {
 		let mut cells = row.cells.clone();
 		if self.pvalue {
-			cells.push(row.pvalue.map(format_p).unwrap_or_default());
+			let mut p = row.pvalue.map(format_p).unwrap_or_default();
+			if row.fisher_fallback {
+				p.push('*');
+			}
+			cells.push(p);
 		}
 		cells
 	}
@@ -29,11 +41,18 @@ pub struct Row {
 	pub label: String,
 	pub cells: Vec<String>,
 	pub pvalue: Option<f64>,
+	fisher_fallback: bool,
 }
 
 impl Row {
 	fn new(variable: &str, label: &str, cells: Vec<String>) -> Self {
-		Self { variable: variable.into(), label: label.into(), cells, pvalue: None }
+		Self {
+			variable: variable.into(),
+			label: label.into(),
+			cells,
+			pvalue: None,
+			fisher_fallback: false,
+		}
 	}
 }
 
@@ -151,7 +170,7 @@ fn categorical(
 			.values()
 			.map(|row| groups.iter().map(|&i| row[i]).collect())
 			.collect();
-		header.pvalue = categorical_p(&counts);
+		(header.pvalue, header.fisher_fallback) = categorical_p(&counts);
 	}
 	rows.push(header);
 	for ((label, _), counts) in counts {
@@ -209,17 +228,20 @@ fn continuous_p(groups: &[Vec<f64>], ranks: bool) -> Option<f64> {
 	p.is_finite().then_some(p)
 }
 
-fn categorical_p(counts: &[Vec<u64>]) -> Option<f64> {
+fn categorical_p(counts: &[Vec<u64>]) -> (Option<f64>, bool) {
 	if counts.len() < 2 || counts[0].len() < 2 {
-		return None;
+		return (None, false);
 	}
 	let numeric: Vec<_> =
 		counts.iter().map(|row| row.iter().map(|&n| n as f64).collect()).collect();
 	let pearson = mxn::pearson(&numeric);
 	if pearson.min_expected < 5.0 {
-		mxn::fisher_exact(counts)
+		match mxn::fisher_exact(counts) {
+			Some(p) => (Some(p), false),
+			None => (Some(pearson.p), true),
+		}
 	} else {
-		Some(pearson.p)
+		(Some(pearson.p), false)
 	}
 }
 

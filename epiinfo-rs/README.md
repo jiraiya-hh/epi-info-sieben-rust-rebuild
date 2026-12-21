@@ -21,6 +21,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - Analysis RESHAPE LONG and WIDE move repeated measurements between columns and rows.
 - Analysis KEEP, DROP and RENAME change variables in the working dataset for the session.
+- TABLE1 shows a chi-square p-value with a footnote when Fisher’s exact test exceeds its work limit.
 
 - Enter restores saved field positions, labels and group boxes when opening older projects.
 - Enter flags impossible dates when you leave the box on both form layouts.

@@ -94,10 +94,47 @@ fn without_by_includes_all_records_and_omits_unneeded_missing_rows() {
 fn pvalues_for_dense_categories_and_three_means() {
 	// Pearson chi-square = 20/3 on one degree of freedom, without a continuity correction.
 	let dense = [vec![10, 20], vec![20, 10]];
-	let p = categorical_p(&dense).unwrap();
+	let p = categorical_p(&dense).0.unwrap();
 	assert!((p - 0.009823274507519244).abs() < 1e-12);
 
 	// Group means 2, 4 and 6 with within-group variances of 1 give F(2, 6) = 12.
 	let groups = [vec![1., 2., 3.], vec![3., 4., 5.], vec![5., 6., 7.]];
 	assert!((continuous_p(&groups, false).unwrap() - 0.008).abs() < 1e-12);
+}
+
+#[test]
+fn table1_uses_chi_square_when_fisher_exceeds_work_limit() {
+	// Three large groups and one singleton keep the expected minimum below
+	// five while the exact calculation exceeds its expansion budget.
+	let counts = [[2500, 2500, 2500, 1], [2500, 2500, 2500, 0]];
+	let mut category = Vec::new();
+	let mut group = Vec::new();
+	for (i, row) in counts.iter().enumerate() {
+		for (j, &count) in row.iter().enumerate() {
+			category.extend(std::iter::repeat_n(Some(format!("Category {i}")), count));
+			group.extend(std::iter::repeat_n(Some(format!("Group {j}")), count));
+		}
+	}
+	let data = Dataset {
+		columns: vec![
+			Column::new("Category", Text(category)),
+			Column::new("Group", Text(group)),
+		],
+	};
+	let mut session = crate::program::Session::new(std::env::temp_dir());
+	session.data = Some(data);
+	session.frequency_output = Some(Vec::new());
+	let command = crate::program::parse("TABLE1 Category BY Group PVALUE").unwrap();
+	session.run(&command).unwrap();
+
+	let numeric = counts.map(|row| row.map(|n| n as f64).to_vec());
+	let pearson = mxn::pearson(&numeric);
+	assert!(pearson.min_expected < 5.0);
+	let p = format!("{}*", format_p(pearson.p));
+	let output = &session.frequency_output.as_ref().unwrap()[0];
+	assert_eq!(output.rows[2].last(), Some(&p));
+	let note = "* chi-square (Fisher too large to compute)";
+	assert_eq!(output.tail, note);
+	assert!(output.html_table().contains(&format!("<p>{note}</p>")));
+	assert!(session.output.contains(note));
 }

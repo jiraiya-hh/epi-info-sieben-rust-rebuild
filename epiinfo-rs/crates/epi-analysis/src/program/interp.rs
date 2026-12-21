@@ -2376,9 +2376,13 @@ impl Session {
 		.map_err(|message| RunError { line, message })?;
 		self.say("\nTable 1\n");
 		let mut output = report::FrequencyOutput::table1(self.output.len(), &table);
-		let plain =
+		let mut plain =
 			output.rows.iter().map(|row| row.join("\t")).collect::<Vec<_>>().join("\n")
 				+ "\n";
+		if !output.tail.is_empty() {
+			plain.push_str(&output.tail);
+			plain.push('\n');
+		}
 		let routed_html = self.route.as_ref().map(|_| output.html_table());
 		self.say_with_html(&plain, routed_html.as_deref());
 		output.range.end = self.output.len();

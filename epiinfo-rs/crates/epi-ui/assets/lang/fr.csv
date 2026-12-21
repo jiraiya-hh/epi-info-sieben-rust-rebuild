@@ -929,3 +929,4 @@ Rename variable,Renommer une variable,review
 Keep only the specified variables.,Conserver uniquement les variables indiquées.,review
 Remove the specified variables.,Supprimer les variables indiquées.,review
 Give a variable a new name.,Donner un nouveau nom à une variable.,review
+* chi-square (Fisher too large to compute),* khi-deux (le calcul exact de Fisher dépasse la limite),review

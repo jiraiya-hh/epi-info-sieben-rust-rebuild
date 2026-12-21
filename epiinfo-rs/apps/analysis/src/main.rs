@@ -1812,7 +1812,7 @@ impl App {
 						t.missing,
 						plain,
 						&t.header_rows,
-						&t.tail,
+						tr(&t.tail),
 						&t.statistic,
 					)
 				});

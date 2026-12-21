@@ -547,7 +547,7 @@ impl FrequencyOutput {
 			rows,
 			header_rows: vec![0],
 			missing: 0,
-			tail: String::new(),
+			tail: table.footnote().into(),
 			statistic: String::new(),
 			web_table: true,
 		}
@@ -571,6 +571,14 @@ impl FrequencyOutput {
 		html.push_str("</table>");
 		if self.missing > 0 {
 			write!(html, "<p>{} missing, excluded</p>", self.missing).unwrap();
+		}
+		if !self.tail.is_empty() {
+			let tail = self
+				.tail
+				.replace('&', "&amp;")
+				.replace('<', "&lt;")
+				.replace('>', "&gt;");
+			write!(html, "<p>{tail}</p>").unwrap();
 		}
 		html
 	}
