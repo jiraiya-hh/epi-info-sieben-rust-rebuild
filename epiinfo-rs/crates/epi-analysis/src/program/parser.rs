@@ -4,7 +4,7 @@
 //! commands supported so far; any other command becomes
 //! [`Stmt::Unsupported`] so the rest of a program still runs.
 
-use super::lexer::{lex, LexError, Tok, Token};
+use super::lexer::{lex, lex_with_joins, LexError, Tok, Token};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
@@ -299,6 +299,14 @@ pub enum Stmt {
 	},
 	/// UNDELETE * | UNDELETE condition
 	Undelete(Option<Expr>),
+	SelectColumns {
+		patterns: Vec<String>,
+		keep: bool,
+	},
+	RenameColumn {
+		from: String,
+		to: String,
+	},
 	ReshapeLong {
 		vars: Vec<String>,
 		names: String,
@@ -583,8 +591,9 @@ impl From<LexError> for ParseError {
 }
 
 pub fn parse(src: &str) -> Result<Vec<Located>, ParseError> {
-	let toks = lex(src)?;
-	let mut p = Parser { toks, pos: 0 };
+	let mut joins = Vec::new();
+	let toks = lex_with_joins(src, &mut joins)?;
+	let mut p = Parser { toks, joins, pos: 0 };
 	let stmts = p.statements(&[])?;
 	if let Some(t) = p.peek() {
 		return Err(p.err_at(t.line, format!("unexpected {}", describe(&t.tok))));
@@ -596,7 +605,7 @@ pub fn parse(src: &str) -> Result<Vec<Located>, ParseError> {
 /// (check code's show-if rules use this).
 pub fn parse_expr(src: &str) -> Result<Expr, ParseError> {
 	let toks = lex(src)?;
-	let mut p = Parser { toks, pos: 0 };
+	let mut p = Parser { toks, joins: Vec::new(), pos: 0 };
 	let e = p.expr()?;
 	p.skip_newlines();
 	if let Some(t) = p.peek() {
@@ -656,6 +665,7 @@ fn file_extensions(filter: &str) -> Vec<String> {
 
 struct Parser {
 	toks: Vec<Token>,
+	joins: Vec<bool>,
 	pos: usize,
 }
 
@@ -940,6 +950,44 @@ impl Parser {
 	fn double_colon(&mut self) -> Result<(), ParseError> {
 		self.expect_op(":")?;
 		self.expect_op(":")
+	}
+
+	fn parse_select_columns(&mut self, keep: bool) -> Result<Stmt, ParseError> {
+		let mut patterns = Vec::new();
+		while !self.at_eol() {
+			let mut pattern = String::new();
+			loop {
+				if self.is_op("*") {
+					pattern.push('*');
+					self.pos += 1;
+				} else {
+					pattern.push_str(&self.ident("a variable or * pattern")?);
+				}
+				if !matches!(
+					self.peek(),
+					Some(Token { tok: Tok::Ident(_) | Tok::Op("*"), .. })
+				) || !self.joins[self.pos]
+				{
+					break;
+				}
+			}
+			patterns.push(pattern);
+		}
+		if patterns.is_empty() {
+			return Err(self.err("expected at least one variable or * pattern"));
+		}
+		Ok(Stmt::SelectColumns { patterns, keep })
+	}
+
+	fn parse_rename_column(&mut self) -> Result<Stmt, ParseError> {
+		let from = self.ident("the current variable name")?;
+		if !self.is_kw("TO") {
+			return Err(self.err("RENAME needs TO and a new variable name"));
+		}
+		self.pos += 1;
+		let to = self.ident("a new variable name")?;
+		self.end_line()?;
+		Ok(Stmt::RenameColumn { from, to })
 	}
 
 	fn parse_reshape(&mut self) -> Result<Stmt, ParseError> {
@@ -1432,11 +1480,6 @@ impl Parser {
 		let line = self.line();
 		let cmd = self.ident("a command")?;
 		match cmd.to_ascii_uppercase().as_str() {
-			"READ" if matches!(self.peek(), Some(Token { tok: Tok::Ident(_), .. })) => {
-				let name = self.ident("a table name")?;
-				self.rest_of_line();
-				Ok(Stmt::ReadTable(name))
-			}
 			"EXECUTE" => self.parse_execute(),
 			"PRINTOUT" => self.parse_printout(),
 			"BEEP" => {
@@ -1445,6 +1488,10 @@ impl Parser {
 			}
 			"SUMMARIZE" => self.summarize(line),
 			"RESHAPE" => self.parse_reshape(),
+			"KEEP" | "DROP" => {
+				self.parse_select_columns(cmd.eq_ignore_ascii_case("KEEP"))
+			}
+			"RENAME" => self.parse_rename_column(),
 			"DISPLAY" => self.parse_display(line),
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),
@@ -2591,6 +2638,11 @@ impl Parser {
 
 	/// READ (one arm of `statement`).
 	fn parse_read(&mut self, line: usize) -> Result<Stmt, ParseError> {
+		if matches!(self.peek(), Some(Token { tok: Tok::Ident(_), .. })) {
+			let name = self.ident("a table name")?;
+			self.rest_of_line();
+			return Ok(Stmt::ReadTable(name));
+		}
 		let path = match self.next() {
 			Some(Tok::Brace(s)) | Some(Tok::Str(s)) => s,
 			_ => {

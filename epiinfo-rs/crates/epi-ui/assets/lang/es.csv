@@ -923,3 +923,9 @@ Overall,Total,review
 Missing,Faltantes,review
 Reshape,Reestructurar,review
 Move repeated measurements between columns and rows.,Mover mediciones repetidas entre columnas y filas.,review
+Keep variables,Conservar variables,review
+Drop variables,Quitar variables,review
+Rename variable,Cambiar nombre de variable,review
+Keep only the specified variables.,Conservar solo las variables especificadas.,review
+Remove the specified variables.,Quitar las variables especificadas.,review
+Give a variable a new name.,Dar un nombre nuevo a una variable.,review

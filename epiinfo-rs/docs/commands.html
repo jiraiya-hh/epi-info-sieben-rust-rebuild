@@ -22,6 +22,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">UNDELETE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=597">p. 13-87</a></td><td>Restore deleted records.<pre>UNDELETE *</pre>On read-only sources, changes last for the session.</td></tr>
 </tbody></table>
 <h2>Variables</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
+<tr><th scope="row">KEEP</th><td>Added in Sieben</td><td>Keep only the specified variables.<pre>KEEP Age Sex ILL&#10;KEEP Temp_*</pre>Use * to match any part of a variable name. READ restores the source variables. At least one variable must remain.</td></tr>
+<tr><th scope="row">DROP</th><td>Added in Sieben</td><td>Remove the specified variables.<pre>DROP Email HomePhone&#10;DROP *_D0</pre>Use * to match any part of a variable name. READ restores the source variables. At least one variable must remain.</td></tr>
+<tr><th scope="row">RENAME</th><td>Added in Sieben</td><td>Give a variable a new name.<pre>RENAME FeverTemp TO Fever</pre>Choose a name that is unused in the current dataset. READ restores the original names.</td></tr>
 <tr><th scope="row">DEFINE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=545">p. 13-35</a></td><td>Create a variable.<pre>DEFINE Adult NUMERIC</pre>Permanent variables live in permanent-variables.json.</td></tr>
 <tr><th scope="row">UNDEFINE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=596">p. 13-86</a></td><td>Remove a defined variable.<pre>UNDEFINE Adult</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">ASSIGN</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=537">p. 13-27</a></td><td>Set a variable from a calculation.<pre>ASSIGN AgeInMonths = Age * 12</pre>The epidemic-week and ID objects are built in. Other Windows DLL calls are unavailable.</td></tr>

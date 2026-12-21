@@ -43,6 +43,9 @@ const ADDED_IN_SIEBEN: &str = "Not in Epi Info 7 — added in Sieben";
 
 const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Reshape", ADDED_IN_SIEBEN),
+	("Keep variables", ADDED_IN_SIEBEN),
+	("Drop variables", ADDED_IN_SIEBEN),
+	("Rename variable", ADDED_IN_SIEBEN),
 	("Describe", ADDED_IN_SIEBEN),
 	("Table 1", ADDED_IN_SIEBEN),
 	("Hide", "Not in Epi Info 7 — added in Sieben. Hides variables from wildcard output."),
@@ -83,6 +86,9 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Variables",
 		&[
+			("KEEP", "Keep only the specified variables.", "KEEP Age Sex ILL\nKEEP Temp_*", "KEEP <variables>"),
+			("DROP", "Remove the specified variables.", "DROP Email HomePhone\nDROP *_D0", "DROP <variables>"),
+			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
 			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
 			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
@@ -2302,6 +2308,9 @@ fn tree_name(label: &str) -> &str {
 		"MEANS" => "Means",
 		"TTEST" => "T-Test",
 		"RESHAPE" => "Reshape",
+		"KEEP" => "Keep variables",
+		"DROP" => "Drop variables",
+		"RENAME" => "Rename variable",
 		"SUMMARIZE" => "Summarize",
 		"MATCH" => "Match",
 		"MAP (areas)" => "Map (Areas)",

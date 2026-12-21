@@ -1333,12 +1333,18 @@ impl Session {
 				self.cmd_cs_means(line, var, by.as_deref(), design)?
 			}
 			ReadTable(_)
+			| SelectColumns { .. }
+			| RenameColumn { .. }
 			| ReshapeLong { .. }
 			| ReshapeWide { .. }
 			| Summarize { .. }
 			| Merge { .. }
 			| Relate { .. }
-			| Write(_) => self.exec_dataset_statement(s)?,
+			| Write(_)
+			| Delete { .. }
+			| Undelete(_)
+			| Sort { .. }
+			| CancelSort => self.exec_dataset_statement(s)?,
 			Table1 { vars, by, median, pvalue } => {
 				self.cmd_table1(line, vars, by.as_deref(), *median, *pvalue)?
 			}
@@ -1353,10 +1359,7 @@ impl Session {
 			CoxPh(spec) => self.cmd_cox_ph(line, spec)?,
 			Regress { .. } => self.cmd_regress_statement(s)?,
 			List { vars, except } => self.cmd_list(line, vars, except)?,
-			Sort { keys } if keys.is_empty() => self.cancel_sort(),
-			Sort { keys } => self.cmd_sort(line, keys)?,
 			Typeout { text, style } => self.cmd_typeout(text, style),
-			CancelSort => self.cancel_sort(),
 			Quit => self.cmd_quit(),
 			Header { level, text } => self.cmd_header(*level, text),
 			TypeoutFile { path, style } => self.cmd_typeout_file(line, path, style)?,
@@ -1369,10 +1372,6 @@ impl Session {
 			DeleteTable { path, name, silent, keep } => {
 				self.cmd_delete_table(line, path, name, silent, keep)?
 			}
-			Delete { cond, permanent, silent, savedata: _ } => {
-				self.cmd_delete(line, cond, permanent, silent)?
-			}
-			Undelete(cond) => self.cmd_undelete(line, cond)?,
 			MapAreas(spec) => self.cmd_map_areas(line, spec)?,
 			MapPoints(spec) => self.cmd_map_points(line, spec)?,
 			Nearest(spec) => self.cmd_nearest(line, mask, spec)?,
@@ -1400,6 +1399,10 @@ impl Session {
 		let line = s.line;
 		match &s.stmt {
 			ReadTable(name) => self.cmd_read_table(line, name)?,
+			SelectColumns { patterns, keep } => {
+				self.cmd_select_columns(line, patterns, *keep)?
+			}
+			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
 			ReshapeLong { vars, names, values, id } => {
 				let data = self.current(line)?;
 				let result = super::reshape::long(&data, vars, names, values, id)
@@ -1433,6 +1436,13 @@ impl Session {
 			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
 			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
 			Write(spec) => self.cmd_write(line, spec)?,
+			Delete { cond, permanent, silent, savedata: _ } => {
+				self.cmd_delete(line, cond, permanent, silent)?
+			}
+			Undelete(cond) => self.cmd_undelete(line, cond)?,
+			Sort { keys } if keys.is_empty() => self.cancel_sort(),
+			Sort { keys } => self.cmd_sort(line, keys)?,
+			CancelSort => self.cancel_sort(),
 			_ => unreachable!("expected a dataset command"),
 		}
 		Ok(())
@@ -3578,6 +3588,80 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_select_columns(
+		&mut self,
+		line: usize,
+		patterns: &[String],
+		keep: bool,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let data = self.data(line)?;
+		let mut indices = Vec::new();
+		let mut matched = std::collections::HashSet::new();
+		for pattern in patterns {
+			let lower = pattern.to_ascii_lowercase();
+			let wildcard = pattern.contains('*');
+			let mut found = false;
+			for (i, col) in data.columns.iter().enumerate() {
+				let matches = if wildcard {
+					like(&col.name.to_ascii_lowercase(), &lower)
+				} else {
+					col.name.eq_ignore_ascii_case(pattern)
+				};
+				found |= matches;
+				if matches && matched.insert(i) {
+					indices.push(i);
+				}
+			}
+			if !found {
+				return Err(fail(format!("no variable matches {pattern}")));
+			}
+		}
+		if !keep {
+			indices =
+				(0..data.columns.len()).filter(|i| !matched.contains(i)).collect();
+		}
+		if indices.is_empty() {
+			return Err(fail("keep at least one variable in the dataset".into()));
+		}
+		let data = self.data.as_mut().unwrap();
+		let mut columns: Vec<_> =
+			std::mem::take(&mut data.columns).into_iter().map(Some).collect();
+		data.columns = indices.into_iter().map(|i| columns[i].take().unwrap()).collect();
+		self.read_names.retain(|n| data.column(n).is_some());
+		self.defined.retain(|(n, _)| data.column(n).is_some());
+		self.groups.retain(|_, members| {
+			members.retain(|n| data.column(n).is_some());
+			!members.is_empty()
+		});
+		Ok(())
+	}
+
+	fn cmd_rename_column(&mut self, line: usize, from: &str, to: &str) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let data = self.data(line)?;
+		let index = data
+			.columns
+			.iter()
+			.position(|col| col.name.eq_ignore_ascii_case(from))
+			.ok_or_else(|| fail(format!("unknown variable {from}")))?;
+		if self.variable_names().iter().any(|name| name.eq_ignore_ascii_case(to))
+			|| self.groups.keys().any(|name| name.eq_ignore_ascii_case(to))
+		{
+			return Err(fail(format!("variable {to} already exists")));
+		}
+		let rename = |name: &mut String| {
+			if name.eq_ignore_ascii_case(from) {
+				*name = to.to_string();
+			}
+		};
+		rename(&mut self.data.as_mut().unwrap().columns[index].name);
+		self.read_names.iter_mut().chain(&mut self.hidden).for_each(rename);
+		self.defined.iter_mut().for_each(|(name, _)| rename(name));
+		self.groups.values_mut().flatten().for_each(rename);
+		Ok(())
+	}
+
 	/// Hide command (one arm of `exec`).
 	fn cmd_hide(
 		&mut self,
@@ -3865,6 +3949,9 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Display { .. } => "DISPLAY",
 		Stmt::Undefine(_) => "UNDEFINE",
 		Stmt::Hide { .. } => "HIDE",
+		Stmt::SelectColumns { keep: true, .. } => "KEEP",
+		Stmt::SelectColumns { keep: false, .. } => "DROP",
+		Stmt::RenameColumn { .. } => "RENAME",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
 		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",
 		Stmt::Nearest(_) => "NEAREST",

@@ -58,6 +58,11 @@ fn url_scheme_len(chars: &[char], i: usize) -> Option<usize> {
 }
 
 pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
+	lex_with_joins(src, &mut Vec::new())
+}
+
+/// Record whether each token touches a preceding word, bracketed name or asterisk.
+pub(super) fn lex_with_joins(src: &str, joins: &mut Vec<bool>) -> Result<Vec<Token>, LexError> {
 	let chars: Vec<char> = src.chars().collect();
 	let mut out = Vec::new();
 	let (mut i, mut line, mut depth) = (0usize, 1usize, 0i32);
@@ -97,6 +102,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
 		if c == '\n' {
 			if depth == 0 && out.last().is_some_and(|t: &Token| t.tok != Tok::Newline) {
 				out.push(Token { tok: Tok::Newline, line });
+				joins.push(false);
 			}
 			line += 1;
 			i += 1;
@@ -109,7 +115,13 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
 		}
 		at_line_start = false;
 		let start_line = line;
-		let push = |out: &mut Vec<Token>, tok| out.push(Token { tok, line: start_line });
+		let joined = i > 0
+			&& (chars[i - 1].is_alphanumeric()
+				|| matches!(chars[i - 1], '_' | '.' | ']' | '*'));
+		let mut push = |out: &mut Vec<Token>, tok| {
+			out.push(Token { tok, line: start_line });
+			joins.push(joined);
+		};
 		// (.) (+) (-)
 		if c == '(' && chars.get(i + 2) == Some(&')') {
 			let lit = match chars[i + 1] {
@@ -240,6 +252,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
 	}
 	if out.last().is_some_and(|t| t.tok != Tok::Newline) {
 		out.push(Token { tok: Tok::Newline, line });
+		joins.push(false);
 	}
 	Ok(out)
 }

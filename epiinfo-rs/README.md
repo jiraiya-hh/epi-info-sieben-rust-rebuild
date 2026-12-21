@@ -20,6 +20,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 ## Next release notes (draft)
 
 - Analysis RESHAPE LONG and WIDE move repeated measurements between columns and rows.
+- Analysis KEEP, DROP and RENAME change variables in the working dataset for the session.
 
 - Enter restores saved field positions, labels and group boxes when opening older projects.
 - Enter flags impossible dates when you leave the box on both form layouts.

@@ -652,3 +652,49 @@ fn delete_records_plain_table_permanent_backs_up() {
 		.any(|e| e.file_name().to_string_lossy().contains("plain.backup-"));
 	assert!(backed, "no backup file in {}", dir.display());
 }
+
+#[test]
+fn keep_drop_rename_change_only_the_working_columns() {
+	let mut s = session();
+	run(&mut s, "READ {cases.csv}\nSELECT AGE > 20\nSORT AGE\nkeep ILL A* *ET\nDROP *ET\nRENAME age TO Years").unwrap();
+	assert_eq!(s.data.as_ref().unwrap().names(), ["ILL", "Years"]);
+	assert!(s.selected.is_some());
+	assert!(s.order.is_some());
+	run(&mut s, "LIST *\nDESCRIBE *\nMEANS Years").unwrap();
+	assert!(s.output.contains("Years"));
+	assert!(!s.output.contains("ONSET"));
+
+	let path = std::env::temp_dir()
+		.join(format!("epi-working-columns-{}.csv", std::process::id()));
+	run(&mut s, &format!("WRITE REPLACE \"Text\" {{{}}} *", path.display())).unwrap();
+	let saved = epi_data::open(&path, None).unwrap();
+	std::fs::remove_file(path).unwrap();
+	assert_eq!(saved.names(), ["ILL", "Years"]);
+	assert_eq!(saved.rows(), 2);
+
+	run(&mut s, "READ {cases.csv}").unwrap();
+	assert_eq!(
+		s.data.as_ref().unwrap().names(),
+		["ID", "NAME", "VILLAGE", "AGE", "ILL", "ONSET"]
+	);
+}
+
+#[test]
+fn column_commands_reject_unknown_names_and_conflicts_without_changes() {
+	let mut s = session();
+	run(&mut s, "READ {cases.csv}").unwrap();
+	for (cmd, message) in [
+		("KEEP AGE Missing", "no variable matches Missing"),
+		("DROP AGE Unknown_*", "no variable matches Unknown_*"),
+		("DROP *", "keep at least one variable"),
+		("RENAME Unknown TO New", "unknown variable Unknown"),
+		("RENAME AGE TO ill", "variable ill already exists"),
+	] {
+		assert!(run(&mut s, cmd).unwrap_err().contains(message), "{cmd}");
+		assert_eq!(s.data.as_ref().unwrap().columns.len(), 6);
+		assert!(s.data.as_ref().unwrap().column("AGE").is_some());
+	}
+	for cmd in ["KEEP", "DROP", "RENAME AGE Years", "RENAME AGE TO Years extra"] {
+		assert!(epi_analysis::program::parse(cmd).is_err(), "{cmd}");
+	}
+}
