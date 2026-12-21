@@ -167,7 +167,15 @@ fn numbers(values: &[f64]) -> Vec<String> {
 		return empty;
 	};
 	let mut row = vec![format!("{:.4}", d.mean), format!("{:.4}", d.std_dev)];
-	row.extend([d.min, d.p25, d.median, d.p75, d.max].map(|v| v.to_string()));
+	row.extend([d.min, d.p25, d.median, d.p75, d.max].map(|v| {
+		let shown = format!("{v:.4}");
+		let shown = shown.trim_end_matches('0').trim_end_matches('.');
+		if shown == "-0" {
+			"0".to_owned()
+		} else {
+			shown.to_owned()
+		}
+	}));
 	row.push(histogram(values, &d));
 	row
 }
@@ -302,6 +310,15 @@ mod tests {
 		assert!(session
 			.output
 			.contains("2 records, 2 variables: 1 number, 1 text, 0 yes/no, 0 dates"));
+	}
+
+	#[test]
+	fn float_summary_uses_four_decimal_places() {
+		let value = f64::from(33.585_f32);
+		let row = numbers(&[value; 4]);
+		assert_eq!(row[0], "33.5850");
+		assert_eq!(&row[2..7], ["33.585"; 5]);
+		assert_eq!(row[7], "████████");
 	}
 
 	#[test]

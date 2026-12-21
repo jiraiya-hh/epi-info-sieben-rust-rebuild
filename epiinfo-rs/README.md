@@ -28,6 +28,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Create Forms imports simple Show only if rules from questionnaires.
 - The spreadsheet preview lists unused headings and skipped conditions.
 - Enter, Design form, Dashboard line lists, DISPLAY DBVARIABLES and DESCRIBE follow the Display date order.
+- DESCRIBE rounds the numeric summary to four decimal places so long Float values leave room for the histogram.
 
 ## Release notes for 0.1.20
 
