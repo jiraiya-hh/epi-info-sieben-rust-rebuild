@@ -28,7 +28,7 @@ pub const OUTPUT: (&str, &[&str]) = ("CSV or project (.csv, .db)", &["csv", "db"
 /// One file window at a time; `tag` says what it was for.
 #[derive(Default)]
 pub struct FileWindow {
-	rx: Option<Receiver<(String, PathBuf)>>,
+	rx: Option<Receiver<(String, Vec<PathBuf>)>>,
 	parent: Option<Parent>,
 }
 
@@ -86,17 +86,33 @@ impl FileWindow {
 		let save_as = save_as.map(str::to_string);
 		self.choose(ctx, tag, title, start, move |d| {
 			let d = d.add_filter(&fname, &exts);
-			match save_as {
+			let path = match save_as {
 				Some(name) => d.set_file_name(&name).save_file(),
 				None => d
 					.add_filter(crate::lang::tr("All files"), &["*"])
 					.pick_file(),
-			}
+			};
+			path.map(|path| vec![path])
 		});
 	}
 
 	pub fn pick_folder(&mut self, ctx: &egui::Context, tag: &str, title: &str, start: PathBuf) {
-		self.choose(ctx, tag, title, start, rfd::FileDialog::pick_folder);
+		self.choose(ctx, tag, title, start, |dialog| {
+			dialog.pick_folder().map(|path| vec![path])
+		});
+	}
+
+	pub fn pick_files(
+		&mut self,
+		ctx: &egui::Context,
+		tag: &str,
+		title: &str,
+		start: PathBuf,
+		filter: (&'static str, &'static [&'static str]),
+	) {
+		self.choose(ctx, tag, title, start, move |dialog| {
+			dialog.add_filter(crate::lang::tr(filter.0), filter.1).pick_files()
+		});
 	}
 
 	fn choose(
@@ -105,7 +121,7 @@ impl FileWindow {
 		tag: &str,
 		title: &str,
 		start: PathBuf,
-		pick: impl FnOnce(rfd::FileDialog) -> Option<PathBuf> + Send + 'static,
+		pick: impl FnOnce(rfd::FileDialog) -> Option<Vec<PathBuf>> + Send + 'static,
 	) {
 		let (tx, rx) = channel();
 		self.rx = Some(rx);
@@ -125,6 +141,11 @@ impl FileWindow {
 
 	/// The file chosen, once (tag, path).
 	pub fn take(&mut self) -> Option<(String, PathBuf)> {
+		let (tag, paths) = self.take_paths()?;
+		Some((tag, paths.into_iter().next()?))
+	}
+
+	pub fn take_paths(&mut self) -> Option<(String, Vec<PathBuf>)> {
 		match self.rx.as_ref()?.try_recv() {
 			Ok(got) => {
 				self.rx = None;

@@ -109,6 +109,7 @@ impl ReadD {
 
 #[derive(Debug, Clone, Default)]
 pub struct ReadD {
+	pub several: bool,
 	pub path: String,
 	pub part: String,
 	/// Forms/tables/sheets found in the file.
@@ -301,6 +302,7 @@ impl Default for SetD {
 #[derive(Debug, Clone)]
 pub enum Dialog {
 	Read(ReadD),
+	Stack(Box<super::stack_dialog::StackDialog>),
 	Freq(FreqD),
 	Summarize {
 		mean: String,
@@ -347,15 +349,17 @@ impl Dialog {
 		!matches!(
 			self,
 			Dialog::Read(_)
-				| Dialog::Header { .. } | Dialog::Typeout(_)
-				| Dialog::RouteOut { .. } | Dialog::RunPgm(_)
-				| Dialog::Ask(_) | Dialog::Set(_)
+				| Dialog::Stack(_) | Dialog::Header { .. }
+				| Dialog::Typeout(_) | Dialog::RouteOut { .. }
+				| Dialog::RunPgm(_) | Dialog::Ask(_)
+				| Dialog::Set(_)
 		)
 	}
 
 	/// The dialog for a command in the list, if it has one.
 	pub fn for_command(label: &str) -> Option<Dialog> {
 		Some(match label {
+			super::stack_dialog::LABEL => Dialog::Stack(Box::default()),
 			"READ" => Dialog::Read(ReadD {
 				recent: if cfg!(test) {
 					Vec::new()
@@ -414,6 +418,7 @@ impl Dialog {
 	pub fn title(&self) -> &'static str {
 		match self {
 			Dialog::Read(_) => "READ: open data",
+			Dialog::Stack(_) => super::stack_dialog::LABEL,
 			Dialog::Summarize { .. } => "SUMMARIZE: count records",
 			Dialog::Freq(_) => "FREQ: frequencies",
 			Dialog::Tables(_) => "TABLES: cross-tabulation",
@@ -440,6 +445,7 @@ impl Dialog {
 	/// The command text, or what is still missing.
 	pub fn command(&self) -> Result<String, String> {
 		match self {
+			Dialog::Stack(d) => d.command(),
 			Dialog::Read(d) => {
 				need(&d.path, "a file")?;
 				let part = if d.part.is_empty() {
@@ -528,6 +534,7 @@ impl Dialog {
 		egui::Grid::new("dialog-grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 			match self {
 				Dialog::Read(d) => read_rows(ui, d),
+				Dialog::Stack(_) => {}
 				Dialog::Summarize { mean, group, table } => {
 					summarize_rows(ui, mean, group, table, vars)
 				}
@@ -808,6 +815,11 @@ fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
 			d.look();
 		}
 	});
+	ui.end_row();
+	ui.label("");
+	if ui.button(tr("Pick several files")).clicked() {
+		d.several = true;
+	}
 	ui.end_row();
 	if !d.parts.is_empty() {
 		ui.label(tr("Form / table"));

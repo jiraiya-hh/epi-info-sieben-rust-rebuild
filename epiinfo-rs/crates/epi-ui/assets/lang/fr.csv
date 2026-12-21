@@ -930,3 +930,13 @@ Keep only the specified variables.,Conserver uniquement les variables indiquées
 Remove the specified variables.,Supprimer les variables indiquées.,review
 Give a variable a new name.,Donner un nouveau nom à une variable.,review
 * chi-square (Fisher too large to compute),* khi-deux (le calcul exact de Fisher dépasse la limite),review
+Combine files,Combiner les fichiers,review
+CSV and Excel files,Fichiers CSV et Excel,review
+Add files…,Ajouter des fichiers…,review
+Add a folder…,Ajouter un dossier…,review
+Add at least one file,Ajoutez au moins un fichier,review
+A file name contains a character that READ uses as syntax,Un nom de fichier contient un caractère utilisé par la syntaxe de READ,review
+No CSV or Excel files found,Aucun fichier CSV ou Excel trouvé,review
+Pick several files,Choisir plusieurs fichiers,review
+Move up,Monter,review
+Move down,Descendre,review

@@ -20,6 +20,7 @@ use epi_ui::icons::{self, Icon};
 use epi_ui::lang::tr;
 
 mod dialogs;
+mod stack_dialog;
 use dialogs::{Dialog, Vars};
 use epi_analysis::program::interp::ReadPreview;
 
@@ -653,7 +654,7 @@ impl App {
 			&& parse(&src)
 				.is_ok_and(|p| p.first().is_some_and(|cmd| needs_data(&cmd.stmt)));
 		if needs_read {
-			if let Some(read) = self.program.lines().find(|l| parse(l).is_ok_and(|p| matches!(p.as_slice(), [cmd] if matches!(cmd.stmt, epi_analysis::program::Stmt::Read { .. })))) {
+			if let Some(read) = self.program.lines().find(|l| parse(l).is_ok_and(|p| matches!(p.as_slice(), [cmd] if matches!(cmd.stmt, epi_analysis::program::Stmt::Read { .. } | epi_analysis::program::Stmt::ReadStack(_))))) {
 				self.execute(&format!("{read}\n{src}"), false, Some(format!("the first READ, then {label}")));
 				return;
 			}
@@ -1171,35 +1172,14 @@ impl App {
 					);
 					ui.add_space(4.0);
 				}
-				d.ui(ui, &self.vars);
+				let base = self.base_dir();
 				match &mut d {
-					Dialog::Read(r) if r.browse => {
-						r.browse = false;
-						self.files.show(
-							ui.ctx(),
-							"read",
-							"Choose the data",
-							epi_ui::files::start_dir(&r.path),
-							epi_ui::files::DATA,
-							None,
-						);
+					Dialog::Stack(stack) => {
+						stack.ui(ui, &mut self.files, &base)
 					}
-					Dialog::Write(w) if w.browse => {
-						w.browse = false;
-						let name = epi_ui::files::file_name(
-							&w.path, "out.csv",
-						);
-						self.files.show(
-							ui.ctx(),
-							"write",
-							"Write the data to",
-							epi_ui::files::start_dir(&w.path),
-							epi_ui::files::OUTPUT,
-							Some(&name),
-						);
-					}
-					_ => {}
+					_ => d.ui(ui, &self.vars),
 				}
+				self.dialog_picker(ui.ctx(), &mut d);
 				ui.add_space(8.0);
 				ui.separator();
 				let cmd = d.command();
@@ -1217,13 +1197,15 @@ impl App {
 				ui.add_space(6.0);
 				ui.horizontal(|ui| {
 					let ok = cmd.is_ok();
-					if ui.add_enabled(ok, egui::Button::new("Insert")).clicked()
+					let stack = matches!(d, Dialog::Stack(_));
+					if !stack
+						&& ui.add_enabled(ok, egui::Button::new("Insert"))
+							.clicked()
 					{
 						insert = true;
 					}
-					if ui.add_enabled(ok, egui::Button::new("Insert & Run"))
-						.clicked()
-					{
+					let action = if stack { tr("OK") } else { "Insert & Run" };
+					if ui.add_enabled(ok, egui::Button::new(action)).clicked() {
 						insert = true;
 						run = true;
 					}
@@ -1234,6 +1216,10 @@ impl App {
 					}
 				});
 			});
+		if matches!(&d, Dialog::Read(read) if read.several) {
+			self.dialog = Dialog::for_command(stack_dialog::LABEL);
+			return;
+		}
 		if insert {
 			if let Ok(c) = d.command() {
 				match &d {
@@ -1249,6 +1235,35 @@ impl App {
 		}
 		if keep {
 			self.dialog = Some(d);
+		}
+	}
+
+	fn dialog_picker(&mut self, ctx: &egui::Context, d: &mut Dialog) {
+		match d {
+			Dialog::Read(r) if r.browse => {
+				r.browse = false;
+				self.files.show(
+					ctx,
+					"read",
+					"Choose the data",
+					epi_ui::files::start_dir(&r.path),
+					epi_ui::files::DATA,
+					None,
+				);
+			}
+			Dialog::Write(w) if w.browse => {
+				w.browse = false;
+				let name = epi_ui::files::file_name(&w.path, "out.csv");
+				self.files.show(
+					ctx,
+					"write",
+					"Write the data to",
+					epi_ui::files::start_dir(&w.path),
+					epi_ui::files::OUTPUT,
+					Some(&name),
+				);
+			}
+			_ => {}
 		}
 	}
 
@@ -1519,6 +1534,18 @@ fn kind_name(d: &epi_data::ColumnData) -> &'static str {
 
 /// The Analysis window, one panel at a time.
 impl App {
+	fn take_file_choice(&mut self) {
+		if let Some((tag, paths)) = self.files.take_paths() {
+			if tag.starts_with("stack-") {
+				if let Some(Dialog::Stack(d)) = &mut self.dialog {
+					d.accept(&tag, paths);
+				}
+			} else if let Some(path) = paths.into_iter().next() {
+				self.file_chosen(tag, path);
+			}
+		}
+	}
+
 	/// A file was chosen in the file window; `tag` says what for.
 	fn file_chosen(&mut self, tag: String, p: PathBuf) {
 		let path = p.display().to_string();
@@ -1999,9 +2026,7 @@ impl eframe::App for App {
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
 		self.ctx = Some(ctx.clone());
-		if let Some((tag, p)) = self.files.take() {
-			self.file_chosen(tag, p);
-		}
+		self.take_file_choice();
 		self.closing(&ctx);
 		self.autosave();
 		if let Some(result) = self.preview.as_ref().and_then(|rx| rx.try_recv().ok()) {
