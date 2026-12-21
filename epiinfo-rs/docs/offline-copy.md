@@ -1,0 +1,68 @@
+# Work offline and send records later
+
+**Take a local copy.** **Form only** (default) makes a SQLite file with the
+form, pages, fields, check code and choice tables. **Form and records** adds
+active records with their original `GlobalRecordId`s. Copy from one server
+snapshot, then use Enter offline.
+
+Both databases use `metaViews`, `metaPages` and `metaFields` for the design.
+The form table holds `UniqueKey`, `GlobalRecordId`, `RECSTATUS`, `FKEY` and
+save details. The `<form><PageId>` tables hold answers keyed by `GlobalRecordId`.
+
+A SQLite table stores the form name, fingerprint, copy time, optional sending
+hours and server address. Use `postgres_security.rs`'s `stored_address` to strip
+passwords and keep TLS settings. Reconnect through `Db::postgres` and ask for a
+password when needed.
+
+**Keep track.** A local send log keeps the agreed answers, status and server
+`LastSaveTime` by `GlobalRecordId` at copy and after confirmed sends. It gives
+both sides a starting point without changing form tables. New IDs and edited
+answers are pending. Check server `LastSaveTime` when present and always compare
+typed answers and status. Times can be blank or equal, and deletes change
+`RECSTATUS` to `0` without updating the time.
+
+**Send to the server.** Show “12 records not sent yet” on open. Reuse the
+preview and dated SQLite backup flow in `record_import.rs`. Show new, changed
+and conflicting records. **Back up and send** backs up the local file first.
+
+1. In one PostgreSQL transaction, lock the design and data tables against
+   writes. Recheck the fingerprint and previewed rows. If either changed, stop
+   for a fresh preview or form update.
+2. For each pending record, match by `GlobalRecordId`. Insert a new ID into
+   the main and page tables with a server-assigned `UniqueKey`. For an existing
+   ID, update only locally changed answers if the server still matches the
+   log. If both sides changed since the copy or last confirmed send, keep the
+   server row and list the ID and differing fields for review. Treat a missing
+   or deleted server row for a copied ID, or a new ID already in use, as a
+   conflict.
+3. Commit all accepted rows together. A failure before commit rolls them back.
+   Log confirmed answers and leave conflicts and later edits pending. Save the
+   attempted values before sending. After a lost commit reply, an exact match
+   confirms those values without a write. Otherwise, run the same checks.
+
+**Update the local form.** Fingerprint the ordered design, check code, rules
+and choice tables. If it differs from the copy, show “The form changed on the
+server” and block sending. Back up SQLite and apply compatible changes in one
+local transaction. Keep records, IDs and pending edits. Start new fields blank.
+If any saved answers would be lost or reinterpreted, keep the old copy and ask
+for help. Save the new fingerprint with the update.
+
+**When the server is off.** Keep the count visible and show a notice without a
+dialog. “The server isn't reachable now. Your 12 records are safe on this computer;
+send them later.” Show the base's optional sending hours next to Send as a note.
+
+**First release.** Disable offline deletes and restores. Leave server deletions
+in place. Refuse forms with record attachments or images, related parent or
+child forms (`FKEY` links), or grids. Tell the user which feature blocks copying.
+
+**Tests.** Use a local SQLite file and the existing `EPI_PG` test setup. Try
+both copy options, offline entry, send twice, concurrent edits, conflicts with
+blank or equal save times, a stopped server, a changed form and a safe update.
+Fail midway to check rollback. Lose the commit reply and retry. Check the
+backup, the excluded cases and that the saved address contains no password.
+
+**Open questions**
+
+- Who should review conflicts, clinic staff or the base?
+- Should the base publish sending hours, or should each clinic enter them?
+- Do clinics need a form with images, related records or grids in the first release?
