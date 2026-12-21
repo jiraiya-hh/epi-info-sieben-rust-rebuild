@@ -92,15 +92,6 @@ pub fn windows_open(ctx: &egui::Context) -> bool {
 /// About and Options. `analysis`: this program reads data, so Options also
 /// shows the Classic Analysis defaults (Enter and StatCalc do not).
 pub fn windows(ctx: &egui::Context, analysis: bool) {
-	// a Mac has no menu bar here: Cmd-W and Cmd-Q still close the window
-	// (an unsaved-work question still comes first)
-	if cfg!(target_os = "macos")
-		&& ctx.input(|i| {
-			i.modifiers.command
-				&& (i.key_pressed(egui::Key::W) || i.key_pressed(egui::Key::Q))
-		}) {
-		ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-	}
 	let mut about = ctx.data(|d| d.get_temp::<bool>(about_id())).unwrap_or(false);
 	if about {
 		egui::Window::new(tr("About Epi Info Sieben"))

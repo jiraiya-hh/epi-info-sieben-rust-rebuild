@@ -4308,6 +4308,11 @@ impl eframe::App for App {
 		self.shot.is_none()
 	}
 
+	#[cfg(target_os = "macos")]
+	fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+		epi_ui::lifecycle::close_shortcuts(ctx);
+	}
+
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), false);
 		epi_ui::report::bar(ui, "enter");
@@ -4605,7 +4610,7 @@ fn main() -> eframe::Result {
 			.with_min_inner_size([700.0, 500.0]),
 		persist_window: shot.is_none(),
 		persistence_path: epi_ui::portable::settings(&portable, "enter"),
-		..Default::default()
+		..epi_ui::lifecycle::native_options()
 	};
 	eframe::run_native(
 		"EpiInfoEnter",

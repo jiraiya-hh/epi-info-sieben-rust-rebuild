@@ -635,6 +635,11 @@ impl eframe::App for App {
 		self.shot.is_none()
 	}
 
+	#[cfg(target_os = "macos")]
+	fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+		epi_ui::lifecycle::close_shortcuts(ctx);
+	}
+
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "launcher");
@@ -716,7 +721,7 @@ fn main() -> eframe::Result {
 			.with_maximize_button(false),
 		persist_window: false,
 		persistence_path: epi_ui::portable::settings(&portable, "launcher"),
-		..Default::default()
+		..epi_ui::lifecycle::native_options()
 	};
 	eframe::run_native(
 		"EpiInfo",

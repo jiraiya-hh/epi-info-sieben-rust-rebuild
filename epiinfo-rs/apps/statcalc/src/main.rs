@@ -177,6 +177,11 @@ impl eframe::App for StatCalcApp {
 		self.shot.is_none()
 	}
 
+	#[cfg(target_os = "macos")]
+	fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+		epi_ui::lifecycle::close_shortcuts(ctx);
+	}
+
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), false);
 		epi_ui::report::bar(ui, "statcalc");
@@ -303,7 +308,7 @@ fn main() -> eframe::Result {
 		// Screenshot runs use the default size and leave the saved one alone.
 		persist_window: shot.is_none(),
 		persistence_path: epi_ui::portable::settings(&portable, key),
-		..Default::default()
+		..epi_ui::lifecycle::native_options()
 	};
 	eframe::run_native(
 		name,

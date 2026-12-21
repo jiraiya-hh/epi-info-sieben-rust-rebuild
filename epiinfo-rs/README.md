@@ -21,6 +21,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - Enter restores saved field positions, labels and group boxes when opening older projects.
 - Enter flags impossible dates when you leave the box on both form layouts.
+- On macOS, Cmd-Q uses the same close checks as the window button, and Cmd-W works with a Dashboard button focused.
+- Dashboard asks about unsaved changes when closing on macOS.
 
 ## Release notes for 0.1.20
 

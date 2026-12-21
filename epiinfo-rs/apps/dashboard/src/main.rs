@@ -78,6 +78,10 @@ fn resize_grip(ui: &egui::Ui, rect: egui::Rect) -> egui::Response {
 
 struct App {
 	dash: Dashboard,
+	#[cfg(target_os = "macos")]
+	saved_dash: Dashboard,
+	#[cfg(target_os = "macos")]
+	ask_close: bool,
 	/// Files opened lately in any Sieben tool (Recent ▾), read at start,
 	/// after opening data and when the window comes to the front.
 	recent: Vec<PathBuf>,
@@ -137,6 +141,10 @@ impl App {
 		let file = if data.is_some() { None } else { file };
 		let mut app = App {
 			dash: Dashboard::default(),
+			#[cfg(target_os = "macos")]
+			saved_dash: Dashboard::default(),
+			#[cfg(target_os = "macos")]
+			ask_close: false,
 			read_cache: None,
 			file: file.clone().unwrap_or_else(|| DEFAULT_FILE.into()),
 			results: None,
@@ -175,6 +183,8 @@ impl App {
 			app.dash.source = d;
 			app.open_data();
 		}
+		#[cfg(target_os = "macos")]
+		app.saved_dash.clone_from(&app.dash);
 		app
 	}
 
@@ -481,6 +491,8 @@ impl App {
 					));
 				}
 				self.open_data();
+				#[cfg(target_os = "macos")]
+				self.saved_dash.clone_from(&self.dash);
 			}
 			Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
 		}
@@ -492,9 +504,50 @@ impl App {
 			self.file.trim(),
 		);
 		self.status = match self.dash.save(&p) {
-			Ok(()) => format!("Saved {} (it also runs in Analysis)", p.display()),
+			Ok(()) => {
+				#[cfg(target_os = "macos")]
+				self.saved_dash.clone_from(&self.dash);
+				format!("Saved {} (it also runs in Analysis)", p.display())
+			}
 			Err(e) => format!("Could not save {}: {e}", p.display()),
 		};
+	}
+
+	#[cfg(target_os = "macos")]
+	fn closing(&mut self, ctx: &egui::Context) {
+		if self.shot.is_none()
+			&& ctx.input(|i| i.viewport().close_requested())
+			&& self.dash != self.saved_dash
+		{
+			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			self.ask_close = true;
+		}
+		if !self.ask_close {
+			return;
+		}
+		let response = egui::Modal::new(egui::Id::new("dashboard-close")).show(ctx, |ui| {
+			ui.heading(tr("Save changes"));
+			ui.horizontal(|ui| {
+				if ui.button(tr("Save")).clicked() {
+					self.save_file();
+					self.ask_close = false;
+					if self.dash == self.saved_dash {
+						ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+					}
+				}
+				if ui.button(tr("Don't save")).clicked() {
+					self.saved_dash.clone_from(&self.dash);
+					self.ask_close = false;
+					ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+				}
+				if ui.button(tr("Cancel")).clicked() {
+					self.ask_close = false;
+				}
+			});
+		});
+		if response.should_close() {
+			self.ask_close = false;
+		}
 	}
 
 	fn save_page(&mut self) {
@@ -1925,12 +1978,19 @@ impl eframe::App for App {
 		self.shot.is_none()
 	}
 
+	#[cfg(target_os = "macos")]
+	fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+		epi_ui::lifecycle::close_shortcuts(ctx);
+	}
+
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "dashboard");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
 		self.screenshot_step(&ctx);
+		#[cfg(target_os = "macos")]
+		self.closing(&ctx);
 		self.take_picked();
 		if !cfg!(test)
 			&& ctx.input(|i| {
@@ -2078,7 +2138,7 @@ fn main() -> eframe::Result {
 			.with_min_inner_size([700.0, 500.0]),
 		persist_window: shot.is_none(),
 		persistence_path: epi_ui::portable::settings(&portable, "dashboard"),
-		..Default::default()
+		..epi_ui::lifecycle::native_options()
 	};
 	eframe::run_native(
 		"EpiInfoDashboard",
