@@ -236,6 +236,15 @@ fn tukey_hsd(d: &[Descriptives], anova: Anova) -> Option<Vec<TukeyHsd>> {
 /// Compare the means of two or more groups. `None` with fewer than two
 /// non-empty groups.
 pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
+	compare_groups(groups, true)
+}
+
+/// Compare groups without computing Tukey pairwise comparisons.
+pub fn compare_without_post_hoc(groups: &[Vec<f64>]) -> Option<GroupTests> {
+	compare_groups(groups, false)
+}
+
+fn compare_groups(groups: &[Vec<f64>], post_hoc: bool) -> Option<GroupTests> {
 	let groups: Vec<&Vec<f64>> = groups.iter().filter(|g| !g.is_empty()).collect();
 	let k = groups.len();
 	if k < 2 {
@@ -332,6 +341,6 @@ pub fn compare(groups: &[Vec<f64>]) -> Option<GroupTests> {
 		(pooled, welch)
 	});
 
-	let tukey_hsd = tukey_hsd(&d, anova);
+	let tukey_hsd = post_hoc.then(|| tukey_hsd(&d, anova)).flatten();
 	Some(GroupTests { anova, bartlett, kruskal_wallis, t_tests, tukey_hsd })
 }

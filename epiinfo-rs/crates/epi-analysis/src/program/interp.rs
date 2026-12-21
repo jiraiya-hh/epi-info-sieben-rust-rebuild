@@ -1331,8 +1331,8 @@ impl Session {
 			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
 			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
 			Write(spec) => self.cmd_write(line, spec)?,
-			Table1 { vars, by, median } => {
-				self.cmd_table1(line, vars, by.as_deref(), *median)?
+			Table1 { vars, by, median, pvalue } => {
+				self.cmd_table1(line, vars, by.as_deref(), *median, *pvalue)?
 			}
 			Describe { vars, by } => self.cmd_describe(line, vars, by.as_deref())?,
 			Means { var, by, weight, strata, out } => {
@@ -2287,15 +2287,22 @@ impl Session {
 		vars: &[String],
 		by: Option<&str>,
 		median: bool,
+		pvalue: bool,
 	) -> Result<(), RunError> {
 		let names: Vec<_> = vars.iter().map(|v| Some(v.as_str())).chain([by]).collect();
 		let data = self.current_of(line, &names)?;
-		let table =
-			crate::table1::summarize(&data, vars, by, median, self.display_date_order)
-				.map_err(|message| RunError { line, message })?;
+		let table = crate::table1::summarize(
+			&data,
+			vars,
+			by,
+			median,
+			pvalue,
+			self.display_date_order,
+		)
+		.map_err(|message| RunError { line, message })?;
 		self.say(format!("\nTable 1\nVariable\t{}\n", table.columns.join("\t")));
-		for row in table.rows {
-			self.say(format!("{}\t{}\n", row.label, row.cells.join("\t")));
+		for row in &table.rows {
+			self.say(format!("{}\t{}\n", row.label, table.row_cells(row).join("\t")));
 		}
 		Ok(())
 	}

@@ -192,6 +192,7 @@ pub enum Stmt {
 		vars: Vec<String>,
 		by: Option<String>,
 		median: bool,
+		pvalue: bool,
 	},
 	/// DESCRIBE [var1 var2 … | *] [BY group]
 	Describe {
@@ -1605,7 +1606,10 @@ impl Parser {
 	fn parse_table1(&mut self) -> Result<Stmt, ParseError> {
 		let line = self.line();
 		let mut vars = Vec::new();
-		while !self.at_eol() && !self.is_kw("BY") && !self.is_kw("STATISTIC") {
+		while !self.at_eol()
+			&& !self.is_kw("BY") && !self.is_kw("STATISTIC")
+			&& !self.is_kw("PVALUE")
+		{
 			vars.push(self.ident("a variable name")?);
 		}
 		if vars.is_empty() {
@@ -1617,6 +1621,8 @@ impl Parser {
 		} else {
 			None
 		};
+		let mut pvalue = self.is_kw("PVALUE");
+		self.pos += usize::from(pvalue);
 		let median = if self.is_kw("STATISTIC") {
 			self.pos += 1;
 			if !self.is_op("=") {
@@ -1631,8 +1637,12 @@ impl Parser {
 		} else {
 			false
 		};
+		if !pvalue && self.is_kw("PVALUE") {
+			self.pos += 1;
+			pvalue = true;
+		}
 		self.end_line()?;
-		Ok(Stmt::Table1 { vars, by, median })
+		Ok(Stmt::Table1 { vars, by, median, pvalue })
 	}
 
 	fn parse_describe(&mut self) -> Result<Stmt, ParseError> {
@@ -3047,9 +3057,18 @@ mod tests {
 	fn parses_table1_and_rejects_bad_options() {
 		let program = parse("TABLE1 Age Sex BY Ill STATISTIC=MEDIAN").unwrap();
 		assert!(
-			matches!(&program[0].stmt, Stmt::Table1 { vars, by: Some(by), median: true }
+			matches!(&program[0].stmt, Stmt::Table1 { vars, by: Some(by), median: true, pvalue: false }
 			if vars == &["Age", "Sex"] && by == "Ill")
 		);
+		for source in [
+			"TABLE1 Age BY Ill PVALUE STATISTIC=MEDIAN",
+			"TABLE1 Age BY Ill STATISTIC=MEDIAN PVALUE",
+		] {
+			assert!(matches!(
+				parse(source).unwrap()[0].stmt,
+				Stmt::Table1 { median: true, pvalue: true, .. }
+			));
+		}
 		for bad in [
 			"TABLE1",
 			"TABLE1 BY Ill",

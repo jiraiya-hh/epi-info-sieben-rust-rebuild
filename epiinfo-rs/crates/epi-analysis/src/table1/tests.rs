@@ -37,15 +37,23 @@ fn summaries_match_r_oracle() {
 			&vars,
 			Some("Ill"),
 			i == 1,
+			true,
 			DateOrder::YearMonthDay,
 		)
 		.unwrap();
-		assert_eq!(table.columns, ["No", "Yes", "Overall"]);
+		assert_eq!(table.columns, ["No", "Yes", "Overall", "p-value"]);
 		let expected: Vec<_> = section.lines().skip(1).collect();
 		assert_eq!(table.rows.len(), expected.len());
 		for (row, expected) in table.rows.iter().zip(expected) {
 			let cols: Vec<_> = expected.split('\t').collect();
 			assert_eq!((&*row.variable, &*row.label), (cols[0], cols[1]));
+			if let Ok(p) = cols[5].parse::<f64>() {
+				assert!((row.pvalue.unwrap() - p).abs() < 1e-7, "{}", row.label);
+				assert_eq!(table.row_cells(row).last().unwrap(), &format_p(p));
+			} else {
+				assert_eq!(row.pvalue, None);
+			}
+
 			for (actual, expected) in row.cells.iter().zip(&cols[2..5]) {
 				if row.variable == "Sex" && row.label == "Sex" {
 					assert!(actual.is_empty());
@@ -59,9 +67,15 @@ fn summaries_match_r_oracle() {
 
 #[test]
 fn without_by_includes_all_records_and_omits_unneeded_missing_rows() {
-	let table =
-		summarize(&oracle_data(), &["Ill".into()], None, false, DateOrder::YearMonthDay)
-			.unwrap();
+	let table = summarize(
+		&oracle_data(),
+		&["Ill".into()],
+		None,
+		false,
+		false,
+		DateOrder::YearMonthDay,
+	)
+	.unwrap();
 	assert_eq!(table.columns, ["Overall"]);
 	assert_eq!(table.rows[0].cells, ["13"]);
 	let table = summarize(
@@ -69,8 +83,21 @@ fn without_by_includes_all_records_and_omits_unneeded_missing_rows() {
 		&["Ill".into()],
 		Some("Ill"),
 		false,
+		false,
 		DateOrder::YearMonthDay,
 	)
 	.unwrap();
 	assert!(table.rows.iter().all(|row| row.label != "Missing"));
+}
+
+#[test]
+fn pvalues_for_dense_categories_and_three_means() {
+	// Pearson chi-square = 20/3 on one degree of freedom, without a continuity correction.
+	let dense = [vec![10, 20], vec![20, 10]];
+	let p = categorical_p(&dense).unwrap();
+	assert!((p - 0.009823274507519244).abs() < 1e-12);
+
+	// Group means 2, 4 and 6 with within-group variances of 1 give F(2, 6) = 12.
+	let groups = [vec![1., 2., 3.], vec![3., 4., 5.], vec![5., 6., 7.]];
+	assert!((continuous_p(&groups, false).unwrap() - 0.008).abs() < 1e-12);
 }

@@ -2,13 +2,25 @@
 
 use crate::values::{key, Key};
 use epi_data::{Column, Dataset, Date, DateOrder, DateTime, Kind};
-use epi_stats::means::{describe, percentile};
+use epi_stats::means::{compare_without_post_hoc, describe, percentile};
+use epi_stats::{format_p, mxn};
 use std::collections::BTreeMap;
 
 #[derive(Debug)]
 pub struct Table1 {
 	pub columns: Vec<String>,
+	pub pvalue: bool,
 	pub rows: Vec<Row>,
+}
+
+impl Table1 {
+	pub fn row_cells(&self, row: &Row) -> Vec<String> {
+		let mut cells = row.cells.clone();
+		if self.pvalue {
+			cells.push(row.pvalue.map(format_p).unwrap_or_default());
+		}
+		cells
+	}
 }
 
 #[derive(Debug)]
@@ -16,11 +28,12 @@ pub struct Row {
 	pub variable: String,
 	pub label: String,
 	pub cells: Vec<String>,
+	pub pvalue: Option<f64>,
 }
 
 impl Row {
 	fn new(variable: &str, label: &str, cells: Vec<String>) -> Self {
-		Self { variable: variable.into(), label: label.into(), cells }
+		Self { variable: variable.into(), label: label.into(), cells, pvalue: None }
 	}
 }
 
@@ -29,6 +42,7 @@ pub fn summarize(
 	vars: &[String],
 	by: Option<&str>,
 	median: bool,
+	pvalue: bool,
 	order: DateOrder,
 ) -> Result<Table1, String> {
 	let column = |name: &str| {
@@ -62,25 +76,10 @@ pub fn summarize(
 			.map(|group| group.iter().filter(|&&row| col.data.is_missing(row)).count())
 			.collect();
 		match col.data.kind() {
-			Kind::Text | Kind::YesNo => categorical(&mut rows, col, &indices, &missing),
-			kind => {
-				let cells = indices
-					.iter()
-					.map(|group| {
-						let values = group
-							.iter()
-							.filter_map(|&row| {
-								match key(&col.data, row) {
-									Key::Num(n) => Some(n),
-									_ => None,
-								}
-							})
-							.collect();
-						continuous(values, kind, median, order)
-					})
-					.collect();
-				rows.push(Row::new(&col.name, &col.name, cells));
+			Kind::Text | Kind::YesNo => {
+				categorical(&mut rows, col, &indices, &missing, pvalue)
 			}
+			kind => rows.push(numeric_row(col, &indices, kind, median, pvalue, order)),
 		}
 		if missing.iter().any(|&n| n > 0) {
 			rows.push(Row::new(
@@ -90,21 +89,72 @@ pub fn summarize(
 			));
 		}
 	}
-	Ok(Table1 { columns, rows })
+	if pvalue {
+		columns.push("p-value".into());
+	}
+	Ok(Table1 { columns, rows, pvalue })
 }
 
-fn categorical(rows: &mut Vec<Row>, col: &Column, indices: &[Vec<usize>], missing: &[usize]) {
+fn numeric_row(
+	col: &Column,
+	indices: &[Vec<usize>],
+	kind: Kind,
+	median: bool,
+	pvalue: bool,
+	order: DateOrder,
+) -> Row {
+	let values: Vec<Vec<f64>> = indices
+		.iter()
+		.map(|group| {
+			group.iter()
+				.filter_map(|&row| match key(&col.data, row) {
+					Key::Num(n) => Some(n),
+					_ => None,
+				})
+				.collect()
+		})
+		.collect();
+	let mut row = Row::new(
+		&col.name,
+		&col.name,
+		values.iter().map(|group| continuous(group, kind, median, order)).collect(),
+	);
+	if pvalue {
+		row.pvalue =
+			continuous_p(&values[..values.len() - 1], median || kind != Kind::Number);
+	}
+	row
+}
+
+fn categorical(
+	rows: &mut Vec<Row>,
+	col: &Column,
+	indices: &[Vec<usize>],
+	missing: &[usize],
+	pvalue: bool,
+) {
 	let mut counts = BTreeMap::new();
 	for (i, group) in indices.iter().enumerate() {
 		for &row in group {
-			if let Some(label) = col.label(row) {
-				counts.entry(label).or_insert_with(|| vec![0; indices.len()])[i] +=
-					1;
+			if let (Some(value), Some(label)) = (col.data.display(row), col.label(row))
+			{
+				counts.entry((label, value))
+					.or_insert_with(|| vec![0; indices.len()])[i] += 1;
 			}
 		}
 	}
-	rows.push(Row::new(&col.name, &col.name, vec![String::new(); indices.len()]));
-	for (label, counts) in counts {
+	let mut header = Row::new(&col.name, &col.name, vec![String::new(); indices.len()]);
+	if pvalue {
+		let groups: Vec<_> =
+			(0..indices.len() - 1).filter(|&i| indices[i].len() > missing[i]).collect();
+		let counts: Vec<Vec<_>> = counts
+			.values()
+			.map(|row| groups.iter().map(|&i| row[i]).collect())
+			.collect();
+		header.pvalue = categorical_p(&counts);
+	}
+	rows.push(header);
+	for ((label, _), counts) in counts {
 		let cells = counts
 			.iter()
 			.enumerate()
@@ -121,12 +171,12 @@ fn categorical(rows: &mut Vec<Row>, col: &Column, indices: &[Vec<usize>], missin
 	}
 }
 
-fn continuous(mut values: Vec<f64>, kind: Kind, median: bool, order: DateOrder) -> String {
+fn continuous(values: &[f64], kind: Kind, median: bool, order: DateOrder) -> String {
 	if values.is_empty() {
 		return "NA".into();
 	}
 	if kind == Kind::Number && !median {
-		let stats = describe(&values).expect("nonempty values");
+		let stats = describe(values).expect("nonempty values");
 		let sd = if values.len() == 1 {
 			"NA".into()
 		} else {
@@ -134,9 +184,10 @@ fn continuous(mut values: Vec<f64>, kind: Kind, median: bool, order: DateOrder) 
 		};
 		return format!("{:.2} ({sd})", stats.mean);
 	}
-	values.sort_by(f64::total_cmp);
+	let mut sorted = values.to_vec();
+	sorted.sort_by(f64::total_cmp);
 	let format = |p| {
-		let n = percentile(&values, p);
+		let n = percentile(&sorted, p);
 		match kind {
 			Kind::Date => order.write(Date { days: n.floor() as i32 }),
 			Kind::DateTime => order.write_datetime(DateTime { seconds: n as i64 }),
@@ -144,6 +195,32 @@ fn continuous(mut values: Vec<f64>, kind: Kind, median: bool, order: DateOrder) 
 		}
 	};
 	format!("{} [{}, {}]", format(0.5), format(0.25), format(0.75))
+}
+
+fn continuous_p(groups: &[Vec<f64>], ranks: bool) -> Option<f64> {
+	let results = compare_without_post_hoc(groups)?;
+	let p = if ranks {
+		results.kruskal_wallis.p
+	} else if groups.len() == 2 {
+		results.t_tests?.1.p
+	} else {
+		results.anova.p
+	};
+	p.is_finite().then_some(p)
+}
+
+fn categorical_p(counts: &[Vec<u64>]) -> Option<f64> {
+	if counts.len() < 2 || counts[0].len() < 2 {
+		return None;
+	}
+	let numeric: Vec<_> =
+		counts.iter().map(|row| row.iter().map(|&n| n as f64).collect()).collect();
+	let pearson = mxn::pearson(&numeric);
+	if pearson.min_expected < 5.0 {
+		mxn::fisher_exact(counts)
+	} else {
+		Some(pearson.p)
+	}
 }
 
 #[cfg(test)]
