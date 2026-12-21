@@ -1,11 +1,11 @@
 //! Read clinic files before interpreting their headings or column types.
 
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use crate::{csv_reader::is_missing, excel, DataError};
 
-pub(crate) type Cells = Vec<Option<String>>;
-pub(crate) type Rows = Vec<(usize, Cells)>;
+pub type Cells = Vec<Option<String>>;
+pub type Rows = Vec<(usize, Cells)>;
 
 pub fn supported(path: &Path) -> bool {
 	matches!(extension(path).as_str(), "csv" | "xls" | "xlsx")
@@ -15,7 +15,7 @@ fn extension(path: &Path) -> String {
 	path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
-pub(crate) fn read(path: &Path, sheet: Option<&str>) -> Result<Rows, DataError> {
+pub fn read(path: &Path, sheet: Option<&str>) -> Result<Rows, DataError> {
 	match extension(path).as_str() {
 		"csv" => csv(path),
 		"xls" | "xlsx" => excel::stack_rows(path, sheet),
@@ -39,17 +39,25 @@ fn csv(path: &Path) -> Result<Rows, DataError> {
 		skip_blank_lines(&bytes[..end], &mut offset, &mut line, &mut rows);
 		let cells = record.iter().map(|s| (!is_missing(s)).then(|| s.to_owned())).collect();
 		rows.push((line, cells));
-		line += bytes[offset..end].iter().filter(|&&b| b == b'\n').count();
+		line += line_breaks(&bytes[offset..end]);
 		offset = end;
 		if bytes.get(offset) == Some(&b'\n')
 			&& bytes.get(offset.wrapping_sub(1)) == Some(&b'\r')
 		{
 			offset += 1;
-			line += 1;
 		}
 	}
 	skip_blank_lines(&bytes, &mut offset, &mut line, &mut rows);
 	Ok(rows)
+}
+
+fn line_breaks(bytes: &[u8]) -> usize {
+	bytes.iter()
+		.enumerate()
+		.filter(|&(i, ch)| {
+			*ch == b'\n' || (*ch == b'\r' && bytes.get(i + 1) != Some(&b'\n'))
+		})
+		.count()
 }
 
 fn skip_blank_lines(bytes: &[u8], offset: &mut usize, line: &mut usize, rows: &mut Rows) {
@@ -67,7 +75,7 @@ fn skip_blank_lines(bytes: &[u8], offset: &mut usize, line: &mut usize, rows: &m
 
 pub struct Input {
 	pub names: Vec<String>,
-	pub rows: Vec<(usize, Vec<Option<String>>, bool)>,
+	pub rows: Vec<(usize, Cells, Vec<String>)>,
 	pub empty_rows: usize,
 	pub empty_columns: usize,
 	pub title_rows: usize,
@@ -78,20 +86,21 @@ pub fn normalize(name: &str) -> String {
 	name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
-fn heading_score(cells: &Cells, expected: &[String]) -> usize {
-	cells.iter().flatten().filter(|s| expected.contains(&normalize(s))).count()
+fn heading_score(cells: &Cells, expected: &HashSet<&str>) -> usize {
+	cells.iter().flatten().filter(|s| expected.contains(normalize(s).as_str())).count()
 }
 
 fn heading_index(rows: &Rows, expected: &[String]) -> Option<usize> {
+	let expected: HashSet<_> = expected.iter().map(String::as_str).collect();
 	let candidates = rows
 		.iter()
 		.enumerate()
 		.filter(|(_, (_, cells))| cells.iter().flatten().next().is_some());
 	let best = candidates.clone().max_by_key(|(i, (_, cells))| {
-		(heading_score(cells, expected), std::cmp::Reverse(*i))
+		(heading_score(cells, &expected), std::cmp::Reverse(*i))
 	});
 	let (index, (_, chosen)) = best?;
-	if heading_score(chosen, expected) > 0 {
+	if heading_score(chosen, &expected) > 0 {
 		return Some(index);
 	}
 	// Without a known heading, allow a one-cell title above a wider heading.
@@ -100,14 +109,25 @@ fn heading_index(rows: &Rows, expected: &[String]) -> Option<usize> {
 	if first_width == 1 {
 		return Some(candidates
 			.skip(1)
-			.find(|(_, (_, cells))| cells.iter().flatten().count() > 1)
+			.find(|(_, (_, cells))| {
+				cells.iter().flatten().count() > 1
+					&& cells.iter().flatten().all(|cell| {
+						crate::csv_reader::infer(vec![Some(cell.clone())])
+							.kind() == crate::Kind::Text
+					})
+			})
 			.map_or(index, |(i, _)| i));
 	}
 	Some(index)
 }
 
-pub fn load(path: &Path, sheet: Option<&str>, expected: &[String]) -> Result<Input, DataError> {
-	let rows = read(path, sheet)?;
+pub fn likely_headings(rows: &Rows) -> Vec<String> {
+	heading_index(rows, &[]).map_or_else(Vec::new, |i| {
+		rows[i].1.iter().flatten().map(|s| normalize(s)).collect()
+	})
+}
+
+pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 	let empty_rows = rows.iter().filter(|(_, cells)| cells.iter().all(Option::is_none)).count();
 	let head = heading_index(&rows, expected)
 		.ok_or_else(|| DataError::Format("no heading row was found".into()))?;
@@ -143,11 +163,18 @@ pub fn load(path: &Path, sheet: Option<&str>, expected: &[String]) -> Result<Inp
 		if cells.iter().all(Option::is_none) {
 			continue;
 		}
-		let extra =
-			cells.iter().enumerate().any(|(i, c)| c.is_some() && !indexes.contains(&i));
+		let extra: Vec<_> = cells
+			.iter()
+			.enumerate()
+			.filter_map(|(i, cell)| {
+				cell.as_ref()
+					.filter(|_| !indexes.contains(&i))
+					.map(|cell| format!("column {} = {cell:?}", i + 1))
+			})
+			.collect();
 		let values: Cells =
 			indexes.iter().map(|&i| cells.get(i).cloned().flatten()).collect();
-		if !extra
+		if extra.is_empty()
 			&& values.iter().zip(&normalized).all(|(cell, name)| {
 				cell.as_ref().is_some_and(|s| normalize(s) == *name)
 			}) {

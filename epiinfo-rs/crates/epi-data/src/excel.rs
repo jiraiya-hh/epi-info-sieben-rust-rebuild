@@ -74,7 +74,11 @@ pub(crate) fn stack_rows(
 	let leading = (1..=start).map(|line| (line, Vec::new()));
 	Ok(leading
 		.chain(range.rows().enumerate().map(|(i, row)| {
-			let cells = row.iter().map(cell_text).collect();
+			let cells = row
+				.iter()
+				.map(cell_text)
+				.map(|cell| cell.filter(|s| !crate::csv_reader::is_missing(s)))
+				.collect();
 			(start + i + 1, cells)
 		}))
 		.collect())

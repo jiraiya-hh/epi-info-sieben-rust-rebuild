@@ -37,3 +37,5 @@ pub use regress::{regress, regress_no_intercept, regress_weighted, RegressResult
 pub use tables::{crosstab, crosstab_strata, CrossTab, StratifiedTables, TableStats};
 
 pub mod desktop;
+
+pub mod stack;
