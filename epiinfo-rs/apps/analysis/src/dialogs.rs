@@ -841,7 +841,7 @@ fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
 	ui.end_row();
 	if epi_data::db::is_url(&d.path) {
 		ui.label("");
-		epi_ui::postgres::edit(ui, &mut d.path);
+		ui.vertical(|ui| epi_ui::postgres::edit(ui, &mut d.path));
 		ui.end_row();
 	}
 	ui.label("");

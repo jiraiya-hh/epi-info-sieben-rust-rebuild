@@ -115,7 +115,20 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <h3>Nothing typed is lost</h3>
 <p>If Enter closes before a record is saved, it offers the record back the next time it opens. If a program stops on a bug, it writes what happened to a log in its settings folder.</p>
 <h3>Several people at once</h3>
-<p>Create a shared PostgreSQL project in <b>Create Forms</b>. Open it in Enter and everyone enters into it from their own computer.</p>
+<p>Use a shared PostgreSQL project when several people enter records into the same forms from their own computers.</p>
+<ol>
+<li>Ask the database manager to set <code>ssl = on</code> in <code>postgresql.conf</code>, set <code>ssl_cert_file</code> and <code>ssl_key_file</code> to the server certificate and its private key, and reload PostgreSQL. Ask for the server name, port, database name and your sign-in.</li>
+<li>For clinics across town, the database manager can put the server and the clinic computers on the same Tailscale network. Use the server's Tailscale name or address. To check the server's certificate, use the name on the certificate.</li>
+<li>In <b>Create Forms</b>, expand <b>Make a shared project on a server (PostgreSQL)</b>. Enter the server, port, database, user name and password. Choose <b>Security</b>:
+<ul>
+<li><b>Encrypted (recommended)</b> encrypts the connection. It accepts a server with a self-signed certificate and does not check the server's identity.</li>
+<li><b>Encrypted, check the server's certificate</b> encrypts the connection and checks the certificate and server name. If the manager gives you a private CA certificate, select it with <b>Certificate file…</b>. Otherwise, leave the file empty to use the built-in trusted roots.</li>
+<li><b>Not encrypted (only on a trusted local network)</b> sends data without encryption. Choose it only when the database manager confirms that the network is trusted. For a server on this computer, the choice shows <b>Not needed on this computer</b>.</li>
+</ul></li>
+<li>Click <b>Make a new project there</b> and add your forms. Other staff can use <b>Open a shared project on a server (PostgreSQL)</b> in Enter, enter the same server details and their own password, and click <b>Open project</b>.</li>
+<li>To use the records in Analysis or Dashboard, type the address in the <b>READ</b> dialog's <b>File</b> box or the Dashboard <b>Data</b> box. For example, enter <code>postgresql://staff@clinic.example/survey</code>. Set <b>Security</b>, then click <b>Look inside</b> in Analysis or press Enter in Dashboard to list the forms. For a password-protected database, ask the manager about setting <code>PGPASSWORD</code> before starting the program.</li>
+</ol>
+<p>Saved and recent addresses keep the Security choice and any certificate file path. Enter keeps the password for the current connection in memory. If a server refuses an encrypted connection, the program shows an error and stops the connection.</p>
 
 <h2 id="analysis">Classic Analysis</h2>
 <p>Analysis shows the current command and elapsed time during a run and a summary when it ends, lets you stop between commands with <b>Stop</b>, Esc or Ctrl+., and shows each command’s time when <b>Tools → Show time per command</b> or <code>SET TIMING = ON</code> is enabled.</p>

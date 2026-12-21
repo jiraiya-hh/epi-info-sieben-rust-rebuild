@@ -19,6 +19,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- PostgreSQL connections to another computer use rustls encryption by default and stop if the server refuses encryption. Localhost and Unix sockets keep their local defaults.
+- Use **Security** in Create Forms, Enter, Analysis and Dashboard to choose encryption and, if needed, a server certificate check.
+- Saved and recent PostgreSQL addresses keep their security settings. Passwords are left out of saved addresses and recent projects.
+
 - The Analysis guide explains the Relate and Merge dialogs, and the command reference links Analysis tasks to their R counterparts.
 - Coming from R covers Analysis commands, their R counterparts and how to join two files.
 
