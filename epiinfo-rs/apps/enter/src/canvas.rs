@@ -986,6 +986,7 @@ pub(super) enum Arrange {
 	Cut,
 	Delete,
 	Group,
+	Ungroup,
 }
 
 const ARRANGE_MENU: &[(&str, Arrange)] = &[
@@ -999,7 +1000,7 @@ const ARRANGE_MENU: &[(&str, Arrange)] = &[
 	("Make Same Size (Use Minimum)", Arrange::Size(false)),
 ];
 
-fn arrange_menu(ui: &mut Ui, several: bool) -> Option<Arrange> {
+fn arrange_menu(ui: &mut Ui, several: bool, has_group: bool) -> Option<Arrange> {
 	let mut chosen = None;
 	for &(label, a) in ARRANGE_MENU {
 		if ui.add_enabled(several, egui::Button::new(tr(label))).clicked() {
@@ -1019,17 +1020,36 @@ fn arrange_menu(ui: &mut Ui, several: bool) -> Option<Arrange> {
 			ui.close();
 		}
 	}
+	if ungroup_button(ui, has_group) {
+		chosen = Some(Arrange::Ungroup);
+	}
 	chosen
+}
+
+fn ungroup_button(ui: &mut Ui, has_group: bool) -> bool {
+	if has_group && ui.button(tr("Ungroup")).clicked() {
+		ui.close();
+		return true;
+	}
+	false
+}
+
+fn has_selected_group(form: &Form, ids: &[i64]) -> bool {
+	form.fields.iter().any(|f| f.def.kind == FieldType::Group && ids.contains(&f.field_id))
 }
 
 /// Right-click on a field: its own menu, or the selection's when it is
 /// one of several selected.
-fn field_menu(r: &egui::Response, several: bool) -> (Option<FieldAction>, Option<Arrange>) {
+fn field_menu(
+	r: &egui::Response,
+	several: bool,
+	has_group: bool,
+) -> (Option<FieldAction>, Option<Arrange>) {
 	let mut action = None;
 	let mut arrange = None;
 	r.context_menu(|ui| {
 		if several {
-			arrange = arrange_menu(ui, true);
+			arrange = arrange_menu(ui, true, has_group);
 			return;
 		}
 		for (label, value) in [
@@ -1044,6 +1064,9 @@ fn field_menu(r: &egui::Response, several: bool) -> (Option<FieldAction>, Option
 				action = Some(value);
 				ui.close();
 			}
+		}
+		if ungroup_button(ui, has_group) {
+			arrange = Some(Arrange::Ungroup);
 		}
 	});
 	(action, arrange)
@@ -1432,6 +1455,7 @@ pub(super) fn arrange(
 		}
 		Arrange::Delete => return remove_selected(e, d, &chosen),
 		Arrange::Group => return make_group(e, d, page, page_id, &chosen),
+		Arrange::Ungroup => return ungroup(e, d, &chosen),
 	}
 	if matches!(
 		how,
@@ -1601,6 +1625,31 @@ fn remove_selected(
 	e.reload()
 }
 
+/// Remove the selected group boxes, keeping their questions in place.
+fn ungroup(
+	e: &mut Entry,
+	d: &mut Designer,
+	chosen: &[(usize, Placement)],
+) -> Result<(), epi_data::DataError> {
+	let groups: Vec<_> = chosen
+		.iter()
+		.copied()
+		.filter(|(i, _)| e.form.fields[*i].def.kind == FieldType::Group)
+		.collect();
+	if groups.is_empty() {
+		return Ok(());
+	}
+	let fresh = e.project.form(&e.form.name)?;
+	for (i, _) in &groups {
+		guard_question_undo(e, &fresh, &e.form.fields[*i])?;
+	}
+	remove_selected(e, d, &groups)?;
+	if d.draft.field_id.is_some_and(|id| !e.form.fields.iter().any(|f| f.field_id == id)) {
+		d.open(crate::design::Draft::new_field());
+	}
+	Ok(())
+}
+
 /// Insert > Group around the selection: a box with a title, listing them.
 fn make_group(
 	e: &mut Entry,
@@ -1663,7 +1712,11 @@ fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Designer, page_id
 		}
 		if !d.selected.is_empty() {
 			ui.separator();
-			arranged = arrange_menu(ui, d.selected.len() > 1);
+			arranged = arrange_menu(
+				ui,
+				d.selected.len() > 1,
+				has_selected_group(&e.form, &d.selected),
+			);
 		}
 		ui.separator();
 		ui.menu_button(tr("Tabs"), |ui| d.tabs.menu(ui));
@@ -2033,6 +2086,7 @@ struct Gestures {
 	action: Option<(usize, FieldAction)>,
 	arrange: Option<Arrange>,
 	tab: Option<usize>,
+	group_hover: Option<i64>,
 }
 
 fn grips(rect: Rect) -> [(Pos2, bool, bool, egui::CursorIcon); 3] {
@@ -2047,6 +2101,7 @@ fn grips(rect: Rect) -> [(Pos2, bool, bool, egui::CursorIcon); 3] {
 /// strip and grips), and gather what the pointer did.
 fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)], g: &mut Gestures) {
 	let editing_tabs = d.tabs.next.is_some();
+	let selected_group = has_selected_group(&e.form, &d.selected);
 	let several = d.selected.len() > 1;
 	// groups first: fields inside them are on top and win the pointer
 	let mut order: Vec<&(usize, Placement)> = placed.iter().collect();
@@ -2057,6 +2112,7 @@ fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)],
 			continue;
 		}
 		let id = egui::Id::unique(("designer-field", field.page_id, field.field_id));
+		let group = field.def.kind == FieldType::Group;
 		let parts: Vec<(Rect, Part)> = match field.def.kind {
 			FieldType::Group => vec![(
 				group_handle(Rect::from_min_size(at.control, at.size), &field.def),
@@ -2077,10 +2133,21 @@ fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)],
 					id.with(format!("{part:?}")),
 					Sense::click_and_drag(),
 				)
-				.on_hover_cursor(egui::CursorIcon::Grab)
+				.on_hover_cursor(if group {
+					egui::CursorIcon::Move
+				} else {
+					egui::CursorIcon::Grab
+				})
 				.on_hover_text(&field.def.name);
 			let selected = d.selected.contains(&field.field_id);
-			let (action, arranged) = field_menu(&r, several && selected);
+			if group && r.hovered() {
+				g.group_hover = Some(field.field_id);
+			}
+			let (action, arranged) = field_menu(
+				&r,
+				several && selected,
+				group || (selected && several && selected_group),
+			);
 			if r.secondary_clicked() && !selected {
 				g.click = Some((i, false));
 			}
@@ -2747,6 +2814,9 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 				.filter(|_| !free)
 				.map(|drag| smart_guides(e, &placed, page, drag, z, reach));
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
+		if let Some(id) = g.group_hover.filter(|_| g.drag.is_none()) {
+			paint_group_move(ui, &e.form, d, &placed, id);
+		}
 		if let (Some(guides), Some(drag)) = (&guides, g.drag) {
 			paint_guides(ui, e, page, &placed, guides, drag, z);
 		}
@@ -3003,7 +3073,8 @@ fn toolbar_arrange(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	let _z = unzoomed();
 	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
 	let chosen = selection(e, d, &page_fields(&e.form, page_id, page));
-	if chosen.len() < 2 {
+	let has_group = chosen.iter().any(|(i, _)| e.form.fields[*i].def.kind == FieldType::Group);
+	if chosen.len() < 2 && !has_group {
 		return;
 	}
 	let reference = reference_box(&e.form, &d.selected, &chosen);
@@ -3035,10 +3106,15 @@ fn toolbar_arrange(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 					)
 				},
 			);
-			if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+			if ui.add_enabled(chosen.len() >= 2 && enabled, egui::Button::new(label))
+				.clicked()
+			{
 				action = Some(how);
 				ui.close();
 			}
+		}
+		if ungroup_button(ui, has_group) {
+			action = Some(Arrange::Ungroup);
 		}
 	});
 	if let Err(err) = action.map_or(Ok(()), |how| arrange(e, d, page_id, how)) {
@@ -3112,6 +3188,21 @@ fn tab_hint(ui: &mut Ui, d: &mut Designer) {
 			d.tabs.anchor = false;
 		}
 	});
+}
+
+fn paint_group_move(ui: &Ui, form: &Form, d: &Designer, placed: &[(usize, Placement)], id: i64) {
+	let ids = if d.selected.contains(&id) { &d.selected } else { std::slice::from_ref(&id) };
+	let moving = with_members(form, ids);
+	for (i, at) in placed {
+		if moving.contains(&form.fields[*i].field_id) {
+			ui.painter().rect_stroke(
+				at.rect().expand(3.0),
+				2.0,
+				egui::Stroke::new(1.5, ACTIVE),
+				egui::StrokeKind::Outside,
+			);
+		}
+	}
 }
 
 /// Draw the page's fields (where a drag would put them); the field whose
@@ -4690,6 +4781,37 @@ mod tests {
 		assert!((e.form.field("Sex").unwrap().def.width - 0.2).abs() < 1e-6);
 		let saved = Project::open(&path).unwrap().form("Cases").unwrap();
 		assert!((saved.field("Sex").unwrap().def.width - 0.2).abs() < 1e-6);
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn ungroup_keeps_members_in_place_and_undo_restores_the_box() {
+		let (path, mut e, page) = placed_project(
+			"ungroup",
+			&[
+				("Milk", FieldType::Text, (0.1, 0.1)),
+				("Water", FieldType::Text, (0.2, 0.2)),
+			],
+		);
+		let members = e.form.fields.clone();
+		let mut d = Designer {
+			selected: members.iter().map(|f| f.field_id).collect(),
+			..Default::default()
+		};
+		arrange(&mut e, &mut d, page, Arrange::Group).unwrap();
+		let group =
+			e.form.fields
+				.iter()
+				.find(|f| f.def.kind == FieldType::Group)
+				.unwrap()
+				.clone();
+		arrange(&mut e, &mut d, page, Arrange::Ungroup).unwrap();
+		assert_eq!(e.form.fields, members);
+		d.history.step(&mut e, false).unwrap();
+		assert_eq!(e.form.field(&group.def.name), Some(&group));
+		d.history.step(&mut e, true).unwrap();
+		assert_eq!(e.form.fields, members);
+		drop(e);
 		std::fs::remove_file(path).unwrap();
 	}
 
