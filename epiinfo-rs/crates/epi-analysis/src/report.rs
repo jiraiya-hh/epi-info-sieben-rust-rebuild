@@ -375,6 +375,10 @@ fn estimate_text(e: &Estimate) -> String {
 }
 
 pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
+	strata_with_exact(st, show, false)
+}
+
+pub(crate) fn strata_with_exact(st: &StratifiedTables, show: Show, force_exact: bool) -> String {
 	let mut o = String::new();
 	for (label, t) in &st.strata {
 		writeln!(o, "\n  {} = {}", st.strata_var, label).unwrap();
@@ -386,8 +390,8 @@ pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 			&t.counts,
 			show.percents,
 		));
-		if t.is_two_by_two() && show.statistics {
-			if let Ok(TableStats::TwoByTwo(r)) = t.stats(0.95) {
+		if show.statistics {
+			if let Some(r) = t.two_by_two_stats(0.95, false) {
 				let f = estimate_text;
 				writeln!(
 					o,
@@ -410,7 +414,7 @@ pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 	if !show.statistics {
 		return o;
 	}
-	let Some(r) = st.summary(0.95) else {
+	let Some(r) = st.summary_for_report(0.95, force_exact) else {
 		writeln!(o, "\n  (Summary statistics need every stratum to be 2 x 2.)\n").unwrap();
 		return o;
 	};
@@ -458,6 +462,10 @@ pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 		("Homogeneity of RR: Woolf", h.woolf_risk_ratio),
 	] {
 		writeln!(o, "  {:<44}{:>10}  {:>3}  {:>12}", name, num(x.value), x.df, p(x.p))
+			.unwrap();
+	}
+	if r.exact_skipped {
+		writeln!(o, "  Exact limits not computed for large tables (set EXACT=ON to force)")
 			.unwrap();
 	}
 	writeln!(o).unwrap();

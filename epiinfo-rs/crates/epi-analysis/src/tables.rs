@@ -185,6 +185,10 @@ pub fn crosstab_strata(
 	let strata_missing = (data.rows() - with_stratum.len()) as u64;
 	let complete = complete_rows(data, exposure, outcome, &with_stratum)?;
 	let (e, o) = table_levels(data, exposure, outcome, &complete);
+	let mut is_complete = vec![false; data.rows()];
+	for i in complete {
+		is_complete[i] = true;
+	}
 	let mut strata = Vec::new();
 	for (sk, label) in levels(data, strata_var, &with_stratum, false) {
 		let in_stratum: Vec<usize> = with_stratum
@@ -193,7 +197,7 @@ pub fn crosstab_strata(
 			.filter(|&i| key(&scol.data, i) == sk)
 			.collect();
 		let comp: Vec<usize> =
-			in_stratum.iter().copied().filter(|i| complete.contains(i)).collect();
+			in_stratum.iter().copied().filter(|&i| is_complete[i]).collect();
 		let missing = (in_stratum.len() - comp.len()) as u64;
 		strata.push((label, count(data, exposure, outcome, &comp, missing, &e, &o)));
 	}
@@ -203,10 +207,26 @@ pub fn crosstab_strata(
 impl StratifiedTables {
 	/// Crude and adjusted statistics when every stratum is 2 x 2.
 	pub fn summary(&self, confidence: f64) -> Option<epi_stats::stratified::StratifiedResults> {
+		Some(epi_stats::stratified::analyze(&self.two_by_two()?, confidence))
+	}
+
+	pub(crate) fn summary_for_report(
+		&self,
+		confidence: f64,
+		force_exact: bool,
+	) -> Option<epi_stats::stratified::StratifiedResults> {
+		Some(epi_stats::stratified::analyze_for_report(
+			&self.two_by_two()?,
+			confidence,
+			force_exact,
+		))
+	}
+
+	fn two_by_two(&self) -> Option<Vec<TwoByTwo>> {
 		if self.strata.is_empty() || !self.strata.iter().all(|(_, t)| t.is_two_by_two()) {
 			return None;
 		}
-		let tables: Vec<TwoByTwo> = self
+		Some(self
 			.strata
 			.iter()
 			.map(|(_, t)| {
@@ -218,8 +238,7 @@ impl StratifiedTables {
 					c[1][1] as f64,
 				)
 			})
-			.collect();
-		Some(epi_stats::stratified::analyze(&tables, confidence))
+			.collect())
 	}
 }
 
@@ -242,18 +261,29 @@ impl CrossTab {
 		if self.counts[0].len() < 2 {
 			return Err(TablesError::TooFewValues(self.outcome.clone()));
 		}
-		if self.is_two_by_two() {
-			let c = &self.counts;
-			let t = TwoByTwo::new(
-				c[0][0] as f64,
-				c[0][1] as f64,
-				c[1][0] as f64,
-				c[1][1] as f64,
-			);
-			return Ok(TableStats::TwoByTwo(Box::new(t.analyze(confidence))));
+		if let Some(r) = self.two_by_two_stats(confidence, true) {
+			return Ok(TableStats::TwoByTwo(Box::new(r)));
 		}
 		let f: Vec<Vec<f64>> =
 			self.counts.iter().map(|r| r.iter().map(|&x| x as f64).collect()).collect();
 		Ok(TableStats::Larger { pearson: pearson(&f), fisher: fisher(&self.counts) })
+	}
+
+	pub(crate) fn two_by_two_stats(
+		&self,
+		confidence: f64,
+		exact: bool,
+	) -> Option<TwoByTwoResults> {
+		if !self.is_two_by_two() {
+			return None;
+		}
+		let c = &self.counts;
+		let t = TwoByTwo::new(
+			c[0][0] as f64,
+			c[0][1] as f64,
+			c[1][0] as f64,
+			c[1][1] as f64,
+		);
+		Some(t.analyze_with_exact(confidence, exact))
 	}
 }

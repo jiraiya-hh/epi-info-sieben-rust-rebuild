@@ -19,6 +19,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Large stratified TABLES run faster and show Mantel–Haenszel limits by default. EXACT=ON requests exact adjusted odds-ratio limits.
 - Combine files stacks CSV and Excel records in file order, with an optional source column.
 - Combine files checks headings and types, reports rows that need review, and can save a problem list to Excel.
 - MERGE APPEND lists records skipped because their keys already exist.

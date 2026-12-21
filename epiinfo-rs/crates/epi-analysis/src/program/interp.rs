@@ -2094,7 +2094,7 @@ impl Session {
 		mask: &[bool],
 		spec: &TablesSpec,
 	) -> Result<(), RunError> {
-		let TablesSpec { exposure, outcome, strata, weight, more } = spec;
+		let TablesSpec { exposure, outcome, strata, weight, more, force_exact } = spec;
 		let fail = |message: String| RunError { line, message };
 		if !more.is_empty() {
 			for e in std::iter::once(exposure.as_str())
@@ -2104,6 +2104,7 @@ impl Session {
 					&Located {
 						line,
 						stmt: Stmt::Tables(TablesSpec {
+							force_exact: *force_exact,
 							exposure: e.to_string(),
 							outcome: outcome.to_string(),
 							strata: strata.clone(),
@@ -2131,6 +2132,7 @@ impl Session {
 						&Located {
 							line,
 							stmt: Stmt::Tables(TablesSpec {
+								force_exact: *force_exact,
 								exposure: e.clone(),
 								outcome: o,
 								strata: strata.clone(),
@@ -2167,7 +2169,11 @@ impl Session {
 						.chain(t.col_labels.iter_mut())
 						.for_each(|x| self.settings.yn(x));
 				}
-				self.say(report::strata_with(&st, self.settings.show()));
+				self.say(report::strata_with_exact(
+					&st,
+					self.settings.show(),
+					*force_exact,
+				));
 			}
 			None => {
 				let mut t = crosstab(&cur, exposure, outcome, None)

@@ -30,6 +30,7 @@ pub struct StratifiedResults {
 	pub mh_chi_corrected: ChiSquare,
 	/// Exact conditional MLE of the common odds ratio with exact limits.
 	pub exact: Option<ExactResults>,
+	pub exact_skipped: bool,
 	/// Tests that the strata share one odds ratio / risk ratio (Analysis
 	/// TABLES shows these; df = number of strata − 1).
 	pub homogeneity: Homogeneity,
@@ -67,6 +68,41 @@ pub struct Homogeneity {
 /// Analyse strata at the given confidence level (Epi Info uses 0.95; as for
 /// single tables, 95% uses z = 1.96 exactly).
 pub fn analyze(strata: &[TwoByTwo], confidence: f64) -> StratifiedResults {
+	analyze_with(strata, confidence, true, true)
+}
+
+/// The text report shows asymptotic statistics for the marginal tables.
+pub fn analyze_for_report(
+	strata: &[TwoByTwo],
+	confidence: f64,
+	force_exact: bool,
+) -> StratifiedResults {
+	let adjusted_exact = force_exact || within_exact_budget(strata);
+	analyze_with(strata, confidence, false, adjusted_exact)
+}
+
+fn within_exact_budget(strata: &[TwoByTwo]) -> bool {
+	// The convolution combines every pair of support points at each step.
+	// 50,000 rows fit even with balanced margins and many informative strata.
+	const MAX_PAIRS: u128 = 320_000_000;
+	let (mut support, mut work) = (1u128, 0u128);
+	for &TwoByTwo { a, b, c, d } in strata {
+		let width = (a + b).min(c + d).min(a + c).min(b + d) as u128;
+		work = work.saturating_add(support.saturating_mul(width.saturating_add(1)));
+		if work > MAX_PAIRS {
+			return false;
+		}
+		support += width;
+	}
+	true
+}
+
+fn analyze_with(
+	strata: &[TwoByTwo],
+	confidence: f64,
+	marginal_exact: bool,
+	adjusted_exact: bool,
+) -> StratifiedResults {
 	let z = z_for_confidence(confidence);
 	let (mut r_num, mut s_den) = (0.0, 0.0); // Σ ad/n, Σ bc/n
 	let (mut p_r, mut ps_qr, mut q_s) = (0.0, 0.0, 0.0); // RGB variance parts
@@ -130,13 +166,17 @@ pub fn analyze(strata: &[TwoByTwo], confidence: f64) -> StratifiedResults {
 	});
 
 	StratifiedResults {
-		strata: strata.iter().map(|t| t.analyze(confidence)).collect(),
-		crude: sum.analyze(confidence),
+		strata: strata
+			.iter()
+			.map(|t| t.analyze_with_exact(confidence, marginal_exact))
+			.collect(),
+		crude: sum.analyze_with_exact(confidence, marginal_exact),
 		mh_odds_ratio: limits(mh_or, se_or),
 		mh_risk_ratio: limits(mh_rr, se_rr),
 		mh_chi: ChiSquare { value: chi, p: chi2_sf(chi, 1.0) },
 		mh_chi_corrected: ChiSquare { value: chi_c, p: chi2_sf(chi_c, 1.0) },
-		exact: exact::stratified(&tables, confidence),
+		exact: adjusted_exact.then(|| exact::stratified(&tables, confidence)).flatten(),
+		exact_skipped: !adjusted_exact,
 		homogeneity: homogeneity(strata, mh_or),
 	}
 }
@@ -194,5 +234,25 @@ pub fn homogeneity(strata: &[TwoByTwo], mh_or: f64) -> Homogeneity {
 		breslow_day_uncorrected: ChiSquareDf::new(bd_uncorrected, df),
 		woolf_odds_ratio: ChiSquareDf::new(finite(w_or), df),
 		woolf_risk_ratio: ChiSquareDf::new(finite(w_rr), df),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn adjusted_exact_budget_counts_convolution_pairs() {
+		let balanced = |cell| vec![TwoByTwo::new(cell, cell, cell, cell); 12];
+		assert!(within_exact_budget(&balanced(1_041.0)));
+		assert!(!within_exact_budget(&balanced(8_333.0)));
+		let large = analyze_for_report(&balanced(8_333.0), 0.95, false);
+		assert!(large.exact_skipped);
+		assert_eq!(large.mh_odds_ratio.value, Some(1.0));
+		let small = balanced(2.0);
+		assert_eq!(
+			analyze_for_report(&small, 0.95, true).exact,
+			analyze(&small, 0.95).exact
+		);
 	}
 }

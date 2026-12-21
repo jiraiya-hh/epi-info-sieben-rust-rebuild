@@ -63,6 +63,10 @@ impl TwoByTwo {
 	}
 
 	pub fn analyze(&self, confidence: f64) -> TwoByTwoResults {
+		self.analyze_with_exact(confidence, true)
+	}
+
+	pub fn analyze_with_exact(&self, confidence: f64, exact: bool) -> TwoByTwoResults {
 		let Self { a, b, c, d } = *self;
 		let z = z_for_confidence(confidence);
 		let n1 = a + b;
@@ -141,7 +145,7 @@ impl TwoByTwo {
 			chi_uncorrected: chi(pearson),
 			chi_mantel_haenszel: chi(mh),
 			chi_yates: chi(yates),
-			exact: exact::single_table(a, b, c, d, confidence),
+			exact: exact.then(|| exact::single_table(a, b, c, d, confidence)).flatten(),
 			lowest_expected,
 			low_npq,
 		}

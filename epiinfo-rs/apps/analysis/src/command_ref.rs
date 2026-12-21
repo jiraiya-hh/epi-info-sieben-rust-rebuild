@@ -32,7 +32,6 @@ fn difference(name: &str) -> &str {
 		"WRITE" => "Access files are read-only. Write to CSV, Excel, SQLite or PostgreSQL.",
 		"COXPH" => "Time functions such as AGE :LN(STIME): fit an extended Cox model.",
 		"FREQ" => "Code tables show labels by default.",
-		"TABLES" => "Missing strata are skipped. Fisher and chi-square p-values can differ. Output includes Cramér's V.",
 		"MAP (areas)" => "For rates, use COUNT or SUM with POPULATION=\"attr\", where attr is a population field in the boundary file. PER sets the scale (100, 1000, 10000 or 100000, with 1000 as the default). SMOOTH applies global empirical Bayes smoothing. Choose POPULATION or DENOMINATOR.",
 		"MAP (points)" => "Add FACILITIES={facilities.csv} RADIUS=2 to draw a 2 km ring around each facility and count records inside each ring. Choose FACILITIES or RADIUSGROUP.",
 		"CLUSTERS" => "Cases can link through other cases. MINCASES defaults to 2.",
@@ -96,6 +95,11 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]",
 			"List CSV and Excel files in record order, or use * and ? in a file name to take matching files in name order. SOURCE gives each row the file name without its extension. Headings match by name, ignoring case and extra spaces. FILL allows missing columns and converts conflicting types to text. Completely empty rows and columns, title rows above the headings, and repeated headings are reported. OUT leaves problem rows out, IN keeps them with a Problem column, and STOP ends the read. Use READ Problems to inspect them.",
 			"Epi Info 7 lacks file patterns and lists in READ, SOURCE, FILL, PROBLEMS and the Combine files dialog.",
+		),
+		"TABLES" => (
+			"TABLES exposure outcome [STRATAVAR=variable] [WEIGHTVAR=variable] [PSUVAR=variable] [EXACT=ON]",
+			"Missing strata are skipped. Fisher and chi-square p-values can differ. When the adjusted exact calculation would exceed 320 million convolution pairs, the report gives Mantel–Haenszel limits and a note.",
+			"Sieben reports Cramér's V and adds EXACT=ON to request the exact adjusted limits even when the work limit is exceeded.",
 		),
 		"MERGE" => (
 			"MERGE {file}[:table] current_key::other_key [AND current_key::other_key ...] [APPEND|UPDATE]",

@@ -153,6 +153,7 @@ impl SurveyD {
 
 #[derive(Debug, Clone, Default)]
 pub struct TablesD {
+	pub force_exact: bool,
 	pub exposure: String,
 	pub outcome: String,
 	pub strata: String,
@@ -479,11 +480,18 @@ impl Dialog {
 				need(&d.exposure, "the exposure")?;
 				need(&d.outcome, "the outcome")?;
 				Ok(format!(
-					"TABLES {} {}{}{}",
+					"TABLES {} {}{}{}{}",
 					q(&d.exposure),
 					q(&d.outcome),
 					opt_strata(&d.strata),
-					d.survey.options()
+					d.survey.options(),
+					if d.force_exact
+						&& !d.strata.is_empty() && d.survey.psu.is_empty()
+					{
+						" EXACT=ON"
+					} else {
+						""
+					}
 				))
 			}
 			Dialog::Means(d) => means_command(d),
@@ -851,6 +859,10 @@ fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
 	combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);
 	ui.end_row();
 	survey_rows(ui, "tables", &mut d.survey, vars);
+	if !d.strata.is_empty() && d.survey.psu.is_empty() {
+		ui.checkbox(&mut d.force_exact, tr("Force exact adjusted odds-ratio limits"));
+		ui.end_row();
+	}
 }
 
 /// TTest dialog: the two measurements, numbers only.

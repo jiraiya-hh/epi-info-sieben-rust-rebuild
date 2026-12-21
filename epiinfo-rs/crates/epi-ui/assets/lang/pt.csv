@@ -969,3 +969,4 @@ Add another key,Adicionar outra chave,review
 "In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys.","No Epi Info 7, com novidades: UNIQUE, avisos de chaves repetidas e lista de chaves sem correspondência.",review
 "In Epi Info 7, with new: APPEND lists keys it skipped.","No Epi Info 7, com uma novidade: APPEND lista as chaves ignoradas.",review
 Stack records from CSV or Excel files in order.,Empilhe em ordem os registros de arquivos CSV ou Excel.,review
+Force exact adjusted odds-ratio limits,Forçar os limites exatos da razão de chances ajustada,review

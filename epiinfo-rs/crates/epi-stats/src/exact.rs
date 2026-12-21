@@ -66,7 +66,13 @@ fn log_add(x: f64, y: f64) -> f64 {
 		return x;
 	}
 	let m = x.max(y);
-	m + ((x - m).exp() + (y - m).exp()).ln()
+	let delta = x.min(y) - m;
+	// For these differences 1 + exp(delta) rounds to 1 in f64.
+	if delta < -38.0 {
+		m
+	} else {
+		m + (1.0 + delta.exp()).ln()
+	}
 }
 
 impl Conditional {

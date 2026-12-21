@@ -397,6 +397,7 @@ pub struct Source {
 /// TABLES settings: the fields of [`Stmt::Tables`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct TablesSpec {
+	pub force_exact: bool,
 	pub exposure: String,
 	pub outcome: String,
 	pub strata: Option<String>,
@@ -2993,6 +2994,8 @@ impl Parser {
 				)),
 				// the last variable is the outcome; each one before it is an exposure
 				([e, rest @ .., o], None) => Ok(Stmt::Tables(TablesSpec {
+					force_exact: opt("EXACT")
+						.is_some_and(|v| v.eq_ignore_ascii_case("ON")),
 					exposure: e.clone(),
 					outcome: o.clone(),
 					strata,

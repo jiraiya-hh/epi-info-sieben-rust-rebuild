@@ -63,7 +63,7 @@ const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Space-time clusters", ADDED_IN_SIEBEN),
 	("Map (Points)", "Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rings or facility buffers."),
 	("Display", "In Epi Info 7, with new: a preview of the first five selected values per variable."),
-	("Tables", "In Epi Info 7, with new: Cramér's V."),
+	("Tables", "In Epi Info 7, with new: Cramér's V and EXACT=ON for large stratified tables."),
 	("Means", "In Epi Info 7, with new: eta-squared, 95% confidence intervals per group, group names in t-tests, Shapiro–Wilk tests and Tukey HSD comparisons."),
 	("Match", "In Epi Info 7, with new: matched-pair and matched-set analysis in Classic Analysis."),
 	("Map (Areas)", "In Epi Info 7, with new: rates from boundary population attributes with custom scales, empirical Bayes smoothing, hotspots and facility overlays."),
