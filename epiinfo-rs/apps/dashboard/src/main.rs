@@ -78,6 +78,7 @@ fn resize_grip(ui: &egui::Ui, rect: egui::Rect) -> egui::Response {
 
 struct App {
 	dash: Dashboard,
+	date_order: epi_data::DateOrder,
 	#[cfg(target_os = "macos")]
 	saved_dash: Dashboard,
 	#[cfg(target_os = "macos")]
@@ -141,6 +142,7 @@ impl App {
 		let file = if data.is_some() { None } else { file };
 		let mut app = App {
 			dash: Dashboard::default(),
+			date_order: epi_data::DateOrder::default(),
 			#[cfg(target_os = "macos")]
 			saved_dash: Dashboard::default(),
 			#[cfg(target_os = "macos")]
@@ -406,7 +408,11 @@ impl App {
 		if self.dash.source.trim().is_empty() {
 			return;
 		}
-		match self.playback_dashboard().run_cached(&self.base(), &mut self.read_cache) {
+		match self.playback_dashboard().run_cached(
+			&self.base(),
+			&mut self.read_cache,
+			self.date_order,
+		) {
 			Ok(r) => {
 				let opened = self.opened.take().unwrap_or_default();
 				self.status = format!(
@@ -2085,6 +2091,11 @@ impl eframe::App for App {
 					.show(ui, |ui| self.cards(ui));
 			}
 		});
+		let date_order = epi_ui::fonts::date_order(&ctx);
+		if date_order != self.date_order {
+			self.date_order = date_order;
+			self.dirty = true;
+		}
 		if self.dirty {
 			ctx.request_repaint();
 			if !self.loading_example {

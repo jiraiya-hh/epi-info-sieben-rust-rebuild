@@ -967,7 +967,7 @@ impl Session {
 				format!("{}", d.rows() - missing),
 				format!("{missing}"),
 				notes.join(", "),
-				first_values(&c.data, self.current_rows()),
+				first_values(&c.data, self.current_rows(), self.display_date_order),
 			))
 		} else if matches!(filter, DisplayFilter::Define) {
 			let kind = self
@@ -1516,7 +1516,7 @@ impl Session {
 				})
 			})
 			.collect::<Result<_, _>>()?;
-		self.say(table_text(&cur, &cols));
+		self.say(table_text(&cur, &cols, self.display_date_order));
 		Ok(())
 	}
 
@@ -2124,7 +2124,11 @@ impl Session {
 		self.say(format!(
 			"\n  SUMMARIZE{note}: {} row(s) to {to} (READ {to} to use it)\n{}",
 			t.rows(),
-			table_text(&t, &t.columns.iter().collect::<Vec<_>>())
+			table_text(
+				&t,
+				&t.columns.iter().collect::<Vec<_>>(),
+				epi_data::DateOrder::YearMonthDay
+			)
 		));
 		self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
 		self.tables.push((to.to_string(), t));
@@ -3802,9 +3806,13 @@ fn typeout_html(text: &str, style: &TypeoutStyle) -> String {
 }
 
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.
-fn table_text(d: &Dataset, cols: &[&Column]) -> String {
+fn table_text(d: &Dataset, cols: &[&Column], order: epi_data::DateOrder) -> String {
 	let text: Vec<Vec<String>> = (0..d.rows())
-		.map(|i| cols.iter().map(|c| c.label(i).unwrap_or_else(|| "(.)".into())).collect())
+		.map(|i| {
+			cols.iter()
+				.map(|c| c.label_in(i, order).unwrap_or_else(|| "(.)".into()))
+				.collect()
+		})
 		.collect();
 	let w: Vec<usize> = cols
 		.iter()
@@ -3865,13 +3873,19 @@ fn delete_rowids(file: &std::path::Path, table: &str, rowids: &[i64]) -> Result<
 /// A DISPLAY DBVARIABLES row: name, type, values, missing, notes, first values.
 type VarRow = (String, String, String, String, String, String);
 
-fn first_values(data: &ColumnData, rows: impl Iterator<Item = usize>) -> String {
+fn first_values(
+	data: &ColumnData,
+	rows: impl Iterator<Item = usize>,
+	order: epi_data::DateOrder,
+) -> String {
 	let values = rows
 		.take(5)
-		.map(|row| data.display(row).unwrap_or_else(|| ".".into()))
+		.map(|row| data.display_in(row, order).unwrap_or_else(|| ".".into()))
 		.collect::<Vec<_>>()
 		.join(", ");
-	if values.char_indices().nth(40).is_some() {
+	if !matches!(data, ColumnData::Date(_) | ColumnData::DateTime(_))
+		&& values.char_indices().nth(40).is_some()
+	{
 		values.chars().take(39).chain(['…']).collect()
 	} else {
 		values

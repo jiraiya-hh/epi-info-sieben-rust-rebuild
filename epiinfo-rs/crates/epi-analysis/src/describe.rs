@@ -91,14 +91,8 @@ fn group_rows(col: &Column, order: DateOrder) -> Vec<(String, Vec<usize>)> {
 	keyed.chunk_by(|a, b| a.0 == b.0 || a.0.cmp(&b.0).is_eq())
 		.map(|group| {
 			let first = group[0].1;
-			let label = match &col.data {
-				ColumnData::Date(dates) => dates[first].map(|d| order.write(d)),
-				ColumnData::DateTime(dates) => {
-					dates[first].map(|d| date_time_text(d, order))
-				}
-				_ => col.label(first),
-			}
-			.unwrap_or_else(|| "(missing)".into());
+			let label =
+				col.label_in(first, order).unwrap_or_else(|| "(missing)".into());
 			(label, group.iter().map(|&(_, row)| row).collect())
 		})
 		.collect()
@@ -147,7 +141,7 @@ fn describe_column(col: &Column, group: Option<&str>, order: DateOrder) -> Vec<S
 		),
 		ColumnData::DateTime(values) => dates(
 			values,
-			|d| date_time_text(d, order),
+			|d| order.write_datetime(d),
 			|a, b| DateTime {
 				seconds: ((i128::from(a.seconds) + i128::from(b.seconds)) / 2)
 					as i64,
@@ -156,11 +150,6 @@ fn describe_column(col: &Column, group: Option<&str>, order: DateOrder) -> Vec<S
 	};
 	row.extend(stats);
 	row
-}
-
-fn date_time_text(value: DateTime, order: DateOrder) -> String {
-	let (h, m, s) = value.time();
-	format!("{} {h:02}:{m:02}:{s:02}", order.write(value.date()))
 }
 
 fn percent(count: usize, total: usize) -> String {

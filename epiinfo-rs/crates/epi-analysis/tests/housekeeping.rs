@@ -72,15 +72,24 @@ fn display_previews_selected_values() {
 	let path = std::env::temp_dir().join(format!("epi-display-{}.csv", std::process::id()));
 	std::fs::write(
 		&path,
-		format!("ID,Value,Label\n1,11,short\n2,,{}\n3,33,last\n", "é".repeat(45)),
+		format!("ID,Value,Label,Visit\n1,11,short,2026-01-02\n2,,{},2026-01-03\n3,33,last,2026-01-04\n", "é".repeat(45)),
 	)
 	.unwrap();
 	let mut s = epi_analysis::program::Session::new(std::env::temp_dir());
-	run(&mut s, &format!("READ {{{}}}\nSELECT ID > 1\nDISPLAY DBVARIABLES\n", path.display()))
-		.unwrap();
+	s.display_date_order = epi_data::DateOrder::MonthDayYear;
+	run(
+		&mut s,
+		&format!(
+			"READ {{{}}}\nSELECT ID > 1\nDISPLAY DBVARIABLES\nLIST Visit\n",
+			path.display()
+		),
+	)
+	.unwrap();
 	std::fs::remove_file(path).unwrap();
 	assert!(s.output.contains("First values"));
 	assert!(s.output.contains("., 33"));
+	assert!(s.output.contains("01/03/2026, 01/04/2026"), "{}", s.output);
+	assert_eq!(s.output.matches("01/03/2026").count(), 2);
 	assert!(s.output.contains(&format!("{}…", "é".repeat(39))));
 	assert!(!s.output.contains("short"));
 }

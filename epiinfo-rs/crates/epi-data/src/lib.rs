@@ -109,6 +109,15 @@ impl ColumnData {
 			ColumnData::DateTime(v) => v[row].map(|d| d.to_string()),
 		}
 	}
+
+	/// Format dates for display while leaving other value types unchanged.
+	pub fn display_in(&self, row: usize, order: DateOrder) -> Option<String> {
+		match self {
+			ColumnData::Date(v) => v[row].map(|d| order.write(d)),
+			ColumnData::DateTime(v) => v[row].map(|d| order.write_datetime(d)),
+			_ => self.display(row),
+		}
+	}
 }
 
 /// A number as Epi Info 7 (.NET) prints it: at most 15 significant digits,
@@ -190,9 +199,15 @@ impl Column {
 	/// The value to show: its label if it has one, else as stored; `None`
 	/// when missing.
 	pub fn label(&self, row: usize) -> Option<String> {
-		let shown = self.data.display(row)?;
+		self.label_in(row, DateOrder::YearMonthDay)
+	}
+
+	pub fn label_in(&self, row: usize, order: DateOrder) -> Option<String> {
+		let shown = self.data.display_in(row, order)?;
 		match &self.labels {
-			Some(l) => Some(l.get(&shown).map_or(shown, str::to_string)),
+			Some(l) => {
+				Some(l.get(&self.data.display(row)?).map_or(shown, str::to_string))
+			}
 			None => Some(shown),
 		}
 	}

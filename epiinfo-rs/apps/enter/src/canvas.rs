@@ -3133,14 +3133,13 @@ fn draw_control(ui: &Ui, pos: Pos2, size: Vec2, def: &FieldDef) {
 		}
 		FieldType::Date | FieldType::DateTime | FieldType::Time => {
 			outline(rect);
-			text(
-				6.0,
-				match def.kind {
-					FieldType::Time => "hh:mm",
-					FieldType::DateTime => "yyyy-mm-dd  hh:mm",
-					_ => "yyyy-mm-dd",
-				},
-			);
+			let date = epi_ui::fonts::date_order(ui.ctx()).label();
+			let hint = match def.kind {
+				FieldType::Time => "HH:MM".into(),
+				FieldType::DateTime => format!("{date} HH:MM"),
+				_ => date.to_owned(),
+			};
+			text(6.0, &hint);
 		}
 		_ => outline(rect),
 	}

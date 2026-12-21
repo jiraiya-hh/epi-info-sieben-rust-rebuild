@@ -27,6 +27,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Create Forms imports spreadsheet field limits from Min/Max, Lower/Upper or Range.
 - Create Forms imports simple Show only if rules from questionnaires.
 - The spreadsheet preview lists unused headings and skipped conditions.
+- Enter, Design form, Dashboard line lists, DISPLAY DBVARIABLES and DESCRIBE follow the Display date order.
 
 ## Release notes for 0.1.20
 

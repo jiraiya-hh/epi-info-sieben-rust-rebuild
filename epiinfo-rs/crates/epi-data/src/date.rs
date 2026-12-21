@@ -109,6 +109,16 @@ impl DateOrder {
 		}
 	}
 
+	pub fn write_datetime(self, value: DateTime) -> String {
+		let (h, m, s) = value.time();
+		let day = self.write(value.date());
+		if s == 0 {
+			format!("{day} {h:02}:{m:02}")
+		} else {
+			format!("{day} {h:02}:{m:02}:{s:02}")
+		}
+	}
+
 	/// A date typed by hand: YYYY-MM-DD always works; otherwise three
 	/// numbers with / . or - between, in this order, with a 4-digit year
 	/// (so nothing is read while the year is still being typed).

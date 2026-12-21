@@ -1747,15 +1747,17 @@ impl Dashboard {
 	/// Read the data, apply the filter and run every card.
 	#[cfg(test)]
 	pub fn run(&self, base: &Path) -> Result<Results, String> {
-		self.run_cached(base, &mut None)
+		self.run_cached(base, &mut None, epi_data::DateOrder::default())
 	}
 
 	pub fn run_cached(
 		&self,
 		base: &Path,
 		cache: &mut Option<ReadPreview>,
+		order: epi_data::DateOrder,
 	) -> Result<Results, String> {
 		let mut s = Session::new(base.to_path_buf());
+		s.display_date_order = order;
 		let read = parse(&self.read_line()).map_err(|e| e.to_string())?;
 		let path = epi_data::resolve(base, self.source.trim());
 		let table = (!self.form.trim().is_empty()).then(|| self.form.trim().to_string());
@@ -1879,7 +1881,9 @@ mod tests {
 		std::fs::write(&path, "Age\n10\n").unwrap();
 		let dash = Dashboard::from_program("READ {cases.csv}\nMEANS Age").unwrap();
 		let mut cache = None;
-		let run = |cache: &mut _| dash.run_cached(dir.path(), cache).unwrap();
+		let run = |cache: &mut _| {
+			dash.run_cached(dir.path(), cache, epi_data::DateOrder::default()).unwrap()
+		};
 		let first = run(&mut cache);
 		assert_eq!(run(&mut cache).cards[0].text, first.cards[0].text);
 		std::fs::write(&path, "Age\n10\n20\n").unwrap();
