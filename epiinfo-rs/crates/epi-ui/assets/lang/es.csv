@@ -986,3 +986,13 @@ Compare all variables,Comparar todas las variables,review
 Source variable,Variable de origen,review
 New variable name,Nombre de la nueva variable,review
 Decimal places,Decimales,review
+Arrange,Organizar,review
+{n} selected,{n} seleccionados,review
+Line up left,Alinear a la izquierda,review
+Line up top,Alinear arriba,review
+Space evenly across,Espaciar en horizontal,review
+Space evenly down,Espaciar en vertical,review
+Same width as {name},Mismo ancho que {name},review
+Same height as {name},Misma altura que {name},review
+That arrangement would move a field outside the page.,La disposición colocaría un campo fuera de la página.,review
+That arrangement would overlap fields.,La disposición superpondría campos.,review

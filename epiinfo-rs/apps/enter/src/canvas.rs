@@ -185,7 +185,7 @@ impl Snap {
 	}
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Placement {
 	prompt: Pos2,
 	control: Pos2,
@@ -916,6 +916,10 @@ pub(super) enum Arrange {
 	Stack,
 	/// Align Selection on Row / Format > Alignment > As Table.
 	Row,
+	LineUp(bool),
+	SpaceEvenly(bool),
+	MatchWidth,
+	MatchHeight,
 	Width(bool),
 	Height(bool),
 	Size(bool),
@@ -1334,29 +1338,19 @@ pub(super) fn arrange(
 				};
 			}
 		}
-		Arrange::Width(max) | Arrange::Height(max) | Arrange::Size(max) => {
-			let pick = |a: f32, b: f32| if max { a.max(b) } else { a.min(b) };
-			let sized: Vec<_> = chosen
-				.iter()
-				.filter(|(i, _)| e.form.fields[*i].def.kind != FieldType::Label)
-				.collect();
-			let Some(target) = sized
-				.iter()
-				.map(|(_, p)| p.size)
-				.reduce(|a, b| vec2(pick(a.x, b.x), pick(a.y, b.y)))
-			else {
-				return Ok(());
-			};
-			for &&(i, at) in &sized {
-				let mut size = at.size;
-				if matches!(how, Arrange::Width(_) | Arrange::Size(_)) {
-					size.x = target.x;
-				}
-				if matches!(how, Arrange::Height(_) | Arrange::Size(_)) {
-					size.y = target.y;
-				}
-				changes.push((i, Placement { size, ..at }));
-			}
+		Arrange::LineUp(across) | Arrange::SpaceEvenly(across) => {
+			changes = line_or_space(
+				chosen,
+				across,
+				matches!(how, Arrange::SpaceEvenly(_)),
+			);
+		}
+		Arrange::Width(_)
+		| Arrange::Height(_)
+		| Arrange::Size(_)
+		| Arrange::MatchWidth
+		| Arrange::MatchHeight => {
+			changes = resize_selection(e, d, &chosen, how);
 		}
 		Arrange::Copy | Arrange::Cut => {
 			d.clipboard =
@@ -1371,8 +1365,138 @@ pub(super) fn arrange(
 		Arrange::Delete => return remove_selected(e, d, &chosen),
 		Arrange::Group => return make_group(e, d, page, page_id, &chosen),
 	}
+	if matches!(
+		how,
+		Arrange::LineUp(_)
+			| Arrange::SpaceEvenly(_)
+			| Arrange::MatchWidth | Arrange::MatchHeight
+	) {
+		changes.retain(|change| !placed.contains(change));
+		if let Some(message) = arrangement_problem(&e.form, page, &placed, &changes) {
+			d.message = tr(message).into();
+			return Ok(());
+		}
+		d.message.clear();
+	}
 	save_places(e, d, page, page_id, &changes)?;
 	e.reload()
+}
+
+fn line_or_space(
+	mut fields: Vec<(usize, Placement)>,
+	across: bool,
+	distribute: bool,
+) -> Vec<(usize, Placement)> {
+	let start = |p: Placement| if across { p.rect().left() } else { p.rect().top() };
+	let extent = |p: Placement| if across { p.rect().width() } else { p.rect().height() };
+	fields.sort_by(|a, b| start(a.1).total_cmp(&start(b.1)));
+	let mut next = start(fields[0].1);
+	let gap = if distribute && fields.len() > 1 {
+		let span = fields.iter().map(|(_, p)| start(*p) + extent(*p)).fold(next, f32::max)
+			- next;
+		(span - fields.iter().map(|(_, p)| extent(*p)).sum::<f32>())
+			/ (fields.len() - 1) as f32
+	} else {
+		0.0
+	};
+	for (_, at) in &mut fields {
+		let delta = next - start(*at);
+		*at = at.moved(if across { vec2(delta, 0.0) } else { vec2(0.0, delta) });
+		if distribute {
+			next += extent(*at) + gap;
+		}
+	}
+	fields
+}
+
+fn reference_box<'a>(
+	form: &Form,
+	selected: &[i64],
+	placed: &'a [(usize, Placement)],
+) -> Option<&'a (usize, Placement)> {
+	selected.iter().find_map(|id| {
+		placed.iter().find(|(i, _)| {
+			let field = &form.fields[*i];
+			field.field_id == *id && field.def.kind != FieldType::Label
+		})
+	})
+}
+
+fn resize_selection(
+	e: &Entry,
+	d: &Designer,
+	chosen: &[(usize, Placement)],
+	how: Arrange,
+) -> Vec<(usize, Placement)> {
+	let sized =
+		|| chosen.iter().filter(|(i, _)| e.form.fields[*i].def.kind != FieldType::Label);
+	let target = match how {
+		Arrange::MatchWidth | Arrange::MatchHeight => {
+			reference_box(&e.form, &d.selected, chosen).map(|(_, p)| p.size)
+		}
+		Arrange::Width(max) | Arrange::Height(max) | Arrange::Size(max) => {
+			let pick = |a: f32, b: f32| if max { a.max(b) } else { a.min(b) };
+			sized().map(|(_, p)| p.size)
+				.reduce(|a, b| vec2(pick(a.x, b.x), pick(a.y, b.y)))
+		}
+		_ => unreachable!("a size action"),
+	};
+	let Some(target) = target else { return Vec::new() };
+	sized().map(|&(i, at)| {
+		let mut size = at.size;
+		if matches!(how, Arrange::Width(_) | Arrange::Size(_) | Arrange::MatchWidth) {
+			size.x = target.x;
+		}
+		if matches!(how, Arrange::Height(_) | Arrange::Size(_) | Arrange::MatchHeight) {
+			size.y = target.y;
+		}
+		(i, Placement { size, ..at })
+	})
+	.collect()
+}
+
+fn arrangement_problem(
+	form: &Form,
+	page: Rect,
+	placed: &[(usize, Placement)],
+	changes: &[(usize, Placement)],
+) -> Option<&'static str> {
+	let overlap = |a: Rect, b: Rect| {
+		let size = a.intersect(b).size().max(Vec2::ZERO);
+		size.x * size.y
+	};
+	for &(i, after) in changes {
+		let before = placed.iter().find(|(j, _)| *j == i).expect("placed field").1;
+		let bounds = after.rect();
+		if !page.union(before.rect()).expand(0.01).contains_rect(bounds) {
+			return Some("That arrangement would move a field outside the page.");
+		}
+		for &(j, other) in placed {
+			if i == j {
+				continue;
+			}
+			let other_after =
+				changes.iter().find(|(k, _)| *k == j).map_or(other, |(_, p)| *p);
+			// The inside of a group box is available for questions.
+			let area = |k: usize, p: Placement| {
+				let rect = p.rect();
+				if form.fields[k].def.kind == FieldType::Group {
+					Rect::from_min_size(
+						rect.min,
+						vec2(rect.width(), p.label.y.min(rect.height())),
+					)
+				} else {
+					rect
+				}
+			};
+			if overlap(area(i, after), area(j, other_after))
+				> overlap(area(i, before), area(j, other)) + 0.01
+			{
+				return Some("That arrangement would overlap fields.");
+			}
+		}
+	}
+	None
 }
 
 /// Cut or delete selected fields that hold no data (one Undo step); fields
@@ -2707,6 +2831,53 @@ fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id:
 	}
 }
 
+fn toolbar_arrange(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
+	let _z = unzoomed();
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
+	let chosen = selection(e, d, &page_fields(&e.form, page_id, page));
+	if chosen.len() < 2 {
+		return;
+	}
+	let reference = reference_box(&e.form, &d.selected, &chosen);
+	let can_size = chosen
+		.iter()
+		.filter(|(i, _)| e.form.fields[*i].def.kind != FieldType::Label)
+		.count() >= 2;
+	let mut action = None;
+	ui.menu_button(tr("Arrange"), |ui| {
+		for (label, how, enabled) in [
+			("Line up left", Arrange::LineUp(true), true),
+			("Line up top", Arrange::LineUp(false), true),
+			("Space evenly across", Arrange::SpaceEvenly(true), chosen.len() > 2),
+			("Space evenly down", Arrange::SpaceEvenly(false), chosen.len() > 2),
+			("Same width as {name}", Arrange::MatchWidth, can_size),
+			("Same height as {name}", Arrange::MatchHeight, can_size),
+		] {
+			let label: String = reference.map_or_else(
+				|| tr(label).into(),
+				|(i, _)| {
+					let def = &e.form.fields[*i].def;
+					tr(label).replace(
+						"{name}",
+						if def.prompt.is_empty() {
+							&def.name
+						} else {
+							&def.prompt
+						},
+					)
+				},
+			);
+			if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+				action = Some(how);
+				ui.close();
+			}
+		}
+	});
+	if let Err(err) = action.map_or(Ok(()), |how| arrange(e, d, page_id, how)) {
+		d.message = err.to_string();
+	}
+}
+
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	ui.horizontal(|ui| {
 		ui.heading(&e.form.pages[d.page].name);
@@ -2741,13 +2912,14 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 		let hint = match d.selected.len() {
 			0 => tr("Right-click to add a field").to_string(),
 			1 => tr("1 selected · right-click for more").to_string(),
-			n => tr("{n} selected · right-click to align or size")
+			n => tr("{n} selected")
 				.replace("{n}", &n.to_string()),
 		};
 		ui.add(egui::Label::new(hint).truncate()).on_hover_text(tr(
 			"Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. \
 			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
 		));
+		toolbar_arrange(ui, e, d, page_id);
 	});
 }
 
@@ -4127,6 +4299,53 @@ mod tests {
 			x("Sex")
 		);
 		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn arrange_matches_first_box_and_refuses_overlap() {
+		let (path, mut e, page_id) = placed_project(
+			"arrange",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Sex", FieldType::Text, (0.4, 0.3)),
+				("Town", FieldType::Text, (0.64, 0.3)),
+			],
+		);
+		let mut town = e.form.field("Town").unwrap().clone();
+		e.project
+			.position_and_size(&mut town, (0.64, 0.3), (0.64, 0.33), (0.35, 0.03))
+			.unwrap();
+		e.reload().unwrap();
+		let mut d = Designer { selected: ids(&e, &["Town", "Age"]), ..Default::default() };
+		arrange(&mut e, &mut d, page_id, Arrange::MatchWidth).unwrap();
+		assert!((e.form.field("Age").unwrap().def.width - 0.35).abs() < 1e-6);
+		d.history.step(&mut e, false).unwrap();
+		d.selected = ids(&e, &["Sex", "Town"]);
+		arrange(&mut e, &mut d, page_id, Arrange::LineUp(true)).unwrap();
+		assert_eq!(d.message, "That arrangement would overlap fields.");
+		assert!(d.history.undo.is_empty());
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn arrange_spaces_edges_evenly() {
+		let field = |x, y, w| Placement {
+			prompt: pos2(x, y),
+			control: pos2(x, y),
+			size: vec2(w, 10.0),
+			label: Vec2::ZERO,
+			single: true,
+		};
+		let fields = vec![
+			(1, field(10.0, 20.0, 20.0)),
+			(2, field(40.0, 30.0, 10.0)),
+			(3, field(80.0, 40.0, 30.0)),
+		];
+		let spaced = line_or_space(fields.clone(), true, true);
+		assert_eq!(spaced[1].1.control, pos2(50.0, 30.0));
+		assert_eq!(spaced[2].1.control, fields[2].1.control);
+		let aligned = line_or_space(fields, false, false);
+		assert_eq!(aligned[2].1.control, pos2(80.0, 20.0));
 	}
 
 	#[test]
