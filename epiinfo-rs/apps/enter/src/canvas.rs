@@ -768,6 +768,7 @@ enum Step {
 pub struct History {
 	undo: Vec<Step>,
 	redo: Vec<Step>,
+	nudging: bool,
 }
 
 impl History {
@@ -782,16 +783,37 @@ impl History {
 		}
 	}
 
+	fn record_nudge(&mut self, pairs: Vec<(StoredField, StoredField)>) {
+		if let (true, Some(Step::Layout(previous))) = (self.nudging, self.undo.last_mut()) {
+			for (before, after) in pairs {
+				if let Some(pair) = previous
+					.iter_mut()
+					.find(|(f, _)| f.field_id == before.field_id)
+				{
+					pair.1 = after;
+				} else if before != after {
+					previous.push((before, after));
+				}
+			}
+			return;
+		}
+		let count = self.undo.len();
+		self.record_all(pairs);
+		self.nudging = self.undo.len() > count;
+	}
+
 	pub(super) fn added_question(&mut self, field: &StoredField) {
 		self.push(Step::Question(Box::new(field.clone())));
 	}
 
 	fn push(&mut self, step: Step) {
+		self.nudging = false;
 		self.undo.push(step);
 		self.redo.clear();
 	}
 
 	fn step(&mut self, e: &mut Entry, redo: bool) -> Result<(), epi_data::DataError> {
+		self.nudging = false;
 		let (from, to) = if redo {
 			(&mut self.redo, &mut self.undo)
 		} else {
@@ -1201,6 +1223,16 @@ fn save_places(
 	page_id: i64,
 	changes: &[(usize, Placement)],
 ) -> Result<(), epi_data::DataError> {
+	d.history.record_all(save_layout(e, page, page_id, changes)?);
+	Ok(())
+}
+
+fn save_layout(
+	e: &mut Entry,
+	page: Rect,
+	page_id: i64,
+	changes: &[(usize, Placement)],
+) -> Result<Vec<(StoredField, StoredField)>, epi_data::DataError> {
 	let mut pairs = Vec::new();
 	for &(i, at) in changes {
 		let before = e.form.fields[i].clone();
@@ -1219,8 +1251,7 @@ fn save_places(
 	}
 	let moved: Vec<i64> = changes.iter().map(|(i, _)| e.form.fields[*i].field_id).collect();
 	regroup(e, page, page_id, &moved, &mut pairs)?;
-	d.history.record_all(pairs);
-	Ok(())
+	Ok(pairs)
 }
 
 fn clamp01((x, y): (f64, f64)) -> (f64, f64) {
@@ -2724,8 +2755,108 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		band_select(ui, e, d, &response, &placed);
 		page_click(ui, e, d, &response, page, page_id);
 		page_menu(&response, e, d, page_id);
+		if (response.clicked()
+			|| response.drag_stopped()
+			|| g.click.is_some() || g.drag.is_some_and(|(_, _, _, done)| done))
+			&& !egui::Popup::is_any_open(ui.ctx())
+			&& !response.has_focus()
+		{
+			response.request_focus();
+			d.history.nudging = false;
+		}
 		handle_gestures(e, d, page, page_id, &placed, g);
+		nudge_input(ui, e, d, &response, page_id);
 	});
+}
+
+fn nudge_input(ui: &Ui, e: &mut Entry, d: &mut Designer, response: &egui::Response, page_id: i64) {
+	if !response.has_focus()
+		|| d.selected.is_empty()
+		|| d.tabs.next.is_some()
+		|| d.format.is_some()
+		|| egui::Popup::is_any_open(ui.ctx())
+	{
+		d.history.nudging = false;
+		return;
+	}
+	ui.memory_mut(|m| {
+		m.set_focus_lock_filter(
+			response.id,
+			egui::EventFilter {
+				horizontal_arrows: true,
+				vertical_arrows: true,
+				..Default::default()
+			},
+		)
+	});
+	let grid = d.grid.size.max(2.0);
+	let mut moves = Vec::new();
+	ui.input_mut(|input| {
+		input.events.retain(|event| {
+			let egui::Event::Key { key, pressed: true, modifiers, repeat, .. } = event
+			else {
+				return true;
+			};
+			if modifiers.ctrl || modifiers.command || modifiers.alt {
+				return true;
+			}
+			let direction = match key {
+				egui::Key::ArrowLeft => -Vec2::X,
+				egui::Key::ArrowRight => Vec2::X,
+				egui::Key::ArrowUp => -Vec2::Y,
+				egui::Key::ArrowDown => Vec2::Y,
+				_ => return true,
+			};
+			moves.push((direction * if modifiers.shift { grid } else { 1.0 }, *repeat));
+			false
+		})
+	});
+	if !moves.is_empty() {
+		// A key on the first focused frame may already have requested egui focus movement.
+		ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+	}
+	for (delta, repeat) in moves {
+		d.history.nudging &= repeat;
+		match nudge(e, d, page_id, delta) {
+			Ok(pairs) => d.history.record_nudge(pairs),
+			Err(err) => {
+				d.history.nudging = false;
+				d.message = err.to_string();
+				break;
+			}
+		}
+	}
+}
+
+fn nudge(
+	e: &mut Entry,
+	d: &Designer,
+	page_id: i64,
+	delta: Vec2,
+) -> Result<Vec<(StoredField, StoredField)>, epi_data::DataError> {
+	let _z = unzoomed();
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
+	let ids = with_members(&e.form, &d.selected);
+	let mut fields = page_fields(&e.form, page_id, page);
+	fields.retain(|(i, _)| ids.contains(&e.form.fields[*i].field_id));
+	let places: Vec<_> = fields.iter().map(|(_, at)| *at).collect();
+	let Some(bounds) = places.iter().map(Placement::rect).reduce(|a, b| a.union(b)) else {
+		return Ok(Vec::new());
+	};
+	let by = snapped(
+		page.union(bounds),
+		&places,
+		places[0],
+		delta,
+		Snap { on: false, ..Snap::of(d) },
+	);
+	if by == Vec2::ZERO {
+		return Ok(Vec::new());
+	}
+	for (_, at) in &mut fields {
+		*at = at.moved(by);
+	}
+	save_layout(e, page, page_id, &fields)
 }
 
 /// Where a quick-added question will go: its words (as typed in Properties)
@@ -4343,6 +4474,63 @@ mod tests {
 			x("Sex")
 		);
 		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn canvas_arrows_use_page_pixels_and_undo_a_held_key_together() {
+		let (path, mut e, page_id) =
+			placed_project("nudge", &[("Age", FieldType::Number, (0.1, 0.1))]);
+		let ctx = Context::default();
+		let mut d = Designer { zoom: Some(0.5), ..Default::default() };
+		d.grid.size = 12.0;
+		let field = e.form.field("Age").unwrap().clone();
+		frame(&ctx, &mut e, &mut d, vec![]);
+		let prompt = ctx
+			.read_response(
+				egui::Id::unique(("designer-field", page_id, field.field_id))
+					.with("Whole"),
+			)
+			.unwrap()
+			.rect
+			.center();
+		gesture(&ctx, &mut e, &mut d, prompt, prompt);
+		assert_eq!(d.selected, vec![field.field_id]);
+		let arrow = |pressed, modifiers| Event::Key {
+			key: egui::Key::ArrowRight,
+			physical_key: None,
+			pressed,
+			repeat: false,
+			modifiers,
+		};
+		let x = |e: &Entry| (e.form.field("Age").unwrap().def.left * PAGE.x as f64).round();
+		for _ in 0..3 {
+			frame(&ctx, &mut e, &mut d, vec![arrow(true, Default::default())]);
+		}
+		assert_eq!(x(&e), 81.0);
+		assert_eq!(d.history.undo.len(), 1);
+		frame(&ctx, &mut e, &mut d, vec![arrow(false, Default::default())]);
+		let shift = egui::Modifiers::SHIFT;
+		frame_with(&ctx, &mut e, &mut d, vec![arrow(true, shift)], shift);
+		assert_eq!(x(&e), 93.0);
+		assert_eq!(d.history.undo.len(), 2);
+		d.history.step(&mut e, false).unwrap();
+		assert_eq!(x(&e), 81.0);
+		d.history.step(&mut e, false).unwrap();
+		assert_eq!(e.form.field("Age"), Some(&field));
+
+		// An arrow in a focused text box must leave the selected field alone.
+		let input = RawInput {
+			events: vec![arrow(false, shift), arrow(true, Default::default())],
+			..Default::default()
+		};
+		ctx.run_ui(input, |ui| {
+			ui.text_edit_singleline(&mut String::from("Question")).request_focus();
+			designer(ui, &mut e, &mut d);
+		})
+		.textures_delta
+		.clear();
+		assert_eq!(e.form.field("Age"), Some(&field));
+		std::fs::remove_file(path).unwrap();
 	}
 
 	#[test]

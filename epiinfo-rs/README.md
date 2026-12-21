@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- In the Form Designer canvas, arrow keys nudge the selection by one page pixel, and Shift+arrow moves it one grid step.
+
 - Undo and Redo can remove and restore a just-added question in the Form Designer when it has no data or rules.
 
 - In the Form Designer, Arrange lines up selected fields, spaces them evenly, and matches their box sizes.
