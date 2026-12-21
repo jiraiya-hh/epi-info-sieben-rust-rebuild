@@ -91,6 +91,11 @@ fn row(html: &mut String, label: &str, guide: &str, description: &str, example: 
 
 fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
 	Some(match label {
+		"CLEANNAMES" => (
+			"CLEANNAMES",
+			"Read a dataset first. Names use lowercase ASCII letters, digits and underscores. A name beginning with a digit gets an x prefix. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names. In R: janitor::clean_names().",
+			"Epi Info 7 has no CLEANNAMES command.",
+		),
 		"READ" | "Combine files" => (
 			"READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]",
 			"List CSV and Excel files in record order, or use * and ? in a file name to take matching files in name order. SOURCE gives each row the file name without its extension. Headings match by name, ignoring case and extra spaces. FILL allows missing columns and converts conflicting types to text. Completely empty rows and columns, title rows above the headings, and repeated headings are reported. OUT leaves problem rows out, IN keeps them with a Problem column, and STOP ends the read. Use READ Problems to inspect them.",
@@ -229,7 +234,7 @@ fn reference() -> String {
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
 							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
-							| "Combine files"
+							| "Combine files" | "CLEANNAMES"
 					),
 				"Missing page for {label}"
 			);

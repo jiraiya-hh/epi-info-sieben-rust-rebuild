@@ -13,6 +13,7 @@ epi-graph.workspace = true
 epi-map.workspace = true
 epi-stats.workspace = true
 serde_json.workspace = true
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 epi-graph.workspace = true

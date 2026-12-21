@@ -304,6 +304,7 @@ pub enum Stmt {
 		patterns: Vec<String>,
 		keep: bool,
 	},
+	CleanNames,
 	RenameColumn {
 		from: String,
 		to: String,
@@ -982,6 +983,19 @@ impl Parser {
 		Ok(Stmt::SelectColumns { patterns, keep })
 	}
 
+	fn parse_columns_command(&mut self, command: &str) -> Result<Stmt, ParseError> {
+		match command {
+			"RESHAPE" => self.parse_reshape(),
+			"KEEP" | "DROP" => self.parse_select_columns(command == "KEEP"),
+			"CLEANNAMES" => {
+				self.end_line()?;
+				Ok(Stmt::CleanNames)
+			}
+			"RENAME" => self.parse_rename_column(),
+			_ => unreachable!("expected a column command"),
+		}
+	}
+
 	fn parse_rename_column(&mut self) -> Result<Stmt, ParseError> {
 		let from = self.ident("the current variable name")?;
 		if !self.is_kw("TO") {
@@ -1496,11 +1510,9 @@ impl Parser {
 				Ok(Stmt::Beep)
 			}
 			"SUMMARIZE" => self.summarize(line),
-			"RESHAPE" => self.parse_reshape(),
-			"KEEP" | "DROP" => {
-				self.parse_select_columns(cmd.eq_ignore_ascii_case("KEEP"))
+			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "RENAME" => {
+				self.parse_columns_command(&cmd.to_ascii_uppercase())
 			}
-			"RENAME" => self.parse_rename_column(),
 			"DISPLAY" => self.parse_display(line),
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),

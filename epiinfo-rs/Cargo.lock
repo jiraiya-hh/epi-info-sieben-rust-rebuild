@@ -1475,6 +1475,7 @@ dependencies = [
  "epi-map",
  "epi-stats",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

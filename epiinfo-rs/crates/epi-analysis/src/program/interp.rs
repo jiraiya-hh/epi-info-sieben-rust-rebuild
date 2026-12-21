@@ -1359,6 +1359,7 @@ impl Session {
 			}
 			ReadTable(_)
 			| SelectColumns { .. }
+			| CleanNames
 			| RenameColumn { .. }
 			| ReshapeLong { .. }
 			| ReshapeWide { .. }
@@ -1368,12 +1369,11 @@ impl Session {
 			| Write(_)
 			| Delete { .. }
 			| Undelete(_)
+			| Table1 { .. }
+			| Describe { .. }
+			| List { .. }
 			| Sort { .. }
 			| CancelSort => self.exec_dataset_statement(s)?,
-			Table1 { vars, by, median, pvalue } => {
-				self.cmd_table1(line, vars, by.as_deref(), *median, *pvalue)?
-			}
-			Describe { vars, by } => self.cmd_describe(line, vars, by.as_deref())?,
 			Means { var, by, weight, strata, out } => {
 				self.cmd_means(line, var, by, weight, strata, out)?
 			}
@@ -1383,7 +1383,6 @@ impl Session {
 			Graph(g) => self.cmd_graph(line, g)?,
 			CoxPh(spec) => self.cmd_cox_ph(line, spec)?,
 			Regress { .. } => self.cmd_regress_statement(s)?,
-			List { vars, except } => self.cmd_list(line, vars, except)?,
 			Typeout { text, style } => self.cmd_typeout(text, style),
 			Quit => self.cmd_quit(),
 			Header { level, text } => self.cmd_header(*level, text),
@@ -1423,10 +1422,16 @@ impl Session {
 		use Stmt::*;
 		let line = s.line;
 		match &s.stmt {
+			List { vars, except } => self.cmd_list(line, vars, except)?,
+			Describe { vars, by } => self.cmd_describe(line, vars, by.as_deref())?,
+			Table1 { vars, by, median, pvalue } => {
+				self.cmd_table1(line, vars, by.as_deref(), *median, *pvalue)?
+			}
 			ReadTable(name) => self.cmd_read_table(line, name)?,
 			SelectColumns { patterns, keep } => {
 				self.cmd_select_columns(line, patterns, *keep)?
 			}
+			CleanNames => self.cmd_clean_names(line)?,
 			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
 			ReshapeLong { vars, names, values, id } => {
 				let data = self.current(line)?;
@@ -3774,6 +3779,50 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_clean_names(&mut self, line: usize) -> Result<(), RunError> {
+		let data = self.data(line)?;
+		let reserved = self
+			.globals
+			.iter()
+			.map(|(name, _)| name.as_str())
+			.chain(self.global_kinds.iter().map(|(name, _)| name.as_str()))
+			.chain(self.groups.keys().map(String::as_str));
+		let names = super::clean::names(data, reserved);
+		let old = data.columns.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+		let mapping: std::collections::HashMap<_, _> =
+			old.iter().zip(&names).map(|(a, b)| (a.to_ascii_lowercase(), b)).collect();
+		let rename = |name: &mut String| {
+			if let Some(new) = mapping.get(&name.to_ascii_lowercase()) {
+				name.clone_from(new);
+			}
+		};
+		for (col, name) in self.data.as_mut().unwrap().columns.iter_mut().zip(&names) {
+			col.name.clone_from(name);
+		}
+		self.read_names.iter_mut().chain(&mut self.hidden).for_each(rename);
+		self.defined.iter_mut().for_each(|(name, _)| rename(name));
+		self.groups.values_mut().flatten().for_each(rename);
+		let report = Dataset {
+			columns: [("Old name", old), ("New name", names)]
+				.into_iter()
+				.map(|(name, values)| {
+					Column::new(
+						name,
+						ColumnData::Text(
+							values.into_iter().map(Some).collect(),
+						),
+					)
+				})
+				.collect(),
+		};
+		self.say(table_text(
+			&report,
+			&report.columns.iter().collect::<Vec<_>>(),
+			self.display_date_order,
+		));
+		Ok(())
+	}
+
 	fn cmd_rename_column(&mut self, line: usize, from: &str, to: &str) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let data = self.data(line)?;
@@ -4096,6 +4145,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Hide { .. } => "HIDE",
 		Stmt::SelectColumns { keep: true, .. } => "KEEP",
 		Stmt::SelectColumns { keep: false, .. } => "DROP",
+		Stmt::CleanNames => "CLEANNAMES",
 		Stmt::RenameColumn { .. } => "RENAME",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
 		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",

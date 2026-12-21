@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- CLEANNAMES standardises variable names and shows the old and new names.
+
 - REGRESS, LOGISTIC and MEANS keep wide numbers separated in their reports.
 - Stop interrupts running TABLES, MEANS and regression calculations.
 - Large stratified TABLES run faster and show Mantel–Haenszel limits by default. EXACT=ON requests exact adjusted odds-ratio limits.
