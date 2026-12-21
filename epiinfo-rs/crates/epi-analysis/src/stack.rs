@@ -39,7 +39,7 @@ fn file_name(path: &Path) -> String {
 	path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
-pub fn expand(path: PathBuf) -> Result<Vec<PathBuf>, String> {
+fn expand(path: PathBuf) -> Result<Vec<PathBuf>, String> {
 	let name = file_name(&path);
 	if !name.contains(['*', '?']) {
 		return Ok(vec![path]);
@@ -147,7 +147,7 @@ fn combined_kind(prior: Option<Kind>, next: Option<Kind>, fill: bool) -> Option<
 	}
 }
 
-pub fn differences(file: &str, schema: &Schema, expected: &Schema, fill: bool) -> Vec<String> {
+fn differences(file: &str, schema: &Schema, expected: &Schema, fill: bool) -> Vec<String> {
 	let mut notes = Vec::new();
 	for (name, kind) in expected {
 		match position(schema, name) {
@@ -173,12 +173,11 @@ pub fn differences(file: &str, schema: &Schema, expected: &Schema, fill: bool) -
 	notes
 }
 
-pub struct StackPlan {
-	pub files: Vec<(PathBuf, Input)>,
-	pub schemas: Vec<Schema>,
-	pub expected: Schema,
-	pub output: Schema,
-	pub columns: Schema,
+struct StackPlan {
+	files: Vec<(PathBuf, Input)>,
+	schemas: Vec<Schema>,
+	expected: Schema,
+	columns: Schema,
 }
 
 fn load_inputs(spec: &StackSpec, base: &Path) -> Result<Vec<(PathBuf, Input)>, String> {
@@ -216,17 +215,16 @@ fn load_inputs(spec: &StackSpec, base: &Path) -> Result<Vec<(PathBuf, Input)>, S
 	Ok(inputs)
 }
 
-pub fn plan(spec: &StackSpec, base: &Path) -> Result<StackPlan, String> {
+fn plan(spec: &StackSpec, base: &Path) -> Result<StackPlan, String> {
 	let inputs = load_inputs(spec, base)?;
 	let schemas: Vec<_> = inputs.iter().map(|(_, input)| schema_for(input)).collect();
 	let expected = combined_schema(&schemas, false);
-	let output = combined_schema(&schemas, spec.fill);
+	let mut names = combined_schema(&schemas, spec.fill);
 	let reserved = spec
 		.source
 		.iter()
 		.map(String::as_str)
 		.chain((spec.problems == Problems::In).then_some("Problem"));
-	let mut names = output.clone();
 	for name in reserved {
 		if position(&names, name).is_some() {
 			return Err(format!(
@@ -235,5 +233,19 @@ pub fn plan(spec: &StackSpec, base: &Path) -> Result<StackPlan, String> {
 		}
 		names.push((name.to_owned(), Some(Kind::Text)));
 	}
-	Ok(StackPlan { files: inputs, schemas, expected, output, columns: names })
+	Ok(StackPlan { files: inputs, schemas, expected, columns: names })
 }
+
+pub fn read(spec: &StackSpec, base: &Path) -> Result<StackResult, String> {
+	let plan = plan(spec, base)?;
+	let mut collector = rows::Collector::new(plan.columns);
+	for ((path, input), schema) in plan.files.into_iter().zip(plan.schemas) {
+		let file = file_name(&path);
+		let stem = path.file_stem().unwrap_or(path.as_os_str()).to_string_lossy();
+		let differences = differences(&file, &schema, &plan.expected, spec.fill);
+		collector.add(input, &schema, spec, file, &stem, differences);
+	}
+	Ok(collector.finish())
+}
+
+mod rows;
