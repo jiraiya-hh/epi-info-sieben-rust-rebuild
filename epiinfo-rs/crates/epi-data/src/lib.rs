@@ -15,6 +15,7 @@ pub mod open;
 pub use open::{field_groups, home, open, open_scoped, parts, programs, resolve, temp_dir};
 pub mod project;
 pub mod sqlite;
+pub mod stack_input;
 pub mod write;
 
 pub use date::{Date, DateOrder, DateTime};

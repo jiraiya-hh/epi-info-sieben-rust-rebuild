@@ -24,20 +24,7 @@ pub fn sheet_names(path: &Path) -> Result<Vec<String>, DataError> {
 
 /// Read one sheet (the first if `sheet` is `None`).
 pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Dataset, DataError> {
-	let mut wb = open_workbook_auto(path).map_err(err)?;
-	let name = match sheet {
-		Some(s) => wb
-			.sheet_names()
-			.into_iter()
-			.find(|n| n.eq_ignore_ascii_case(s))
-			.ok_or_else(|| DataError::Format(format!("no sheet called \"{s}\"")))?,
-		None => {
-			wb.sheet_names().into_iter().next().ok_or_else(|| {
-				DataError::Format("the workbook has no sheets".into())
-			})?
-		}
-	};
-	let range = wb.worksheet_range(&name).map_err(err)?;
+	let range = sheet_range(path, sheet)?;
 	let mut rows = range.rows();
 	let Some(header) = rows.next() else { return Ok(Dataset::default()) };
 
@@ -59,6 +46,38 @@ pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Dataset, DataError
 		columns.push(Column::new(name, column(col())));
 	}
 	Ok(Dataset { columns })
+}
+
+fn sheet_range(path: &Path, sheet: Option<&str>) -> Result<calamine::Range<Data>, DataError> {
+	let mut wb = open_workbook_auto(path).map_err(err)?;
+	let name = match sheet {
+		Some(s) => wb
+			.sheet_names()
+			.into_iter()
+			.find(|n| n.eq_ignore_ascii_case(s))
+			.ok_or_else(|| DataError::Format(format!("no sheet called \"{s}\"")))?,
+		None => {
+			wb.sheet_names().into_iter().next().ok_or_else(|| {
+				DataError::Format("the workbook has no sheets".into())
+			})?
+		}
+	};
+	wb.worksheet_range(&name).map_err(err)
+}
+
+pub(crate) fn stack_rows(
+	path: &Path,
+	sheet: Option<&str>,
+) -> Result<crate::stack_input::Rows, DataError> {
+	let range = sheet_range(path, sheet)?;
+	let start = range.start().map_or(0, |(row, _)| row as usize);
+	let leading = (1..=start).map(|line| (line, Vec::new()));
+	Ok(leading
+		.chain(range.rows().enumerate().map(|(i, row)| {
+			let cells = row.iter().map(cell_text).collect();
+			(start + i + 1, cells)
+		}))
+		.collect())
 }
 
 fn cell_text(c: &Data) -> Option<String> {

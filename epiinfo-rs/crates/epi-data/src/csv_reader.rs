@@ -55,7 +55,7 @@ fn unique_name(name: &str, i: usize) -> String {
 	}
 }
 
-fn is_missing(s: &str) -> bool {
+pub(crate) fn is_missing(s: &str) -> bool {
 	matches!(s, "" | "NA" | "." | "(.)")
 }
 
