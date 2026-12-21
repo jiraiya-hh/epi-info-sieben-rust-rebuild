@@ -21,6 +21,9 @@ sha1 = "0.10"
 flate2 = "1.1"
 roxmltree.workspace = true
 base64 = "0.22"
+tokio-postgres-rustls = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+webpki-roots = "1"
 
 [dev-dependencies]
 rusqlite.workspace = true
