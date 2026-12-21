@@ -1282,7 +1282,7 @@ impl App {
 		n: usize,
 		chart: &epi_graph::Chart,
 		run_id: u64,
-	) -> Option<egui::Image<'static>> {
+	) -> egui::Image<'static> {
 		let dark = ui.visuals().dark_mode;
 		let theme = if dark { epi_graph::Theme::Dark } else { epi_graph::Theme::Light };
 		let uri = format!(
@@ -1292,10 +1292,10 @@ impl App {
 		);
 		// built once: a map with its street tiles is large
 		if ui.ctx().try_load_bytes(&uri).is_ok() {
-			return Some(egui::Image::new(uri));
+			return egui::Image::new(uri);
 		}
 		let svg = epi_graph::svg(chart, theme, 900.0, 480.0);
-		Some(egui::Image::from_bytes(uri, svg.into_bytes()))
+		egui::Image::from_bytes(uri, svg.into_bytes())
 	}
 }
 
@@ -1820,16 +1820,15 @@ impl App {
 				ui.label(egui::RichText::new(t).small().weak());
 			}
 			Block::Graph(n) => {
-				if let Some(img) = graphs
-					.get(*n)
-					.and_then(|chart| Self::graph_image(ui, *n, chart, run_id))
-				{
+				if let Some(chart) = graphs.get(*n) {
+					let img = Self::graph_image(ui, *n, chart, run_id);
 					// the visible pane, not the scrollable width
 					let w = (ui.clip_rect().width() - 24.0).clamp(240.0, 900.0);
-					ui.add(img.fit_to_exact_size(egui::vec2(
+					let response = ui.add(img.fit_to_exact_size(egui::vec2(
 						w,
 						w * 480.0 / 900.0,
 					)));
+					epi_ui::map::facility_hover(response, chart);
 				}
 			}
 		}

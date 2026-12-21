@@ -884,7 +884,8 @@ impl App {
 								.into_bytes(),
 						)
 					};
-					ui.add(img.max_width(card_w - 26.0));
+					let response = ui.add(img.max_width(card_w - 26.0));
+					epi_ui::map::facility_hover(response, chart);
 				}
 				if (o.graphs.is_empty()
 					|| self.dash
@@ -2341,11 +2342,13 @@ fn nearest_rows(
 ) -> (bool, bool) {
 	let mut changed = false;
 	ui.label(tr("Straight-line distance in km"));
-	ui.horizontal(|ui| {
+	egui::Grid::new(("nearest_coordinates", i)).show(ui, |ui| {
 		ui.label(tr("Latitude"));
 		changed |= pick(ui, (i, "nearest-lat"), &mut n.lat, vars, false);
+		ui.end_row();
 		ui.label(tr("Longitude"));
 		changed |= pick(ui, (i, "nearest-lon"), &mut n.lon, vars, false);
+		ui.end_row();
 	});
 	let (edited, browse) = ui
 		.push_id("nearest", |ui| {

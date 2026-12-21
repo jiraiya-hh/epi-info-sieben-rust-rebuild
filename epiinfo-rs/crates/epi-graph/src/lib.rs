@@ -334,16 +334,27 @@ fn right_rounded(o: &mut String, x: f64, y: f64, w: f64, h: f64, fill: &str, tip
 	.unwrap();
 }
 
+fn title_height(c: &Chart) -> f64 {
+	if c.title.is_empty() {
+		20.0
+	} else {
+		44.0
+	}
+}
+
+fn has_series_legend(c: &Chart, names: &[String]) -> bool {
+	names.len() >= 2 || (!names.is_empty() && matches!(c.kind, Kind::Map(_)))
+}
+
 /// Title and (for two or more series) legend; returns the y where the plot
 /// may start.
 fn header(o: &mut String, c: &Chart, p: &Palette, width: f64, names: &[String]) -> f64 {
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
-	let mut top = 20.0;
+	let mut top = title_height(c);
 	if !c.title.is_empty() {
 		writeln!(o, r#"<text x="16" y="30" font-family="'Noto Sans', sans-serif" font-weight="600" font-size="18" fill="{}">{}</text>"#, p.ink, esc(&c.title)).unwrap();
-		top = 44.0;
 	}
-	if names.len() >= 2 || (!names.is_empty() && matches!(c.kind, Kind::Map(_))) {
+	if has_series_legend(c, names) {
 		let mut x = 16.0;
 		let y = top + 6.0;
 		for (i, n) in names.iter().enumerate() {
@@ -591,6 +602,33 @@ fn map_areas(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView, dark: boo
 	}
 }
 
+fn map_frame(c: &Chart, m: &MapPlot, width: f64, height: f64) -> [f64; 4] {
+	let class_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
+	let site_h = if m.sites.is_empty() { 0.0 } else { 18.0 };
+	let note_h = if m.note.is_empty() { 0.0 } else { 18.0 };
+	let legend_h = if has_series_legend(c, &m.groups) { 22.0 } else { 0.0 };
+	[
+		16.0,
+		title_height(c) + legend_h + 8.0,
+		width - 16.0,
+		height - 12.0 - class_h - site_h - note_h,
+	]
+}
+
+/// Facility under a point in the chart's SVG coordinates.
+pub fn facility_at(c: &Chart, size: (f64, f64), point: (f64, f64)) -> Option<&str> {
+	let Kind::Map(m) = &c.kind else { return None };
+	if m.sites.is_empty() {
+		return None;
+	}
+	let view = MapView::fit(map_bounds(m)?, map_frame(c, m, size.0, size.1), 1.0, (0.0, 0.0))?;
+	m.sites.iter().rev().find_map(|site| {
+		let (x, y) = view.screen(site.x, site.y);
+		((x - point.0).abs() <= 5.0 && (y - point.1).abs() <= 5.0)
+			.then_some(site.label.as_str())
+	})
+}
+
 /// Distance-zone outlines, under the points.
 fn map_rings(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView) {
 	for ring in &m.rings {
@@ -655,14 +693,10 @@ fn draw_map(
 	height: f64,
 ) {
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
-	let groups = &m.groups;
-	let head = header(o, c, p, width, groups);
-	let class_h = if m.classes.is_empty() { 0.0 } else { 26.0 };
+	header(o, c, p, width, &m.groups);
 	let site_h = if m.sites.is_empty() { 0.0 } else { 18.0 };
-	let legend_h = class_h + site_h;
 	let note_h = if m.note.is_empty() { 0.0 } else { 18.0 };
-	let (left, right, top, bottom) =
-		(16.0, width - 16.0, head + 8.0, height - 12.0 - legend_h - note_h);
+	let [left, top, right, bottom] = map_frame(c, m, width, height);
 	let Some(bounds) = map_bounds(m) else {
 		writeln!(
 			o,

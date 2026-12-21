@@ -9,6 +9,7 @@ pub mod icons;
 pub mod lang;
 pub mod launch;
 pub mod lifecycle;
+pub mod map;
 pub mod options;
 pub mod portable;
 pub mod recent;

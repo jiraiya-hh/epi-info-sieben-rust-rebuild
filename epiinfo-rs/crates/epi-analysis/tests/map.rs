@@ -299,7 +299,24 @@ fn facilities_on_points_and_shaded_areas() {
 		assert!(m.note.contains("1 facility without a valid location left out"));
 		let svg = epi_graph::svg(&s.graphs[i], epi_graph::Theme::Light, 900.0, 480.0);
 		assert_eq!(svg.matches("width=\"9\" height=\"9\"").count(), 2);
-		assert!(svg.contains("<title>West site</title>"));
+		let west =
+			svg.lines().find(|line| line.contains("<title>West site</title>")).unwrap();
+		let coord = |attr| {
+			west.split_once(attr)
+				.unwrap()
+				.1
+				.split('"')
+				.next()
+				.unwrap()
+				.parse::<f64>()
+				.unwrap()
+		};
+		let center = (coord(" x=\"") + 4.5, coord(" y=\"") + 4.5);
+		assert_eq!(
+			epi_graph::facility_at(&s.graphs[i], (900.0, 480.0), center),
+			Some("West site")
+		);
+		assert_eq!(epi_graph::facility_at(&s.graphs[i], (900.0, 480.0), (0.0, 0.0)), None);
 		assert!(svg.contains("Facilities (2)"));
 		assert_eq!(svg.contains("width=\"9\" height=\"9\" fill=\"#fff\""), fill);
 	}

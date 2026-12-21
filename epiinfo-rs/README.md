@@ -29,6 +29,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - The spreadsheet preview lists unused headings and skipped conditions.
 - Enter, Design form, Dashboard line lists, DISPLAY DBVARIABLES and DESCRIBE follow the Display date order.
 - DESCRIBE rounds the numeric summary to four decimal places so long Float values leave room for the histogram.
+- Hover over a facility square in Analysis or Dashboard maps to see its name.
+- Defined variables puts the Longitude picker on its own row so it fits the panel.
 
 ## Release notes for 0.1.20
 

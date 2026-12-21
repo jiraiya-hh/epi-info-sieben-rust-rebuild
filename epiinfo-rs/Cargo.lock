@@ -1537,6 +1537,7 @@ dependencies = [
  "eframe",
  "egui_extras",
  "epi-data",
+ "epi-graph",
  "raw-window-handle",
  "rfd",
  "serde",

@@ -16,6 +16,7 @@ eframe.workspace = true
 egui_extras = { workspace = true, features = ["svg"] }
 rfd.workspace = true
 epi-data.workspace = true
+epi-graph.workspace = true
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
