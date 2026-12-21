@@ -1535,6 +1535,7 @@ dependencies = [
  "flate2",
  "jetdb",
  "libc",
+ "percent-encoding",
  "postgres",
  "roxmltree 0.20.0",
  "rusqlite",

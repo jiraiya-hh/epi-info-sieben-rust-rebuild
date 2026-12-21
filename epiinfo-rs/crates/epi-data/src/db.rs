@@ -264,37 +264,7 @@ impl Db {
 	/// Connect to PostgreSQL: postgresql://user:password@host:port/database
 	/// (or postgresql:///database for this computer's server, as you).
 	pub fn postgres(url: &str) -> Result<Db, DataError> {
-		let mut cfg: postgres::Config = url.trim().parse().map_err(|e| {
-			DataError::Sql(format!("the database address is not right: {e}"))
-		})?;
-		if cfg.get_hosts().is_empty() {
-			// this computer: the usual socket folders, then TCP
-			for d in ["/var/run/postgresql", "/tmp"] {
-				if std::path::Path::new(d).exists() {
-					#[cfg(unix)]
-					cfg.host_path(d);
-				}
-			}
-			cfg.host("localhost");
-		}
-		if cfg.get_user().is_none() {
-			if let Some(u) =
-				std::env::var_os("USER").or_else(|| std::env::var_os("USERNAME"))
-			{
-				cfg.user(&u.to_string_lossy());
-			}
-		}
-		// a password kept out of programs: PostgreSQL's usual PGPASSWORD
-		if cfg.get_password().is_none() {
-			if let Some(pw) = std::env::var_os("PGPASSWORD") {
-				cfg.password(pw.to_string_lossy().as_bytes());
-			}
-		}
-		cfg.connect_timeout(std::time::Duration::from_secs(10));
-		cfg.application_name("Epi Info Sieben");
-		let c = cfg.connect(postgres::NoTls).map_err(|e| {
-			DataError::Sql(format!("could not connect to the database: {e}"))
-		})?;
+		let c = crate::postgres_security::connect(url)?;
 		Ok(Db { in_transaction: Cell::new(false), b: RefCell::new(Backend::Pg(c)) })
 	}
 
