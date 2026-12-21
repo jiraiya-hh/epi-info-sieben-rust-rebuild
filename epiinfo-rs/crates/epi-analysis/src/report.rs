@@ -534,7 +534,26 @@ impl FrequencyOutput {
 		}
 	}
 
-	/// Render the same frequency cells used by the on-screen table.
+	pub fn table1(start: usize, table: &crate::table1::Table1) -> Self {
+		let mut rows = vec![vec!["Variable".into()]];
+		rows[0].extend(table.columns.iter().cloned());
+		for row in &table.rows {
+			let mut cells = vec![row.label.clone()];
+			cells.extend(table.row_cells(row));
+			rows.push(cells);
+		}
+		Self {
+			range: start..start,
+			rows,
+			header_rows: vec![0],
+			missing: 0,
+			tail: String::new(),
+			statistic: String::new(),
+			web_table: true,
+		}
+	}
+
+	/// Render the same cells used by the on-screen table.
 	pub fn html_table(&self) -> String {
 		let mut html = String::from("<table>");
 		for (i, row) in self.rows.iter().enumerate() {

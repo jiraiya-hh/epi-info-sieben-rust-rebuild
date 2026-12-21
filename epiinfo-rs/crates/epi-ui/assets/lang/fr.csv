@@ -917,3 +917,7 @@ Could not make the forms: {error},Impossible de créer les formulaires : {error}
 Also bring in its {n} record(s),Importer aussi ses {n} enregistrements,review
 Not used: {items},Non utilisé: {items},review
 …and {n} more,…et {n} de plus,review
+Table 1,Tableau 1,review
+Summarise selected variables in a Table 1.,Résumer les variables sélectionnées dans un tableau 1.,review
+Overall,Ensemble,review
+Missing,Manquants,review

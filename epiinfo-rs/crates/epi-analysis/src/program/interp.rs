@@ -1229,7 +1229,11 @@ impl Session {
 	}
 
 	fn say(&mut self, text: impl AsRef<str>) {
-		self.output.push_str(text.as_ref());
+		self.say_with_html(text.as_ref(), None);
+	}
+
+	fn say_with_html(&mut self, text: &str, html_fragment: Option<&str>) {
+		self.output.push_str(text);
 		if let Some(p) = &self.route {
 			use std::io::Write;
 			let html = matches!(
@@ -1239,16 +1243,20 @@ impl Session {
 					.as_deref(),
 				Some("html" | "htm")
 			);
-			let t = text.as_ref();
 			let chunk = if html {
-				format!(
-					"<pre>{}</pre>\n",
-					t.replace('&', "&amp;")
-						.replace('<', "&lt;")
-						.replace('>', "&gt;")
+				html_fragment.map_or_else(
+					|| {
+						format!(
+							"<pre>{}</pre>\n",
+							text.replace('&', "&amp;")
+								.replace('<', "&lt;")
+								.replace('>', "&gt;")
+						)
+					},
+					str::to_owned,
 				)
 			} else {
-				t.to_string()
+				text.to_owned()
 			};
 			if let Ok(mut f) =
 				std::fs::OpenOptions::new().create(true).append(true).open(p)
@@ -2300,9 +2308,16 @@ impl Session {
 			self.display_date_order,
 		)
 		.map_err(|message| RunError { line, message })?;
-		self.say(format!("\nTable 1\nVariable\t{}\n", table.columns.join("\t")));
-		for row in &table.rows {
-			self.say(format!("{}\t{}\n", row.label, table.row_cells(row).join("\t")));
+		self.say("\nTable 1\n");
+		let mut output = report::FrequencyOutput::table1(self.output.len(), &table);
+		let plain =
+			output.rows.iter().map(|row| row.join("\t")).collect::<Vec<_>>().join("\n")
+				+ "\n";
+		let routed_html = self.route.as_ref().map(|_| output.html_table());
+		self.say_with_html(&plain, routed_html.as_deref());
+		output.range.end = self.output.len();
+		if let Some(tables) = &mut self.frequency_output {
+			tables.push(output);
 		}
 		Ok(())
 	}

@@ -42,6 +42,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Design form keeps long prompts visible when they overlap their inputs.
 - Design form highlights fields selected in the outline and brings them into view.
 - Analysis gives the program hint its own row above the editor.
+- Analysis TABLE1 summarises selected variables overall and by group, with optional p-values.
 
 ## Release notes for 0.1.20
 

@@ -43,6 +43,7 @@ const ADDED_IN_SIEBEN: &str = "Not in Epi Info 7 — added in Sieben";
 
 const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Describe", ADDED_IN_SIEBEN),
+	("Table 1", ADDED_IN_SIEBEN),
 	("Hide", "Not in Epi Info 7 — added in Sieben. Hides variables from wildcard output."),
 	("Unhide", "Not in Epi Info 7 — added in Sieben. Restores variables to wildcard output."),
 	("Box Plot", ADDED_IN_SIEBEN),
@@ -116,6 +117,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		"Statistics",
 		&[
 			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
+			("TABLE1", "Summarise selected variables in a Table 1.", "TABLE1 Age Sex Occupation FeverTemp BY ILL\nTABLE1 Age Sex BY ILL STATISTIC=MEDIAN PVALUE", "TABLE1 <variable> BY <group>"),
 			("FREQ", "Count the records for each value.", "FREQ Age", "FREQ <variable>"),
 			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
 			("MEANS", "Compare group averages.", "MEANS Age Sex", "MEANS <variable> GROUP"),
@@ -1320,7 +1322,7 @@ fn needs_data(stmt: &epi_analysis::program::Stmt) -> bool {
 			| Merge { .. } | Relate { .. }
 			| Write { .. } | CoxPh { .. }
 			| Regress { .. } | List { .. }
-			| Sort { .. }
+			| Sort { .. } | Table1 { .. }
 	)
 }
 
@@ -2285,6 +2287,7 @@ fn tree_name(label: &str) -> &str {
 		"RECODE" => "Recode",
 		"DISPLAY" => "Display",
 		"DESCRIBE" => "Describe",
+		"TABLE1" => "Table 1",
 		"HIDE" => "Hide",
 		"UNHIDE" => "Unhide",
 		"SELECT" => "Select",
@@ -2331,7 +2334,7 @@ fn command_group(
 	for (label, help, example, template) in cmds {
 		let name = tree_name(label);
 		let row = ui.selectable_label(false, tr(name)).on_hover_ui(|ui| {
-			ui.label(*help);
+			ui.label(tr(help));
 			ui.monospace(*example);
 		});
 		new_badge(ui, &row, name);
@@ -2694,6 +2697,22 @@ mod tests {
 			html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>"),
 			"{html}"
 		);
+	}
+
+	#[test]
+	fn table1_output_page_uses_a_table() {
+		let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../crates/epi-analysis/tests/cases.csv");
+		let mut app = App::new(None, None);
+		app.run_history_example(&format!(
+			"READ {{{}}}\nSELECT AGE >= 18\nTABLE1 VILLAGE BY ILL PVALUE",
+			cases.display()
+		));
+		let html = output_html("Table 1", &app.output, &[], "");
+		assert!(html.contains("<table><tr><th>Variable</th>"), "{html}");
+		assert!(html.contains("<th>Overall</th><th>p-value</th>"), "{html}");
+		assert!(html.contains("<tr><td>VILLAGE</td>"), "{html}");
+		assert!(html.contains("<tr><td>N</td><td>1</td><td>2</td><td>3</td>"), "{html}");
 	}
 
 	#[test]
