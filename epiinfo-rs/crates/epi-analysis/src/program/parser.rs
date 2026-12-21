@@ -131,6 +131,7 @@ pub enum Stmt {
 		what: Option<String>,
 		line: usize,
 	},
+	ReadStack(crate::stack::StackSpec),
 	/// SELECT expr; SELECT alone cancels the selection
 	Select(Option<Expr>),
 	Execute(crate::desktop::Launch),
@@ -2643,6 +2644,58 @@ impl Parser {
 			self.rest_of_line();
 			return Ok(Stmt::ReadTable(name));
 		}
+		let (path, what) = self.read_file(line)?;
+		let pattern = !epi_data::db::is_url(&path)
+			&& path.rsplit(['/', '\\'])
+				.next()
+				.is_some_and(|file| file.contains(['*', '?']));
+		let is_stack =
+			pattern || matches!(
+				self.peek(),
+				Some(Token { tok: Tok::Brace(_) | Tok::Str(_), .. })
+			) || ["SOURCE", "FILL", "PROBLEMS"].iter().any(|option| self.is_kw(option));
+		if !is_stack {
+			self.rest_of_line(); // legacy file options
+			return Ok(Stmt::Read { path, what, line });
+		}
+		let mut spec =
+			crate::stack::StackSpec { files: vec![(path, what)], ..Default::default() };
+		while matches!(self.peek(), Some(Token { tok: Tok::Brace(_) | Tok::Str(_), .. })) {
+			spec.files.push(self.read_file(line)?);
+		}
+		while !self.at_eol() {
+			if self.is_kw("FILL") {
+				self.pos += 1;
+				spec.fill = true;
+			} else if self.is_kw("SOURCE") {
+				self.pos += 1;
+				self.expect_op("=")?;
+				spec.source = Some(self.ident("a column name for SOURCE")?);
+			} else if self.is_kw("PROBLEMS") {
+				self.pos += 1;
+				self.expect_op("=")?;
+				let value = self.ident("OUT, IN or STOP")?;
+				use crate::stack::Problems;
+				spec.problems = match value.to_ascii_uppercase().as_str() {
+					"OUT" => Problems::Out,
+					"IN" => Problems::In,
+					"STOP" => Problems::Stop,
+					_ => {
+						return Err(self.err_at(
+							line,
+							"PROBLEMS needs OUT, IN or STOP".into(),
+						))
+					}
+				};
+			} else {
+				return Err(self.err("Expected SOURCE=, FILL or PROBLEMS="));
+			}
+		}
+		self.skip_newlines();
+		Ok(Stmt::ReadStack(spec))
+	}
+
+	fn read_file(&mut self, line: usize) -> Result<(String, Option<String>), ParseError> {
 		let path = match self.next() {
 			Some(Tok::Brace(s)) | Some(Tok::Str(s)) => s,
 			_ => {
@@ -2665,8 +2718,7 @@ impl Parser {
 		} else {
 			None
 		};
-		self.rest_of_line(); // e.g. file options
-		Ok(Stmt::Read { path, what, line })
+		Ok((path, what))
 	}
 
 	/// DEFINE (one arm of `statement`).

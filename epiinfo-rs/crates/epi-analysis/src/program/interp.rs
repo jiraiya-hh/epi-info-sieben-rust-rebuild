@@ -1298,6 +1298,7 @@ impl Session {
 		let fail = |message: String| RunError { line, message };
 		match &s.stmt {
 			Read { path, what, .. } => self.cmd_read(line, path, what)?,
+			ReadStack(spec) => self.cmd_read_stack(line, spec)?,
 			Select(None) => self.cancel_select(),
 			Select(Some(e)) => self.cmd_select(line, e)?,
 			Execute(launch) => self.cmd_execute(line, launch)?,
@@ -1691,6 +1692,65 @@ impl Session {
 			None => file.into_owned(),
 		});
 		self.source_file = Some(p);
+		self.defined.clear();
+		Ok(())
+	}
+
+	fn cmd_read_stack(
+		&mut self,
+		line: usize,
+		spec: &crate::stack::StackSpec,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let result = crate::stack::read(spec, &self.base_dir).map_err(fail)?;
+		let differences = result
+			.files
+			.iter()
+			.flat_map(|f| &f.differences)
+			.cloned()
+			.collect::<Vec<_>>();
+		if !spec.fill && !differences.is_empty() {
+			return Err(fail(differences.join("; ")));
+		}
+		let problem_count = result.problems.rows();
+		self.tables.retain(|(name, _)| !name.eq_ignore_ascii_case("Problems"));
+		self.tables.push(("Problems".into(), result.problems));
+		for note in differences.iter().chain(result.files.iter().flat_map(|f| &f.notes)) {
+			self.say(format!("  {note}\n"));
+		}
+		if problem_count > 0 && spec.problems == crate::stack::Problems::Stop {
+			return Err(fail(format!("READ stopped: {problem_count} problem row(s). Use READ Problems to see them.")));
+		}
+		if problem_count > 0 {
+			let action = if spec.problems == crate::stack::Problems::In {
+				"kept"
+			} else {
+				"left out"
+			};
+			self.say(format!("  {problem_count} problem row(s) {action}. Use READ Problems to see them.\n"));
+		}
+		let counts = result
+			.files
+			.iter()
+			.map(|f| {
+				let stem = Path::new(&f.file)
+					.file_stem()
+					.unwrap_or(f.file.as_ref())
+					.to_string_lossy();
+				format!("{stem} {}", vb_group(f.records as f64, 0))
+			})
+			.collect::<Vec<_>>()
+			.join(", ");
+		let file_count = result.files.len();
+		let label = if file_count == 1 { "file" } else { "files" };
+		self.say(format!(
+			"\n  READ {file_count} {label}: {} records ({counts})\n",
+			vb_group(result.data.rows() as f64, 0)
+		));
+		self.new_data(result.data);
+		self.data_name = Some("Combined files".into());
+		self.source_file = None;
+		self.last_read = None;
 		self.defined.clear();
 		Ok(())
 	}
@@ -2184,6 +2244,11 @@ impl Session {
 		));
 		self.new_data(d);
 		self.data_name = Some(name.to_string());
+		if name.eq_ignore_ascii_case("Problems") {
+			self.source_file = None;
+			self.last_read = None;
+			self.defined.clear();
+		}
 		Ok(())
 	}
 
@@ -3925,7 +3990,7 @@ impl Session {
 /// The EI7 command a statement came from, for error messages.
 fn command_name(s: &Stmt) -> &'static str {
 	match s {
-		Stmt::Read { .. } => "READ",
+		Stmt::Read { .. } | Stmt::ReadStack(_) => "READ",
 		Stmt::Select(_) => "SELECT",
 		Stmt::Execute(_) => "EXECUTE",
 		Stmt::DeleteFile(..) => "DELETE FILE",

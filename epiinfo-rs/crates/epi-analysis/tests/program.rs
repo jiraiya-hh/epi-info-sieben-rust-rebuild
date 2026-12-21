@@ -710,3 +710,34 @@ fn means_reports_tukey_hsd() {
 	let table = epi_analysis::report::FrequencyOutput::means(0..0, &result);
 	assert!(table.rows.iter().any(|row| row[0] == "b - a" && row[4].starts_with("0.1263")));
 }
+#[test]
+fn combine_program_checks_columns_and_saves_problems() {
+	let dir = setup("stack-program");
+	std::fs::write(dir.join("a.csv"), "Age,Result\n19,positive\n").unwrap();
+	std::fs::write(dir.join("b.csv"), "Age\n45\n").unwrap();
+	let mut s = Session::new(&dir);
+	let error = s.run(&parse("READ {a.csv} {b.csv}").unwrap()).unwrap_err();
+	assert!(error.message.contains("b.csv has no column Result"), "{error}");
+	s.run(&parse("READ {a.csv} {b.csv} FILL SOURCE=Clinic").unwrap()).unwrap();
+	assert!(s.output.contains("READ 2 files: 2 records (a 1, b 1)"), "{}", s.output);
+	assert!(s.data.as_ref().unwrap().column("Result").unwrap().data.is_missing(1));
+
+	std::fs::write(dir.join("b.csv"), "Age,Result\n21,positive\nF,negative\n22,positive\n")
+		.unwrap();
+	let error = s.run(&parse("READ {a.csv} {b.csv} PROBLEMS=STOP").unwrap()).unwrap_err();
+	assert!(error.message.contains("1 problem row"), "{error}");
+	assert_eq!(s.data.as_ref().unwrap().rows(), 2);
+	s.run(&parse("READ Problems\nWRITE \"Excel\" {problems.xlsx} *").unwrap()).unwrap();
+	assert_eq!(numbers(&s, "Row"), vec![Some(3.0)]);
+	assert!(dir.join("problems.xlsx").is_file());
+	assert!(parse("READ {a.csv} PROBLEMS=MAYBE").is_err());
+}
+
+#[test]
+fn combine_program_reads_the_named_sheet() {
+	let dir = setup("stack-excel");
+	std::fs::write(dir.join("cases.csv"), "Age,Result\n19,positive\n").unwrap();
+	let s = run(&dir, "READ {cases.csv}\nWRITE \"Excel\" {clinic1.xlsx}:Cases *\nWRITE \"Excel\" {clinic2.xlsx}:Cases *\nREAD {clinic?.xlsx}:Cases SOURCE=Clinic");
+	assert_eq!(s.data.as_ref().unwrap().rows(), 2);
+	assert!(s.output.contains("READ 2 files: 2 records"), "{}", s.output);
+}
