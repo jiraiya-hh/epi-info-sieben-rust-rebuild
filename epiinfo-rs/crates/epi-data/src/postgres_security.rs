@@ -190,6 +190,12 @@ pub(crate) fn connect(address: &str) -> Result<postgres::Client, DataError> {
 
 fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataError {
 	if let Some(problem) = error.as_db_error() {
+		// pg_hba "hostnossl ... reject" also answers 28000; its message ends "no encryption".
+		if problem.code().code().starts_with("28")
+			&& problem.message().contains("no encryption")
+		{
+			return sql("The server accepts only encrypted connections. Under Security, choose Encrypted (recommended).");
+		}
 		if problem.code().code().starts_with("28") {
 			return sql(
 				"The server refused the sign-in. Check the user name and password.",
@@ -204,7 +210,7 @@ fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataErro
 	let mut source = std::error::Error::source(error);
 	while let Some(cause) = source {
 		if cause.to_string() == "server does not support TLS" {
-			return sql("The server does not accept encrypted connections. Ask its manager to turn on SSL, or add ?sslmode=disable only on a trusted local network.");
+			return sql("The server does not accept encrypted connections. Ask its manager to turn on SSL, or under Security choose Not encrypted, only on a trusted local network.");
 		}
 		if is_certificate_error(cause) {
 			let hosts = cfg
