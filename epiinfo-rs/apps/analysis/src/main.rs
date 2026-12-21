@@ -1427,25 +1427,8 @@ fn output_html(
 					));
 					continue;
 				}
-				body.push_str("<div class=\"out\"><table>");
-				for (i, row) in t.rows.iter().enumerate() {
-					let tag = if i == 0 { "th" } else { "td" };
-					body.push_str("<tr>");
-					for cell in row {
-						body.push_str(&format!(
-							"<{tag}>{}</{tag}>",
-							esc(cell)
-						));
-					}
-					body.push_str("</tr>");
-				}
-				body.push_str("</table>");
-				if t.missing > 0 {
-					body.push_str(&format!(
-						"<p>{} missing, excluded</p>",
-						t.missing
-					));
-				}
+				body.push_str("<div class=\"out\">");
+				body.push_str(&t.html_table());
 				body.push_str(&format!(
 					"</div><details><summary>Plain text</summary><pre>{}</pre></details>",
 					esc(plain)

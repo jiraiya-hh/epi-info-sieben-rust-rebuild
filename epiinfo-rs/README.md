@@ -23,6 +23,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Enter flags impossible dates when you leave the box on both form layouts.
 - On macOS, Cmd-Q uses the same close checks as the window button, and Cmd-W works with a Dashboard button focused.
 - Dashboard asks about unsaved changes when closing on macOS.
+- Dashboard web pages show the same exact 95% frequency limits as the cards.
 
 ## Release notes for 0.1.20
 

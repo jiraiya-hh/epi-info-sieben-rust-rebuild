@@ -1923,6 +1923,27 @@ fn clock() -> String {
 	t.split(' ').nth(1).unwrap_or(&t).to_string()
 }
 
+/// Keep surrounding report text while rendering frequency tables from their cells.
+fn card_report_html(out: &model::CardOut, esc: impl Fn(&str) -> String) -> String {
+	use std::fmt::Write as _;
+
+	let mut html = String::new();
+	let mut start = 0;
+	for table in out.frequencies.iter().filter(|table| table.web_table) {
+		let prefix = &out.text[start..table.range.start];
+		if !prefix.trim().is_empty() {
+			write!(html, "<pre>{}</pre>", esc(prefix)).unwrap();
+		}
+		html.push_str(&table.html_table());
+		start = table.range.end;
+	}
+	let tail = &out.text[start..];
+	if !tail.trim().is_empty() {
+		write!(html, "<pre>{}</pre>", esc(tail)).unwrap();
+	}
+	html
+}
+
 /// The dashboard as one web page: cards in a grid, charts as pictures.
 fn page_html(d: &Dashboard, r: &Results) -> String {
 	let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
@@ -1949,7 +1970,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 			));
 		}
 		if (o.graphs.is_empty() || c.shows_graph_text()) && !o.text.is_empty() {
-			body.push_str(&format!("<pre>{}</pre>", esc(&o.text)));
+			body.push_str(&card_report_html(o, esc));
 		}
 		body.push_str("</section>\n");
 	}
@@ -1964,7 +1985,7 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 		format!(" · filter: {}", esc(d.filter.trim()))
 	};
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }}\n@media print, (max-width: 899px) {{ .grid {{ grid-template-columns: 1fr; }} .grid section {{ grid-column: 1 !important; }} }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Dashboard</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; margin: 24px auto; padding: 0 16px; max-width: 1400px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; margin-bottom: 4px; }}\n.meta {{ color:#52514e; font-size: 13px; margin-bottom: 18px; }}\n.grid {{ display:grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }}\n@media print, (max-width: 899px) {{ .grid {{ grid-template-columns: 1fr; }} .grid section {{ grid-column: 1 !important; }} }}\nsection {{ border: 1px solid #e1e0d9; border-radius: 8px; padding: 12px 14px; background: #fff; overflow-x: auto; }}\nh2 {{ font-size: 15px; margin: 0 0 8px; }}\npre {{ font-size: 12px; line-height: 1.35; margin: 0; }}\ntable {{ border-collapse: collapse; width: 100%; font-size: 13px; }}\nth, td {{ padding: 4px 8px; border-bottom: 1px solid #e1e0d9; text-align: right; }}\nth:first-child, td:first-child {{ text-align: left; }}\nfigure {{ margin: 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.error {{ color:#c0392b; }}\n</style></head><body>\n<h1>Dashboard</h1>\n<p class=\"meta\">{} · {} of {} records{} · {}</p>\n<div class=\"grid\">\n{body}</div>\n</body></html>\n",
 		esc(&source),
 		r.shown,
 		r.total,
@@ -2523,6 +2544,28 @@ mod tests {
 		assert!(html.contains("grid-column: 8 / span 5"));
 		assert!(html.contains("@media print, (max-width: 899px)"));
 		assert!(html.contains("4 of 4 records"));
+	}
+
+	#[test]
+	fn web_frequency_uses_the_cards_exact_limits_above_the_classic_cutoff() {
+		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+		let csv = format!("Sex\nF\n{}", "M\n".repeat(299));
+		std::fs::write(dir.path().join("cases.csv"), csv).unwrap();
+		let d = Dashboard {
+			source: "cases.csv".into(),
+			cards: vec![Card { a: "Sex".into(), ..Card::new(Kind::Frequency) }],
+			..Default::default()
+		};
+		let r = d.run(dir.path()).unwrap();
+		let table = &r.cards[0].frequencies[0];
+		assert_eq!(table.rows[0][4..], ["Exact 95% lower", "Exact 95% upper"]);
+		assert_eq!(table.rows[1][0], "F");
+		assert_eq!(table.rows[1][4..], ["0.01%", "1.84%"]);
+
+		let html = page_html(&d, &r);
+		assert!(html.contains("<th>Exact 95% lower</th><th>Exact 95% upper</th>"));
+		assert!(html.contains("<td>0.01%</td><td>1.84%</td></tr>"));
+		assert!(!html.contains("Wilson"));
 	}
 
 	#[test]

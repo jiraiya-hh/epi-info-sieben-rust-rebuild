@@ -534,6 +534,28 @@ impl FrequencyOutput {
 		}
 	}
 
+	/// Render the same frequency cells used by the on-screen table.
+	pub fn html_table(&self) -> String {
+		let mut html = String::from("<table>");
+		for (i, row) in self.rows.iter().enumerate() {
+			let tag = if self.header_rows.contains(&i) { "th" } else { "td" };
+			html.push_str("<tr>");
+			for cell in row {
+				let text = cell
+					.replace('&', "&amp;")
+					.replace('<', "&lt;")
+					.replace('>', "&gt;");
+				write!(html, "<{tag}>{text}</{tag}>").unwrap();
+			}
+			html.push_str("</tr>");
+		}
+		html.push_str("</table>");
+		if self.missing > 0 {
+			write!(html, "<p>{} missing, excluded</p>", self.missing).unwrap();
+		}
+		html
+	}
+
 	pub fn means(range: std::ops::Range<usize>, m: &MeansResult) -> Self {
 		let title = format!(
 			"{} {}",
