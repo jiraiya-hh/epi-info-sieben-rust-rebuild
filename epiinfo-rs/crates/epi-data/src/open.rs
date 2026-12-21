@@ -20,6 +20,9 @@ pub fn field_groups(
 	path: &Path,
 	form: &str,
 ) -> Result<std::collections::HashMap<String, Vec<String>>, DataError> {
+	if crate::db::is_url(&path.to_string_lossy()) {
+		return crate::sqlite::field_groups(path, form);
+	}
 	let ext =
 		path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
 	match ext.as_str() {
@@ -29,9 +32,6 @@ pub fn field_groups(
 			crate::sqlite::field_groups(project.sqlite_file(), form)
 		}
 		"db" | "sqlite" | "sqlite3" => crate::sqlite::field_groups(path, form),
-		_ if crate::db::is_url(&path.to_string_lossy()) => {
-			crate::sqlite::field_groups(path, form)
-		}
 		_ => Ok(Default::default()),
 	}
 }

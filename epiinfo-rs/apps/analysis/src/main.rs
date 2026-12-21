@@ -368,6 +368,35 @@ struct Screenshot {
 	done: Arc<AtomicBool>,
 }
 
+/// Keep credentials out of saved and recovery programs. READ and the other
+/// file commands accept addresses in braces or double quotes.
+fn program_for_storage(program: &str) -> String {
+	let mut saved = String::new();
+	let mut rest = program;
+	while let Some(start) = rest.find(['{', '"']) {
+		let close = if rest.as_bytes()[start] == b'{' { '}' } else { '"' };
+		saved.push_str(&rest[..=start]);
+		rest = &rest[start + 1..];
+		if !epi_data::db::is_url(rest) {
+			continue;
+		}
+		let end = rest.find([close, '\r', '\n']).unwrap_or(rest.len());
+		saved.push_str(&epi_data::postgres_security::stored_address(&rest[..end]));
+		rest = &rest[end..];
+	}
+	saved.push_str(rest);
+	saved
+}
+
+#[test]
+fn saved_program_removes_database_passwords() {
+	let source = "READ {postgresql://staff:secret@clinic.example/cases?sslmode=verify-full}:Cases\nREAD \"postgresql://clinic.example/cases?password=secret\"\nLIST *\n";
+	assert_eq!(
+		program_for_storage(source),
+		"READ {postgresql://staff@clinic.example/cases?sslmode=verify-full}:Cases\nREAD \"postgresql://clinic.example/cases?sslmode=require\"\nLIST *\n"
+	);
+}
+
 fn new_session(base: PathBuf) -> Session {
 	let defaults = epi_ui::settings::Defaults::load();
 	let mut session = Session::new(base);
@@ -508,7 +537,7 @@ impl App {
 				"Type a file name (e.g. outbreak.pgm) in the box first.".into();
 			return false;
 		}
-		match std::fs::write(self.path.trim(), &self.program) {
+		match std::fs::write(self.path.trim(), program_for_storage(&self.program)) {
 			Ok(()) => {
 				self.status = format!("Saved {}", self.path.trim());
 				self.saved_program.clone_from(&self.program);
@@ -543,7 +572,8 @@ impl App {
 			if let Some(dir) = file.parent() {
 				let _ = std::fs::create_dir_all(dir);
 			}
-			self.owns_recovery = std::fs::write(&file, &self.program).is_ok();
+			self.owns_recovery =
+				std::fs::write(&file, program_for_storage(&self.program)).is_ok();
 		} else if std::mem::take(&mut self.owns_recovery) {
 			let _ = std::fs::remove_file(&file);
 		}
@@ -702,9 +732,9 @@ impl App {
 			started: epi_data::DateTime::local_now(),
 			first_command: first_line.map_or_else(
 				|| "Empty program".into(),
-				|line| line.trim().chars().take(100).collect(),
+				|line| program_for_storage(line).trim().chars().take(100).collect(),
 			),
-			source: src.to_owned(),
+			source: program_for_storage(src),
 		});
 		let program = match program {
 			Ok(p) => p,
@@ -791,7 +821,8 @@ impl App {
 		let Ok(result) = run.done.try_recv() else { return };
 		// the file read: offered next time, and on the start window's list
 		if let Some(f) = result.session.source_file() {
-			self.last_read = f.display().to_string();
+			self.last_read =
+				epi_data::postgres_security::stored_address(&f.to_string_lossy());
 			if !cfg!(test) {
 				epi_ui::recent::add(f);
 			}
@@ -1708,7 +1739,7 @@ impl App {
 		.on_hover_text(tr("Print the current editor text in your browser"))
 		.clicked()
 		{
-			match program_print_page(&self.program, &self.path) {
+			match program_print_page(&program_for_storage(&self.program), &self.path) {
 				Ok(page) => {
 					self.status = open_with_desktop(&page);
 					self.print_pages.push(page);

@@ -1547,14 +1547,14 @@ fn apply_recodes(s: &mut Session, recodes: &[Recode]) -> Vec<Option<String>> {
 }
 
 impl Dashboard {
-	fn read_line(&self) -> String {
+	fn read_line(&self, source: &str) -> String {
 		let f = self.form.trim();
 		let plain = f.chars().all(|c| c.is_alphanumeric() || c == '_')
 			&& !f.starts_with(|c: char| c.is_ascii_digit());
 		match (f.is_empty(), plain) {
-			(true, _) => format!("READ {{{}}}", self.source.trim()),
-			(false, true) => format!("READ {{{}}}:{f}", self.source.trim()),
-			(false, false) => format!("READ {{{}}}:[{f}]", self.source.trim()),
+			(true, _) => format!("READ {{{}}}", source),
+			(false, true) => format!("READ {{{}}}:{f}", source),
+			(false, false) => format!("READ {{{}}}:[{f}]", source),
 		}
 	}
 
@@ -1563,7 +1563,9 @@ impl Dashboard {
 		let mut p = String::from(
 			"* Epi Info dashboard: open in Dashboard, or run in Analysis\n",
 		);
-		p.push_str(&self.read_line());
+		p.push_str(&self.read_line(&epi_data::postgres_security::stored_address(
+			self.source.trim(),
+		)));
 		p.push('\n');
 		for r in &self.recodes {
 			match r.problem() {
@@ -1759,7 +1761,7 @@ impl Dashboard {
 	) -> Result<Results, String> {
 		let mut s = Session::new(base.to_path_buf());
 		s.display_date_order = order;
-		let read = parse(&self.read_line()).map_err(|e| e.to_string())?;
+		let read = parse(&self.read_line(self.source.trim())).map_err(|e| e.to_string())?;
 		let path = epi_data::resolve(base, self.source.trim());
 		let table = (!self.form.trim().is_empty()).then(|| self.form.trim().to_string());
 		s.read_preview =

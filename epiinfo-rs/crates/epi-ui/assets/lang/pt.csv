@@ -1001,3 +1001,12 @@ Ungroup,Desagrupar,review
 Records and check code references are not copied.,Os registros e as referências do código de verificação não são copiados.,review
 Fit page,Ajustar à página,review
 Drag around questions to select them,Arraste uma caixa ao redor das perguntas para selecioná-las,review
+Security,Segurança,review
+Encrypted (recommended),Criptografada (recomendada),review
+"Encrypted, check the server's certificate","Criptografada, verificar o certificado do servidor",review
+Not encrypted (only on a trusted local network),Sem criptografia (somente em uma rede local confiável),review
+Not needed on this computer,Desnecessária neste computador,review
+Certificate file…,Arquivo de certificado…,review
+Anyone on the network could read data sent without encryption.,Qualquer pessoa na rede pode ler dados enviados sem criptografia.,review
+Use trusted roots,Usar autoridades confiáveis,review
+Using trusted roots,Usando autoridades confiáveis,review

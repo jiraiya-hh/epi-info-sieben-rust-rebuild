@@ -12,6 +12,7 @@ pub mod lifecycle;
 pub mod map;
 pub mod options;
 pub mod portable;
+pub mod postgres;
 pub mod recent;
 pub mod report;
 pub mod settings;

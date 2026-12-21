@@ -438,7 +438,7 @@ impl App {
 
 	fn open_data(&mut self) {
 		self.parts = epi_data::parts(&self.data_path()).unwrap_or_default();
-		if !self.parts.is_empty() && self.data_path().is_file() && !cfg!(test) {
+		if !self.parts.is_empty() && !cfg!(test) {
 			epi_ui::recent::add(&self.data_path());
 			self.recent = epi_ui::recent::list();
 		}
@@ -638,6 +638,17 @@ impl App {
 				});
 			}
 		});
+		if epi_data::db::is_url(&self.dash.source) {
+			let before = self.dash.source.clone();
+			epi_ui::postgres::edit(ui, &mut self.dash.source);
+			if self.dash.source != before {
+				self.open_data();
+			}
+		}
+		self.card_tools(ui);
+	}
+
+	fn card_tools(&mut self, ui: &mut egui::Ui) {
 		// wraps on a narrow window rather than running off the edge
 		ui.horizontal_wrapped(|ui| {
 			// one menu instead of a row of eight buttons; right-click adds too
@@ -2016,11 +2027,8 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 		}
 		body.push_str("</section>\n");
 	}
-	let source = if d.form.is_empty() {
-		d.source.clone()
-	} else {
-		format!("{}:{}", d.source, d.form)
-	};
+	let source = epi_data::postgres_security::saved_address(&d.source);
+	let source = if d.form.is_empty() { source } else { format!("{source}:{}", d.form) };
 	let filter = if d.filter.trim().is_empty() {
 		String::new()
 	} else {

@@ -69,6 +69,27 @@ pub fn saved_address(address: &str) -> String {
 	with_query(&base, options.filter(|part| key(part) != "password"))
 }
 
+/// Format an address for persistence, recording the effective security mode.
+pub fn stored_address(address: &str) -> String {
+	let address = saved_address(address);
+	if crate::db::is_url(&address) {
+		if let Ok(options) = security(&address) {
+			return address_with_security(
+				&address,
+				options.mode,
+				options.certificate.as_deref(),
+			);
+		}
+	}
+	address
+}
+
+/// Read a password for the current connection without keeping it in the address.
+pub fn uri_password(address: &str) -> Option<String> {
+	let (config, _) = parse(address).ok()?;
+	config.get_password().map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+}
+
 pub fn address_with_security(address: &str, mode: Mode, certificate: Option<&str>) -> String {
 	let (base, options) = query(address);
 	let mode_option = format!("sslmode={}", mode.value());
@@ -185,9 +206,7 @@ fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataErro
 		if cause.to_string() == "server does not support TLS" {
 			return sql("The server does not accept encrypted connections. Ask its manager to turn on SSL, or add ?sslmode=disable only on a trusted local network.");
 		}
-		if cause.downcast_ref::<rustls::Error>()
-			.is_some_and(|error| matches!(error, rustls::Error::InvalidCertificate(_)))
-		{
+		if is_certificate_error(cause) {
 			let hosts = cfg
 				.get_hosts()
 				.iter()
@@ -202,6 +221,17 @@ fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataErro
 		source = cause.source();
 	}
 	sql("Could not connect to PostgreSQL. Check the address and that the server is running.")
+}
+
+fn is_certificate_error(cause: &(dyn std::error::Error + 'static)) -> bool {
+	let cause = cause
+		.downcast_ref::<std::io::Error>()
+		.and_then(std::io::Error::get_ref)
+		.map_or(cause, |inner| inner);
+	matches!(
+		cause.downcast_ref::<rustls::Error>(),
+		Some(rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented)
+	)
 }
 
 fn tls_config(security: &Security) -> Result<ClientConfig, DataError> {
@@ -284,6 +314,15 @@ impl ServerCertVerifier for EncryptionOnly {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn recognizes_certificate_failure_from_bridge() {
+		let error = std::io::Error::new(
+			std::io::ErrorKind::InvalidData,
+			rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer),
+		);
+		assert!(is_certificate_error(&error));
+	}
 
 	#[test]
 	fn modes_and_defaults() {

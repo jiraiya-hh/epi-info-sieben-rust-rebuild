@@ -11,12 +11,32 @@ pub fn launch(exe: &str, mac_app: &str, args: &[String]) -> Result<(), String> {
 	launch_child(exe, mac_app, args).map(|_| ())
 }
 
+/// Launch a tool for a shared project. Supply the current password through
+/// the child's environment so the address can stay free of credentials.
+pub fn launch_postgres(
+	exe: &str,
+	mac_app: &str,
+	args: &[String],
+	password: Option<&str>,
+) -> Result<(), String> {
+	launch_with_password(exe, mac_app, args, password).map(|_| ())
+}
+
 /// As [`launch`], keeping the started process when there is one (not when
 /// macOS `open` starts it), so the caller can tell whether it still runs.
 pub fn launch_child(
 	exe: &str,
 	mac_app: &str,
 	args: &[String],
+) -> Result<Option<std::process::Child>, String> {
+	launch_with_password(exe, mac_app, args, None)
+}
+
+fn launch_with_password(
+	exe: &str,
+	mac_app: &str,
+	args: &[String],
+	password: Option<&str>,
 ) -> Result<Option<std::process::Child>, String> {
 	let me = std::env::current_exe().map_err(|e| e.to_string())?;
 	let here = me.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -25,6 +45,7 @@ pub fn launch_child(
 		return spawn(
 			std::process::Command::new(&beside).args(args),
 			&beside.display().to_string(),
+			password,
 		);
 	}
 	if cfg!(target_os = "macos") {
@@ -32,6 +53,14 @@ pub fn launch_child(
 		if let Some(folder) = here.ancestors().nth(3) {
 			let app = folder.join(format!("{mac_app}.app"));
 			if app.is_dir() {
+				if password.is_some() {
+					let binary = app.join("Contents/MacOS").join(exe);
+					return spawn(
+						std::process::Command::new(binary).args(args),
+						mac_app,
+						password,
+					);
+				}
 				return spawn(
 					std::process::Command::new("open")
 						.arg("-n")
@@ -40,17 +69,22 @@ pub fn launch_child(
 						.arg("--args")
 						.args(args),
 					mac_app,
+					None,
 				);
 			}
 		}
 	}
-	spawn(std::process::Command::new(exe).args(args), exe)
+	spawn(std::process::Command::new(exe).args(args), exe, password)
 }
 
 fn spawn(
 	cmd: &mut std::process::Command,
 	name: &str,
+	password: Option<&str>,
 ) -> Result<Option<std::process::Child>, String> {
+	if let Some(password) = password {
+		cmd.env("PGPASSWORD", password);
+	}
 	cmd.spawn().map(Some).map_err(|e| {
 		format!("Could not start {name}: {e}. Is it in the same folder as this program?")
 	})

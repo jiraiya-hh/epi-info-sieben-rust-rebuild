@@ -203,11 +203,18 @@ pub fn project_path(ui: &mut egui::Ui, path: &mut String, width: f32) -> egui::R
 			ui.visuals().text_color(),
 		);
 	}
-	output.response.response.on_hover_text(path.as_str())
+	output.response.response.on_hover_text(epi_data::postgres_security::saved_address(path))
 }
 
 /// The file name part of what is typed (for a save window).
 pub fn file_name(file: &str, default: &str) -> String {
+	let address;
+	let file = if epi_data::db::is_url(file) {
+		address = epi_data::postgres_security::saved_address(file);
+		address.split_once('?').map_or(address.as_str(), |(base, _)| base)
+	} else {
+		file
+	};
 	Path::new(file.trim())
 		.file_name()
 		.map(|n| n.to_string_lossy().to_string())

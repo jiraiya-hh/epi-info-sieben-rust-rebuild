@@ -1,7 +1,6 @@
 //! Recent projects, shared by all the programs: Enter, Analysis and the
 //! Dashboard add to it; the start window lists it. One path per line in
-//! `recent.txt`, newest first. Only files on this computer are kept (a
-//! server address may carry a password).
+//! `recent.txt`, newest first. Server addresses are kept without passwords.
 
 use std::path::{Path, PathBuf};
 
@@ -30,19 +29,34 @@ pub fn list_in(file: &Path) -> Vec<PathBuf> {
 	std::fs::read_to_string(file)
 		.unwrap_or_default()
 		.lines()
-		.map(|l| PathBuf::from(l.trim()))
-		.filter(|p| !p.as_os_str().is_empty() && p.is_file())
+		.filter_map(|line| {
+			let line = line.trim();
+			if epi_data::db::is_url(line) {
+				Some(epi_data::postgres_security::stored_address(line).into())
+			} else {
+				let path = PathBuf::from(line);
+				path.is_file().then_some(path)
+			}
+		})
 		.take(MAX)
 		.collect()
 }
 
 pub fn add_in(file: &Path, path: &Path) {
-	if !path.is_file() {
-		return;
-	}
-	let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-	// Windows' canonical form starts with \\?\ ; people should not see it
-	let path = PathBuf::from(path.display().to_string().trim_start_matches(r"\\?\"));
+	let written = path.to_string_lossy();
+	let path = if epi_data::db::is_url(&written) {
+		if written.contains(['\n', '\r']) {
+			return;
+		}
+		epi_data::postgres_security::stored_address(&written).into()
+	} else {
+		if !path.is_file() {
+			return;
+		}
+		let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+		// Hide the extended Windows path prefix.
+		PathBuf::from(path.display().to_string().trim_start_matches(r"\\?\"))
+	};
 	let mut all = vec![path.clone()];
 	all.extend(list_in(file).into_iter().filter(|p| p != &path));
 	all.truncate(MAX);
@@ -81,6 +95,14 @@ mod tests {
 			add_in(&list, &p);
 		}
 		assert_eq!(list_in(&list).len(), MAX);
+		add_in(&list, Path::new("postgresql://staff:secret@clinic.example/cases?sslmode=verify-full&password=other"));
+		let written = std::fs::read_to_string(&list).unwrap();
+		assert!(!written.contains("secret") && !written.contains("password"));
+		assert_eq!(
+			list_in(&list)[0],
+			Path::new("postgresql://staff@clinic.example/cases?sslmode=verify-full")
+		);
+
 		let _ = std::fs::remove_dir_all(&dir);
 	}
 }

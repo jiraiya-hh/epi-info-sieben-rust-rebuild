@@ -197,6 +197,8 @@ struct App {
 /// Where a shared project lives.
 #[derive(Default)]
 struct Server {
+	security: Option<epi_data::postgres_security::Mode>,
+	certificate: Option<String>,
 	host: String,
 	port: String,
 	database: String,
@@ -208,30 +210,45 @@ struct Server {
 impl Server {
 	/// The address without the password (shown, kept in the path box).
 	fn url(&self) -> String {
+		let address = self.base_url();
+		let Ok(default) = epi_data::postgres_security::security(&address) else {
+			return address;
+		};
+		let mode = if default.local {
+			default.mode
+		} else {
+			self.security.unwrap_or(default.mode)
+		};
+		epi_data::postgres_security::address_with_security(
+			&address,
+			mode,
+			self.certificate
+				.as_deref()
+				.filter(|_| mode == epi_data::postgres_security::Mode::VerifyFull),
+		)
+	}
+
+	fn base_url(&self) -> String {
 		let host = self.host.trim();
 		let port = self.port.trim();
 		let user = self.user.trim();
 		let at = if user.is_empty() { String::new() } else { format!("{user}@") };
+		let host = host.strip_prefix('/').map_or_else(
+			|| {
+				if host.parse::<std::net::Ipv6Addr>().is_ok() {
+					format!("[{host}]")
+				} else {
+					host.to_owned()
+				}
+			},
+			|path| format!("%2F{}", path.replace('/', "%2F")),
+		);
 		let hp = match (host.is_empty(), port.is_empty()) {
 			(true, _) => String::new(),
-			(false, true) => host.to_string(),
+			(false, true) => host,
 			(false, false) => format!("{host}:{port}"),
 		};
 		format!("postgresql://{at}{hp}/{}", self.database.trim())
-	}
-}
-
-/// An address without its password (to show).
-fn redact(url: &str) -> String {
-	let Some(i) = url.find("://") else { return url.to_string() };
-	let (scheme, rest) = url.split_at(i + 3);
-	let end = rest.find('/').unwrap_or(rest.len());
-	let (auth, path) = rest.split_at(end);
-	match auth.split_once('@') {
-		Some((user, host)) => {
-			format!("{scheme}{}@{host}{path}", user.split(':').next().unwrap_or(user))
-		}
-		None => url.to_string(),
 	}
 }
 
@@ -401,9 +418,10 @@ impl App {
 	fn open_project(&mut self, form: Option<&str>) {
 		// an Epi Info 7 project: import a copy, then open that
 		let ext = Path::new(self.path.trim()).extension().and_then(|e| e.to_str());
-		if ext.is_some_and(|e| {
-			["mdb", "accdb", "prj"].contains(&e.to_ascii_lowercase().as_str())
-		}) {
+		if !epi_data::db::is_url(&self.path)
+			&& ext.is_some_and(|e| {
+				["mdb", "accdb", "prj"].contains(&e.to_ascii_lowercase().as_str())
+			}) {
 			self.import_from = self.path.trim().to_string();
 			self.path.clone_from(&self.open_path);
 			self.import_project();
@@ -436,14 +454,25 @@ impl App {
 		}
 		self.trail.clear();
 		self.pending = None;
-		if !epi_data::db::is_url(&self.path) {
+		if epi_data::db::is_url(&self.path) {
+			if let Some(password) =
+				epi_data::postgres_security::uri_password(&self.path)
+			{
+				self.secret = Some(password);
+			}
+			self.path = epi_data::postgres_security::stored_address(&self.path);
+		} else {
 			self.secret = None;
 		}
 		match Project::open(&self.resolved()) {
 			Ok(p) => {
 				// tests leave the real recent list alone
-				if !epi_data::db::is_url(&self.path) && !cfg!(test) {
-					epi_ui::recent::add(&self.resolved());
+				if !cfg!(test) {
+					if epi_data::db::is_url(&self.path) {
+						epi_ui::recent::add(Path::new(&self.path));
+					} else {
+						epi_ui::recent::add(&self.resolved());
+					}
 				}
 				self.forms = p.form_names().unwrap_or_default();
 				let pick = form
@@ -851,6 +880,9 @@ impl App {
 				);
 			}
 			let r = epi_ui::files::project_path(ui, &mut self.path, 260.0);
+			if r.changed() {
+				self.secret = None;
+			}
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_project(None);
 			}
@@ -881,6 +913,9 @@ impl App {
 				self.mode_switch(ui);
 			}
 		});
+		if epi_data::db::is_url(&self.path) {
+			epi_ui::postgres::edit(ui, &mut self.path);
+		}
 	}
 
 	/// Make the demo project if needed, then open it.
@@ -1662,13 +1697,17 @@ Backup file: {}",
 			}
 		};
 		let file = std::env::temp_dir().join(format!("sieben-growth-{}.pgm", p.form));
-		let text = growth::program(&self.resolved().display().to_string(), &p);
+		let source = epi_data::postgres_security::stored_address(
+			&self.resolved().to_string_lossy(),
+		);
+		let text = growth::program(&source, &p);
 		self.status = match std::fs::write(&file, text).map_err(|e| e.to_string()).and_then(
 			|()| {
-				epi_ui::launch::launch(
+				epi_ui::launch::launch_postgres(
 					"epi-dashboard",
 					"Epi Info Dashboard",
 					&[file.display().to_string()],
+					self.secret.as_deref(),
 				)
 			},
 		) {
@@ -1697,11 +1736,14 @@ Backup file: {}",
 				]);
 			}
 		}
-		args.push(self.resolved().display().to_string());
-		self.status = match epi_ui::launch::launch(
+		args.push(epi_data::postgres_security::stored_address(
+			&self.resolved().to_string_lossy(),
+		));
+		self.status = match epi_ui::launch::launch_postgres(
 			"epi-dashboard",
 			"Epi Info Dashboard",
 			&args,
+			self.secret.as_deref(),
 		) {
 			Ok(()) => format!(
 				"Opening {} in the {}…",
@@ -2400,6 +2442,7 @@ Backup file: {}",
 			});
 		}
 		if let Some(p) = open {
+			self.secret = None;
 			self.path = p.display().to_string();
 			self.open_project(None);
 		}
@@ -2446,6 +2489,12 @@ Backup file: {}",
 		};
 		ui.label(egui::RichText::new(what).small().weak());
 		Self::server_fields(ui, &mut self.server);
+		let security = epi_ui::postgres::controls(ui, &self.server.url())
+			.and_then(|updated| epi_data::postgres_security::security(&updated).ok());
+		if let Some(options) = security {
+			self.server.security = Some(options.mode);
+			self.server.certificate = options.certificate;
+		}
 		let ready = !self.server.database.trim().is_empty();
 		let (mut open, mut make) = (false, false);
 		ui.horizontal(|ui| {
@@ -2563,7 +2612,11 @@ Backup file: {}",
 			p.set_extension("db");
 		}
 		// what is shown: never the password
-		let shown = if url { redact(path) } else { p.display().to_string() };
+		let shown = if url {
+			epi_data::postgres_security::stored_address(path)
+		} else {
+			p.display().to_string()
+		};
 		let form = if self.designer.clinic { "Patients" } else { form.trim() };
 		self.designer.create_error = None;
 		self.designer.existing = None;
@@ -2579,9 +2632,9 @@ Backup file: {}",
 			return;
 		}
 		let name = if url {
-			path.rsplit('/')
+			path.split('?')
 				.next()
-				.and_then(|d| d.split('?').next())
+				.and_then(|base| base.rsplit('/').next())
 				.filter(|d| !d.is_empty())
 				.unwrap_or("Project")
 				.to_string()
@@ -5542,15 +5595,18 @@ mod tests {
 			user: "mya".into(),
 			..Default::default()
 		};
-		assert_eq!(sv.url(), "postgresql://mya@10.0.0.5:5432/survey");
+		assert_eq!(sv.url(), "postgresql://mya@10.0.0.5:5432/survey?sslmode=require");
 		assert_eq!(
 			Server { database: "survey".into(), ..Default::default() }.url(),
-			"postgresql:///survey"
+			"postgresql:///survey?sslmode=disable"
 		);
 		let full = with_password(&sv.url(), "p@ss word");
-		assert_eq!(full, "postgresql://mya:p%40ss%20word@10.0.0.5:5432/survey");
-		assert_eq!(redact(&full), sv.url());
-		assert_eq!(redact("survey.db"), "survey.db");
+		assert_eq!(
+			full,
+			"postgresql://mya:p%40ss%20word@10.0.0.5:5432/survey?sslmode=require"
+		);
+		assert_eq!(epi_data::postgres_security::saved_address(&full), sv.url());
+		assert_eq!(epi_data::postgres_security::saved_address("survey.db"), "survey.db");
 	}
 
 	/// Enter on a PostgreSQL server (runs when EPI_PG names one, e.g.

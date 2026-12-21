@@ -1715,16 +1715,17 @@ impl Session {
 			None => epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
 				.map_err(|e| fail(e.to_string()))?,
 		};
+		let shown = epi_data::postgres_security::saved_address(path);
 		self.say(format!(
-			"\n  READ {}{}: {} records, {} variables\n",
-			path,
+			"\n  READ {shown}{}: {} records, {} variables\n",
 			what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(),
 			d.rows(),
 			d.columns.len()
 		));
 		self.last_read = Some((path.to_string(), what.clone()));
 		self.new_data(d);
-		let file = p.file_name().unwrap_or(p.as_os_str()).to_string_lossy();
+		let shown = Path::new(&shown);
+		let file = shown.file_name().unwrap_or(shown.as_os_str()).to_string_lossy();
 		self.data_name = Some(match what {
 			Some(part) => format!("{file} › {part}"),
 			None => file.into_owned(),
