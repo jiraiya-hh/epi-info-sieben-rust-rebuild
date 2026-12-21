@@ -940,3 +940,13 @@ No CSV or Excel files found,No se encontraron archivos CSV ni Excel,review
 Pick several files,Elegir varios archivos,review
 Move up,Subir,review
 Move down,Bajar,review
+Enter a column name,Escriba un nombre de columna,review
+Columns OK,Columnas correctas,review
+Columns and rows,Columnas y filas,review
+First sheet,Primera hoja,review
+Add a column with the file name,Añadir una columna con el nombre del archivo,review
+Fill missing columns,Rellenar las columnas ausentes,review
+Problem rows,Filas con problemas,review
+Leave them out,Excluirlas,review
+Bring them in as they are,Incluirlas tal como están,review
+Sheet,Hoja,review
