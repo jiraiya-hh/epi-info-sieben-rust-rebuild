@@ -78,7 +78,7 @@ pub fn describe(values: &[f64]) -> Option<Descriptives> {
 }
 
 /// Epi Info's percentile of sorted values (R type 2).
-fn percentile(sorted: &[f64], p: f64) -> f64 {
+pub fn percentile(sorted: &[f64], p: f64) -> f64 {
 	let n = sorted.len();
 	let pos = n as f64 * p;
 	let k = pos.floor() as usize;

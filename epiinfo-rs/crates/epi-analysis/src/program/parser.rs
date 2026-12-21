@@ -188,6 +188,11 @@ pub enum Stmt {
 		strata: Option<String>,
 		out: Option<String>,
 	},
+	Table1 {
+		vars: Vec<String>,
+		by: Option<String>,
+		median: bool,
+	},
 	/// DESCRIBE [var1 var2 … | *] [BY group]
 	Describe {
 		vars: Vec<String>,
@@ -1452,6 +1457,7 @@ impl Parser {
 			"TABLES" => self.analysis(line, "TABLES"),
 			"MEANS" => self.analysis(line, "MEANS"),
 			"DESCRIBE" => self.parse_describe(),
+			"TABLE1" => self.parse_table1(),
 			"TTEST" => self.ttest(),
 			"LOGISTIC" => self.model(line, "LOGISTIC"),
 			"REGRESS" => self.model(line, "REGRESS"),
@@ -1594,6 +1600,39 @@ impl Parser {
 			}
 		}
 		Ok(vars)
+	}
+
+	fn parse_table1(&mut self) -> Result<Stmt, ParseError> {
+		let line = self.line();
+		let mut vars = Vec::new();
+		while !self.at_eol() && !self.is_kw("BY") && !self.is_kw("STATISTIC") {
+			vars.push(self.ident("a variable name")?);
+		}
+		if vars.is_empty() {
+			return Err(self.err_at(line, "TABLE1 needs at least one variable".into()));
+		}
+		let by = if self.is_kw("BY") {
+			self.pos += 1;
+			Some(self.ident("a group variable")?)
+		} else {
+			None
+		};
+		let median = if self.is_kw("STATISTIC") {
+			self.pos += 1;
+			if !self.is_op("=") {
+				return Err(self.err_at(line, "expected STATISTIC=MEDIAN".into()));
+			}
+			self.pos += 1;
+			if !self.is_kw("MEDIAN") {
+				return Err(self.err_at(line, "expected STATISTIC=MEDIAN".into()));
+			}
+			self.pos += 1;
+			true
+		} else {
+			false
+		};
+		self.end_line()?;
+		Ok(Stmt::Table1 { vars, by, median })
 	}
 
 	fn parse_describe(&mut self) -> Result<Stmt, ParseError> {
@@ -3003,6 +3042,25 @@ fn tokens_text(toks: &[Token]) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn parses_table1_and_rejects_bad_options() {
+		let program = parse("TABLE1 Age Sex BY Ill STATISTIC=MEDIAN").unwrap();
+		assert!(
+			matches!(&program[0].stmt, Stmt::Table1 { vars, by: Some(by), median: true }
+			if vars == &["Age", "Sex"] && by == "Ill")
+		);
+		for bad in [
+			"TABLE1",
+			"TABLE1 BY Ill",
+			"TABLE1 Age BY",
+			"TABLE1 Age STATISTIC=MODE",
+			"TABLE1 Age STATISTIC MEDIAN",
+			"TABLE1 *",
+		] {
+			assert!(parse(bad).is_err(), "{bad}");
+		}
+	}
 
 	#[test]
 	fn angle_brackets_around_names() {

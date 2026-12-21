@@ -20,6 +20,7 @@ pub mod model;
 pub mod program;
 pub mod regress;
 pub mod report;
+pub mod table1;
 pub mod tables;
 mod values;
 pub mod weights;
