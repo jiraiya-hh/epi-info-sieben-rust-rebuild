@@ -1360,6 +1360,7 @@ impl Session {
 			ReadTable(_)
 			| SelectColumns { .. }
 			| CleanNames
+			| RemoveEmpty
 			| RenameColumn { .. }
 			| ReshapeLong { .. }
 			| ReshapeWide { .. }
@@ -1431,6 +1432,7 @@ impl Session {
 			SelectColumns { patterns, keep } => {
 				self.cmd_select_columns(line, patterns, *keep)?
 			}
+			RemoveEmpty => self.cmd_remove_empty(line)?,
 			CleanNames => self.cmd_clean_names(line)?,
 			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
 			ReshapeLong { vars, names, values, id } => {
@@ -3779,6 +3781,43 @@ impl Session {
 		Ok(())
 	}
 
+	fn cmd_remove_empty(&mut self, line: usize) -> Result<(), RunError> {
+		let data = self.data(line)?;
+		let (kept, rows, removed_vars) = super::clean::remove_empty(data);
+		let old_rows = data.rows();
+		let removed_rows = old_rows - rows.len();
+		if removed_rows != 0 {
+			for mask in [&mut self.selected, &mut self.deleted].into_iter().flatten() {
+				*mask = rows.iter().map(|&i| mask[i]).collect();
+			}
+			if let Some(order) = &mut self.order {
+				let mut new_index = vec![None; old_rows];
+				for (new, &old) in rows.iter().enumerate() {
+					new_index[old] = Some(new);
+				}
+				*order = order.iter().filter_map(|&i| new_index[i]).collect();
+			}
+		}
+		let keep = |name: &str| !removed_vars.contains(&name.to_ascii_lowercase());
+		self.read_names.retain(|n| keep(n));
+		self.hidden.retain(|n| keep(n));
+		self.defined.retain(|(n, _)| keep(n));
+		self.groups.retain(|_, members| {
+			members.retain(|n| keep(n));
+			!members.is_empty()
+		});
+		self.data = Some(kept);
+		if removed_rows != 0 || !removed_vars.is_empty() {
+			self.source_file = None;
+			self.last_read = None;
+		}
+		self.say(format!(
+			"\n  REMOVE EMPTY: {removed_rows} empty record(s) and {} empty variable(s) removed.\n",
+			removed_vars.len()
+		));
+		Ok(())
+	}
+
 	fn cmd_clean_names(&mut self, line: usize) -> Result<(), RunError> {
 		let data = self.data(line)?;
 		let reserved = self
@@ -4145,6 +4184,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Hide { .. } => "HIDE",
 		Stmt::SelectColumns { keep: true, .. } => "KEEP",
 		Stmt::SelectColumns { keep: false, .. } => "DROP",
+		Stmt::RemoveEmpty => "REMOVE EMPTY",
 		Stmt::CleanNames => "CLEANNAMES",
 		Stmt::RenameColumn { .. } => "RENAME",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",

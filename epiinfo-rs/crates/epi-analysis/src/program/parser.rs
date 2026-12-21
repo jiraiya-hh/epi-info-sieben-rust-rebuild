@@ -305,6 +305,7 @@ pub enum Stmt {
 		keep: bool,
 	},
 	CleanNames,
+	RemoveEmpty,
 	RenameColumn {
 		from: String,
 		to: String,
@@ -991,6 +992,14 @@ impl Parser {
 				self.end_line()?;
 				Ok(Stmt::CleanNames)
 			}
+			"REMOVE" => {
+				if !self.is_kw("EMPTY") {
+					return Err(self.err("use REMOVE EMPTY"));
+				}
+				self.pos += 1;
+				self.end_line()?;
+				Ok(Stmt::RemoveEmpty)
+			}
 			"RENAME" => self.parse_rename_column(),
 			_ => unreachable!("expected a column command"),
 		}
@@ -1510,7 +1519,7 @@ impl Parser {
 				Ok(Stmt::Beep)
 			}
 			"SUMMARIZE" => self.summarize(line),
-			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "RENAME" => {
+			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "REMOVE" | "RENAME" => {
 				self.parse_columns_command(&cmd.to_ascii_uppercase())
 			}
 			"DISPLAY" => self.parse_display(line),

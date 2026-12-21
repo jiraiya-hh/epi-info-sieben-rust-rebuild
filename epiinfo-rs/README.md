@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- REMOVE EMPTY drops entirely missing records and variables and reports both counts.
+
 - CLEANNAMES standardises variable names and shows the old and new names.
 
 - REGRESS, LOGISTIC and MEANS keep wide numbers separated in their reports.

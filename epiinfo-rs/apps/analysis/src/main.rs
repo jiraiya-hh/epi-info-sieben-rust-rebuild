@@ -45,6 +45,7 @@ const ADDED_IN_SIEBEN: &str = "Not in Epi Info 7 — added in Sieben";
 
 const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	(stack_dialog::LABEL, ADDED_IN_SIEBEN),
+	("Remove empty records and variables", ADDED_IN_SIEBEN),
 	("Clean names", ADDED_IN_SIEBEN),
 	("Read", "In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=."),
 	("Relate", "In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys."),
@@ -81,6 +82,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Data",
 		&[
+			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
 			("CLEANNAMES", "Standardise variable names.", "CLEANNAMES", "CLEANNAMES"),
 			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
 			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
@@ -2360,6 +2362,7 @@ fn tree_name(label: &str) -> &str {
 		"TABLES" => "Tables",
 		"MEANS" => "Means",
 		"TTEST" => "T-Test",
+		"REMOVE EMPTY" => "Remove empty records and variables",
 		"CLEANNAMES" => "Clean names",
 		"RESHAPE" => "Reshape",
 		"KEEP" => "Keep variables",

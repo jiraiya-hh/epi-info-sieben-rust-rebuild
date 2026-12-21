@@ -127,8 +127,16 @@ pub fn likely_headings(rows: &Rows) -> Vec<String> {
 	})
 }
 
+/// A row is empty when every cell is missing.
+pub fn is_empty_row(mut missing: impl Iterator<Item = bool>) -> bool {
+	missing.all(std::convert::identity)
+}
+
 pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
-	let empty_rows = rows.iter().filter(|(_, cells)| cells.iter().all(Option::is_none)).count();
+	let empty_rows = rows
+		.iter()
+		.filter(|(_, cells)| is_empty_row(cells.iter().map(Option::is_none)))
+		.count();
 	let head = heading_index(&rows, expected)
 		.ok_or_else(|| DataError::Format("no heading row was found".into()))?;
 	let (_, headings) = &rows[head];
@@ -160,7 +168,7 @@ pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 	let mut repeated_headings = 0;
 	let mut data = Vec::new();
 	for (line, cells) in rows.into_iter().skip(head + 1) {
-		if cells.iter().all(Option::is_none) {
+		if is_empty_row(cells.iter().map(Option::is_none)) {
 			continue;
 		}
 		let extra: Vec<_> = cells

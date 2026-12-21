@@ -46,3 +46,27 @@ fn word_boundary(chars: &[char], i: usize) -> bool {
 		|| (prev.is_ascii_uppercase()
 			&& chars.get(i + 1).is_some_and(char::is_ascii_lowercase))
 }
+
+pub(super) fn remove_empty(data: &Dataset) -> (Dataset, Vec<usize>, HashSet<String>) {
+	let rows: Vec<_> = (0..data.rows())
+		.filter(|&i| {
+			!epi_data::stack_input::is_empty_row(
+				data.columns.iter().map(|c| c.data.is_missing(i)),
+			)
+		})
+		.collect();
+	let mut removed = HashSet::new();
+	let columns = data
+		.columns
+		.iter()
+		.filter_map(|c| {
+			if rows.iter().all(|&i| c.data.is_missing(i)) {
+				removed.insert(c.name.to_ascii_lowercase());
+				None
+			} else {
+				Some(c.take_rows(&rows))
+			}
+		})
+		.collect();
+	(Dataset { columns }, rows, removed)
+}
