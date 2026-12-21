@@ -469,6 +469,8 @@ pub struct Designer {
 	pub history: super::canvas::History,
 	/// Fields selected on the canvas (by id), as Epi Info 7's selection.
 	pub selected: Vec<i64>,
+	/// Bring the field selected in the outline into view on the canvas.
+	pub reveal_field: Option<i64>,
 	/// Format > Grid Settings.
 	pub grid: super::canvas::GridSettings,
 	/// The Format dialog that is open.
@@ -629,6 +631,7 @@ impl Default for Designer {
 			clipboard: Vec::new(),
 			history: Default::default(),
 			selected: Vec::new(),
+			reveal_field: None,
 			grid: grid.0,
 			format: None,
 			check_code: None,
@@ -849,16 +852,25 @@ fn field_row(
 				.on_hover_text(text)
 		})
 		.inner;
-	if r.clicked() && !selected && leave(e, d) {
-		// read again: leaving may just have saved a change
-		let form = e.form.clone();
-		let rules = e.project.rules(&form).unwrap_or_default();
-		if let Some(idx) = form.fields.iter().position(|x| x.field_id == f.field_id) {
+	if r.clicked() {
+		if !selected {
+			if !leave(e, d) {
+				return;
+			}
+			// Read again: leaving may just have saved a change.
+			let form = e.form.clone();
+			let rules = e.project.rules(&form).unwrap_or_default();
+			let Some(idx) = form.fields.iter().position(|x| x.field_id == f.field_id)
+			else {
+				return;
+			};
 			let mut dr =
 				Draft::of(f.field_id, &form.fields[idx].def).with_rules(&rules);
 			dr.beside = epi_data::project::beside_previous(&form, idx);
 			d.open(dr);
 		}
+		d.selected = vec![f.field_id];
+		d.reveal_field = Some(f.field_id);
 	}
 }
 

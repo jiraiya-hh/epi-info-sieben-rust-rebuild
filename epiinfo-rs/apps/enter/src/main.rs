@@ -1409,7 +1409,7 @@ Backup file: {}",
 				self.status = epi_ui::files::open_with_desktop(dir);
 			}
 			close = ui
-				.small_button(tr("✕"))
+				.add(icons::icon_button(ui, Icon::X))
 				.on_hover_text(tr("Hide this note"))
 				.clicked();
 		});
@@ -3059,11 +3059,17 @@ fn cell(
 ) -> bool {
 	let (_, i) = key;
 	let d = &form.fields[i].def;
-	cell_prompt(ui, d, extra, i);
+	cell_prompt(ui, d, extra, i, false);
 	cell_input(ui, key, form, buf, extra, gps, narrow)
 }
 
-fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra, i: usize) {
+fn cell_prompt(
+	ui: &mut egui::Ui,
+	d: &epi_data::project::FieldDef,
+	extra: &Extra,
+	i: usize,
+	single_line: bool,
+) {
 	if matches!(d.kind, FieldType::Label | FieldType::Group) {
 		ui.heading(&d.prompt);
 		return;
@@ -3086,11 +3092,13 @@ fn cell_prompt(ui: &mut egui::Ui, d: &epi_data::project::FieldDef, extra: &Extra
 	} else {
 		egui::RichText::new(prompt)
 	};
-	ui.label(text_p.family(font.family)).on_hover_text(format!(
-		"{} ({})",
-		d.name,
-		d.kind.label()
-	));
+	let label = if single_line {
+		let font = ui.style().override_font_id.clone().unwrap_or(font);
+		egui::Label::new(text_p.font(font)).truncate()
+	} else {
+		egui::Label::new(text_p.family(font.family))
+	};
+	ui.add(label).on_hover_text(format!("{} ({})", d.name, d.kind.label()));
 }
 
 /// A Command Button: its click runs its Click check code (via the choice).
@@ -3662,18 +3670,25 @@ fn field_widget(
 	let w = |x: f32| placed.map_or(if narrow { x * 0.6 } else { x }, |size| size.x);
 	let minimum = placed.unwrap_or(egui::Vec2::ZERO);
 	match d.kind {
-		FieldType::Text | FieldType::Uppercase | FieldType::Number => {
+		FieldType::Text | FieldType::Uppercase | FieldType::Number | FieldType::Phone => {
 			// a number keeps room for a coordinate (16.674123) even side by side
 			let w = if d.kind == FieldType::Number && placed.is_none() {
 				w(140.0).max(110.0)
+			} else if d.kind == FieldType::Phone {
+				placed.map_or(200.0, |size| size.x)
 			} else {
 				w(360.0)
 			};
 			let hint = match (d.kind, &d.lower, &d.upper) {
 				(FieldType::Number, Some(l), Some(u)) => format!("{l} – {u}"),
+				(FieldType::Phone, _, _) => "e.g. +95 9 123 456 789".into(),
 				_ => String::new(),
 			};
-			let font = epi_ui::fonts::entry_font(ui, text);
+			let font = ui
+				.style()
+				.override_font_id
+				.clone()
+				.unwrap_or_else(|| epi_ui::fonts::entry_font(ui, text));
 			let edit = egui::TextEdit::singleline(text)
 				.font(font)
 				.id(id)
@@ -3686,7 +3701,8 @@ fn field_widget(
 				})
 				.hint_text(hint);
 			if placed.is_some() {
-				ui.add(edit.margin(egui::Margin::symmetric(1, 1)));
+				ui.add(edit.margin(egui::Margin::symmetric(1, 1)))
+					.on_hover_text(text.as_str());
 			} else {
 				ui.add(edit);
 			}
@@ -3718,12 +3734,6 @@ fn field_widget(
 			choice |= legal_widget(ui, i, d, text)
 		}
 		FieldType::Time => time_widget(ui, id, text),
-		FieldType::Phone => {
-			ui.add(egui::TextEdit::singleline(text)
-				.id(id)
-				.desired_width(200.0)
-				.hint_text("e.g. +95 9 123 456 789"));
-		}
 		FieldType::AutoId => {
 			ui.label(egui::RichText::new(if text.is_empty() {
 				"made when the record starts"

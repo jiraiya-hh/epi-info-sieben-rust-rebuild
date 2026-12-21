@@ -1721,9 +1721,8 @@ impl App {
 				}
 				ui.separator();
 				self.file_buttons(ui, ctx);
-				ui.separator();
-				self.program_status(ui);
 			});
+			ui.horizontal_wrapped(|ui| self.program_status(ui));
 			ui.add_space(4.0);
 			egui::ScrollArea::vertical().id_salt("editor-scroll").show(ui, |ui| {
 				if ui.add(egui::TextEdit::multiline(&mut self.program)

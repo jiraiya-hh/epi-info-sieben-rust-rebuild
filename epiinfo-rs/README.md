@@ -35,6 +35,13 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Dashboard web pages show the first 50 line-list records, count the remaining records, and wrap long values.
 - Dashboard web pages keep chart cards together when printed.
 - DESCRIBE trims trailing zeros from means as it does for quartiles.
+- Enter keeps inline checkbox labels on one line.
+- Enter fits text inside short imported input boxes.
+- Enter fits coordinate values to their box width while the field is idle.
+- Enter shows a close icon on the post-import notice.
+- Design form keeps long prompts visible when they overlap their inputs.
+- Design form highlights fields selected in the outline and brings them into view.
+- Analysis gives the program hint its own row above the editor.
 
 ## Release notes for 0.1.20
 

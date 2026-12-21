@@ -2539,6 +2539,12 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		let placed = page_fields(&e.form, page_id, page);
 		d.selected
 			.retain(|id| placed.iter().any(|(i, _)| e.form.fields[*i].field_id == *id));
+		let reveal = d.reveal_field.take();
+		if let Some((_, at)) =
+			placed.iter().find(|(i, _)| Some(e.form.fields[*i].field_id) == reveal)
+		{
+			ui.scroll_to_rect(at.rect(), None);
+		}
 		let mut g = Gestures::default();
 		interact(ui, e, d, &placed, &mut g);
 		// Alt held: no guides; Alt+Shift keeps them, as draw.io does
@@ -2991,7 +2997,7 @@ fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 			);
 		}
 		FieldType::Label => {
-			paint_text(ui, Rect::from_min_size(at.control, at.size), def, text)
+			paint_text(ui, Rect::from_min_size(at.control, at.size), def, text, None)
 		}
 		FieldType::Checkbox if at.single => {
 			draw_control(ui, at.control, at.size, def);
@@ -3001,10 +3007,17 @@ fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 				pos2(at.control.x + side + 8.0, y),
 				vec2(at.size.x - side - 8.0, at.label.y),
 			);
-			paint_text(ui, rect, def, text);
+			paint_text(ui, rect, def, text, None);
 		}
 		_ => {
-			paint_text(ui, Rect::from_min_size(at.prompt, at.label), def, text);
+			let control = Rect::from_min_size(at.control, at.size);
+			paint_text(
+				ui,
+				Rect::from_min_size(at.prompt, at.label),
+				def,
+				text,
+				Some(control),
+			);
 			draw_control(ui, at.control, at.size, def);
 		}
 	}
@@ -3022,7 +3035,7 @@ pub(super) fn label_wrap(stored: f32, natural: f32) -> f32 {
 }
 
 /// Text at the top left of its place, in the field's font (Bold, Italic).
-fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str) {
+fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str, control: Option<Rect>) {
 	if text.is_empty() {
 		return;
 	}
@@ -3042,7 +3055,12 @@ fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str) {
 		job.wrap.max_width = label_wrap(rect.width(), galley.size().x);
 		galley = painter.layout_job(job);
 	}
-	painter.galley(rect.min, galley, ui.visuals().text_color());
+	let visible = Rect::from_min_size(rect.min, galley.size());
+	let mut pos = rect.min;
+	if let Some(control) = control.filter(|control| visible.intersects(*control)) {
+		pos.y = control.top() - visible.height() - 2.0;
+	}
+	painter.galley(pos, galley, ui.visuals().text_color());
 }
 
 /// Draw the control face without giving a design click to a data-entry widget.
@@ -3232,9 +3250,34 @@ fn ink_at(filled: &[(Rect, Color32)], at: Pos2) -> Option<Color32> {
 		.map(|&(_, fill)| ink_on(fill))
 }
 
-/// The data-entry page laid out as designed: each question and box where
-/// the Form Designer put it, in its stored font, with group boxes and the
-/// page's background.
+/// Fit single-line text inside the imported box, allowing for the edit's
+/// vertical padding. Checkbox labels and idle coordinates can also shrink
+/// horizontally.
+fn input_font(
+	ui: &Ui,
+	mut font: egui::FontId,
+	size: Vec2,
+	text: &str,
+	fit_width: bool,
+) -> egui::FontId {
+	let row = ui.fonts_mut(|fonts| fonts.row_height(&font))
+		+ ui.spacing().extra_text_line_spacing;
+	if row > size.y - 2.0 {
+		font.size *= ((size.y - 2.0) / row).clamp(0.1, 1.0);
+	}
+	if fit_width {
+		let width = ui
+			.painter()
+			.layout_no_wrap(text.to_owned(), font.clone(), Color32::PLACEHOLDER)
+			.size()
+			.x;
+		if width > size.x - 3.0 {
+			font.size = (font.size * (size.x - 3.0) / width).max(9.0).min(font.size);
+		}
+	}
+	font
+}
+
 /// A one-line question beside its box stands on the box's middle line,
 /// measured with the font Enter really draws it in.
 fn on_box_line(ui: &Ui, at: Placement, pos: Pos2, font: &egui::FontId) -> Pos2 {
@@ -3274,6 +3317,77 @@ fn entry_error(
 	}
 }
 
+fn entry_child(ui: &mut Ui, pos: Pos2, size: Vec2, font: egui::FontId, ink: Option<Color32>) -> Ui {
+	let mut child = ui.new_child(
+		UiBuilder::new()
+			.max_rect(Rect::from_min_size(pos, size))
+			.layout(egui::Layout::top_down(egui::Align::Min)),
+	);
+	child.style_mut().override_font_id = Some(font);
+	child.spacing_mut().button_padding = vec2(6.0, 1.0);
+	// Keep contrast on a group box with an explicit background color.
+	if let Some(ink) = ink.filter(|&k| k != ui.visuals().text_color()) {
+		child.style_mut().visuals =
+			epi_ui::fonts::visuals_on(ink == Color32::from_gray(24));
+	}
+	child.spacing_mut().interact_size.y = child.spacing().interact_size.y.min(size.y.max(12.0));
+	child
+}
+
+fn entry_prompt(
+	ui: &mut Ui,
+	at: Placement,
+	def: &FieldDef,
+	extra: &Extra,
+	i: usize,
+	ink: Option<Color32>,
+) -> f32 {
+	if matches!(def.kind, FieldType::Related | FieldType::CommandButton)
+		|| def.prompt.is_empty()
+	{
+		return at.control.y;
+	}
+	let checkbox = at.single && def.kind == FieldType::Checkbox;
+	let (pos, size) = if checkbox {
+		// Adjacent imported rows may be closer than two lines of text.
+		(at.control + vec2(22.0, 0.0), vec2((at.size.x - 22.0).max(1.0), at.size.y))
+	} else if at.single {
+		(at.control, at.size.max(at.label) + vec2(40.0, 0.0))
+	} else {
+		(at.prompt, at.label.max(PROMPT * vec2(0.0, 1.0)) + vec2(40.0, 0.0))
+	};
+	let font = title_font(def);
+	let font = if checkbox { input_font(ui, font, size, &def.prompt, true) } else { font };
+	let pos = on_box_line(ui, at, pos, &font);
+	let mut prompt = entry_child(ui, pos, size, font, ink);
+	cell_prompt(&mut prompt, def, extra, i, checkbox);
+	prompt.min_rect().bottom()
+}
+
+fn control_font(
+	ui: &Ui,
+	def: &FieldDef,
+	size: Vec2,
+	text: &str,
+	key: (&str, usize),
+	gps: &[(usize, usize)],
+) -> egui::FontId {
+	let font = font_of(def.control_font.as_ref(), text);
+	if matches!(
+		def.kind,
+		FieldType::Text | FieldType::Uppercase | FieldType::Number | FieldType::Phone
+	) {
+		let coordinate = gps.iter().any(|&(lat, lon)| lat == key.1 || lon == key.1)
+			&& !ui.memory(|m| m.has_focus(super::field_widget_id(key)));
+		input_font(ui, font, size, text, coordinate)
+	} else {
+		font
+	}
+}
+
+/// The data-entry page laid out as designed: each question and box where
+/// the Form Designer put it, in its stored font, with group boxes and the
+/// page's background.
 pub(super) fn entry(
 	ui: &mut Ui,
 	id: &str,
@@ -3312,24 +3426,7 @@ pub(super) fn entry(
 			continue;
 		}
 		let ink = ink_at(&filled, at.control);
-		let child = |ui: &mut Ui, pos, size, font: egui::FontId| {
-			let mut c = ui.new_child(
-				UiBuilder::new()
-					.max_rect(Rect::from_min_size(pos, size))
-					.layout(egui::Layout::top_down(egui::Align::Min)),
-			);
-			c.style_mut().override_font_id = Some(font);
-			// controls keep Epi Info 7's box sizes: tight buttons inside them
-			c.spacing_mut().button_padding = vec2(6.0, 1.0);
-			// on a fixed-colour group box, draw in the matching light or dark look
-			if let Some(ink) = ink.filter(|&k| k != ui.visuals().text_color()) {
-				let light = ink == Color32::from_gray(24);
-				c.style_mut().visuals = epi_ui::fonts::visuals_on(light);
-			}
-			c.spacing_mut().interact_size.y =
-				c.spacing().interact_size.y.min(size.y.max(12.0));
-			c
-		};
+
 		if f.def.prompt.is_empty()
 			|| matches!(f.def.kind, FieldType::Label | FieldType::Group)
 		{
@@ -3340,35 +3437,23 @@ pub(super) fn entry(
 			)
 			.on_hover_text(&f.def.name);
 		}
-		if !matches!(f.def.kind, FieldType::Related | FieldType::CommandButton)
-			&& !f.def.prompt.is_empty()
-		{
-			let (pos, size) = if at.single && f.def.kind == FieldType::Checkbox {
-				// the text beside the box, as Epi Info 7 shows a check box
-				(
-					at.control + vec2(28.0, 0.0),
-					vec2((at.size.x - 28.0).max(40.0), at.size.y),
-				)
-			} else if at.single {
-				(at.control, at.size.max(at.label))
-			} else {
-				(at.prompt, at.label.max(PROMPT * vec2(0.0, 1.0)))
-			};
-			let font = title_font(&f.def);
-			let pos = on_box_line(ui, at, pos, &font);
-			let mut prompt = child(ui, pos, size + vec2(40.0, 0.0), font);
-			cell_prompt(&mut prompt, &f.def, extra, i);
-			bottom = bottom.max(prompt.min_rect().bottom());
-		}
+		bottom = bottom.max(entry_prompt(ui, at, &f.def, extra, i, ink));
 		if f.def.kind != FieldType::Label {
-			let font = font_of(f.def.control_font.as_ref(), "");
+			let font = control_font(
+				ui,
+				&f.def,
+				at.size,
+				buf.get(i).map_or("", String::as_str),
+				(id, i),
+				gps,
+			);
 			let size = if f.def.kind == FieldType::YesNo {
 				// a small box must still show both Yes and No
 				vec2(at.size.x.max(yes_no_width(ui, &font)), at.size.y)
 			} else {
 				at.size
 			};
-			let mut control = child(ui, at.control, size, font);
+			let mut control = entry_child(ui, at.control, size, font, ink);
 			let rect = Rect::from_min_size(at.control, size);
 			control.set_clip_rect(control.clip_rect().intersect(rect));
 			if cell_input(&mut control, (id, i), form, buf, extra, gps, true) {
@@ -3392,6 +3477,26 @@ mod tests {
 	use crate::model;
 	use egui::{Context, Event, PointerButton, RawInput};
 	use epi_data::project::Project;
+
+	#[test]
+	fn imported_single_line_input_fits_short_boxes_and_coordinates() {
+		let ctx = Context::default();
+		ctx.run_ui(Default::default(), |ui| {
+			let font = egui::FontId::proportional(16.0);
+			let size = vec2(110.0, 19.0);
+			let value = "-123.1234567891234";
+			let fitted = input_font(ui, font, size, value, true);
+			let line = ui.painter().layout_no_wrap(
+				value.into(),
+				fitted,
+				Color32::PLACEHOLDER,
+			);
+			assert!(line.size().x <= size.x - 2.0);
+			assert!(line.size().y <= size.y - 2.0);
+		})
+		.textures_delta
+		.clear();
+	}
 
 	fn frame(ctx: &Context, e: &mut Entry, d: &mut Designer, events: Vec<Event>) {
 		frame_with(ctx, e, d, events, Default::default());
