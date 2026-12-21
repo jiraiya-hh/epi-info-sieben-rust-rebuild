@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Undo and Redo can remove and restore a just-added question in the Form Designer when it has no data or rules.
+
 - In the Form Designer, Arrange lines up selected fields, spaces them evenly, and matches their box sizes.
 
 - The Analysis Data group has dialogs for Clean names, Remove empty records and variables, Find duplicates, Convert Excel dates and Round numbers.

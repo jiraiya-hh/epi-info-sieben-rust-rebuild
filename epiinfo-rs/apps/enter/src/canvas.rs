@@ -758,6 +758,8 @@ enum Step {
 	Layout(Vec<(StoredField, StoredField)>),
 	/// Fields pasted or made (as they were made).
 	Added(Vec<StoredField>),
+	/// A question added from the quick card or Properties.
+	Question(Box<StoredField>),
 	/// Empty fields cut or deleted (as they were).
 	Removed(Vec<StoredField>),
 }
@@ -778,6 +780,10 @@ impl History {
 		if !pairs.is_empty() {
 			self.push(Step::Layout(pairs));
 		}
+	}
+
+	pub(super) fn added_question(&mut self, field: &StoredField) {
+		self.push(Step::Question(Box::new(field.clone())));
 	}
 
 	fn push(&mut self, step: Step) {
@@ -812,6 +818,15 @@ impl History {
 					restore(e, if redo { after } else { before })?;
 				}
 			}
+			Step::Question(field) => {
+				let fields = std::slice::from_ref(field.as_ref());
+				if redo {
+					add_again(e, &fresh, fields)?;
+				} else {
+					guard_question_undo(e, &fresh, field)?;
+					remove_again(e, &fresh, fields)?;
+				}
+			}
 			Step::Added(fields) | Step::Removed(fields) => {
 				let remove = matches!(step, Step::Added(_)) != redo;
 				if remove {
@@ -825,7 +840,7 @@ impl History {
 		e.reload()
 	}
 
-	fn toolbar(&mut self, ui: &mut Ui, e: &mut Entry) -> Result<(), epi_data::DataError> {
+	fn toolbar(&mut self, ui: &mut Ui, e: &mut Entry) -> Result<bool, epi_data::DataError> {
 		for (label, key, redo, available) in [
 			("Undo", egui::Key::Z, false, !self.undo.is_empty()),
 			("Redo", egui::Key::Y, true, !self.redo.is_empty()),
@@ -839,15 +854,37 @@ impl History {
 					|| ui.input_mut(|i| {
 						i.consume_key(egui::Modifiers::COMMAND, key)
 					})) {
-				return self.step(e, redo);
+				return self.step(e, redo).map(|()| true);
 			}
 		}
-		Ok(())
+		Ok(false)
 	}
 }
 
 fn changed() -> epi_data::DataError {
 	epi_data::DataError::Format(tr("The form has changed since this action.").into())
+}
+
+fn guard_question_undo(
+	e: &Entry,
+	form: &Form,
+	original: &StoredField,
+) -> Result<(), epi_data::DataError> {
+	use epi_data::project::mentions;
+
+	let name = &original.def.name;
+	let rules = e.project.rules(form)?;
+	if rules.iter().any(|r| r.field.eq_ignore_ascii_case(name) || mentions(&r.expression, name))
+		|| e.project.foreign_check_code(form)?.lines().any(|line| mentions(line, name))
+	{
+		return Err(epi_data::DataError::Format(
+			tr("{name} has rules now; it is kept.").replace("{name}", name),
+		));
+	}
+	if form.field(name) != Some(original) {
+		return Err(changed());
+	}
+	Ok(())
 }
 
 /// Undo a paste (or redo a cut): take the fields out again, if still empty.
@@ -2906,8 +2943,15 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 		{
 			d.message = crate::preview::open(e, page_id);
 		}
-		if let Err(err) = d.history.toolbar(ui, e) {
-			d.message = err.to_string();
+		match d.history.toolbar(ui, e) {
+			Ok(true) => {
+				d.message.clear();
+				if d.draft.field_id.is_some_and(|id| !e.form.fields.iter().any(|f| f.field_id == id)) {
+					d.open(crate::design::Draft::new_field());
+				}
+			}
+			Ok(false) => {}
+			Err(err) => d.message = err.to_string(),
 		}
 		let hint = match d.selected.len() {
 			0 => tr("Right-click to add a field").to_string(),
@@ -4299,6 +4343,63 @@ mod tests {
 			x("Sex")
 		);
 		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn undo_and_redo_new_questions_from_both_add_paths() {
+		let (path, mut e, page_id) = placed_project("undo-question", &[]);
+		let mut d = Designer::default();
+		for (name, position) in
+			[("Age", None), ("Town", Some((page_id, pos2(100.0, 200.0))))]
+		{
+			d.new_position = position;
+			d.draft.name = name.into();
+			d.draft.prompt = name.into();
+			crate::design::save_draft(&mut e, &mut d).unwrap();
+			let added = e.form.field(name).unwrap().clone();
+			d.history.step(&mut e, false).unwrap();
+			assert!(e.form.field(name).is_none());
+			d.history.step(&mut e, true).unwrap();
+			assert_eq!(e.form.field(name), Some(&added));
+		}
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn undo_keeps_a_new_question_with_rules_or_data() {
+		use epi_data::project::{FieldValue, RuleKind};
+
+		let (path, mut e, _) = placed_project(
+			"undo-question-in-use",
+			&[("Other", FieldType::Text, (0.1, 0.1))],
+		);
+		let mut d = Designer::default();
+		d.draft.name = "Town".into();
+		d.draft.prompt = "Town".into();
+		crate::design::save_draft(&mut e, &mut d).unwrap();
+		e.project
+			.set_rule(&e.form, "Other", RuleKind::Calculate, Some(("Town", "")))
+			.unwrap();
+		assert!(d
+			.history
+			.step(&mut e, false)
+			.unwrap_err()
+			.to_string()
+			.contains("has rules"));
+		assert_eq!(d.history.undo.len(), 1);
+		e.project.set_rule(&e.form, "Other", RuleKind::Calculate, None).unwrap();
+		e.project
+			.save(&e.form, None, &[("Town".into(), FieldValue::Text("Example".into()))])
+			.unwrap();
+		assert!(d
+			.history
+			.step(&mut e, false)
+			.unwrap_err()
+			.to_string()
+			.contains("has data"));
+		assert_eq!(e.project.values_in(&e.form, ids(&e, &["Town"])[0]).unwrap(), 1);
+		assert!(d.history.redo.is_empty());
+		std::fs::remove_file(path).unwrap();
 	}
 
 	#[test]

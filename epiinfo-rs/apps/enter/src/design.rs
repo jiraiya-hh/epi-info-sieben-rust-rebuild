@@ -693,6 +693,7 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 	});
 	let mut def = def?;
 	let form = e.form.clone();
+	let mut added = None;
 	let msg = match d.draft.field_id {
 		None => {
 			let page_id = form
@@ -714,6 +715,7 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 				.and_then(|_| e.project.add_field(&form.name, page_id, &def))
 				.and_then(|f| save_rules(e, &f.def.name, &d.draft).map(|_| f))
 				.map_err(|err| err.to_string())?;
+			added = Some(f.field_id);
 			let next =
 				d.new_position.map(|(pg, p)| (pg, p + egui::vec2(0.0, NEXT_ROW)));
 			d.arrange |= next.is_some();
@@ -763,6 +765,9 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 		}
 	};
 	let _ = e.reload();
+	if let Some(field) = e.form.fields.iter().find(|f| Some(f.field_id) == added) {
+		d.history.added_question(field);
+	}
 	Ok(msg)
 }
 
