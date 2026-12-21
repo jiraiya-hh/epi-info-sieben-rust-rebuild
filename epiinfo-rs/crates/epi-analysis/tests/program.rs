@@ -741,3 +741,40 @@ fn combine_program_reads_the_named_sheet() {
 	assert_eq!(s.data.as_ref().unwrap().rows(), 2);
 	assert!(s.output.contains("READ 2 files: 2 records"), "{}", s.output);
 }
+
+#[test]
+fn merge_append_reports_existing_keys() {
+	let dir = setup("merge-skips");
+	std::fs::write(dir.join("patients.csv"), "PatientID,Age\nA1,20\nA2,31\n").unwrap();
+	std::fs::write(dir.join("another.csv"), "ID,Age\nA1,26\nA2,50\nB7,44\n").unwrap();
+	let s = run(&dir, "READ {patients.csv}\nMERGE {another.csv} PatientID::ID APPEND");
+	assert_eq!(s.data.as_ref().unwrap().rows(), 3);
+	assert!(
+		s.output.contains(
+			"2 record(s) skipped: their PatientID is already in the data (A1, A2)"
+		),
+		"{}",
+		s.output
+	);
+}
+
+#[test]
+fn relate_reports_repeated_lookup_keys_and_unmatched_keys() {
+	let dir = setup("relate-repeats");
+	std::fs::write(dir.join("patients.csv"), "VillageID,Age\nV01,20\nV01,31\nV09,54\n")
+		.unwrap();
+	std::fs::write(
+		dir.join("villages.csv"),
+		"VillageID,Name\nV01,North\nV01,South\nV02,East\nV02,West\n",
+	)
+	.unwrap();
+	let s = run(&dir, "READ {patients.csv}\nRELATE {villages.csv} VillageID::VillageID");
+	assert_eq!(s.data.as_ref().unwrap().rows(), 5);
+	assert!(s.output.contains("1 without a match: V09"), "{}", s.output);
+	assert!(s.output.contains("VillageID V01 appears 2 times in villages.csv"), "{}", s.output);
+	assert!(s.output.contains("VillageID V02 appears 2 times in villages.csv"), "{}", s.output);
+	let mut s = Session::new(&dir);
+	let error = s.run(&parse("READ {patients.csv}\nRELATE {villages.csv} VillageID::VillageID MATCHING UNIQUE").unwrap()).unwrap_err();
+	assert!(error.message.contains("V01 appears 2 times"), "{error}");
+	assert_eq!(s.data.as_ref().unwrap().rows(), 3);
+}

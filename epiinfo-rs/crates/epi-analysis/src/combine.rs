@@ -174,6 +174,17 @@ fn key_text(d: &Dataset, cols: &[String], i: usize) -> Option<String> {
 	Some(parts.join("\u{1f}"))
 }
 
+fn key_label(d: &Dataset, cols: &[String], i: usize) -> String {
+	cols.iter()
+		.map(|c| {
+			d.column(c)
+				.and_then(|c| c.data.display(i))
+				.unwrap_or_else(|| "(missing)".into())
+		})
+		.collect::<Vec<_>>()
+		.join(" / ")
+}
+
 /// Put `src[j]` into `dst[i]`, converting to `dst`'s kind; false if it
 /// cannot be converted.
 fn set_from(dst: &mut ColumnData, i: usize, src: &ColumnData, j: usize) -> bool {
@@ -254,6 +265,8 @@ pub enum MergeMode {
 pub struct MergeReport {
 	pub updated: usize,
 	pub appended: usize,
+	pub skipped: usize,
+	pub skipped_keys: Vec<String>,
 	/// Values that could not be converted to the field's kind (field, count).
 	pub not_converted: Vec<(String, usize)>,
 }
@@ -327,6 +340,10 @@ pub fn merge(
 		match k.as_ref().and_then(|k| index.get(k)) {
 			Some(targets) => {
 				if mode == MergeMode::Append {
+					report.skipped += 1;
+					if report.skipped_keys.len() < 10 {
+						report.skipped_keys.push(key_label(other, &ko, j));
+					}
 					continue;
 				}
 				for &i in targets {
@@ -374,8 +391,17 @@ pub struct RelateReport {
 	pub matched: usize,
 	/// Current records with none.
 	pub unmatched: usize,
+	pub unmatched_keys: Vec<String>,
+	pub duplicates: Vec<DuplicateKey>,
 	/// Records in the result.
 	pub rows: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateKey {
+	pub value: String,
+	pub occurrences: usize,
+	pub matched_records: usize,
 }
 
 /// RELATE: each record of `cur` with the fields of the matching records of
@@ -388,6 +414,17 @@ pub fn relate(
 	keys: &[(String, String)],
 	all: bool,
 	prefix: &str,
+) -> Result<(Dataset, RelateReport), String> {
+	relate_checked(cur, other, keys, all, prefix, false)
+}
+
+pub(crate) fn relate_checked(
+	cur: &Dataset,
+	other: &Dataset,
+	keys: &[(String, String)],
+	all: bool,
+	prefix: &str,
+	unique: bool,
 ) -> Result<(Dataset, RelateReport), String> {
 	let (kc, ko): (Vec<String>, Vec<String>) = keys.iter().cloned().unzip();
 	for k in &kc {
@@ -403,11 +440,41 @@ pub fn relate(
 			index.entry(k).or_default().push(j);
 		}
 	}
+	let mut repeated: Vec<_> = index.iter().filter(|(_, rows)| rows.len() > 1).collect();
+	repeated.sort_by_key(|(_, rows)| rows[0]);
+	if unique {
+		if let Some((_, rows)) = repeated.first() {
+			let value = key_label(other, &ko, rows[0]);
+			return Err(format!(
+				"{} {value} appears {} times; UNIQUE needs one row per key",
+				ko.join(" / "),
+				rows.len()
+			));
+		}
+	}
+	let duplicate_index: std::collections::HashMap<_, _> =
+		repeated.iter().enumerate().map(|(i, (key, _))| (key.as_str(), i)).collect();
 	let (mut left, mut right): (Vec<usize>, Vec<Option<usize>>) = (Vec::new(), Vec::new());
-	let mut report = RelateReport::default();
+	let mut report = RelateReport {
+		duplicates: repeated
+			.iter()
+			.map(|(_, rows)| DuplicateKey {
+				value: key_label(other, &ko, rows[0]),
+				occurrences: rows.len(),
+				matched_records: 0,
+			})
+			.collect(),
+		..Default::default()
+	};
 	for i in 0..cur.rows() {
-		match key_text(cur, &kc, i).and_then(|k| index.get(&k)) {
+		let key = key_text(cur, &kc, i);
+		match key.as_ref().and_then(|k| index.get(k)) {
 			Some(js) => {
+				if let Some(&duplicate) =
+					key.as_deref().and_then(|k| duplicate_index.get(k))
+				{
+					report.duplicates[duplicate].matched_records += 1;
+				}
 				report.matched += 1;
 				for &j in js {
 					left.push(i);
@@ -416,6 +483,9 @@ pub fn relate(
 			}
 			None => {
 				report.unmatched += 1;
+				if report.unmatched_keys.len() < 10 {
+					report.unmatched_keys.push(key_label(cur, &kc, i));
+				}
 				if all {
 					left.push(i);
 					right.push(None);

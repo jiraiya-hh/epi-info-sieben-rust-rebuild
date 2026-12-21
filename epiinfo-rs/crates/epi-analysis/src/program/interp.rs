@@ -1435,7 +1435,9 @@ impl Session {
 				self.cmd_summarize(line, aggs, to, strata, weight)?
 			}
 			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
-			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
+			Relate { source, keys, all, unique } => {
+				self.cmd_relate(line, source, keys, *all, *unique)?
+			}
 			Write(spec) => self.cmd_write(line, spec)?,
 			Delete { cond, permanent, silent, savedata: _ } => {
 				self.cmd_delete(line, cond, permanent, silent)?
@@ -2320,6 +2322,15 @@ impl Session {
 				"  ({n} value(s) of {f} did not fit the field's kind and were left as they were)\n"
 			);
 		}
+		if r.skipped > 0 {
+			let fields = keys
+				.iter()
+				.map(|(name, _)| name.as_str())
+				.collect::<Vec<_>>()
+				.join(" / ");
+			let values = listed_keys(&r.skipped_keys, r.skipped);
+			note += &format!("  {} record(s) skipped: their {fields} is already in the data ({values})\n", r.skipped);
+		}
 		self.say(note);
 		let keep = self.read_names.clone();
 		self.new_data(d);
@@ -2333,7 +2344,8 @@ impl Session {
 		line: usize,
 		source: &Source,
 		keys: &[(String, String)],
-		all: &bool,
+		all: bool,
+		unique: bool,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let other = self.source(source).map_err(&fail)?;
@@ -2344,15 +2356,39 @@ impl Session {
 		let prefix = source.what.clone().unwrap_or(prefix);
 		let cur = self.data(line)?.clone();
 		let (d, r) =
-			crate::combine::relate(&cur, &other, keys, *all, &prefix).map_err(fail)?;
+			crate::combine::relate_checked(&cur, &other, keys, all, &prefix, unique)
+				.map_err(|message| fail(format!("{}: {message}", source.path)))?;
 		self.say(format!(
 			"\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
 			r.matched,
 			r.unmatched,
-			if *all { " (kept)" } else { " (left out: MATCHING)" },
+			if all { " (kept)" } else { " (left out: MATCHING)" },
 			r.rows,
 			d.columns.len()
 		));
+		if r.unmatched > 0 {
+			self.say(format!(
+				"  {} without a match: {}\n",
+				r.unmatched,
+				listed_keys(&r.unmatched_keys, r.unmatched)
+			));
+		}
+		let fields =
+			keys.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>().join(" / ");
+		let file = Path::new(&source.path)
+			.file_name()
+			.unwrap_or(source.path.as_ref())
+			.to_string_lossy();
+		let without_repeats = r.matched + if all { r.unmatched } else { 0 };
+		for duplicate in r.duplicates {
+			let frequency = if duplicate.occurrences == 2 {
+				"twice".into()
+			} else {
+				format!("{} times", duplicate.occurrences)
+			};
+			self.say(format!("  {fields} {} appears {} times in {file}; {} record(s) now appear {frequency} ({} -> {} records).\n",
+				duplicate.value, duplicate.occurrences, duplicate.matched_records, without_repeats, r.rows));
+		}
 		let keep = self.read_names.clone();
 		self.new_data(d);
 		self.read_names.extend(keep);
@@ -3985,6 +4021,14 @@ impl Session {
 			.collect();
 		save_permanent_file(&map)
 	}
+}
+
+fn listed_keys(keys: &[String], total: usize) -> String {
+	let mut text = keys.join(", ");
+	if total > keys.len() {
+		text += &format!(", ...and {} more", total - keys.len());
+	}
+	text
 }
 
 /// The EI7 command a statement came from, for error messages.

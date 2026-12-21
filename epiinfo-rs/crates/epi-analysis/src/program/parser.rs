@@ -339,6 +339,7 @@ pub enum Stmt {
 		source: Source,
 		keys: Vec<(String, String)>,
 		all: bool,
+		unique: bool,
 	},
 	/// WRITE [REPLACE|APPEND] "Text"|"Epi7" {file}[:table] * [EXCEPT vars] | vars
 	Write(WriteSpec),
@@ -1122,6 +1123,7 @@ impl Parser {
 			}
 		};
 		let mut keys = Vec::new();
+		let mut unique = false;
 		let (mut mode, mut all) = (crate::combine::MergeMode::Both, true);
 		while !self.at_eol() {
 			if self.is_kw("AND") {
@@ -1134,6 +1136,11 @@ impl Parser {
 				} else {
 					crate::combine::MergeMode::Update
 				};
+				self.pos += 1;
+				continue;
+			}
+			if !merge && self.is_kw("UNIQUE") {
+				unique = true;
 				self.pos += 1;
 				continue;
 			}
@@ -1162,7 +1169,7 @@ impl Parser {
 		Ok(if merge {
 			Stmt::Merge { source, keys, mode }
 		} else {
-			Stmt::Relate { source, keys, all }
+			Stmt::Relate { source, keys, all, unique }
 		})
 	}
 
