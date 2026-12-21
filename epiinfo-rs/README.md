@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- On the Form Designer canvas, use Ctrl+C to copy questions, Ctrl+V to paste them, and Ctrl+D to duplicate them nearby.
+
 - Group titles show a move cursor and outline the fields that move with them. Use Ungroup in Arrange or the right-click menu to remove the box and keep its questions in place.
 
 - In the Form Designer canvas, arrow keys nudge the selection by one page pixel, and Shift+arrow moves it one grid step.

@@ -4318,6 +4318,10 @@ impl eframe::App for App {
 		self.shot.is_none()
 	}
 
+	fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+		canvas::route_text_clipboard(ctx, input);
+	}
+
 	#[cfg(target_os = "macos")]
 	fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
 		epi_ui::lifecycle::close_shortcuts(ctx);
@@ -4558,6 +4562,22 @@ fn screenshot_find(app: &mut App, query: Option<&str>) {
 	}
 }
 
+fn enter_window_options(
+	persist_window: bool,
+	persistence_path: Option<PathBuf>,
+) -> eframe::NativeOptions {
+	eframe::NativeOptions {
+		viewport: epi_ui::viewport()
+			.with_title("Enter — Epi Info Sieben")
+			.with_inner_size([1280.0, 800.0])
+			.with_min_inner_size([700.0, 500.0]),
+		clipboard_shortcuts: false, // Route canvas keys before native text clipboard handling.
+		persist_window,
+		persistence_path,
+		..epi_ui::lifecycle::native_options()
+	}
+}
+
 fn main() -> eframe::Result {
 	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
@@ -4613,15 +4633,10 @@ fn main() -> eframe::Result {
 		return write_preview(f, form.as_deref(), page, out)
 			.map_err(|e| eframe::Error::AppCreation(e.into()));
 	}
-	let options = eframe::NativeOptions {
-		viewport: epi_ui::viewport()
-			.with_title("Enter — Epi Info Sieben")
-			.with_inner_size([1280.0, 800.0])
-			.with_min_inner_size([700.0, 500.0]),
-		persist_window: shot.is_none(),
-		persistence_path: epi_ui::portable::settings(&portable, "enter"),
-		..epi_ui::lifecycle::native_options()
-	};
+	let options = enter_window_options(
+		shot.is_none(),
+		epi_ui::portable::settings(&portable, "enter"),
+	);
 	eframe::run_native(
 		"EpiInfoEnter",
 		options,

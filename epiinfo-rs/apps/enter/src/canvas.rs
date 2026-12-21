@@ -1173,14 +1173,27 @@ fn paste(
 	page_id: i64,
 	pos: Pos2,
 ) -> Result<(), epi_data::DataError> {
-	let pos = (pos.to_vec2() / zoom()).to_pos2();
+	paste_fields(e, d, page_id, Some(pos), None)
+}
+
+const COPY_STATUS: &str = "Records and check code references are not copied.";
+
+fn paste_fields(
+	e: &mut Entry,
+	d: &mut Designer,
+	page_id: i64,
+	pos: Option<Pos2>,
+	defs: Option<&[FieldDef]>,
+) -> Result<(), epi_data::DataError> {
+	let pos = pos.map(|p| (p.to_vec2() / zoom()).to_pos2());
 	let _z = unzoomed();
-	if d.clipboard.is_empty() {
+	let beside = defs.is_some();
+	let defs = defs.unwrap_or(&d.clipboard);
+	if defs.is_empty() {
 		return Ok(());
 	}
 	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
-	let placed: Vec<Placement> = d
-		.clipboard
+	let placed: Vec<Placement> = defs
 		.iter()
 		.map(|def| {
 			let f = StoredField {
@@ -1194,14 +1207,22 @@ fn paste(
 				.unwrap_or_else(|| initial(page, def, e.form.label_beside))
 		})
 		.collect();
-	let corner = placed
+	let bounds = placed
 		.iter()
 		.map(Placement::rect)
 		.reduce(|a, b| a.union(b))
-		.map_or(Pos2::ZERO, |r| r.min);
-	let by = snapped(page, &placed, placed[0], pos - corner, Snap::of(d));
+		.expect("at least one field");
+	let mut snap = Snap::of(d);
+	let delta = pos.map_or_else(
+		|| {
+			snap.on = false;
+			copy_offset(page, bounds, d.grid.size.max(2.0), beside)
+		},
+		|p| p - bounds.min,
+	);
+	let by = snapped(page, &placed, placed[0], delta, snap);
 	let mut names: Vec<(String, String)> = Vec::new();
-	for def in &d.clipboard {
+	for def in defs {
 		let taken: Vec<String> = names.iter().map(|(_, n)| n.clone()).collect();
 		names.push((def.name.clone(), free_name(&e.form, &taken, &def.name)));
 	}
@@ -1211,7 +1232,7 @@ fn paste(
 			.map(|(_, new)| new.clone())
 	};
 	let mut copies = Vec::new();
-	for (def, at) in d.clipboard.iter().zip(&placed) {
+	for (def, at) in defs.iter().zip(&placed) {
 		let mut def = def.clone();
 		def.name = rename(&def.name).unwrap_or(def.name);
 		if def.kind == FieldType::Group {
@@ -1226,7 +1247,38 @@ fn paste(
 	let made = e.project.add_fields(&e.form.name, copies.iter().map(|def| (page_id, def)))?;
 	d.selected = made.iter().map(|f| f.field_id).collect();
 	d.history.push(Step::Added(made));
-	e.reload()
+	e.reload()?;
+	d.message = tr(COPY_STATUS).into();
+	Ok(())
+}
+
+fn copy_offset(page: Rect, bounds: Rect, step: f32, beside: bool) -> Vec2 {
+	let left = bounds.left() - page.left();
+	let right = page.right() - bounds.right();
+	let top = bounds.top() - page.top();
+	let bottom = page.bottom() - bounds.bottom();
+	if beside {
+		let across = bounds.width() + step;
+		let down = bounds.height() + step;
+		for (room, needed, delta) in [
+			(right, across, vec2(across, 0.0)),
+			(bottom, down, vec2(0.0, down)),
+			(left, across, vec2(-across, 0.0)),
+			(top, down, vec2(0.0, -down)),
+		] {
+			if room >= needed {
+				return delta;
+			}
+		}
+	}
+	let step_toward_room = |before, after| {
+		if after < step && before > after {
+			-step
+		} else {
+			step
+		}
+	};
+	vec2(step_toward_room(left, right), step_toward_room(top, bottom))
 }
 
 /// The selected fields on this page, in tab order, with their places.
@@ -2786,6 +2838,9 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 			(page_size(&e.form) * z).round(),
 			Sense::click_and_drag(),
 		);
+		ui.ctx().data_mut(|m| {
+			m.insert_temp(egui::Id::unique("canvas-clipboard-focus"), response.id)
+		});
 		let background =
 			e.form.pages
 				.iter()
@@ -2835,8 +2890,113 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 			d.history.nudging = false;
 		}
 		handle_gestures(e, d, page, page_id, &placed, g);
+		clipboard_input(ui, e, d, &response, page_id);
 		nudge_input(ui, e, d, &response, page_id);
 	});
+}
+
+/// Keep native text clipboard behavior while giving the canvas the raw keys.
+pub(super) fn route_text_clipboard(ctx: &egui::Context, input: &mut egui::RawInput) {
+	let canvas_id =
+		ctx.data(|m| m.get_temp::<egui::Id>(egui::Id::unique("canvas-clipboard-focus")));
+	let canvas_focused = canvas_id.is_some_and(|id| ctx.memory(|m| m.has_focus(id)))
+		&& !egui::Popup::is_any_open(ctx);
+	input.events.retain_mut(|event| {
+		let egui::Event::Key { key, modifiers, pressed: true, .. } = event else {
+			return true;
+		};
+		if canvas_focused {
+			return true;
+		}
+		let key = match *key {
+			egui::Key::C if modifiers.command_only() => egui::Key::Copy,
+			egui::Key::X if modifiers.command_only() => egui::Key::Cut,
+			egui::Key::V if modifiers.command_only() => egui::Key::Paste,
+			egui::Key::Insert if cfg!(windows) && modifiers.ctrl => egui::Key::Copy,
+			egui::Key::Delete if cfg!(windows) && modifiers.shift => egui::Key::Cut,
+			egui::Key::Insert if cfg!(windows) && modifiers.shift => egui::Key::Paste,
+			key => key,
+		};
+		*event = match key {
+			egui::Key::Copy => egui::Event::Copy,
+			egui::Key::Cut => egui::Event::Cut,
+			egui::Key::Paste => {
+				ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+				return false;
+			}
+			_ => return true,
+		};
+		true
+	});
+}
+
+fn clipboard_input(ui: &Ui, e: &mut Entry, d: &mut Designer, r: &egui::Response, page_id: i64) {
+	if !r.has_focus()
+		|| d.tabs.next.is_some()
+		|| d.format.is_some()
+		|| egui::Popup::is_any_open(ui.ctx())
+	{
+		return;
+	}
+	let mut keys = Vec::new();
+	ui.input_mut(|input| {
+		input.events.retain(|event| {
+			let egui::Event::Key { key, modifiers, pressed: true, repeat, .. } = event
+			else {
+				return true;
+			};
+			if !(modifiers.command || modifiers.ctrl)
+				|| modifiers.shift || modifiers.alt
+			{
+				return true;
+			}
+			if !matches!(key, egui::Key::C | egui::Key::V | egui::Key::D) {
+				return true;
+			}
+			if !repeat {
+				keys.push(*key);
+			}
+			false
+		})
+	});
+	for key in keys {
+		let result = match key {
+			egui::Key::C => {
+				let defs = keyboard_fields(&e.form, d, page_id);
+				if !defs.is_empty() {
+					d.clipboard = defs;
+					d.message = tr(COPY_STATUS).into();
+				}
+				Ok(())
+			}
+			egui::Key::V => {
+				let pos = ui
+					.input(|i| i.pointer.hover_pos())
+					.filter(|_| ui.rect_contains_pointer(r.rect))
+					.map(|p| (p - r.rect.min).to_pos2());
+				paste_fields(e, d, page_id, pos, None)
+			}
+			egui::Key::D => duplicate(e, d, page_id),
+			_ => unreachable!("clipboard key"),
+		};
+		if let Err(err) = result {
+			d.message = err.to_string();
+		}
+	}
+}
+
+fn keyboard_fields(form: &Form, d: &Designer, page_id: i64) -> Vec<FieldDef> {
+	let ids = with_members(form, &d.selected);
+	form.fields
+		.iter()
+		.filter(|f| f.page_id == page_id && ids.contains(&f.field_id))
+		.map(|f| f.def.clone())
+		.collect()
+}
+
+fn duplicate(e: &mut Entry, d: &mut Designer, page_id: i64) -> Result<(), epi_data::DataError> {
+	let defs = keyboard_fields(&e.form, d, page_id);
+	paste_fields(e, d, page_id, None, Some(&defs))
 }
 
 fn nudge_input(ui: &Ui, e: &mut Entry, d: &mut Designer, response: &egui::Response, page_id: i64) {
@@ -4918,6 +5078,52 @@ mod tests {
 		assert_eq!(e.form.field("Middle"), Some(&moved));
 		d.history.step(&mut e, false).unwrap();
 		assert_eq!(e.form.field("Middle"), Some(&original));
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn duplicate_uses_unique_names_and_keeps_the_clipboard() {
+		let (path, mut e, page) = placed_project(
+			"duplicate",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Age1", FieldType::Number, (0.4, 0.4)),
+			],
+		);
+		e.project
+			.set_rule(
+				&e.form,
+				"Age",
+				epi_data::project::RuleKind::Default,
+				Some(("42", "")),
+			)
+			.unwrap();
+		e.project
+			.save(
+				&e.form,
+				None,
+				&[("Age".into(), epi_data::project::FieldValue::Number(42.0))],
+			)
+			.unwrap();
+		let age = e.form.field("Age").unwrap().clone();
+		let mut d = Designer {
+			selected: vec![age.field_id],
+			clipboard: vec![e.form.field("Age1").unwrap().def.clone()],
+			..Default::default()
+		};
+		duplicate(&mut e, &mut d, page).unwrap();
+		let copy = e.form.field("Age2").unwrap();
+		assert_eq!(d.selected, vec![copy.field_id]);
+		assert_eq!(copy.def.prompt, age.def.prompt);
+		assert!(copy.def.left > age.def.left + age.def.width);
+		assert_eq!(d.clipboard[0].name, "Age1");
+		assert_eq!(e.project.values_in(&e.form, copy.field_id).unwrap(), 0);
+		assert_eq!(e.project.values_in(&e.form, age.field_id).unwrap(), 1);
+		let rules = e.project.rules(&e.form).unwrap();
+		assert_eq!(rules.len(), 1);
+		assert_eq!(rules[0].field, "Age");
+		d.history.step(&mut e, false).unwrap();
+		assert!(e.form.field("Age2").is_none());
 		std::fs::remove_file(path).unwrap();
 	}
 
