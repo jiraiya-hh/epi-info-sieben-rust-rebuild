@@ -1034,7 +1034,7 @@ impl Project {
 		})?;
 		p.upgrade()?;
 		// Access projects already carry explicit canvas positions.
-		p.db.exec("UPDATE metaFields SET ManualPlacement = 1 WHERE ControlLeftPositionPercentage IS NOT NULL AND ControlTopPositionPercentage IS NOT NULL", &[])?;
+		p.mark_positioned_fields()?;
 		p.plain_dates()?;
 		Ok(p)
 	}
@@ -1065,15 +1065,31 @@ impl Project {
 		Ok(())
 	}
 
-	/// Bring an older project up to what entry needs: every form's base
-	/// table gets the save-time columns.
+	fn mark_positioned_fields(&self) -> Result<(), DataError> {
+		self.db.exec("UPDATE metaFields SET ManualPlacement = 1 WHERE ControlLeftPositionPercentage IS NOT NULL AND ControlTopPositionPercentage IS NOT NULL", &[])?;
+		Ok(())
+	}
+
+	/// Bring an older project's layout and save-time columns up to date.
 	fn upgrade(&self) -> Result<(), DataError> {
 		let columns = self.db.columns("metaFields")?;
-		if !columns.iter().any(|c| c.eq_ignore_ascii_case("LayoutIndex")) {
-			self.db.batch("ALTER TABLE metaFields ADD COLUMN LayoutIndex INTEGER")?;
-		}
-		if !columns.iter().any(|c| c.eq_ignore_ascii_case("ManualPlacement")) {
-			self.db.batch("ALTER TABLE metaFields ADD COLUMN ManualPlacement INTEGER")?;
+		let has = |name| columns.iter().any(|c| c.eq_ignore_ascii_case(name));
+		let add_layout = !has("LayoutIndex");
+		let add_placement = !has("ManualPlacement");
+		if add_layout || add_placement {
+			let tx = self.db.begin()?;
+			if add_layout {
+				self.db.batch(
+					"ALTER TABLE metaFields ADD COLUMN LayoutIndex INTEGER",
+				)?;
+			}
+			if add_placement {
+				self.db.batch(
+					"ALTER TABLE metaFields ADD COLUMN ManualPlacement INTEGER",
+				)?;
+				self.mark_positioned_fields()?;
+			}
+			tx.commit()?;
 		}
 		for f in self.form_names()? {
 			let cols = self.db.columns(&f)?;

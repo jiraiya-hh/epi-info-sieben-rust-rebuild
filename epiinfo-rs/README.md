@@ -17,6 +17,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next release notes (draft)
+
+- Enter restores saved field positions, labels and group boxes when opening older projects.
+
 ## Release notes for 0.1.20
 
 See how long Analysis takes, stop a long run, spot what Sieben adds to

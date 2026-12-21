@@ -5201,6 +5201,50 @@ mod tests {
 	}
 
 	#[test]
+	fn legacy_project_restores_labels_and_groups_on_the_canvas() {
+		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+		let file = dir.path().join("legacy.db");
+		let mut project = Project::create(&file, "Study").unwrap();
+		let page = project.add_form("Cases").unwrap().pages[0].page_id;
+		for (name, kind, top) in [
+			("Title", FieldType::Label, 0.1),
+			("Symptoms", FieldType::Group, 0.3),
+			("Onset", FieldType::Date, 0.4),
+		] {
+			let mut field = epi_data::project::FieldDef::new(name, name, kind);
+			field.prompt_position = Some((0.1, top));
+			field.left = 0.2;
+			field.top = top;
+			project.add_field("Cases", page, &field).unwrap();
+		}
+		let db = epi_data::db::Db::sqlite(&file).unwrap();
+		// These fields have only a control position in the older project.
+		db.batch("UPDATE metaFields SET PromptLeftPositionPercentage = NULL,
+		          PromptTopPositionPercentage = NULL WHERE Name IN ('Title', 'Symptoms')")
+			.unwrap();
+		let before = canvas::page_layout(&project.form("Cases").unwrap(), page).1;
+		drop(project);
+		db.batch("ALTER TABLE metaFields DROP COLUMN LayoutIndex;
+		          ALTER TABLE metaFields DROP COLUMN ManualPlacement")
+			.unwrap();
+		let project = Project::open(&file).unwrap();
+		let form = project.form("Cases").unwrap();
+		let after = canvas::page_layout(&form, page).1;
+		assert_eq!(after.len(), 3);
+		for (before, after) in before.iter().zip(&after) {
+			assert!(form.fields[after.index].def.prompt_position.is_some());
+			assert_eq!(after.prompt, before.prompt);
+			assert_eq!(after.control, before.control);
+			assert_eq!(after.single, before.single);
+		}
+		assert!(after[0].single && after[1].single);
+
+		db.batch("UPDATE metaFields SET ManualPlacement = 0 WHERE Name = 'Onset'").unwrap();
+		let form = Project::open(&file).unwrap().form("Cases").unwrap();
+		assert!(form.field("Onset").unwrap().def.prompt_position.is_none());
+	}
+
+	#[test]
 	fn positioned_fields_keep_date_and_calculation_notes_off_the_page() {
 		let file = std::env::temp_dir()
 			.join(format!("sieben-dense-{}.db", std::process::id()));
