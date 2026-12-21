@@ -5267,7 +5267,7 @@ fn vb_group(x: f64, decimals: usize) -> String {
 
 /// A date-time pattern such as "dd/MM/yyyy HH:mm" applied to `dt`;
 /// `None` for no date or a letter the pattern language lacks.
-fn vb_date_pat(dt: Option<DateTime>, p: &str) -> Option<String> {
+fn vb_date_pat(dt: Option<DateTime>, p: &str, named: bool) -> Option<String> {
 	let t = dt?;
 	let (y, mo, d) = t.date().ymd();
 	let (h, mi, s) = t.time();
@@ -5285,6 +5285,10 @@ fn vb_date_pat(dt: Option<DateTime>, p: &str) -> Option<String> {
 		"November",
 		"December",
 	];
+	const WEEKDAYS: [&str; 7] =
+		["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+	let weekday = WEEKDAYS[weekday_index(t.date()) as usize];
+	let mut after_hour = false;
 	let mut out = String::new();
 	let chars: Vec<char> = p.chars().collect();
 	let mut i = 0;
@@ -5294,20 +5298,26 @@ fn vb_date_pat(dt: Option<DateTime>, p: &str) -> Option<String> {
 		let piece = match (c, run) {
 			('y', 4..) => format!("{y:04}"),
 			('y', _) => format!("{:02}", y.rem_euclid(100)),
-			('M', 4..) => MONTHS[mo as usize - 1].to_string(),
-			('M', 3) => MONTHS[mo as usize - 1][..3].to_string(),
-			('M', 2) => format!("{mo:02}"),
-			('M', _) => mo.to_string(),
+			('m' | 'M', 4..) => MONTHS[mo as usize - 1].to_string(),
+			('m' | 'M', 3) => MONTHS[mo as usize - 1][..3].to_string(),
+			('m', 2) if after_hour => format!("{mi:02}"),
+			('m', 1) if after_hour => mi.to_string(),
+			('m' | 'M', 2) => format!("{mo:02}"),
+			('m' | 'M', _) => mo.to_string(),
+			('d', 4) => weekday.to_string(),
+			('d', 3) => weekday[..3].to_string(),
 			('d', 2) => format!("{d:02}"),
 			('d', 1) => d.to_string(),
-			('H' | 'h', 2) => {
-				format!("{:02}", if c == 'h' { (h + 11) % 12 + 1 } else { h })
-			}
 			('H' | 'h', _) => {
-				(if c == 'h' { (h + 11) % 12 + 1 } else { h }).to_string()
+				let hour = if named && c == 'h' { (h + 11) % 12 + 1 } else { h };
+				if run == 2 {
+					format!("{hour:02}")
+				} else {
+					hour.to_string()
+				}
 			}
-			('m', 2) | ('n', 2) => format!("{mi:02}"),
-			('m', _) | ('n', _) => mi.to_string(),
+			('n', 2) => format!("{mi:02}"),
+			('n', _) => mi.to_string(),
 			('s', 2) => format!("{s:02}"),
 			('s', _) => s.to_string(),
 			(other, r) if !other.is_ascii_alphabetic() => {
@@ -5315,6 +5325,10 @@ fn vb_date_pat(dt: Option<DateTime>, p: &str) -> Option<String> {
 			}
 			_ => return None,
 		};
+		if c.is_ascii_alphabetic() {
+			// VB also reads m and mm after an hour as minutes.
+			after_hour = matches!(c, 'h' | 'H');
+		}
 		out.push_str(&piece);
 		i += run;
 	}
@@ -5329,7 +5343,7 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
 	let fixed = vb_fixed;
 	let group = vb_group;
 	let dt = as_datetime(v);
-	let date_pat = |p: &str| vb_date_pat(dt, p);
+	let date_pat = |p: &str| vb_date_pat(dt, p, true);
 	let s = spec.trim();
 	Some(match s.to_ascii_lowercase().as_str() {
 		"general number" => show(&Val::Num(num?)),
@@ -5401,7 +5415,9 @@ fn vb_format(v: &Val, spec: &str) -> Option<String> {
 			}
 			t
 		}
-		_ if dt.is_some() && s.chars().any(|c| "yMdHhmns".contains(c)) => date_pat(s)?,
+		_ if dt.is_some() && s.chars().any(|c| "yMdHhmns".contains(c)) => {
+			vb_date_pat(dt, s, false)?
+		}
 		_ => return None,
 	})
 }

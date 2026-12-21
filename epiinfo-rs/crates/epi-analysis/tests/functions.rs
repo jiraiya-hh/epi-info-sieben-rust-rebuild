@@ -190,3 +190,28 @@ fn calendar_functions() {
 	assert_eq!(at("ADDMONTHS(VISIT, 1.5)", 0), Val::Missing);
 	assert_eq!(at("ADDMONTHS(VISIT, 2147483647)", 0), Val::Missing);
 }
+
+#[test]
+fn format_custom_date_patterns() {
+	let date = r#"YMD("2026-03-05")"#;
+	for (pattern, expected) in [
+		("dd mmm yyyy", "05 Mar 2026"),
+		("dddd, d mmmm yy", "Thursday, 5 March 26"),
+		("ddd d.m.yy", "Thu 5.3.26"),
+		("dd/mm/yyyy", "05/03/2026"),
+		("yyyy-MM-dd", "2026-03-05"),
+	] {
+		assert_eq!(text(&format!(r#"FORMAT({date}, "{pattern}")"#), 0), expected);
+	}
+	let time = r#"TXTTODATE("2024-02-29 14:07:09")"#;
+	for (pattern, expected) in [
+		("dddd dd/mm/yyyy hh:nn:ss", "Thursday 29/02/2024 14:07:09"),
+		("h:nn:ss", "14:07:09"),
+		("dd/MM/yyyy HH:mm", "29/02/2024 14:07"),
+		("Long Time", "2:07:09 PM"),
+		("Short Time", "14:07"),
+	] {
+		assert_eq!(text(&format!(r#"FORMAT({time}, "{pattern}")"#), 0), expected);
+	}
+	assert_eq!(text(r#"FORMAT(VISIT, "hh:nn:ss")"#, 0), "00:00:00");
+}

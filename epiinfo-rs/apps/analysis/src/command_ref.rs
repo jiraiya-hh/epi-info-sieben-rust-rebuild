@@ -101,7 +101,9 @@ fn function_example(name: &str) -> String {
 		"ABS" | "EXP" | "LN" | "LOG" | "TRUNC" => "2.5",
 		"EXISTS" | "FILEDATE" => r#""cases.csv""#,
 		"FINDTEXT" => r#""North", District"#,
-		"FORMAT" => r#"Weight, "0.00""#,
+		"FORMAT" => {
+			return "FORMAT(Weight, \"0.00\")\nFORMAT(Onset, \"dd mmm yyyy\")".into()
+		}
 		"NUMTODATE" => "2024, 3, 1",
 		"NUMTOTIME" => "9, 30, 0",
 		"RECORDCOUNT" | "SYSTEMDATE" | "SYSTEMTIME" => return name.into(),
@@ -135,7 +137,7 @@ fn functions(html: &mut String) {
 		};
 		let note = match name.split(',').next().unwrap() {
 			"FORMAT" => {
-				"System formats use a fixed style regardless of regional settings."
+				"System formats use a fixed style regardless of regional settings. VB-style date patterns now work with d dd ddd dddd, m mm mmm mmmm, yy yyyy, and h hh nn ss. Use / - . , : and spaces between parts. Day and month names are in English."
 			}
 			"NUMTOTIME" => "Time-only values are stored as text.",
 			"TXTTODATE" => "Invalid date text gives a missing value.",
