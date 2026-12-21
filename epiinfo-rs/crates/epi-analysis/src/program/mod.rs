@@ -19,3 +19,5 @@ pub use permanent::{load_permanents, permanent_file, save_permanent_file, settin
 pub mod portable;
 
 mod delete;
+
+mod reshape;

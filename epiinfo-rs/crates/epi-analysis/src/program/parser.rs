@@ -299,6 +299,17 @@ pub enum Stmt {
 	},
 	/// UNDELETE * | UNDELETE condition
 	Undelete(Option<Expr>),
+	ReshapeLong {
+		vars: Vec<String>,
+		names: String,
+		values: String,
+		id: String,
+	},
+	ReshapeWide {
+		value: String,
+		by: String,
+		id: String,
+	},
 	/// READ TableName: a table made in this session (SUMMARIZE ... TO)
 	ReadTable(String),
 	/// SUMMARIZE name::FUNC(var), ... TO table [STRATAVAR=...] [WEIGHTVAR=w]
@@ -931,6 +942,47 @@ impl Parser {
 		self.expect_op(":")
 	}
 
+	fn parse_reshape(&mut self) -> Result<Stmt, ParseError> {
+		if self.is_kw("LONG") {
+			self.pos += 1;
+			let mut vars = Vec::new();
+			while !self.is_kw("TO") && !self.at_eol() {
+				vars.push(self.ident("a variable to reshape")?);
+			}
+			if vars.is_empty() || !self.is_kw("TO") {
+				return Err(self.err("RESHAPE LONG needs variables followed by TO"));
+			}
+			self.pos += 1;
+			let names = self.ident("a source name variable")?;
+			let values = self.ident("a value variable")?;
+			let id = self.reshape_id()?;
+			Ok(Stmt::ReshapeLong { vars, names, values, id })
+		} else if self.is_kw("WIDE") {
+			self.pos += 1;
+			let value = self.ident("a value variable")?;
+			if !self.is_kw("BY") {
+				return Err(self.err("RESHAPE WIDE needs BY and a variable"));
+			}
+			self.pos += 1;
+			let by = self.ident("a BY variable")?;
+			let id = self.reshape_id()?;
+			Ok(Stmt::ReshapeWide { value, by, id })
+		} else {
+			Err(self.err("expected RESHAPE LONG or RESHAPE WIDE"))
+		}
+	}
+
+	fn reshape_id(&mut self) -> Result<String, ParseError> {
+		if !self.is_kw("ID") {
+			return Err(self.err("RESHAPE needs ID=<variable>"));
+		}
+		self.pos += 1;
+		self.expect_op("=")?;
+		let id = self.ident("an ID variable")?;
+		self.end_line()?;
+		Ok(id)
+	}
+
 	/// SUMMARIZE N::COUNT(), MeanAge::AVG(AGE) TO ByVillage STRATAVAR=VILLAGE
 	fn summarize(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let mut aggs = Vec::new();
@@ -1392,6 +1444,7 @@ impl Parser {
 				Ok(Stmt::Beep)
 			}
 			"SUMMARIZE" => self.summarize(line),
+			"RESHAPE" => self.parse_reshape(),
 			"DISPLAY" => self.parse_display(line),
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),

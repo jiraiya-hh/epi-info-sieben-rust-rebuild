@@ -132,3 +132,62 @@ fn relate_a_related_form() {
 		(0..3).map(|i| d.column("Village").unwrap().data.display(i).unwrap()).collect();
 	assert_eq!(village.iter().filter(|v| *v == "Loikaw").count(), 2);
 }
+
+#[test]
+fn reshape_round_trip_keeps_missing_values() {
+	use epi_data::{Column, ColumnData, Dataset};
+	let original = Dataset {
+		columns: vec![
+			Column::new("PatientID", ColumnData::Number(vec![Some(1.0), Some(2.0)])),
+			Column::new("Temp_D0", ColumnData::Number(vec![Some(37.0), None])),
+			Column::new("Temp_D3", ColumnData::Number(vec![Some(38.0), Some(39.0)])),
+		],
+	};
+	let mut s = epi_analysis::program::Session::new(std::env::temp_dir());
+	s.data = Some(original.clone());
+	let long = "RESHAPE LONG Temp_D0 Temp_D3 TO Day Temp ID=PatientID";
+	s.run(&epi_analysis::program::parse(long).unwrap()).unwrap();
+	let data = s.data.as_ref().unwrap();
+	assert_eq!(data.names(), ["PatientID", "Day", "Temp"]);
+	assert_eq!(data.column("Day").unwrap().data.display(2).as_deref(), Some("Temp_D0"));
+	assert_eq!(num(data, "Temp"), [Some(37.0), Some(38.0), None, Some(39.0)]);
+
+	let wide = "RESHAPE WIDE Temp BY Day ID=PatientID";
+	s.run(&epi_analysis::program::parse(wide).unwrap()).unwrap();
+	let data = s.data.as_ref().unwrap();
+	assert_eq!(data.names(), original.names());
+	for name in original.names() {
+		assert_eq!(num(data, name), num(&original, name));
+	}
+}
+
+#[test]
+fn reshape_wide_names_columns_and_reports_dropped_variables() {
+	let (out, d) = run("READ {cases.csv}\nRESHAPE WIDE Age BY Village ID=ID").unwrap();
+	assert!(out.contains("Dropped variables: "));
+	assert!(d.column("Age_Demoso").is_some());
+	assert!(d.column("NAME").is_none());
+	assert_eq!(d.rows(), 4);
+	assert_eq!(num(&d, "Age_Loikaw").iter().flatten().count(), 3);
+}
+
+#[test]
+fn reshape_reports_type_conflict_and_first_duplicate() {
+	let mixed = run("READ {cases.csv}\nRESHAPE LONG Age Name TO Day Temp ID=ID").unwrap_err();
+	assert!(mixed.contains("mixed types"), "{mixed}");
+	let duplicate = run("READ {cases.csv}\nRESHAPE WIDE Age BY ILL ID=Village").unwrap_err();
+	assert!(duplicate.contains("duplicate VILLAGE=Loikaw, ILL="), "{duplicate}");
+}
+
+#[test]
+fn reshape_rejects_bad_syntax() {
+	for src in [
+		"RESHAPE",
+		"RESHAPE LONG TO Day Temp ID=ID",
+		"RESHAPE LONG Temp_D0 TO Day Temp",
+		"RESHAPE WIDE Temp Day ID=ID",
+		"RESHAPE WIDE Temp BY Day ID=ID extra",
+	] {
+		assert!(epi_analysis::program::parse(src).is_err(), "{src}");
+	}
+}

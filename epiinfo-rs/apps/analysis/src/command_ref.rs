@@ -15,6 +15,7 @@ fn difference(name: &str) -> &str {
 		"DELETE" | "UNDELETE" => "On read-only sources, changes last for the session.",
 		"DIALOG" => "Input masks are ignored. DBVIEWS lists project forms.",
 		"TABLE1" => "TABLE1 summarises the selected records without weights. BY adds group columns and drops records with a missing group. Numbers show mean (SD) by default or median [Q1, Q3] with STATISTIC=MEDIAN. Dates show median [Q1, Q3]. Category percentages use non-missing values. PVALUE uses Welch’s t-test for two means, one-way ANOVA for more than two means, and Kruskal–Wallis for medians and dates. For categories it uses Fisher’s exact test if any expected count is below 5 and Pearson’s chi-square without continuity correction otherwise.",
+		"RESHAPE" => "LONG moves same-type variables into one value column and carries the other variables along. WIDE makes one record per ID and one column per BY value. It reports duplicate ID and BY pairs and lists dropped variables. WIDE keeps an existing value prefix, so Temp_D0 from LONG comes back as Temp_D0. Use WRITE to save the result.",
 		"DESCRIBE" => "List variable names to summarise just those variables. Add BY and a variable name to summarise each group. DESCRIBE uses the selected records and ignores weights.",
 		"DISPLAY" => "First values previews up to five selected records per variable (printed only; OUTTABLE keeps its Epi Info 7 columns).",
 		"IF" => "In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.",
@@ -169,6 +170,7 @@ fn reference() -> String {
 						"HEADER" | "MATCH"
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
 							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
+							| "RESHAPE"
 					),
 				"Missing page for {label}"
 			);

@@ -42,6 +42,7 @@ type Command<'a> = (&'a str, &'a str, &'a str, &'a str);
 const ADDED_IN_SIEBEN: &str = "Not in Epi Info 7 — added in Sieben";
 
 const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
+	("Reshape", ADDED_IN_SIEBEN),
 	("Describe", ADDED_IN_SIEBEN),
 	("Table 1", ADDED_IN_SIEBEN),
 	("Hide", "Not in Epi Info 7 — added in Sieben. Hides variables from wildcard output."),
@@ -70,6 +71,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Data",
 		&[
+			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
 			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
 			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID", "RELATE {lab.csv} <key>::<related_key>"),
 			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
@@ -2299,6 +2301,7 @@ fn tree_name(label: &str) -> &str {
 		"TABLES" => "Tables",
 		"MEANS" => "Means",
 		"TTEST" => "T-Test",
+		"RESHAPE" => "Reshape",
 		"SUMMARIZE" => "Summarize",
 		"MATCH" => "Match",
 		"MAP (areas)" => "Map (Areas)",

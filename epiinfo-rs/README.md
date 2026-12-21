@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- Analysis RESHAPE LONG and WIDE move repeated measurements between columns and rows.
+
 - Enter restores saved field positions, labels and group boxes when opening older projects.
 - Enter flags impossible dates when you leave the box on both form layouts.
 - On macOS, Cmd-Q uses the same close checks as the window button, and Cmd-W works with a Dashboard button focused.

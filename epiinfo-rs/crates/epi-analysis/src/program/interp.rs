@@ -1332,13 +1332,13 @@ impl Session {
 			CsMeans { var, by, design } => {
 				self.cmd_cs_means(line, var, by.as_deref(), design)?
 			}
-			ReadTable(name) => self.cmd_read_table(line, name)?,
-			Summarize { aggs, to, strata, weight } => {
-				self.cmd_summarize(line, aggs, to, strata, weight)?
-			}
-			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
-			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
-			Write(spec) => self.cmd_write(line, spec)?,
+			ReadTable(_)
+			| ReshapeLong { .. }
+			| ReshapeWide { .. }
+			| Summarize { .. }
+			| Merge { .. }
+			| Relate { .. }
+			| Write(_) => self.exec_dataset_statement(s)?,
 			Table1 { vars, by, median, pvalue } => {
 				self.cmd_table1(line, vars, by.as_deref(), *median, *pvalue)?
 			}
@@ -1391,6 +1391,49 @@ impl Session {
 				self.cmd_display(line, what, filter, file, out_table)?
 			}
 			Unsupported { command, .. } => self.unsupported(command),
+		}
+		Ok(())
+	}
+
+	fn exec_dataset_statement(&mut self, s: &Located) -> Result<(), RunError> {
+		use Stmt::*;
+		let line = s.line;
+		match &s.stmt {
+			ReadTable(name) => self.cmd_read_table(line, name)?,
+			ReshapeLong { vars, names, values, id } => {
+				let data = self.current(line)?;
+				let result = super::reshape::long(&data, vars, names, values, id)
+					.map_err(|message| RunError { line, message })?;
+				self.use_reshape("LONG", result);
+			}
+			ReshapeWide { value, by, id } => {
+				let data = self.current(line)?;
+				let result = super::reshape::wide(&data, value, by, id)
+					.map_err(|message| RunError { line, message })?;
+				let dropped = data
+					.names()
+					.into_iter()
+					.filter(|name| {
+						![id, by, value]
+							.iter()
+							.any(|keep| name.eq_ignore_ascii_case(keep))
+					})
+					.collect::<Vec<_>>();
+				self.use_reshape("WIDE", result);
+				if !dropped.is_empty() {
+					self.say(format!(
+						"  Dropped variables: {}\n",
+						dropped.join(", ")
+					));
+				}
+			}
+			Summarize { aggs, to, strata, weight } => {
+				self.cmd_summarize(line, aggs, to, strata, weight)?
+			}
+			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
+			Relate { source, keys, all } => self.cmd_relate(line, source, keys, all)?,
+			Write(spec) => self.cmd_write(line, spec)?,
+			_ => unreachable!("expected a dataset command"),
 		}
 		Ok(())
 	}
@@ -2132,6 +2175,19 @@ impl Session {
 		self.new_data(d);
 		self.data_name = Some(name.to_string());
 		Ok(())
+	}
+
+	fn use_reshape(&mut self, direction: &str, data: Dataset) {
+		self.say(format!(
+			"\n  RESHAPE {direction}: {} records, {} variables\n",
+			data.rows(),
+			data.columns.len()
+		));
+		self.new_data(data);
+		self.data_name = Some(format!("RESHAPE {direction}"));
+		self.source_file = None;
+		self.last_read = None;
+		self.defined.clear();
 	}
 
 	/// Summarize command (one arm of `exec`).
@@ -3827,6 +3883,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Undelete(_) => "UNDELETE",
 		Stmt::ReadTable(_) => "READ",
 		Stmt::Summarize { .. } => "SUMMARIZE",
+		Stmt::ReshapeLong { .. } | Stmt::ReshapeWide { .. } => "RESHAPE",
 		Stmt::Merge { .. } => "MERGE",
 		Stmt::Relate { .. } => "RELATE",
 		Stmt::Write(WriteSpec { .. }) => "WRITE",

@@ -921,3 +921,5 @@ Table 1,Tabla 1,review
 Summarise selected variables in a Table 1.,Resumir las variables seleccionadas en una tabla 1.,review
 Overall,Total,review
 Missing,Faltantes,review
+Reshape,Reestructurar,review
+Move repeated measurements between columns and rows.,Mover mediciones repetidas entre columnas y filas.,review
