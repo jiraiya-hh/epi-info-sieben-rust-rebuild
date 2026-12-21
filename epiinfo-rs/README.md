@@ -19,6 +19,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Next release notes (draft)
 
+- The Analysis Data group has dialogs for Clean names, Remove empty records and variables, Find duplicates, Convert Excel dates and Round numbers.
+
 - The command reference documents that ROUND rounds halfway values away from zero, as Epi Info 7 does.
 
 - EXCELDATE converts Excel 1900-system serial numbers to dates.

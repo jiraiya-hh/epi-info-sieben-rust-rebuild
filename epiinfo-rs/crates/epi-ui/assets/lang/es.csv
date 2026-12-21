@@ -970,3 +970,19 @@ Add another key,Añadir otra clave,review
 "In Epi Info 7, with new: APPEND lists keys it skipped.","En Epi Info 7, con una novedad: APPEND muestra las claves omitidas.",review
 Stack records from CSV or Excel files in order.,Junte en orden los registros de archivos CSV o Excel.,review
 Force exact adjusted odds-ratio limits,Forzar los límites exactos de la razón de momios ajustada,review
+Clean names,Normalizar nombres,review
+Remove empty records and variables,Eliminar registros y variables vacíos,review
+Find duplicates,Buscar duplicados,review
+Convert Excel dates,Convertir fechas de Excel,review
+Round numbers,Redondear números,review
+Standardise variable names.,Normalice los nombres de las variables.,review
+Remove entirely missing records and variables.,Elimine los registros y las variables sin ningún valor.,review
+List records that share the same variable values.,Muestre los registros que tienen los mismos valores.,review
+Convert an Excel serial number to a date.,Convierta un número de serie de Excel en una fecha.,review
+Round a number to a chosen number of decimal places.,Redondee un número a la cantidad de decimales elegida.,review
+Choose at least one variable,Elija al menos una variable,review
+Choose a source and enter a new variable name,Elija la variable de origen y escriba el nombre de la nueva variable,review
+Compare all variables,Comparar todas las variables,review
+Source variable,Variable de origen,review
+New variable name,Nombre de la nueva variable,review
+Decimal places,Decimales,review

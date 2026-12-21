@@ -3,6 +3,8 @@
 //! run). Building the command text is separate from drawing the dialog, so
 //! it is tested without a window.
 
+mod cleaning;
+
 use eframe::egui;
 use epi_ui::lang::tr;
 
@@ -302,6 +304,7 @@ impl Default for SetD {
 
 #[derive(Debug, Clone)]
 pub enum Dialog {
+	Cleaning(cleaning::Cleaning),
 	Read(ReadD),
 	Join(Box<super::join_dialog::JoinDialog>),
 	Stack(Box<super::stack_dialog::StackDialog>),
@@ -416,7 +419,7 @@ impl Dialog {
 					.unwrap_or("Epi Curve");
 				Dialog::Graph(GraphD { kind, ..Default::default() })
 			}
-			_ => return None,
+			_ => Dialog::Cleaning(cleaning::Cleaning::for_command(label)?),
 		})
 	}
 
@@ -425,6 +428,7 @@ impl Dialog {
 			Dialog::Read(_) => "READ: open data",
 			Dialog::Join(d) => d.title(),
 			Dialog::Stack(_) => super::stack_dialog::LABEL,
+			Dialog::Cleaning(d) => d.title(),
 			Dialog::Summarize { .. } => "SUMMARIZE: count records",
 			Dialog::Freq(_) => "FREQ: frequencies",
 			Dialog::Tables(_) => "TABLES: cross-tabulation",
@@ -452,6 +456,7 @@ impl Dialog {
 	pub fn command(&self) -> Result<String, String> {
 		match self {
 			Dialog::Stack(d) => d.command(),
+			Dialog::Cleaning(d) => d.command(),
 			Dialog::Join(d) => d.command(),
 			Dialog::Read(d) => {
 				need(&d.path, "a file")?;
@@ -549,6 +554,7 @@ impl Dialog {
 			match self {
 				Dialog::Read(d) => read_rows(ui, d),
 				Dialog::Stack(_) | Dialog::Join(_) => {}
+				Dialog::Cleaning(d) => d.ui(ui, vars),
 				Dialog::Summarize { mean, group, table } => {
 					summarize_rows(ui, mean, group, table, vars)
 				}
@@ -603,7 +609,10 @@ impl Dialog {
 				_ => output_rows(ui, self),
 			}
 		});
-		// survival terms and models' match variable below the grid
+		self.model_extras(ui, vars);
+	}
+
+	fn model_extras(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		match self {
 			Dialog::Km(d) => {
 				ui.add_space(4.0);
