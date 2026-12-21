@@ -18,6 +18,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
 ## Next release notes (draft)
+
+- The Analysis guide explains the Relate and Merge dialogs, and the command reference links Analysis tasks to their R counterparts.
 - Coming from R covers Analysis commands, their R counterparts and how to join two files.
 
 - Choose Fit page in the Form Designer zoom list to see the whole page.

@@ -151,16 +151,24 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Output lists the files and counts their records. Analysis skips empty and repeated heading rows and reports any problem row with its file and row number. To send the list back, run <code>READ Problems</code> and then <code>WRITE "Excel" {problems.xlsx} *</code>. Rerun the original READ command to return to the combined records.</p>
 <p>For example, to combine the clinic CSV files in name order and identify each record's clinic, run:</p>
 <pre>READ {clinic_*.csv} SOURCE=Clinic</pre>
-<h3>Looking up details in another file</h3>
+<h3>Joining two files (Excel XLOOKUP, SQL JOIN)</h3>
+<p>Use RELATE to add lookup fields to the data you are analysing. Both files need a key that identifies which records match. The lookup can be a CSV, an Excel sheet (<code>{f.xlsx}:Sheet1</code>) or a project table. You can link more than one lookup by running RELATE again.</p>
 <ol>
-<li>Open the patient file with <b>Read</b>.</li>
-<li>Open <b>Relate</b>, click <b>Choose…</b>, and select the village list. Choose the village ID field from each file.</li>
-<li>Choose whether to keep all current records or only records with a match. Tick <b>Stop if a lookup key repeats</b> if you expect one village per ID. Click <b>Insert &amp; Run</b>.</li>
+<li>Open the main data with <b>READ</b>.</li>
+<li>In the Analysis command tree, open <b>Data → Relate</b>. Click <b>Choose…</b> and select the lookup file. If prompted, select the <b>Form, table or sheet</b>.</li>
+<li>Under <b>Key in current data</b> and <b>Key in other file</b>, select the matching fields. Their names may differ.</li>
+<li>Choose <b>Keep all current records</b> for a left join or <b>Keep matching records</b> for an inner join. If you expect one lookup row per key, tick <b>Stop if a lookup key repeats</b>. Click <b>Insert &amp; Run</b>.</li>
 </ol>
-<p>Output lists unmatched IDs. A repeating village ID in the lookup file repeats matching patient records. For example:</p>
+<p>Output shows the number of matches and lists unmatched keys. A repeated lookup key repeats each matching record unless you ticked the box to stop. You can use lookup fields in FREQ, TABLES and other commands. If a field name is already in use, the lookup field gets a prefix from the table, sheet or file, such as <code>villages.Site</code>. The source files stay unchanged.</p>
+<p>For example, match patients to the village list by <code>VillageID</code>. The village name becomes available for each matched patient. Patients whose village ID has no match stay in the data with a missing village name.</p>
 <pre>READ {patients.csv}
-RELATE {villages.csv} VillageID::VillageID UNIQUE</pre>
-<p>Use <b>Merge</b> to add or update records by key. When you choose <b>Append new records</b>, Output lists the keys it skipped because they were already in the current data.</p>
+RELATE {villages.csv} VillageID::VillageID</pre>
+<p>Use RELATE for a lookup. To add or update records by key, open <b>Data → Merge</b> after reading the main file. A plain MERGE updates matches and adds unmatched rows from the other file. For SQL UNION ALL, use <b>Combine files</b> to stack every row.</p>
+<ol>
+<li>Click <b>Choose…</b>, select the other file and choose the keys in both files.</li>
+<li>Choose <b>Update matches and add new records</b>, <b>Append new records</b> or <b>Update matching records</b>. Click <b>Insert &amp; Run</b>.</li>
+</ol>
+<p>Output shows how many records were updated and added. With <b>Append new records</b>, it lists the keys it skipped because they were already in the current data. Use WRITE to save the result of either command.</p>
 
 <h2 id="dashboard">Visual Dashboard</h2>
 <p>Open the data, then right-click the empty dashboard and choose a gadget, as in Epi Info 7 (or use <b>Add card</b> in the toolbar): frequency, combined frequency, rates, table, means, chart, aberration detection, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>

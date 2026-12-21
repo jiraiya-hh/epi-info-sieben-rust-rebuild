@@ -84,21 +84,73 @@ fn guide(page: &str) -> String {
 	}
 }
 
+fn r_line(label: &str) -> String {
+	let name = label.split(',').next().unwrap();
+	let equivalent = match name {
+		"READ" | "Combine files" => "dplyr::bind_rows() or purrr::map_dfr(.id = …) to stack files.",
+		"RELATE" => "dplyr::left_join(), or inner_join() with MATCHING. The left_join() relationship = \"many-to-one\" check is similar to UNIQUE, which also checks lookup keys with no match.",
+		"MERGE" => "dplyr::rows_upsert() by default, rows_update() for UPDATE or rows_insert() for APPEND. APPEND skips keys that already exist.",
+		"CLEANNAMES" => "janitor::clean_names().",
+		"REMOVE EMPTY" => "janitor::remove_empty().",
+		"DUPLICATES" => "janitor::get_dupes().",
+		"EXCELDATE" => "janitor::excel_numeric_to_date().",
+		"ROUND" => "janitor::round_half_up() uses the same midpoint rule. Base R round() rounds halves to even, so round(2.5) gives 2.",
+		"DEFINE" | "ASSIGN" => "dplyr::mutate().",
+		"RECODE" => "dplyr::case_when() or cut().",
+		"SELECT" => "dplyr::filter().",
+		"SORT" => "dplyr::arrange().",
+		"KEEP" | "DROP" => "dplyr::select().",
+		"RENAME" => "dplyr::rename().",
+		"RESHAPE" => "tidyr::pivot_longer() or tidyr::pivot_wider().",
+		"SUMMARIZE" => "dplyr::group_by() then summarise().",
+		"FREQ" => "dplyr::count() or table().",
+		"TABLES" => "table() with chisq.test(), or epitools for measures such as risk ratios.",
+		"MEANS" => "dplyr::group_by() then summarise(mean(…)), t.test() or aov().",
+		"DESCRIBE" => "skimr::skim().",
+		"TABLE1" => "gtsummary::tbl_summary().",
+		"REGRESS" => "lm().",
+		"LOGISTIC" => "glm(…, family = binomial).",
+		"KMSURVIVAL" => "survival::survfit().",
+		"COXPH" => "survival::coxph().",
+		name if name.starts_with("GRAPH ") => "ggplot2.",
+		"MAP (areas)" => "spdep::localG() for HOTSPOTS and spdep::EBest() for SMOOTH.",
+		"DMY" => "lubridate::dmy().",
+		"MDY" => "lubridate::mdy().",
+		"YMD" => "lubridate::ymd().",
+		"FLOORDATE" => "lubridate::floor_date().",
+		"ADDMONTHS" => "lubridate’s %m+% with months().",
+		"WEEKDAY" => "lubridate::wday().",
+		"QUARTER" => "lubridate::quarter().",
+		"YEAR" => "lubridate::year().",
+		"MONTH" => "lubridate::month().",
+		"DAY" => "lubridate::day().",
+		"EPIWEEK" => "lubridate::epiweek().",
+		"DAYS" | "MONTHS" | "YEARS" => "Use lubridate::interval() and %/% to count whole units.",
+		"SYSTEMDATE" => "Sys.Date().",
+		"NUMTODATE" => "lubridate::make_date().",
+		"FORMAT" => "format(), using R patterns such as %d %b %Y for dates.",
+		name if name.starts_with("Arithmetic") => "Add days with a Date expression such as Onset + 7.",
+		_ => return String::new(),
+	};
+	format!("<p>In R: {}</p>", escape(equivalent))
+}
+
 fn row(html: &mut String, label: &str, guide: &str, description: &str, example: &str, note: &str) {
 	let example = escape(example).replace('\n', "&#10;");
-	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td>{}<pre>{example}</pre>{}</td></tr>", escape(label), escape(description), escape(note)).unwrap();
+	let r = r_line(label);
+	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td>{}<pre>{example}</pre>{}{r}</td></tr>", escape(label), escape(description), escape(note)).unwrap();
 }
 
 fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
 	Some(match label {
 		"REMOVE EMPTY" => (
 			"REMOVE EMPTY",
-			"Checks the entire working dataset for records and variables whose values are all missing. Reports both counts. Changes last until the next READ. Use WRITE to save them. In R: janitor::remove_empty().",
+			"Checks the entire working dataset for records and variables whose values are all missing. Reports both counts. Changes last until the next READ. Use WRITE to save them.",
 			"Epi Info 7 has no REMOVE EMPTY command.",
 		),
 		"DUPLICATES" => (
 			"DUPLICATES variable [variable ...] | DUPLICATES *",
-			"Checks the selected records. Use * to compare all variables. Missing values match other missing values in the same variable. The report groups repeat records and shows each group size in DupeCount. If the data already contain DupeCount, its heading gets a numeric suffix in the report. In R: janitor::get_dupes().",
+			"Checks the selected records. Use * to compare all variables. Missing values match other missing values in the same variable. The report groups repeat records and shows each group size in DupeCount. If the data already contain DupeCount, its heading gets a numeric suffix in the report.",
 			"Epi Info 7 has no DUPLICATES command.",
 		),
 		"ROUND" => (
@@ -108,12 +160,12 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 		),
 		"EXCELDATE" => (
 			"EXCELDATE(number)",
-			"Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded. In R: janitor::excel_numeric_to_date().",
+			"Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded.",
 			"Epi Info 7 has no EXCELDATE function.",
 		),
 		"CLEANNAMES" => (
 			"CLEANNAMES",
-			"Read a dataset first. Names use lowercase ASCII letters, digits and underscores. A name beginning with a digit gets an x prefix. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names. In R: janitor::clean_names().",
+			"Read a dataset first. Names use lowercase ASCII letters, digits and underscores. A name beginning with a digit gets an x prefix. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names.",
 			"Epi Info 7 has no CLEANNAMES command.",
 		),
 		"READ" | "Combine files" => (
@@ -128,13 +180,13 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 		),
 		"MERGE" => (
 			"MERGE {file}[:table] current_key::other_key [AND current_key::other_key ...] [APPEND|UPDATE]",
-			"APPEND adds records whose keys are absent from the current data. UPDATE copies values into matching records. Omit both options to update matches and add new records. Changes stay in this session until WRITE.",
+			"Use READ to open the main data. Give the key in each file, with the current key first. Use AND between key pairs when all pairs must match. APPEND adds records whose keys are absent from the current data and reports skipped keys. UPDATE copies non-missing values into matching records. Omit both options to update matches and add new records. Output reports how many records were updated and added. Use WRITE to save the result.",
 			"Sieben lists the keys of records skipped by APPEND and can merge CSV, Excel and SQLite data.",
 		),
 		"RELATE" => (
 			"RELATE {file}[:table] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [UNIQUE]",
-			"By default or with ALL, current records without a match stay in the data. MATCHING leaves them out. A repeated lookup key repeats each matching record; UNIQUE stops if any lookup key repeats. Related fields with a name already in use get the table or sheet name (or file stem) and a dot before the field name.",
-			"Sieben accepts CSV, Excel and SQLite sources, warns about repeated lookup keys, lists unmatched keys, and adds UNIQUE. Epi Info 7 Classic Analysis relates Epi Info 7 projects and uses sequence numbers for duplicate field names.",
+			"Use READ to open the main data. Key names may differ between files. Use AND between key pairs when all pairs must match. By default or with ALL, unmatched current records stay and their lookup values are missing. MATCHING leaves them out. A repeated lookup key repeats each matching record. UNIQUE stops if a lookup key repeats. Lookup key columns are omitted. If a lookup field name is already in use, Sieben adds the table or sheet name (or filename without the extension) and a dot, as in villages.Site. Run another RELATE to add fields from another table. Use WRITE to save the combined data.",
+			"Sieben accepts CSV, Excel and SQLite sources, warns about repeated lookup keys, lists unmatched keys, and adds UNIQUE. Sieben keeps unmatched current records by default. Epi Info 7 Classic Analysis relates Epi Info 7 projects, needs ALL to keep unmatched current records and uses sequence numbers for duplicate field names.",
 		),
 		_ => return None,
 	})
@@ -149,14 +201,15 @@ fn data_row(html: &mut String, label: &str, guide: &str, description: &str, exam
 		escape(example).replace('\n', "&#10;"),
 		escape(difference),
 	);
-	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td><b>Description</b><p>{description}</p><b>Syntax</b><pre>{syntax}</pre><b>Comments</b><p>{comments}</p><b>Example</b><pre>{example}</pre><b>Difference from Epi Info 7</b><p>{difference}</p></td></tr>", escape(label)).unwrap();
+	let r = r_line(label);
+	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td><b>Description</b><p>{description}</p><b>Syntax</b><pre>{syntax}</pre><b>Comments</b><p>{comments}</p><b>Example</b><pre>{example}</pre><b>Difference from Epi Info 7</b><p>{difference}</p>{r}</td></tr>", escape(label)).unwrap();
 	true
 }
 
 fn function_example(name: &str) -> String {
 	let args = match name {
 		"AND, OR, XOR, NOT" => return "Age >= 18 AND Ill = (+)".into(),
-		n if n.starts_with("Arithmetic") => return "Weight / Height ^ 2".into(),
+		n if n.starts_with("Arithmetic") => return "Weight / Height ^ 2\nOnset + 7".into(),
 		n if n.starts_with("Comparisons") => return "Age >= 18".into(),
 		"LIKE" => return r#"District LIKE "North*""#.into(),
 		"DAY" | "HOUR" | "MONTH" | "YEAR" => "Onset",
@@ -285,6 +338,11 @@ fn reference() -> String {
 				// In Epi Info 7 but not in the printed chapter 13.
 				(false, None, "HEADER") => guide("9-60"),
 				(false, None, _) => "—".into(),
+			};
+			let example = match label {
+				"RELATE" => "READ {patients.csv}\nRELATE {villages.csv} VillageID::VillageID",
+				"MERGE" => "READ {patients.csv}\nMERGE {updates.csv} PatientID::PatientID UPDATE",
+				_ => example,
 			};
 			if !data_row(&mut html, label, &link, description, example) {
 				row(&mut html, label, &link, description, example, note);
