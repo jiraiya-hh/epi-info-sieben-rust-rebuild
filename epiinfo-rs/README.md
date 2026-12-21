@@ -20,6 +20,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 ## Next release notes (draft)
 
 - Enter restores saved field positions, labels and group boxes when opening older projects.
+- Enter flags impossible dates when you leave the box on both form layouts.
 
 ## Release notes for 0.1.20
 

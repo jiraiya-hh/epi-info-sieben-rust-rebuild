@@ -3213,7 +3213,11 @@ fn cell_input(
 
 /// The id of field `i`'s box on the form, to see or move the cursor.
 fn field_id(i: usize) -> egui::Id {
-	egui::Id::unique(("field", "fields", i))
+	field_widget_id(("fields", i))
+}
+
+fn field_widget_id((id, i): (&str, usize)) -> egui::Id {
+	egui::Id::unique(("field", id, i))
 }
 
 /// The name of page `k` ("" if there is none).
@@ -3312,7 +3316,7 @@ fn date_widget(
 	let order = epi_ui::fonts::date_order(ui.ctx());
 	let compact = d.prompt_position.is_some();
 	let size = ui.available_size();
-	ui.horizontal(|ui| {
+	let row = ui.horizontal(|ui| {
 		let hint = if d.kind == FieldType::Date {
 			order.label().to_string()
 		} else {
@@ -3370,11 +3374,35 @@ fn date_widget(
 				now.to_string()
 			};
 		}
+		response
 	});
+	let response = row.inner;
+	if compact {
+		return;
+	}
+	if let Some(why) = date_error(text, order, response.has_focus()) {
+		ui.painter().rect_stroke(
+			response.rect.expand(1.0),
+			3.0,
+			egui::Stroke::new(2.0, ui.visuals().error_fg_color),
+			egui::StrokeKind::Outside,
+		);
+		ui.colored_label(ui.visuals().error_fg_color, why);
+	}
 }
 
-/// Under or on a date box: the date in words, "after today", or why it is
-/// not a real date.
+/// The day portion of a Date or Date-time field.
+fn entered_day(text: &str, order: epi_data::DateOrder) -> Option<epi_data::Date> {
+	let text = text.trim();
+	order.read(text.split_once(' ').map_or(text, |(day, _)| day))
+}
+
+fn date_error(text: &str, order: epi_data::DateOrder, focused: bool) -> Option<&'static str> {
+	(!focused && !text.trim().is_empty() && entered_day(text, order).is_none())
+		.then(|| tr("Not a real date: check the day and month"))
+}
+
+/// Under or on a date box: the date in words or "after today".
 fn date_note(
 	ui: &mut egui::Ui,
 	response: &egui::Response,
@@ -3382,8 +3410,7 @@ fn date_note(
 	order: epi_data::DateOrder,
 	compact: bool,
 ) {
-	let (date_part, _) = text.split_once(' ').unwrap_or((text, ""));
-	match order.read(date_part) {
+	match entered_day(text, order) {
 		Some(day) if compact => {
 			let future = day > epi_data::DateTime::local_now().date();
 			if future {
@@ -3407,22 +3434,6 @@ fn date_note(
 			// today is usually a typing slip
 			if day > epi_data::DateTime::local_now().date() {
 				ui.colored_label(ui.visuals().warn_fg_color, tr("after today"));
-			}
-		}
-		// an impossible date (31/02/2020) is named on leaving the box,
-		// not only on Save
-		None if !text.trim().is_empty() && !response.has_focus() => {
-			let why = tr("Not a real date: check the day and month");
-			ui.painter().rect_stroke(
-				response.rect.expand(1.0),
-				3.0,
-				egui::Stroke::new(1.5, ui.visuals().error_fg_color),
-				egui::StrokeKind::Outside,
-			);
-			if compact {
-				response.clone().on_hover_text(why);
-			} else {
-				ui.colored_label(ui.visuals().error_fg_color, why);
 			}
 		}
 		None => {}
@@ -3644,7 +3655,7 @@ fn field_widget(
 	only: Option<&[String]>,
 ) -> bool {
 	let mut choice = false;
-	let id = egui::Id::unique(("field", key.0, key.1));
+	let id = field_widget_id(key);
 	let i = key;
 	// side by side: inputs take less room
 	let placed = d.prompt_position.is_some().then(|| ui.available_size());
@@ -5242,6 +5253,92 @@ mod tests {
 		db.batch("UPDATE metaFields SET ManualPlacement = 0 WHERE Name = 'Onset'").unwrap();
 		let form = Project::open(&file).unwrap().form("Cases").unwrap();
 		assert!(form.field("Onset").unwrap().def.prompt_position.is_none());
+	}
+
+	#[test]
+	fn impossible_date_shows_on_leaving_the_box_in_both_layouts() {
+		use epi_data::{project::FieldDef, DateOrder};
+
+		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+		let mut project = Project::create(&dir.path().join("dates.db"), "Study").unwrap();
+		for placed in [false, true] {
+			let name = if placed { "Canvas" } else { "Grid" };
+			let page = project.add_form(name).unwrap().pages[0].page_id;
+			let mut date = FieldDef::new("DOB", "DOB", FieldType::Date);
+			date.prompt_position = placed.then_some((0.05, 0.05));
+			date.left = 0.15;
+			date.top = 0.05;
+			project.add_field(name, page, &date).unwrap();
+			let mut name_field = FieldDef::new("Name", "Name", FieldType::Text);
+			name_field.prompt_position = placed.then_some((0.05, 0.2));
+			name_field.left = 0.15;
+			name_field.top = 0.2;
+			project.add_field(name, page, &name_field).unwrap();
+			let form = project.form(name).unwrap();
+
+			for (order, typed) in [
+				(DateOrder::DayMonthYear, "31/02/2020"),
+				(DateOrder::MonthDayYear, "31/02/2020"),
+				(DateOrder::MonthDayYear, "02/31/2020"),
+			] {
+				check_date_warning(&form, page, placed, order, typed);
+			}
+		}
+	}
+
+	fn check_date_warning(
+		form: &epi_data::project::Form,
+		page: i64,
+		placed: bool,
+		order: epi_data::DateOrder,
+		typed: &str,
+	) {
+		let ctx = egui::Context::default();
+		ctx.data_mut(|d| d.insert_temp(egui::Id::unique("date-order"), order));
+		let mut buf = vec![String::new(); form.fields.len()];
+		let mut frame = |events| {
+			let input = egui::RawInput { events, ..Default::default() };
+			let mut out = ctx.run_ui(input, |ui| {
+				fields_grid(
+					ui,
+					"fields",
+					form,
+					Some(page),
+					&mut buf,
+					&Extra::default(),
+				);
+			});
+			out.textures_delta.clear();
+			out.shapes.iter().any(|s| {
+				matches!(&s.shape, egui::Shape::Text(t) if t.galley.text()
+					== tr("Not a real date: check the day and month") && s.clip_rect.contains(t.pos))
+			})
+		};
+		assert!(!frame(vec![]));
+		ctx.memory_mut(|m| m.request_focus(field_id(0)));
+		assert!(!frame(vec![egui::Event::Text(typed.into())]));
+		let tab = egui::Event::Key {
+			key: egui::Key::Tab,
+			physical_key: None,
+			pressed: true,
+			repeat: false,
+			modifiers: Default::default(),
+		};
+		assert!(frame(vec![tab]), "{placed} {order:?} {typed}");
+		assert!(frame(vec![]));
+
+		ctx.memory_mut(|m| m.request_focus(field_id(0)));
+		assert!(!frame(vec![]));
+		let pos = ctx.read_response(field_id(1)).unwrap().rect.center();
+		let click = |pressed| egui::Event::PointerButton {
+			pos,
+			button: egui::PointerButton::Primary,
+			pressed,
+			modifiers: Default::default(),
+		};
+		frame(vec![egui::Event::PointerMoved(pos), click(true)]);
+		frame(vec![click(false)]);
+		assert!(frame(vec![]), "click: {placed} {order:?} {typed}");
 	}
 
 	#[test]

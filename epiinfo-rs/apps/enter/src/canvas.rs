@@ -3179,14 +3179,16 @@ fn entry_groups(
 	(bottom, filled)
 }
 
-/// A field a save refused: a red frame round its box and the reason just
+/// A field with an error: a red frame round its box and the reason just
 /// under it, on top of the form, so it is seen without hovering.
 fn mark_error(ui: &Ui, rect: Rect, why: &str) {
 	let red = ui.visuals().error_fg_color;
-	let p = ui.ctx().layer_painter(egui::LayerId::new(
-		egui::Order::Foreground,
-		egui::Id::unique("field-errors"),
-	));
+	let p =
+		ui.ctx().layer_painter(egui::LayerId::new(
+			egui::Order::Foreground,
+			egui::Id::unique("field-errors"),
+		))
+		.with_clip_rect(ui.clip_rect());
 	p.rect_stroke(
 		rect.expand(2.0),
 		3.0,
@@ -3247,6 +3249,29 @@ fn on_box_line(ui: &Ui, at: Placement, pos: Pos2, font: &egui::FontId) -> Pos2 {
 		pos2(pos.x, target)
 	} else {
 		pos
+	}
+}
+
+fn entry_error(
+	ui: &Ui,
+	key: (&str, usize),
+	field: &StoredField,
+	text: Option<&str>,
+	extra: &Extra,
+	rect: Rect,
+) {
+	if let Some((_, why)) = extra.errors.iter().find(|(i, _)| *i == key.1) {
+		mark_error(ui, rect, why);
+	} else if matches!(field.def.kind, FieldType::Date | FieldType::DateTime) {
+		// The control clips painting to its box. Draw the warning on the page.
+		let order = epi_ui::fonts::date_order(ui.ctx());
+		let id = super::field_widget_id(key);
+		let Some(response) = ui.ctx().read_response(id) else { return };
+		if let Some(why) =
+			text.and_then(|text| super::date_error(text, order, response.has_focus()))
+		{
+			mark_error(ui, response.rect, why);
+		}
 	}
 }
 
@@ -3345,16 +3370,13 @@ pub(super) fn entry(
 				at.size
 			};
 			let mut control = child(ui, at.control, size, font);
-			control.set_clip_rect(
-				control.clip_rect()
-					.intersect(Rect::from_min_size(at.control, size)),
-			);
+			let rect = Rect::from_min_size(at.control, size);
+			control.set_clip_rect(control.clip_rect().intersect(rect));
 			if cell_input(&mut control, (id, i), form, buf, extra, gps, true) {
 				clicked = Some(i);
 			}
-			if let Some((_, why)) = extra.errors.iter().find(|(k, _)| *k == i) {
-				mark_error(ui, Rect::from_min_size(at.control, size), why);
-			}
+			let text = buf.get(i).map(String::as_str);
+			entry_error(ui, (id, i), f, text, extra, rect);
 			bottom = bottom.max(control.min_rect().bottom());
 			ui.expand_to_include_rect(control.min_rect());
 		}
