@@ -18,6 +18,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
 ## Next release notes (draft)
+- Coming from R covers Analysis commands, their R counterparts and how to join two files.
 
 - Choose Fit page in the Form Designer zoom list to see the whole page.
 
@@ -177,7 +178,7 @@ project, and Help, offline. Recent files are in each tool.
 - FREQ, TABLES (with an attack-rate table), MEANS, LOGISTIC, REGRESS,
   KMSURVIVAL, COXPH, MATCH, complex samples, weights.
 - GRAPH and MAP. Results save as one web page.
-- [Coming from R](docs/coming-from-r.md) lists the matching janitor functions.
+- [Coming from R](docs/coming-from-r.md) pairs Analysis commands with R functions and shows how to join two files. [HTML version](docs/coming-from-r.html).
 
 **Dashboard** (`epi-dashboard`): cards for frequencies, tables, means,
 charts, maps, line lists and regression, refreshing as data come in;

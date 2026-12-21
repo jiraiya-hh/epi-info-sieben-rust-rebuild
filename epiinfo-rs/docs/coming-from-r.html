@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coming from R · Epi Info Sieben</title>
+<style>
+body { font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: #141413; background: #fcfcfb; max-width: 760px; margin: 32px auto; padding: 0 18px; line-height: 1.55; font-size: 16px; }
+h1 { font-family: 'Noto Sans', sans-serif; font-size: 28px; margin-bottom: 4px; }
+h2 { font-family: 'Noto Sans', sans-serif; font-size: 19px; margin-top: 34px; border-bottom: 1px solid #e1e0d9; padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+code { background: #f0efea; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+pre { background: #f0efea; padding: 10px 12px; border-radius: 6px; font-size: 14px; overflow-x: auto; }
+.note { background: #f4f3ee; border-left: 3px solid #b0aea5; padding: 8px 12px; font-size: 14px; }
+nav a { margin-right: 12px; white-space: nowrap; }
+table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; font-size: 14px; }
+td, th { vertical-align: top; }
+tbody th { background: #f4f3ee; }
+</style></head><body>
+<h1 id="coming-from-r">Coming from R</h1>
+<p>Use this table to find the Classic Analysis command for a task you do in R.</p>
+<table>
+<thead>
+<tr><th>Sieben</th><th>R</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><th colspan="3">Read and combine data</th></tr>
+<tr><td><code>READ</code> with <code>*</code> or <code>SOURCE=</code></td><td><code>dplyr::bind_rows()</code> / <code>purrr::map_dfr(.id = ...)</code></td><td>Stack files without a key and optionally record the source filename.</td></tr>
+<tr><td><code>RELATE</code></td><td><code>dplyr::left_join()</code> / <code>dplyr::inner_join()</code></td><td>Add lookup fields by key. Use <code>MATCHING</code> to keep only matches.</td></tr>
+<tr><td><code>RELATE … UNIQUE</code></td><td><code>dplyr::left_join(relationship = "many-to-one")</code></td><td>Stop if any lookup key repeats, even a key that has no match.</td></tr>
+<tr><td><code>MERGE</code></td><td><code>dplyr::rows_upsert()</code> / <code>rows_update()</code> / <code>rows_insert()</code></td><td>Update or add records by key. <code>APPEND</code> skips keys already present.</td></tr>
+<tr><th colspan="3">Clean and reshape data</th></tr>
+<tr><td><code>CLEANNAMES</code></td><td><code>janitor::clean_names()</code></td><td>Standardises the variable names and lists the changes.</td></tr>
+<tr><td><code>REMOVE EMPTY</code></td><td><code>janitor::remove_empty()</code></td><td>Drops entirely missing records and variables.</td></tr>
+<tr><td><code>DUPLICATES</code></td><td><code>janitor::get_dupes()</code></td><td>Lists groups of repeated records and their sizes.</td></tr>
+<tr><td><code>EXCELDATE(number)</code></td><td><code>janitor::excel_numeric_to_date()</code></td><td>Converts a 1900-system Excel serial to a date.</td></tr>
+<tr><td><code>DEFINE</code> + <code>ASSIGN</code></td><td><code>dplyr::mutate()</code></td><td>Define a variable and fill it with a calculation.</td></tr>
+<tr><td><code>RECODE</code></td><td><code>dplyr::case_when()</code> / <code>cut()</code></td><td>Assign new values using rules or ranges.</td></tr>
+<tr><td><code>SELECT</code></td><td><code>dplyr::filter()</code></td><td>Use only records that meet a condition.</td></tr>
+<tr><td><code>SORT</code></td><td><code>dplyr::arrange()</code></td><td>Set the record order.</td></tr>
+<tr><td><code>KEEP</code> / <code>DROP</code></td><td><code>dplyr::select()</code></td><td>Keep or remove variables from the working data.</td></tr>
+<tr><td><code>RENAME</code></td><td><code>dplyr::rename()</code></td><td>Change a variable name in the working data.</td></tr>
+<tr><td><code>RESHAPE LONG</code> / <code>RESHAPE WIDE</code></td><td><code>tidyr::pivot_longer()</code> / <code>tidyr::pivot_wider()</code></td><td>Move repeat measurements between rows and columns.</td></tr>
+<tr><td><code>ROUND()</code></td><td><code>janitor::round_half_up()</code></td><td>Round numbers to a chosen number of decimal places.</td></tr>
+<tr><th colspan="3">Work with dates</th></tr>
+<tr><td><code>DMY()</code> / <code>MDY()</code> / <code>YMD()</code></td><td><code>lubridate::dmy()</code> / <code>mdy()</code> / <code>ymd()</code></td><td>Read dates in a fixed order regardless of the display setting.</td></tr>
+<tr><td><code>SYSTEMDATE</code> / <code>NUMTODATE()</code></td><td><code>Sys.Date()</code> / <code>lubridate::make_date()</code></td><td>Get today's date or build one from year, month and day.</td></tr>
+<tr><td><code>FLOORDATE()</code></td><td><code>lubridate::floor_date()</code></td><td>Find the start of a week, month, quarter or year.</td></tr>
+<tr><td><code>ADDMONTHS()</code></td><td><code>lubridate</code>'s <code>%m+%</code> with <code>months()</code></td><td>Add months and use the last day if the target month is shorter.</td></tr>
+<tr><td><code>WEEKDAY()</code> / <code>QUARTER()</code></td><td><code>lubridate::wday()</code> / <code>quarter()</code></td><td>Get the weekday number (Sunday is 1) or calendar quarter.</td></tr>
+<tr><td><code>YEAR()</code> / <code>MONTH()</code> / <code>DAY()</code></td><td><code>lubridate::year()</code> / <code>month()</code> / <code>day()</code></td><td>Get one part of a date.</td></tr>
+<tr><td><code>EPIWEEK()</code></td><td><code>lubridate::epiweek()</code></td><td>Find the epidemiological week.</td></tr>
+<tr><td><code>DAYS()</code> / <code>MONTHS()</code> / <code>YEARS()</code></td><td><code>lubridate::interval()</code> with <code>%/%</code></td><td>Count whole units between two dates.</td></tr>
+<tr><td>Date <code>+ 7</code></td><td><code>Date + 7</code></td><td>Move a date forward by seven days.</td></tr>
+<tr><td><code>FORMAT()</code></td><td><code>format()</code></td><td>Display a date as text using a pattern such as <code>dd mmm yyyy</code>.</td></tr>
+<tr><th colspan="3">Summarise and model</th></tr>
+<tr><td><code>SUMMARIZE</code></td><td><code>dplyr::group_by()</code> then <code>summarise()</code></td><td>Write counts or other summaries to a table.</td></tr>
+<tr><td><code>FREQ</code></td><td><code>dplyr::count()</code> / <code>table()</code></td><td>Count records by value and show percentages.</td></tr>
+<tr><td><code>TABLES</code></td><td><code>table()</code> with <code>chisq.test()</code> / <code>epitools</code></td><td>Cross-tabulate variables and show tests or risk estimates.</td></tr>
+<tr><td><code>MEANS</code></td><td><code>dplyr::group_by()</code> then <code>summarise(mean(...))</code>, <code>t.test()</code> or <code>aov()</code></td><td>Summarise numeric values and compare group means.</td></tr>
+<tr><td><code>DESCRIBE</code></td><td><code>skimr::skim()</code></td><td>Inspect variables and count missing values.</td></tr>
+<tr><td><code>TABLE1</code></td><td><code>gtsummary::tbl_summary()</code></td><td>Build a summary table overall and by group.</td></tr>
+<tr><td><code>REGRESS</code></td><td><code>lm()</code></td><td>Fit a linear regression.</td></tr>
+<tr><td><code>LOGISTIC</code></td><td><code>glm(..., family = binomial)</code></td><td>Model the odds of a binary outcome.</td></tr>
+<tr><td><code>KMSURVIVAL</code></td><td><code>survival::survfit()</code></td><td>Estimate Kaplan–Meier survival curves.</td></tr>
+<tr><td><code>COXPH</code></td><td><code>survival::coxph()</code></td><td>Fit a Cox proportional hazards model.</td></tr>
+<tr><th colspan="3">Plot and map</th></tr>
+<tr><td><code>GRAPH</code></td><td><code>ggplot2</code></td><td>Plot data, for example as an epidemic curve or box plot.</td></tr>
+<tr><td><code>MAP … HOTSPOTS</code></td><td><code>spdep::localG()</code></td><td>Look for clusters of high and low values in nearby areas.</td></tr>
+<tr><td><code>MAP … SMOOTH</code></td><td><code>spdep::EBest()</code></td><td>Smooth area rates using global empirical Bayes estimates.</td></tr>
+</tbody>
+</table>
+<p><strong>ROUND.</strong> Sieben and Epi Info 7 round halves away from zero, so <code>ROUND(2.5)</code> gives 3 and <code>ROUND(-2.5)</code> gives −3. Base R rounds halves to even, so <code>round(2.5)</code> gives 2. <code>janitor::round_half_up()</code> uses the same midpoint rule as Sieben.</p>
+<h2 id="joining-two-files-excel-xlookup-sql-join">Joining two files (Excel XLOOKUP, SQL JOIN)</h2>
+<p>Suppose <code>patients.csv</code> has a <code>VillageID</code> for each patient and <code>villages.csv</code> has one record per village with its name. To add the village name to the patient data, run the following.</p>
+<pre class="text"><code>READ {patients.csv}
+RELATE {villages.csv} VillageID::VillageID</code></pre>
+<p>Each patient stays in the data. When the village ID has no match, the village name is missing and Analysis reports the unmatched ID. If both files have a field named <code>Site</code>, the patient field stays <code>Site</code> and the lookup field becomes <code>villages.Site</code>.</p>
+<table>
+<thead>
+<tr><th>If you use</th><th>In Sieben</th></tr>
+</thead>
+<tbody>
+<tr><td>Excel <code>XLOOKUP</code> or SQL <code>LEFT JOIN</code></td><td><code>RELATE</code> keeps all current records and adds lookup fields.</td></tr>
+<tr><td>SQL <code>INNER JOIN</code></td><td><code>RELATE … MATCHING</code> keeps only matched records.</td></tr>
+<tr><td>SQL <code>FULL JOIN</code> or a keyed update that also inserts new records</td><td><code>MERGE</code> with no mode updates matches and adds unmatched records. Use <code>MERGE … UPDATE</code> to update matches only.</td></tr>
+<tr><td>SQL <code>UNION</code> by key</td><td><code>MERGE … APPEND</code> adds records whose keys are absent from the current data. To stack every row like <code>UNION ALL</code>, use <code>READ</code> with a file list or pattern.</td></tr>
+</tbody>
+</table>
+<p>Use <code>RELATE</code> for a lookup list. A plain <code>MERGE</code> would add the list's unmatched rows as records. The lookup can be a CSV, an Excel sheet (<code>{f.xlsx}:Sheet1</code>) or a project table. Run another <code>RELATE</code> to add fields from a second lookup. The source files stay unchanged.</p>
+<p>A repeated ID in the lookup list repeats each matching patient record. Add <code>UNIQUE</code> to stop if a lookup key repeats.</p>
+</body></html>
