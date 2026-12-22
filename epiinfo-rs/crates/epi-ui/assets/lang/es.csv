@@ -1093,3 +1093,4 @@ Jump to,Ir a,review
 Go to one command's result in this run,Ir al resultado de un comando de esta ejecución,review
 Show the program,Mostrar el programa,review
 Fold the program away,Plegar el programa,review
+"Wide result: drag it, or use Shift+wheel, to see the columns on the right.","Resultado ancho: arrástrelo, o use Mayús+rueda, para ver las columnas de la derecha.",review

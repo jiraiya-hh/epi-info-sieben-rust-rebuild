@@ -1969,7 +1969,7 @@ impl App {
 	/// One block of output: text, a table, a note, an error or a graph.
 	fn show_block(ui: &mut egui::Ui, b: &Block, graphs: &[epi_graph::Chart], run_id: u64) {
 		match b {
-			Block::Text(t) => mono_text(ui, t),
+			Block::Text(t) => wide_or_plain_text(ui, t),
 			// drawn by the Output panel, which can scroll to it
 			Block::Heading(t) => {
 				ui.label(egui::RichText::new(t).monospace().strong());
@@ -2281,6 +2281,38 @@ fn timing_option(ui: &mut egui::Ui, status: &mut String) {
 		*status = tr("Could not save defaults: {error}")
 			.replace("{error}", &error.to_string());
 	}
+}
+
+/// A result wider than the window (LIST of many columns) gets a box of its
+/// own with its scroll bars right under it: drag the rows or use
+/// Shift+wheel to move sideways, instead of hunting for the bar under
+/// thousands of rows. Narrow results stay as plain text.
+fn wide_or_plain_text(ui: &mut egui::Ui, t: &str) {
+	let char_w = ui.fonts_mut(|f| {
+		f.glyph_width(&egui::TextStyle::Monospace.resolve(ui.style()), '0')
+	});
+	let widest = t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 * char_w;
+	if widest <= ui.available_width() {
+		mono_text(ui, t);
+		return;
+	}
+	ui.label(
+		egui::RichText::new(tr("Wide result: drag it, or use Shift+wheel, to see the columns on the right."))
+			.small()
+			.weak(),
+	);
+	let height = (ui.ctx().content_rect().height() * 0.6).max(200.0);
+	egui::Frame::group(ui.style()).show(ui, |ui| {
+		egui::ScrollArea::both()
+			.id_salt(("wide-result", t.as_ptr() as usize))
+			.max_height(height)
+			.auto_shrink([false, true])
+			.show(ui, |ui| {
+				// plain text here, so a drag moves the result instead of selecting
+				ui.style_mut().interaction.selectable_labels = false;
+				mono_text(ui, t);
+			});
+	});
 }
 
 /// Monospace output. A long result (a LIST of every record) is drawn
