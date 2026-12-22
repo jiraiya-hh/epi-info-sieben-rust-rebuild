@@ -47,12 +47,39 @@ impl Date {
 		Date::from_ymd(year, month, day.min(days_in_month(year, month)))
 	}
 
+	/// Excel's "d-mmm-yy" display: `18-Dec-17`, `9-Jan-2018`, `18/Dec/2017`.
+	/// The month is a word, so day and month cannot be mixed up; a two-digit
+	/// year follows Excel (00–29 → 2000s, 30–99 → 1900s).
+	fn parse_month_word(s: &str) -> Option<Date> {
+		const MONTHS: [&str; 12] =
+			["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+		let mut it = s.split(['-', '/']);
+		let (d, m, y) = (it.next()?, it.next()?, it.next()?);
+		if it.next().is_some() || m.len() < 3 || !m.chars().all(|c| c.is_ascii_alphabetic()) {
+			return None;
+		}
+		let m = m.to_ascii_lowercase();
+		let month = MONTHS.iter().position(|name| m.starts_with(name))? as u32 + 1;
+		let year: i32 = match y.len() {
+			2 => {
+				let yy: i32 = y.parse().ok()?;
+				if yy < 30 { 2000 + yy } else { 1900 + yy }
+			}
+			4 => y.parse().ok()?,
+			_ => return None,
+		};
+		Date::from_ymd(year, month, d.parse().ok()?)
+	}
+
 	/// Parse the date part of common forms: `2009-04-12`, `2009-04-12 00:00:00`,
 	/// `2009-04-12T08:30:00`, `4/12/2009` (US month/day/year, as Epi Info
 	/// exports). Two-digit years are not accepted (ambiguous).
 	pub fn parse(s: &str) -> Option<Date> {
 		let s = s.trim();
 		let date_part = s.split([' ', 'T']).next()?;
+		if let Some(d) = Date::parse_month_word(date_part) {
+			return Some(d);
+		}
 		if let Some((y, rest)) = date_part.split_once('-') {
 			let (m, d) = rest.split_once('-')?;
 			if y.len() != 4 {
@@ -165,6 +192,18 @@ impl Date {
 #[cfg(test)]
 mod order_tests {
 	use super::*;
+
+	#[test]
+	fn excel_month_word_dates() {
+		let d = |s| Date::parse(s).map(Date::ymd);
+		assert_eq!(d("18-Dec-17"), Some((2017, 12, 18)));
+		assert_eq!(d("9-Jan-2018"), Some((2018, 1, 9)));
+		assert_eq!(d("18/Dec/2017"), Some((2017, 12, 18)));
+		assert_eq!(d("1-sept-45"), Some((1945, 9, 1)));
+		assert_eq!(d("31-Feb-20"), None);
+		assert_eq!(d("18-Dex-17"), None);
+		assert_eq!(DateTime::parse("21-Dec-17 09:30").map(|t| t.time()), Some((9, 30, 0)));
+	}
 
 	#[test]
 	fn typed_dates_in_each_order() {
