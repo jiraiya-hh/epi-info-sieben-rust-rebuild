@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 const DEFAULT_FILE: &str = "~/Documents/EpiInfo/dashboard.pgm";
 
 const GRID_ROW: f32 = 40.0;
-const GRID_GAP: f32 = 16.0;
+const GRID_GAP: f32 = epi_ui::fonts::SPACE_L;
 
 type CardAction = (usize, &'static str);
 
@@ -774,7 +774,7 @@ impl App {
 		ui.add_space(8.0);
 	}
 
-	/// One card in its frame, `card_w` wide; returns the button clicked.
+	/// One card in its grid cell. Returns the action and the drag handle.
 	fn card(
 		&mut self,
 		ui: &mut egui::Ui,
@@ -783,32 +783,37 @@ impl App {
 		vars: &[String],
 		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
 	) -> (Option<CardAction>, Option<egui::Response>) {
-		let card_w = ui.available_width();
-		egui::Frame::group(ui.style())
+		use epi_ui::fonts::SPACE;
+
+		let frame = egui::Frame::group(ui.style())
 			.corner_radius(8.0)
-			.inner_margin(12.0)
-			.show(ui, |ui| {
-				ui.set_width(card_w - 26.0);
-				let (action, title) =
-					card_header(ui, &self.dash.cards[i], i, movable);
-				let body = egui::ScrollArea::both()
-					.id_salt(("card", i))
-					.max_height((ui.available_height() - 2.0).max(1.0))
-					.auto_shrink(false)
-					.show(ui, |ui| {
-						self.card_body(ui, i, card_w, vars, map_attrs)
-					})
-					.inner;
-				(action.or(body), title)
-			})
-			.inner
+			.inner_margin(SPACE);
+		frame.show(ui, |ui| {
+			ui.set_width(ui.available_width());
+			ui.spacing_mut().item_spacing.y = SPACE;
+			let (action, title) = card_header(ui, &self.dash.cards[i], i, movable);
+			// Reserve room for scrollbars so overflow is visible without a hover.
+			ui.spacing_mut().scroll = egui::style::ScrollStyle {
+				bar_width: SPACE,
+				..egui::style::ScrollStyle::solid()
+			};
+			let body = egui::ScrollArea::both()
+				.id_salt(("card", i))
+				.max_height(ui.available_height().max(0.0))
+				.min_scrolled_height(0.0)
+				.min_scrolled_width(0.0)
+				.auto_shrink(false)
+				.show(ui, |ui| self.card_body(ui, i, vars, map_attrs))
+				.inner;
+			(action.or(body), title)
+		})
+		.inner
 	}
 
 	fn card_body(
 		&mut self,
 		ui: &mut egui::Ui,
 		i: usize,
-		card_w: f32,
 		vars: &[String],
 		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
 	) -> Option<CardAction> {
@@ -874,14 +879,14 @@ impl App {
 				action = Some((i, "map-file"));
 			}
 		}
-		ui.separator();
-		self.card_output(ui, i, card_w);
+		self.card_output(ui, i);
 		self.time_controls(ui, i);
 		action
 	}
 
 	/// A card's result: its graphs, or its tables and text.
-	fn card_output(&self, ui: &mut egui::Ui, i: usize, card_w: f32) {
+	fn card_output(&self, ui: &mut egui::Ui, i: usize) {
+		let width = ui.available_width();
 		let out = self.results.as_ref().and_then(|r| r.cards.get(i));
 		match out {
 			Some(o) => {
@@ -911,7 +916,7 @@ impl App {
 								.into_bytes(),
 						)
 					};
-					let response = ui.add(img.max_width(card_w - 26.0));
+					let response = ui.add(img.max_width(width));
 					epi_ui::map::facility_hover(response, chart);
 				}
 				if (o.graphs.is_empty()
