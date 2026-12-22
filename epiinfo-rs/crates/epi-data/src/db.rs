@@ -500,8 +500,8 @@ mod tests {
 
 	#[test]
 	fn sqlite_basics_and_rollback() {
-		let p = std::env::temp_dir().join("epi-db-test.db");
-		let _ = std::fs::remove_file(&p);
+		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+		let p = dir.path().join("test.db");
 		let db = Db::sqlite(&p).unwrap();
 		db.batch("CREATE TABLE t (Id INTEGER PRIMARY KEY, Name TEXT, X REAL)").unwrap();
 		let id = db

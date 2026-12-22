@@ -16,6 +16,7 @@ serde_json.workspace = true
 unicode-normalization = "0.1"
 
 [dev-dependencies]
+tempfile = "3"
 epi-graph.workspace = true
 
 [lints]

@@ -1510,6 +1510,7 @@ dependencies = [
  "epi-map",
  "epi-stats",
  "serde_json",
+ "tempfile",
  "unicode-normalization",
 ]
 
@@ -1543,6 +1544,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "tempfile",
  "tokio-postgres-rustls",
  "webpki-roots 1.0.12",
  "windows-sys 0.61.2",
@@ -1560,6 +1562,7 @@ dependencies = [
  "roxmltree 0.20.0",
  "serde_json",
  "shapefile",
+ "tempfile",
  "ureq",
  "zip",
 ]

@@ -2854,31 +2854,33 @@ mod tests {
 				app.dialog_box(ui.ctx());
 			});
 			out.textures_delta.clear();
-			std::thread::sleep(std::time::Duration::from_millis(5));
+		};
+		let wait_for = |app: &mut App, ready: fn(&App) -> bool, message: &str| {
+			let deadline = Instant::now() + Duration::from_secs(10);
+			while !ready(app) {
+				assert!(Instant::now() < deadline, "{message}");
+				frame(app);
+				if !ready(app) {
+					std::thread::sleep(Duration::from_millis(5));
+				}
+			}
 		};
 		app.run();
-		for _ in 0..200 {
-			frame(&mut app);
-			if app.asking.is_some() {
-				break;
-			}
-		}
-		let a = app.asking.as_ref().expect("the box is up");
+		wait_for(&mut app, |app| app.asking.is_some(), "the dialog did not appear");
+		let a = app.asking.as_ref().unwrap();
 		assert_eq!(a.ask.kind, AskKind::Choice(vec!["Demoso".into(), "Loikaw".into()]));
-		// it waits, however many frames pass
+		// The program stays suspended across frames and until we send a reply.
 		for _ in 0..30 {
 			frame(&mut app);
 		}
 		assert!(app.asking.is_some() && app.running.is_some());
+		assert!(matches!(
+			app.running.as_ref().unwrap().done.recv_timeout(Duration::from_millis(150)),
+			Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+		));
 		let a = app.asking.take().unwrap();
 		a.reply.send(Some("Loikaw".into())).unwrap();
-		for _ in 0..400 {
-			frame(&mut app);
-			if app.running.is_none() {
-				break;
-			}
-		}
-		assert!(app.running.is_none());
+		wait_for(&mut app, |app| app.running.is_none(), "the program did not finish");
 		let text: String = app
 			.output
 			.iter()

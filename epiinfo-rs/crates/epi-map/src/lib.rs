@@ -382,9 +382,8 @@ mod tests {
 	#[test]
 	fn shapefile_round_trip() {
 		use shapefile::dbase::{FieldName, TableWriterBuilder};
-		let dir = std::env::temp_dir().join("epi-map-test");
-		std::fs::create_dir_all(&dir).unwrap();
-		let p = dir.join("t.shp");
+		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+		let p = dir.path().join("t.shp");
 		let table = TableWriterBuilder::new()
 			.add_character_field(FieldName::try_from("NAME").unwrap(), 20);
 		let mut w = shapefile::Writer::from_path(&p, table).unwrap();
