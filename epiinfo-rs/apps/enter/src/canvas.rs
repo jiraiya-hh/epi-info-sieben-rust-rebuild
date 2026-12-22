@@ -3303,9 +3303,30 @@ fn toolbar_arrange(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	}
 }
 
+/// The first free spot on the page, below its last question (page units at
+/// 100%): where "+ Add field" puts the quick card.
+fn free_spot(form: &Form, page_id: i64) -> Pos2 {
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(form));
+	let placed = page_fields(form, page_id, page);
+	let left = placed.iter().map(|(_, p)| p.prompt.x).fold(f32::INFINITY, f32::min);
+	let bottom = placed.iter().map(|(_, p)| p.rect().bottom()).fold(page.top(), f32::max);
+	let x = if left.is_finite() { left } else { page.left() + 24.0 };
+	Pos2::new(x, (bottom + 16.0).min(page.bottom() - 40.0))
+}
+
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	ui.horizontal(|ui| {
 		ui.heading(&e.form.pages[d.page].name);
+		if ui
+			.button(tr("+ Add field"))
+			.on_hover_text(tr("Add a question below the last one (or right-click the page where it should go)"))
+			.clicked() && crate::design::leave(e, d)
+		{
+			d.open(crate::design::Draft::new_field());
+			d.new_position = Some((page_id, free_spot(&e.form, page_id)));
+			d.quick = true;
+			d.panel = false;
+		}
 		format_menu(ui, e, d, page_id);
 		// the paper in plain sight (Format > Page Setup changes it)
 		let paper = PAPERS.iter().find(|(_, size)| *size == e.form.paper).map_or("Custom", |(n, _)| *n);
@@ -3351,7 +3372,7 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			"Drag a question to move its field; drag the box (or Shift-drag the question) to move one part. \
 			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
 		);
-		let add_field = tr("Right-click to add a field");
+		let add_field = tr("Right-click the page or use + Add field");
 		ui.add(egui::Label::new(hint).truncate())
 			.on_hover_text(format!("{add_field}\n{gestures}"));
 		toolbar_arrange(ui, e, d, page_id);
