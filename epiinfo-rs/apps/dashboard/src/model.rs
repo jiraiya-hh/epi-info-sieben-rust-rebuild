@@ -11,6 +11,10 @@ use epi_analysis::program::{
 use epi_data::{ColumnData, Date};
 use std::path::{Path, PathBuf};
 
+/// Opening a program that reads no data: plain words and what to do next.
+pub const NOT_A_DASHBOARD: &str = "this is an Analysis program, not a saved dashboard (it opens no data). \
+	Open it in Analysis, or choose a dashboard you saved here";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
 	Frequency,
@@ -1741,7 +1745,7 @@ impl Dashboard {
 			}
 		}
 		if d.source.is_empty() {
-			return Err("this file has no READ, so it is not a dashboard".into());
+			return Err(NOT_A_DASHBOARD.into());
 		}
 		d.restore_places();
 		Ok(d)

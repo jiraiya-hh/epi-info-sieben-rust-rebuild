@@ -93,6 +93,9 @@ struct App {
 	/// Problem reading the data or the filter.
 	error: Option<String>,
 	status: String,
+	/// A file the status line is about, with a button for it: the saved
+	/// dashboard (Show folder) or an Analysis program (Open in Analysis).
+	status_file: Option<(PathBuf, StatusFile)>,
 	/// Forms/tables/sheets of the data file.
 	parts: Vec<String>,
 	/// Card being edited.
@@ -151,6 +154,7 @@ impl App {
 			file: file.clone().unwrap_or_else(|| DEFAULT_FILE.into()),
 			results: None,
 			error: None,
+			status_file: None,
 			status:
 				"Press Open… to choose the data (CSV, Excel, Epi Info project); then add cards."
 					.into(),
@@ -500,7 +504,11 @@ impl App {
 				#[cfg(target_os = "macos")]
 				self.saved_dash.clone_from(&self.dash);
 			}
-			Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
+			Err(e) => {
+				let program = e.to_string() == model::NOT_A_DASHBOARD;
+				self.status_file = program.then(|| (p.clone(), StatusFile::Program));
+				self.status = format!("Could not open {}: {e}", p.display());
+			}
 		}
 	}
 
@@ -513,9 +521,13 @@ impl App {
 			Ok(()) => {
 				#[cfg(target_os = "macos")]
 				self.saved_dash.clone_from(&self.dash);
-				format!("Saved {} (it also runs in Analysis)", p.display())
+				self.status_file = Some((p.clone(), StatusFile::Saved));
+				format!("Saved to {} (it also runs in Analysis)", p.display())
 			}
-			Err(e) => format!("Could not save {}: {e}", p.display()),
+			Err(e) => {
+				self.status_file = None;
+				format!("Could not save {}: {e}", p.display())
+			}
 		};
 	}
 
@@ -1280,6 +1292,33 @@ fn card_text(ui: &mut egui::Ui, o: &model::CardOut) {
 }
 
 /// A card’s title bar with its move area and action buttons.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum StatusFile {
+	Saved,
+	Program,
+}
+
+/// The status line's button for its file; returns a new status on error.
+fn status_file_button(ui: &mut egui::Ui, file: Option<&(PathBuf, StatusFile)>) -> Option<String> {
+	let (path, kind) = file?;
+	match kind {
+		StatusFile::Saved => {
+			let folder = path.parent()?;
+			ui.small_button(tr("Show folder"))
+				.clicked()
+				.then(|| epi_ui::files::open_with_desktop(folder))
+				.filter(|m| !m.is_empty())
+		}
+		StatusFile::Program => {
+			if !ui.small_button(tr("Open in Analysis")).clicked() {
+				return None;
+			}
+			let args = [path.display().to_string()];
+			epi_ui::launch::launch("epi-analysis", "Epi Info Analysis", &args).err()
+		}
+	}
+}
+
 /// Turn a new Chart card into a daily epi curve of `date`, if known.
 fn epi_curve_card(c: &mut Card, date: Option<String>) {
 	c.chart = "Epi Curve".into();
@@ -2127,7 +2166,12 @@ impl eframe::App for App {
 		}
 		self.top(ui);
 		egui::Panel::bottom("status").show(ui, |ui| {
-			ui.label(egui::RichText::new(&self.status).small());
+			ui.horizontal_wrapped(|ui| {
+				ui.label(egui::RichText::new(&self.status).small());
+				if let Some(note) = status_file_button(ui, self.status_file.as_ref()) {
+					self.status = note;
+				}
+			});
 		});
 		if self.recoding {
 			egui::Panel::left("defined-variables")
