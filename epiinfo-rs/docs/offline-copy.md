@@ -61,8 +61,17 @@ blank or equal save times, a stopped server, a changed form and a safe update.
 Fail midway to check rollback. Lose the commit reply and retry. Check the
 backup, the excluded cases and that the saved address contains no password.
 
-**Open questions**
+**Decisions (user01, 22 December 2026)**
 
-- Who should review conflicts, clinic staff or the base?
-- Should the base publish sending hours, or should each clinic enter them?
-- Do clinics need a form with images, related records or grids in the first release?
+- **The base sorts out conflicts.** In the same send transaction, write one
+  row per conflict to a server table (`SiebenConflicts`: GlobalRecordId,
+  form, clinic copy name, local and server answers, time). The clinic sees
+  “3 records need the base's check” and keeps them pending; the base sees
+  the list in Enter, compares both versions and decides.
+- **The base sets sending hours once**, in a small server table
+  (`SiebenSettings`). Each copy reads it when it copies and when it sends.
+- **Simple forms only** in the first release, as above.
+
+**Locking.** Lock only the records being sent (`SELECT ... FOR UPDATE` on
+their GlobalRecordIds) plus a short check of the form fingerprint, not whole
+tables, so people entering live on the server are not blocked.
