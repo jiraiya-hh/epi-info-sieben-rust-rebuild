@@ -857,15 +857,23 @@ fn field_row(
 	let kind = tr(short(f.def.kind));
 	let r = ui
 		.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-			let lines = egui::ContainerAtom::new((
-				f.def.name.as_str(),
-				egui::RichText::new(kind).small().weak(),
-			))
-			.direction(egui::Direction::TopDown)
-			.align2(egui::Align2::LEFT_TOP)
-			.gap(0.0)
-			.wrap_mode(egui::TextWrapMode::Truncate);
-			ui.add(egui::Button::selectable(selected, egui::Atom::container(lines)))
+			// name, then its type in small grey; both left, long names wrap
+			let body = egui::TextStyle::Body.resolve(ui.style());
+			let small = egui::TextStyle::Small.resolve(ui.style());
+			let mut job = egui::text::LayoutJob::default();
+			job.append(
+				&f.def.name,
+				0.0,
+				egui::TextFormat::simple(body, ui.visuals().text_color()),
+			);
+			job.append(
+				&format!("\n{kind}"),
+				0.0,
+				egui::TextFormat::simple(small, ui.visuals().weak_text_color()),
+			);
+			job.wrap.max_width = ui.available_width() - 2.0 * ui.spacing().button_padding.x;
+			job.wrap.break_anywhere = true;
+			ui.add(egui::Button::selectable(selected, job))
 				.on_hover_text(format!("{}\n{kind}", f.def.name))
 		})
 		.inner;
