@@ -1,6 +1,8 @@
 use super::log::{self, Record};
 use super::preview::{matching_form, server_outcome, Action, PreviewRow};
-use super::{encode, sending_hours, OfflineSource, SendCounts, SendOutcome, SendPreview};
+use super::{
+	conflicts, encode, sending_hours, OfflineSource, SendCounts, SendOutcome, SendPreview,
+};
 use crate::db::{Db, Tx, Val};
 use crate::project::{keep::SaveInfo, logon, new_guid, now_text, q, Form, Project};
 use crate::{vals, DataError};
@@ -51,8 +53,18 @@ impl Project {
 			preview.rows.iter().map(|row| row.pending.id.clone()),
 			true,
 		)?;
-		if preview.rows.iter().any(|row| row.remote.as_ref() != remote.get(&row.pending.id))
-		{
+		let resolutions =
+			conflicts::resolutions(&server.db, &source.form, &source.copy_id)?;
+		if preview.rows.iter().any(|row| {
+			row.remote.as_ref() != remote.get(&row.pending.id)
+				|| row.resolution.as_ref()
+					!= resolutions
+						.get(&row.pending.id)
+						.filter(|(reported, _)| {
+							reported == &row.pending.local
+						})
+						.map(|(_, chosen)| chosen)
+		}) {
 			return Ok(SendOutcome::PreviewChanged);
 		}
 		let local_tx = self.db.begin()?;
@@ -76,7 +88,8 @@ impl Project {
 					if !write_record(
 						&server,
 						&server_form,
-						row,
+						&row.pending.id,
+						row.baseline(),
 						attempt.as_ref().unwrap(),
 					)? {
 						return Ok(SendOutcome::PreviewChanged);
@@ -85,15 +98,19 @@ impl Project {
 				Action::Conflict => {
 					store_conflict(&server.db, &source, row, &time)?
 				}
-				Action::Confirm => {}
+				Action::Confirm | Action::Resolved => {}
 			}
-			if row.pending.log.needs_check && row.action() != Action::Conflict {
+			if row.pending.log.needs_check
+				&& matches!(
+					row.action(),
+					Action::Insert | Action::Update | Action::Confirm
+				) {
 				server.db.exec("DELETE FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2 AND CopyId = ?3",
 					&vals![&source.form, &row.pending.id, &source.copy_id])?;
 			}
 		}
 		commit(tx)?;
-		confirm(&self.db, &preview.rows, &attempted, &batch)?;
+		confirm(self, &local_form, &preview.rows, &attempted, &batch)?;
 		Ok(SendOutcome::Ready(counts))
 	}
 }
@@ -114,7 +131,7 @@ fn prepare(
 				..row.pending.local.clone()
 			}),
 			Action::Conflict => row.pending.log.attempted.clone(),
-			Action::Confirm => None,
+			Action::Confirm | Action::Resolved => None,
 		};
 		let agreed = row.baseline().map(encode).transpose()?;
 		let saved = attempt.as_ref().map(encode).transpose()?;
@@ -127,15 +144,37 @@ fn prepare(
 }
 
 fn confirm(
-	db: &Db,
+	project: &Project,
+	form: &Form,
 	rows: &[PreviewRow],
 	attempts: &[Option<Record>],
 	batch: &str,
 ) -> Result<(), DataError> {
+	let db = &project.db;
 	let tx = db.begin()?;
+	let current = log::read_selected(
+		db,
+		form,
+		rows.iter()
+			.filter(|row| row.resolution.is_some())
+			.map(|row| row.pending.id.clone()),
+		false,
+	)?;
 	for (row, attempt) in rows.iter().zip(attempts) {
 		let conflict = row.action() == Action::Conflict;
-		let agreed = if conflict {
+		let agreed = if let Some(chosen) = &row.resolution {
+			if current.get(&row.pending.id) != Some(&row.pending.local) {
+				continue;
+			}
+			conflicts::apply_resolution(
+				project,
+				form,
+				&row.pending.id,
+				&row.pending.local,
+				chosen.as_ref(),
+			)?;
+			chosen.as_ref()
+		} else if conflict {
 			row.baseline()
 		} else {
 			attempt.as_ref().or(row.remote.as_ref())
@@ -147,15 +186,14 @@ fn confirm(
 	tx.commit()
 }
 
-fn write_record(
+pub(super) fn write_record(
 	server: &Project,
 	form: &Form,
-	row: &PreviewRow,
+	id: &str,
+	base: Option<&Record>,
 	attempt: &Record,
 ) -> Result<bool, DataError> {
-	let id = &row.pending.id;
 	let who = logon();
-	let base = row.baseline();
 	if base.is_none() {
 		let inserted = server.insert_copy(
 			form,
@@ -236,7 +274,8 @@ fn store_conflict(
 		LocalAnswers = excluded.LocalAnswers, ServerAnswers = excluded.ServerAnswers,
 		DifferingFields = excluded.DifferingFields, ReportedAt = excluded.ReportedAt
 		WHERE SiebenConflicts.LocalAnswers IS DISTINCT FROM excluded.LocalAnswers
-			OR SiebenConflicts.ServerAnswers IS DISTINCT FROM excluded.ServerAnswers",
+			OR SiebenConflicts.ServerAnswers IS DISTINCT FROM excluded.ServerAnswers
+			OR SiebenConflicts.DifferingFields IS DISTINCT FROM excluded.DifferingFields",
 		&vals![&source.form, &row.pending.id, &source.copy_id, &source.copy_name, encode(local)?,
 			remote.map(encode).transpose()?, encode(&fields)?, time],
 	)?;

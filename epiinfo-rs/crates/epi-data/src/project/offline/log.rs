@@ -145,7 +145,7 @@ pub(super) fn pending(db: &Db, form: &Form) -> Result<Vec<Pending>, DataError> {
 	Ok(pending)
 }
 
-fn decode(value: &Val) -> Result<Option<Record>, DataError> {
+pub(super) fn decode(value: &Val) -> Result<Option<Record>, DataError> {
 	value.text()
 		.map(|text| {
 			serde_json::from_str(&text).map_err(|_| {

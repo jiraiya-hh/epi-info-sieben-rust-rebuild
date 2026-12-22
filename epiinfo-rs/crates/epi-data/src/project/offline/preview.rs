@@ -1,4 +1,4 @@
-use super::{design::Design, log, sending_hours, OfflineSource};
+use super::{conflicts, design::Design, log, sending_hours, OfflineSource};
 use crate::db::Db;
 use crate::project::{Form, Project};
 use crate::{vals, DataError};
@@ -39,6 +39,7 @@ pub struct SendPreview {
 pub(super) struct PreviewRow {
 	pub(super) pending: log::Pending,
 	pub(super) remote: Option<log::Record>,
+	pub(super) resolution: Option<Option<log::Record>>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -47,6 +48,7 @@ pub(super) enum Action {
 	Update,
 	Conflict,
 	Confirm,
+	Resolved,
 }
 
 impl SendPreview {
@@ -57,7 +59,7 @@ impl SendPreview {
 				Action::Insert => counts.new += 1,
 				Action::Update => counts.changed += 1,
 				Action::Conflict => counts.conflicts += 1,
-				Action::Confirm => counts.already_received += 1,
+				Action::Confirm | Action::Resolved => counts.already_received += 1,
 			}
 		}
 		counts
@@ -74,6 +76,9 @@ impl PreviewRow {
 	}
 
 	pub(super) fn action(&self) -> Action {
+		if self.resolution.is_some() {
+			return Action::Resolved;
+		}
 		match (self.baseline(), self.remote.as_ref()) {
 			(None, None) => Action::Insert,
 			(Some(base), Some(server)) if base == server && server.status != 0 => {
@@ -129,9 +134,18 @@ impl Project {
 			pending.iter().map(|r| r.id.clone()),
 			false,
 		)?;
+		let mut resolved =
+			conflicts::resolutions(&server.db, &source.form, &source.copy_id)?;
 		let rows = pending
 			.into_iter()
-			.map(|pending| PreviewRow { remote: remote.remove(&pending.id), pending })
+			.map(|pending| PreviewRow {
+				remote: remote.remove(&pending.id),
+				resolution: resolved
+					.remove(&pending.id)
+					.filter(|(reported, _)| reported == &pending.local)
+					.map(|(_, chosen)| chosen),
+				pending,
+			})
 			.collect();
 		local_tx.commit()?;
 		tx.commit()?;

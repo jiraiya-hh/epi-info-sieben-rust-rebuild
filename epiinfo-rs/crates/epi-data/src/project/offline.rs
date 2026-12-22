@@ -1,5 +1,6 @@
 //! Local copies of shared forms. Records in the copy stay ordinary SQLite records.
 
+mod conflicts;
 mod design;
 mod log;
 mod preview;
@@ -7,6 +8,7 @@ mod send;
 
 pub(super) use send::CONFLICTS;
 
+pub use conflicts::Conflict;
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 
 use super::{new_guid, now_text, q, Form, Project};

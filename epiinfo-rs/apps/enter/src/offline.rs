@@ -1,3 +1,5 @@
+mod conflicts;
+
 use super::{record_import, tr, App};
 use eframe::egui;
 use epi_data::project::offline::{
@@ -10,6 +12,7 @@ use std::path::Path;
 pub struct Offline {
 	pub source: Option<OfflineSource>,
 	counts: OfflineStatus,
+	review: conflicts::Review,
 	dialog: Option<Dialog>,
 	choice: Option<LocalCopy>,
 	password: String,
@@ -21,6 +24,7 @@ enum Dialog {
 	Copy(LocalCopy),
 	Password,
 	Preview(SendPreview),
+	Conflicts(conflicts::Reports),
 }
 
 impl Offline {
@@ -63,8 +67,15 @@ impl App {
 	pub(super) fn offline_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(entry) = &self.entry else { return };
 		if entry.project.is_shared() {
-			if ui.small_button(tr("Take a local copy")).clicked() {
-				self.offline.dialog = Some(Dialog::Copy(LocalCopy::default()));
+			ui.horizontal_wrapped(|ui| {
+				if ui.small_button(tr("Take a local copy")).clicked() {
+					self.offline.dialog =
+						Some(Dialog::Copy(LocalCopy::default()));
+				}
+				self.conflict_bar(ui);
+			});
+			if !self.offline.message.is_empty() {
+				ui.label(&self.offline.message);
 			}
 			return;
 		}
@@ -109,6 +120,24 @@ impl App {
 
 	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
 		let Some(mut dialog) = self.offline.dialog.take() else { return };
+		if let Dialog::Conflicts(reports) = &mut dialog {
+			let modal = egui::Modal::new(egui::Id::unique("offline-conflicts"))
+				.show(ctx, |ui| {
+					conflicts::show(ui, reports, &self.offline.message)
+				});
+			if !modal.should_close() {
+				match modal.inner {
+					conflicts::Decision::Close => {}
+					conflicts::Decision::Wait => {
+						self.offline.dialog = Some(dialog)
+					}
+					conflicts::Decision::Resolve(index, use_clinic) => {
+						self.resolve_report(reports.row(index), use_clinic)
+					}
+				}
+			}
+			return;
+		}
 		let modal = egui::Modal::new(egui::Id::unique("offline-copy-and-send")).show(
 			ctx,
 			|ui| {
@@ -119,6 +148,7 @@ impl App {
 						password_dialog(ui, &mut self.offline.password)
 					}
 					Dialog::Preview(preview) => send_dialog(ui, preview),
+					Dialog::Conflicts(_) => unreachable!(),
 				}
 			},
 		);
@@ -132,6 +162,7 @@ impl App {
 				Dialog::Copy(choice) => self.choose_copy_file(ctx, choice),
 				Dialog::Password => self.preview_offline_send(),
 				Dialog::Preview(preview) => self.apply_offline_send(&preview),
+				Dialog::Conflicts(_) => unreachable!(),
 			},
 		}
 	}
@@ -182,13 +213,21 @@ impl App {
 	}
 
 	fn apply_offline_send(&mut self, preview: &SendPreview) {
-		let Some(entry) = &self.entry else { return };
 		let backup = record_import::backup_path(
 			&self.backup_dir(),
 			&self.dated_name("before-send"),
 		);
-		let result =
-			entry.project.send_offline(preview, Some(&self.offline.password), &backup);
+		let Some(entry) = &mut self.entry else { return };
+		let result = entry
+			.project
+			.send_offline(preview, Some(&self.offline.password), &backup)
+			.and_then(|outcome| {
+				if matches!(&outcome, SendOutcome::Ready(counts) if counts.already_received > 0)
+				{
+					entry.reload()?;
+				}
+				Ok(outcome)
+			});
 		if backup.is_file() {
 			self.backup_age = Some(Some(0));
 		}

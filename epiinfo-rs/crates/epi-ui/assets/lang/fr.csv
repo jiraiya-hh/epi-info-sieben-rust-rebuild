@@ -1028,3 +1028,14 @@ New: {new} · Changed: {changed} · Conflicts: {conflicts},Nouveaux : {new} · M
 {count} records already received by the server,{count} enregistrements déjà reçus par le serveur,review
 Sending first makes a backup of this project.,Une copie de sauvegarde du projet sera créée avant l’envoi.,review
 Back up and send,Sauvegarder et envoyer,review
+{count} records from clinics need checking,{count} dossiers des cliniques sont à vérifier,review
+Checking records from clinics,Vérifier les dossiers des cliniques,review
+Keep the base's version,Garder la version de la base,review
+Use the clinic's version,Utiliser la version de la clinique,review
+Field,Champ,review
+Base version,Version de la base,review
+Clinic version,Version de la clinique,review
+Record missing,Dossier absent,review
+Record deleted,Dossier supprimé,review
+Record active,Dossier actif,review
+The record or report changed. Open it again before deciding.,Le dossier ou le signalement a changé. Rouvrez-le avant de décider.,review

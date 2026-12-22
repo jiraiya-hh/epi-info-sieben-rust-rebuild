@@ -348,3 +348,42 @@ fn server_allocates_keys_and_locks_only_the_records_sent() {
 		server.records(&form).unwrap().iter().map(|record| record.unique_key).collect();
 	assert_eq!(keys, [40, 41, 42, 43]);
 }
+
+#[test]
+fn base_resolves_conflicts_and_clinics_acknowledge_both_choices() {
+	let Some(test) = Fixture::new() else { return };
+	let (mut server, form) = cases(&test);
+	let ids: Vec<_> =
+		(0..2).map(|_| server.save(&form, None, &answer("Original")).unwrap()).collect();
+	let mut copy = server
+		.take_local_copy("Cases", &test.dir.join("clinic.db"), LocalCopy::FormAndRecords)
+		.unwrap();
+	let local = copy.form("Cases").unwrap();
+	for id in &ids {
+		copy.save(&local, Some(id), &answer("Clinic")).unwrap();
+		server.save(&form, Some(id), &answer("Base")).unwrap();
+	}
+	let preview = ready(copy.preview_send(None));
+	ready(copy.send_offline(&preview, None, &test.dir.join("report.db")));
+	assert_eq!(server.conflict_count(&form).unwrap(), 2);
+	let reports = server.conflicts(&form).unwrap();
+	let first = reports.iter().find(|report| report.id == ids[0]).unwrap();
+	let second = reports.iter().find(|report| report.id == ids[1]).unwrap();
+	assert_eq!(first.clinic, "clinic");
+	assert_eq!(first.fields(), vec![("Answer", Some("Base".into()), Some("Clinic".into()))]);
+	server.save(&form, Some(&ids[0]), &answer("Updated at base")).unwrap();
+	assert!(server.resolve_conflict(&form, first, false).is_err());
+	let refreshed = server.conflicts(&form).unwrap();
+	let first = refreshed.iter().find(|report| report.id == ids[0]).unwrap();
+	server.resolve_conflict(&form, first, false).unwrap();
+	server.resolve_conflict(&form, second, true).unwrap();
+	assert_eq!(server.conflict_count(&form).unwrap(), 0);
+	let preview = ready(copy.preview_send(None));
+	assert_eq!(preview.counts().already_received, 2);
+	ready(copy.send_offline(&preview, None, &test.dir.join("acknowledge.db")));
+	assert_eq!(copy.offline_status(&local).unwrap(), OfflineStatus::default());
+	for (id, expected) in ids.iter().zip(["Updated at base", "Clinic"]) {
+		assert_eq!(server.load(&form, id).unwrap(), answer(expected));
+		assert_eq!(copy.load(&local, id).unwrap(), answer(expected));
+	}
+}
