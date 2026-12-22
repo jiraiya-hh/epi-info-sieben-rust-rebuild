@@ -1,0 +1,245 @@
+use super::{record_import, tr, App};
+use eframe::egui;
+use epi_data::project::offline::{
+	LocalCopy, OfflineSource, OfflineStatus, SendOutcome, SendPreview,
+};
+use epi_data::DataError;
+use std::path::Path;
+
+#[derive(Default)]
+pub struct Offline {
+	pub source: Option<OfflineSource>,
+	counts: OfflineStatus,
+	dialog: Option<Dialog>,
+	choice: Option<LocalCopy>,
+	password: String,
+	unreachable: bool,
+	message: String,
+}
+
+enum Dialog {
+	Copy(LocalCopy),
+	Password,
+	Preview(SendPreview),
+}
+
+impl Offline {
+	pub fn dialog_open(&self) -> bool {
+		self.dialog.is_some()
+	}
+
+	fn receive<T>(&mut self, outcome: Result<SendOutcome<T>, DataError>) -> Option<T> {
+		self.message.clear();
+		self.unreachable = false;
+		match outcome {
+			Ok(SendOutcome::Ready(value)) => return Some(value),
+			Ok(SendOutcome::NotReachable) => self.unreachable = true,
+			Ok(SendOutcome::PasswordRequired) => self.dialog = Some(Dialog::Password),
+			Ok(SendOutcome::FormChanged) => self.message = tr("The form changed on the server").into(),
+			Ok(SendOutcome::LocalFormChanged) => self.message = tr("The local form has changed.").into(),
+			Ok(SendOutcome::PreviewChanged) => self.message =
+				tr("Records changed since the preview. Preview them again before sending.").into(),
+			Err(error) => self.message = error.to_string(),
+		}
+		None
+	}
+}
+
+impl App {
+	pub(super) fn refresh_offline(&mut self) {
+		let Some(entry) = &self.entry else { return };
+		match entry.project.offline_source() {
+			Ok(source) => self.offline.source = source,
+			Err(error) => self.offline.message = error.to_string(),
+		}
+		if self.offline.source.as_ref().is_some_and(|s| s.form == entry.form.name) {
+			match entry.project.offline_status(&entry.form) {
+				Ok(counts) => self.offline.counts = counts,
+				Err(error) => self.offline.message = error.to_string(),
+			}
+		}
+	}
+
+	pub(super) fn offline_bar(&mut self, ui: &mut egui::Ui) {
+		let Some(entry) = &self.entry else { return };
+		if entry.project.is_shared() {
+			if ui.small_button(tr("Take a local copy")).clicked() {
+				self.offline.dialog = Some(Dialog::Copy(LocalCopy::default()));
+			}
+			return;
+		}
+		let Some(source) = &self.offline.source else { return };
+		if entry.form.name != source.form {
+			return;
+		}
+		let count = self.offline.counts.pending;
+		let changed = entry.changed();
+		ui.horizontal_wrapped(|ui| {
+			ui.label(with_count("{count} records not sent yet", count));
+			if ui.add_enabled(
+				count != 0 || changed,
+				egui::Button::new(tr("Send to the server")),
+			)
+			.clicked()
+			{
+				self.preview_offline_send();
+			}
+			if let Some(hours) = self
+				.offline
+				.source
+				.as_ref()
+				.and_then(|s| s.sending_hours.as_deref())
+			{
+				ui.label(tr("Sending hours: {hours}").replace("{hours}", hours));
+			}
+			let checks = self.offline.counts.needs_check;
+			if checks != 0 {
+				ui.label(with_count(
+					"{count} records need the base's check",
+					checks,
+				));
+			}
+		});
+		if self.offline.unreachable {
+			ui.label(with_count("The server isn't reachable now. Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
+		} else if !self.offline.message.is_empty() {
+			ui.label(&self.offline.message);
+		}
+	}
+
+	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
+		let Some(mut dialog) = self.offline.dialog.take() else { return };
+		let modal = egui::Modal::new(egui::Id::unique("offline-copy-and-send")).show(
+			ctx,
+			|ui| {
+				ui.set_width(440.0);
+				match &mut dialog {
+					Dialog::Copy(choice) => copy_dialog(ui, choice),
+					Dialog::Password => {
+						password_dialog(ui, &mut self.offline.password)
+					}
+					Dialog::Preview(preview) => send_dialog(ui, preview),
+				}
+			},
+		);
+		if modal.should_close() {
+			return;
+		}
+		match modal.inner {
+			record_import::Action::Cancel => {}
+			record_import::Action::KeepOpen => self.offline.dialog = Some(dialog),
+			record_import::Action::Apply => match dialog {
+				Dialog::Copy(choice) => self.choose_copy_file(ctx, choice),
+				Dialog::Password => self.preview_offline_send(),
+				Dialog::Preview(preview) => self.apply_offline_send(&preview),
+			},
+		}
+	}
+
+	fn choose_copy_file(&mut self, ctx: &egui::Context, choice: LocalCopy) {
+		if !self.save_current() {
+			return;
+		}
+		let Some(entry) = &self.entry else { return };
+		let suggested = format!("{}-local.db", entry.form.name);
+		self.offline.choice = Some(choice);
+		self.files.show(
+			ctx,
+			"offline-copy",
+			tr("Take a local copy"),
+			epi_ui::files::start_dir(""),
+			epi_ui::files::PROJECT,
+			Some(&suggested),
+		);
+	}
+
+	pub(super) fn save_local_copy(&mut self, path: &Path) {
+		let Some(choice) = self.offline.choice.take() else { return };
+		let Some(entry) = &self.entry else { return };
+		let result = entry.project.take_local_copy(&entry.form.name, path, choice);
+		match result {
+			Ok(copy) => {
+				drop(copy);
+				let password = self.secret.clone();
+				self.path = path.display().to_string();
+				self.open_project(None);
+				self.offline.password = password.unwrap_or_default();
+			}
+			Err(error) => self.notice = Some(error.to_string()),
+		}
+	}
+
+	fn preview_offline_send(&mut self) {
+		if !self.save_current() {
+			return;
+		}
+		let Some(entry) = &self.entry else { return };
+		let result = entry.project.preview_send(Some(&self.offline.password));
+		self.refresh_offline();
+		if let Some(preview) = self.offline.receive(result) {
+			self.offline.dialog = Some(Dialog::Preview(preview));
+		}
+	}
+
+	fn apply_offline_send(&mut self, preview: &SendPreview) {
+		let Some(entry) = &self.entry else { return };
+		let backup = record_import::backup_path(
+			&self.backup_dir(),
+			&self.dated_name("before-send"),
+		);
+		let result =
+			entry.project.send_offline(preview, Some(&self.offline.password), &backup);
+		if backup.is_file() {
+			self.backup_age = Some(Some(0));
+		}
+		self.refresh_offline();
+		if let Some(counts) = self.offline.receive(result) {
+			self.offline.message =
+				with_count("{count} records sent.", counts.new + counts.changed);
+		}
+	}
+}
+
+fn with_count(label: &str, count: usize) -> String {
+	tr(label).replace("{count}", &count.to_string())
+}
+
+fn copy_dialog(ui: &mut egui::Ui, choice: &mut LocalCopy) -> record_import::Action {
+	ui.heading(tr("Take a local copy"));
+	ui.radio_value(choice, LocalCopy::FormOnly, tr("Form only"));
+	ui.radio_value(choice, LocalCopy::FormAndRecords, tr("Form and records"));
+	ui.horizontal(|ui| record_import::apply_buttons(ui, true, tr("Choose where to save…")))
+		.inner
+}
+
+fn password_dialog(ui: &mut egui::Ui, password: &mut String) -> record_import::Action {
+	ui.heading(tr("Send to the server"));
+	ui.label(tr("Enter the server password to preview the send."));
+	let field = ui.add(egui::TextEdit::singleline(password).password(true));
+	if ui.memory(|m| m.focused().is_none()) {
+		field.request_focus();
+	}
+	let enabled = !password.is_empty();
+	if enabled && field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+		return record_import::Action::Apply;
+	}
+	ui.horizontal(|ui| record_import::apply_buttons(ui, enabled, tr("Preview"))).inner
+}
+
+fn send_dialog(ui: &mut egui::Ui, preview: &SendPreview) -> record_import::Action {
+	ui.heading(tr("Send to the server"));
+	let counts = preview.counts();
+	ui.strong(tr("New: {new} · Changed: {changed} · Conflicts: {conflicts}")
+		.replace("{new}", &counts.new.to_string())
+		.replace("{changed}", &counts.changed.to_string())
+		.replace("{conflicts}", &counts.conflicts.to_string()));
+	if counts.already_received != 0 {
+		ui.label(with_count(
+			"{count} records already received by the server",
+			counts.already_received,
+		));
+	}
+	ui.label(tr("Sending first makes a backup of this project."));
+	let enabled = counts.new + counts.changed + counts.conflicts + counts.already_received != 0;
+	ui.horizontal(|ui| record_import::apply_buttons(ui, enabled, tr("Back up and send"))).inner
+}

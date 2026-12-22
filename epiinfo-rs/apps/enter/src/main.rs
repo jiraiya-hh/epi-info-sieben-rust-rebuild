@@ -31,6 +31,7 @@ mod find;
 mod growth;
 mod list_import;
 mod model;
+mod offline;
 mod package_export;
 mod pin;
 mod preview;
@@ -182,6 +183,7 @@ struct App {
 	import_from: String,
 	import_error: Option<String>,
 	record_import: Option<record_import::RecordImport>,
+	offline: offline::Offline,
 	/// Bring in records: what each choice would do, before anything changes.
 	merge_ask: Option<MergeAsk>,
 	/// Package for transport: its window, also while the save window is open.
@@ -388,6 +390,7 @@ impl App {
 			import_from: String::new(),
 			import_error: None,
 			record_import: None,
+			offline: offline::Offline::default(),
 			merge_ask: None,
 			package_export: None,
 			shot: shot.map(|path| Screenshot {
@@ -464,6 +467,7 @@ impl App {
 		} else {
 			self.secret = None;
 		}
+		self.offline = offline::Offline::default();
 		match Project::open(&self.resolved()) {
 			Ok(p) => {
 				// tests leave the real recent list alone
@@ -514,6 +518,8 @@ impl App {
 				self.status =
 					format!("{}: {} records", e.form.name, e.records.len());
 				self.entry = Some(e);
+				self.offline = offline::Offline::default();
+				self.refresh_offline();
 			}
 			Err(e) => self.status = e.to_string(),
 		}
@@ -618,7 +624,10 @@ impl App {
 		}
 		if let Some(e) = &mut self.entry {
 			match e.save() {
-				Ok(true) => return true,
+				Ok(true) => {
+					self.refresh_offline();
+					return true;
+				}
 				Ok(false) => self.status = self.not_saved(),
 				Err(err) => self.status = format!("Could not save: {err}"),
 			}
@@ -639,11 +648,15 @@ impl App {
 			return;
 		}
 		let Some(e) = &mut self.entry else { return };
+		let changed = e.changed();
 		self.status = match f(e) {
 			Ok(true) => format!("{}. {}", tr(what), e.position_text()),
 			Ok(false) => self.not_saved(),
 			Err(err) => format!("Problem: {err}"),
 		};
+		if changed {
+			self.refresh_offline();
+		}
 	}
 
 	/// A save was refused: say which fields and why, and go to the first one
@@ -1229,6 +1242,7 @@ impl App {
 			),
 			Err(err) => format!("Nothing brought in: {err}"),
 		});
+		self.refresh_offline();
 	}
 
 	fn open_record_import(&mut self, path: &Path, preview: bool) {
@@ -1353,6 +1367,7 @@ Backup file: {}",
 						format!("No records imported: {err}{copy}")
 					}
 				});
+				self.refresh_offline();
 			}
 		}
 	}
@@ -1545,7 +1560,7 @@ Backup file: {}",
 			} else {
 				icons::button(ui, Icon::Trash, del_label)
 			};
-			if ui.add_enabled(in_record, delete_button)
+			if ui.add_enabled(in_record && self.offline.source.is_none(), delete_button)
 				.on_hover_text(tr(
 					"Deleted records stay in the file and can be restored",
 				))
@@ -1556,10 +1571,11 @@ Backup file: {}",
 					|e| e.toggle_deleted().map(|_| true),
 				);
 			}
-			if deleted
-				&& ui.button(egui::RichText::new("Delete for good…")
+			if self.offline.source.is_none()
+				&& deleted && ui
+				.button(egui::RichText::new("Delete for good…")
 					.color(ui.visuals().error_fg_color))
-					.clicked()
+				.clicked()
 			{
 				self.confirm = Some(Confirm::Record);
 			}
@@ -1567,9 +1583,10 @@ Backup file: {}",
 				.entry
 				.as_ref()
 				.map_or(0, |e| e.records.iter().filter(|r| r.deleted).count());
-			if marked > 0
-				&& ui.small_button(format!("Remove all deleted ({marked})…"))
-					.clicked()
+			if self.offline.source.is_none()
+				&& marked > 0 && ui
+				.small_button(format!("Remove all deleted ({marked})…"))
+				.clicked()
 			{
 				self.confirm = Some(Confirm::AllDeleted(marked));
 			}
@@ -4229,6 +4246,7 @@ impl App {
 			"backup" => self.backup_to(&p),
 			"merge" => self.merge_from(&p),
 			"record-import" => self.open_record_import(&p, false),
+			"offline-copy" => self.save_local_copy(&p),
 			"package-receive" => self.open_package(&p),
 			"package-save" => self.save_package(&p),
 			"excel" => self.export_excel(&p),
@@ -4436,7 +4454,9 @@ impl App {
 		{
 			return;
 		}
-		let message_open = !self.cc_dialogs.is_empty() || self.record_import.is_some();
+		let message_open = !self.cc_dialogs.is_empty()
+			|| self.record_import.is_some()
+			|| self.offline.dialog_open();
 		if message_open {
 			ui.disable();
 		}
@@ -4453,6 +4473,7 @@ impl App {
 			ui.add_space(4.0);
 			if self.mode == Mode::Enter {
 				self.record_bar(ui);
+				self.offline_bar(ui);
 				ui.add_space(4.0);
 			}
 			if self.offer.is_some() {
@@ -4482,6 +4503,7 @@ impl App {
 		self.notice_window(&ctx);
 		self.merge_window(&ctx);
 		self.record_import_window(&ctx);
+		self.offline_window(&ctx);
 		self.package_export_window(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
