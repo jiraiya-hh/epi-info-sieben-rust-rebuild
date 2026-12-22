@@ -26,6 +26,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Update a local form from the server with a backup while keeping its records and pending edits.
 - Set the sending hours shown to clinics from the shared project in Enter.
 - Set up this computer as the base from Create Forms and copy a shared-project address for clinics.
+- The user guide walks the base and clinic staff through setup, offline entry, and conflict review.
 
 - PostgreSQL connections to another computer use rustls encryption by default and stop if the server refuses encryption. Localhost and Unix sockets keep their local defaults.
 - Use **Security** in Create Forms, Enter, Analysis and Dashboard to choose encryption and, if needed, a server certificate check.
