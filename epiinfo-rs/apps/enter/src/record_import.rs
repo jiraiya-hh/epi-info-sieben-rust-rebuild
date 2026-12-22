@@ -293,14 +293,7 @@ impl RecordImport {
 			}
 			let changes =
 				self.preview.as_ref().is_some_and(|p| p.added + p.updated > 0);
-			if ui.add_enabled(changes, egui::Button::new(tr("Back up and import")))
-				.clicked()
-			{
-				*action = Action::Apply;
-			}
-			if ui.button(tr("Cancel")).clicked() {
-				*action = Action::Cancel;
-			}
+			*action = apply_buttons(ui, changes, tr("Back up and import"));
 		});
 	}
 
@@ -324,6 +317,29 @@ impl RecordImport {
 			ui.label(tr("Values the package leaves empty do not change what is here."));
 		}
 		ui.label(tr("Import first makes a backup of this project."));
+	}
+}
+
+/// Choose a free name for the dated copy made before changing records.
+pub fn backup_path(dir: &Path, name: &str) -> PathBuf {
+	let stem = name.trim_end_matches(".db");
+	let mut path = dir.join(name);
+	for n in 2.. {
+		if !path.exists() {
+			break;
+		}
+		path = dir.join(format!("{stem}-{n}.db"));
+	}
+	path
+}
+
+pub fn apply_buttons(ui: &mut egui::Ui, enabled: bool, label: &str) -> Action {
+	if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+		Action::Apply
+	} else if ui.button(tr("Cancel")).clicked() {
+		Action::Cancel
+	} else {
+		Action::KeepOpen
 	}
 }
 

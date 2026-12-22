@@ -1010,3 +1010,21 @@ Certificate file…,Fichier de certificat…,review
 Anyone on the network could read data sent without encryption.,Toute personne sur le réseau pourrait lire les données envoyées sans chiffrement.,review
 Use trusted roots,Utiliser les autorités de confiance,review
 Using trusted roots,Autorités de confiance utilisées,review
+Take a local copy,Créer une copie locale,review
+Form only,Formulaire seul,review
+Form and records,Formulaire et enregistrements,review
+Choose where to save…,Choisir où enregistrer…,review
+{count} records not sent yet,{count} enregistrements restent à envoyer,review
+Send to the server,Envoyer au serveur,review
+Sending hours: {hours},Heures d’envoi : {hours},review
+{count} records need the base's check,{count} enregistrements à vérifier par le centre,review
+The server isn't reachable now. Your {count} records are safe on this computer; send them later.,Le serveur est inaccessible pour le moment. Vos {count} enregistrements sont conservés sur cet ordinateur. Envoyez-les plus tard.,review
+The form changed on the server,Le formulaire a changé sur le serveur,review
+The local form has changed.,Le formulaire local a changé.,review
+Records changed since the preview. Preview them again before sending.,Les enregistrements ont changé depuis l’aperçu. Consultez de nouveau l’aperçu avant l’envoi.,review
+{count} records sent.,{count} enregistrements envoyés.,review
+Enter the server password to preview the send.,Saisissez le mot de passe du serveur pour voir l’aperçu de l’envoi.,review
+New: {new} · Changed: {changed} · Conflicts: {conflicts},Nouveaux : {new} · Modifiés : {changed} · Conflits : {conflicts},review
+{count} records already received by the server,{count} enregistrements déjà reçus par le serveur,review
+Sending first makes a backup of this project.,Une copie de sauvegarde du projet sera créée avant l’envoi.,review
+Back up and send,Sauvegarder et envoyer,review

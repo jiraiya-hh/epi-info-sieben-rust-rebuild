@@ -1314,16 +1314,10 @@ impl App {
 			record_import::Action::Cancel => {}
 			record_import::Action::KeepOpen => self.record_import = Some(import),
 			record_import::Action::Apply => {
-				let dir = self.backup_dir();
-				let name = self.dated_name("before-import");
-				let stem = name.trim_end_matches(".db");
-				let mut backup = dir.join(&name);
-				for n in 2.. {
-					if !backup.exists() {
-						break;
-					}
-					backup = dir.join(format!("{stem}-{n}.db"));
-				}
+				let backup = record_import::backup_path(
+					&self.backup_dir(),
+					&self.dated_name("before-import"),
+				);
 				let Some(entry) = &mut self.entry else { return };
 				self.notice = Some(match import.apply(&entry.project, &backup) {
 					Ok(report) => {

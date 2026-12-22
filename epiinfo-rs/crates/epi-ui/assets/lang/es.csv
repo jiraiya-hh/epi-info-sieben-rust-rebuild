@@ -1010,3 +1010,21 @@ Certificate file…,Archivo de certificado…,review
 Anyone on the network could read data sent without encryption.,Cualquiera en la red podría leer los datos enviados sin cifrar.,review
 Use trusted roots,Usar autoridades de confianza,review
 Using trusted roots,Se usan autoridades de confianza,review
+Take a local copy,Hacer una copia local,review
+Form only,Solo el formulario,review
+Form and records,Formulario y registros,review
+Choose where to save…,Elegir dónde guardar…,review
+{count} records not sent yet,{count} registros pendientes de envío,review
+Send to the server,Enviar al servidor,review
+Sending hours: {hours},Horario de envío: {hours},review
+{count} records need the base's check,La oficina central debe revisar {count} registros,review
+The server isn't reachable now. Your {count} records are safe on this computer; send them later.,No se puede contactar con el servidor. Sus {count} registros están guardados en este equipo. Envíelos más tarde.,review
+The form changed on the server,El formulario cambió en el servidor,review
+The local form has changed.,El formulario local ha cambiado.,review
+Records changed since the preview. Preview them again before sending.,Los registros cambiaron desde la vista previa. Revise la vista previa de nuevo antes de enviarlos.,review
+{count} records sent.,{count} registros enviados.,review
+Enter the server password to preview the send.,Introduzca la contraseña del servidor para ver la vista previa del envío.,review
+New: {new} · Changed: {changed} · Conflicts: {conflicts},Nuevos: {new} · Modificados: {changed} · Conflictos: {conflicts},review
+{count} records already received by the server,El servidor ya recibió {count} registros,review
+Sending first makes a backup of this project.,Antes del envío se hará una copia de seguridad de este proyecto.,review
+Back up and send,Hacer copia de seguridad y enviar,review
