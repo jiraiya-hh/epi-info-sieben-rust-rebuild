@@ -137,10 +137,9 @@ impl TwoByTwoPanel {
 	}
 
 	fn result_zone(&self, ui: &mut egui::Ui, export: &mut ResultExport, menu_example: bool) {
-		ui.horizontal(|ui| {
-			ui.with_layout(Layout::right_to_left(Align::Center), |ui| export.buttons(ui));
-		});
-		ui.add_space(SPACE_L);
+		// Print first, then Save as picture, just above the tables they act on
+		export.buttons(ui);
+		ui.add_space(SPACE);
 		let area = egui::ScrollArea::horizontal().auto_shrink([false, true]).show(ui, |ui| {
 			ui.scope(|ui| self.show_results(ui))
 		});
