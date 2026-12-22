@@ -10,8 +10,8 @@ this way is in [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
 ## What is where
 
-`epiinfo-rs/` is a Cargo workspace: about 58,000 lines of Rust and 388
-tests. CDC's original C# and VB.NET are beside it in `cdc-epi-info-7/`,
+`epiinfo-rs/` is a Cargo workspace: about 96,000 lines of Rust and 680
+tests (December 2026). CDC's original C# and VB.NET are beside it in `cdc-epi-info-7/`,
 unchanged, as the specification.
 
 **Libraries** (`crates/`)
@@ -118,6 +118,8 @@ results bit for bit before and after (`f64::to_bits`).
 7. If the result differs from Epi Info 7, check with R and add a row to
    the README's table of differences.
 8. Add a line to the draft release notes in the README.
+9. If the user has to do something new, say so in `docs/manual.md` (how to
+   do the work) or `guide.html` (what each button does).
 
 ## Coding style
 
@@ -145,12 +147,14 @@ As the kernel does for its own Rust, `rustfmt` handles the layout
 Before committing:
 
 ```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets   # must print no warnings
+rustfmt --check path/to/file.rs          # format the lines you changed
+cargo clippy --workspace --all-targets   # must print no new warnings
 cargo test
 ```
 
-`clippy` has reported no warnings since December 2026. Keep it so. A few
+Do not run `cargo fmt --all`: parts of the tree are not in its layout, and
+your change would drown in the noise. `clippy` still warns about three deeply
+nested blocks in the start window and StatCalc; add no others. A few
 functions carry an explicit `#[allow]` with a reason; index loops are
 allowed where they follow a matrix formula. On Ubuntu the tools are the
 `rustfmt-1.97` and `rust-1.97-clippy` packages; run clippy with
@@ -172,13 +176,16 @@ range once the outputs agree. Not measured yet.
 
 ## Releases
 
-Each push to `rust-rebuild` builds the downloads. A tag such as `v0.1.10`
-publishes them as a GitHub Release.
+Each push to `rust-rebuild` builds the downloads. A tag such as `v0.2.2`
+publishes them as a GitHub Release. A tag ending in `-rc1` publishes a test
+version, and the last full release stays "Latest".
 
 1. Bump the version in `Cargo.toml` (and `Cargo.lock`).
 2. Turn the README's draft notes into the release's notes.
 3. Push, wait for the build to pass, look at the screenshots.
-4. Tag and push the tag.
+4. Tag and push the tag. If a Mac has to confirm something, tag an `-rc`
+   first and wait for the report.
+5. Update the website (below).
 
 - **Windows:** a zip. Unzip and run `EpiInfoSieben.exe`. With
   `portable.txt` beside it, everything stays in the `Data` folder.
@@ -186,6 +193,20 @@ publishes them as a GitHub Release.
   macOS 15 a blocked first launch is approved in System Settings →
   Privacy & Security.
 - **Linux:** the programs, a menu entry and `install.sh`.
+
+## Documents and the website
+
+- `docs/manual.md` is the user manual. `docs/build-pages.sh` turns it into
+  `docs/manual.html`, which Help opens. Run it after every edit.
+- `apps/launcher/src/guide.html` is the guide.
+- `docs/commands.html` is made from the program:
+  `cargo test -p analysis -- --ignored regen`.
+- The website is the `gh-pages` branch. Check it out beside the code and run
+  `docs/build-pages.sh path/to/gh-pages`, then commit there. The download
+  buttons find the latest release by themselves.
+
+Run every example before you print it. Write short sentences and cut what
+does not help.
 
 ## Licence
 

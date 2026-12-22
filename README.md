@@ -25,9 +25,10 @@
 <p align="center">
   <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest"><b>Download</b></a> ·
   <a href="epiinfo-rs/packaging/macos/README.txt">Mac installation</a> ·
-  <a href="epiinfo-rs/apps/launcher/src/guide.html">User guide</a> ·
-  <a href="epiinfo-rs/docs/analysis-explained.md">Analysis explained</a> ·
-  <a href="epiinfo-rs/docs/commands.html">Command reference</a>
+  <a href="epiinfo-rs/docs/manual.md"><b>User manual</b></a> ·
+  <a href="https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/guide.html">Guide</a> ·
+  <a href="https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/commands.html">Command reference</a> ·
+  <a href="epiinfo-rs/docs/analysis-explained.md">Analysis explained</a>
 </p>
 
 <p align="center">
@@ -68,7 +69,9 @@
 </table>
 
 Every number is checked against CDC's own code and against R. Where a
-result differs from Epi Info 7, the README says why.
+result differs from Epi Info 7, the
+[list of differences](epiinfo-rs/README.md#where-results-differ-from-epi-info-7)
+says why.
 
 Left out on purpose: Web Survey and the Android companion. This is a local,
 offline tool.

@@ -11,8 +11,8 @@ Run ./install.sh to install for yourself (no root): the programs go to
 ~/.local/bin and "Epi Info Sieben" appears in your applications menu. Or run
 ./epi-info straight from this folder.
 
-epi-info opens the start window, with a button for each tool and your
-recent projects. Each tool is also a program of its own:
+epi-info opens the start window, with a button for each tool. Help has
+a manual with a first lesson. Each tool is also a program of its own:
 
   epi-enter      Make forms and enter data (Form Designer included)
   epi-analysis   Analysis

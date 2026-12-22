@@ -11,8 +11,11 @@ Same forms, same files, same commands; every number checked against CDC's
 own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - **Download:** the [Releases](../../releases) page.
-- **Use it:** Help in the start window opens a short guide
-  ([guide.html](apps/launcher/src/guide.html)).
+- **Learn it:** the [user manual](docs/manual.md), from the first form to the
+  final report, with a real outbreak to practise on.
+- **Look it up:** the [guide](https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/guide.html)
+  and the [command reference](https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/commands.html).
+  Both are also under Help, offline.
 - **Check it:** [docs/feature-check.md](docs/feature-check.md), tool by tool.
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
@@ -134,8 +137,7 @@ project, and Help, offline. Recent files are in each tool.
 
 **Enter and the Form Designer** (`epi-enter`)
 
-- Type the question and the field name follows. Every Epi Info field type
-  except the Command button.
+- Type the question and the field name follows. Every Epi Info field type.
 - Rules: show only if, calculate, check, starts as. Forms made in Epi Info
   7 run their own check code; only GEOCODE (an online service) is left out.
 - Templates, forms from a spreadsheet, group boxes, a data dictionary, and
@@ -154,7 +156,7 @@ project, and Help, offline. Recent files are in each tool.
 - FREQ, TABLES (with an attack-rate table), MEANS, LOGISTIC, REGRESS,
   KMSURVIVAL, COXPH, MATCH, complex samples, weights.
 - GRAPH and MAP. Results save as one web page.
-- [Coming from R](docs/coming-from-r.md) pairs Analysis commands with R functions and shows how to join two files. [HTML version](docs/coming-from-r.html).
+- [Coming from R](docs/coming-from-r.md) pairs Analysis commands with R functions and shows how to join two files. [Web page](https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/coming-from-r.html).
 
 **Dashboard** (`epi-dashboard`): cards for frequencies, tables, means,
 charts, maps, line lists and regression, refreshing as data come in;

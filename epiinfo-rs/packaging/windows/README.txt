@@ -10,8 +10,8 @@ https://www.cdc.gov/epiinfo
 
 Nothing to install. Unzip this folder anywhere (a USB stick, Desktop, a
 shared drive) and double-click EpiInfoSieben.exe. Its start window has a
-button for each tool and lists your recent projects. Each tool is also a
-program of its own:
+button for each tool, and Help has a manual with a first lesson. Each tool
+is also a program of its own:
 
   EpiInfoSieben.exe  The start window
   epi-enter.exe      Make forms and enter data (Form Designer included)

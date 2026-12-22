@@ -1,0 +1,76 @@
+UniqueKey,CODE_RW,NAME,AGE,SEX,ILL,TIMESUPPER,DATEONSET,BAKEDHAM,SPINACH,MASHEDPOTA,CABBAGESAL,JELLO,ROLLS,BROWNBREAD,FRUITSALAD,MILK,COFFEE,WATER,CAKES,VANILLA,CHOCOLATE
+1,P55,Patient55,25,Male,Yes,,1940-04-18 23:00,Yes,No,Yes,No,No,Yes,Yes,No,No,No,Yes,Yes,Yes,Yes
+2,P56,Patient56,11,Female,No,,,No,No,No,No,No,No,No,No,No,No,No,No,No,Yes
+3,P57,Patient57,74,Male,Yes,,1940-04-18 22:30,Yes,Yes,Yes,Yes,Yes,Yes,Yes,No,No,Yes,No,Yes,Yes,No
+4,P58,Patient58,12,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,Yes
+5,P59,Patient59,44,Female,Yes,1940-04-18 19:30,1940-04-19 02:30,Yes,Yes,Yes,No,No,Yes,No,No,No,No,Yes,Yes,No,Yes
+6,P60,Patient60,53,Female,Yes,1940-04-18 19:30,1940-04-18 23:30,Yes,Yes,Yes,Yes,Yes,No,Yes,No,No,Yes,Yes,Yes,Yes,Yes
+7,P61,Patient61,37,Male,No,,,No,No,No,No,No,No,No,No,No,No,No,No,No,Yes
+8,P62,Patient62,24,Female,No,,,Yes,Yes,Yes,No,No,Yes,No,No,No,Yes,No,No,No,No
+9,P63,Patient63,69,Female,No,,,No,Yes,Yes,No,Yes,No,Yes,No,No,No,Yes,Yes,No,Yes
+10,P64,Patient64,7,Male,No,,,Yes,Yes,Yes,Yes,Yes,Yes,No,No,No,No,Yes,Yes,No,Yes
+11,P65,Patient65,17,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,Yes
+12,P66,Patient66,8,Female,Yes,,1940-04-19 00:30,Yes,No,Yes,Yes,Yes,No,No,No,No,No,No,Yes,Yes,Yes
+13,P67,Patient67,11,Female,No,1940-04-18 19:30,,Yes,Yes,Yes,Yes,No,Yes,No,No,No,Yes,Yes,No,No,Yes
+14,P68,Patient68,17,Male,No,1940-04-18 19:30,,Yes,Yes,Yes,Yes,No,Yes,No,No,No,Yes,No,Yes,Yes,No
+15,P69,Patient69,36,Female,No,,,No,No,No,No,No,No,No,No,No,No,No,No,No,Yes
+16,P70,Patient70,21,Female,Yes,,1940-04-19 00:30,Yes,No,No,Yes,Yes,No,No,No,No,No,No,Yes,Yes,No
+17,P71,Patient71,60,Male,Yes,1940-04-18 19:30,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes
+18,P72,Patient72,18,Female,Yes,1940-04-18 19:30,1940-04-19 00:00,Yes,Yes,Yes,Yes,Yes,No,No,No,No,No,Yes,Yes,Yes,Yes
+19,P73,Patient73,14,Female,No,1940-04-18 22:00,,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,No
+20,P74,Patient74,52,Male,Yes,,1940-04-19 02:15,Yes,No,Yes,No,Yes,Yes,Yes,No,No,Yes,Yes,Yes,Yes,Yes
+21,P75,Patient75,45,Female,Yes,,1940-04-18 23:00,Yes,Yes,Yes,Yes,Yes,Yes,Yes,Yes,No,Yes,No,Yes,Yes,No
+22,P01,Patient1,11,Male,No,,,No,No,No,No,No,No,No,No,No,No,No,No,No,Yes
+23,P02,Patient2,52,Female,Yes,1940-04-18 20:00,1940-04-19 00:30,Yes,Yes,Yes,No,No,Yes,No,No,No,Yes,No,No,Yes,No
+24,P03,Patient3,65,Male,Yes,1940-04-18 18:30,1940-04-19 00:30,Yes,Yes,Yes,Yes,No,No,No,No,No,Yes,No,No,Yes,Yes
+25,P04,Patient4,59,Female,Yes,1940-04-18 18:30,1940-04-19 00:30,Yes,Yes,No,No,No,No,No,No,No,Yes,No,Yes,Yes,Yes
+26,P05,Patient5,13,Female,No,,,No,No,No,No,No,No,No,No,No,No,No,No,No,Yes
+27,P06,Patient6,63,Female,Yes,1940-04-18 19:30,1940-04-18 22:30,Yes,Yes,No,Yes,Yes,No,No,No,No,No,Yes,No,Yes,No
+28,P07,Patient7,70,Male,Yes,1940-04-18 19:30,1940-04-18 22:30,Yes,Yes,Yes,No,Yes,Yes,Yes,No,No,Yes,Yes,No,Yes,No
+29,P08,Patient8,40,Female,Yes,1940-04-18 19:30,1940-04-19 02:00,No,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes
+30,P09,Patient9,15,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,No,Yes
+31,P10,Patient10,33,Female,Yes,1940-04-18 19:00,1940-04-18 23:00,Yes,Yes,Yes,No,No,Yes,Yes,No,No,No,Yes,No,Yes,Yes
+32,P11,Patient11,65,Male,No,,,Yes,Yes,Yes,No,Yes,Yes,No,No,No,No,No,No,Yes,No
+33,P12,Patient12,38,Female,No,,,Yes,Yes,Yes,No,No,Yes,No,Yes,No,Yes,No,No,Yes,Yes
+34,P13,Patient13,62,Female,No,,,Yes,Yes,No,Yes,Yes,Yes,Yes,No,No,No,Yes,No,No,No
+35,P14,Patient14,10,Male,Yes,1940-04-18 19:30,1940-04-19 02:00,No,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes
+36,P15,Patient15,25,Male,No,,,Yes,Yes,Yes,Yes,Yes,Yes,Yes,No,Yes,Yes,Yes,Yes,Yes,No
+37,P16,Patient16,32,Female,Yes,,1940-04-19 10:30,Yes,Yes,No,No,No,Yes,No,No,No,Yes,No,Yes,Yes,Yes
+38,P17,Patient17,62,Female,Yes,,1940-04-19 00:30,No,No,No,No,No,No,No,No,No,No,No,No,Yes,No
+39,P18,Patient18,36,Male,Yes,,1940-04-18 22:15,Yes,Yes,No,Yes,No,Yes,Yes,No,No,No,No,No,Yes,No
+40,P19,Patient19,11,Male,No,,,Yes,Yes,,Yes,No,Yes,No,No,No,No,Yes,No,No,Yes
+41,P20,Patient20,33,Female,Yes,,1940-04-18 22:00,Yes,Yes,Yes,Yes,Yes,Yes,No,No,No,Yes,Yes,Yes,Yes,Yes
+42,P21,Patient21,13,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,No
+43,P22,Patient22,7,Male,Yes,,1940-04-18 23:00,Yes,Yes,Yes,Yes,Yes,Yes,Yes,No,No,No,Yes,Yes,Yes,Yes
+44,P23,Patient23,64,Male,No,,,No,No,No,No,No,No,No,No,No,No,No,No,Yes,No
+45,P24,Patient24,3,Male,Yes,,1940-04-18 21:45,No,Yes,Yes,No,No,Yes,No,No,No,No,Yes,Yes,Yes,No
+46,P25,Patient25,65,Female,No,,,Yes,Yes,Yes,Yes,Yes,No,Yes,No,No,Yes,No,Yes,Yes,Yes
+47,P26,Patient26,59,Female,Yes,,1940-04-18 21:45,No,Yes,Yes,Yes,No,Yes,Yes,No,No,No,Yes,Yes,Yes,No
+48,P27,Patient27,15,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,Yes
+49,P28,Patient28,62,Male,No,,,Yes,Yes,No,Yes,No,Yes,Yes,No,No,Yes,Yes,Yes,No,Yes
+50,P29,Patient29,37,Female,Yes,,1940-04-18 23:00,Yes,Yes,Yes,No,Yes,Yes,Yes,No,No,Yes,No,Yes,Yes,No
+51,P30,Patient30,17,Male,No,1940-04-18 22:00,,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,Yes
+52,P31,Patient31,35,Male,Yes,,1940-04-18 21:00,Yes,Yes,Yes,No,Yes,Yes,Yes,Yes,No,Yes,No,Yes,Yes,No
+53,P32,Patient32,15,Male,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,No
+54,P33,Patient33,50,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,No,Yes,No
+55,P34,Patient34,40,Male,No,,,Yes,Yes,No,No,No,Yes,Yes,Yes,No,Yes,Yes,Yes,No,Yes
+56,P35,Patient35,35,Female,No,,,Yes,Yes,Yes,No,No,Yes,Yes,No,No,Yes,Yes,No,No,Yes
+57,P36,Patient36,35,Female,Yes,,1940-04-18 21:15,Yes,Yes,Yes,Yes,No,Yes,Yes,No,No,Yes,No,No,Yes,No
+58,P37,Patient37,36,Male,No,,,Yes,No,Yes,Yes,No,Yes,Yes,No,No,Yes,No,No,No,Yes
+59,P38,Patient38,57,Female,Yes,,1940-04-18 23:30,Yes,Yes,No,Yes,Yes,Yes,Yes,No,No,Yes,No,Yes,Yes,Yes
+60,P39,Patient39,16,Female,Yes,1940-04-18 22:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,Yes,No,Yes
+61,P40,Patient40,68,Male,Yes,,1940-04-18 21:30,Yes,No,Yes,Yes,No,No,Yes,No,No,Yes,No,No,Yes,No
+62,P41,Patient41,54,Female,No,,,Yes,Yes,Yes,No,No,Yes,No,No,No,Yes,No,Yes,No,Yes
+63,P42,Patient42,77,Male,Yes,,1940-04-19 02:30,No,No,No,No,No,No,No,Yes,No,No,No,No,Yes,No
+64,P43,Patient43,72,Female,Yes,,1940-04-19 02:00,Yes,Yes,No,Yes,Yes,No,Yes,No,No,Yes,No,Yes,Yes,Yes
+65,P44,Patient44,58,Male,Yes,,1940-04-18 21:30,Yes,Yes,Yes,No,No,No,Yes,Yes,Yes,Yes,No,No,Yes,
+66,P45,Patient45,20,Male,No,1940-04-18 22:00,,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes,Yes
+67,P46,Patient46,17,Male,No,,,Yes,Yes,Yes,No,No,Yes,No,No,No,No,Yes,No,Yes,Yes
+68,P47,Patient47,62,Female,Yes,,1940-04-19 00:30,Yes,Yes,No,No,No,Yes,No,No,No,No,Yes,No,Yes,No
+69,P48,Patient48,20,Female,Yes,1940-04-18 19:00,1940-04-19 01:00,No,No,No,No,No,No,No,No,No,No,No,No,Yes,No
+70,P49,Patient49,52,Female,Yes,,1940-04-18 22:30,Yes,Yes,Yes,Yes,No,Yes,No,No,No,Yes,No,No,Yes,Yes
+71,P50,Patient50,9,Female,No,,,No,No,No,No,No,No,No,No,No,No,No,Yes,No,Yes
+72,P51,Patient51,50,Male,No,1940-04-18 00:00,,Yes,Yes,Yes,Yes,Yes,Yes,Yes,No,Yes,Yes,Yes,Yes,No,Yes
+73,P52,Patient52,8,Male,Yes,1940-04-18 11:00,1940-04-18 15:00,No,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes
+74,P53,Patient53,35,Female,No,,,No,No,No,No,No,No,No,No,No,No,No,No,Yes,Yes
+75,P54,Patient54,48,Female,Yes,,1940-04-19 00:00,Yes,Yes,Yes,Yes,Yes,Yes,Yes,No,Yes,Yes,No,Yes,Yes,Yes

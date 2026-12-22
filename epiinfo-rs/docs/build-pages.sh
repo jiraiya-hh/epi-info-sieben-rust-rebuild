@@ -1,0 +1,52 @@
+#!/bin/sh
+# Make docs/manual.html from docs/manual.md (needs pandoc). With a checkout of
+# the gh-pages branch as argument, also put the documents on the website:
+#   docs/build-pages.sh [path/to/gh-pages]
+set -eu
+site=${1:+$(cd "$1" && pwd)}
+cd "$(dirname "$0")"
+repo=https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild
+blob=$repo/blob/rust-rebuild/epiinfo-rs
+
+style=$(mktemp)
+trap 'rm -f "$style"' EXIT
+cat > "$style" <<'CSS'
+<style>
+:root { color-scheme: light dark; --ink: #1B2330; --bg: #fff; --tint: #F4F7FB; --line: #d9dfe8; --blue: #1F4F9A; }
+@media (prefers-color-scheme: dark) { :root { --ink: #E6EAF0; --bg: #111318; --tint: #1C1F26; --line: #333a46; --blue: #A8D6FF; } }
+body { font-family: "Segoe UI", "Noto Sans", "Noto Sans Myanmar", system-ui, sans-serif; color: var(--ink); background: var(--bg); max-width: 760px; margin: 32px auto; padding: 0 20px; line-height: 1.6; font-size: 17px; }
+h1 { font-size: 30px; line-height: 1.2; color: var(--blue); }
+h2 { font-size: 23px; margin-top: 56px; color: var(--blue); }
+h3 { font-size: 18px; margin: 32px 0 8px; }
+a { color: var(--blue); }
+img { max-width: 100%; height: auto; }
+code { background: var(--tint); padding: 1px 5px; border-radius: 4px; font-size: 15px; }
+pre { background: var(--tint); padding: 12px 16px; border-radius: 6px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+blockquote { background: var(--tint); border-left: 3px solid var(--blue); margin: 24px 0; padding: 8px 16px; font-size: 15px; }
+table { border-collapse: collapse; margin: 16px 0; display: block; overflow-x: auto; }
+td, th { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; font-size: 15px; }
+th { background: var(--tint); }
+li { margin: 4px 0; }
+@media print { body { max-width: none; font-size: 11pt; } h2 { break-after: avoid; } table, pre { break-inside: avoid; } }
+</style>
+CSS
+
+# the picture goes in by itself, so the page also works offline
+sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
+    -e "s|(\.\./README\.md|($blob/README.md|" \
+    -e "s|(analysis-explained\.md)|($blob/docs/analysis-explained.md)|" \
+    -e "s|(coming-from-r\.md)|($blob/docs/coming-from-r.md)|" \
+    -e 's|(manual/oswego\.csv)|(oswego.csv)|' manual.md |
+	pandoc -f gfm -t html5 -s --embed-resources --no-highlight \
+		--metadata pagetitle="Epi Info Sieben: user manual" \
+		--metadata lang=en -H "$style" -o manual.html
+
+[ -n "$site" ] || exit 0
+home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
+cp manual/oswego.csv "$site/"
+for page in manual commands coming-from-r; do
+	sed "s|<body>|<body>$home|" "$page.html" > "$site/$page.html"
+done
+sed -e "s|<body>|<body>$home|" -e 's|\.\./\.\./\.\./docs/commands\.html|commands.html|g' \
+	../apps/launcher/src/guide.html > "$site/guide.html"

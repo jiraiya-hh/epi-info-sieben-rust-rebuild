@@ -6,6 +6,6 @@ For the GitHub page and link previews. The little egret is the app icon
 tinted in the theme blue (#1F4F9A) and, for dark pages, the dark theme's
 title blue.
 
-- `start-window-light.png`, `start-window-dark.png`: the start window, 0.1.17.
+- `start-window-light.png`, `start-window-dark.png`: the start window, 0.2.2.
 - `egret-line-blue.png`, `egret-line-light.png`: the line egret, tinted.
 - `social-preview.png` (1280 × 640): for GitHub → Settings → Social preview.

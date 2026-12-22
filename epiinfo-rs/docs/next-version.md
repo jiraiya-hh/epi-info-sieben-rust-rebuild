@@ -1,4 +1,9 @@
-# Next version (after 0.1.9)
+# The plan for 0.1.5 to 0.1.10
+
+> **Kept as a record.** This plan is finished. The versions since then are
+> in the [README](../README.md) and the [earlier release
+> notes](release-notes.md). To learn the program, read the
+> [manual](manual.md).
 
 Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorsed it.
 

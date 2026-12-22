@@ -1,6 +1,8 @@
 # How to install and use Epi Info Sieben on a Mac
 
-This guide describes v0.1.6. In the current version, choose **Nutritional anthropometry** in the launcher to open its own window. The launcher uses the same StatCalc app bundle for both tools.
+> **This page is about version 0.1.6 only.** Since 0.1.7 there is one app,
+> not five, and one approval. For the current version, follow
+> [part 1 of the manual](manual.md#1-install-it).
 
 
 *A step-by-step guide for everyday users. Tested with version 0.1.6 on macOS 15 (Sequoia), Apple Silicon.*

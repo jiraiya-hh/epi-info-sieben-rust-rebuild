@@ -183,10 +183,12 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Use <b>Back</b> and <b>Next</b> in Output to move between runs. <b>History</b> lists runs in this session by time and first command. <b>Save as web page</b> saves the output you are viewing.</p>
 <p>Results are checked against CDC's code and R. Where they differ from Epi Info 7, the README lists both numbers and the reason.</p>
 
+<h3>Dates in files</h3>
+<p>A date such as 05/02/2026 can be read two ways. READ follows the order under <b>Display → Typing dates</b>, unless a date in the same column works only one way: 25/12/2026 can only be day first. The note under READ says how a doubtful column was read, or why it stayed text. Real Excel dates and dates written 2026-02-05 are never in doubt.</p>
 <h3>Putting several clinics' files together</h3>
 <p>Use Combine files when clinics send CSV files or Excel sheets with the same headings. Analysis puts the records from one file after the records from the previous file. No key is needed. If two clinics use the same patient ID, both records stay in the combined file.</p>
 <ol>
-<li>In the Analysis command tree, open <b>Data → Combine files</b>. You can also click <b>Pick several files</b> in the Read dialog.</li>
+<li>In the menus above Output, open <b>Data → Combine files</b>. You can also click <b>Pick several files</b> in the Read dialog.</li>
 <li>Click <b>Add files…</b> to choose several files, or click <b>Add a folder…</b>. Use <b>Move up</b> and <b>Move down</b> to set their order. For Excel, choose a sheet name shared by the workbooks. <b>First sheet</b> uses the name of the first sheet in the first workbook.</li>
 <li>To keep track of the source, tick <b>Add a column with the file name</b> and enter a name such as <code>Clinic</code>.</li>
 <li>Click <b>Check</b>. The list shows the record count and column or row differences for each file. Fix headings in the source files, or tick <b>Fill missing columns</b> to continue with missing values and use text where types clash.</li>
@@ -199,7 +201,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>Use RELATE to add lookup fields to the data you are analysing. Both files need a key that identifies which records match. The lookup can be a CSV, an Excel sheet (<code>{f.xlsx}:Sheet1</code>) or a project table. You can link more than one lookup by running RELATE again.</p>
 <ol>
 <li>Open the main data with <b>READ</b>.</li>
-<li>In the Analysis command tree, open <b>Data → Relate</b>. Click <b>Choose…</b> and select the lookup file. If prompted, select the <b>Form, table or sheet</b>.</li>
+<li>In the menus above Output, open <b>Data → Relate</b>. Click <b>Choose…</b> and select the lookup file. If prompted, select the <b>Form, table or sheet</b>.</li>
 <li>Under <b>Key in current data</b> and <b>Key in other file</b>, select the matching fields. Their names may differ.</li>
 <li>Choose <b>Keep all current records</b> for a left join or <b>Keep matching records</b> for an inner join. If you expect one lookup row per key, tick <b>Stop if a lookup key repeats</b>. Click <b>Insert &amp; Run</b>.</li>
 </ol>

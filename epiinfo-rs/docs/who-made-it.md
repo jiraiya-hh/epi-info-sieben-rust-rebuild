@@ -6,8 +6,7 @@
 > where this work comes from.
 
 Epi Info Sieben was written almost entirely by AI coding agents (Claude,
-Codex and, for a stretch, DeepSeek), working under one person's direction in late November and
-early December 2026. This note says who did what, how the work was organised, how we
+Codex and, for a stretch, DeepSeek), working under one person's direction from late November 2026. This note says who did what, how the work was organised, how we
 kept to Epi Info 7's way of doing things, and where the limits are.
 
 ## Who did what

@@ -70,8 +70,8 @@ people maintaining code for a long time.
 - **Plain names, no tricks.** No clever macros.
 
 The tools hold us to it: `rustfmt` sets the layout and `clippy` warns about
-long or deeply nested functions. Since December 2026 `clippy` reports
-nothing, and new code must keep it that way. The details are in
+long or deeply nested functions. New code must add no
+`clippy` warnings. The details are in
 [DEVELOPING.md](DEVELOPING.md#coding-style).
 
 The same care goes into the numbers. A wrong number in an outbreak report
@@ -110,12 +110,14 @@ In order of value to a field team:
 
 1. **Testing on real machines.** Windows laptops in particular, and the
    speed comparison with Epi Info 7 (DEVELOPING.md).
-2. **Maps.** Dot density and zones.
-3. **Translations.** Into any language; translators choose which comes first.
+2. **Translations checked by native speakers.** Spanish, French and
+   Portuguese are there, but most of the newer text has had no such check.
+3. **Whatever field teams report.** A report with steps to repeat is worth
+   more than a feature we imagine.
 
-The detailed plan is in [docs/next-version.md](docs/next-version.md).
 Left out on purpose: Web Survey and the Android companion, since this is a
-local tool. Maybe later: the Data Packager.
+local tool. The plan for 0.1.5 to 0.1.10 is kept in
+[docs/next-version.md](docs/next-version.md).
 
 ## 5. Rules for anyone working on it
 
@@ -124,7 +126,9 @@ local tool. Maybe later: the Data Packager.
 - Store data as Epi Info stores it.
 - Never lose data quietly; ask before anything that can't be undone.
 - Follow the kernel style; add no `clippy` warnings.
-- Write documents in plain words. Say it once. Cut what doesn't help.
+- Write documents as William Zinsser teaches in *On Writing Well*: plain
+  words, short sentences, active verbs. Say it once. Cut what doesn't help.
+- Test every step and number in a document before publishing it.
 - When a result differs from Epi Info 7, check with R and say why in the
   README: a bug in CDC's code (show only the corrected number), a
   convention (show both), or precision (note it).
