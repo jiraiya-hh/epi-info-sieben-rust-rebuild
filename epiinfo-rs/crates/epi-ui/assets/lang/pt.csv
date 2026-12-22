@@ -1150,3 +1150,45 @@ years,anos,review
 months,meses,review
 "Reads 32, 8 MONTH, 1yr 3months, 18/12, Miezi 8, ၈ လ. Unclear values (1/3 MONTH, adult) become missing and are listed.","Lê 32, 8 MONTH, 1yr 3months, 18/12, Miezi 8, ၈ လ. Valores pouco claros (1/3 MONTH, adult) ficam ausentes e são listados.",review
 Clean ages,Limpar idades,review
+(leave empty: unchanged),(vazio: sem mudança),review
+(optional),(opcional),review
+Area,Área,review
+Boundary file,Arquivo de limites,review
+Choose the ID that identifies each person or place,Escolha o ID que identifica cada pessoa ou lugar,review
+"Choose the area variable (district, ward…)","Escolha a variável de área (distrito, bairro…)",review
+Choose the boundary file,Escolha o arquivo de limites,review
+Choose the column whose values become new columns,Escolha a coluna cujos valores viram colunas,review
+Choose the columns to stack (at least two),Escolha as colunas a empilhar (pelo menos duas),review
+Choose the date (onset),Escolha a data (início),review
+Choose the facilities file,Escolha o arquivo de unidades,review
+Choose the latitude,Escolha a latitude,review
+Choose the longitude,Escolha a longitude,review
+Choose the value to spread,Escolha o valor a distribuir,review
+Columns to rows (long): Temp_D0 Temp_D3 … become one Temp column,Colunas em linhas (longo): Temp_D0 Temp_D3 … viram uma coluna Temp,review
+Columns to stack,Colunas a empilhar,review
+Days must be a number above 0,Os dias devem ser um número maior que 0,review
+Direction,Direção,review
+Distance in km must be a number above 0,A distância em km deve ser um número maior que 0,review
+Facility name column,Coluna do nome da unidade,review
+"For more than one command inside IF, edit the program after Insert.","Para mais de um comando dentro de IF, edite o programa depois de Inserir.",review
+ID,ID,review
+Linked within,Ligados a menos de,review
+Name field in the file,Campo do nome no arquivo,review
+New columns from,Novas colunas a partir de,review
+New label column,Nova coluna de rótulo,review
+New value column,Nova coluna de valor,review
+New: distance (km),Novo: distância (km),review
+New: nearest facility,Novo: unidade mais próxima,review
+Rows to columns (wide): one row per ID,Linhas em colunas (largo): uma linha por ID,review
+Shades each area by its number of records. The name field holds the same area names as your data.,Colore cada área pelo número de registros. O campo do nome tem os mesmos nomes de área que seus dados.,review
+Smallest cluster,Menor agrupamento,review
+Smallest cluster must be a number above 0,O menor agrupamento deve ser um número maior que 0,review
+Type a name for the distance variable,Digite um nome para a variável de distância,review
+Type a name for the new label column,Digite um nome para a nova coluna de rótulo,review
+Type a name for the new value column,Digite um nome para a nova coluna de valor,review
+Type the area name field in the boundary file,Digite o campo do nome da área no arquivo de limites,review
+"Type the condition, e.g. Age >= 15","Digite a condição, p. ex. Age >= 15",review
+Type the value when true,Digite o valor quando verdadeiro,review
+cases (optional),casos (opcional),review
+days,dias,review
+km and,km e,review

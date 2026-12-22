@@ -1317,6 +1317,12 @@ impl App {
 	}
 
 	fn dialog_picker(&mut self, ctx: &egui::Context, d: &mut Dialog) {
+		if let Dialog::Vars(v) = d {
+			if let Some((title, kinds)) = v.0.take_browse() {
+				self.files.show(ctx, "vars-file", tr(title), self.base_dir(), kinds, None);
+			}
+			return;
+		}
 		match d {
 			Dialog::Read(r) if r.browse => {
 				r.browse = false;
@@ -1705,6 +1711,11 @@ impl App {
 			"write" => {
 				if let Some(Dialog::Write(w)) = &mut self.dialog {
 					w.path = path;
+				}
+			}
+			"vars-file" => {
+				if let Some(Dialog::Vars(d)) = &mut self.dialog {
+					d.0.set_file(path);
 				}
 			}
 			"dialog" => {

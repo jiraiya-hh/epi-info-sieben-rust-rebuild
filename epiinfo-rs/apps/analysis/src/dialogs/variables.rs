@@ -30,6 +30,14 @@ pub enum VarDialog {
 	Table1 { vars: Vec<String>, by: String, median: bool, pvalue: bool },
 	Match { exposure: String, outcome: String, set: String },
 	CleanAge { source: String, result: String, months: bool },
+	/// IF condition THEN ASSIGN … [ELSE ASSIGN …] END, one variable.
+	If { condition: String, target: String, then: String, otherwise: String },
+	/// RESHAPE LONG (columns → rows) or WIDE (rows → columns).
+	Reshape { long: bool, vars: Vec<String>, names: String, values: String, value: String, by: String, id: String },
+	MapAreas { area: String, file: String, key: String, browse: bool },
+	MapPoints { lat: String, lon: String, group: String },
+	Nearest { lat: String, lon: String, file: String, distance: String, place: String, field: String, browse: bool },
+	Clusters { lat: String, lon: String, date: String, result: String, km: String, days: String, least: String },
 }
 
 fn pick(command: &'static str) -> VarDialog {
@@ -66,6 +74,36 @@ impl VarDialog {
 			"TABLE1" => Self::Table1 { vars: Vec::new(), by: String::new(), median: false, pvalue: true },
 			"MATCH" => Self::Match { exposure: String::new(), outcome: String::new(), set: String::new() },
 			"CLEANAGE" => Self::CleanAge { source: String::new(), result: String::new(), months: false },
+			"IF" => Self::If { condition: String::new(), target: String::new(), then: String::new(), otherwise: String::new() },
+			"RESHAPE" => Self::Reshape {
+				long: true,
+				vars: Vec::new(),
+				names: "Visit".into(),
+				values: "Value".into(),
+				value: String::new(),
+				by: String::new(),
+				id: String::new(),
+			},
+			"MAP (areas)" => Self::MapAreas { area: String::new(), file: String::new(), key: String::new(), browse: false },
+			"MAP (points)" => Self::MapPoints { lat: String::new(), lon: String::new(), group: String::new() },
+			"NEAREST" => Self::Nearest {
+				lat: String::new(),
+				lon: String::new(),
+				file: String::new(),
+				distance: "DistKm".into(),
+				place: "NearestFacility".into(),
+				field: String::new(),
+				browse: false,
+			},
+			"CLUSTERS" => Self::Clusters {
+				lat: String::new(),
+				lon: String::new(),
+				date: String::new(),
+				result: "ClusterID".into(),
+				km: "1".into(),
+				days: "14".into(),
+				least: String::new(),
+			},
 			_ => return None,
 		})
 	}
@@ -83,6 +121,12 @@ impl VarDialog {
 			Self::Table1 { .. } => "Table 1",
 			Self::Match { .. } => "Match",
 			Self::CleanAge { .. } => "Clean ages",
+			Self::If { .. } => "If",
+			Self::Reshape { .. } => "Reshape",
+			Self::MapAreas { .. } => "Map (Areas)",
+			Self::MapPoints { .. } => "Map (Points)",
+			Self::Nearest { .. } => "Nearest",
+			Self::Clusters { .. } => "Space-time clusters",
 		}
 	}
 
@@ -216,6 +260,94 @@ impl VarDialog {
 				exists(known, &result)?;
 				let unit = if *months { " MONTHS" } else { "" };
 				Ok(format!("CLEANAGE {} TO {}{unit}", q(&source), q(&result)))
+			}
+			Self::If { condition, target, then, otherwise } => {
+				let condition = need(condition, "Type the condition, e.g. Age >= 15")?;
+				let target = need(target, "Choose or type the variable to set")?;
+				let then = need(then, "Type the value when true")?;
+				let (a, b) = (recode_value(&then), recode_value(otherwise.trim()));
+				let mut c = String::new();
+				if is_new(known, &target) {
+					let kind = if [&a, &b].iter().all(|v| v.is_empty() || v.parse::<f64>().is_ok()) {
+						"NUMERIC"
+					} else if [&a, &b].iter().all(|v| v.is_empty() || matches!(v.as_str(), "(+)" | "(-)")) {
+						"YN"
+					} else {
+						"TEXTINPUT"
+					};
+					c.push_str(&format!("DEFINE {} {kind}\n", q(&target)));
+				}
+				c.push_str(&format!("IF {condition} THEN\n  ASSIGN {t} = {a}\n", t = q(&target)));
+				if !otherwise.trim().is_empty() {
+					c.push_str(&format!("ELSE\n  ASSIGN {t} = {b}\n", t = q(&target)));
+				}
+				c.push_str("END");
+				Ok(c)
+			}
+			Self::Reshape { long, vars: chosen, names, values, value, by, id } => {
+				let id = need(id, "Choose the ID that identifies each person or place")?;
+				if *long {
+					if chosen.len() < 2 {
+						return Err(tr("Choose the columns to stack (at least two)").into());
+					}
+					let names = need(names, "Type a name for the new label column")?;
+					let values = need(values, "Type a name for the new value column")?;
+					let cols = chosen.iter().map(|n| q(n)).collect::<Vec<_>>().join(" ");
+					Ok(format!("RESHAPE LONG {cols} TO {} {} ID={}", q(&names), q(&values), q(&id)))
+				} else {
+					let value = need(value, "Choose the value to spread")?;
+					let by = need(by, "Choose the column whose values become new columns")?;
+					Ok(format!("RESHAPE WIDE {} BY {} ID={}", q(&value), q(&by), q(&id)))
+				}
+			}
+			Self::MapAreas { area, file, key, .. } => {
+				let area = need(area, "Choose the area variable (district, ward…)")?;
+				let file = need(file, "Choose the boundary file")?;
+				let key = need(key, "Type the area name field in the boundary file")?;
+				Ok(format!("MAP COUNT({a}) {a} :: {{{file}}} : {}", q(&key), a = q(&area)))
+			}
+			Self::MapPoints { lat, lon, group } => {
+				let lat = need(lat, "Choose the latitude")?;
+				let lon = need(lon, "Choose the longitude")?;
+				let mut c = format!("MAP POINTS {} {}", q(&lat), q(&lon));
+				if !group.trim().is_empty() {
+					c.push_str(&format!(" * {}", q(group.trim())));
+				}
+				Ok(c)
+			}
+			Self::Nearest { lat, lon, file, distance, place, field, .. } => {
+				let lat = need(lat, "Choose the latitude")?;
+				let lon = need(lon, "Choose the longitude")?;
+				let file = need(file, "Choose the facilities file")?;
+				let distance = need(distance, "Type a name for the distance variable")?;
+				exists(known, &distance)?;
+				let mut c = format!("NEAREST {}", q(&distance));
+				if !place.trim().is_empty() {
+					exists(known, place.trim())?;
+					c.push_str(&format!(" {}", q(place.trim())));
+				}
+				c.push_str(&format!(" = {} {} :: {{{file}}}", q(&lat), q(&lon)));
+				if !field.trim().is_empty() {
+					c.push_str(&format!(" FACILITYNAME=\"{}\"", field.trim()));
+				}
+				Ok(c)
+			}
+			Self::Clusters { lat, lon, date, result, km, days, least } => {
+				let lat = need(lat, "Choose the latitude")?;
+				let lon = need(lon, "Choose the longitude")?;
+				let date = need(date, "Choose the date (onset)")?;
+				let result = need(result, "Type a name for the new variable")?;
+				exists(known, &result)?;
+				let num = |s: &str, what: &str| {
+					s.trim().parse::<f64>().ok().filter(|n| *n > 0.0).map(|_| s.trim().to_string()).ok_or_else(|| tr(what).to_string())
+				};
+				let km = num(km, "Distance in km must be a number above 0")?;
+				let days = num(days, "Days must be a number above 0")?;
+				let mut c = format!("CLUSTERS {} = {} {} {} KM={km} DAYS={days}", q(&result), q(&lat), q(&lon), q(&date));
+				if !least.trim().is_empty() {
+					c.push_str(&format!(" MINCASES={}", num(least, "Smallest cluster must be a number above 0")?));
+				}
+				Ok(c)
 			}
 		}
 	}
@@ -392,6 +524,161 @@ impl VarDialog {
 				ui.end_row();
 				hint(ui, "Reads 32, 8 MONTH, 1yr 3months, 18/12, Miezi 8, ၈ လ. Unclear values (1/3 MONTH, adult) become missing and are listed.");
 			}
+			Self::If { condition, target, then, otherwise } => {
+				ui.label(tr("If"));
+				ui.add(egui::TextEdit::singleline(condition).hint_text("Age >= 15").desired_width(280.0));
+				ui.end_row();
+				ui.label("");
+				insert_variable(ui, condition, vars);
+				ui.end_row();
+				ui.label(tr("Set"));
+				variable_combo(ui, "if-target", target, &vars.names(any), false);
+				ui.end_row();
+				ui.label("");
+				ui.add(egui::TextEdit::singleline(target).hint_text(tr("or type a new name")));
+				ui.end_row();
+				ui.label(tr("To"));
+				ui.add(egui::TextEdit::singleline(then).hint_text("Adult").desired_width(160.0));
+				ui.end_row();
+				ui.label(tr("Otherwise"));
+				ui.add(egui::TextEdit::singleline(otherwise).hint_text(tr("(leave empty: unchanged)")).desired_width(220.0));
+				ui.end_row();
+				hint(ui, "For more than one command inside IF, edit the program after Insert.");
+			}
+			Self::Reshape { long, vars: chosen, names, values, value, by, id } => {
+				ui.label(tr("Direction"));
+				ui.vertical(|ui| {
+					ui.radio_value(long, true, tr("Columns to rows (long): Temp_D0 Temp_D3 … become one Temp column"));
+					ui.radio_value(long, false, tr("Rows to columns (wide): one row per ID"));
+				});
+				ui.end_row();
+				ui.label(tr("ID"));
+				variable_combo(ui, "reshape-id", id, &vars.names(any), false);
+				ui.end_row();
+				if *long {
+					ui.label(tr("Columns to stack"));
+					checklist(ui, "reshape-vars", chosen, &vars.names(any));
+					ui.end_row();
+					ui.label(tr("New label column"));
+					ui.text_edit_singleline(names);
+					ui.end_row();
+					ui.label(tr("New value column"));
+					ui.text_edit_singleline(values);
+					ui.end_row();
+				} else {
+					ui.label(tr("Value"));
+					variable_combo(ui, "reshape-value", value, &vars.names(any), false);
+					ui.end_row();
+					ui.label(tr("New columns from"));
+					variable_combo(ui, "reshape-by", by, &vars.names(any), false);
+					ui.end_row();
+				}
+			}
+			Self::MapAreas { area, file, key, browse } => {
+				ui.label(tr("Area"));
+				variable_combo(ui, "map-area", area, &vars.names(any), false);
+				ui.end_row();
+				file_row(ui, file, browse, "Boundary file");
+				ui.label(tr("Name field in the file"));
+				ui.add(egui::TextEdit::singleline(key).hint_text("Name"));
+				ui.end_row();
+				hint(ui, "Shades each area by its number of records. The name field holds the same area names as your data.");
+			}
+			Self::MapPoints { lat, lon, group } => {
+				ui.label(tr("Latitude"));
+				variable_combo(ui, "pts-lat", lat, &vars.names(numeric_like), false);
+				ui.end_row();
+				ui.label(tr("Longitude"));
+				variable_combo(ui, "pts-lon", lon, &vars.names(numeric_like), false);
+				ui.end_row();
+				ui.label(tr("Colour by"));
+				variable_combo(ui, "pts-group", group, &vars.names(any), true);
+				ui.end_row();
+			}
+			Self::Nearest { lat, lon, file, distance, place, field, browse } => {
+				ui.label(tr("Latitude"));
+				variable_combo(ui, "near-lat", lat, &vars.names(numeric_like), false);
+				ui.end_row();
+				ui.label(tr("Longitude"));
+				variable_combo(ui, "near-lon", lon, &vars.names(numeric_like), false);
+				ui.end_row();
+				file_row(ui, file, browse, "Facilities file");
+				ui.label(tr("Facility name column"));
+				ui.add(egui::TextEdit::singleline(field).hint_text("name"));
+				ui.end_row();
+				ui.label(tr("New: distance (km)"));
+				ui.text_edit_singleline(distance);
+				ui.end_row();
+				ui.label(tr("New: nearest facility"));
+				ui.add(egui::TextEdit::singleline(place).hint_text(tr("(optional)")));
+				ui.end_row();
+			}
+			Self::Clusters { lat, lon, date, result, km, days, least } => {
+				ui.label(tr("Latitude"));
+				variable_combo(ui, "cl-lat", lat, &vars.names(numeric_like), false);
+				ui.end_row();
+				ui.label(tr("Longitude"));
+				variable_combo(ui, "cl-lon", lon, &vars.names(numeric_like), false);
+				ui.end_row();
+				ui.label(tr("Date"));
+				variable_combo(ui, "cl-date", date, &vars.names(any), false);
+				ui.end_row();
+				ui.label(tr("Linked within"));
+				ui.horizontal(|ui| {
+					ui.add(egui::TextEdit::singleline(km).desired_width(50.0));
+					ui.label(tr("km and"));
+					ui.add(egui::TextEdit::singleline(days).desired_width(50.0));
+					ui.label(tr("days"));
+				});
+				ui.end_row();
+				ui.label(tr("Smallest cluster"));
+				ui.add(egui::TextEdit::singleline(least).hint_text(tr("cases (optional)")).desired_width(150.0));
+				ui.end_row();
+				ui.label(tr("New variable"));
+				ui.text_edit_singleline(result);
+				ui.end_row();
+			}
+		}
+	}
+}
+
+/// Latitude/longitude pickers: numbers (and text that may hold numbers).
+fn numeric_like(k: &str) -> bool {
+	matches!(k, "number" | "text")
+}
+
+/// A file path with Choose… (the app opens its file window).
+fn file_row(ui: &mut egui::Ui, file: &mut String, browse: &mut bool, label: &str) {
+	ui.label(tr(label));
+	ui.horizontal(|ui| {
+		if ui.button(tr("Choose…")).clicked() {
+			*browse = true;
+		}
+		ui.add(egui::TextEdit::singleline(file).desired_width(260.0));
+	});
+	ui.end_row();
+}
+
+impl VarDialog {
+	/// The file window this dialog asked for, if any: (title, file types).
+	pub fn take_browse(&mut self) -> Option<(&'static str, (&'static str, &'static [&'static str]))> {
+		match self {
+			Self::MapAreas { browse, .. } if *browse => {
+				*browse = false;
+				Some(("Choose the boundary file", epi_ui::files::MAPS))
+			}
+			Self::Nearest { browse, .. } if *browse => {
+				*browse = false;
+				Some(("Choose the facilities file", epi_ui::files::DATA))
+			}
+			_ => None,
+		}
+	}
+
+	/// The file chosen in the file window.
+	pub fn set_file(&mut self, path: String) {
+		if let Self::MapAreas { file, .. } | Self::Nearest { file, .. } = self {
+			*file = path;
 		}
 	}
 }
@@ -574,7 +861,7 @@ mod tests {
 	#[test]
 	fn generated_commands_parse() {
 		let vs = names_of(&vars());
-		for label in ["KEEP", "DESCRIBE", "DEFINE", "ASSIGN", "DELETE", "UNDELETE", CHANGE_TYPE, "RECODE", "TABLE1", "MATCH", "RENAME", "CLEANAGE"] {
+		for label in ["KEEP", "DESCRIBE", "DEFINE", "ASSIGN", "DELETE", "UNDELETE", CHANGE_TYPE, "RECODE", "TABLE1", "MATCH", "RENAME", "CLEANAGE", "IF", "RESHAPE", "MAP (areas)", "MAP (points)", "NEAREST", "CLUSTERS"] {
 			let mut d = VarDialog::for_command(label).unwrap();
 			match &mut d {
 				VarDialog::Pick { vars, .. } | VarDialog::Table1 { vars, .. } => vars.push("Age".into()),
@@ -589,6 +876,17 @@ mod tests {
 				}
 				VarDialog::Match { exposure, outcome, set } => (*exposure, *outcome, *set) = ("Age".into(), "ILL".into(), "Pair".into()),
 				VarDialog::CleanAge { source, result, .. } => (*source, *result) = ("Onset Date".into(), "AgeYears".into()),
+				VarDialog::If { condition, target, then, otherwise } => {
+					(*condition, *target, *then, *otherwise) = ("Age >= 15".into(), "Adult".into(), "Yes".into(), "No".into())
+				}
+				VarDialog::Reshape { vars, id, .. } => {
+					*vars = vec!["Age".into(), "ILL".into()];
+					*id = "Age".into();
+				}
+				VarDialog::MapAreas { area, file, key, .. } => (*area, *file, *key) = ("ILL".into(), "d.kml".into(), "Name".into()),
+				VarDialog::MapPoints { lat, lon, .. } => (*lat, *lon) = ("Age".into(), "Age".into()),
+				VarDialog::Nearest { lat, lon, file, .. } => (*lat, *lon, *file) = ("Age".into(), "Age".into(), "f.csv".into()),
+				VarDialog::Clusters { lat, lon, date, .. } => (*lat, *lon, *date) = ("Age".into(), "Age".into(), "Onset Date".into()),
 			}
 			let c = d.command(&vs).unwrap_or_else(|e| panic!("{label}: {e}"));
 			epi_analysis::program::parser::parse(&c).unwrap_or_else(|e| panic!("{label}: {c}\n{e:?}"));
