@@ -6,8 +6,9 @@
 > where this work comes from.
 
 Epi Info Sieben was written almost entirely by AI coding agents (Claude,
-Codex and, for a stretch, DeepSeek), working under one person's direction from late November 2026. This note says who did what, how the work was organised, how we
-kept to Epi Info 7's way of doing things, and where the limits are.
+Codex, Kimi and DeepSeek), working under one person's direction from late
+November 2026. This note says who did what, how the work was organised, how
+we kept to Epi Info 7's way of doing things, and where the limits are.
 
 ## Who did what
 
@@ -22,10 +23,10 @@ asked the questions a field user would ask. Many features — the clinic
 template, loading lists from a file, the readable interface — began as
 those questions.
 
-**Claude** (Anthropic's Claude Opus 5.5, in Claude Code) built most of the
+**Claude** (Anthropic's Claude Opus 5.5, then Opus 5.6, in Claude Code) built most of the
 program: the statistics, Analysis, Enter and the Form Designer, the
 Dashboard, maps, packaging, and Epi Info 7's check code. Later it acted as
-lead and reviewer: it planned work, answered Codex's questions, reviewed
+lead and reviewer: it planned work, answered the other agents' questions, reviewed
 each batch before merging, and published releases.
 
 **Codex** (OpenAI's Codex; mostly the GPT-6.2-Astra model, with
@@ -44,8 +45,25 @@ TYPEOUT styles, DIALOG, DISPLAY, EXECUTE, PRINTOUT, DELETE, and an audit of
 the user guide's chapter 13. DeepSeek could edit files but not run
 commands, so Claude ran the tests, reviewed each change and committed it.
 
-**[Paseo](https://paseo.sh)** connected the agents (Claude, Codex and DeepSeek). It is a local tool that
-runs coding agents side by side ([documentation](https://paseo.sh/docs)).
+**Kimi** (Moonshot AI's `k3.1-pro` model, run through Paseo) was the main
+executor in mid-December 2026, while Codex waited for its usage limit to
+reset. Like DeepSeek, it worked from short written briefs, and Claude
+reviewed its commits. It built:
+
+- in Analysis: normal Q-Q plots and the Shapiro-Wilk test, Tukey's HSD,
+  partial F-tests, effect sizes, and bootstrap intervals for Spearman's
+  correlation;
+- in Enter and the Form Designer: the guided Check Code window, reading Epi
+  Info 7's encrypted data packages, alignment guides, and part of the
+  translation work;
+- in the Dashboard and maps: opening Epi Info 7 `.map7` files, dot density,
+  rings around clinics, and the rate, combined-frequency and
+  aberration-detection cards.
+
+When its usage ran out part-way through a job, Claude finished it.
+
+**[Paseo](https://paseo.sh)** connected the agents (Claude, Codex, Kimi and
+DeepSeek). It is a local tool that runs coding agents side by side ([documentation](https://paseo.sh/docs)).
 Through it:
 
 - each agent worked in its own **git worktree**, so neither could break the
@@ -153,9 +171,11 @@ from Epi Info 7 are listed in the [README](../README.md#where-results-differ-fro
   who checked the numbers on Epi Info 7's EColi project. The Windows build
   has been built, not used in the field. The speed comparison with Epi Info
   7 has not been measured yet.
-- **Not all of Epi Info 7.** Web Survey and Android are left out on
-  purpose. GEOCODE (an online service), dot density, zones, the Data
-  Packager and translations are not built.
+- **Not all of Epi Info 7.** Web Survey, Android and GEOCODE (an online
+  service) are left out on purpose.
+- **Translations need a native reader.** The Spanish, French and Portuguese
+  wording that Epi Info 7 does not have is our own, and no native speaker
+  has checked it.
 - **Reviews were sometimes sampled** to save usage, not complete readings of
   every line.
 - **Work paused** whenever an agent hit its usage limit; schedules resumed
