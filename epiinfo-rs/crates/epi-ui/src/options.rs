@@ -41,11 +41,14 @@ pub(crate) fn menus_with_tools(ui: &mut egui::Ui, tools: impl FnOnce(&mut egui::
 	});
 }
 
-/// The user guide and the command reference: written to the settings
+/// The manual, the user guide and the command reference: written to the settings
 /// folder and opened in the browser, from every program's Help.
 pub fn guide_items(ui: &mut egui::Ui) {
-	for (label, page) in [("User guide", "guide.html"), ("Command reference", "commands.html")]
-	{
+	for (label, page) in [
+		("User manual", "manual.html"),
+		("User guide", "guide.html"),
+		("Command reference", "commands.html"),
+	] {
 		if ui.button(tr(label)).clicked() {
 			let _ = open_guide(page);
 			ui.close();
@@ -55,15 +58,20 @@ pub fn guide_items(ui: &mut egui::Ui) {
 
 const GUIDE: &str = include_str!("../../../apps/launcher/src/guide.html");
 const COMMANDS: &str = include_str!("../../../docs/commands.html");
+/// Made from docs/manual.md by docs/build-pages.sh, with its practice file.
+const MANUAL: &str = include_str!("../../../docs/manual.html");
+const PRACTICE: &str = include_str!("../../../docs/manual/oswego.csv");
 
-/// Write the guide and the command reference beside each other in the
-/// settings folder, then open `page` in the browser.
+/// Write the manual, the guide and the command reference beside each other
+/// in the settings folder, then open `page` in the browser.
 pub fn open_guide(page: &str) -> String {
 	let dir = settings::dir().unwrap_or_else(std::env::temp_dir);
 	let _ = std::fs::create_dir_all(&dir);
 	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
 	match std::fs::write(dir.join("commands.html"), COMMANDS)
 		.and_then(|()| std::fs::write(dir.join("guide.html"), guide))
+		.and_then(|()| std::fs::write(dir.join("manual.html"), MANUAL))
+		.and_then(|()| std::fs::write(dir.join("oswego.csv"), PRACTICE))
 	{
 		Ok(()) => crate::files::open_with_desktop(&dir.join(page)),
 		Err(e) => format!("Could not write the guide: {e}"),
@@ -107,7 +115,7 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 					tr("Credits"),
 					concat!(
 						env!("CARGO_PKG_REPOSITORY"),
-						"/blob/rust-rebuild/docs/who-made-it.md"
+						"/blob/rust-rebuild/epiinfo-rs/docs/who-made-it.md"
 					),
 				);
 			});
