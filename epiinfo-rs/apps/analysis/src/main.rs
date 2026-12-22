@@ -22,7 +22,7 @@ use epi_ui::lang::tr;
 mod dialogs;
 mod join_dialog;
 mod stack_dialog;
-use dialogs::{Dialog, Vars};
+use dialogs::{Dialog, Variable, Vars};
 use epi_analysis::program::interp::ReadPreview;
 
 type PreviewResult = Result<(Vars, String, ReadPreview), String>;
@@ -277,7 +277,7 @@ struct App {
 	/// Runs marked to come back to (their ids), listed first in History.
 	bookmarks: std::collections::BTreeSet<u64>,
 	/// "Oswego: 75 records, 22 variables" and the variables, after a run.
-	dataset: Option<(String, Vec<(String, &'static str)>)>,
+	dataset: Option<(String, Vec<Variable>)>,
 	status: String,
 	/// The open command dialog, if any.
 	dialog: Option<Dialog>,
@@ -947,7 +947,7 @@ impl App {
 			let vars = d
 				.columns
 				.iter()
-				.map(|c| (c.name.clone(), kind_name(&c.data)))
+				.map(variable_of)
 				.collect();
 			let records = match &session.selected {
 				Some(mask) => format!(
@@ -1581,13 +1581,35 @@ fn first_values(c: &epi_data::Column, rows: usize) -> Vec<String> {
 /// Variables and their first distinct values, for the dialogs.
 fn vars_of(d: &epi_data::Dataset) -> Vars {
 	Vars {
-		list: d.columns.iter().map(|c| (c.name.clone(), kind_name(&c.data))).collect(),
+		list: d.columns.iter().map(variable_of).collect(),
 		values: d
 			.columns
 			.iter()
 			.map(|c| (c.name.clone(), first_values(c, d.rows())))
 			.collect(),
 	}
+}
+
+fn variable_of(column: &epi_data::Column) -> Variable {
+	Variable {
+		name: column.name.clone(),
+		kind: kind_name(&column.data),
+		prompt: column.prompt.as_deref().map(str::trim).filter(|p| !p.is_empty()).map(str::to_owned),
+	}
+}
+
+#[cfg(test)]
+#[test]
+fn variable_search_matches_the_name_and_form_prompt() {
+	let mut column = epi_data::Column::new("Q9Onset", epi_data::ColumnData::Date(Vec::new()));
+	let plain = variable_of(&column);
+	assert!(plain.matches("q9onset"));
+	assert!(!plain.matches("date of onset"));
+	column.prompt = Some(" If yes, date of onset ".into());
+	let variable = variable_of(&column);
+	assert_eq!(variable.prompt.as_deref(), Some("If yes, date of onset"));
+	assert!(variable.matches("date of onset"));
+	assert!(!variable.matches("date of interview"));
 }
 
 fn kind_name(d: &epi_data::ColumnData) -> &'static str {
@@ -2537,22 +2559,20 @@ fn menu_label(ui: &egui::Ui, name: &str, added: bool) -> egui::text::LayoutJob {
 	job
 }
 
-/// The variables whose names contain `filter` (lower case), one per row;
-/// returns the one clicked.
-fn variable_rows(
-	ui: &mut egui::Ui,
-	vars: &[(String, &'static str)],
-	filter: &str,
-) -> Option<String> {
+/// The fields matching the search, one per row. Returns the name clicked.
+fn variable_rows(ui: &mut egui::Ui, vars: &[Variable], filter: &str) -> Option<String> {
 	let mut clicked = None;
-	for (name, kind) in
-		vars.iter().filter(|(n, _)| filter.is_empty() || n.to_lowercase().contains(filter))
-	{
-		let r = ui
-			.selectable_label(false, name)
-			.on_hover_text(format!("{kind} — click to insert"));
+	ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+	for var in vars.iter().filter(|v| v.matches(filter)) {
+		let label = var.label(ui);
+		let r = ui.selectable_label(false, label).on_hover_text(
+			var.prompt.as_ref().map_or_else(
+				|| format!("{} — click to insert", var.kind),
+				|prompt| format!("{prompt}\n{} — click to insert", var.kind),
+			),
+		);
 		if r.clicked() {
-			clicked = Some(name.clone());
+			clicked = Some(var.name.clone());
 		}
 	}
 	clicked

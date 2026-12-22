@@ -11,10 +11,52 @@ use epi_ui::lang::tr;
 /// What the dialogs know about the current dataset.
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
-	/// (name, kind): kind is "number", "text", "yes/no", "date", "date-time".
-	pub list: Vec<(String, &'static str)>,
+	pub list: Vec<Variable>,
 	/// Distinct shown values per variable (first 30), for failure values.
 	pub values: Vec<(String, Vec<String>)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Variable {
+	pub name: String,
+	pub kind: &'static str,
+	pub prompt: Option<String>,
+}
+
+impl Variable {
+	pub fn matches(&self, filter: &str) -> bool {
+		filter.is_empty()
+			|| self.name.to_lowercase().contains(filter)
+			|| self.prompt.as_ref().is_some_and(|p| p.to_lowercase().contains(filter))
+	}
+
+	pub fn label(&self, ui: &egui::Ui) -> egui::WidgetText {
+		variable_label(ui, &self.name, self.prompt.as_deref())
+	}
+}
+
+fn variable_label(ui: &egui::Ui, name: &str, prompt: Option<&str>) -> egui::WidgetText {
+	let Some(prompt) = prompt else { return name.into() };
+	let mut label = egui::text::LayoutJob::default();
+	let font_id = egui::TextStyle::Body.resolve(ui.style());
+	label.append(name, 0.0, egui::TextFormat {
+		font_id: font_id.clone(),
+		color: egui::Color32::PLACEHOLDER,
+		..Default::default()
+	});
+	label.append(prompt, 8.0, egui::TextFormat {
+		font_id,
+		color: ui.visuals().weak_text_color(),
+		..Default::default()
+	});
+	label.into()
+}
+
+pub fn prompt_hover(response: egui::Response, prompt: Option<&str>) -> egui::Response {
+	match prompt {
+		Some(prompt) => response.on_hover_text(prompt),
+		None => response,
+	}
 }
 
 /// Epi Info's own bookkeeping fields: not offered in the dialogs.
@@ -22,13 +64,12 @@ const SYSTEM_FIELDS: [&str; 5] =
 	["UniqueKey", "GlobalRecordId", "RecStatus", "FKEY", "FirstSaveLogonName"];
 
 impl Vars {
-	fn names(&self, keep: fn(&str) -> bool) -> Vec<String> {
+	fn names(&self, keep: fn(&str) -> bool) -> Vec<&Variable> {
 		self.list
 			.iter()
-			.filter(|(n, k)| {
-				keep(k) && !SYSTEM_FIELDS.iter().any(|s| s.eq_ignore_ascii_case(n))
+			.filter(|v| {
+				keep(v.kind) && !SYSTEM_FIELDS.iter().any(|s| s.eq_ignore_ascii_case(&v.name))
 			})
-			.map(|(n, _)| n.clone())
 			.collect()
 	}
 	fn values_of(&self, var: &str) -> &[String] {
@@ -570,7 +611,7 @@ impl Dialog {
 					} else {
 						"Design strata"
 					});
-					combo(
+					variable_combo(
 						ui,
 						"freq-strata",
 						&mut d.strata,
@@ -593,7 +634,7 @@ impl Dialog {
 				Dialog::Select(d) => select_rows(ui, d, vars),
 				Dialog::Sort(d) => {
 					ui.label(tr("Sort by"));
-					combo(ui, "sort-var", &mut d.text, &vars.names(any), false);
+					variable_combo(ui, "sort-var", &mut d.text, &vars.names(any), false);
 					ui.end_row();
 					ui.label("");
 					ui.checkbox(&mut d.descending, tr("Descending"));
@@ -619,7 +660,7 @@ impl Dialog {
 				ui.add_space(4.0);
 				ui.horizontal(|ui| {
 					ui.label(tr("Group (curves)"));
-					combo(
+					variable_combo(
 						ui,
 						"km-group",
 						&mut d.group,
@@ -646,7 +687,7 @@ impl Dialog {
 				ui.add_space(4.0);
 				ui.horizontal(|ui| {
 					ui.label(tr("Matched sets (MATCHVAR)"));
-					combo(ui, "lr-match", &mut d.match_var, &vars.names(any), true);
+					variable_combo(ui, "lr-match", &mut d.match_var, &vars.names(any), true);
 				})
 				.response
 				.on_hover_text(tr("For matched case-control data: conditional logistic regression"));
@@ -870,13 +911,13 @@ fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
 /// Tables dialog: its rows.
 fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
 	ui.label(tr("Exposure"));
-	combo(ui, "t-exp", &mut d.exposure, &vars.names(any), false);
+	variable_combo(ui, "t-exp", &mut d.exposure, &vars.names(any), false);
 	ui.end_row();
 	ui.label(tr("Outcome"));
-	combo(ui, "t-out", &mut d.outcome, &vars.names(any), false);
+	variable_combo(ui, "t-out", &mut d.outcome, &vars.names(any), false);
 	ui.end_row();
 	ui.label(if d.survey.psu.is_empty() { "Stratify by" } else { "Design strata" });
-	combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);
+	variable_combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);
 	ui.end_row();
 	survey_rows(ui, "tables", &mut d.survey, vars);
 	if !d.strata.is_empty() && d.survey.psu.is_empty() {
@@ -888,25 +929,25 @@ fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
 /// TTest dialog: the two measurements, numbers only.
 fn ttest_rows(ui: &mut egui::Ui, first: &mut String, second: &mut String, vars: &Vars) {
 	ui.label(tr("First measurement"));
-	combo(ui, "tt-first", first, &vars.names(numeric), false);
+	variable_combo(ui, "tt-first", first, &vars.names(numeric), false);
 	ui.end_row();
 	ui.label(tr("Second measurement"));
-	combo(ui, "tt-second", second, &vars.names(numeric), false);
+	variable_combo(ui, "tt-second", second, &vars.names(numeric), false);
 	ui.end_row();
 }
 
 /// Means dialog: its rows.
 fn means_rows(ui: &mut egui::Ui, d: &mut MeansD, vars: &Vars) {
 	ui.label(tr("Means of"));
-	combo(ui, "m-var", &mut d.var, &vars.names(numeric), false);
+	variable_combo(ui, "m-var", &mut d.var, &vars.names(numeric), false);
 	ui.end_row();
 	ui.label(tr("Grouped by"));
-	combo(ui, "m-by", &mut d.by, &vars.names(any), true);
+	variable_combo(ui, "m-by", &mut d.by, &vars.names(any), true);
 	ui.end_row();
 	survey_rows(ui, "means", &mut d.survey, vars);
 	if !d.survey.psu.is_empty() {
 		ui.label(tr("Design strata"));
-		combo(ui, "m-strata", &mut d.strata, &vars.names(any), true);
+		variable_combo(ui, "m-strata", &mut d.strata, &vars.names(any), true);
 		ui.end_row();
 	}
 }
@@ -920,7 +961,7 @@ fn model_rows(
 	regress: bool,
 ) {
 	ui.label(tr("Outcome"));
-	combo(ui, "lr-out", &mut d.outcome, &vars.names(outcome_kind), false);
+	variable_combo(ui, "lr-out", &mut d.outcome, &vars.names(outcome_kind), false);
 	ui.end_row();
 	ui.label(tr("More terms"));
 	ui.add(egui::TextEdit::singleline(&mut d.extra)
@@ -940,10 +981,10 @@ fn model_rows(
 /// Km / Cox dialog: its rows.
 fn survival_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	ui.label(tr("Time"));
-	combo(ui, "s-time", &mut d.time, &vars.names(numeric), false);
+	variable_combo(ui, "s-time", &mut d.time, &vars.names(numeric), false);
 	ui.end_row();
 	ui.label(tr("Status (censoring)"));
-	combo(ui, "s-status", &mut d.status, &vars.names(any), false);
+	variable_combo(ui, "s-status", &mut d.status, &vars.names(any), false);
 	ui.end_row();
 	ui.label(tr("Failure value"));
 	let suggestions = vars.values_of(&d.status).to_vec();
@@ -977,18 +1018,18 @@ fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 		_ => ("Variable", any),
 	};
 	ui.label(main_label);
-	combo(ui, "g-var", &mut d.var, &vars.names(keep), false);
+	variable_combo(ui, "g-var", &mut d.var, &vars.names(keep), false);
 	ui.end_row();
 	match d.kind {
 		"Pie" => {}
 		"Scatter" => {
 			ui.label(tr("Vertical (y)"));
-			combo(ui, "g-second", &mut d.second, &vars.names(numeric), false);
+			variable_combo(ui, "g-second", &mut d.second, &vars.names(numeric), false);
 			ui.end_row();
 		}
 		_ => {
 			ui.label(if d.kind == "Epi Curve" { "Stack by" } else { "Split by" });
-			combo(ui, "g-second", &mut d.second, &vars.names(any), true);
+			variable_combo(ui, "g-second", &mut d.second, &vars.names(any), true);
 			ui.end_row();
 		}
 	}
@@ -1008,7 +1049,7 @@ fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 	}
 	if d.kind != "Scatter" {
 		ui.label(tr("One graph per"));
-		combo(ui, "g-strata", &mut d.strata, &vars.names(any), true);
+		variable_combo(ui, "g-strata", &mut d.strata, &vars.names(any), true);
 		ui.end_row();
 	}
 	ui.label(tr("Title"));
@@ -1032,7 +1073,7 @@ fn select_rows(ui: &mut egui::Ui, d: &mut SimpleD, vars: &Vars) {
 	if !names.is_empty() {
 		ui.label(tr("Variable"));
 		let mut picked = String::new();
-		combo(ui, "select-variable", &mut picked, &names, false);
+		variable_combo(ui, "select-variable", &mut picked, &names, false);
 		if !picked.is_empty() {
 			let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id)
 				.unwrap_or_default();
@@ -1109,10 +1150,10 @@ fn summarize_rows(
 	vars: &Vars,
 ) {
 	ui.label(tr("Group by"));
-	combo(ui, "summary-group", group, &vars.names(any), true);
+	variable_combo(ui, "summary-group", group, &vars.names(any), true);
 	ui.end_row();
 	ui.label(tr("Also average"));
-	combo(ui, "summary-mean", mean, &vars.names(numeric), true);
+	variable_combo(ui, "summary-mean", mean, &vars.names(numeric), true);
 	ui.end_row();
 	ui.label(tr("Output table"));
 	ui.text_edit_singleline(table);
@@ -1300,7 +1341,7 @@ fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 		d.extended.remove(i);
 	}
 	ui.horizontal(|ui| {
-		combo(ui, "cox-ext-var", &mut d.ext_var, &vars.names(any), true);
+		variable_combo(ui, "cox-ext-var", &mut d.ext_var, &vars.names(any), true);
 		let hint = if d.time.is_empty() {
 			"LN(time)".to_string()
 		} else {
@@ -1322,7 +1363,7 @@ fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	});
 	ui.horizontal(|ui| {
 		ui.label(tr("Stratify by"));
-		combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
+		variable_combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
 	});
 }
 
@@ -1330,7 +1371,7 @@ fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 /// records (frequency weight); with a PSU it is the survey's sampling weight.
 fn survey_rows(ui: &mut egui::Ui, id: &str, d: &mut SurveyD, vars: &Vars) {
 	ui.label(tr("Weight"));
-	combo(ui, &format!("{id}-weight"), &mut d.weight, &vars.names(numeric), true);
+	variable_combo(ui, &format!("{id}-weight"), &mut d.weight, &vars.names(numeric), true);
 	ui.end_row();
 	ui.label("");
 	ui.label(egui::RichText::new(if d.psu.is_empty() {
@@ -1342,7 +1383,7 @@ fn survey_rows(ui: &mut egui::Ui, id: &str, d: &mut SurveyD, vars: &Vars) {
 	.weak());
 	ui.end_row();
 	ui.label(tr("PSU (cluster)"));
-	combo(ui, &format!("{id}-psu"), &mut d.psu, &vars.names(any), true);
+	variable_combo(ui, &format!("{id}-psu"), &mut d.psu, &vars.names(any), true);
 	ui.end_row();
 	ui.label("");
 	ui.label(egui::RichText::new(tr(
@@ -1356,7 +1397,7 @@ fn survey_rows(ui: &mut egui::Ui, id: &str, d: &mut SurveyD, vars: &Vars) {
 /// A weight picker for the models: frequency weights.
 fn weight_row(ui: &mut egui::Ui, id: &str, weight: &mut String, vars: &Vars) {
 	ui.label(tr("Weight"));
-	combo(ui, id, weight, &vars.names(numeric), true);
+	variable_combo(ui, id, weight, &vars.names(numeric), true);
 	ui.end_row();
 }
 
@@ -1378,7 +1419,7 @@ fn insert_field(text: &mut String, range: Option<(usize, usize)>, field: &str) -
 	start + name.chars().count()
 }
 
-/// A variable picker; free text when there is no dataset yet.
+/// A form, table or sheet picker.
 pub(super) fn combo(
 	ui: &mut egui::Ui,
 	id: &str,
@@ -1386,33 +1427,62 @@ pub(super) fn combo(
 	names: &[String],
 	optional: bool,
 ) {
-	if names.is_empty() {
+	combo_choices(ui, id, value, names.iter().map(|n| (n.as_str(), None)), optional);
+}
+
+pub(super) fn variable_combo(
+	ui: &mut egui::Ui,
+	id: &str,
+	value: &mut String,
+	variables: &[&Variable],
+	optional: bool,
+) {
+	combo_choices(
+		ui, id, value,
+		variables.iter().map(|v| (v.name.as_str(), v.prompt.as_deref())),
+		optional,
+	);
+}
+
+/// A picker with free text when there are no choices yet.
+fn combo_choices<'a>(
+	ui: &mut egui::Ui,
+	id: &str,
+	value: &mut String,
+	choices: impl ExactSizeIterator<Item = (&'a str, Option<&'a str>)> + Clone,
+	optional: bool,
+) {
+	if choices.len() == 0 {
 		ui.add(egui::TextEdit::singleline(value)
 			.hint_text(tr("variable name"))
 			.desired_width(220.0));
 		return;
 	}
 	let shown = if value.is_empty() {
-		if optional {
-			"(none)"
-		} else {
-			"choose…"
-		}
+		if optional { "(none)" } else { "choose…" }
 	} else {
 		value.as_str()
 	};
-	egui::ComboBox::from_id_salt(id).width(220.0).selected_text(shown).show_ui(ui, |ui| {
-		if optional {
-			ui.selectable_value(value, String::new(), tr("(none)"));
-		}
-		for n in names {
-			ui.selectable_value(value, n.clone(), n);
-		}
-	});
+	let prompt = choices.clone().find(|(name, _)| name.eq_ignore_ascii_case(shown))
+		.and_then(|(_, prompt)| prompt);
+	let label = variable_label(ui, shown, prompt);
+	let result = egui::ComboBox::from_id_salt(id).width(220.0).truncate().selected_text(label)
+		.show_ui(ui, |ui| {
+			if optional {
+				ui.selectable_value(value, String::new(), tr("(none)"));
+			}
+			ui.set_width(300.0);
+			ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+			for (name, prompt) in choices {
+				let label = variable_label(ui, name, prompt);
+				prompt_hover(ui.selectable_value(value, name.to_owned(), label), prompt);
+			}
+		});
+	prompt_hover(result.response, prompt);
 }
 
 /// Tick several variables, in the dataset's order.
-fn checklist(ui: &mut egui::Ui, id: &str, chosen: &mut Vec<String>, names: &[String]) {
+fn checklist(ui: &mut egui::Ui, id: &str, chosen: &mut Vec<String>, names: &[&Variable]) {
 	if names.is_empty() {
 		let mut text = chosen.join(" ");
 		if ui.add(egui::TextEdit::singleline(&mut text)
@@ -1427,9 +1497,12 @@ fn checklist(ui: &mut egui::Ui, id: &str, chosen: &mut Vec<String>, names: &[Str
 		ui,
 		|ui| {
 			ui.vertical(|ui| {
-				for n in names {
+				ui.set_width(300.0);
+				ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+				for var in names {
+					let n = &var.name;
 					let mut on = chosen.contains(n);
-					if ui.checkbox(&mut on, n).changed() {
+					if prompt_hover(ui.checkbox(&mut on, var.label(ui)), var.prompt.as_deref()).changed() {
 						toggle(
 							chosen,
 							on,
@@ -1450,13 +1523,13 @@ fn toggle<T>(
 	chosen: &mut Vec<T>,
 	on: bool,
 	n: &str,
-	names: &[String],
+	names: &[&Variable],
 	new: impl FnOnce() -> T,
 	name: impl Fn(&T) -> &str,
 ) {
 	if on {
 		chosen.push(new());
-		chosen.sort_by_key(|c| names.iter().position(|x| x.as_str() == name(c)));
+		chosen.sort_by_key(|c| names.iter().position(|x| x.name == name(c)));
 	} else {
 		chosen.retain(|c| name(c) != n);
 	}
@@ -1467,7 +1540,7 @@ fn terms(
 	ui: &mut egui::Ui,
 	id: &str,
 	chosen: &mut Vec<(String, bool)>,
-	names: &[String],
+	names: &[&Variable],
 	exclude: &str,
 ) {
 	if names.is_empty() {
@@ -1516,13 +1589,13 @@ fn terms(
 	egui::ScrollArea::vertical().id_salt(id).min_scrolled_height(180.0).max_height(200.0).show(
 		ui,
 		|ui| {
-			egui::Grid::new(format!("{id}-grid")).num_columns(2).show(ui, |ui| {
-				for n in names.iter().filter(|n| {
-					n.as_str() != exclude && n.to_lowercase().contains(&find)
-				}) {
+			egui::Grid::new(format!("{id}-grid")).num_columns(2).max_col_width(300.0).show(ui, |ui| {
+				ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+				for var in names.iter().filter(|v| v.name != exclude && v.matches(&find)) {
+					let n = &var.name;
 					let pos = chosen.iter().position(|(c, _)| c == n);
 					let mut on = pos.is_some();
-					if ui.checkbox(&mut on, n).changed() {
+					if prompt_hover(ui.checkbox(&mut on, var.label(ui)), var.prompt.as_deref()).changed() {
 						toggle(
 							chosen,
 							on,

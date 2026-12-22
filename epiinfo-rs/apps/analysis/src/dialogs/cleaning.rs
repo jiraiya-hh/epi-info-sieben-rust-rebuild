@@ -1,4 +1,4 @@
-use super::{any, checklist, combo, egui, numeric, q, tr, Vars};
+use super::{any, checklist, variable_combo, egui, numeric, q, tr, Vars};
 
 #[derive(Debug, Clone)]
 pub enum Cleaning {
@@ -91,7 +91,7 @@ impl Cleaning {
 			}
 			Self::Calculate { excel, source, result, places } => {
 				ui.label(tr("Source variable"));
-				combo(ui, "cleaning-source", source, &vars.names(numeric), false);
+				variable_combo(ui, "cleaning-source", source, &vars.names(numeric), false);
 				ui.end_row();
 				ui.label(tr("New variable name"));
 				ui.text_edit_singleline(result);

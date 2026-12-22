@@ -174,6 +174,8 @@ impl ValueLabels {
 pub struct Column {
 	pub name: String,
 	pub data: ColumnData,
+	/// The question shown on the source form, when available.
+	pub prompt: Option<String>,
 	/// Labels for coded values, when the source defines them.
 	pub labels: Option<ValueLabels>,
 }
@@ -191,11 +193,11 @@ impl Column {
 			ColumnData::Date(v) => ColumnData::Date(pick(v, rows)),
 			ColumnData::DateTime(v) => ColumnData::DateTime(pick(v, rows)),
 		};
-		Column { name: self.name.clone(), labels: self.labels.clone(), data }
+		Column { name: self.name.clone(), labels: self.labels.clone(), prompt: self.prompt.clone(), data }
 	}
 
 	pub fn new(name: impl Into<String>, data: ColumnData) -> Column {
-		Column { name: name.into(), data, labels: None }
+		Column { name: name.into(), data, labels: None, prompt: None }
 	}
 
 	/// The value to show: its label if it has one, else as stored; `None`
@@ -269,6 +271,7 @@ impl Dataset {
 				.map(|c| Column {
 					name: c.name.clone(),
 					labels: c.labels.clone(),
+					prompt: c.prompt.clone(),
 					data: match &c.data {
 						ColumnData::Number(v) => {
 							ColumnData::Number(pick(v, rows))

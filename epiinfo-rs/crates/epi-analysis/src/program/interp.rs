@@ -4050,8 +4050,8 @@ impl Session {
 				.map_or(epi_data::Kind::Text, val_kind),
 		};
 		let data = build(kind, &merged).map_err(|e| format!("\"{name}\": {e}"))?;
-		let labels = existing.and_then(|c| c.labels);
-		d.set_column(Column { name: name.to_string(), data, labels });
+		let (labels, prompt) = existing.map(|c| (c.labels, c.prompt)).unwrap_or_default();
+		d.set_column(Column { name: name.to_string(), data, labels, prompt });
 		debug_assert_eq!(d.column(name).unwrap().data.len(), n);
 		Ok(())
 	}
@@ -4131,7 +4131,7 @@ impl Session {
 		};
 		let n = d.rows();
 		let data = build(kind, &vec![v; n]).map_err(|e| format!("\"{name}\": {e}"))?;
-		d.set_column(Column { name: name.to_string(), data, labels: None });
+		d.set_column(Column::new(name, data));
 		Ok(())
 	}
 
@@ -5453,7 +5453,7 @@ fn previous_row_columns(
 			val_kind_of(&values),
 			&values.into_iter().map(|v| v.unwrap_or(Val::Missing)).collect::<Vec<_>>(),
 		)?;
-		out.columns.push(Column { name, data, labels: None });
+		out.columns.push(Column::new(name, data));
 	}
 	Ok(Some(out))
 }

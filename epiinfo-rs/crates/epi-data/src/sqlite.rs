@@ -176,6 +176,7 @@ fn field_kind(field_type_id: i64) -> Option<Kind> {
 }
 
 struct Field {
+	prompt: Option<String>,
 	name: String,
 	kind: Kind,
 	table: String,
@@ -213,18 +214,19 @@ fn form_fields(conn: &Db, view_id: i64, form: &str) -> Result<(String, Vec<Field
 			"NULL".into()
 		})
 	};
-	let (dtn, src, txt, list) = (
+	let (dtn, src, txt, list, prompt) = (
 		optional("DataTableName")?,
 		optional("SourceTableName")?,
 		optional("TextColumnName")?,
 		optional("List")?,
+		optional("PromptText")?,
 	);
 	type Row =
-		(String, i64, i64, Option<String>, Option<String>, Option<String>, Option<String>);
+		(String, i64, i64, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>);
 	let rows: Vec<Row> = conn
 		.rows(
 			&format!(
-					"SELECT f.Name, f.FieldTypeId, f.PageId, {dtn}, {src}, {txt}, {list} FROM metaFields f
+					"SELECT f.Name, f.FieldTypeId, f.PageId, {dtn}, {src}, {txt}, {list}, {prompt} FROM metaFields f
              LEFT JOIN metaPages p ON p.PageId = f.PageId
              WHERE f.ViewId = ?1 AND f.PageId IS NOT NULL
              ORDER BY p.Position, f.TabIndex, f.FieldId"
@@ -241,6 +243,7 @@ fn form_fields(conn: &Db, view_id: i64, form: &str) -> Result<(String, Vec<Field
 				r[4].text(),
 				r[5].text(),
 				r[6].text(),
+				r[7].text(),
 			)
 		})
 		.collect();
@@ -250,14 +253,14 @@ fn form_fields(conn: &Db, view_id: i64, form: &str) -> Result<(String, Vec<Field
 		.find_map(|r| r.3.clone().filter(|t| !t.is_empty()))
 		.unwrap_or_else(|| form.to_string());
 	let mut fields: Vec<Field> = Vec::new();
-	for (name, ty, page, _, src, txt, list) in rows {
+	for (name, ty, page, _, src, txt, list, prompt) in rows {
 		let Some(kind) = field_kind(ty) else { continue };
 		let labels = match ty {
 			19 => comment_legal_labels(conn, src.as_deref(), txt.as_deref())?,
 			12 => list.as_deref().map(option_labels),
 			_ => None,
 		};
-		fields.push(Field { name, kind, table: format!("{base}{page}"), labels });
+		fields.push(Field { name, kind, table: format!("{base}{page}"), labels, prompt });
 	}
 	Ok((base, fields))
 }
@@ -402,6 +405,7 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 			name: f.name.clone(),
 			data: convert(f.kind, vals),
 			labels: f.labels.clone(),
+			prompt: f.prompt.clone(),
 		});
 	}
 	Ok(Dataset { columns })

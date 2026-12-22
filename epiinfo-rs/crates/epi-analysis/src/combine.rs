@@ -322,6 +322,7 @@ pub fn merge(
 				name: c.name.clone(),
 				data: empty_like(&c.data, n),
 				labels: c.labels.clone(),
+				prompt: c.prompt.clone(),
 			});
 		}
 	}

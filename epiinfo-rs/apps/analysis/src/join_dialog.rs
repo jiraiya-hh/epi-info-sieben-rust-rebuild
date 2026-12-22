@@ -3,7 +3,7 @@ use std::path::Path;
 use eframe::egui;
 use epi_ui::lang::tr;
 
-use super::dialogs::{combo, q, Vars};
+use super::dialogs::{combo, q, variable_combo, Variable, Vars};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -21,7 +21,7 @@ pub struct JoinDialog {
 	pub browse: bool,
 	parts: Vec<String>,
 	part: String,
-	other_names: Vec<String>,
+	other_fields: Vec<Variable>,
 	keys: Vec<(String, String)>,
 	mode: Mode,
 	unique: bool,
@@ -36,7 +36,7 @@ impl JoinDialog {
 			browse: false,
 			parts: Vec::new(),
 			part: String::new(),
-			other_names: Vec::new(),
+			other_fields: Vec::new(),
 			keys: vec![(String::new(), String::new())],
 			mode: if merge { Mode::Both } else { Mode::All },
 			unique: false,
@@ -65,7 +65,7 @@ impl JoinDialog {
 			Err(error) => {
 				self.parts.clear();
 				self.part.clear();
-				self.other_names.clear();
+				self.other_fields.clear();
 				self.note = error.to_string();
 			}
 		}
@@ -77,16 +77,15 @@ impl JoinDialog {
 		match epi_data::open(&path, what) {
 			Ok(data) => {
 				self.note.clear();
-				self.other_names =
-					data.columns.into_iter().map(|c| c.name).collect();
+				self.other_fields = data.columns.iter().map(super::variable_of).collect();
 				for (_, other) in &mut self.keys {
-					if !self.other_names.contains(other) {
+					if !self.other_fields.iter().any(|v| v.name == *other) {
 						other.clear();
 					}
 				}
 			}
 			Err(error) => {
-				self.other_names.clear();
+				self.other_fields.clear();
 				self.note = error.to_string();
 			}
 		}
@@ -105,7 +104,7 @@ impl JoinDialog {
 			command += &format!(":{}", q(&self.part));
 		}
 		for (i, (current, other)) in self.keys.iter().enumerate() {
-			if current.is_empty() || !self.other_names.contains(other) {
+			if current.is_empty() || !self.other_fields.iter().any(|v| v.name == *other) {
 				return Err(tr("Choose a key from each file").into());
 			}
 			let separator = if i == 0 { " " } else { " AND " };
@@ -161,8 +160,8 @@ impl JoinDialog {
 	}
 
 	fn key_rows(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let current_names: Vec<_> =
-			vars.list.iter().map(|(name, _)| name.clone()).collect();
+		let current_fields: Vec<_> = vars.list.iter().collect();
+		let other_fields: Vec<_> = self.other_fields.iter().collect();
 		egui::Grid::new("join-keys").show(ui, |ui| {
 			ui.label(tr("Key in current data"));
 			ui.label(tr("Key in other file"));
@@ -170,18 +169,18 @@ impl JoinDialog {
 			let mut remove = None;
 			let multiple = self.keys.len() > 1;
 			for (i, (current, other)) in self.keys.iter_mut().enumerate() {
-				combo(
+				variable_combo(
 					ui,
 					&format!("join-left-{i}"),
 					current,
-					&current_names,
+					&current_fields,
 					false,
 				);
-				combo(
+				variable_combo(
 					ui,
 					&format!("join-right-{i}"),
 					other,
-					&self.other_names,
+					&other_fields,
 					false,
 				);
 				if multiple && ui.button(tr("Remove")).clicked() {
@@ -222,7 +221,7 @@ mod tests {
 			let d = JoinDialog {
 				path: "lookup.xlsx".into(),
 				part: "Cases".into(),
-				other_names: vec!["Case ID".into()],
+				other_fields: vec![Variable { name: "Case ID".into(), kind: "text", prompt: None }],
 				keys: vec![("PatientID".into(), "Case ID".into())],
 				mode,
 				unique,
