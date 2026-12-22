@@ -483,7 +483,7 @@ impl App {
 			files: Default::default(),
 		};
 		if let Some(f) = file {
-			if is_program(&f) {
+			if !is_data_file(&f) {
 				app.path = f.display().to_string();
 				app.open();
 			} else {
@@ -1619,6 +1619,14 @@ impl App {
 	fn file_chosen(&mut self, tag: String, p: PathBuf) {
 		let path = p.display().to_string();
 		match tag.as_str() {
+			"open" if is_data_file(&p) => {
+				if let Some(Dialog::Read(mut read)) = Dialog::for_command("READ") {
+					read.path = path;
+					read.from_program_picker = true;
+					read.look();
+					self.dialog = Some(Dialog::Read(read));
+				}
+			}
 			"open" => {
 				self.preview = None;
 				self.read_preview = None;
@@ -1705,11 +1713,14 @@ impl App {
 
 	/// The program's file and editing buttons.
 	fn file_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		if ui.button(tr("Open…")).on_hover_text(tr("Open a program (.pgm)")).clicked() {
+		if ui.button(tr("Open program…"))
+			.on_hover_text(tr("Open a saved program (.pgm): commands you saved to run again"))
+			.clicked()
+		{
 			self.files.show(
 				ctx,
 				"open",
-				"Open a program",
+				tr("Open program…"),
 				epi_ui::files::start_dir(&self.path),
 				epi_ui::files::PROGRAM,
 				None,
@@ -2237,12 +2248,25 @@ fn append_output(blocks: &mut Vec<Block>, output: &str) {
 	}
 }
 
-/// An Analysis program (.pgm or plain text), not data to read.
-fn is_program(f: &std::path::Path) -> bool {
-	!matches!(
-		f.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(),
-		Some("db" | "sqlite" | "mdb" | "accdb" | "csv" | "xlsx" | "xls" | "xlsm" | "ods")
-	)
+/// File types handled by READ.
+fn is_data_file(path: &std::path::Path) -> bool {
+	path.extension()
+		.and_then(|ext| ext.to_str())
+		.is_some_and(|ext| epi_ui::files::DATA.1.iter().any(|kind| kind.eq_ignore_ascii_case(ext)))
+}
+
+#[cfg(test)]
+#[test]
+fn detects_read_file_extensions() {
+	for name in ["data.DB", "data.sqlite", "data.SQLite3", "data.mdb", "data.accdb",
+		"data.prj", "data.csv", "data.txt", "data.xlsx", "data.xls", "data.xlsb",
+		"data.xlsm", "data.ods"]
+	{
+		assert!(is_data_file(std::path::Path::new(name)), "{name}");
+	}
+	for name in ["data.csv.pgm", "script", "data.json", "data.sav", "data.dta"] {
+		assert!(!is_data_file(std::path::Path::new(name)), "{name}");
+	}
 }
 
 fn main() -> eframe::Result {

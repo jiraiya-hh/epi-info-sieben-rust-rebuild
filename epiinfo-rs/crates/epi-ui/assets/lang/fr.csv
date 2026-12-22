@@ -1075,3 +1075,6 @@ Open a data file (READ). Ctrl+O,Ouvrir un fichier de données (READ). Ctrl+O,rev
 No data yet. Use Read data… to open a file; its variables appear here.,Pas encore de données. Utilisez Lire les données… pour ouvrir un fichier ; ses variables apparaissent ici.,review
 Clean,Nettoyage,review
 Maps,Cartes,review
+Open program…,Ouvrir un programme…,check
+Open a saved program (.pgm): commands you saved to run again,Ouvrir un programme enregistré (.pgm) : les commandes enregistrées pour les réexécuter,check
+"This is a data file, so it opens with Read data.",Ce fichier de données s’ouvre avec Lire les données.,check

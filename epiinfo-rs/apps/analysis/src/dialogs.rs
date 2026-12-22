@@ -111,6 +111,7 @@ impl ReadD {
 
 #[derive(Debug, Clone, Default)]
 pub struct ReadD {
+	pub from_program_picker: bool,
 	pub several: bool,
 	pub path: String,
 	pub part: String,
@@ -794,6 +795,11 @@ fn write_command(d: &WriteD) -> Result<String, String> {
 
 /// Read dialog: its rows.
 fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
+	if d.from_program_picker {
+		ui.label("");
+		ui.weak(tr("This is a data file, so it opens with Read data."));
+		ui.end_row();
+	}
 	if !d.recent.is_empty() {
 		ui.label(tr("Recent data sources"));
 		let mut picked = None;

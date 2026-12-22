@@ -8,7 +8,7 @@ use std::sync::mpsc::{channel, Receiver};
 /// Data files Analysis and the Dashboard read.
 pub const DATA: (&str, &[&str]) = (
 	"Data (CSV, Excel, Epi Info project)",
-	&["csv", "txt", "xlsx", "xls", "xlsm", "ods", "db", "sqlite", "mdb", "accdb", "prj"],
+	&["csv", "txt", "xlsx", "xls", "xlsb", "xlsm", "ods", "db", "sqlite", "sqlite3", "mdb", "accdb", "prj"],
 );
 /// Epi Info projects made here (SQLite).
 pub const PROJECT: (&str, &[&str]) = ("Epi Info project (.db)", &["db"]);
