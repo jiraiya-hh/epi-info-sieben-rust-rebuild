@@ -57,7 +57,10 @@ impl TwoByTwoPanel {
 
 	pub fn ui(&mut self, ui: &mut egui::Ui, export: &mut ResultExport, menu_example: bool) {
 		const INPUT_WIDTH: f32 = 320.0;
-		const RESULT_WIDTH: f32 = 584.0;
+		// one table needs about 600; the stratified summary (Robins–Greenland–
+		// Breslow…) 720. Narrower windows stack the results under the inputs,
+		// never cut them.
+		let result_width: f32 = if self.strata.len() > 1 { 720.0 } else { 600.0 };
 
 		ui.add_space(SPACE);
 		ui.heading(tr("Tables (2 x 2 x N)"));
@@ -65,7 +68,7 @@ impl TwoByTwoPanel {
 		ui.add_space(SPACE_L);
 
 		let width = ui.available_width();
-		if width >= INPUT_WIDTH + SPACE_L + RESULT_WIDTH {
+		if width >= INPUT_WIDTH + SPACE_L + result_width {
 			ui.scope(|ui| {
 				ui.spacing_mut().item_spacing.x = SPACE_L;
 				ui.horizontal_top(|ui| {
