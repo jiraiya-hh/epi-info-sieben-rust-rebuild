@@ -1731,13 +1731,37 @@ impl App {
 		});
 	}
 
-	/// Left: the dataset's variables, the whole height.
+	/// Left: the dataset's variables, the whole height. ◂ folds them to a
+	/// thin strip so wide output gets the room (remembered); ▸ opens again.
 	fn variables_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
-			if let Some((name, own_line)) = self.variables_list(ui) {
-				self.insert(ctx, &name, own_line);
-			}
-		});
+		let fold_id = egui::Id::unique("fields-folded");
+		let folded = ctx.data_mut(|d| *d.get_persisted_mut_or_default::<bool>(fold_id));
+		let mut toggle = false;
+		if folded {
+			egui::Panel::left("fields-strip").resizable(false).exact_size(28.0).show(ui, |ui| {
+				ui.add_space(8.0);
+				toggle = ui
+					.add(egui::Button::new("▸").frame(false))
+					.on_hover_text(tr("Show the variables"))
+					.clicked();
+			});
+		} else {
+			egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
+				ui.add_space(4.0);
+				ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+					toggle = ui
+						.add(egui::Button::new("◂").frame(false))
+						.on_hover_text(tr("Fold the variables away"))
+						.clicked();
+				});
+				if let Some((name, own_line)) = self.variables_list(ui) {
+					self.insert(ctx, &name, own_line);
+				}
+			});
+		}
+		if toggle {
+			ctx.data_mut(|d| d.insert_persisted(fold_id, !folded));
+		}
 	}
 
 	fn clear_program(&mut self) {

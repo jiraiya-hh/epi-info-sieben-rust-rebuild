@@ -1141,3 +1141,5 @@ First values,Primeiros valores,review
 missing,ausente,review
 Change type,Mudar o tipo,review
 "Leave 'lowest' or 'highest' empty for no limit; the same number in both, or a word such as M, recodes just that value.","Deixe 'mínimo' ou 'máximo' vazio para sem limite; o mesmo número nos dois, ou uma palavra como M, recodifica apenas esse valor.",review
+Show the variables,Mostrar as variáveis,review
+Fold the variables away,Recolher as variáveis,review
