@@ -17,6 +17,51 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.2.1
+
+Easier to see and easier to use: every Analysis command has a dialog, the
+apps carry the Sieben name, and messy field data (Excel dates, ages written
+as text) cleans in a few clicks.
+
+**Analysis**
+- The command tree is now a row of menus above Output, led by **Read
+  data…** (Ctrl+O). Groups keep the Epi Info 7 names; Sieben's additions
+  sit after them, with two new groups, **Clean** and **Maps**. Table 1 is
+  under Output. NEW marks only commands Epi Info 7 does not have.
+- Every menu item opens a dialog (Define, Assign, Recode, If, Keep, Drop,
+  Rename, Describe, Delete, Reshape, Table 1, Match, the maps, Nearest,
+  clusters…) and writes the same command into the program.
+- **Change type** reads a text column as dates or numbers, with a preview;
+  Excel day numbers (45514) mixed with typed dates are handled.
+- **Clean ages** (`CLEANAGE`): "8 MONTH", "1yr, 3months", "18/12",
+  "Miezi 8", "၈ လ" become years (or months). Unclear values are not
+  guessed: they are listed.
+- Dates like Excel's 18-Dec-17 read as dates; `TXTTODATE` and written
+  dates in SELECT/IF (31/01/2025) follow your date order (day first).
+- Output: a heading per command, **Jump to**, each run opens at its first
+  result; wide results (LIST of many columns) scroll in their own box.
+- The question shows beside each variable name (`Q3Sex  Sex`) in the
+  Fields list and the pickers; the list and the Program area fold away.
+- **Open program…** is for saved programs; a data file chosen there opens
+  with Read data. Frequencies, Tables and Means fold weight and survey
+  options under More options.
+
+**All apps**
+- The egret and "Epi Info Sieben" in every title bar. The start window has
+  even spacing, one left edge per tile and keyboard focus (Tab, Enter).
+- Enter opens forms at their designed size (Ctrl +/- zoom, Ctrl 0 back);
+  beside Save: "Saved", "Not saved yet" or "Not saved: fix Date".
+- Designer: **+ Add field** in the toolbar; field names and types in full.
+- Dashboard: Help/Tools/Display on the right like the other apps, two
+  toolbar rows, **Epi curve** in Add card, Edit on each card, wide tables
+  scroll; it says where it saved and how to open an Analysis program.
+- StatCalc: inputs left, results right; follows the Display theme.
+
+**Fixed**
+- TABLES on a large table with many categories (26 weeks x 7 values,
+  4,000 people) could use all memory and close the app.
+- `TXTTODATE` read 1/12/2024 as 12 January on a day-first computer.
+
 ## Release notes for 0.2.0
 
 Work offline at a clinic and send records to the base later; combine
@@ -80,30 +125,6 @@ server with encryption; lay out forms faster. Plus every fix from the
 - Dates look the same everywhere; DESCRIBE rounds its numbers; facility
   names show on map hover; many layout fixes in Enter, Design form and
   Analysis.
-
-## Release notes for 0.1.20
-
-See how long Analysis takes, stop a long run, spot what Sieben adds to
-Epi Info 7, and make several forms from one workbook.
-
-**Analysis**
-- While a program runs, the status line shows the command and a clock:
-  "Running FREQ (line 4)… 3.2 s". Stop (or Esc, Ctrl+.) stops it between
-  commands and keeps the output so far. At the end: "Ran 12 commands in
-  1.84 s".
-- `SET TIMING = ON`, or Tools → Show time per command, adds each command's
-  time to the output, like psql's `\timing`. `epi run --timing` does the
-  same on the command line.
-- A small NEW tag in the command tree marks commands Epi Info 7 does not
-  have (Describe, T-Test, Nearest, Space-time clusters, Box Plot, Normal
-  Q-Q, Map (Points), Hide/Unhide) and commands where Sieben adds options or
-  output (hover to see what is new).
-
-**Enter**
-- "From a spreadsheet…" with an Excel workbook of several sheets makes one
-  form per sheet: tick the sheets, name the forms. Empty sheets are skipped.
-- The Form Designer's Properties panel can be dragged narrower or wider;
-  its long rows wrap.
 
 ## What's in it
 

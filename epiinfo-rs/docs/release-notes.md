@@ -4,6 +4,30 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.20
+
+See how long Analysis takes, stop a long run, spot what Sieben adds to
+Epi Info 7, and make several forms from one workbook.
+
+**Analysis**
+- While a program runs, the status line shows the command and a clock:
+  "Running FREQ (line 4)… 3.2 s". Stop (or Esc, Ctrl+.) stops it between
+  commands and keeps the output so far. At the end: "Ran 12 commands in
+  1.84 s".
+- `SET TIMING = ON`, or Tools → Show time per command, adds each command's
+  time to the output, like psql's `\timing`. `epi run --timing` does the
+  same on the command line.
+- A small NEW tag in the command tree marks commands Epi Info 7 does not
+  have (Describe, T-Test, Nearest, Space-time clusters, Box Plot, Normal
+  Q-Q, Map (Points), Hide/Unhide) and commands where Sieben adds options or
+  output (hover to see what is new).
+
+**Enter**
+- "From a spreadsheet…" with an Excel workbook of several sheets makes one
+  form per sheet: tick the sheets, name the forms. Empty sheets are skipped.
+- The Form Designer's Properties panel can be dragged narrower or wider;
+  its long rows wrap.
+
 ## Release notes for 0.1.19
 
 A Dashboard you can arrange, epidemiology on the map, and a quick look at
