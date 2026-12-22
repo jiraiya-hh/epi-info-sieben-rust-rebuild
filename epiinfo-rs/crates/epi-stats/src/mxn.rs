@@ -94,7 +94,7 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 	stage.insert(start, vec![(0.0, 0.0)]);
 	let mut p_total = f64::NEG_INFINITY;
 	let mut work = 0usize;
-	let mut bounds = Bounds::default();
+	let mut bounds = Bounds { limit: max_work, ..Bounds::default() };
 
 	for j in 0..c {
 		let rest_cols = &cols[j..];
@@ -107,7 +107,7 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 			// Exact most / least probable ways to finish from this node.
 			let (hi, lo) = bounds.get(j, &remaining, &cols, &lf, &mut work);
 			if work > max_work
-				|| bounds.0.len() > MAX_STORED
+				|| bounds.map.len() > MAX_STORED
 				|| crate::cancel::requested()
 			{
 				return None;
@@ -153,6 +153,8 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 						w + step,
 					));
 				}
+				// stop listing splits once over budget, not after
+				work <= max_work && stored <= MAX_STORED
 			});
 			if work > max_work || stored > MAX_STORED || crate::cancel::requested() {
 				return None;
@@ -177,8 +179,13 @@ pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> 
 /// Exact longest / shortest remaining path through the network, cached per
 /// node (column index, sorted remaining row totals): the largest and smallest
 /// Σ −ln x! over every way to fill the remaining columns.
+/// Cached most / least probable finishes per node, and the work budget:
+/// once spent, `get` stops early and the caller gives up (simulated p).
 #[derive(Default)]
-struct Bounds(HashMap<(usize, Vec<u64>), (f64, f64)>);
+struct Bounds {
+	map: HashMap<(usize, Vec<u64>), (f64, f64)>,
+	limit: usize,
+}
 
 impl Bounds {
 	fn get(
@@ -189,29 +196,37 @@ impl Bounds {
 		lf: &LnFact,
 		work: &mut usize,
 	) -> (f64, f64) {
-		if j == cols.len() {
+		if j == cols.len() || *work > self.limit {
 			return (0.0, 0.0);
 		}
-		if let Some(&b) = self.0.get(&(j, rows.to_vec())) {
+		if let Some(&b) = self.map.get(&(j, rows.to_vec())) {
 			return b;
 		}
 		// The last column is forced: it takes whatever is left in each row.
 		if j == cols.len() - 1 {
 			let v = -rows.iter().map(|&x| lf.get(x)).sum::<f64>();
-			self.0.insert((j, rows.to_vec()), (v, v));
+			self.map.insert((j, rows.to_vec()), (v, v));
 			return (v, v);
 		}
 		let (mut hi, mut lo) = (f64::NEG_INFINITY, f64::INFINITY);
 		let mut children = Vec::new();
 		let mut x = vec![0u64; rows.len()];
-		split(rows, cols[j], 0, &mut x, &mut |alloc: &[u64]| {
+		// a column with many ways to split (big totals, many rows) would
+		// fill memory before the budget check: count while listing
+		let room = self.limit.saturating_sub(*work);
+		let listed = split(rows, cols[j], 0, &mut x, &mut |alloc: &[u64]| {
 			let step: f64 = -alloc.iter().map(|&v| lf.get(v)).sum::<f64>();
 			let mut key: Vec<u64> =
 				rows.iter().zip(alloc).map(|(a, b)| a - b).collect();
 			key.sort_unstable();
 			children.push((step, key));
+			children.len() <= room
 		});
 		*work += children.len();
+		if !listed {
+			*work = self.limit + 1;
+			return (0.0, 0.0);
+		}
 		for (i, (step, key)) in children.into_iter().enumerate() {
 			if crate::cancel::checkpoint(i) {
 				break;
@@ -220,19 +235,26 @@ impl Bounds {
 			hi = hi.max(step + h);
 			lo = lo.min(step + l);
 		}
-		self.0.insert((j, rows.to_vec()), (hi, lo));
+		self.map.insert((j, rows.to_vec()), (hi, lo));
 		(hi, lo)
 	}
 }
 
-/// Call `f` with every split of `total` into `caps.len()` parts, part i ≤ caps[i].
-fn split(caps: &[u64], total: u64, i: usize, x: &mut Vec<u64>, f: &mut impl FnMut(&[u64])) {
+/// Call `f` with every split of `total` into `caps.len()` parts, part i ≤ caps[i],
+/// until `f` returns false; false if it was stopped.
+fn split(
+	caps: &[u64],
+	total: u64,
+	i: usize,
+	x: &mut Vec<u64>,
+	f: &mut impl FnMut(&[u64]) -> bool,
+) -> bool {
 	if i == caps.len() - 1 {
 		if total <= caps[i] {
 			x[i] = total;
-			f(x);
+			return f(x);
 		}
-		return;
+		return true;
 	}
 	let room: u64 = caps[i + 1..].iter().sum();
 	let lo = total.saturating_sub(room);
@@ -242,8 +264,11 @@ fn split(caps: &[u64], total: u64, i: usize, x: &mut Vec<u64>, f: &mut impl FnMu
 			break;
 		}
 		x[i] = v;
-		split(caps, total - v, i + 1, x, f);
+		if !split(caps, total - v, i + 1, x, f) {
+			return false;
+		}
 	}
+	true
 }
 
 /// How a Fisher p-value was obtained.
@@ -395,6 +420,19 @@ impl LnFact {
 
 #[cfg(test)]
 mod tests {
+	/// Many rows and columns with big totals: the exact test must give up
+	/// early (simulated p) instead of listing billions of splits.
+	#[test]
+	fn wide_table_with_big_totals_falls_back_without_filling_memory() {
+		let weeks = [10u64, 160, 143, 148, 141, 97, 53, 77, 48, 32, 32, 45, 435, 269, 270, 386,
+			198, 191, 261, 271, 205, 155, 190, 141, 83, 24];
+		let table: Vec<Vec<u64>> = weeks
+			.iter()
+			.map(|&w| (0..7).map(|k| (w * (k + 2) / 35).max(1)).collect())
+			.collect();
+		assert_eq!(fisher(&table).method, FisherMethod::Simulated { tables: 10_000 });
+	}
+
 	use super::*;
 
 	/// Brute force over all tables with the given margins (small tables only).

@@ -77,6 +77,9 @@ fn dates_and_times() {
 	assert_eq!(at("TXTTODATE(\"1/12/2024\")", 0), Val::Date(Date::from_ymd(2024, 12, 1).unwrap()));
 	assert_eq!(at("TXTTODATE(\"28/11/2024\")", 0), Val::Date(Date::from_ymd(2024, 11, 28).unwrap()));
 	assert_eq!(at("TXTTODATE(\"18-Dec-17\")", 0), Val::Date(Date::from_ymd(2017, 12, 18).unwrap()));
+	// a written date in an expression, as in SELECT Onset >= 01/12/2024
+	assert_eq!(at("01/12/2024", 0), Val::Date(Date::from_ymd(2024, 12, 1).unwrap()));
+	assert_eq!(num("10 / 2 / 5", 0), 1.0);
 	assert_eq!(text("NUMTOTIME(13, 45, 10)", 0), "13:45:10");
 	assert_eq!(num("HOUR(TXTTODATE(\"2024-01-01 14:05:09\"))", 0), 14.0);
 	assert_eq!(num("MINUTE(TXTTODATE(\"2024-01-01 14:05:09\"))", 0), 5.0);

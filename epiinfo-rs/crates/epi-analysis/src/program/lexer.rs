@@ -185,6 +185,21 @@ pub(super) fn lex_with_joins(src: &str, joins: &mut Vec<bool>) -> Result<Vec<Tok
 			i += end + 1;
 			continue;
 		}
+		if let Some(len) = date_literal_len(&chars[i..]) {
+			// 31/01/2025 in SELECT or IF (Epi Info 7 takes written dates):
+			// read as TXTTODATE("31/01/2025"), so it follows the date order
+			let text: String = chars[i..i + len].iter().collect();
+			for tok in [
+				Tok::Ident("TXTTODATE".into()),
+				Tok::Op("("),
+				Tok::Str(text),
+				Tok::Op(")"),
+			] {
+				push(&mut out, tok);
+			}
+			i += len;
+			continue;
+		}
 		if c.is_ascii_digit()
 			|| (c == '.' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
 		{
@@ -255,4 +270,23 @@ pub(super) fn lex_with_joins(src: &str, joins: &mut Vec<bool>) -> Result<Vec<Tok
 		joins.push(false);
 	}
 	Ok(out)
+}
+
+/// The length of a written date at the start: 1-2 digits / 1-2 digits /
+/// 4 digits (31/01/2025, 1/8/2024), not followed by a digit or a slash, so
+/// a division such as 10/2/1000 / 2 is still arithmetic only when spaced.
+fn date_literal_len(chars: &[char]) -> Option<usize> {
+	let digits = |from: usize| chars[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+	let a = digits(0);
+	if !(1..=2).contains(&a) || chars.get(a) != Some(&'/') {
+		return None;
+	}
+	let b = digits(a + 1);
+	if !(1..=2).contains(&b) || chars.get(a + 1 + b) != Some(&'/') {
+		return None;
+	}
+	let start = a + 2 + b;
+	let y = digits(start);
+	let end = start + y;
+	(y == 4 && !matches!(chars.get(end), Some('/' | '.'))).then_some(end)
 }
