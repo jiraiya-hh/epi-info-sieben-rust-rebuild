@@ -2285,12 +2285,23 @@ Backup file: {}",
 		let Some(e) = &self.entry else { return };
 		ui.add_space(6.0);
 		ui.label(egui::RichText::new(tr("Pages")).strong());
-		// one line per page, numbered as in the Form Designer
-		ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
 		let mut page = e.page;
 		for (i, p) in e.form.pages.iter().enumerate() {
-			ui.selectable_value(&mut page, i, format!("{}. {}", i + 1, p.name))
-				.on_hover_text(&p.name);
+			let width = (ui.available_width() - 2.0 * ui.spacing().button_padding.x).max(1.0);
+			let text = egui::WidgetText::from(format!("{}. {}", i + 1, p.name));
+			let label = text.into_galley_impl(
+				ui.ctx(),
+				ui.style(),
+				egui::text::TextWrapping { max_width: width, max_rows: 2, ..Default::default() },
+				egui::TextStyle::Button.into(),
+				egui::Align::Center,
+			);
+			if ui.add(egui::Button::selectable(page == i, label))
+				.on_hover_text(&p.name)
+				.clicked()
+			{
+				page = i;
+			}
 		}
 		if page != e.page && self.cc_flush() {
 			if let Some(e) = &mut self.entry {

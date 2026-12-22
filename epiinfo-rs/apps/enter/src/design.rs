@@ -854,11 +854,19 @@ fn field_row(
 			let _ = e.reload();
 		}
 	}
-	let text = format!("{}  ·  {}", f.def.name, tr(short(f.def.kind)));
+	let kind = tr(short(f.def.kind));
 	let r = ui
 		.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-			ui.add(egui::Button::selectable(selected, &text).truncate())
-				.on_hover_text(text)
+			let lines = egui::ContainerAtom::new((
+				f.def.name.as_str(),
+				egui::RichText::new(kind).small().weak(),
+			))
+			.direction(egui::Direction::TopDown)
+			.align2(egui::Align2::LEFT_TOP)
+			.gap(0.0)
+			.wrap_mode(egui::TextWrapMode::Truncate);
+			ui.add(egui::Button::selectable(selected, egui::Atom::container(lines)))
+				.on_hover_text(format!("{}\n{kind}", f.def.name))
 		})
 		.inner;
 	if r.clicked() {
