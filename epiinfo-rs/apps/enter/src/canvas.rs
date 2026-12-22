@@ -3894,9 +3894,37 @@ fn entry_groups(
 	(bottom, filled)
 }
 
-/// A field with an error: a red frame round its box and the reason just
-/// under it, on top of the form, so it is seen without hovering.
-fn mark_error(ui: &Ui, rect: Rect, why: &str) {
+/// Where a note of this size goes near `rect`: under it, beside it or above
+/// it, the first that covers no other question; else the one covering least.
+fn note_place(page: Rect, rect: Rect, size: Vec2, others: &[Rect]) -> Pos2 {
+	let middle = rect.center().y - size.y / 2.0;
+	let mut best = (f32::INFINITY, rect.left_bottom() + vec2(0.0, 4.0));
+	for at in [
+		best.1,
+		pos2(rect.right() + 8.0, middle),
+		pos2(rect.left(), rect.top() - size.y - 4.0),
+		pos2(rect.left() - size.x - 8.0, middle),
+	] {
+		let note = Rect::from_min_size(at, size);
+		if !page.contains_rect(note) {
+			continue;
+		}
+		let covered = others
+			.iter()
+			.map(|o| o.intersect(note))
+			.filter(|o| o.is_positive())
+			.map(|o| o.area())
+			.sum::<f32>();
+		if covered < best.0 {
+			best = (covered, at);
+		}
+	}
+	best.1
+}
+
+/// A field with an error: a red frame round its box and the reason near it,
+/// on top of the form, so it is seen without hovering.
+fn mark_error(ui: &Ui, rect: Rect, why: &str, others: &[Rect]) {
 	let red = ui.visuals().error_fg_color;
 	let p =
 		ui.ctx().layer_painter(egui::LayerId::new(
@@ -3912,7 +3940,7 @@ fn mark_error(ui: &Ui, rect: Rect, why: &str) {
 	);
 	let font = egui::FontId::proportional(13.0);
 	let galley = p.layout_no_wrap(why.to_owned(), font, red);
-	let at = rect.left_bottom() + vec2(0.0, 4.0);
+	let at = note_place(ui.clip_rect(), rect, galley.size(), others);
 	let back = Rect::from_min_size(at, galley.size()).expand(2.0);
 	p.rect_filled(back, 2.0, ui.visuals().panel_fill);
 	p.galley(at, galley, red);
@@ -3998,10 +4026,10 @@ fn entry_error(
 	field: &StoredField,
 	text: Option<&str>,
 	extra: &Extra,
-	rect: Rect,
+	(rect, others): (Rect, &[Rect]),
 ) {
 	if let Some((_, why)) = extra.errors.iter().find(|(i, _)| *i == key.1) {
-		mark_error(ui, rect, why);
+		mark_error(ui, rect, why, others);
 	} else if matches!(field.def.kind, FieldType::Date | FieldType::DateTime) {
 		// The control clips painting to its box. Draw the warning on the page.
 		let order = epi_ui::fonts::date_order(ui.ctx());
@@ -4010,7 +4038,7 @@ fn entry_error(
 		if let Some(why) =
 			text.and_then(|text| super::date_error(text, order, response.has_focus()))
 		{
-			mark_error(ui, response.rect, why);
+			mark_error(ui, response.rect, why, others);
 		}
 	}
 }
@@ -4118,6 +4146,16 @@ pub(super) fn entry(
 	};
 	let (groups_bottom, filled) = entry_groups(ui, form, &placed, buf, &visible);
 	bottom = bottom.max(groups_bottom);
+	// where questions and boxes are, so an error's words cover none of them
+	let taken: Vec<(usize, Rect)> = placed
+		.iter()
+		.filter(|(i, _)| visible(*i) && form.fields[*i].def.kind != FieldType::Group)
+		.flat_map(|(i, at)| {
+			let control = Rect::from_min_size(at.control, at.size);
+			let prompt = Rect::from_min_size(at.prompt, at.label);
+			[(*i, control), (*i, if at.single { control } else { prompt })]
+		})
+		.collect();
 	for (i, at) in placed {
 		let f = &form.fields[i];
 		if !visible(i) || f.def.kind == FieldType::Group {
@@ -4158,7 +4196,12 @@ pub(super) fn entry(
 				clicked = Some(i);
 			}
 			let text = buf.get(i).map(String::as_str);
-			entry_error(ui, (id, i), f, text, extra, rect);
+			let others: Vec<Rect> = taken
+				.iter()
+				.filter(|(k, r)| *k != i || !r.intersects(rect.shrink(1.0)))
+				.map(|(_, r)| *r)
+				.collect();
+			entry_error(ui, (id, i), f, text, extra, (rect, &others));
 			bottom = bottom.max(control.min_rect().bottom());
 			ui.expand_to_include_rect(control.min_rect());
 		}
@@ -5184,6 +5227,22 @@ mod tests {
 		d.history.step(&mut e, false).unwrap();
 		assert_eq!(e.form.field("Middle"), Some(&original));
 		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn an_error_covers_no_other_question() {
+		let page = Rect::from_min_size(Pos2::ZERO, vec2(780.0, 1016.0));
+		let date = Rect::from_min_size(pos2(200.0, 100.0), vec2(120.0, 24.0));
+		let race = Rect::from_min_size(pos2(200.0, 130.0), vec2(300.0, 24.0));
+		let size = vec2(240.0, 16.0);
+		let at = |others: &[Rect]| {
+			Rect::from_min_size(note_place(page, date, size, others), size)
+		};
+		assert!(at(&[]).top() > date.bottom(), "under the box when there is room");
+		let beside = at(&[race]);
+		assert!(beside.left() > date.right() && !beside.intersects(race));
+		let sex = Rect::from_min_size(pos2(330.0, 100.0), vec2(200.0, 24.0));
+		assert!(at(&[race, sex]).bottom() < date.top(), "above");
 	}
 
 	#[test]

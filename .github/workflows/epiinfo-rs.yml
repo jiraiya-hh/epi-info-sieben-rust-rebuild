@@ -124,5 +124,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Epi Info Sieben $GITHUB_REF_NAME" \
+          # v0.2.2-rc1 and the like are for testers: never the latest release
+          case "$GITHUB_REF_NAME" in *-rc*) PRE="--prerelease" ;; *) PRE="" ;; esac
+          gh release create "$GITHUB_REF_NAME" out/* $PRE --repo "$GITHUB_REPOSITORY" --title "Epi Info Sieben $GITHUB_REF_NAME" \
             --notes "Independent project, not CDC: not made, endorsed or supported by the U.S. Centers for Disease Control and Prevention; Epi Info is CDC's trademark, used only to say where this work comes from (see NOTICE). Windows: unzip EpiInfoSieben-*-windows-portable.zip anywhere and run EpiInfoSieben.exe; nothing to install, no admin rights. macOS: unzip, drag Epi Info Sieben.app to Applications and open it. On macOS 15, if blocked, click Done, then System Settings → Privacy & Security → Open Anyway. Linux: untar and run ./install.sh (no root)."

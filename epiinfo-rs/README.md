@@ -41,6 +41,8 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 - With Properties open, one click on a question shows that question.
 - A duplicated question lands in free space. A long question wraps beside
   its answer box instead of running behind the box above.
+- In Enter, the reason beside a wrong value ("Not a real date…") no longer
+  covers the next question when there is room elsewhere.
 
 **All apps**
 - Start window: the tiles keep their descriptions with larger text, Tab
