@@ -561,7 +561,6 @@ Leave empty for all records,Deixe vazio para todos os registros,review
 Look inside,Ver conteúdo,review
 Matched sets (MATCHVAR),Conjuntos pareados (MATCHVAR),review
 More terms,Mais termos,review
-No data yet. Use READ to open a file; its variables appear here.,Ainda não há dados. Use READ para abrir um arquivo; suas variáveis aparecem aqui.,review
 "No data yet: READ a file and run, or type variable names.","Ainda não há dados: leia um arquivo com READ e execute, ou digite nomes de variáveis.",review
 No runs yet.,Nenhuma execução ainda.,review
 One graph per,Um gráfico por,review
@@ -1071,3 +1070,8 @@ Set up the base on the computer where PostgreSQL runs.,Configure a base no compu
 "Enter a database name, an administrator name and a clinic login of up to 63 bytes each.","Digite um nome de banco de dados, um administrador e um usuário de clínica de até 63 bytes cada.",review
 Enter a password for the clinic login.,Digite uma senha para o usuário da clínica.,review
 That PostgreSQL login already exists. Choose a new clinic login.,Esse usuário do PostgreSQL já existe. Escolha um novo usuário para a clínica.,review
+Read data…,Ler dados…,review
+Open a data file (READ). Ctrl+O,Abrir um arquivo de dados (READ). Ctrl+O,review
+No data yet. Use Read data… to open a file; its variables appear here.,Ainda não há dados. Use Ler dados… para abrir um arquivo; suas variáveis aparecem aqui.,review
+Clean,Limpeza,review
+Maps,Mapas,review

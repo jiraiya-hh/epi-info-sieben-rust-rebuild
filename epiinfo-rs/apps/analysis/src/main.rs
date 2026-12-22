@@ -84,33 +84,38 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Data",
 		&[
+			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
+			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID UNIQUE", "RELATE {lab.csv} <key>::<related_key>"),
+			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
+			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID APPEND", "MERGE {other.csv} <key>::<key>"),
+			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
+			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
+			(stack_dialog::LABEL, "Stack records from CSV or Excel files in order.", "READ {clinic_*.csv} SOURCE=Clinic FILL PROBLEMS=OUT", "READ {clinic_*.csv}"),
+		],
+	),
+	(
+		"Clean",
+		&[
 			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
 			("DUPLICATES", "List records that share the same variable values.", "DUPLICATES PatientID VisitDate", "DUPLICATES variable [variable ...] | DUPLICATES *"),
 			("ROUND", "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
 			("EXCELDATE", "Convert an Excel serial number to a date.", "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)", "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)"),
 			("CLEANNAMES", "Standardise variable names.", "CLEANNAMES", "CLEANNAMES"),
 			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
-			("READ", "Open a dataset.", "READ {data.csv}", "READ {data.csv}"),
-			(stack_dialog::LABEL, "Stack records from CSV or Excel files in order.", "READ {clinic_*.csv} SOURCE=Clinic FILL PROBLEMS=OUT", "READ {clinic_*.csv}"),
-			("RELATE", "Link records from another table.", "RELATE {lab.csv} ID::CaseID UNIQUE", "RELATE {lab.csv} <key>::<related_key>"),
-			("WRITE", "Save variables and records to a file.", "WRITE REPLACE \"Text\" {out.csv} *", "WRITE REPLACE \"Text\" {out.csv} *"),
-			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID APPEND", "MERGE {other.csv} <key>::<key>"),
-			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
-			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
 		],
 	),
 	(
 		"Variables",
 		&[
-			("KEEP", "Keep only the specified variables.", "KEEP Age Sex ILL\nKEEP Temp_*", "KEEP <variables>"),
-			("DROP", "Remove the specified variables.", "DROP Email HomePhone\nDROP *_D0", "DROP <variables>"),
-			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
 			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
 			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
 			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
 			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
 			("DESCRIBE", "Summarise every variable: missing values, spread and top values.", "DESCRIBE *\nDESCRIBE Age Weight BY Sex", "DESCRIBE *"),
+			("KEEP", "Keep only the specified variables.", "KEEP Age Sex ILL\nKEEP Temp_*", "KEEP <variables>"),
+			("DROP", "Remove the specified variables.", "DROP Email HomePhone\nDROP *_D0", "DROP <variables>"),
+			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
 			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
 			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
 		],
@@ -132,26 +137,30 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("GRAPH Bar", "Compare counts with horizontal bars.", "GRAPH Age GRAPHTYPE=\"Bar\"", "GRAPH <variable> GRAPHTYPE=\"Bar\""),
 			("GRAPH Line", "Connect values with a line.", "GRAPH Age GRAPHTYPE=\"Line\"", "GRAPH <variable> GRAPHTYPE=\"Line\""),
 			("GRAPH Pie", "Show each category as a share of the total.", "GRAPH Age GRAPHTYPE=\"Pie\"", "GRAPH <variable> GRAPHTYPE=\"Pie\""),
-			("GRAPH Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
 			("GRAPH Scatter", "Plot pairs of measurements.", "GRAPH X Y GRAPHTYPE=\"Scatter\"", "GRAPH X Y GRAPHTYPE=\"Scatter\""),
+			("GRAPH Box Plot", "Show the spread of a variable.", "GRAPH Age GRAPHTYPE=\"Box Plot\"", "GRAPH <variable> GRAPHTYPE=\"Box Plot\""),
 			("GRAPH Normal Q-Q", "Check whether a number follows a normal curve.", "GRAPH Age GRAPHTYPE=\"Normal Q-Q\"", "GRAPH <variable> GRAPHTYPE=\"Normal Q-Q\""),
+		],
+	),
+	(
+		"Maps",
+		&[
+			("MAP (areas)", "Shade areas by their counts.", "MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name", "MAP COUNT(<key>) <area> :: {~/Documents/EpiInfo/districts.kml} : <map_key>"),
+			("MAP (points)", "Plot locations on a map.", "MAP POINTS Latitude Longitude * Village", "MAP POINTS <latitude> <longitude> * <group>"),
+			("NEAREST", "Save the straight-line distance in km to the nearest facility.", r#"NEAREST DistKm NearestFacility = LAT LON :: {facilities.csv} FACILITYNAME="name""#, "NEAREST <distance> [<name>] = <latitude> <longitude> :: {facilities.csv} [FACILITYNAME=\"field\"]"),
+			("CLUSTERS", "Save a cluster number for cases linked by distance and date.", "CLUSTERS ClusterID = LAT LON ONSETDATE KM=1 DAYS=14", "CLUSTERS <output> = <latitude> <longitude> <date> KM=<km> DAYS=<days> [MINCASES=<count>]"),
 		],
 	),
 	(
 		"Statistics",
 		&[
 			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
-			("TABLE1", "Summarise selected variables in a Table 1.", "TABLE1 Age Sex Occupation FeverTemp BY ILL\nTABLE1 Age Sex BY ILL STATISTIC=MEDIAN PVALUE", "TABLE1 <variable> BY <group>"),
 			("FREQ", "Count the records for each value.", "FREQ Age", "FREQ <variable>"),
 			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
 			("MEANS", "Compare group averages.", "MEANS Age Sex", "MEANS <variable> GROUP"),
-			("TTEST", "Compare two measurements on the same records.", "TTEST Before After", "TTEST <first> <second>"),
 			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
 			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
-			("MAP (areas)", "Shade areas by their counts.", "MAP COUNT(ID) District :: {~/Documents/EpiInfo/districts.kml} : Name", "MAP COUNT(<key>) <area> :: {~/Documents/EpiInfo/districts.kml} : <map_key>"),
-			("NEAREST", "Save the straight-line distance in km to the nearest facility.", r#"NEAREST DistKm NearestFacility = LAT LON :: {facilities.csv} FACILITYNAME="name""#, "NEAREST <distance> [<name>] = <latitude> <longitude> :: {facilities.csv} [FACILITYNAME=\"field\"]"),
-			("CLUSTERS", "Save a cluster number for cases linked by distance and date.", "CLUSTERS ClusterID = LAT LON ONSETDATE KM=1 DAYS=14", "CLUSTERS <output> = <latitude> <longitude> <date> KM=<km> DAYS=<days> [MINCASES=<count>]"),
-			("MAP (points)", "Plot locations on a map.", "MAP POINTS Latitude Longitude * Village", "MAP POINTS <latitude> <longitude> * <group>"),
+			("TTEST", "Compare two measurements on the same records.", "TTEST Before After", "TTEST <first> <second>"),
 		],
 	),
 	(
@@ -171,6 +180,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("TYPEOUT", "Add a note to the output.", "TYPEOUT \"Note\"", "TYPEOUT \"Note\""),
 			("ROUTEOUT", "Send output to a report file.", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE"),
 			("CLOSEOUT", "Close the report file.", "CLOSEOUT", "CLOSEOUT"),
+			("TABLE1", "Summarise selected variables in a Table 1.", "TABLE1 Age Sex Occupation FeverTemp BY ILL\nTABLE1 Age Sex BY ILL STATISTIC=MEDIAN PVALUE", "TABLE1 <variable> BY <group>"),
 		],
 	),
 	(
@@ -1654,34 +1664,29 @@ impl App {
 		}
 	}
 
-	/// Left: the variables, then the command tree.
-	fn commands_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
-			ui.add_space(8.0);
+	/// Top: Read and the command menus, in a row that wraps when narrow.
+	fn command_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+		egui::Panel::top("command-bar").show(ui, |ui| {
+			ui.add_space(epi_ui::fonts::SPACE_S);
 			let mut insert = None;
-			let height = ui.available_height();
-			egui::Panel::top(("variables-panel", self.dataset.is_some()))
-				.resizable(self.dataset.is_some())
-				.default_size(if self.dataset.is_some() {
-					height * 0.55
-				} else {
-					72.0
-				})
-				.min_size(64.0)
-				.max_size((height - 96.0).max(64.0))
-				.show(ui, |ui| {
-					insert = self.variables_list(ui);
-				});
-			egui::ScrollArea::vertical().id_salt("commands-scroll").show(ui, |ui| {
-				let was_open = self.dialog.is_some();
-				command_tree(ui, &mut self.dialog, &mut insert);
-				if !was_open {
-					self.start_read_from_last();
-				}
-				if let Some((t, own_line)) = insert {
-					self.insert(ctx, &t, own_line);
-				}
-			});
+			let was_open = self.dialog.is_some();
+			ui.horizontal_wrapped(|ui| command_menus(ui, &mut self.dialog, &mut insert));
+			if !was_open {
+				self.start_read_from_last();
+			}
+			if let Some((t, own_line)) = insert {
+				self.insert(ctx, &t, own_line);
+			}
+			ui.add_space(epi_ui::fonts::SPACE_S);
+		});
+	}
+
+	/// Left: the dataset's variables, the whole height.
+	fn variables_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+		egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
+			if let Some((name, own_line)) = self.variables_list(ui) {
+				self.insert(ctx, &name, own_line);
+			}
 		});
 	}
 
@@ -1876,10 +1881,15 @@ impl App {
 		} else {
 			ui.add_space(8.0);
 			ui.label(egui::RichText::new(tr(
-				"No data yet. Use READ to open a file; its variables appear here.",
+				"No data yet. Use Read data… to open a file; its variables appear here.",
 			))
 			.small()
 			.weak());
+			ui.add_space(epi_ui::fonts::SPACE);
+			if ui.button(tr("Read data…")).clicked() {
+				self.dialog = Dialog::for_command("READ");
+				self.start_read_from_last();
+			}
 		}
 		insert
 	}
@@ -2142,7 +2152,8 @@ impl eframe::App for App {
 			);
 			ui.add_space(4.0);
 		});
-		self.commands_panel(ui, &ctx);
+		self.command_bar(ui, &ctx);
+		self.variables_panel(ui, &ctx);
 
 		self.editor_panel(ui, &ctx);
 
@@ -2353,22 +2364,43 @@ fn ask_body(
 	(done, enter)
 }
 
-/// The command tree as Epi Info 7 shows it: folders of commands named in
-/// words (Frequencies, Linear Regression…). Graphs has a folder of its own,
-/// one entry per chart type (Epi Info 7 has a single Graph entry). The
-/// commands themselves stay in capitals, in the dialogs and the program.
-fn command_tree(
+/// Groups shown together under one "More" menu, each under its own
+/// Epi Info 7 heading: they hold only one or two commands each.
+const MORE_GROUPS: &[&str] = &["User-Defined Commands", "User Interaction", "Options"];
+
+/// The command bar: Read first (every analysis starts with it), then one
+/// menu per Epi Info 7 command folder, named in words (Frequencies, Linear
+/// Regression…). Graphs has a menu of its own, one entry per chart type;
+/// Clean and Maps gather commands Sieben adds. The commands themselves stay
+/// in capitals, in the dialogs and the program.
+fn command_menus(
 	ui: &mut egui::Ui,
 	dialog: &mut Option<Dialog>,
 	insert: &mut Option<(String, bool)>,
 ) {
-	for (group, cmds) in COMMANDS {
-		ui.add_space(6.0);
-		egui::CollapsingHeader::new(egui::RichText::new(tr(group)).strong())
-			.id_salt(*group)
-			.default_open(true)
-			.show(ui, |ui| command_group(ui, cmds, dialog, insert));
+	if epi_ui::primary_button(ui, tr("Read data…"))
+		.on_hover_text(tr("Open a data file (READ). Ctrl+O"))
+		.clicked()
+		|| (dialog.is_none()
+			&& ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)))
+	{
+		*dialog = Dialog::for_command("READ");
 	}
+	ui.add_space(epi_ui::fonts::SPACE_S);
+	for (group, cmds) in COMMANDS.iter().filter(|(g, _)| !MORE_GROUPS.contains(g)) {
+		ui.menu_button(tr(group), |ui| command_group(ui, cmds, dialog, insert));
+	}
+	ui.menu_button(tr("More"), |ui| {
+		for (i, (group, cmds)) in
+			COMMANDS.iter().filter(|(g, _)| MORE_GROUPS.contains(g)).enumerate()
+		{
+			if i > 0 {
+				ui.separator();
+			}
+			ui.label(egui::RichText::new(tr(group)).strong());
+			command_group(ui, cmds, dialog, insert);
+		}
+	});
 }
 
 /// What Epi Info 7's command tree calls a command (user guide ch. 9).
@@ -2431,49 +2463,54 @@ fn tree_name(label: &str) -> &str {
 	}
 }
 
-/// One group of the command tree: a click opens the command's dialog, or
-/// inserts its template when it has none.
+/// One command menu: a click opens the command's dialog, or inserts its
+/// template when it has none. Commands Sieben adds carry a NEW mark;
+/// Epi Info 7 commands Sieben extends say so in their hover help.
 fn command_group(
 	ui: &mut egui::Ui,
 	cmds: &[Command<'_>],
 	dialog: &mut Option<Dialog>,
 	insert: &mut Option<(String, bool)>,
 ) {
+	ui.set_min_width(240.0);
 	for (label, help, example, template) in cmds {
 		let name = tree_name(label);
-		let row = ui.selectable_label(false, tr(name)).on_hover_ui(|ui| {
-			ui.label(tr(help));
-			ui.monospace(*example);
-		});
-		new_badge(ui, &row, name);
+		let note = NOT_IN_EPI_INFO_7.iter().find(|(n, _)| *n == name).map(|(_, h)| *h);
+		let added = note.is_some_and(|h| h.starts_with(ADDED_IN_SIEBEN));
+		let row = ui.add(egui::Button::selectable(false, menu_label(ui, tr(name), added)))
+			.on_hover_ui(|ui| {
+				ui.label(tr(help));
+				ui.monospace(*example);
+				if let Some(note) = note {
+					ui.label(egui::RichText::new(tr(note)).small().weak());
+				}
+			});
 		if row.clicked() {
 			match Dialog::for_command(label) {
 				Some(d) => *dialog = Some(d),
 				None => *insert = Some((template.to_string(), true)),
 			}
+			ui.close();
 		}
 	}
 }
 
-fn new_badge(ui: &mut egui::Ui, row: &egui::Response, name: &str) {
-	let Some((_, hover)) = NOT_IN_EPI_INFO_7.iter().find(|(label, _)| *label == name) else {
-		return;
-	};
-	let mut font = egui::TextStyle::Body.resolve(ui.style());
-	font.size *= 0.75;
-	font.family = egui::FontFamily::Name(epi_ui::fonts::BOLD.into());
-	let color = ui.visuals().hyperlink_color;
-	let badge = ui.painter().layout_no_wrap(tr("NEW").to_owned(), font, color);
-	let right = ui.max_rect().right() - 2.0;
-	let rect = egui::Rect::from_min_size(
-		egui::pos2(right - badge.size().x, row.rect.center().y - badge.size().y / 2.0),
-		badge.size(),
-	);
-	if rect.left() > row.rect.right() {
-		ui.painter().galley(rect.min, badge, color);
-		ui.interact(rect, row.id.with("new"), egui::Sense::hover())
-			.on_hover_text(tr(hover));
+/// A menu row's text, with a small NEW mark after commands Sieben adds.
+fn menu_label(ui: &egui::Ui, name: &str, added: bool) -> egui::text::LayoutJob {
+	let mut job = egui::text::LayoutJob::default();
+	let body = egui::TextStyle::Body.resolve(ui.style());
+	job.append(name, 0.0, egui::TextFormat::simple(body.clone(), ui.visuals().text_color()));
+	if added {
+		let mut font = body;
+		font.size *= 0.75;
+		font.family = egui::FontFamily::Name(epi_ui::fonts::BOLD.into());
+		let format = egui::TextFormat {
+			valign: egui::Align::Center,
+			..egui::TextFormat::simple(font, ui.visuals().hyperlink_color)
+		};
+		job.append(tr("NEW"), epi_ui::fonts::SPACE_S, format);
 	}
+	job
 }
 
 /// The variables whose names contain `filter` (lower case), one per row;

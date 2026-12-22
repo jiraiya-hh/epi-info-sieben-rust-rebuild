@@ -112,8 +112,8 @@ mod tests {
 	use crate::{dialogs::Dialog, COMMANDS, NOT_IN_EPI_INFO_7};
 
 	#[test]
-	fn cleaning_commands_have_dialogs_in_data() {
-		let (_, commands) = COMMANDS.iter().find(|(group, _)| *group == "Data").unwrap();
+	fn cleaning_commands_have_dialogs_in_clean() {
+		let (_, commands) = COMMANDS.iter().find(|(group, _)| *group == "Clean").unwrap();
 		for label in ["CLEANNAMES", "REMOVE EMPTY", "DUPLICATES", "EXCELDATE", "ROUND"] {
 			assert!(commands.iter().any(|(key, ..)| *key == label), "{label}");
 			let dialog = Dialog::for_command(label).unwrap();
