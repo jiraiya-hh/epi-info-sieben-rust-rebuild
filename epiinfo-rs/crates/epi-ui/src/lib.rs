@@ -28,7 +28,7 @@ pub fn viewport() -> eframe::egui::ViewportBuilder {
 		.with_app_id("epi-info")
 }
 
-/// The one-line egret that writes "epi" (user01's drawing), `height` points
+/// The one-line egret that writes "epi" (the owner's drawing), `height` points
 /// tall, in the theme's title colour. The picture is a white mask; the tint
 /// gives it its colour, so it reads in light and dark themes alike.
 pub fn line_logo(ui: &mut eframe::egui::Ui, height: f32) -> eframe::egui::Response {

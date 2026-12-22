@@ -1,7 +1,7 @@
 # Brand pictures
 
 For the GitHub page and link previews. The little egret is the app icon
-(`packaging/linux/icons/`); the one-line egret that writes "epi" is by user01
+(`packaging/linux/icons/`); the one-line egret that writes "epi" is by the owner
 (`crates/epi-ui/assets/app-icon/epi-line-logo.png`, a white mask), here
 tinted in the theme blue (#1F4F9A) and, for dark pages, the dark theme's
 title blue.

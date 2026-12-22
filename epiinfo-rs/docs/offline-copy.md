@@ -61,7 +61,7 @@ blank or equal save times, a stopped server, a changed form and a safe update.
 Fail midway to check rollback. Lose the commit reply and retry. Check the
 backup, the excluded cases and that the saved address contains no password.
 
-**Decisions (user01, 22 December 2026)**
+**Decisions (the owner, 22 December 2026)**
 
 - **The base sorts out conflicts.** In the same send transaction, write one
   row per conflict to a server table (`SiebenConflicts`: GlobalRecordId,
