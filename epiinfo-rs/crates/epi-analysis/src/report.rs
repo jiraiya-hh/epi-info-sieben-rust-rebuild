@@ -1928,7 +1928,7 @@ pub fn attack_rates(
 				rate(r.ill_unexposed, r.total_unexposed),
 				r.risk_ratio.value.map_or("-".into(), |v| format!("{v:.2}")),
 				ci(&r.risk_ratio),
-				if r.p.is_nan() { "-".into() } else { format!("{:.4}", r.p) },
+				if r.p.is_nan() { "-".into() } else { epi_stats::format_p(r.p) },
 			]
 		})
 		.collect();
