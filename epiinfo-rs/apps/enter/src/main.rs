@@ -1641,14 +1641,6 @@ Backup file: {}",
 			}
 			ui.separator();
 			self.tool_buttons(ui);
-			if changed {
-				ui.label(egui::RichText::new("● not saved")
-					.small()
-					.color(ui.visuals().warn_fg_color));
-			}
-			if !changed && in_record {
-				ui.label(tr("Saved"));
-			}
 			if deleted {
 				ui.label(egui::RichText::new("DELETED")
 					.strong()
@@ -5657,7 +5649,8 @@ mod tests {
 		model::create_demo(&path).unwrap();
 		let mut app = App::new(Some(path.display().to_string()), None, None);
 		app.forms.push("A second form".into()); // so the form list is there too
-		for wide in [1280.0, 1100.0] {
+		// the last two: Large and Larger text in that window
+		for wide in [1280.0, 1100.0, 1066.0, 914.0] {
 			let ctx = egui::Context::default();
 			epi_ui::fonts::install_for_forms(&ctx);
 			ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
@@ -5675,8 +5668,62 @@ mod tests {
 				}));
 			}
 			let (design, help) = (at[tr("Design form")], at[tr("Help")]);
-			assert!(design.right() + 8.0 < help.left(), "{wide}: {design:?} {help:?}");
+			let apart = design.right() + 8.0 < help.left() || design.bottom() < help.top();
+			assert!(apart && design.right() < wide, "{wide}: {design:?} {help:?}");
 		}
+	}
+
+	/// At the normal window size the page stays beside Properties, and a copy
+	/// of Age keeps clear of the CDC logo in the page's picture.
+	#[test]
+	fn the_ecoli_page_leaves_properties_and_the_logo_clear() {
+		let Some(samples) = std::env::var_os("EPI_SAMPLES") else { return };
+		let dir = tempfile::tempdir().unwrap();
+		let mdb = std::path::Path::new(&samples).join("EColi/EColi.mdb");
+		let path = dir.path().join("e.db");
+		drop(Project::import_mdb(&mdb, &path).unwrap());
+		let mut app =
+			App::new(Some(path.display().to_string()), Some("FoodHistory".into()), None);
+		app.mode = Mode::Design;
+		app.designer.arrange = true;
+		let text = |s: &egui::epaint::ClippedShape, words: &str| {
+			matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == words)
+		};
+		// 1280 points, and what is left of them with larger text
+		for wide in [1280.0, 1120.0, 1000.0] {
+			let ctx = egui::Context::default();
+			epi_ui::fonts::install_for_forms(&ctx);
+			ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+			app.designer.panel = false;
+			let mut shapes = Vec::new();
+			for n in 0..40 {
+				if n == 4 {
+					app.designer.panel = true; // Properties clicked
+				}
+				let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(wide, 800.0));
+				let input = egui::RawInput {
+					screen_rect: Some(screen),
+					time: Some(f64::from(n) / 60.0),
+					..Default::default()
+				};
+				let mut out = ctx.run_ui(input, |ui| app.design_view(ui));
+				out.textures_delta.clear();
+				shapes = out.shapes;
+			}
+			let panel = shapes.iter().rfind(|s| text(s, tr("Properties"))).unwrap();
+			let egui::Shape::Text(heading) = &panel.shape else { unreachable!() };
+			let page = shapes.iter().find(|s| text(s, "First Name")).unwrap();
+			let (page, left) = (page.clip_rect, heading.pos.x);
+			assert!(page.right() <= left, "{wide}: {page:?} covers Properties at {left}");
+		}
+
+		let e = app.entry.as_mut().unwrap();
+		let age = e.form.field("Age").unwrap();
+		let page_id = age.page_id;
+		app.designer.selected = vec![age.field_id];
+		canvas::duplicate(e, &mut app.designer, page_id).unwrap();
+		let copy = app.designer.selected[0];
+		assert!(!canvas::covers_picture(&e.form, page_id, copy), "the logo is covered");
 	}
 
 	/// CDC's E. coli form (EPI_SAMPLES) is tight round its DOB: the message

@@ -330,10 +330,13 @@ impl App {
 	/// every point, so the same window would lose the descriptions).
 	fn room_for_tiles(&mut self, ctx: &egui::Context) {
 		let zoom = ctx.zoom_factor();
-		if self.sized == Some(zoom) {
+		let changed = self.seen.replace(zoom) != Some(zoom);
+		if self.sized == Some(zoom) && !changed {
 			return;
 		}
-		if self.seen.replace(zoom) != Some(zoom) {
+		if changed {
+			// size it anew even when it had this text size before
+			self.sized = None;
 			ctx.request_repaint();
 			return;
 		}
@@ -858,6 +861,24 @@ mod tests {
 		for _ in 0..3 {
 			assert!(!frame(egui::vec2(1440.0, 900.0), true), "full screen is not shrunk");
 		}
+		for _ in 0..3 {
+			frame(START_SIZE, false); // a normal window at Normal
+		}
+		// Larger and Normal again in full screen, then out of it and Larger
+		for zoom in [1.2, 1.0] {
+			ctx.set_zoom_factor(zoom);
+			for _ in 0..3 {
+				assert!(!frame(egui::vec2(1440.0, 900.0), true));
+			}
+		}
+		for _ in 0..3 {
+			assert!(!frame(START_SIZE, false), "back at the right size");
+		}
+		ctx.set_zoom_factor(1.2);
+		let asked: Vec<bool> = [START_SIZE, START_SIZE / 1.2, START_SIZE / 1.2]
+			.map(|size| frame(size, false))
+			.to_vec();
+		assert!(asked.contains(&true), "{asked:?}");
 	}
 
 	#[test]

@@ -65,7 +65,10 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 - Earliest/Latest limits written 01-15-2011, as Epi Info 7 saves them, are
   understood and kept to.
 - With Properties open, one click on a question shows that question.
-- A duplicated question lands in free space. A long question wraps beside
+- The page no longer covers part of Properties in a small window or with
+  larger text, nor Help the "Design form" button: what does not fit takes a
+  second row.
+- A duplicated question lands in free space, clear of pictures too. A long question wraps beside
   its answer box instead of running behind the box above.
 - In Enter, the reason beside a wrong value ("Not a real date…") no longer
   covers the next question when there is room elsewhere.

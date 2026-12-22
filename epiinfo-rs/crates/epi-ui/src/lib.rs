@@ -99,20 +99,40 @@ pub fn app_bar_with_tools(
 	tools: impl FnOnce(&mut eframe::egui::Ui),
 ) {
 	use eframe::egui;
-	ui.horizontal(|ui| {
+	let right = ui.max_rect().right();
+	let menus = |ui: &mut egui::Ui| {
+		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+			fonts::display_menu(ui);
+			options::menus_with_tools(ui, tools);
+			let wide = ui.max_rect().right() - ui.cursor().right();
+			let before = ui.data_mut(|m| {
+				let before = m.get_temp::<f32>(menus_id());
+				m.insert_temp(menus_id(), wide);
+				before
+			});
+			if before.is_none_or(|w| (w - wide).abs() > 0.5) {
+				ui.ctx().request_repaint();
+			}
+		});
+	};
+	let own_row = ui.horizontal(|ui| {
 		let heading_size = egui::TextStyle::Heading.resolve(ui.style()).size;
 		line_logo(ui, heading_size).on_hover_text(env!("CARGO_PKG_VERSION"));
 		ui.label(egui::RichText::new("Epi Info Sieben ·").weak().small());
 		ui.heading(name);
 		ui.add_space(fonts::SPACE_L);
 		left(ui);
-		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-			fonts::display_menu(ui);
-			options::menus_with_tools(ui, tools);
-			let menus = ui.max_rect().right() - ui.cursor().right();
-			ui.data_mut(|m| m.insert_temp(menus_id(), menus));
-		});
+		// with larger text or a small window they may not fit in this row
+		let wide = ui.data(|m| m.get_temp::<f32>(menus_id())).unwrap_or(0.0);
+		if ui.cursor().left() + wide > right {
+			return Some(menus);
+		}
+		menus(ui);
+		None
 	});
+	if let Some(menus) = own_row.inner {
+		ui.horizontal(menus);
+	}
 }
 
 fn menus_id() -> eframe::egui::Id {

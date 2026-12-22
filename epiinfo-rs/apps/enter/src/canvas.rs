@@ -558,26 +558,80 @@ fn picture(ctx: &egui::Context, bytes: &[u8]) -> Result<egui::TextureHandle, Str
 	if let Some(r) = ctx.data(|d| d.get_temp::<Result<egui::TextureHandle, String>>(id)) {
 		return r;
 	}
-	let r = image::load_from_memory(bytes)
-		.map_err(|_| tr("This picture could not be read (PNG or JPEG).").to_string())
-		.map(|img| {
-			let img = if img.width() > 2400 || img.height() > 2400 {
-				img.thumbnail(2400, 2400)
-			} else {
-				img
-			};
-			let rgba = img.to_rgba8();
-			ctx.load_texture(
-				format!("background{}", h.finish()),
-				egui::ColorImage::from_rgba_unmultiplied(
-					[rgba.width() as usize, rgba.height() as usize],
-					rgba.as_raw(),
-				),
-				Default::default(),
-			)
-		});
+	let r = decoded(bytes).map(|rgba| {
+		ctx.load_texture(
+			format!("background{}", h.finish()),
+			egui::ColorImage::from_rgba_unmultiplied(
+				[rgba.width() as usize, rgba.height() as usize],
+				rgba.as_raw(),
+			),
+			Default::default(),
+		)
+	});
 	ctx.data_mut(|d| d.insert_temp(id, r.clone()));
 	r
+}
+
+fn decoded(bytes: &[u8]) -> Result<image::RgbaImage, String> {
+	let img = image::load_from_memory(bytes)
+		.map_err(|_| tr("This picture could not be read (PNG or JPEG).").to_string())?;
+	let large = img.width() > 2400 || img.height() > 2400;
+	Ok(if large { img.thumbnail(2400, 2400) } else { img }.to_rgba8())
+}
+
+#[cfg(test)]
+pub(super) fn covers_picture(form: &Form, page_id: i64, field_id: i64) -> bool {
+	let _z = unzoomed();
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(form));
+	let background = form.pages.iter().find(|p| p.page_id == page_id);
+	let ink = picture_ink(page, background.and_then(|p| p.background.as_ref()));
+	assert!(!ink.is_empty(), "this page has a picture");
+	let placed = page_fields(form, page_id, page);
+	let (_, at) = placed.iter().find(|(i, _)| form.fields[*i].field_id == field_id).unwrap();
+	ink.iter().any(|r| r.shrink(1.0).intersects(at.rect()))
+}
+
+/// Where the page's picture shows something (a logo, a printed line), in page
+/// pixels at 100%: what differs from the paper, the colour of its last corner.
+fn picture_ink(page: Rect, background: Option<&Background>) -> Vec<Rect> {
+	const CELL: u32 = 8;
+	let Some(bg) = background else { return Vec::new() };
+	let Some(img) = bg.image.as_deref().and_then(|b| decoded(b).ok()) else {
+		return Vec::new();
+	};
+	let (w, h) = img.dimensions();
+	let size = vec2(w as f32, h as f32);
+	let at = match bg.layout.to_ascii_lowercase().as_str() {
+		"tile" => return Vec::new(), // a pattern, not something to keep clear
+		"stretch" => page,
+		"center" => Rect::from_center_size(page.center(), size),
+		_ => Rect::from_min_size(page.min, size),
+	};
+	let paper = *img.get_pixel(w - 1, h - 1);
+	let inked = |x: u32, y: u32| {
+		let p = img.get_pixel(x, y);
+		p[3] > 24 && (paper[3] <= 24 || (0..3).any(|c| p[c].abs_diff(paper[c]) > 24))
+	};
+	let full = |x: u32, y: u32| {
+		(y..(y + CELL).min(h)).any(|y| (x..(x + CELL).min(w)).any(|x| inked(x, y)))
+	};
+	let scale = at.size() / size;
+	let mut ink: Vec<Rect> = Vec::new();
+	for y in (0..h).step_by(CELL as usize) {
+		for x in (0..w).step_by(CELL as usize).filter(|x| full(*x, y)) {
+			let cell = Rect::from_min_size(
+				at.min + vec2(x as f32, y as f32) * scale,
+				Vec2::splat(CELL as f32) * scale,
+			);
+			match ink.last_mut() {
+				Some(run) if run.top() == cell.top() && run.right() + 0.5 >= cell.left() => {
+					run.max.x = cell.right();
+				}
+				_ => ink.push(cell),
+			}
+		}
+	}
+	ink
 }
 
 /// A group box: a frame with its title on the top edge, as Windows draws
@@ -1248,8 +1302,21 @@ fn paste_fields(
 			};
 			let (groups, others) = (rects(groups), rects(others));
 			let step = d.grid.size.max(2.0);
-			free_offset(page, bounds, step, &others, &groups)
-				.filter(|_| beside)
+			let background = e
+				.form
+				.pages
+				.iter()
+				.find(|p| p.page_id == page_id)
+				.and_then(|p| p.background.as_ref());
+			let free = || {
+				// clear of the page's picture too, unless it fills the page
+				let ink = picture_ink(page, background);
+				let all = [others.as_slice(), ink.as_slice()].concat();
+				free_offset(page, bounds, step, &all, &groups)
+					.or_else(|| free_offset(page, bounds, step, &others, &groups))
+			};
+			beside.then(free)
+				.flatten()
 				.unwrap_or_else(|| copy_offset(page, bounds, step, beside))
 		},
 		|p| p - bounds.min,
@@ -2897,12 +2964,17 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		}
 		d.tabs = Tabs { page: Some(page_id), ..Default::default() };
 	}
+	// a row that is too wide must not push the page over Properties
+	let region = ui.available_rect_before_wrap();
 	toolbar(ui, e, d, page_id);
 	format_dialog(ui, e, d, page_id);
 	tab_hint(ui, d);
 	if !d.message.is_empty() {
 		ui.label(&d.message);
 	}
+	let mut region = region.intersect(ui.available_rect_before_wrap());
+	region.min.y = ui.cursor().top();
+	let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(region));
 	let paper = page_size(&e.form);
 	zoom_input(ui, d, paper);
 	let z = d.zoom.scale(paper, ui.available_size());
@@ -3080,7 +3152,7 @@ fn keyboard_fields(form: &Form, d: &Designer, page_id: i64) -> Vec<FieldDef> {
 		.collect()
 }
 
-fn duplicate(e: &mut Entry, d: &mut Designer, page_id: i64) -> Result<(), epi_data::DataError> {
+pub(super) fn duplicate(e: &mut Entry, d: &mut Designer, page_id: i64) -> Result<(), epi_data::DataError> {
 	let defs = keyboard_fields(&e.form, d, page_id);
 	paste_fields(e, d, page_id, None, Some(&defs))
 }
@@ -3380,7 +3452,7 @@ fn free_spot(form: &Form, page_id: i64) -> Pos2 {
 }
 
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
-	ui.horizontal(|ui| {
+	ui.horizontal_wrapped(|ui| {
 		ui.heading(&e.form.pages[d.page].name);
 		if ui
 			.button(tr("+ Add field"))
