@@ -146,8 +146,14 @@ percentiles by WHO 2006, WHO 2007, CDC 2000 or NCHS.
 Left out on purpose, since this is a local, offline tool: web surveys and
 the Android app; server databases other than PostgreSQL (read REDCap's CSV
 export); writing Access files (they are read; new data goes to SQLite,
-CSV or Excel); Windows DLL calls. Not yet: the Data Packager and
-translations.
+CSV or Excel); Windows DLL calls.
+
+**Languages.** Tools → Options → Language shows Sieben in English,
+Español, Français or Português. Where Epi Info 7 has its own wording, Sieben
+uses it. The rest, about 60% of the newer text (marked `review` in
+`crates/epi-ui/assets/lang/*.csv`), is our own wording and has not been
+checked by a native speaker; the project cannot arrange that review.
+Corrections are welcome.
 
 ## Pictures
 
