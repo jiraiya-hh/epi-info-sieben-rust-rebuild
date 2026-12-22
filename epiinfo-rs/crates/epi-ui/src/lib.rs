@@ -100,6 +100,9 @@ pub fn app_bar_with_tools(
 ) {
 	use eframe::egui;
 	ui.horizontal(|ui| {
+		let heading_size = egui::TextStyle::Heading.resolve(ui.style()).size;
+		line_logo(ui, heading_size).on_hover_text(env!("CARGO_PKG_VERSION"));
+		ui.label(egui::RichText::new("Epi Info Sieben ·").weak().small());
 		ui.heading(name);
 		ui.add_space(fonts::SPACE_L);
 		left(ui);
