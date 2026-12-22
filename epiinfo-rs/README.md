@@ -17,92 +17,69 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next release notes (draft)
+## Release notes for 0.2.0
 
-- In Enter, take a local copy of a shared form with or without its records and keep entering data offline.
-- Preview new and changed records before backing up and sending them. The copy shows the base’s sending hours and keeps records pending when the server is unreachable.
-- The server keeps its own version of conflicting records and saves both versions for the base to review.
-- Review conflicting clinic records side by side in Enter and choose which version to keep.
-- Update a local form from the server with a backup while keeping its records and pending edits.
-- Set the sending hours shown to clinics from the shared project in Enter.
-- Set up this computer as the base from Create Forms and copy a shared-project address for clinics.
-- The user guide walks the base and clinic staff through setup, offline entry, and conflict review.
+Work offline at a clinic and send records to the base later; combine
+clinic files; make a Table 1; reshape and clean data; connect to a shared
+server with encryption; lay out forms faster. Plus every fix from the
+0.1.20 Mac test.
 
-- PostgreSQL connections to another computer use rustls encryption by default and stop if the server refuses encryption. Localhost and Unix sockets keep their local defaults.
-- Use **Security** in Create Forms, Enter, Analysis and Dashboard to choose encryption and, if needed, a server certificate check.
-- PostgreSQL connections to Tailscale IP addresses and names that resolve only to those addresses use Tailscale encryption by default. The Security control also offers PostgreSQL TLS.
-- Saved and recent PostgreSQL addresses keep their security settings. Passwords are left out of saved addresses and recent projects.
+**Clinics and the base (shared PostgreSQL projects)**
+- *Take a local copy* of a shared form in Enter, with or without its
+  records, and keep entering with no internet. *Send to the server* shows
+  a preview (new, changed, needing a check), backs up, and sends in one
+  step: all or nothing. Sending twice never doubles a record.
+- When a record changed at both the clinic and the base, the base keeps
+  its version and lists it. The base compares both side by side and
+  chooses. The base can set sending hours that every clinic sees.
+- *Update the local form* brings a changed form to the clinic and keeps
+  its records and unsent edits.
+- *Set up this computer as the base* (Create Forms) makes the database, a
+  clinic login with only the rights it needs, and shows the address to
+  give clinics.
+- Connections to another computer are encrypted by default (choose under
+  **Security**). Tailscale addresses count as encrypted. Passwords are no
+  longer kept in saved addresses or the recent list.
+- The guide has step-by-step pages for the base, the clinic and checking
+  clinic records.
 
-- The Analysis guide explains the Relate and Merge dialogs, and the command reference links Analysis tasks to their R counterparts.
-- Coming from R covers Analysis commands, their R counterparts and how to join two files.
+**Analysis**
+- `TABLE1 Age Sex BY Ill` makes the summary table of a paper: n (%) or
+  mean (SD) / median [IQR] by group, optional p-values; numbers checked
+  against R gtsummary.
+- Combine files: `READ {clinic_*.xlsx} SOURCE=Clinic` stacks files with the
+  same columns, skips empty and repeated heading rows, and lists rows that
+  look shifted instead of guessing. A dialog does it with buttons.
+- `RESHAPE LONG|WIDE`, `KEEP`, `DROP`, `RENAME`; `CLEANNAMES`,
+  `REMOVE EMPTY`, `DUPLICATES`, `EXCELDATE()` (each with a dialog).
+- Dates: `DMY`, `MDY`, `YMD`, `FLOORDATE`, `ADDMONTHS`, `WEEKDAY`,
+  `QUARTER`, and `FORMAT` patterns such as `dd mmm yyyy`.
+- `RELATE` names unmatched keys and warns when a lookup key repeats
+  (`UNIQUE` stops); `MERGE ... APPEND` lists skipped keys. Merge and Relate
+  have dialogs.
+- Large stratified `TABLES` are fast (400,000 rows in well under a second);
+  exact limits for big tables only with `EXACT=ON`. Stop now interrupts a
+  running calculation. Wide numbers in REGRESS, LOGISTIC and MEANS keep a
+  space.
+- New page: [Coming from R](docs/coming-from-r.md), each command next to
+  its R function.
 
-- Choose Fit page in the Form Designer zoom list to see the whole page.
+**Form Designer**
+- Arrange: line up, space evenly, same width or height (it names the
+  reference box). Arrow keys nudge, Shift+arrow by a grid step. Ctrl+C,
+  Ctrl+V, Ctrl+D. Ungroup. Undo for a just-added question. Fit page.
 
-- The canvas shows a drag-selection hint when no questions are selected.
-
-- On the Form Designer canvas, use Ctrl+C to copy questions, Ctrl+V to paste them, and Ctrl+D to duplicate them nearby.
-
-- Group titles show a move cursor and outline the fields that move with them. Use Ungroup in Arrange or the right-click menu to remove the box and keep its questions in place.
-
-- In the Form Designer canvas, arrow keys nudge the selection by one page pixel, and Shift+arrow moves it one grid step.
-
-- Undo and Redo can remove and restore a just-added question in the Form Designer when it has no data or rules.
-
-- In the Form Designer, Arrange lines up selected fields, spaces them evenly, and matches their box sizes.
-
-- The Analysis Data group has dialogs for Clean names, Remove empty records and variables, Find duplicates, Convert Excel dates and Round numbers.
-
-- The command reference documents that ROUND rounds halfway values away from zero, as Epi Info 7 does.
-
-- EXCELDATE converts Excel 1900-system serial numbers to dates.
-
-- DUPLICATES lists repeated records in groups and reports how many records each group contains.
-
-- REMOVE EMPTY drops entirely missing records and variables and reports both counts.
-
-- CLEANNAMES standardises variable names and shows the old and new names.
-
-- REGRESS, LOGISTIC and MEANS keep wide numbers separated in their reports.
-- Stop interrupts running TABLES, MEANS and regression calculations.
-- Large stratified TABLES run faster and show Mantel–Haenszel limits by default. EXACT=ON requests exact adjusted odds-ratio limits.
-- Combine files stacks CSV and Excel records in file order, with an optional source column.
-- Combine files checks headings and types, reports rows that need review, and can save a problem list to Excel.
-- MERGE APPEND lists records skipped because their keys already exist.
-- RELATE warns about repeated lookup keys, lists unmatched keys and offers UNIQUE to stop on repeats.
-- The Merge and Relate dialogs let you choose keys from both files.
-- DMY, MDY and YMD read dates in a specified order.
-- FLOORDATE starts a week, month, quarter or year.
-- ADDMONTHS shifts a date by whole months and clamps to the last day when needed.
-- WEEKDAY and QUARTER return the weekday and calendar quarter numbers.
-- FORMAT accepts custom date and time patterns such as dd mmm yyyy.
-- Analysis RESHAPE LONG and WIDE move repeated measurements between columns and rows.
-- Analysis KEEP, DROP and RENAME change variables in the working dataset for the session.
-- TABLE1 shows a chi-square p-value with a footnote when Fisher’s exact test exceeds its work limit.
-
-- Enter restores saved field positions, labels and group boxes when opening older projects.
-- Enter flags impossible dates when you leave the box on both form layouts.
-- On macOS, Cmd-Q uses the same close checks as the window button, and Cmd-W works with a Dashboard button focused.
-- Dashboard asks about unsaved changes when closing on macOS.
-- Dashboard web pages show the same exact 95% frequency limits as the cards.
-- Create Forms imports spreadsheet field limits from Min/Max, Lower/Upper or Range.
-- Create Forms imports simple Show only if rules from questionnaires.
-- The spreadsheet preview lists unused headings and skipped conditions.
-- Enter, Design form, Dashboard line lists, DISPLAY DBVARIABLES and DESCRIBE follow the Display date order.
-- DESCRIBE rounds the numeric summary to four decimal places so long Float values leave room for the histogram.
-- Hover over a facility square in Analysis or Dashboard maps to see its name.
-- Defined variables puts the Longitude picker on its own row so it fits the panel.
-- Dashboard controls wrap at narrow widths and leave room for the record count.
-- Dashboard web pages show the first 50 line-list records, count the remaining records, and wrap long values.
-- Dashboard web pages keep chart cards together when printed.
-- DESCRIBE trims trailing zeros from means as it does for quartiles.
-- Enter keeps inline checkbox labels on one line.
-- Enter fits text inside short imported input boxes.
-- Enter fits coordinate values to their box width while the field is idle.
-- Enter shows a close icon on the post-import notice.
-- Design form keeps long prompts visible when they overlap their inputs.
-- Design form highlights fields selected in the outline and brings them into view.
-- Analysis gives the program hint its own row above the editor.
-- Analysis TABLE1 summarises selected variables overall and by group, with optional p-values.
+**Fixes from the Mac test**
+- Projects made by older versions keep their layout in Enter. An
+  impossible date (31/02/2020) is marked when you leave the box.
+- Cmd-Q asks about unsaved work; the Dashboard asks too. Dashboard web
+  pages show the same confidence limits as the screen, print 50 line-list
+  rows with a count of the rest, and keep charts whole.
+- Excel-to-form keeps Min/Max, Range and simple "Show only if" rules and
+  lists what it could not use.
+- Dates look the same everywhere; DESCRIBE rounds its numbers; facility
+  names show on map hover; many layout fixes in Enter, Design form and
+  Analysis.
 
 ## Release notes for 0.1.20
 
@@ -127,45 +104,6 @@ Epi Info 7, and make several forms from one workbook.
   form per sheet: tick the sheets, name the forms. Empty sheets are skipped.
 - The Form Designer's Properties panel can be dragged narrower or wider;
   its long rows wrap.
-
-## Release notes for 0.1.19
-
-A Dashboard you can arrange, epidemiology on the map, and a quick look at
-any dataset.
-
-**Dashboard**
-- Drag a card by its title to move it; drag its bottom-right corner to
-  resize it. Cards snap to a grid and never overlap. Saved dashboards keep
-  their layout; narrow windows show one column. More → Auto-arrange puts
-  cards back at their default sizes.
-- Web pages keep the card widths on wide screens and use one column on
-  small screens and in print. Epi Info 7 dashboards (.cvs7) keep their
-  gadgets' positions and sizes.
-
-**Maps**
-- Facilities from their own file (CSV with latitude/longitude, or point
-  shapefile, GeoJSON, KML) as squares over case points or shaded areas.
-- Distance to the nearest facility: a new Defined variable, or `NEAREST`
-  in Analysis.
-- Rates per population from the boundary file's own attribute (per 100 to
-  100,000), with optional empirical Bayes smoothing for small areas
-  (checked against R `spdep::EBest`).
-- Rings of a chosen radius around each facility, with the number of
-  records inside each.
-- Hotspots: Getis-Ord Gi* shades hot and cold areas at 90, 95 and 99%
-  (checked against R `spdep::localG`).
-- Space-time clusters: cases within, say, 1 km and 14 days get a cluster
-  number and a table; "Ring each group" circles each cluster on the map.
-  `CLUSTERS` in Analysis.
-
-**Analysis**
-- `DESCRIBE`, like R's skim() and summary(): missing values, complete %,
-  mean, SD, quartiles and a small histogram for numbers; top values for
-  text; yes/no counts; date ranges. `DESCRIBE … BY group` splits it by
-  group.
-- `DISPLAY DBVARIABLES` previews the first five values of each variable,
-  like glimpse().
-- New commands carry a small NEW tag in the command tree.
 
 ## What's in it
 

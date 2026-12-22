@@ -4,6 +4,45 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.1.19
+
+A Dashboard you can arrange, epidemiology on the map, and a quick look at
+any dataset.
+
+**Dashboard**
+- Drag a card by its title to move it; drag its bottom-right corner to
+  resize it. Cards snap to a grid and never overlap. Saved dashboards keep
+  their layout; narrow windows show one column. More → Auto-arrange puts
+  cards back at their default sizes.
+- Web pages keep the card widths on wide screens and use one column on
+  small screens and in print. Epi Info 7 dashboards (.cvs7) keep their
+  gadgets' positions and sizes.
+
+**Maps**
+- Facilities from their own file (CSV with latitude/longitude, or point
+  shapefile, GeoJSON, KML) as squares over case points or shaded areas.
+- Distance to the nearest facility: a new Defined variable, or `NEAREST`
+  in Analysis.
+- Rates per population from the boundary file's own attribute (per 100 to
+  100,000), with optional empirical Bayes smoothing for small areas
+  (checked against R `spdep::EBest`).
+- Rings of a chosen radius around each facility, with the number of
+  records inside each.
+- Hotspots: Getis-Ord Gi* shades hot and cold areas at 90, 95 and 99%
+  (checked against R `spdep::localG`).
+- Space-time clusters: cases within, say, 1 km and 14 days get a cluster
+  number and a table; "Ring each group" circles each cluster on the map.
+  `CLUSTERS` in Analysis.
+
+**Analysis**
+- `DESCRIBE`, like R's skim() and summary(): missing values, complete %,
+  mean, SD, quartiles and a small histogram for numbers; top values for
+  text; yes/no counts; date ranges. `DESCRIBE … BY group` splits it by
+  group.
+- `DISPLAY DBVARIABLES` previews the first five values of each variable,
+  like glimpse().
+- New commands carry a small NEW tag in the command tree.
+
 ## Release notes for 0.1.18
 
 Fixes from a tester on macOS and from daily use: nothing typed is lost,
