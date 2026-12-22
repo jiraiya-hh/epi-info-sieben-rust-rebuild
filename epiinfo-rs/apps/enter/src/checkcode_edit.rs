@@ -1,6 +1,7 @@
 //! Source-level Check Code editing. The runner parses statements; this module
 //! changes only whole event blocks so unfamiliar code remains untouched.
 
+use epi_ui::lang::tr;
 use super::checkcode::{same_scope, Scope, When};
 use std::ops::Range;
 
@@ -361,6 +362,44 @@ impl Editor {
 	}
 }
 
+/// Dates such as 01/05/1998 in conditions, which could be read both ways:
+/// the line and what to write instead. Not a fault in a CDC form.
+pub fn date_warnings(code: &str) -> Vec<(usize, String)> {
+	let mut found = Vec::new();
+	for (k, line) in super::checkcode::clean_lines(code).iter().enumerate() {
+		let upper = line.to_ascii_uppercase();
+		// messages, and functions that say or choose the order themselves
+		if ["DIALOG", "TXTTODATE", "DMY(", "MDY("].iter().any(|w| upper.contains(w)) {
+			continue;
+		}
+		let mut at = 0;
+		for text in line.split(|c: char| !c.is_ascii_digit() && c != '/') {
+			let start = at;
+			at += text.len();
+			at += line[at..].chars().next().map_or(0, char::len_utf8);
+			let before = &line[..start];
+			// quoted text is a date only where something is compared with it
+			let compared = before.strip_suffix('"').is_none_or(|b| {
+				!upper.starts_with("ASSIGN") && b.trim_end().ends_with(['<', '>', '='])
+			});
+			let month_first = epi_data::DateOrder::MonthDayYear.parse(text);
+			let day_first = epi_data::DateOrder::DayMonthYear.parse(text);
+			let (true, Some(read), Some(other)) = (compared, month_first, day_first) else {
+				continue;
+			};
+			if read != other {
+				let note = tr("{date} is read month first ({read}), as in CDC's forms. If you mean {other}, write \"{iso}\".")
+					.replace("{date}", text)
+					.replace("{read}", &read.words())
+					.replace("{other}", &other.words())
+					.replace("{iso}", &other.to_string());
+				found.push((k + 1, note));
+			}
+		}
+	}
+	found
+}
+
 /// Parser problems with the source line that names the offending statement.
 pub fn problems(code: &str, form: &str) -> Vec<(usize, String)> {
 	super::checkcode::parse(code, form)
@@ -379,4 +418,34 @@ pub fn problems(code: &str, form: &str) -> Vec<(usize, String)> {
 			(line, problem)
 		})
 		.collect()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn dates_that_read_both_ways_are_pointed_out() {
+		let code = "/* 01/05/1998\n*/\nIF DOB < 01/05/1998 THEN\n\tDIALOG \"Before 01/05/1998\"\nEND-IF\n\
+			IF DOB > \"01/05/1998\" OR DOB = 25/12/1998 OR DOB = 05/05/1998 THEN\n\tCLEAR DOB\nEND-IF\n\
+			ASSIGN Note = \"01/05/1998\"\nIF DOB < \"1998-05-01\" THEN\n\tCLEAR DOB\nEND-IF\n";
+		let found = date_warnings(code);
+		assert_eq!(found.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [3, 6]);
+		assert!(found[0].1.contains("(5 Jan 1998)"), "{}", found[0].1);
+		assert!(found[0].1.contains("1 May 1998, write \"1998-05-01\""), "{}", found[0].1);
+	}
+
+	#[test]
+	fn the_date_it_suggests_works_in_a_condition() {
+		use epi_analysis::program::{interp::eval, parser::parse_expr};
+		let day = epi_data::Date::from_ymd(1998, 3, 1);
+		let column = epi_data::Column::new("DOB", epi_data::ColumnData::Date(vec![day]));
+		let data = epi_data::Dataset { columns: vec![column] };
+		let holds = |text: &str| {
+			let v = eval(&parse_expr(text).unwrap(), &data, 0).unwrap();
+			epi_analysis::program::interp::show(&v)
+		};
+		assert_eq!(holds("DOB < \"1998-05-01\""), "Yes");
+		assert_eq!(holds("DOB < \"01/05/1998\""), "No");
+	}
 }

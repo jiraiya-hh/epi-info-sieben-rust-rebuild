@@ -291,7 +291,7 @@ fn own(name: &str, form: &str) -> String {
 }
 
 /// The check code's lines with comments removed and spaces trimmed.
-fn clean_lines(code: &str) -> Vec<String> {
+pub fn clean_lines(code: &str) -> Vec<String> {
 	drop_block_comments(code).lines().map(|l| strip_comment(l).trim().to_string()).collect()
 }
 

@@ -30,6 +30,9 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 - **If you read such files with an earlier version, please run those
   programs again.** Real Excel dates, 2026-02-05, Epi Info projects and
   Access files were never affected.
+- Check code still reads `DOB < 01/05/1998` month first, as CDC's forms are
+  written. The Check Code window now points such dates out and says what to
+  write instead.
 - The same rule holds for combining and merging files (each file is judged
   by itself), `Onset >= "05/02/2026"`, questions a program asks, Find and
   the Earliest/Latest limits in Form Designer, and dates in StatCalc.
