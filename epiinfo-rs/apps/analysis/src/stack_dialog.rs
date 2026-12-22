@@ -319,6 +319,9 @@ fn check_row(ui: &mut egui::Ui, file: &stack::FileCheck) {
 		for note in file.differences.iter().chain(&file.notes) {
 			ui.label(note);
 		}
+		for (column, note) in &file.dates {
+			ui.label(note.text(column));
+		}
 	});
 	ui.end_row();
 }

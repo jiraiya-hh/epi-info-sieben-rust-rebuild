@@ -10,7 +10,7 @@
 //! type, page and tab order; `metaPages` gives the page order. Records with
 //! RECSTATUS = 0 are deleted and are left out, as in Epi Info's READ.
 
-use crate::csv_reader::infer;
+use crate::csv_reader::infer_column;
 use crate::db::{Db, Val as Value};
 use crate::vals;
 use crate::{Column, ColumnData, DataError, Dataset, Date, DateTime, Kind, ValueLabels};
@@ -157,7 +157,7 @@ pub fn read_table(path: &Path, table: &str) -> Result<Dataset, DataError> {
 		columns: names
 			.into_iter()
 			.zip(raw)
-			.map(|(name, values)| Column::new(name, infer(values)))
+			.map(|(name, values)| infer_column(name, values))
 			.collect(),
 	})
 }
@@ -406,6 +406,7 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 			data: convert(f.kind, vals),
 			labels: f.labels.clone(),
 			prompt: f.prompt.clone(),
+			dates: None,
 		});
 	}
 	Ok(Dataset { columns })

@@ -15,9 +15,10 @@ fn extension(path: &Path) -> String {
 	path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
-pub fn read(path: &Path, sheet: Option<&str>) -> Result<Rows, DataError> {
+/// The file's rows, and the names of the workbook's other sheets.
+pub fn read(path: &Path, sheet: Option<&str>) -> Result<(Rows, Vec<String>), DataError> {
 	match extension(path).as_str() {
-		"csv" => csv(path),
+		"csv" => Ok((csv(path)?, Vec::new())),
 		"xls" | "xlsx" => excel::stack_rows(path, sheet),
 		_ => Err(DataError::Format("choose CSV, XLS or XLSX files".into())),
 	}
@@ -74,6 +75,8 @@ fn skip_blank_lines(bytes: &[u8], offset: &mut usize, line: &mut usize, rows: &m
 }
 
 pub struct Input {
+	/// Other sheets of the workbook, when none was named.
+	pub other_sheets: Vec<String>,
 	pub names: Vec<String>,
 	pub rows: Vec<(usize, Cells, Vec<String>)>,
 	pub empty_rows: usize,
@@ -191,5 +194,13 @@ pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 			data.push((line, values, extra));
 		}
 	}
-	Ok(Input { names, rows: data, empty_rows, empty_columns, title_rows, repeated_headings })
+	Ok(Input {
+		other_sheets: Vec::new(),
+		names,
+		rows: data,
+		empty_rows,
+		empty_columns,
+		title_rows,
+		repeated_headings,
+	})
 }

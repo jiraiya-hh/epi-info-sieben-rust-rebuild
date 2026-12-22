@@ -87,12 +87,8 @@ impl Date {
 			}
 			return Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
 		}
-		let mut it = date_part.split('/');
-		let (m, d, y) = (it.next()?, it.next()?, it.next()?);
-		if it.next().is_some() || y.len() != 4 {
-			return None;
-		}
-		Date::from_ymd(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)
+		let (m, d, y) = slashed(date_part)?;
+		Date::from_ymd(y, m, d)
 	}
 }
 
@@ -107,6 +103,115 @@ pub enum DateOrder {
 	MonthDayYear,
 	/// Only 2026-12-10.
 	YearMonthDay,
+}
+
+/// The three numbers of 4/12/2009, as written; `None` for any other text.
+fn slashed(date_part: &str) -> Option<(u32, u32, i32)> {
+	let mut it = date_part.split('/');
+	let (a, b, y) = (it.next()?, it.next()?, it.next()?);
+	if it.next().is_some() || y.len() != 4 {
+		return None;
+	}
+	Some((a.parse().ok()?, b.parse().ok()?, y.parse().ok()?))
+}
+
+fn date_part(s: &str) -> &str {
+	s.trim().split([' ', 'T']).next().unwrap_or_default()
+}
+
+thread_local! {
+	static TYPING: std::cell::Cell<DateOrder> = const { std::cell::Cell::new(DateOrder::DayMonthYear) };
+}
+
+/// How this person writes dates (Display > Typing dates), for the files read
+/// on this thread. Projects store YYYY-MM-DD and do not depend on it.
+pub fn set_typing(order: DateOrder) {
+	TYPING.with(|t| t.set(order));
+}
+
+pub fn typing() -> DateOrder {
+	TYPING.with(std::cell::Cell::get)
+}
+
+/// What a reader should tell the person about a column of 05/02/2026 dates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DateNote {
+	/// Every date could be read both ways: the Display setting decided.
+	Either { order: DateOrder, example: String, read: Date },
+	/// The dates only work in an order other than the Display setting.
+	Other { order: DateOrder, example: String },
+	/// Some dates only work day first, others only month first.
+	Mixed,
+	/// The Display setting is YYYY-MM-DD and nothing shows which way round.
+	Unknown { example: String },
+}
+
+impl DateNote {
+	pub fn text(&self, column: &str) -> String {
+		let first = |o: &DateOrder| match o {
+			DateOrder::MonthDayYear => "month first",
+			_ => "day first",
+		};
+		match self {
+			DateNote::Either { order, example, read } => format!(
+				"{column}: dates read {} ({example} is {}). They could also be read the other way; if so, change Display > Typing dates and open the data again.",
+				first(order),
+				read.words()
+			),
+			DateNote::Other { order, example } => format!(
+				"{column}: dates read {}, because {example} is a date only that way.",
+				first(order)
+			),
+			DateNote::Mixed => format!(
+				"{column}: kept as text, because some dates are day first and others month first. Correct them in the file."
+			),
+			DateNote::Unknown { example } => format!(
+				"{column}: kept as text, because {example} could be day first or month first. Choose the order in Display > Typing dates and open the data again."
+			),
+		}
+	}
+}
+
+/// How to read a column's dates written with slashes; other values are
+/// ignored. The order is `None` when they cannot be read safely.
+pub fn written_order<'a>(
+	values: impl Iterator<Item = &'a str>,
+	typing: DateOrder,
+) -> (Option<DateOrder>, Option<DateNote>) {
+	use DateOrder::{DayMonthYear, MonthDayYear, YearMonthDay};
+	let (mut only_day, mut only_month, mut either) = (None, None, None);
+	for value in values {
+		let part = date_part(value);
+		let Some((a, b, y)) = slashed(part) else { continue };
+		match (Date::from_ymd(y, b, a), Date::from_ymd(y, a, b)) {
+			(Some(_), None) if only_day.is_none() => only_day = Some(part),
+			(None, Some(_)) if only_month.is_none() => only_month = Some(part),
+			(Some(d), Some(m)) if d != m && either.is_none() => {
+				either = Some((part, d, m));
+			}
+			_ => {}
+		}
+		if only_day.is_some() && only_month.is_some() {
+			return (None, Some(DateNote::Mixed));
+		}
+	}
+	let sure = only_day.map(|e| (DayMonthYear, e)).or(only_month.map(|e| (MonthDayYear, e)));
+	if let Some((order, example)) = sure {
+		let note = (order != typing)
+			.then(|| DateNote::Other { order, example: example.to_string() });
+		return (Some(order), note);
+	}
+	// 05/05/2026 is the same day both ways
+	let Some((example, day_first, month_first)) = either else {
+		return (Some(DayMonthYear), None);
+	};
+	let example = example.to_string();
+	let read = match typing {
+		DayMonthYear => day_first,
+		MonthDayYear => month_first,
+		YearMonthDay => return (None, Some(DateNote::Unknown { example })),
+	};
+	(Some(typing), Some(DateNote::Either { order: typing, example, read }))
 }
 
 impl DateOrder {
@@ -155,6 +260,34 @@ impl DateOrder {
 		}
 	}
 
+	/// [`Date::parse`], but 5/2/2026 is read in this order only.
+	pub fn parse(self, s: &str) -> Option<Date> {
+		let Some((a, b, y)) = slashed(date_part(s)) else { return Date::parse(s) };
+		match self {
+			DateOrder::DayMonthYear => Date::from_ymd(y, b, a),
+			DateOrder::MonthDayYear => Date::from_ymd(y, a, b),
+			DateOrder::YearMonthDay => None,
+		}
+	}
+
+	/// One value on its own (typed, or in a condition): this order, or the
+	/// other where 25/12/2026 or 12/25/2026 is a date only that way.
+	pub fn parse_one(self, s: &str) -> Option<Date> {
+		let alone = written_order(std::iter::once(s), self).0?;
+		alone.parse(s)
+	}
+
+	/// [`DateTime::parse`] with the date part read by [`DateOrder::parse_one`].
+	pub fn parse_one_time(self, s: &str) -> Option<DateTime> {
+		let order = written_order(std::iter::once(s), self).0?;
+		order.parse_time(s)
+	}
+
+	/// [`DateTime::parse`], but 5/2/2026 14:30 is read in this order only.
+	pub fn parse_time(self, s: &str) -> Option<DateTime> {
+		DateTime::parse_with(s, |part| self.parse(part))
+	}
+
 	/// A date typed by hand: YYYY-MM-DD always works; otherwise three
 	/// numbers with / . or - between, in this order, with a 4-digit year
 	/// (so nothing is read while the year is still being typed).
@@ -192,6 +325,39 @@ impl Date {
 #[cfg(test)]
 mod order_tests {
 	use super::*;
+
+	#[test]
+	fn a_column_of_written_dates_is_read_one_way() {
+		use DateOrder::{DayMonthYear as Dmy, MonthDayYear as Mdy, YearMonthDay as Ymd};
+		let order = |v: &[&str], typing| written_order(v.iter().copied(), typing);
+		let both = ["05/02/2026", "03/11/2026"];
+		assert_eq!(order(&both, Dmy).0, Some(Dmy));
+		assert_eq!(order(&both, Mdy).0, Some(Mdy));
+		let (none, note) = order(&both, Ymd);
+		assert!(none.is_none() && matches!(note, Some(DateNote::Unknown { .. })));
+		let said = order(&both, Dmy).1.unwrap().text("Onset");
+		assert!(said.contains("day first (05/02/2026 is 5 Feb 2026)"), "{said}");
+		// one date that only works one way settles the column
+		assert_eq!(order(&["05/02/2026", "25/12/2026"], Dmy), (Some(Dmy), None));
+		let us = order(&["05/02/2026", "12/25/2026"], Dmy);
+		assert_eq!(us.0, Some(Mdy));
+		assert!(us.1.unwrap().text("Onset").contains("month first, because 12/25/2026"));
+		assert_eq!(
+			order(&["25/12/2026", "12/25/2026"], Dmy),
+			(None, Some(DateNote::Mixed))
+		);
+		// nothing to say when it cannot matter
+		assert_eq!(order(&["05/05/2026", "2026-02-05"], Dmy).1, None);
+		// one value alone
+		let feb5 = Date::from_ymd(2026, 2, 5);
+		assert_eq!(Dmy.parse_one("05/02/2026"), feb5);
+		assert_eq!(Mdy.parse_one("02/05/2026"), feb5);
+		assert_eq!(Ymd.parse_one("2026-02-05"), feb5);
+		assert_eq!(Mdy.parse_one("25/12/2026"), Date::from_ymd(2026, 12, 25));
+		assert_eq!(Dmy.parse_one("31/02/2026"), None);
+		let t = Dmy.parse_one_time("05/02/2026 2:30 PM").unwrap();
+		assert_eq!((Some(t.date()), t.time()), (feb5, (14, 30, 0)));
+	}
 
 	#[test]
 	fn excel_month_word_dates() {
@@ -297,12 +463,16 @@ impl DateTime {
 	/// `1940-04-18T22:00`, `4/18/1940 10:00 PM`, `4/18/1940 22:00:00`. A date
 	/// alone is midnight. `None` if the time is malformed.
 	pub fn parse(s: &str) -> Option<DateTime> {
+		DateTime::parse_with(s, Date::parse)
+	}
+
+	fn parse_with(s: &str, read: impl Fn(&str) -> Option<Date>) -> Option<DateTime> {
 		let s = s.trim();
 		let (date_part, rest) = match s.find([' ', 'T']) {
 			Some(i) => (&s[..i], s[i + 1..].trim()),
 			None => (s, ""),
 		};
-		let date = Date::parse(date_part)?;
+		let date = read(date_part)?;
 		if rest.is_empty() {
 			return DateTime::new(date, 0, 0, 0);
 		}

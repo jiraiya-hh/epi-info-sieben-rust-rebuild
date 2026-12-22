@@ -2066,7 +2066,8 @@ impl Project {
 						t.parse().map_err(|_| bad("is not a number"))?,
 					),
 					FieldType::Date => Val::Text(
-						Date::parse(t)
+						crate::date::typing()
+							.parse_one(t)
 							.ok_or_else(|| {
 								bad("is not a date (YYYY-MM-DD)")
 							})?

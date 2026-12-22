@@ -661,6 +661,11 @@ impl App {
 				});
 			}
 		});
+		if let Some(r) = self.results.as_ref().filter(|_| self.error.is_none()) {
+			for note in &r.date_notes {
+				ui.add(egui::Label::new(egui::RichText::new(note).weak()).wrap());
+			}
+		}
 		if epi_data::db::is_url(&self.dash.source) {
 			let before = self.dash.source.clone();
 			epi_ui::postgres::edit(ui, &mut self.dash.source);

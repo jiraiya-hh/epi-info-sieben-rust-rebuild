@@ -7,7 +7,7 @@
 //! other's values are converted to it (text always works).
 
 use crate::values::key;
-use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
+use epi_data::{Column, ColumnData, Dataset};
 
 /// An aggregate of SUMMARIZE: `name::FUNC(var)`.
 #[derive(Debug, Clone, PartialEq)]
@@ -210,8 +210,9 @@ fn set_from(dst: &mut ColumnData, i: usize, src: &ColumnData, j: usize) -> bool 
 		},
 		ColumnData::Date(v) => match &text {
 			None => v[i] = None,
-			Some(t) => match Date::parse(t)
-				.or_else(|| DateTime::parse(t).map(|d| d.date()))
+			// `with_dates` already turned 05/02/2026 into 2026-02-05; what is
+			// left with slashes could not be read safely
+			Some(t) => match epi_data::DateOrder::YearMonthDay.parse(t)
 			{
 				Some(d) => v[i] = Some(d),
 				None => return false,
@@ -219,7 +220,7 @@ fn set_from(dst: &mut ColumnData, i: usize, src: &ColumnData, j: usize) -> bool 
 		},
 		ColumnData::DateTime(v) => match &text {
 			None => v[i] = None,
-			Some(t) => match DateTime::parse(t) {
+			Some(t) => match epi_data::DateOrder::YearMonthDay.parse_time(t) {
 				Some(d) => v[i] = Some(d),
 				None => return false,
 			},
@@ -296,6 +297,36 @@ fn update_row(
 	}
 }
 
+/// `other` with its text dates (05/02/2026) written YYYY-MM-DD where they go
+/// into a date column of `cur`, each column read one way throughout.
+fn with_dates<'a>(
+	cur: &Dataset,
+	other: &'a Dataset,
+	keys: &[(String, String)],
+) -> std::borrow::Cow<'a, Dataset> {
+	let mut out = std::borrow::Cow::Borrowed(other);
+	for (i, c) in other.columns.iter().enumerate() {
+		let ColumnData::Text(values) = &c.data else { continue };
+		let target = keys
+			.iter()
+			.find(|(_, k)| k.eq_ignore_ascii_case(&c.name))
+			.map_or(&c.name, |(k, _)| k);
+		let into_date = cur.column(target).is_some_and(|t| {
+			matches!(t.data, ColumnData::Date(_) | ColumnData::DateTime(_))
+		});
+		let texts = values.iter().flatten().map(String::as_str);
+		let order = epi_data::date::written_order(texts, epi_data::date::typing()).0;
+		let (true, Some(order)) = (into_date, order) else { continue };
+		let read = |t: &String| match order.parse_time(t) {
+			Some(time) => time.to_string(),
+			None => t.clone(),
+		};
+		out.to_mut().columns[i].data =
+			ColumnData::Text(values.iter().map(|v| v.as_ref().map(read)).collect());
+	}
+	out
+}
+
 /// MERGE: records of `other` update the matching records of `cur` (by key)
 /// and/or are added to it. `keys` pairs (current field, other field).
 pub fn merge(
@@ -304,6 +335,7 @@ pub fn merge(
 	keys: &[(String, String)],
 	mode: MergeMode,
 ) -> Result<(Dataset, MergeReport), String> {
+	let other = &*with_dates(cur, other, keys);
 	let (kc, ko): (Vec<String>, Vec<String>) = keys.iter().cloned().unzip();
 	for k in &kc {
 		column(cur, k)?;
@@ -323,6 +355,7 @@ pub fn merge(
 				data: empty_like(&c.data, n),
 				labels: c.labels.clone(),
 				prompt: c.prompt.clone(),
+				dates: None,
 			});
 		}
 	}

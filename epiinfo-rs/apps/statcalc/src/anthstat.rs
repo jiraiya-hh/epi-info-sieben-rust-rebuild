@@ -1,6 +1,6 @@
 //! One visit, assessed offline with the selected publisher's reference.
 use eframe::egui;
-use epi_data::Date;
+use epi_data::date::typing;
 use epi_stats::anthstat::{
 	cdc::{self, CdcSeries},
 	who2006_published, who2007, Indicator, Missing, Position, Score, Sex, Visit,
@@ -71,8 +71,9 @@ impl Panel {
 
 	fn visit(&self) -> Visit {
 		let days = match self.unit {
-			AgeUnit::Dates => Date::parse(&self.date)
-				.zip(Date::parse(&self.birth))
+			AgeUnit::Dates => typing()
+				.parse_one(&self.date)
+				.zip(typing().parse_one(&self.birth))
 				.map(|(v, b)| f64::from(v.days) - f64::from(b.days)),
 			AgeUnit::Days => self.age.trim().parse().ok(),
 			AgeUnit::Months => self.age.trim().parse::<f64>().ok().map(|n| n * 30.4375),
@@ -277,8 +278,9 @@ impl Panel {
 		};
 		match self.unit {
 			AgeUnit::Dates => {
-				input(ui, "Date of birth (YYYY-MM-DD)", &mut self.birth);
-				input(ui, "Visit date (YYYY-MM-DD)", &mut self.date);
+				let order = epi_ui::fonts::date_order(ui.ctx()).label();
+				input(ui, &format!("Date of birth ({order})"), &mut self.birth);
+				input(ui, &format!("Visit date ({order})"), &mut self.date);
 			}
 			AgeUnit::Days => input(ui, "Age in days", &mut self.age),
 			AgeUnit::Months => input(ui, "Age in months", &mut self.age),

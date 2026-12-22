@@ -1460,6 +1460,8 @@ pub struct Results {
 	pub date_vars: Vec<String>,
 	/// Per recode: why it could not run.
 	pub recode_errors: Vec<Option<String>>,
+	/// How dates written 05/02/2026 were read, when it matters.
+	pub date_notes: Vec<String>,
 }
 
 /// A growth chart's children: each ID among the selected records, sorted.
@@ -1769,9 +1771,10 @@ impl Dashboard {
 		let path = epi_data::resolve(base, self.source.trim());
 		let table = (!self.form.trim().is_empty()).then(|| self.form.trim().to_string());
 		s.read_preview =
-			ReadPreview::for_refresh(cache, path, table).map_err(|e| e.to_string())?;
+			ReadPreview::for_refresh(cache, path, table, order).map_err(|e| e.to_string())?;
 		s.run(&read).map_err(|e| e.message)?;
 		let total = s.data.as_ref().map_or(0, |d| d.rows());
+		let date_notes = s.data.as_ref().map(|d| d.date_notes()).unwrap_or_default();
 		let recode_errors = apply_recodes(&mut s, &self.recodes);
 		let (vars, date_vars) = variable_names(&s);
 		let canvas = self.filter.trim();
@@ -1861,7 +1864,7 @@ impl Dashboard {
 				restore_filter(&mut s, canvas);
 			}
 		}
-		Ok(Results { total, shown, cards, vars, date_vars, recode_errors })
+		Ok(Results { total, shown, cards, vars, date_vars, recode_errors, date_notes })
 	}
 }
 

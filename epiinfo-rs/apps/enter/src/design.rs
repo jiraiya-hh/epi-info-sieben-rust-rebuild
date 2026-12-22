@@ -118,6 +118,21 @@ pub fn condition_text(form: &Form, field: &str, op: &str, value: &str) -> Option
 	Some(format!("{} {op} {lit}", f.def.name))
 }
 
+/// A date limit as typed (day or month first as set under Display), kept as
+/// YYYY-MM-DD so that every computer reads it the same way.
+fn typed_limit(typed: &str) -> Option<String> {
+	epi_data::date::typing().parse_one(typed).map(|d| d.to_string())
+}
+
+/// A saved limit for its box. Forms from Epi Info 7 hold month/day/year.
+fn limit_text(kind: FieldType, saved: &Option<String>) -> String {
+	let saved = saved.clone().unwrap_or_default();
+	match (kind, epi_data::Date::parse(&saved)) {
+		(FieldType::Date, Some(day)) => day.to_string(),
+		_ => saved,
+	}
+}
+
 impl Draft {
 	pub fn new_field() -> Draft {
 		Draft {
@@ -216,8 +231,8 @@ impl Draft {
 			read_only: d.read_only,
 			repeat_last: d.repeat_last,
 			group_columns: d.group_columns,
-			lower: d.lower.clone().unwrap_or_default(),
-			upper: d.upper.clone().unwrap_or_default(),
+			lower: limit_text(d.kind, &d.lower),
+			upper: limit_text(d.kind, &d.upper),
 			max_length: d.max_length.map(|m| m.to_string()).unwrap_or_default(),
 			choices: if d.kind == FieldType::Grid {
 				d.grid.iter().map(grid_column_line).collect::<Vec<_>>().join("\n")
@@ -265,12 +280,13 @@ impl Draft {
 					[("earliest", &self.lower), ("latest", &self.upper)]
 				{
 					if !v.trim().is_empty()
-						&& epi_data::Date::parse(v).is_none()
+						&& typed_limit(v).is_none()
 					{
 						return Err(format!("the {what} date must be a date, e.g. 2026-01-01"));
 					}
 				}
-				(d.lower, d.upper) = (opt(&self.lower), opt(&self.upper));
+				(d.lower, d.upper) =
+					(typed_limit(&self.lower), typed_limit(&self.upper));
 			}
 			FieldType::Text | FieldType::Uppercase | FieldType::Multiline
 				if !self.max_length.trim().is_empty() =>
@@ -555,6 +571,9 @@ impl SheetForm {
 		if !self.ignored.is_empty() {
 			ui.label(tr("Not used: {items}")
 				.replace("{items}", &self.ignored.join(", ")));
+		}
+		for note in self.data.date_notes() {
+			ui.label(note);
 		}
 	}
 
@@ -2706,6 +2725,18 @@ mod tests {
 
 	fn draft(kind: FieldType, name: &str) -> Draft {
 		Draft { kind, name: name.into(), ..Draft::new_field() }
+	}
+
+	#[test]
+	fn date_limits_follow_the_typing_order() {
+		let mut d = Draft::of(1, &FieldDef::new("Onset", "Onset", FieldType::Date));
+		(d.lower, d.upper) = ("05/02/2026".into(), "25/12/2026".into());
+		let def = d.def().unwrap();
+		assert_eq!(def.lower.as_deref(), Some("2026-02-05"));
+		assert_eq!(def.upper.as_deref(), Some("2026-12-25"));
+		// a CDC form holds month/day/year and must not swap when reopened
+		let cdc = FieldDef { lower: Some("5/2/2026".into()), ..def };
+		assert_eq!(Draft::of(1, &cdc).lower, "2026-05-02");
 	}
 
 	#[test]

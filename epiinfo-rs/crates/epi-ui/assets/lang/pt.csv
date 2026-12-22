@@ -1197,3 +1197,4 @@ Medium,Médio,review
 How wide graphs and maps are drawn in Output,Largura dos gráficos e mapas em Resultados,review
 Full width,Largura total,review
 Excel file (.xlsx),Arquivo do Excel (.xlsx),review
+"A record with a missing value does not meet the condition, so it goes to Otherwise (as in Epi Info 7).","Um registro com valor ausente não cumpre a condição, então vai para «Caso contrário» (como no Epi Info 7).",review

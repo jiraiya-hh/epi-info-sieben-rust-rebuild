@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use epi_data::stack_input::{self, normalize, Input};
-use epi_data::{csv_reader::infer, Dataset, Kind};
+use epi_data::{csv_reader::infer, date, Dataset, Date, DateNote, Kind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Problems {
@@ -27,6 +27,8 @@ pub struct FileCheck {
 	pub records: usize,
 	pub notes: Vec<String>,
 	pub differences: Vec<String>,
+	/// How dates written 05/02/2026 were read, by column.
+	pub dates: Vec<(String, DateNote)>,
 }
 
 pub struct StackResult {
@@ -85,6 +87,65 @@ fn wildcard(pattern: &str, name: &str) -> bool {
 		}
 	}
 	matched[name.len()]
+}
+
+/// Each file decides for itself which way round its dates are written; they
+/// then become YYYY-MM-DD, so files of both kinds combine correctly.
+fn settle_dates(input: &mut Input) -> Vec<(String, DateNote)> {
+	let mut notes = Vec::new();
+	for (i, name) in input.names.iter().enumerate() {
+		let is_date = |s: &&str| {
+			Date::parse(s).is_some() || date::DateOrder::DayMonthYear.parse(s).is_some()
+		};
+		let cells = || input.rows.iter().filter_map(|(_, cells, _)| cells[i].as_deref());
+		// a remark that happens to be a date stays as it is
+		if cells().filter(is_date).count() * 2 <= cells().count() {
+			continue;
+		}
+		let (order, note) = date::written_order(cells(), date::typing());
+		notes.extend(note.map(|note| (name.clone(), note)));
+		let Some(order) = order else { continue };
+		for (_, cells, _) in &mut input.rows {
+			let Some(cell) = cells[i].as_mut().filter(|s| s.contains('/')) else {
+				continue;
+			};
+			let iso = if cell.trim().contains([' ', 'T']) {
+				order.parse_time(cell).map(|t| t.to_string())
+			} else {
+				order.parse(cell).map(|d| d.to_string())
+			};
+			if let Some(iso) = iso {
+				*cell = iso;
+			}
+		}
+	}
+	notes
+}
+
+/// The files' date notes, one line for the files that share it.
+pub fn date_notes(files: &[FileCheck]) -> Vec<String> {
+	type Shared<'a> = (&'a str, &'a DateNote, Vec<&'a str>);
+	let mut lines: Vec<Shared> = Vec::new();
+	for file in files {
+		for (column, note) in &file.dates {
+			let same = |a: &DateNote| {
+				std::mem::discriminant(a) == std::mem::discriminant(note)
+			};
+			match lines.iter_mut().find(|(c, n, _)| c == column && same(n)) {
+				Some((_, _, names)) => names.push(&file.file),
+				None => lines.push((column, note, vec![&file.file])),
+			}
+		}
+	}
+	lines.into_iter()
+		.map(|(column, note, names)| {
+			let more = names.len().saturating_sub(3);
+			let shown = names[..names.len() - more].join(", ");
+			let more =
+				if more > 0 { format!(" and {more} more") } else { String::new() };
+			format!("{} Files: {shown}{more}.", note.text(column))
+		})
+		.collect()
 }
 
 type Schema = Vec<(String, Option<Kind>)>;
@@ -183,6 +244,7 @@ fn differences(file: &str, schema: &Schema, expected: &Schema, fill: bool) -> Ve
 
 struct StackPlan {
 	files: Vec<(PathBuf, Input)>,
+	dates: Vec<Vec<(String, DateNote)>>,
 	schemas: Vec<Schema>,
 	expected: Schema,
 	columns: Schema,
@@ -194,15 +256,19 @@ fn load_inputs(spec: &StackSpec, base: &Path) -> Result<Vec<(PathBuf, Input)>, S
 	for (path, sheet) in &spec.files {
 		for path in expand(epi_data::resolve(base, path))? {
 			match stack_input::read(&path, sheet.as_deref()) {
-				Ok(rows) => raw.push((path, rows)),
+				Ok((rows, others)) => {
+					let others =
+						if sheet.is_none() { others } else { Vec::new() };
+					raw.push((path, rows, others));
+				}
 				Err(error) => errors.push(format!("{}: {error}", file_name(&path))),
 			}
 		}
 	}
 	let hints: Vec<_> =
-		raw.iter().map(|(_, rows)| stack_input::likely_headings(rows)).collect();
+		raw.iter().map(|(_, rows, _)| stack_input::likely_headings(rows)).collect();
 	let mut inputs = Vec::new();
-	for (i, (path, rows)) in raw.into_iter().enumerate() {
+	for (i, (path, rows, other_sheets)) in raw.into_iter().enumerate() {
 		let expected: Vec<_> = hints
 			.iter()
 			.enumerate()
@@ -210,7 +276,7 @@ fn load_inputs(spec: &StackSpec, base: &Path) -> Result<Vec<(PathBuf, Input)>, S
 			.flat_map(|(_, names)| names.iter().cloned())
 			.collect();
 		match stack_input::prepare(rows, &expected) {
-			Ok(input) => inputs.push((path, input)),
+			Ok(input) => inputs.push((path, Input { other_sheets, ..input })),
 			Err(error) => errors.push(format!("{}: {error}", file_name(&path))),
 		}
 	}
@@ -224,7 +290,8 @@ fn load_inputs(spec: &StackSpec, base: &Path) -> Result<Vec<(PathBuf, Input)>, S
 }
 
 fn plan(spec: &StackSpec, base: &Path) -> Result<StackPlan, String> {
-	let inputs = load_inputs(spec, base)?;
+	let mut inputs = load_inputs(spec, base)?;
+	let dates = inputs.iter_mut().map(|(_, input)| settle_dates(input)).collect();
 	let schemas: Vec<_> = inputs.iter().map(|(_, input)| schema_for(input)).collect();
 	let expected = combined_schema(&schemas, false);
 	let mut names = combined_schema(&schemas, spec.fill);
@@ -241,17 +308,19 @@ fn plan(spec: &StackSpec, base: &Path) -> Result<StackPlan, String> {
 		}
 		names.push((name.to_owned(), Some(Kind::Text)));
 	}
-	Ok(StackPlan { files: inputs, schemas, expected, columns: names })
+	Ok(StackPlan { files: inputs, dates, schemas, expected, columns: names })
 }
 
 pub fn read(spec: &StackSpec, base: &Path) -> Result<StackResult, String> {
 	let plan = plan(spec, base)?;
 	let mut collector = rows::Collector::new(plan.columns);
-	for ((path, input), schema) in plan.files.into_iter().zip(plan.schemas) {
+	let files = plan.files.into_iter().zip(plan.schemas).zip(plan.dates);
+	for (((path, input), schema), dates) in files {
 		let file = file_name(&path);
 		let stem = path.file_stem().unwrap_or(path.as_os_str()).to_string_lossy();
 		let differences = differences(&file, &schema, &plan.expected, spec.fill);
-		collector.add(input, &schema, spec, file, &stem, differences);
+		let check = FileCheck { file, records: 0, notes: Vec::new(), differences, dates };
+		collector.add(input, &schema, spec, check, &stem);
 	}
 	Ok(collector.finish())
 }

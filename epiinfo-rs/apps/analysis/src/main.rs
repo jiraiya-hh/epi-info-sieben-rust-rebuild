@@ -1218,9 +1218,10 @@ impl App {
 		let part = r.part.clone();
 		let (tx, rx) = channel();
 		let wake = ctx.clone();
+		let order = epi_ui::fonts::date_order(ctx);
 		std::thread::spawn(move || {
 			let what = (!part.is_empty()).then_some(part);
-			let preview = ReadPreview::open(path.clone(), what)
+			let preview = ReadPreview::open(path.clone(), what, order)
 				.map(|preview| {
 					let data = &preview.data;
 					let status = format!(

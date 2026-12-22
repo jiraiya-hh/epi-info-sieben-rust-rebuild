@@ -29,11 +29,10 @@ impl Collector {
 		input: Input,
 		schema: &Schema,
 		spec: &StackSpec,
-		file: String,
+		mut check: FileCheck,
 		stem: &str,
-		differences: Vec<String>,
 	) {
-		let mut notes = Vec::new();
+		let notes = &mut check.notes;
 		for (count, description) in [
 			(input.empty_rows, "empty row(s) skipped"),
 			(input.empty_columns, "empty column(s) skipped"),
@@ -44,6 +43,12 @@ impl Collector {
 				notes.push(format!("{stem}: {count} {description}"));
 			}
 		}
+		if !input.other_sheets.is_empty() {
+			notes.push(format!(
+				"{stem}: only the first sheet was read; it also has {}",
+				input.other_sheets.join(", ")
+			));
+		}
 		let mapped: Vec<_> =
 			self.schema.iter().map(|(name, _)| position(schema, name)).collect();
 		let mut records = 0;
@@ -51,7 +56,7 @@ impl Collector {
 			let reason = row_problem(schema, &self.schema, &cells, &extra);
 			if let Some(reason) = &reason {
 				notes.push(format!("{stem} row {line}: {reason}"));
-				self.problem_files.push(Some(file.clone()));
+				self.problem_files.push(Some(check.file.clone()));
 				self.problem_lines.push(Some(line as f64));
 				self.reasons.push(Some(reason.clone()));
 				self.raw.push(Some(cells
@@ -83,7 +88,8 @@ impl Collector {
 			}
 			records += 1;
 		}
-		self.files.push(FileCheck { file, records, notes, differences });
+		check.records = records;
+		self.files.push(check);
 	}
 
 	pub(super) fn finish(self) -> StackResult {

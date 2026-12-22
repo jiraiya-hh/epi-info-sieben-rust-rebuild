@@ -6,7 +6,7 @@
 //! column typed "Yes"/"No" still becomes yes/no). Empty and error cells are
 //! missing.
 
-use crate::csv_reader::infer;
+use crate::csv_reader::infer_column;
 use crate::{Column, ColumnData, DataError, Dataset, Date, DateTime};
 use calamine::{open_workbook_auto, Data, Reader};
 use std::path::Path;
@@ -24,7 +24,7 @@ pub fn sheet_names(path: &Path) -> Result<Vec<String>, DataError> {
 
 /// Read one sheet (the first if `sheet` is `None`).
 pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Dataset, DataError> {
-	let range = sheet_range(path, sheet)?;
+	let (range, _) = sheet_range(path, sheet)?;
 	let mut rows = range.rows();
 	let Some(header) = rows.next() else { return Ok(Dataset::default()) };
 
@@ -43,12 +43,16 @@ pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Dataset, DataError
 			}
 			other => cell_text(other).unwrap_or_else(|| format!("Column{}", j + 1)),
 		};
-		columns.push(Column::new(name, column(col())));
+		columns.push(column(name, col()));
 	}
 	Ok(Dataset { columns })
 }
 
-fn sheet_range(path: &Path, sheet: Option<&str>) -> Result<calamine::Range<Data>, DataError> {
+/// The sheet's cells, and the names of the workbook's other sheets.
+fn sheet_range(
+	path: &Path,
+	sheet: Option<&str>,
+) -> Result<(calamine::Range<Data>, Vec<String>), DataError> {
 	let mut wb = open_workbook_auto(path).map_err(err)?;
 	let name = match sheet {
 		Some(s) => wb
@@ -62,17 +66,18 @@ fn sheet_range(path: &Path, sheet: Option<&str>) -> Result<calamine::Range<Data>
 			})?
 		}
 	};
-	wb.worksheet_range(&name).map_err(err)
+	let others = wb.sheet_names().into_iter().filter(|n| *n != name).collect();
+	Ok((wb.worksheet_range(&name).map_err(err)?, others))
 }
 
 pub(crate) fn stack_rows(
 	path: &Path,
 	sheet: Option<&str>,
-) -> Result<crate::stack_input::Rows, DataError> {
-	let range = sheet_range(path, sheet)?;
+) -> Result<(crate::stack_input::Rows, Vec<String>), DataError> {
+	let (range, others) = sheet_range(path, sheet)?;
 	let start = range.start().map_or(0, |(row, _)| row as usize);
 	let leading = (1..=start).map(|line| (line, Vec::new()));
-	Ok(leading
+	let rows = leading
 		.chain(range.rows().enumerate().map(|(i, row)| {
 			let cells = row
 				.iter()
@@ -81,7 +86,8 @@ pub(crate) fn stack_rows(
 				.collect();
 			(start + i + 1, cells)
 		}))
-		.collect())
+		.collect();
+	Ok((rows, others))
 }
 
 fn cell_text(c: &Data) -> Option<String> {
@@ -112,7 +118,19 @@ fn excel_date(serial: f64) -> Date {
 	Date { days: (serial - EXCEL_EPOCH_OFFSET).floor() as i32 }
 }
 
-fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
+fn column<'a>(name: String, col: impl Iterator<Item = &'a Data> + Clone) -> Column {
+	if let Some(data) = typed_cells(col.clone()) {
+		return Column::new(name, data);
+	}
+	let texts = col
+		.map(cell_text)
+		.map(|t| t.filter(|s| !matches!(s.as_str(), "NA" | "." | "(.)")))
+		.collect();
+	infer_column(name, texts)
+}
+
+/// A column whose cells all have the same Excel type.
+fn typed_cells<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> Option<ColumnData> {
 	let present = || {
 		col.clone().filter(|c| match c {
 			Data::Empty | Data::Error(_) => false,
@@ -122,7 +140,7 @@ fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
 	};
 	if present().next().is_some() {
 		if present().all(|c| matches!(c, Data::Bool(_))) {
-			return ColumnData::YesNo(
+			return Some(ColumnData::YesNo(
 				col.clone()
 					.map(
 						|c| {
@@ -134,10 +152,10 @@ fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
 						},
 					)
 					.collect(),
-			);
+			));
 		}
 		if present().all(|c| matches!(c, Data::Int(_) | Data::Float(_))) {
-			return ColumnData::Number(
+			return Some(ColumnData::Number(
 				col.clone()
 					.map(|c| match c {
 						Data::Int(i) => Some(*i as f64),
@@ -145,29 +163,25 @@ fn column<'a>(col: impl Iterator<Item = &'a Data> + Clone) -> ColumnData {
 						_ => None,
 					})
 					.collect(),
-			);
+			));
 		}
 		if present().all(|c| matches!(c, Data::DateTime(_))) {
 			// Any time of day (a fractional serial) makes it a date-time column.
 			if present().any(
 				|c| matches!(c, Data::DateTime(d) if d.as_f64().fract() != 0.0),
 			) {
-				return ColumnData::DateTime(
+				return Some(ColumnData::DateTime(
 					col.clone()
 						.map(|c| serial(c).map(excel_datetime))
 						.collect(),
-				);
+				));
 			}
-			return ColumnData::Date(
+			return Some(ColumnData::Date(
 				col.clone().map(|c| serial(c).map(excel_date)).collect(),
-			);
+			));
 		}
 	}
-	infer(col
-		.clone()
-		.map(cell_text)
-		.map(|t| t.filter(|s| !matches!(s.as_str(), "NA" | "." | "(.)")))
-		.collect())
+	None
 }
 
 /// A date cell's serial number (days since 1899-12-30, time as fraction).

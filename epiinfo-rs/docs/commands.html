@@ -43,7 +43,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 </tbody></table>
 <h2>Select/If</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">SELECT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=587">p. 13-77</a></td><td>Keep records that meet a condition.<pre>SELECT Age &gt; 18</pre>Same as Epi Info 7<p>In R: dplyr::filter().</p></td></tr>
-<tr><th scope="row">IF</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=565">p. 13-55</a></td><td>Run commands when a condition is true.<pre>IF Age &gt;= 15 THEN&#10;  ASSIGN Adult = (+)&#10;ELSE&#10;  ASSIGN Adult = (-)&#10;END</pre>In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.</td></tr>
+<tr><th scope="row">IF</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=565">p. 13-55</a></td><td>Run commands when a condition is true.<pre>IF Age &gt;= 15 THEN&#10;  ASSIGN Adult = (+)&#10;ELSE&#10;  ASSIGN Adult = (-)&#10;END</pre>In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF. As in Epi Info 7, a comparison with a missing value is not true, so that record goes to ELSE (and SELECT NOT keeps it). Output says how many. Ask about missing values first with (.), as in IF Age = (.) THEN.</td></tr>
 <tr><th scope="row">SORT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=591">p. 13-81</a></td><td>Order the records by a variable.<pre>SORT Age</pre>Same as Epi Info 7<p>In R: dplyr::arrange().</p></td></tr>
 <tr><th scope="row">CANCEL SORT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=541">p. 13-31</a></td><td>Return to the original record order.<pre>CANCEL SORT</pre>Same as Epi Info 7</td></tr>
 </tbody></table>
@@ -126,7 +126,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align:
 <tr><th scope="row">SYSTEMDATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=632">p. 14-31</a></td><td><pre>SYSTEMDATE</pre>Same as Epi Info 7<p>In R: Sys.Date().</p></td></tr>
 <tr><th scope="row">SYSTEMTIME</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=633">p. 14-32</a></td><td><pre>SYSTEMTIME</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">TRUNC</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=633">p. 14-32</a></td><td><pre>TRUNC(2.5)</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">TXTTODATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=634">p. 14-33</a></td><td><pre>TXTTODATE("2024-03-01")</pre>Invalid date text gives a missing value.</td></tr>
+<tr><th scope="row">TXTTODATE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=634">p. 14-33</a></td><td><pre>TXTTODATE("2024-03-01")</pre>Invalid date text gives a missing value, and Output lists it.</td></tr>
 <tr><th scope="row">TXTTONUM</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=634">p. 14-33</a></td><td><pre>TXTTONUM("12.5")</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">UPPERCASE</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=635">p. 14-34</a></td><td><pre>UPPERCASE(District)</pre>Same as Epi Info 7</td></tr>
 <tr><th scope="row">YEAR</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=636">p. 14-35</a></td><td><pre>YEAR(Onset)</pre>Same as Epi Info 7<p>In R: lubridate::year().</p></td></tr>

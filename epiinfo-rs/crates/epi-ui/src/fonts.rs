@@ -111,6 +111,8 @@ fn install_with(ctx: &egui::Context, forms: bool) {
 	if let Some((_, scale)) = SIZES.iter().find(|(name, _)| Some(*name) == saved.as_deref()) {
 		ctx.set_zoom_factor(*scale);
 	}
+	// files opened before any date box is shown
+	date_order(ctx);
 }
 
 /// Scroll bars: egui paints the handle in the text colour (near black in
@@ -431,10 +433,12 @@ pub(crate) fn display_controls(ui: &mut egui::Ui) {
 }
 
 /// How typed dates are read (Display → Typing dates), saved in
-/// settings/date-order; DD/MM/YYYY until chosen.
+/// settings/date-order; DD/MM/YYYY until chosen. Files read on this thread
+/// follow it too.
 pub fn date_order(ctx: &egui::Context) -> epi_data::DateOrder {
 	let id = egui::Id::unique("date-order");
 	if let Some(o) = ctx.data(|d| d.get_temp::<epi_data::DateOrder>(id)) {
+		epi_data::date::set_typing(o);
 		return o;
 	}
 	let o = crate::settings::dir()
@@ -442,11 +446,13 @@ pub fn date_order(ctx: &egui::Context) -> epi_data::DateOrder {
 		.and_then(|s| epi_data::DateOrder::from_name(&s))
 		.unwrap_or_default();
 	ctx.data_mut(|d| d.insert_temp(id, o));
+	epi_data::date::set_typing(o);
 	o
 }
 
 fn set_date_order(ctx: &egui::Context, o: epi_data::DateOrder) {
 	ctx.data_mut(|d| d.insert_temp(egui::Id::unique("date-order"), o));
+	epi_data::date::set_typing(o);
 	let Some(dir) = crate::settings::dir() else { return };
 	let saved = std::fs::create_dir_all(&dir)
 		.and_then(|_| std::fs::write(dir.join("date-order"), o.name()));

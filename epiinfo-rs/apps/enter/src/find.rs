@@ -6,7 +6,8 @@
 //!
 //! - `Smith OR Doe`: either one.
 //! - `*heart*`: text containing "heart" (`*` is any letters).
-//! - `<10`, `>=2009-04-01`, `<4/12/2009`: numbers and dates.
+//! - `<10`, `>=2009-04-01`, `<4/12/2009`: numbers and dates
+//!   (day or month first as set under Display).
 //! - `(+)`, `(-)`, `(.)`: yes, no, missing (also `yes`, `no`).
 //! - anything else: the same value, not minding capitals.
 //!
@@ -14,8 +15,8 @@
 //! option field also matches its label ("Female"), not only its code.
 
 use eframe::egui;
+use epi_data::date::typing;
 use epi_data::project::{comment_code, FieldDef, FieldType, FieldValue};
-use epi_data::{Date, DateTime};
 use epi_ui::lang::tr;
 
 /// Does one stored value match what was typed for its field?
@@ -99,10 +100,10 @@ fn equal(def: &FieldDef, v: &FieldValue, alt: &str) -> bool {
 	match v {
 		FieldValue::Missing => false,
 		FieldValue::Number(x) => alt.parse::<f64>().is_ok_and(|y| (x - y).abs() < 1e-9),
-		FieldValue::Date(d) => Date::parse(alt).is_some_and(|y| *d == y),
+		FieldValue::Date(d) => typing().parse_one(alt).is_some_and(|y| *d == y),
 		FieldValue::DateTime(d) => {
-			Date::parse(alt).is_some_and(|y| d.date() == y)
-				|| DateTime::parse(alt).is_some_and(|y| *d == y)
+			typing().parse_one(alt).is_some_and(|y| d.date() == y)
+				|| typing().parse_one_time(alt).is_some_and(|y| *d == y)
 		}
 		// an option: its number (Epi Info counts from 0) or its label
 		FieldValue::Choice(i) => {
@@ -133,8 +134,8 @@ fn compare(v: &FieldValue, rest: &str, op: &str) -> bool {
 	use std::cmp::Ordering::*;
 	let ord = match v {
 		FieldValue::Number(x) => rest.parse::<f64>().ok().and_then(|y| x.partial_cmp(&y)),
-		FieldValue::Date(d) => Date::parse(rest).map(|y| d.cmp(&y)),
-		FieldValue::DateTime(d) => Date::parse(rest).map(|y| d.date().cmp(&y)),
+		FieldValue::Date(d) => typing().parse_one(rest).map(|y| d.cmp(&y)),
+		FieldValue::DateTime(d) => typing().parse_one(rest).map(|y| d.date().cmp(&y)),
 		FieldValue::Choice(i) => rest.parse::<i64>().ok().map(|y| i.cmp(&y)),
 		_ => None,
 	};
@@ -471,7 +472,9 @@ pub fn ui(ui: &mut egui::Ui, e: &crate::model::Entry, f: &mut FindView) -> Actio
 		}
 	});
 	ui.label(egui::RichText::new("Pick fields on the left, type what to look for, press Enter. All the fields must match.").weak());
-	ui.label(egui::RichText::new("Smith OR Doe  ·  *heart* (contains)  ·  <10, >4/1/2009  ·  (+) yes, (-) no, (.) missing  ·  capitals do not matter").small().weak());
+	let date = epi_ui::fonts::date_order(ui.ctx())
+		.write(epi_data::Date::from_ymd(2009, 1, 31).expect("a real date"));
+	ui.label(egui::RichText::new(format!("Smith OR Doe  ·  *heart* (contains)  ·  <10, >{date}  ·  (+) yes, (-) no, (.) missing  ·  capitals do not matter")).small().weak());
 	ui.add_space(8.0);
 	let mut run = false;
 	ui.horizontal_top(|ui| {
@@ -573,10 +576,11 @@ mod tests {
 		assert!(matches(&age, &FieldValue::Number(42.0), "42"));
 		assert!(matches(&age, &FieldValue::Number(70.0), "<5 OR >65"));
 		let onset = def("Onset", FieldType::Date);
-		let d = FieldValue::Date(Date::from_ymd(2009, 4, 12).unwrap());
-		assert!(matches(&onset, &d, "4/12/2009"));
+		let d = FieldValue::Date(epi_data::Date::from_ymd(2009, 4, 12).unwrap());
+		assert!(matches(&onset, &d, "12/4/2009"));
+		assert!(!matches(&onset, &d, "4/12/2009"), "day first until chosen");
 		assert!(matches(&onset, &d, "2009-04-12"));
-		assert!(matches(&onset, &d, ">4/1/2009"));
+		assert!(matches(&onset, &d, ">1/4/2009"));
 		assert!(!matches(&onset, &d, "<2009-04-12"));
 		// yes / no / missing
 		let ill = def("Ill", FieldType::YesNo);

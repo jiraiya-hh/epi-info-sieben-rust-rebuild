@@ -543,6 +543,7 @@ impl VarDialog {
 				ui.label(tr("Otherwise"));
 				ui.add(egui::TextEdit::singleline(otherwise).hint_text(tr("(leave empty: unchanged)")).desired_width(220.0));
 				ui.end_row();
+				hint(ui, "A record with a missing value does not meet the condition, so it goes to Otherwise (as in Epi Info 7).");
 				hint(ui, "For more than one command inside IF, edit the program after Insert.");
 			}
 			Self::Reshape { long, vars: chosen, names, values, value, by, id } => {

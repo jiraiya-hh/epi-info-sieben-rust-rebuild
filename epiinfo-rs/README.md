@@ -21,7 +21,23 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 Fixes from the Mac test of 0.2.1, and Excel output without typing.
 
+**Dates in files (can change results)**
+- Dates written 05/02/2026 in CSV files, and typed as text in Excel, were
+  always read month first. They now follow Display > Typing dates (day first
+  until you choose otherwise). If one date in the column works only one way,
+  such as 25/12/2026, the whole column is read that way; before, it stayed
+  text. The output says how the dates were read whenever there is doubt.
+- **If you read such files with an earlier version, please run those
+  programs again.** Real Excel dates, 2026-02-05, Epi Info projects and
+  Access files were never affected.
+- The same rule holds for combining and merging files (each file is judged
+  by itself), `Onset >= "05/02/2026"`, questions a program asks, Find and
+  the Earliest/Latest limits in Form Designer, and dates in StatCalc.
+
 **Analysis**
+- `IF` says how many records with a missing value went to ELSE, as they do
+  in Epi Info 7. `TXTTODATE` names text that is not a real date.
+- Combining workbooks says when a workbook has more sheets.
 - **Write (Export)** saves an Excel file (.xlsx) as well as CSV and a
   database table; dates are written as real Excel dates.
 - **Combine files** stays on the screen with 100 files. If a program saves

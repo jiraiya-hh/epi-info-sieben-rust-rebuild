@@ -136,7 +136,7 @@ pub fn grid_problem(def: &epi_data::project::FieldDef, text: &str) -> Option<Str
 			}
 			let ok = match c.kind {
 				FieldType::Number => t.parse::<f64>().is_ok(),
-				FieldType::Date => epi_data::Date::parse(t).is_some(),
+				FieldType::Date => epi_data::date::typing().parse_one(t).is_some(),
 				FieldType::YesNo => {
 					matches!(
 						t.to_lowercase().as_str(),

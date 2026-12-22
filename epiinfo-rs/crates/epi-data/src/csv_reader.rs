@@ -2,9 +2,10 @@
 //!
 //! Each column's kind is detected from its non-missing values, in this order:
 //! yes/no (only Yes/No/True/False/Y/N, any case), number, date-time (dates
-//! with a time of day), date, otherwise text. 1/0 columns stay numbers. Missing: an empty cell, `NA`, `.` or `(.)`.
+//! with a time of day), date, otherwise text. A column of 05/02/2026 dates is
+//! read one way throughout ([`crate::date::written_order`]). 1/0 columns stay numbers. Missing: an empty cell, `NA`, `.` or `(.)`.
 
-use crate::{Column, ColumnData, DataError, Dataset, Date, DateTime};
+use crate::{Column, ColumnData, DataError, Dataset, Date, DateNote};
 use std::io::Read;
 use std::path::Path;
 
@@ -38,10 +39,11 @@ pub fn read_csv(reader: impl Read) -> Result<Dataset, DataError> {
 		.enumerate()
 		.map(|(i, (name, col))| {
 			let values = col.iter().map(|s| (!s.is_empty()).then_some(s));
-			let data = infer_typed(values.clone()).unwrap_or_else(|| {
+			let (data, dates) = infer_typed(values.clone());
+			let data = data.unwrap_or_else(|| {
 				ColumnData::Text(values.map(|v| v.map(str::to_owned)).collect())
 			});
-			Column::new(unique_name(&name, i), data)
+			Column { dates, ..Column::new(unique_name(&name, i), data) }
 		})
 		.collect();
 	Ok(Dataset { columns })
@@ -69,11 +71,43 @@ fn yes_no(s: &str) -> Option<bool> {
 
 /// Pick the column's kind from its values.
 pub fn infer(values: Vec<Option<String>>) -> ColumnData {
-	let typed = infer_typed(values.iter().map(Option::as_deref));
-	typed.unwrap_or(ColumnData::Text(values))
+	infer_column("", values).data
 }
 
-fn infer_typed<'a>(values: impl Iterator<Item = Option<&'a str>> + Clone) -> Option<ColumnData> {
+/// [`infer`], with the note about how its dates were read.
+pub fn infer_column(name: impl Into<String>, values: Vec<Option<String>>) -> Column {
+	let (typed, dates) = infer_typed(values.iter().map(Option::as_deref));
+	Column { dates, ..Column::new(name, typed.unwrap_or(ColumnData::Text(values))) }
+}
+
+fn infer_typed<'a>(
+	values: impl Iterator<Item = Option<&'a str>> + Clone,
+) -> (Option<ColumnData>, Option<DateNote>) {
+	if let Some(data) = infer_plain(values.clone()) {
+		return (Some(data), None);
+	}
+	let present = || values.clone().flatten();
+	let is_date = |v: &str| {
+		Date::parse(v).is_some() || crate::DateOrder::DayMonthYear.parse(v).is_some()
+	};
+	if present().next().is_none() || !present().all(is_date) {
+		return (None, None);
+	}
+	let (order, note) = crate::date::written_order(present(), crate::date::typing());
+	let Some(order) = order else { return (None, note) };
+	let times = || values.clone().map(|v| v.map(|v| order.parse_time(v)));
+	let timed = times().flatten().all(|t| t.is_some())
+		&& times().flatten().flatten().any(|t| t.time() != (0, 0, 0));
+	let data = if timed {
+		ColumnData::DateTime(times().map(Option::flatten).collect())
+	} else {
+		ColumnData::Date(values.map(|v| v.and_then(|v| order.parse(v))).collect())
+	};
+	(Some(data), note)
+}
+
+/// Yes/no and numbers.
+fn infer_plain<'a>(values: impl Iterator<Item = Option<&'a str>> + Clone) -> Option<ColumnData> {
 	let present = || values.clone().flatten();
 	present().next()?;
 	if present().all(|s| yes_no(s).is_some()) {
@@ -94,16 +128,5 @@ fn infer_typed<'a>(values: impl Iterator<Item = Option<&'a str>> + Clone) -> Opt
 			Some(s) => number(s).map(Some),
 		})
 		.collect();
-	if let Some(numbers) = numbers {
-		return Some(ColumnData::Number(numbers));
-	}
-	if present().all(|v| DateTime::parse(v).is_some()) && present().any(DateTime::has_time) {
-		return Some(ColumnData::DateTime(
-			values.map(|v| v.and_then(DateTime::parse)).collect(),
-		));
-	}
-	if present().all(|v| Date::parse(v).is_some()) {
-		return Some(ColumnData::Date(values.map(|v| v.and_then(Date::parse)).collect()));
-	}
-	None
+	numbers.map(ColumnData::Number)
 }

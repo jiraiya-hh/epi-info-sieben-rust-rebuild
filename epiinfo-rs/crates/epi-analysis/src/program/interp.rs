@@ -96,6 +96,8 @@ pub struct ReadPreview {
 	path: PathBuf,
 	table: Option<String>,
 	modified: Option<std::time::SystemTime>,
+	/// The date order it was read with.
+	order: DateOrder,
 	pub data: Dataset,
 }
 
@@ -116,10 +118,15 @@ impl ReadPreview {
 		path.metadata().ok()?.modified().ok()
 	}
 
-	pub fn open(path: PathBuf, table: Option<String>) -> Result<Self, epi_data::DataError> {
+	pub fn open(
+		path: PathBuf,
+		table: Option<String>,
+		order: DateOrder,
+	) -> Result<Self, epi_data::DataError> {
+		epi_data::date::set_typing(order);
 		let modified = Self::modified(&path);
 		let data = epi_data::open(&path, table.as_deref())?;
-		Ok(Self { path, table, modified, data })
+		Ok(Self { path, table, modified, order, data })
 	}
 
 	/// Keep the raw data for Dashboard refresh. Each run may recode its own copy.
@@ -127,18 +134,20 @@ impl ReadPreview {
 		cache: &mut Option<Self>,
 		path: PathBuf,
 		table: Option<String>,
+		order: DateOrder,
 	) -> Result<Option<Self>, epi_data::DataError> {
-		if !cache.as_ref().is_some_and(|r| r.matches(&path, &table)) {
+		if !cache.as_ref().is_some_and(|r| r.matches(&path, &table, order)) {
 			*cache = None;
 			if Self::modified(&path).is_some() {
-				*cache = Some(Self::open(path, table)?);
+				*cache = Some(Self::open(path, table, order)?);
 			}
 		}
 		Ok(cache.clone())
 	}
 
-	fn matches(&self, path: &Path, table: &Option<String>) -> bool {
+	fn matches(&self, path: &Path, table: &Option<String>, order: DateOrder) -> bool {
 		self.path == path
+			&& self.order == order
 			&& self.table == *table
 			&& self.modified.is_some()
 			&& self.modified == Self::modified(path)
@@ -434,7 +443,8 @@ impl Session {
 
 	/// Run statements; stops at the first error or at a requested stop.
 	pub fn run(&mut self, program: &[Located]) -> Result<(), RunError> {
-		DATE_ORDER.with(|o| o.set(self.display_date_order));
+		DATE_ORDER.with(|o| o.set(Some(self.display_date_order)));
+		epi_data::date::set_typing(self.display_date_order);
 		match self.progress.clone().filter(|_| self.depth == 0) {
 			Some(progress) => {
 				epi_stats::cancel::with_stop(progress.stop.clone(), || {
@@ -928,11 +938,11 @@ impl Session {
 					t.to_ascii_lowercase().as_str(),
 					"yes" | "y" | "(+)" | "1" | "true"
 				)),
-				AskKind::Date => Val::Date(Date::parse(t).ok_or_else(|| {
-					format!("\"{t}\" is not a date (YYYY-MM-DD)")
+				AskKind::Date => Val::Date(self.display_date_order.parse_one(t).ok_or_else(|| {
+					format!("\"{t}\" is not a date ({})", self.display_date_order.label())
 				})?),
 				AskKind::DateTime => {
-					Val::DateTime(DateTime::parse(t).ok_or_else(|| {
+					Val::DateTime(self.display_date_order.parse_one_time(t).ok_or_else(|| {
 						format!("\"{t}\" is not a date and time")
 					})?)
 				}
@@ -1726,6 +1736,13 @@ impl Session {
 		Ok(())
 	}
 
+	/// How dates written 05/02/2026 were read, under the READ line.
+	fn say_date_notes(&mut self, d: &Dataset) {
+		for note in d.date_notes() {
+			self.say(format!("  {note}\n"));
+		}
+	}
+
 	/// Read command (one arm of `exec`).
 	fn cmd_read(
 		&mut self,
@@ -1737,7 +1754,7 @@ impl Session {
 		let p = self.read_path(path);
 		let preview = self.read_preview.take().filter(|r| {
 			self.settings.process == epi_data::sqlite::Scope::Undeleted
-				&& r.matches(&p, what)
+				&& r.matches(&p, what, self.display_date_order)
 		});
 		let d = match preview {
 			Some(r) => r.data,
@@ -1751,6 +1768,7 @@ impl Session {
 			d.rows(),
 			d.columns.len()
 		));
+		self.say_date_notes(&d);
 		self.last_read = Some((path.to_string(), what.clone()));
 		self.new_data(d);
 		let shown = Path::new(&shown);
@@ -1834,6 +1852,9 @@ impl Session {
 			"\n  READ {file_count} {label}: {} records ({counts})\n",
 			vb_group(result.data.rows() as f64, 0)
 		));
+		for note in crate::stack::date_notes(&result.files) {
+			self.say(format!("  {note}\n"));
+		}
 		self.new_data(result.data);
 		self.data_name = Some("Combined files".into());
 		self.source_file = None;
@@ -2007,8 +2028,12 @@ impl Session {
 			.map_err(&fail)?);
 		}
 		self.store(name, vals).map_err(fail)?;
-		for message in notes {
+		let more = notes.len().saturating_sub(10);
+		for message in notes.iter().take(10) {
 			self.say(format!("{name}: {message}\n"));
+		}
+		if more > 0 {
+			self.say(format!("{name}: {more} more notes like these.\n"));
 		}
 		Ok(())
 	}
@@ -2035,6 +2060,12 @@ impl Session {
 				} else {
 					f_mask[i] = true;
 				}
+			}
+			let note = (!otherwise.is_empty())
+				.then(|| missing_note(cond, d, &f_mask))
+				.flatten();
+			if let Some(note) = note {
+				self.say(note);
 			}
 			for (block, m) in [(then, &t_mask), (otherwise, &f_mask)] {
 				for st in block {
@@ -3776,6 +3807,7 @@ impl Session {
 					|part| format!("{path} › {part}"),
 				));
 				self.say(format!("  READ again: {} records\n", d.rows()));
+				self.say_date_notes(&d);
 				self.new_data(d);
 				self.defined.clear();
 			}
@@ -4161,7 +4193,7 @@ impl Session {
 		};
 		let data = build(kind, &merged).map_err(|e| format!("\"{name}\": {e}"))?;
 		let (labels, prompt) = existing.map(|c| (c.labels, c.prompt)).unwrap_or_default();
-		d.set_column(Column { name: name.to_string(), data, labels, prompt });
+		d.set_column(Column { name: name.to_string(), data, labels, prompt, dates: None });
 		debug_assert_eq!(d.column(name).unwrap().data.len(), n);
 		Ok(())
 	}
@@ -4726,7 +4758,12 @@ fn as_datetime(v: &Val) -> Option<DateTime> {
 	match v {
 		Val::DateTime(t) => Some(*t),
 		Val::Date(d) => DateTime::new(*d, 0, 0, 0),
-		Val::Text(s) => DateTime::parse(s),
+		// Onset >= "05/02/2026": the way the person writes dates. Check code
+		// in Enter runs no program, and its dates are CDC's month first.
+		Val::Text(s) => match DATE_ORDER.with(std::cell::Cell::get) {
+			Some(order) => order.parse_one_time(s),
+			None => DateTime::parse(s),
+		},
 		_ => None,
 	}
 }
@@ -4740,6 +4777,57 @@ fn compare(a: &Val, b: &Val) -> Option<std::cmp::Ordering> {
 		}
 		_ => num(a)?.partial_cmp(&num(b)?),
 	}
+}
+
+/// The variables of a condition, and whether it asks about missing values.
+fn condition_parts<'a>(e: &'a Expr, vars: &mut Vec<&'a str>) -> bool {
+	match e {
+		Expr::Var(name) => {
+			if !vars.iter().any(|v| v.eq_ignore_ascii_case(name)) {
+				vars.push(name);
+			}
+			false
+		}
+		Expr::Neg(x) | Expr::Not(x) => condition_parts(x, vars),
+		Expr::Bin(_, l, r) => condition_parts(l, vars) | condition_parts(r, vars),
+		Expr::Call(_, args) => {
+			args.iter().fold(false, |asks, a| condition_parts(a, vars) | asks)
+		}
+		Expr::Missing => true,
+		Expr::Num(_) | Expr::Str(_) | Expr::Yes | Expr::No => false,
+	}
+}
+
+/// As in Epi Info 7, a comparison with a missing value is not true, so the
+/// record goes to ELSE. Say so unless the condition asks about (.) itself.
+fn missing_note(cond: &Expr, d: &Dataset, to_else: &[bool]) -> Option<String> {
+	let mut vars = Vec::new();
+	if condition_parts(cond, &mut vars) {
+		return None;
+	}
+	let columns: Vec<_> = vars.iter().filter_map(|v| d.column(v)).collect();
+	let mut named = vec![false; columns.len()];
+	let mut records = 0;
+	for i in (0..d.rows()).filter(|&i| to_else[i]) {
+		let mut any = false;
+		for (column, named) in columns.iter().zip(&mut named) {
+			if column.data.is_missing(i) {
+				(any, *named) = (true, true);
+			}
+		}
+		records += usize::from(any);
+	}
+	let names: Vec<_> = columns
+		.iter()
+		.zip(named)
+		.filter(|(_, n)| *n)
+		.map(|(c, _)| c.name.as_str())
+		.collect();
+	let first = names.first()?;
+	Some(format!(
+		"  IF: {records} record(s) with missing {} went to ELSE. To leave them out, start with IF {first} = (.) THEN ...\n",
+		names.join(", ")
+	))
 }
 
 /// Equality; `x = (.)` asks whether x is missing.
@@ -5054,6 +5142,12 @@ fn call(f: &str, a: &[Val], note: &mut dyn FnMut(&str)) -> Result<Val, String> {
 	let groups: [CallGroup; 4] = [call_math, call_text, call_date, call_system];
 	for group in groups {
 		if let Some(v) = group(&c)? {
+			if f == "TXTTODATE" && matches!(v, Val::Missing) {
+				let written = show_text(&a[0]);
+				if !written.trim().is_empty() {
+					note(&format!("\"{written}\" is not a real date, so it is missing."));
+				}
+			}
 			return Ok(v);
 		}
 	}
@@ -5299,6 +5393,13 @@ fn call_calendar(c: &Call) -> Result<Option<Val>, String> {
 	let (f, a) = (c.f, c.a);
 	if let Some(order) = DateOrder::from_name(&f.to_ascii_lowercase()) {
 		c.argc(1)?;
+		// a column READ already took as dates
+		if let Val::Date(_) = a[0] {
+			return Ok(Some(a[0].clone()));
+		}
+		if let Val::DateTime(t) = a[0] {
+			return Ok(Some(Val::Date(t.date())));
+		}
 		return Ok(Some(
 			ordered_date(order, &show_text(&a[0])).map_or(Val::Missing, Val::Date)
 		));
@@ -5349,8 +5450,8 @@ fn excel_serial_date(serial: f64) -> Option<Date> {
 thread_local! {
 	/// How the person writes dates (Display setting), for TXTTODATE's
 	/// 1/12/2024: set when a program runs.
-	static DATE_ORDER: std::cell::Cell<epi_data::DateOrder> =
-		const { std::cell::Cell::new(epi_data::DateOrder::DayMonthYear) };
+	static DATE_ORDER: std::cell::Cell<Option<epi_data::DateOrder>> =
+		const { std::cell::Cell::new(None) };
 }
 
 /// Dates made from text or numbers: EXCELDATE, TXTTODATE, NUMTOTIME, NUMTODATE,
@@ -5368,7 +5469,7 @@ fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 			let t = show(&a[0]);
 			// 1/12/2024 the way the person writes dates (.NET reads it by
 			// the computer's culture); US order falls through to parse below
-			let order = DATE_ORDER.with(std::cell::Cell::get);
+			let order = DATE_ORDER.with(std::cell::Cell::get).unwrap_or_default();
 			let date_part = t.trim().split([' ', 'T']).next().unwrap_or_default();
 			if date_part.contains('/') && order == epi_data::DateOrder::DayMonthYear {
 				// 25/12/2024 or 1/12/2024 day first; 12/25/2024 (no 25th

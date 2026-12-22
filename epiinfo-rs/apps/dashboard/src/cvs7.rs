@@ -360,7 +360,17 @@ fn condition(sql: &str) -> String {
 				let text: String =
 					chars.by_ref().take_while(|c| *c != ch).collect();
 				out.push('"');
-				out.push_str(&text.replace('"', "'"));
+				// EI7 saves #2/21/2007# month first, whatever the settings
+				let day = (ch == '#')
+					.then(|| epi_data::DateTime::parse(&text))
+					.flatten();
+				match day {
+					Some(t) if t.time() == (0, 0, 0) => {
+						out.push_str(&t.date().to_string());
+					}
+					Some(t) => out.push_str(&t.to_string()),
+					None => out.push_str(&text.replace('"', "'")),
+				}
 				out.push('"');
 			}
 			_ => out.push(ch),
@@ -579,7 +589,7 @@ mod tests {
 		assert_eq!(d.form, "Survey");
 		assert_eq!(
 			d.filter,
-			r#"(Sex = "Male") OR (Onset >= "2/21/2007" and Onset <= "2/28/2007 23:59:59")"#
+			r#"(Sex = "Male") OR (Onset >= "2007-02-21" and Onset <= "2007-02-28 23:59:59")"#
 		);
 		let got: Vec<(Kind, &str, &str, &str)> =
 			d.cards.iter()

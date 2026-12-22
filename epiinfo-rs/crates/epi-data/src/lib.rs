@@ -19,7 +19,7 @@ pub mod sqlite;
 pub mod stack_input;
 pub mod write;
 
-pub use date::{Date, DateOrder, DateTime};
+pub use date::{Date, DateNote, DateOrder, DateTime};
 
 /// The values of one variable.
 #[derive(Debug, Clone, PartialEq)]
@@ -178,6 +178,8 @@ pub struct Column {
 	pub prompt: Option<String>,
 	/// Labels for coded values, when the source defines them.
 	pub labels: Option<ValueLabels>,
+	/// How dates written 05/02/2026 were read, when the person should know.
+	pub dates: Option<DateNote>,
 }
 
 impl Column {
@@ -193,11 +195,17 @@ impl Column {
 			ColumnData::Date(v) => ColumnData::Date(pick(v, rows)),
 			ColumnData::DateTime(v) => ColumnData::DateTime(pick(v, rows)),
 		};
-		Column { name: self.name.clone(), labels: self.labels.clone(), prompt: self.prompt.clone(), data }
+		Column {
+			name: self.name.clone(),
+			labels: self.labels.clone(),
+			prompt: self.prompt.clone(),
+			dates: None,
+			data,
+		}
 	}
 
 	pub fn new(name: impl Into<String>, data: ColumnData) -> Column {
-		Column { name: name.into(), data, labels: None, prompt: None }
+		Column { name: name.into(), data, labels: None, prompt: None, dates: None }
 	}
 
 	/// The value to show: its label if it has one, else as stored; `None`
@@ -223,6 +231,11 @@ pub struct Dataset {
 }
 
 impl Dataset {
+	/// What to tell the person about dates written 05/02/2026.
+	pub fn date_notes(&self) -> Vec<String> {
+		self.columns.iter().filter_map(|c| Some(c.dates.as_ref()?.text(&c.name))).collect()
+	}
+
 	/// Add a column, replacing one with the same name (ignoring case).
 	pub fn set_column(&mut self, column: Column) {
 		match self.columns.iter_mut().find(|c| c.name.eq_ignore_ascii_case(&column.name)) {
@@ -272,6 +285,7 @@ impl Dataset {
 					name: c.name.clone(),
 					labels: c.labels.clone(),
 					prompt: c.prompt.clone(),
+					dates: None,
 					data: match &c.data {
 						ColumnData::Number(v) => {
 							ColumnData::Number(pick(v, rows))

@@ -20,12 +20,12 @@ fn difference(name: &str) -> &str {
 		"RESHAPE" => "LONG moves same-type variables into one value column and carries the other variables along. WIDE makes one record per ID and one column per BY value. It reports duplicate ID and BY pairs and lists dropped variables. WIDE keeps an existing value prefix, so Temp_D0 from LONG comes back as Temp_D0. Use WRITE to save the result.",
 		"DESCRIBE" => "List variable names to summarise just those variables. Add BY and a variable name to summarise each group. DESCRIBE uses the selected records and ignores weights.",
 		"DISPLAY" => "First values previews up to five selected records per variable (printed only; OUTTABLE keeps its Epi Info 7 columns).",
-		"IF" => "In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF.",
+		"IF" => "In a row-by-row IF, use ASSIGN, DEFINE, RECODE or a nested IF. As in Epi Info 7, a comparison with a missing value is not true, so that record goes to ELSE (and SELECT NOT keeps it). Output says how many. Ask about missing values first with (.), as in IF Age = (.) THEN.",
 		"KMSURVIVAL" => "OUTTABLE saves the life table.",
 		"MEANS" => "OUTTABLE saves group summaries. ANOVA output includes eta-squared.",
 		"TTEST" => "Reports the paired mean difference with its 95% CI and Cohen's dz.",
 		"QUIT" => "The Analysis window stays open.",
-		"READ" => "Use a CSV export for REDCap. SQL Server, MySQL, MongoDB and Web Survey are unavailable.",
+		"READ" => "Dates written 05/02/2026 in CSV files and Excel text cells follow Display > Typing dates, unless a date in the column (25/12/2026) works only one way. Output says how they were read when it matters. Use a CSV export for REDCap. SQL Server, MySQL, MongoDB and Web Survey are unavailable.",
 		"RUNPGM" => "Reads programs saved in Epi Info 7 projects. Sieben saves new programs as files.",
 		"SET" => "STATISTICS changes the detail shown by FREQ and TABLES. SET TIMING = ON shows elapsed time after each command. SET TIMING = OFF hides it (the default).",
 		"TYPEOUT" => "Text styles appear in saved HTML. The window shows plain text.",
@@ -255,7 +255,7 @@ fn functions(html: &mut String) {
 				"System formats use a fixed style regardless of regional settings. VB-style date patterns now work with d dd ddd dddd, m mm mmm mmmm, yy yyyy, and h hh nn ss. Use / - . , : and spaces between parts. Day and month names are in English."
 			}
 			"NUMTOTIME" => "Time-only values are stored as text.",
-			"TXTTODATE" => "Invalid date text gives a missing value.",
+			"TXTTODATE" => "Invalid date text gives a missing value, and Output lists it.",
 			"COS" => "CURRENTUSER gives the login name without the Windows domain.",
 			"LAGVALUE" => "LAGVALUE keeps the field’s original type.",
 			"POISSONLCL" => "Exact Poisson limits can differ in the last digits.",
