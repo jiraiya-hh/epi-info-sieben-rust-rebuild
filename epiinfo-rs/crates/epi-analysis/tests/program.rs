@@ -809,3 +809,18 @@ fn stop_interrupts_a_running_stratified_table() {
 	worker.join().unwrap();
 	assert_eq!(progress.completed.load(Relaxed), 0);
 }
+
+#[test]
+fn a_combined_result_is_not_combined_again() {
+	let dir = setup("stack-own-result");
+	std::fs::write(dir.join("clinic_a.csv"), "Age\n19\n").unwrap();
+	std::fs::write(dir.join("clinic_b.csv"), "Age\n45\n").unwrap();
+	let program = "READ {clinic_*.csv}\nWRITE REPLACE \"Text\" {clinic_all.csv} *";
+	let s = run(&dir, program);
+	assert!(s.output.contains("count its records twice"), "{}", s.output);
+	let error = Session::new(&dir).run(&parse(program).unwrap()).unwrap_err();
+	assert!(
+		error.message.contains("clinic_all.csv is in the folder being combined"),
+		"{error}"
+	);
+}

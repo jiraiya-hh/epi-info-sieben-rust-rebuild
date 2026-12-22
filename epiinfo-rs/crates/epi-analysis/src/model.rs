@@ -221,15 +221,21 @@ pub(crate) fn is_categorical(c: &epi_data::Column, rows: &[usize], discrete: boo
 	if let ColumnData::YesNo(_) = &c.data {
 		return true;
 	}
+	if discrete || matches!(c.data, ColumnData::Text(_)) {
+		return true;
+	}
 	let mut levels: Vec<Key> = Vec::new();
 	for &i in rows {
 		let k = key(&c.data, i);
 		if !levels.contains(&k) {
+			// a third value settles it: an ID column has one per record
+			if levels.len() == 2 {
+				return false;
+			}
 			levels.push(k);
 		}
 	}
-	let is_text = matches!(c.data, ColumnData::Text(_));
-	!(!is_text && !discrete && levels.len() > 2)
+	true
 }
 
 /// The model columns for one variable over the used rows. With `all_levels`
@@ -263,9 +269,19 @@ fn code(
 			rows.iter().map(|&i| if v[i] == Some(true) { 1.0 } else { 0.0 }).collect();
 		return Ok(vec![Coded { name: format!("{} (Yes/No)", c.name), values }]);
 	}
+	if !is_categorical(c, rows, discrete) {
+		let values = rows
+			.iter()
+			.map(|&i| if let Key::Num(v) = key(&c.data, i) { v } else { f64::NAN })
+			.collect();
+		return Ok(vec![Coded { name: c.name.clone(), values }]);
+	}
 	// distinct values, in Epi Info's order
 	let mut levels: Vec<(Key, usize)> = Vec::new();
-	for &i in rows {
+	for (n, &i) in rows.iter().enumerate() {
+		if epi_stats::cancel::checkpoint(n) {
+			return Err(ModelError::Linear(epi_stats::linear::LinearError::Stopped));
+		}
 		let k = key(&c.data, i);
 		if !levels.iter().any(|(l, _)| *l == k) {
 			levels.push((k, i));
@@ -287,14 +303,6 @@ fn code(
 					.collect(),
 			})
 			.collect());
-	}
-	let is_text = matches!(c.data, ColumnData::Text(_));
-	if !is_text && !discrete && levels.len() > 2 {
-		let values = rows
-			.iter()
-			.map(|&i| if let Key::Num(v) = key(&c.data, i) { v } else { f64::NAN })
-			.collect();
-		return Ok(vec![Coded { name: c.name.clone(), values }]);
 	}
 	let base = &levels[0];
 	if levels.len() == 2 {

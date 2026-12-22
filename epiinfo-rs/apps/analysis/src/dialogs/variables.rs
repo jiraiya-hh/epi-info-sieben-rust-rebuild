@@ -783,10 +783,8 @@ fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str, to_number: bool)
 					.read(v.split(' ').next().unwrap_or_default())
 					.or_else(|| epi_data::DateTime::parse(v).map(|t| t.date()))
 					.or_else(|| number.filter(|n| (10_000.0..80_000.0).contains(n)).map(|n| epi_data::Date { days: (n.floor() - 25_569.0) as i32 }))
-					.map(|d| {
-						let (y, m, d) = d.ymd();
-						format!("{y}-{m:02}-{d:02}")
-					})
+					// written as Display shows dates elsewhere
+					.map(|d| epi_ui::fonts::date_order(ui.ctx()).write(d))
 			};
 			let text = match read {
 				Some(r) => format!("{v}  →  {r}"),

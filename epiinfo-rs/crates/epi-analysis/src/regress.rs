@@ -9,6 +9,9 @@ use epi_data::{ColumnData, Dataset};
 use epi_stats::linear::{partial_f, spearman_bootstrap, LinearFit, PartialF, SpearmanBootstrap};
 
 const SPEARMAN_RESAMPLES: u32 = 2_000;
+/// Above this many records the bootstrap interval is left out (minutes of
+/// work for an interval that is already very narrow); the report says so.
+pub const SPEARMAN_MAX_RECORDS: usize = 20_000;
 const SPEARMAN_SEED: u64 = 20_261_215;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -138,7 +141,8 @@ fn fit(
 	)
 	.map_err(ModelError::Linear)?;
 	let partial_f = categorical_tests(data, terms, &d, &y, w.as_deref(), intercept, &fit)?;
-	let bootstrap = if fit.spearman.is_some() && w.is_none() {
+	let small = y.len() <= SPEARMAN_MAX_RECORDS;
+	let bootstrap = if fit.spearman.is_some() && w.is_none() && small {
 		let x: Vec<f64> = d.x.iter().map(|row| row[0]).collect();
 		spearman_bootstrap(&y, &x, SPEARMAN_RESAMPLES, SPEARMAN_SEED, confidence)
 	} else {

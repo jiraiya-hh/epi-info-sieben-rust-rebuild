@@ -186,9 +186,11 @@ pub fn write_sqlite(
 	Ok(data.rows())
 }
 
-/// One spreadsheet cell: numbers stay numbers, everything else is text.
+/// One spreadsheet cell: numbers and dates stay so, everything else is text.
 enum Cell {
 	Num(f64),
+	/// Excel's day number, and whether it has a time.
+	Date(f64, bool),
 	Str(String),
 	Empty,
 }
@@ -198,9 +200,29 @@ fn cells(data: &Dataset, i: usize) -> Vec<Cell> {
 		.iter()
 		.map(|c| match &c.data {
 			ColumnData::Number(v) => v[i].map_or(Cell::Empty, Cell::Num),
+			ColumnData::Date(v) if v[i].is_some_and(|d| excel_day(d.days)) => {
+				Cell::Date(f64::from(v[i].unwrap().days) + EXCEL_EPOCH, false)
+			}
+			ColumnData::DateTime(v)
+				if v[i].is_some_and(|t| excel_day(t.date().days)) =>
+			{
+				Cell::Date(
+					v[i].unwrap().seconds as f64 / 86_400.0 + EXCEL_EPOCH,
+					true,
+				)
+			}
 			d => d.display(i).map_or(Cell::Empty, Cell::Str),
 		})
 		.collect()
+}
+
+/// 1970-01-01 as Excel counts days.
+const EXCEL_EPOCH: f64 = 25_569.0;
+
+/// Days Excel counts right: from 1900-03-01 (it has a 29 February 1900) to
+/// 9999-12-31. Others are written as text.
+fn excel_day(days: i32) -> bool {
+	(-25_508..=2_932_896).contains(&days)
 }
 
 fn xml_escape(s: &str) -> String {
@@ -288,6 +310,10 @@ pub fn write_xlsx(
 				Cell::Num(x) if x.is_finite() => {
 					sx += &format!("<c r=\"{at}\"><v>{x}</v></c>")
 				}
+				Cell::Date(x, time) => {
+					let style = if *time { 2 } else { 1 };
+					sx += &format!("<c r=\"{at}\" s=\"{style}\"><v>{x}</v></c>")
+				}
 				Cell::Str(s) => {
 					sx += &format!(
 						"<c r=\"{at}\" t=\"inlineStr\">\
@@ -303,11 +329,12 @@ pub fn write_xlsx(
 	sx += "</sheetData></worksheet>";
 
 	let name = xml_escape(sheet.as_deref().unwrap_or("Sheet1"));
-	let parts: [(&str, String); 5] = [
-		("[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>".into()),
+	let parts: [(&str, String); 6] = [
+		("[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>".into()),
 		("_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>".into()),
 		("xl/workbook.xml", format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"{name}\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")),
-		("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>".into()),
+		("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>".into()),
+		("xl/styles.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"yyyy\\-mm\\-dd\"/><numFmt numFmtId=\"165\" formatCode=\"yyyy\\-mm\\-dd\\ hh:mm:ss\"/></numFmts><fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/><xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/></cellXfs></styleSheet>".into()),
 		("xl/worksheets/sheet1.xml", sx),
 	];
 	if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {

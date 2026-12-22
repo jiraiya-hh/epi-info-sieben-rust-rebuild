@@ -8,7 +8,10 @@ use std::sync::mpsc::{channel, Receiver};
 /// Data files Analysis and the Dashboard read.
 pub const DATA: (&str, &[&str]) = (
 	"Data (CSV, Excel, Epi Info project)",
-	&["csv", "txt", "xlsx", "xls", "xlsb", "xlsm", "ods", "db", "sqlite", "sqlite3", "mdb", "accdb", "prj"],
+	&[
+		"csv", "txt", "xlsx", "xls", "xlsb", "xlsm", "ods", "db", "sqlite", "sqlite3",
+		"mdb", "accdb", "prj",
+	],
 );
 /// Epi Info projects made here (SQLite).
 pub const PROJECT: (&str, &[&str]) = ("Epi Info project (.db)", &["db"]);
@@ -23,7 +26,8 @@ pub const PROGRAM: (&str, &[&str]) = ("Analysis program (.pgm)", &["pgm"]);
 pub const MAPS: (&str, &[&str]) =
 	("Map (KML, GeoJSON, shapefile)", &["kml", "geojson", "json", "shp"]);
 /// What WRITE makes.
-pub const OUTPUT: (&str, &[&str]) = ("CSV or project (.csv, .db)", &["csv", "db"]);
+pub const OUTPUT: (&str, &[&str]) =
+	("CSV, Excel or project (.csv, .xlsx, .db)", &["csv", "xlsx", "db"]);
 
 /// One file window at a time; `tag` says what it was for.
 #[derive(Default)]

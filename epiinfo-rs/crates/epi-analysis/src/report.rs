@@ -1278,6 +1278,9 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 		)
 		.unwrap();
 		writeln!(o, "  {} resamples, seed {}", b.resamples, b.seed).unwrap();
+	} else if f.spearman.is_some() && f.n > crate::regress::SPEARMAN_MAX_RECORDS {
+		writeln!(o, "\n  Spearman bootstrap CI left out: more than 20,000 records")
+			.unwrap();
 	}
 	writeln!(o, "\n  Cases included: {}", f.n).unwrap();
 	if r.missing > 0 {

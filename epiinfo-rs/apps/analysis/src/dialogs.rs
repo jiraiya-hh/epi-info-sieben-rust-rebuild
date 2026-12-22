@@ -298,19 +298,61 @@ pub struct SimpleD {
 	pub all_except: bool,
 }
 
+/// What a WRITE makes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WriteAs {
+	#[default]
+	Csv,
+	Excel,
+	Database,
+}
+
+impl WriteAs {
+	const ALL: [(WriteAs, &'static str, &'static str); 3] = [
+		(WriteAs::Csv, "CSV file", "csv"),
+		(WriteAs::Excel, "Excel file (.xlsx)", "xlsx"),
+		(WriteAs::Database, "Database table (.db)", "db"),
+	];
+}
+
 /// WRITE: where, how, which variables.
 #[derive(Debug, Clone, Default)]
 pub struct WriteD {
 	pub path: String,
 	/// "" (new), "REPLACE", "APPEND"
 	pub mode: &'static str,
-	/// a database table (.db) instead of CSV
-	pub database: bool,
+	pub kind: WriteAs,
 	pub table: String,
 	/// empty = all
 	pub vars: Vec<String>,
 	/// Choose… was pressed: the window shows the system's save window.
 	pub browse: bool,
+}
+
+impl WriteD {
+	/// A name typed or chosen as "cases.xlsx" is an Excel file.
+	pub fn follow_ending(&mut self) {
+		let path = self.path.trim().to_ascii_lowercase();
+		if let Some((kind, ..)) = WriteAs::ALL
+			.iter()
+			.find(|(_, _, ending)| path.ends_with(&format!(".{ending}")))
+		{
+			self.kind = *kind;
+		}
+	}
+
+	/// The file's ending follows the choice under "Save as".
+	fn save_as(&mut self, kind: WriteAs) {
+		self.kind = kind;
+		let known = WriteAs::ALL
+			.iter()
+			.find_map(|(_, _, ending)| self.path.trim().strip_suffix(&format!(".{ending}")))
+			.map(str::to_owned);
+		let ending = WriteAs::ALL.iter().find(|(k, ..)| *k == kind).map_or("csv", |k| k.2);
+		if let Some(stem) = known {
+			self.path = format!("{stem}.{ending}");
+		}
+	}
 }
 
 /// DIALOG: a question the program asks while it runs.
@@ -829,11 +871,12 @@ fn graph_command(d: &GraphD) -> Result<String, String> {
 
 fn write_command(d: &WriteD) -> Result<String, String> {
 	need(&d.path, "the file")?;
-	if d.database {
+	let database = d.kind == WriteAs::Database;
+	if database {
 		need(&d.table, "the table name")?;
 	}
 	let mode = if d.mode.is_empty() { String::new() } else { format!("{} ", d.mode) };
-	let target = if d.database {
+	let target = if database {
 		format!("{{{}}}:{}", d.path.trim(), q(&d.table))
 	} else {
 		format!("{{{}}}", d.path.trim())
@@ -843,7 +886,12 @@ fn write_command(d: &WriteD) -> Result<String, String> {
 	} else {
 		d.vars.iter().map(|v| q(v)).collect::<Vec<_>>().join(" ")
 	};
-	Ok(format!("WRITE {mode}\"{}\" {target} {vars}", if d.database { "Epi7" } else { "Text" }))
+	let format = match d.kind {
+		WriteAs::Csv => "Text",
+		WriteAs::Excel => "Excel",
+		WriteAs::Database => "Epi7",
+	};
+	Ok(format!("WRITE {mode}\"{format}\" {target} {vars}"))
 }
 
 /// Read dialog: its rows.
@@ -1280,16 +1328,9 @@ fn output_rows(ui: &mut egui::Ui, d: &mut Dialog) {
 fn write_rows(ui: &mut egui::Ui, d: &mut WriteD, vars: &Vars) {
 	ui.label(tr("Save as"));
 	ui.horizontal(|ui| {
-		if ui.radio(!d.database, tr("CSV file")).clicked() {
-			d.database = false;
-			if d.path.ends_with(".db") {
-				d.path = format!("{}.csv", d.path.trim_end_matches(".db"));
-			}
-		}
-		if ui.radio(d.database, tr("Database table (.db)")).clicked() {
-			d.database = true;
-			if d.path.ends_with(".csv") {
-				d.path = format!("{}.db", d.path.trim_end_matches(".csv"));
+		for (kind, label, _) in WriteAs::ALL {
+			if ui.radio(d.kind == kind, tr(label)).clicked() {
+				d.save_as(kind);
 			}
 		}
 	});
@@ -1299,10 +1340,12 @@ fn write_rows(ui: &mut egui::Ui, d: &mut WriteD, vars: &Vars) {
 		if ui.button(tr("Choose…")).on_hover_text(tr("Pick where to write")).clicked() {
 			d.browse = true;
 		}
-		ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(300.0));
+		if ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(300.0)).changed() {
+			d.follow_ending();
+		}
 	});
 	ui.end_row();
-	if d.database {
+	if d.kind == WriteAs::Database {
 		ui.label(tr("Table"));
 		ui.add(egui::TextEdit::singleline(&mut d.table)
 			.hint_text(tr("e.g. Cases"))
@@ -1918,7 +1961,7 @@ mod tests {
 			Dialog::Write(WriteD {
 				path: "/data/p.db".into(),
 				mode: "APPEND",
-				database: true,
+				kind: WriteAs::Database,
 				table: "Cases".into(),
 				vars: vec!["AGE".into(), "Onset date".into()],
 				browse: false,
@@ -1935,6 +1978,20 @@ mod tests {
 			Dialog::Ask(AskD { question: "Done".into(), ..Default::default() }),
 			Dialog::Set(SetD::default()),
 		]
+	}
+
+	#[test]
+	fn write_dialog_saves_excel_files() {
+		let mut d = WriteD { path: "/data/out.csv".into(), mode: "REPLACE", ..Default::default() };
+		d.save_as(WriteAs::Excel);
+		assert_eq!(write_command(&d).unwrap(), "WRITE REPLACE \"Excel\" {/data/out.xlsx} *");
+		epi_analysis::program::parse(&write_command(&d).unwrap()).unwrap();
+		d.path = "/data/click.csv".into();
+		d.follow_ending();
+		assert_eq!(d.kind, WriteAs::Csv);
+		d.path = "/data/click.xlsx".into();
+		d.follow_ending();
+		assert_eq!(d.kind, WriteAs::Excel);
 	}
 
 	/// Every command a dialog writes must parse.

@@ -581,14 +581,24 @@ impl App {
 		epi_ui::settings::dir().map(|d| d.join("analysis-unsaved.pgm7"))
 	}
 
+	fn keeps_recovery(&self) -> bool {
+		self.unsaved() && !self.program.trim().is_empty()
+	}
+
+	/// The text changed, or it was saved or given up ("Don't save") since the
+	/// recovery file was written.
+	fn autosave_due(&self) -> bool {
+		self.autosaved != self.program || (self.owns_recovery && !self.keeps_recovery())
+	}
+
 	/// Keep the recovery file in step with the editor (none when saved).
 	fn autosave(&mut self) {
-		if cfg!(test) || self.shot.is_some() || self.autosaved == self.program {
+		if cfg!(test) || self.shot.is_some() || !self.autosave_due() {
 			return;
 		}
 		self.autosaved.clone_from(&self.program);
 		let Some(file) = Self::recovery_file() else { return };
-		if self.unsaved() && !self.program.trim().is_empty() {
+		if self.keeps_recovery() {
 			if let Some(dir) = file.parent() {
 				let _ = std::fs::create_dir_all(dir);
 			}
@@ -1253,7 +1263,14 @@ impl App {
 				match &mut d {
 					Dialog::Join(join) => join.ui(ui, &base, &self.vars),
 					Dialog::Stack(stack) => {
-						stack.ui(ui, &mut self.files, &base)
+						// OK stays on screen however long the lists are
+						let room = ctx.content_rect().height() - 260.0;
+						egui::ScrollArea::vertical()
+							.id_salt("combine-body")
+							.max_height(room.max(160.0))
+							.show(ui, |ui| {
+								stack.ui(ui, &mut self.files, &base)
+							});
 					}
 					_ => d.ui(ui, &self.vars),
 				}
@@ -1263,7 +1280,13 @@ impl App {
 				let cmd = d.command();
 				match &cmd {
 					Ok(c) => {
-						ui.label(egui::RichText::new(c).monospace());
+						egui::ScrollArea::vertical()
+							.id_salt("dialog-command")
+							.max_height(72.0)
+							.show(ui, |ui| {
+								ui.label(egui::RichText::new(c)
+									.monospace());
+							});
 					}
 					Err(e) => {
 						ui.label(egui::RichText::new(format!(
@@ -1745,6 +1768,7 @@ impl App {
 			"write" => {
 				if let Some(Dialog::Write(w)) = &mut self.dialog {
 					w.path = path;
+					w.follow_ending();
 				}
 			}
 			"vars-file" => {
@@ -2897,6 +2921,19 @@ mod tests {
 		let starts = [(0, 1), (read, 1), (define, 2), (define, 3)];
 		let got = command_headings(output, from, &starts, source);
 		assert_eq!(got, vec![(read, "READ {a.csv}".to_string()), (define, "FREQ ILL".to_string())]);
+	}
+
+	#[test]
+	fn giving_up_a_program_removes_its_recovery_file() {
+		let mut app = App::new(None, None);
+		app.program = "READ {a.csv}".into();
+		assert!(app.autosave_due(), "typed text is kept");
+		app.autosaved.clone_from(&app.program);
+		app.owns_recovery = true;
+		assert!(!app.autosave_due(), "nothing new to keep");
+		// what "Don't save" and Save do
+		app.saved_program.clone_from(&app.program);
+		assert!(app.autosave_due() && !app.keeps_recovery());
 	}
 
 	#[test]

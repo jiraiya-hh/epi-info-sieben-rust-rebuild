@@ -60,6 +60,14 @@ fn expand(path: PathBuf) -> Result<Vec<PathBuf>, String> {
 	Ok(matches)
 }
 
+/// Whether `file` is one of the files a READ pattern (clinic_*.xlsx) takes.
+pub fn pattern_takes(pattern: &Path, file: &Path) -> bool {
+	let name = file_name(pattern);
+	name.contains(['*', '?'])
+		&& pattern.parent() == file.parent()
+		&& wildcard(&name, &file_name(file))
+}
+
 fn wildcard(pattern: &str, name: &str) -> bool {
 	let name: Vec<_> = name.chars().collect();
 	let mut matched = vec![false; name.len() + 1];

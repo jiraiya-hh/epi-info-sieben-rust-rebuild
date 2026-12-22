@@ -202,6 +202,10 @@ pub struct Session {
 	pub display_date_order: epi_data::DateOrder,
 	/// The last READ (path, form), to read again when SET PROCESS changes.
 	last_read: Option<(String, Option<String>)>,
+	/// The files (or patterns) the last combining READ named.
+	stack_patterns: Vec<PathBuf>,
+	/// The files this program writes, with their lines.
+	writes: Vec<(usize, PathBuf)>,
 	/// Answers DIALOG questions (the Analysis window shows a box); without
 	/// it, DIALOG messages are printed and questions stop the program.
 	pub asker: Option<Asker>,
@@ -443,6 +447,17 @@ impl Session {
 
 	fn run_statements(&mut self, program: &[Located]) -> Result<(), RunError> {
 		let top_level = self.depth == 0;
+		if top_level {
+			self.writes = program
+				.iter()
+				.filter_map(|s| match &s.stmt {
+					Stmt::Write(spec) => {
+						Some((s.line, write_target(&self.base_dir, spec)))
+					}
+					_ => None,
+				})
+				.collect();
+		}
 		let progress = self.progress.clone().filter(|_| top_level);
 		if let Some(p) = &progress {
 			p.total.store(program.len(), Relaxed);
@@ -1450,7 +1465,9 @@ impl Session {
 			Duplicates(vars) => self.cmd_duplicates(line, vars)?,
 			RemoveEmpty => self.cmd_remove_empty(line)?,
 			CleanNames => self.cmd_clean_names(line)?,
-			CleanAge { from, to, months } => self.cmd_clean_age(line, from, to, *months)?,
+			CleanAge { from, to, months } => {
+				self.cmd_clean_age(line, from, to, *months)?
+			}
 			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
 			ReshapeLong { vars, names, values, id } => {
 				let data = self.current(line)?;
@@ -1753,6 +1770,25 @@ impl Session {
 		spec: &crate::stack::StackSpec,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
+		self.stack_patterns = spec
+			.files
+			.iter()
+			.map(|(path, _)| epi_data::resolve(&self.base_dir, path))
+			.collect();
+		// never count this program's own earlier result as one more input
+		let made_before = |file: &PathBuf| {
+			self.writes.iter().any(|(at, made)| *at < line && made == file)
+		};
+		if let Some((_, own)) = self.writes.iter().find(|(at, w)| {
+			*at > line
+				&& w.exists() && !made_before(w)
+				&& self.stack_patterns
+					.iter()
+					.any(|p| crate::stack::pattern_takes(p, w))
+		}) {
+			let name = own.file_name().unwrap_or_default().to_string_lossy();
+			return Err(fail(format!("{name} is in the folder being combined, but this program also writes it, so its records would be counted twice. Change WRITE to another folder, and move {name} out of this one.")));
+		}
 		let result = crate::stack::read(spec, &self.base_dir).map_err(fail)?;
 		let differences = result
 			.files
@@ -2450,7 +2486,7 @@ impl Session {
 
 	/// Write command (one arm of `exec`).
 	fn cmd_write(&mut self, line: usize, spec: &WriteSpec) -> Result<(), RunError> {
-		let WriteSpec { mode, format, path, table, vars, except } = spec;
+		let WriteSpec { mode, format, table, vars, except, .. } = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let except = self.group_members(except);
@@ -2474,23 +2510,14 @@ impl Session {
 			Some("APPEND") => epi_data::write::WriteMode::Append,
 			_ => epi_data::write::WriteMode::New,
 		};
-		let mut file = epi_data::resolve(&self.base_dir, path);
+		let file = write_target(&self.base_dir, spec);
 		let fmt = format.to_ascii_lowercase().replace(' ', "");
 		let written = if fmt == "text" {
-			if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("csv" | "txt")) {
-				file.set_extension("csv");
-			}
 			epi_data::write::write_csv(&file, &out, mode)
 		} else if fmt.starts_with("epi7") || fmt.starts_with("sqlite") {
 			let t = table.clone().ok_or_else(|| fail("WRITE to a database needs a table: {file.db}:TableName".into()))?;
-			if file.extension().is_none() {
-				file.set_extension("db");
-			}
 			epi_data::write::write_sqlite(&file, &t, &out, mode)
 		} else if fmt.starts_with("excel") || fmt == "xlsx" {
-			if !matches!(file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("xlsx")) {
-				file.set_extension("xlsx");
-			}
 			epi_data::write::write_xlsx(&file, table.as_deref(), &out, mode)
 		} else {
 			return Err(fail(format!("WRITE in format \"{format}\" is not supported yet; use \"Text\" (CSV), \"Excel\" (.xlsx) or \"Epi7\" (a .db database)")));
@@ -2506,6 +2533,12 @@ impl Session {
 			"\n  WRITE: {written} records, {} variables to {target}\n",
 			out.columns.len()
 		));
+		if let Some(pattern) =
+			self.stack_patterns.iter().find(|p| crate::stack::pattern_takes(p, &file))
+		{
+			let pattern = pattern.display().to_string();
+			self.say(format!("  Note: READ {{{pattern}}} would read this file too and count its records twice. Write it to another folder.\n"));
+		}
 		Ok(())
 	}
 
@@ -4406,6 +4439,24 @@ fn delete_rowids(file: &std::path::Path, table: &str, rowids: &[i64]) -> Result<
 	Ok(())
 }
 
+/// The file a WRITE makes, with the ending its format needs.
+fn write_target(base: &Path, spec: &WriteSpec) -> PathBuf {
+	let mut file = epi_data::resolve(base, &spec.path);
+	let format = spec.format.to_ascii_lowercase().replace(' ', "");
+	let ending = file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+	let ending = ending.as_deref();
+	if format == "text" && !matches!(ending, Some("csv" | "txt")) {
+		file.set_extension("csv");
+	} else if (format.starts_with("epi7") || format.starts_with("sqlite"))
+		&& file.extension().is_none()
+	{
+		file.set_extension("db");
+	} else if (format.starts_with("excel") || format == "xlsx") && ending != Some("xlsx") {
+		file.set_extension("xlsx");
+	}
+	file
+}
+
 /// A DISPLAY DBVARIABLES row: name, type, values, missing, notes, first values.
 type VarRow = (String, String, String, String, String, String);
 
@@ -4416,7 +4467,13 @@ fn first_values(
 ) -> String {
 	let values = rows
 		.take(5)
-		.map(|row| data.display_in(row, order).unwrap_or_else(|| ".".into()))
+		.map(|row| match data {
+			// four decimals at most, as the statistics show
+			ColumnData::Number(v) => {
+				v[row].map_or(".".into(), |x| ((x * 1e4).round() / 1e4).to_string())
+			}
+			_ => data.display_in(row, order).unwrap_or_else(|| ".".into()),
+		})
 		.collect::<Vec<_>>()
 		.join(", ");
 	if !matches!(data, ColumnData::Date(_) | ColumnData::DateTime(_))

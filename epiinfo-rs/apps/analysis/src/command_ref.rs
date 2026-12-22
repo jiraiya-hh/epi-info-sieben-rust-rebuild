@@ -38,7 +38,7 @@ fn difference(name: &str) -> &str {
 		"NEAREST" => "The facility name output and name field are optional.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
 		"LOGISTIC" => "With NOINTERCEPT, the first categorical predictor keeps every level.",
-		"REGRESS" => "With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215).",
+		"REGRESS" => "With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215) for up to 20,000 records.",
 		"LOGISTIC (matched)" => "Handles more than one case in a matched set.",
 		_ => SAME,
 	}

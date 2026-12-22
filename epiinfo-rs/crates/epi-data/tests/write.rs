@@ -103,3 +103,42 @@ fn append_replace_and_refuse() {
 		assert!(back.column("NAME").unwrap().data.is_missing(4));
 	}
 }
+
+/// Dates go to Excel as dates, and come back as the same dates.
+#[test]
+fn excel_dates_are_dates() {
+	use epi_data::{Column, ColumnData, Dataset, Date, DateTime};
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("dates.xlsx");
+	let day = |s: &str| Date::parse(s);
+	let data = Dataset {
+		columns: vec![
+			Column::new("Onset", ColumnData::Date(vec![day("2026-05-02"), None])),
+			Column::new(
+				"Seen",
+				ColumnData::DateTime(vec![
+					DateTime::parse("2026-05-02 14:30:05"),
+					None,
+				]),
+			),
+			Column::new("Age", ColumnData::Number(vec![Some(4.0), Some(5.0)])),
+		],
+	};
+	epi_data::write::write_xlsx(&path, None, &data, epi_data::write::WriteMode::Replace)
+		.unwrap();
+	epi_data::write::write_xlsx(&path, None, &data, epi_data::write::WriteMode::Append)
+		.unwrap();
+	let back = epi_data::excel::read_sheet(&path, None).unwrap();
+	assert_eq!(back.rows(), 4);
+	for row in [0, 2] {
+		assert_eq!(
+			back.column("Onset").unwrap().data.display(row).as_deref(),
+			Some("2026-05-02")
+		);
+		assert_eq!(
+			back.column("Seen").unwrap().data.display(row).as_deref(),
+			Some("2026-05-02 14:30:05")
+		);
+	}
+	assert!(matches!(back.column("Onset").unwrap().data, ColumnData::Date(_)));
+}
