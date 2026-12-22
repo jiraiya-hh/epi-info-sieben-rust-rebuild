@@ -574,12 +574,23 @@ impl App {
 	}
 
 	fn top(&mut self, ui: &mut egui::Ui) {
-		ui.horizontal_wrapped(|ui| {
-			ui.heading("Dashboard");
-			ui.add_space(epi_ui::fonts::SPACE_L);
-			epi_ui::options::menus(ui);
-			epi_ui::fonts::display_menu(ui);
+		egui::Panel::top("app-bar").show(ui, |ui| {
+			ui.add_space(6.0);
+			epi_ui::app_bar_with_tools(ui, "Dashboard", |_| {}, |_| {});
+			ui.add_space(4.0);
 		});
+		egui::Panel::top("top").show(ui, |ui| {
+			let button_height = ui.text_style_height(&egui::TextStyle::Button)
+				+ 2.0 * ui.spacing().button_padding.y;
+			let interact_height = ui.spacing().interact_size.y;
+			ui.spacing_mut().interact_size.y = interact_height.max(button_height);
+			self.data_tools(ui);
+			self.card_tools(ui);
+			ui.add_space(4.0);
+		});
+	}
+
+	fn data_tools(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal_wrapped(|ui| {
 			ui.label(tr("Data"));
 			if ui
@@ -645,7 +656,6 @@ impl App {
 				self.open_data();
 			}
 		}
-		self.card_tools(ui);
 	}
 
 	fn card_tools(&mut self, ui: &mut egui::Ui) {
@@ -2081,11 +2091,7 @@ impl eframe::App for App {
 			self.advance_playback();
 			ctx.request_repaint_after(Duration::from_millis(250));
 		}
-		egui::Panel::top("top").show(ui, |ui| {
-			ui.add_space(6.0);
-			self.top(ui);
-			ui.add_space(4.0);
-		});
+		self.top(ui);
 		egui::Panel::bottom("status").show(ui, |ui| {
 			ui.label(egui::RichText::new(&self.status).small());
 		});
@@ -2677,9 +2683,7 @@ mod tests {
 				)),
 				..Default::default()
 			};
-			let mut draw = |ui: &mut egui::Ui| {
-				egui::Panel::top("top").show(ui, |ui| app.top(ui));
-			};
+			let mut draw = |ui: &mut egui::Ui| app.top(ui);
 			ctx.run_ui(frame(), &mut draw).textures_delta.clear();
 			let mut out = ctx.run_ui(frame(), &mut draw);
 			out.textures_delta.clear();
