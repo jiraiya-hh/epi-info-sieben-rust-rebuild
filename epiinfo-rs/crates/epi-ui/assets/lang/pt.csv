@@ -1046,3 +1046,6 @@ The local form was updated.,O formulário local foi atualizado.,review
 The local form is up to date.,O formulário local está em dia.,review
 Enter the server password to update the form.,Digite a senha do servidor para atualizar o formulário.,review
 A change to {field} could alter saved answers. Ask the base for help.,Uma alteração em {field} pode afetar respostas salvas. Peça ajuda à base.,review
+Edit sending hours,Editar o horário de envio,review
+Leave blank to hide the sending hours.,Deixe o campo vazio para ocultar o horário de envio.,review
+Open the shared project to edit sending hours.,Abra o projeto compartilhado para editar o horário de envio.,review

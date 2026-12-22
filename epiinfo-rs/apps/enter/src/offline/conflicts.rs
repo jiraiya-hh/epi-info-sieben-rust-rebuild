@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 #[derive(Default)]
 pub(super) struct Review {
 	count: usize,
+	can_manage: bool,
 	checked_at: Option<Instant>,
 }
 
@@ -21,16 +22,36 @@ pub(super) enum Decision {
 }
 
 impl App {
-	pub(super) fn conflict_bar(&mut self, ui: &mut egui::Ui) {
+	pub(super) fn base_offline_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(entry) = &self.entry else { return };
 		let interval = Duration::from_secs(5);
 		if self.offline.review.checked_at.is_none_or(|at| at.elapsed() >= interval) {
 			self.offline.review.checked_at = Some(Instant::now());
-			if let Ok(count) = entry.project.conflict_count(&entry.form) {
-				self.offline.review.count = count;
+			self.offline.review.can_manage =
+				entry.project.can_manage_offline().unwrap_or(false);
+			if self.offline.review.can_manage {
+				self.offline.review.count = entry
+					.project
+					.conflict_count(&entry.form)
+					.unwrap_or(self.offline.review.count);
 			}
 		}
 		ui.ctx().request_repaint_after(interval);
+		if !self.offline.review.can_manage {
+			return;
+		}
+		if ui.small_button(tr("Edit sending hours")).clicked() {
+			match entry.project.sending_hours() {
+				Ok(hours) => {
+					self.offline.message.clear();
+					self.offline.dialog =
+						Some(Dialog::Hours(hours.unwrap_or_default()));
+				}
+				Err(error) => {
+					self.offline.message = tr(&error.to_string()).to_owned()
+				}
+			}
+		}
 		if self.offline.review.count > 0
 			&& ui.small_button(with_count(
 				"{count} records from clinics need checking",

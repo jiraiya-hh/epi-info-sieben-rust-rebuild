@@ -85,6 +85,47 @@ impl Project {
 		Ok(copy)
 	}
 
+	/// Whether this connection can manage the base's offline settings.
+	pub fn can_manage_offline(&self) -> Result<bool, DataError> {
+		if !self.is_shared() {
+			return Ok(false);
+		}
+		let sql = if self.db.has_table("SiebenSettings")? {
+			"SELECT has_table_privilege('siebensettings', 'UPDATE')"
+		} else {
+			"SELECT has_schema_privilege(current_schema(), 'CREATE')"
+		};
+		Ok(self.db.value(sql, &[])?.int() == Some(1))
+	}
+
+	pub fn sending_hours(&self) -> Result<Option<String>, DataError> {
+		sending_hours(&self.db)
+	}
+
+	/// An empty note removes the hours from subsequent clinic copies and sends.
+	pub fn set_sending_hours(&self, hours: &str) -> Result<(), DataError> {
+		if !self.is_shared() {
+			return Err(DataError::Format(
+				"Open the shared project to edit sending hours.".into(),
+			));
+		}
+		let hours = hours.trim();
+		let tx = self.db.begin()?;
+		if !self.db.has_table("SiebenSettings")? {
+			self.db.batch(SETTINGS)?;
+		}
+		if hours.is_empty() {
+			self.db.exec(
+				"DELETE FROM SiebenSettings WHERE Name = 'SendingHours'",
+				&[],
+			)?;
+		} else {
+			self.db.exec("INSERT INTO SiebenSettings (Name, Value) VALUES ('SendingHours', ?1)
+				ON CONFLICT (Name) DO UPDATE SET Value = excluded.Value", &vals![hours])?;
+		}
+		tx.commit()
+	}
+
 	pub(super) fn check_record_removal(&self) -> Result<(), DataError> {
 		if self.offline_source()?.is_some() {
 			return Err(DataError::Format(

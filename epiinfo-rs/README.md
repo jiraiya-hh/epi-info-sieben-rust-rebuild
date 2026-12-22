@@ -24,6 +24,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - The server keeps its own version of conflicting records and saves both versions for the base to review.
 - Review conflicting clinic records side by side in Enter and choose which version to keep.
 - Update a local form from the server with a backup while keeping its records and pending edits.
+- Set the sending hours shown to clinics from the shared project in Enter.
 
 - PostgreSQL connections to another computer use rustls encryption by default and stop if the server refuses encryption. Localhost and Unix sockets keep their local defaults.
 - Use **Security** in Create Forms, Enter, Analysis and Dashboard to choose encryption and, if needed, a server certificate check.

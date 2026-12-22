@@ -26,6 +26,7 @@ enum Dialog {
 	Update,
 	Preview(SendPreview),
 	Conflicts(conflicts::Reports),
+	Hours(String),
 }
 
 impl Offline {
@@ -78,7 +79,7 @@ impl App {
 					self.offline.dialog =
 						Some(Dialog::Copy(LocalCopy::default()));
 				}
-				self.conflict_bar(ui);
+				self.base_offline_bar(ui);
 			});
 			if !self.offline.message.is_empty() {
 				ui.label(&self.offline.message);
@@ -159,6 +160,9 @@ impl App {
 						*update,
 					),
 					Dialog::Update => update_dialog(ui),
+					Dialog::Hours(hours) => {
+						hours_dialog(ui, hours, &self.offline.message)
+					}
 					Dialog::Preview(preview) => send_dialog(ui, preview),
 					Dialog::Conflicts(_) => unreachable!(),
 				}
@@ -177,6 +181,18 @@ impl App {
 					self.update_offline_form()
 				}
 				Dialog::Preview(preview) => self.apply_offline_send(&preview),
+				Dialog::Hours(hours) => {
+					let Some(entry) = &self.entry else { return };
+					match entry.project.set_sending_hours(&hours) {
+						Ok(()) => self.offline.message.clear(),
+						Err(error) => {
+							self.offline.message =
+								tr(&error.to_string()).to_owned();
+							self.offline.dialog =
+								Some(Dialog::Hours(hours));
+						}
+					}
+				}
 				Dialog::Conflicts(_) => unreachable!(),
 			},
 		}
@@ -296,6 +312,16 @@ fn copy_dialog(ui: &mut egui::Ui, choice: &mut LocalCopy) -> record_import::Acti
 	ui.radio_value(choice, LocalCopy::FormAndRecords, tr("Form and records"));
 	ui.horizontal(|ui| record_import::apply_buttons(ui, true, tr("Choose where to save…")))
 		.inner
+}
+
+fn hours_dialog(ui: &mut egui::Ui, hours: &mut String, message: &str) -> record_import::Action {
+	ui.heading(tr("Edit sending hours"));
+	ui.label(tr("Leave blank to hide the sending hours."));
+	ui.text_edit_singleline(hours);
+	if !message.is_empty() {
+		ui.label(message);
+	}
+	ui.horizontal(|ui| record_import::apply_buttons(ui, true, tr("Save"))).inner
 }
 
 fn update_dialog(ui: &mut egui::Ui) -> record_import::Action {

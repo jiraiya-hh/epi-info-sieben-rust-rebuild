@@ -427,3 +427,30 @@ fn updates_the_form_and_keeps_saved_records_and_pending_answers() {
 	assert_eq!(incompatible, SendOutcome::IncompatibleForm("Answer".into()));
 	assert_eq!(copy.form("Cases").unwrap(), updated);
 }
+
+#[test]
+fn base_sending_hours_are_copied_refreshed_and_cleared() {
+	let Some(test) = Fixture::new() else { return };
+	let (server, _) = cases(&test);
+	server.db.batch("DROP TABLE SiebenSettings").unwrap();
+	assert!(server.can_manage_offline().unwrap());
+	assert_eq!(server.sending_hours().unwrap(), None);
+	server.set_sending_hours(" Weekdays 09:00–17:00 ").unwrap();
+	let copy = server
+		.take_local_copy("Cases", &test.dir.join("clinic.db"), LocalCopy::FormOnly)
+		.unwrap();
+	assert_eq!(
+		copy.offline_source().unwrap().unwrap().sending_hours.as_deref(),
+		Some("Weekdays 09:00–17:00")
+	);
+	server.set_sending_hours("Monday mornings").unwrap();
+	ready(copy.preview_send(None));
+	assert_eq!(
+		copy.offline_source().unwrap().unwrap().sending_hours.as_deref(),
+		Some("Monday mornings")
+	);
+	server.set_sending_hours(" ").unwrap();
+	ready(copy.preview_send(None));
+	assert_eq!(copy.offline_source().unwrap().unwrap().sending_hours, None);
+	assert!(copy.set_sending_hours("Any time").is_err());
+}
