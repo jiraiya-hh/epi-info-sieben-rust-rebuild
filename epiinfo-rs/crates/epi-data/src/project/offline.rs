@@ -3,6 +3,9 @@
 mod design;
 mod log;
 mod preview;
+mod send;
+
+pub(super) use send::CONFLICTS;
 
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 

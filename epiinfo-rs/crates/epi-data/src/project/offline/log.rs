@@ -100,6 +100,7 @@ pub(super) struct LogEntry {
 	pub(super) agreed: Option<Record>,
 	pub(super) attempted: Option<Record>,
 	pub(super) needs_check: bool,
+	pub(super) batch: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -120,7 +121,7 @@ impl Record {
 pub(super) fn pending(db: &Db, form: &Form) -> Result<Vec<Pending>, DataError> {
 	let mut history = BTreeMap::new();
 	for row in db.rows(
-		"SELECT GlobalRecordId, Agreed, Attempted, NeedsCheck FROM SiebenSendLog",
+		"SELECT GlobalRecordId, Agreed, Attempted, NeedsCheck, Batch FROM SiebenSendLog",
 		&[],
 	)? {
 		history.insert(
@@ -129,6 +130,7 @@ pub(super) fn pending(db: &Db, form: &Form) -> Result<Vec<Pending>, DataError> {
 				agreed: decode(&row[1])?,
 				attempted: decode(&row[2])?,
 				needs_check: row[3].int() == Some(1),
+				batch: row[4].text(),
 			},
 		);
 	}

@@ -32,6 +32,7 @@ pub struct SendCounts {
 #[derive(Debug)]
 pub struct SendPreview {
 	pub(super) rows: Vec<PreviewRow>,
+	pub(super) copy_id: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -134,7 +135,7 @@ impl Project {
 			.collect();
 		local_tx.commit()?;
 		tx.commit()?;
-		Ok(SendOutcome::Ready(SendPreview { rows }))
+		Ok(SendOutcome::Ready(SendPreview { rows, copy_id: source.copy_id }))
 	}
 
 	pub(super) fn require_offline_source(&self) -> Result<OfflineSource, DataError> {

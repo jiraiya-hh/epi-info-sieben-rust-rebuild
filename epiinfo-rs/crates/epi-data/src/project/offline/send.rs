@@ -1,0 +1,244 @@
+use super::log::{self, Record};
+use super::preview::{matching_form, server_outcome, Action, PreviewRow};
+use super::{encode, sending_hours, OfflineSource, SendCounts, SendOutcome, SendPreview};
+use crate::db::{Db, Tx, Val};
+use crate::project::{keep::SaveInfo, logon, new_guid, now_text, q, Form, Project};
+use crate::{vals, DataError};
+use std::path::Path;
+
+pub(in crate::project) const CONFLICTS: &str = "CREATE TABLE IF NOT EXISTS SiebenConflicts (
+	Form TEXT NOT NULL, GlobalRecordId TEXT NOT NULL, CopyId TEXT NOT NULL, CopyName TEXT NOT NULL,
+	LocalAnswers TEXT NOT NULL, ServerAnswers TEXT, DifferingFields TEXT NOT NULL, ReportedAt TEXT NOT NULL,
+	PRIMARY KEY (Form, GlobalRecordId, CopyId))";
+
+impl Project {
+	/// Back up the local copy and send exactly the records in the preview.
+	pub fn send_offline(
+		&self,
+		preview: &SendPreview,
+		password: Option<&str>,
+		backup: &Path,
+	) -> Result<SendOutcome<SendCounts>, DataError> {
+		server_outcome(self.send_with_commit(preview, password, backup, |tx| tx.commit()))
+	}
+
+	pub(super) fn send_with_commit(
+		&self,
+		preview: &SendPreview,
+		password: Option<&str>,
+		backup: &Path,
+		commit: impl FnOnce(Tx<'_>) -> Result<(), DataError>,
+	) -> Result<SendOutcome<SendCounts>, DataError> {
+		let source = self.require_offline_source()?;
+		if source.copy_id != preview.copy_id {
+			return Ok(SendOutcome::PreviewChanged);
+		}
+		let counts = preview.counts();
+		if preview.rows.is_empty() {
+			return Ok(SendOutcome::Ready(counts));
+		}
+		self.backup_to(backup)?;
+		let server = source.connect(password)?;
+		let tx = server.db.begin()?;
+		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
+		self.cache_hours(&sending_hours(&server.db)?)?;
+		let Some(server_form) = matching_form(&server, &source)? else {
+			return Ok(SendOutcome::FormChanged);
+		};
+		let remote = log::read_selected(
+			&server.db,
+			&server_form,
+			preview.rows.iter().map(|row| row.pending.id.clone()),
+			true,
+		)?;
+		if preview.rows.iter().any(|row| row.remote.as_ref() != remote.get(&row.pending.id))
+		{
+			return Ok(SendOutcome::PreviewChanged);
+		}
+		let local_tx = self.db.begin()?;
+		let Some(local_form) = matching_form(self, &source)? else {
+			return Ok(SendOutcome::LocalFormChanged);
+		};
+		let pending = log::pending(&self.db, &local_form)?;
+		if !pending.iter().eq(preview.rows.iter().map(|r| &r.pending)) {
+			return Ok(SendOutcome::PreviewChanged);
+		}
+		let batch = new_guid();
+		let time = now_text();
+		let attempted = prepare(&self.db, &preview.rows, &batch, &time)?;
+		local_tx.commit()?;
+		if counts.conflicts > 0 && !server.db.has_table("SiebenConflicts")? {
+			server.db.batch(CONFLICTS)?;
+		}
+		for (row, attempt) in preview.rows.iter().zip(&attempted) {
+			match row.action() {
+				Action::Insert | Action::Update => {
+					if !write_record(
+						&server,
+						&server_form,
+						row,
+						attempt.as_ref().unwrap(),
+					)? {
+						return Ok(SendOutcome::PreviewChanged);
+					}
+				}
+				Action::Conflict => {
+					store_conflict(&server.db, &source, row, &time)?
+				}
+				Action::Confirm => {}
+			}
+			if row.pending.log.needs_check && row.action() != Action::Conflict {
+				server.db.exec("DELETE FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2 AND CopyId = ?3",
+					&vals![&source.form, &row.pending.id, &source.copy_id])?;
+			}
+		}
+		commit(tx)?;
+		confirm(&self.db, &preview.rows, &attempted, &batch)?;
+		Ok(SendOutcome::Ready(counts))
+	}
+}
+
+/// Persist what will be written before sending anything. A retry can
+/// recognize the server's committed answers even if the reply was lost.
+fn prepare(
+	db: &Db,
+	rows: &[PreviewRow],
+	batch: &str,
+	time: &str,
+) -> Result<Vec<Option<Record>>, DataError> {
+	let mut attempted = Vec::with_capacity(rows.len());
+	for row in rows {
+		let attempt = match row.action() {
+			Action::Insert | Action::Update => Some(Record {
+				saved_at: Some(time.to_owned()),
+				..row.pending.local.clone()
+			}),
+			Action::Conflict => row.pending.log.attempted.clone(),
+			Action::Confirm => None,
+		};
+		let agreed = row.baseline().map(encode).transpose()?;
+		let saved = attempt.as_ref().map(encode).transpose()?;
+		db.exec("INSERT INTO SiebenSendLog (GlobalRecordId, Agreed, Attempted, Batch) VALUES (?1, ?2, ?3, ?4)
+			ON CONFLICT (GlobalRecordId) DO UPDATE SET Agreed = excluded.Agreed, Attempted = excluded.Attempted, Batch = excluded.Batch",
+			&vals![&row.pending.id, agreed, saved, batch])?;
+		attempted.push(attempt);
+	}
+	Ok(attempted)
+}
+
+fn confirm(
+	db: &Db,
+	rows: &[PreviewRow],
+	attempts: &[Option<Record>],
+	batch: &str,
+) -> Result<(), DataError> {
+	let tx = db.begin()?;
+	for (row, attempt) in rows.iter().zip(attempts) {
+		let conflict = row.action() == Action::Conflict;
+		let agreed = if conflict {
+			row.baseline()
+		} else {
+			attempt.as_ref().or(row.remote.as_ref())
+		};
+		db.exec("UPDATE SiebenSendLog SET Agreed = ?1, Attempted = NULL, NeedsCheck = ?2, Batch = NULL
+			WHERE GlobalRecordId = ?3 AND Batch = ?4",
+			&vals![agreed.map(encode).transpose()?, conflict, &row.pending.id, batch])?;
+	}
+	tx.commit()
+}
+
+fn write_record(
+	server: &Project,
+	form: &Form,
+	row: &PreviewRow,
+	attempt: &Record,
+) -> Result<bool, DataError> {
+	let id = &row.pending.id;
+	let who = logon();
+	let base = row.baseline();
+	if base.is_none() {
+		let inserted = server.insert_copy(
+			form,
+			id,
+			&SaveInfo {
+				status: attempt.status,
+				fkey: None,
+				first_who: Some(who.clone()),
+				first_time: attempt.saved_at.clone(),
+				last_who: Some(who),
+				last_time: attempt.saved_at.clone(),
+			},
+		);
+		if matches!(&inserted, Err(DataError::Postgres(error)) if error.code().is_some_and(|code| code.code() == "23505"))
+		{
+			// An ID absent when we locked the batch may have been inserted concurrently.
+			return Ok(false);
+		}
+		inserted?;
+	} else {
+		server.db.exec(&format!("UPDATE {} SET LastSaveLogonName = ?1, LastSaveTime = ?2, RECSTATUS = ?4 WHERE GlobalRecordId = ?3", q(&form.name)),
+			&vals![who, &attempt.saved_at, id, attempt.status])?;
+	}
+	for page in &form.pages {
+		let mut values = vec![Val::from(id)];
+		let mut sets = Vec::new();
+		for field in form.fields.iter().filter(|field| field.page_id == page.page_id) {
+			let name = &field.def.name;
+			let Some(value) = attempt.answers.get(name) else { continue };
+			if base.and_then(|record| record.answers.get(name)) != Some(value) {
+				values.push(value.clone());
+				sets.push(format!("{} = ?{}", q(name), values.len()));
+			}
+		}
+		if !sets.is_empty() {
+			let updated = server.db.exec(
+				&format!(
+					"UPDATE {} SET {} WHERE GlobalRecordId = ?1",
+					q(&form.page_table(page.page_id)),
+					sets.join(", ")
+				),
+				&values,
+			)?;
+			if updated != 1 {
+				return Err(DataError::Format(format!(
+					"Record {id} is missing a page on the server."
+				)));
+			}
+		}
+	}
+	Ok(true)
+}
+
+fn store_conflict(
+	db: &Db,
+	source: &OfflineSource,
+	row: &PreviewRow,
+	time: &str,
+) -> Result<(), DataError> {
+	let local = &row.pending.local;
+	let remote = row.remote.as_ref();
+	let mut fields: Vec<_> = local
+		.answers
+		.iter()
+		.filter(|(field, value)| remote.and_then(|r| r.answers.get(*field)) != Some(*value))
+		.map(|(field, _)| field.as_str())
+		.collect();
+	if remote.is_none_or(|r| r.status != local.status) {
+		fields.push("RECSTATUS");
+	}
+	if remote.is_some_and(|r| r.fkey != local.fkey) {
+		fields.push("FKEY");
+	}
+	db.exec(
+		"INSERT INTO SiebenConflicts (Form, GlobalRecordId, CopyId, CopyName, LocalAnswers, ServerAnswers, DifferingFields, ReportedAt)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+		ON CONFLICT (Form, GlobalRecordId, CopyId) DO UPDATE SET
+		LocalAnswers = excluded.LocalAnswers, ServerAnswers = excluded.ServerAnswers,
+		DifferingFields = excluded.DifferingFields, ReportedAt = excluded.ReportedAt
+		WHERE SiebenConflicts.LocalAnswers IS DISTINCT FROM excluded.LocalAnswers
+			OR SiebenConflicts.ServerAnswers IS DISTINCT FROM excluded.ServerAnswers",
+		&vals![&source.form, &row.pending.id, &source.copy_id, &source.copy_name, encode(local)?,
+			remote.map(encode).transpose()?, encode(&fields)?, time],
+	)?;
+	Ok(())
+}

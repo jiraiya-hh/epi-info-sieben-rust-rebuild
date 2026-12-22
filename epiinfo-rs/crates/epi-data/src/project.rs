@@ -979,6 +979,7 @@ impl Project {
 			project.db.batch(META)?;
 			if !local {
 				project.db.batch(offline::SETTINGS)?;
+				project.db.batch(offline::CONFLICTS)?;
 			}
 			let location = if local {
 				path.parent().map(|p| p.display().to_string()).unwrap_or_default()
