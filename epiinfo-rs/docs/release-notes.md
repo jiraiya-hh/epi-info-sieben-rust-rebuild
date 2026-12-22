@@ -4,6 +4,70 @@ Epi Info Sieben is an independent rebuild. CDC has not made, reviewed or endorse
 
 The notes for the latest releases are in the [README](../README.md).
 
+## Release notes for 0.2.0
+
+Work offline at a clinic and send records to the base later; combine
+clinic files; make a Table 1; reshape and clean data; connect to a shared
+server with encryption; lay out forms faster. Plus every fix from the
+0.1.20 Mac test.
+
+**Clinics and the base (shared PostgreSQL projects)**
+- *Take a local copy* of a shared form in Enter, with or without its
+  records, and keep entering with no internet. *Send to the server* shows
+  a preview (new, changed, needing a check), backs up, and sends in one
+  step: all or nothing. Sending twice never doubles a record.
+- When a record changed at both the clinic and the base, the base keeps
+  its version and lists it. The base compares both side by side and
+  chooses. The base can set sending hours that every clinic sees.
+- *Update the local form* brings a changed form to the clinic and keeps
+  its records and unsent edits.
+- *Set up this computer as the base* (Create Forms) makes the database, a
+  clinic login with only the rights it needs, and shows the address to
+  give clinics.
+- Connections to another computer are encrypted by default (choose under
+  **Security**). Tailscale addresses count as encrypted. Passwords are no
+  longer kept in saved addresses or the recent list.
+- The guide has step-by-step pages for the base, the clinic and checking
+  clinic records.
+
+**Analysis**
+- `TABLE1 Age Sex BY Ill` makes the summary table of a paper: n (%) or
+  mean (SD) / median [IQR] by group, optional p-values; numbers checked
+  against R gtsummary.
+- Combine files: `READ {clinic_*.xlsx} SOURCE=Clinic` stacks files with the
+  same columns, skips empty and repeated heading rows, and lists rows that
+  look shifted instead of guessing. A dialog does it with buttons.
+- `RESHAPE LONG|WIDE`, `KEEP`, `DROP`, `RENAME`; `CLEANNAMES`,
+  `REMOVE EMPTY`, `DUPLICATES`, `EXCELDATE()` (each with a dialog).
+- Dates: `DMY`, `MDY`, `YMD`, `FLOORDATE`, `ADDMONTHS`, `WEEKDAY`,
+  `QUARTER`, and `FORMAT` patterns such as `dd mmm yyyy`.
+- `RELATE` names unmatched keys and warns when a lookup key repeats
+  (`UNIQUE` stops); `MERGE ... APPEND` lists skipped keys. Merge and Relate
+  have dialogs.
+- Large stratified `TABLES` are fast (400,000 rows in well under a second);
+  exact limits for big tables only with `EXACT=ON`. Stop now interrupts a
+  running calculation. Wide numbers in REGRESS, LOGISTIC and MEANS keep a
+  space.
+- New page: [Coming from R](docs/coming-from-r.md), each command next to
+  its R function.
+
+**Form Designer**
+- Arrange: line up, space evenly, same width or height (it names the
+  reference box). Arrow keys nudge, Shift+arrow by a grid step. Ctrl+C,
+  Ctrl+V, Ctrl+D. Ungroup. Undo for a just-added question. Fit page.
+
+**Fixes from the Mac test**
+- Projects made by older versions keep their layout in Enter. An
+  impossible date (31/02/2020) is marked when you leave the box.
+- Cmd-Q asks about unsaved work; the Dashboard asks too. Dashboard web
+  pages show the same confidence limits as the screen, print 50 line-list
+  rows with a count of the rest, and keep charts whole.
+- Excel-to-form keeps Min/Max, Range and simple "Show only if" rules and
+  lists what it could not use.
+- Dates look the same everywhere; DESCRIBE rounds its numbers; facility
+  names show on map hover; many layout fixes in Enter, Design form and
+  Analysis.
+
 ## Release notes for 0.1.20
 
 See how long Analysis takes, stop a long run, spot what Sieben adds to

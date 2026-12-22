@@ -32,6 +32,15 @@ pub fn launch_child(
 	launch_with_password(exe, mac_app, args, None)
 }
 
+/// Set for a child whose standard input is the line [`to_front`] writes on.
+pub(crate) const FRONT: &str = "EPI_INFO_FRONT";
+
+/// Ask a tool started by [`launch_child`] to bring its window forward.
+pub fn to_front(child: &mut std::process::Child) -> bool {
+	use std::io::Write as _;
+	child.stdin.as_mut().is_some_and(|pipe| pipe.write_all(b"front\n").is_ok())
+}
+
 fn launch_with_password(
 	exe: &str,
 	mac_app: &str,
@@ -85,6 +94,7 @@ fn spawn(
 	if let Some(password) = password {
 		cmd.env("PGPASSWORD", password);
 	}
+	cmd.env(FRONT, "1").stdin(std::process::Stdio::piped());
 	cmd.spawn().map(Some).map_err(|e| {
 		format!("Could not start {name}: {e}. Is it in the same folder as this program?")
 	})

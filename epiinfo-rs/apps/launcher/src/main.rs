@@ -175,8 +175,10 @@ impl App {
 		// by tool, not program: Maps shares Dashboard's, Nutrition StatCalc's
 		let key = t.title;
 		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
-		if file.is_none() && self.children.iter().any(|(running, _)| *running == key) {
-			self.status = format!("{} is already open: look for its window.", t.title);
+		let open = self.children.iter_mut().find(|(running, _)| *running == key);
+		if let Some((_, child)) = open.filter(|_| file.is_none()) {
+			epi_ui::launch::to_front(child);
+			self.status = format!("{} is already open; its window comes to the front.", t.title);
 			self.started_at = Some(std::time::Instant::now());
 			return;
 		}
@@ -543,6 +545,9 @@ impl App {
 	/// title beside it in Title Case, and a sentence below in at most two lines.
 	fn tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+		if i == 0 {
+			ui.data_mut(|d| d.insert_temp(first_tile(), resp.id));
+		}
 		let resp = resp
 			.on_hover_cursor(egui::CursorIcon::PointingHand)
 			.on_hover_text(tr(t.what));
@@ -599,6 +604,9 @@ impl App {
 	/// title, with the description below as on the full tile.
 	fn slim_tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+		if i == 0 {
+			ui.data_mut(|d| d.insert_temp(first_tile(), resp.id));
+		}
 		let resp = resp
 			.on_hover_cursor(egui::CursorIcon::PointingHand)
 			.on_hover_text(tr(t.what));
@@ -609,7 +617,11 @@ impl App {
 			rect,
 			6.0,
 			fill,
-			v.widgets.noninteractive.bg_stroke,
+			if resp.has_focus() {
+				egui::Stroke::new(2.0, v.hyperlink_color)
+			} else {
+				v.widgets.noninteractive.bg_stroke
+			},
 			egui::StrokeKind::Inside,
 		);
 		let centre = egui::pos2(rect.left() + 24.0, rect.top() + 20.0);
@@ -681,6 +693,9 @@ impl eframe::App for App {
 		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
+		// the first Tab goes to the first tile, not to the footer's buttons
+		let first_tab = ctx.memory(|m| m.focused().is_none())
+			&& ctx.input(|i| i.key_pressed(egui::Key::Tab) && !i.modifiers.shift);
 		self.room_for_tiles(&ctx);
 		self.screenshot_step(&ctx);
 		// "Started …" is news for a few seconds, then the line clears
@@ -705,7 +720,16 @@ impl eframe::App for App {
 		self.credits_window(&ctx);
 
 		egui::CentralPanel::default().show(ui, |ui| self.home(ui));
+		let first = ctx.data(|d| d.get_temp::<egui::Id>(first_tile()));
+		if let Some(tile) = first.filter(|_| first_tab) {
+			ctx.memory_mut(|m| m.request_focus(tile));
+		}
 	}
+}
+
+/// Where the first tile's id is kept for the first Tab.
+fn first_tile() -> egui::Id {
+	egui::Id::unique("first-tile")
 }
 
 /// Epi Info 7's band grey (#E6E7E8) in light mode: the Analyze Data band,
@@ -766,6 +790,7 @@ fn main() -> eframe::Result {
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
+			epi_ui::lifecycle::started(&cc.egui_ctx);
 			icons::install(&cc.egui_ctx);
 			if let Some(t) = theme {
 				cc.egui_ctx.set_theme(t);

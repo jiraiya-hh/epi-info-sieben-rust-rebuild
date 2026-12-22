@@ -322,6 +322,7 @@ fn main() -> eframe::Result {
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
+			epi_ui::lifecycle::started(&cc.egui_ctx);
 			epi_ui::fonts::load_theme(&cc.egui_ctx, theme);
 			let mut app = StatCalcApp::new(shot, start, nutrition);
 			if strata_example {

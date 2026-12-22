@@ -2975,7 +2975,10 @@ pub(super) fn route_text_clipboard(ctx: &egui::Context, input: &mut egui::RawInp
 }
 
 fn clipboard_input(ui: &Ui, e: &mut Entry, d: &mut Designer, r: &egui::Response, page_id: i64) {
-	if !r.has_focus()
+	// the selected question answers Ctrl/Cmd+D also when no widget has the
+	// keyboard (after a toolbar button), but never while text is typed
+	let elsewhere = ui.memory(|m| m.focused()).is_some_and(|id| id != r.id);
+	if elsewhere
 		|| d.tabs.next.is_some()
 		|| d.format.is_some()
 		|| egui::Popup::is_any_open(ui.ctx())
@@ -3735,8 +3738,17 @@ fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str, control: Option<R
 		..Default::default()
 	};
 	job.append(text, 0.0, format);
-	// a question stays on one line; a label wraps inside its box
+	// a question stays on one line, unless its answer box beside it is in the
+	// way; a label wraps inside its box
 	let mut galley = painter.layout_job(job.clone());
+	let beside = control
+		.filter(|c| rect.top() < c.bottom() && rect.top() + galley.size().y > c.top())
+		.map(|c| c.left() - rect.left() - 4.0)
+		.filter(|room| *room >= 60.0 && *room < galley.size().x);
+	if let Some(room) = beside {
+		job.wrap.max_width = room;
+		galley = painter.layout_job(job.clone());
+	}
 	if def.kind == FieldType::Label {
 		job.wrap.max_width = label_wrap(rect.width(), galley.size().x);
 		galley = painter.layout_job(job);
@@ -5171,6 +5183,37 @@ mod tests {
 		assert_eq!(e.form.field("Middle"), Some(&moved));
 		d.history.step(&mut e, false).unwrap();
 		assert_eq!(e.form.field("Middle"), Some(&original));
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn a_long_question_wraps_beside_its_box() {
+		let (path, mut e, page_id) = placed_project("long-question", &[]);
+		let text = "In the three days before the illness, how many meals were eaten away from home?";
+		let mut def = FieldDef::new("Meals", text, FieldType::Number);
+		def.prompt_position = Some((0.1, 0.3));
+		(def.left, def.top) = (0.4, 0.3);
+		e.project.add_field("Cases", page_id, &def).unwrap();
+		e.reload().unwrap();
+		let ctx = Context::default();
+		let mut d = Designer::default();
+		let mut out = ctx.run_ui(
+			RawInput {
+				screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1200.0))),
+				..Default::default()
+			},
+			|ui| designer(ui, &mut e, &mut d),
+		);
+		out.textures_delta.clear();
+		let size = out
+			.shapes
+			.iter()
+			.find_map(|s| match &s.shape {
+				egui::Shape::Text(t) if t.galley.text() == text => Some(t.galley.size()),
+				_ => None,
+			})
+			.unwrap();
+		assert!(size.x <= 0.3 * PAGE.x && size.y > 30.0, "{size:?}");
 		std::fs::remove_file(path).unwrap();
 	}
 

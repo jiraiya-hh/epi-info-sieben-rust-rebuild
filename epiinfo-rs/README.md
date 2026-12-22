@@ -17,6 +17,39 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.2.2
+
+Fixes from the Mac test of 0.2.1, and Excel output without typing.
+
+**Analysis**
+- **Write (Export)** saves an Excel file (.xlsx) as well as CSV and a
+  database table; dates are written as real Excel dates.
+- **Combine files** stays on the screen with 100 files. If a program saves
+  its result among the files it combines, it says so, and the next run
+  stops instead of counting the records twice.
+- `REGRESS` and `LOGISTIC` with a predictor that differs in every record
+  (an ID, a cost) took minutes on 1 million records and could not be
+  stopped; now seconds. Above 20,000 records the Spearman bootstrap
+  interval is left out, and the output says so.
+- **Don't save** on closing really discards the program.
+- Output has a **Graph size** menu. `DISPLAY DBVARIABLES` rounds its first
+  values; the Change type preview follows your date order.
+
+**Forms**
+- A project imported from Epi Info 7 (.mdb) takes new forms, pages and
+  fields. A form left half made by 0.2.1 is repaired when you open it.
+- With Properties open, one click on a question shows that question.
+- A duplicated question lands in free space. A long question wraps beside
+  its answer box instead of running behind the box above.
+
+**All apps**
+- Start window: the tiles keep their descriptions with larger text, Tab
+  starts at the first tile, and a tool already open is asked to come to
+  the front.
+- Mac: a menu bar with File and Window.
+- Dashboard: the saved web page shows the data file's name, not its folder.
+- StatCalc: 2x2 results are no longer cut off in a narrow window.
+
 ## Release notes for 0.2.1
 
 Easier to see and easier to use: every Analysis command has a dialog, the
@@ -61,70 +94,6 @@ as text) cleans in a few clicks.
 - TABLES on a large table with many categories (26 weeks x 7 values,
   4,000 people) could use all memory and close the app.
 - `TXTTODATE` read 1/12/2024 as 12 January on a day-first computer.
-
-## Release notes for 0.2.0
-
-Work offline at a clinic and send records to the base later; combine
-clinic files; make a Table 1; reshape and clean data; connect to a shared
-server with encryption; lay out forms faster. Plus every fix from the
-0.1.20 Mac test.
-
-**Clinics and the base (shared PostgreSQL projects)**
-- *Take a local copy* of a shared form in Enter, with or without its
-  records, and keep entering with no internet. *Send to the server* shows
-  a preview (new, changed, needing a check), backs up, and sends in one
-  step: all or nothing. Sending twice never doubles a record.
-- When a record changed at both the clinic and the base, the base keeps
-  its version and lists it. The base compares both side by side and
-  chooses. The base can set sending hours that every clinic sees.
-- *Update the local form* brings a changed form to the clinic and keeps
-  its records and unsent edits.
-- *Set up this computer as the base* (Create Forms) makes the database, a
-  clinic login with only the rights it needs, and shows the address to
-  give clinics.
-- Connections to another computer are encrypted by default (choose under
-  **Security**). Tailscale addresses count as encrypted. Passwords are no
-  longer kept in saved addresses or the recent list.
-- The guide has step-by-step pages for the base, the clinic and checking
-  clinic records.
-
-**Analysis**
-- `TABLE1 Age Sex BY Ill` makes the summary table of a paper: n (%) or
-  mean (SD) / median [IQR] by group, optional p-values; numbers checked
-  against R gtsummary.
-- Combine files: `READ {clinic_*.xlsx} SOURCE=Clinic` stacks files with the
-  same columns, skips empty and repeated heading rows, and lists rows that
-  look shifted instead of guessing. A dialog does it with buttons.
-- `RESHAPE LONG|WIDE`, `KEEP`, `DROP`, `RENAME`; `CLEANNAMES`,
-  `REMOVE EMPTY`, `DUPLICATES`, `EXCELDATE()` (each with a dialog).
-- Dates: `DMY`, `MDY`, `YMD`, `FLOORDATE`, `ADDMONTHS`, `WEEKDAY`,
-  `QUARTER`, and `FORMAT` patterns such as `dd mmm yyyy`.
-- `RELATE` names unmatched keys and warns when a lookup key repeats
-  (`UNIQUE` stops); `MERGE ... APPEND` lists skipped keys. Merge and Relate
-  have dialogs.
-- Large stratified `TABLES` are fast (400,000 rows in well under a second);
-  exact limits for big tables only with `EXACT=ON`. Stop now interrupts a
-  running calculation. Wide numbers in REGRESS, LOGISTIC and MEANS keep a
-  space.
-- New page: [Coming from R](docs/coming-from-r.md), each command next to
-  its R function.
-
-**Form Designer**
-- Arrange: line up, space evenly, same width or height (it names the
-  reference box). Arrow keys nudge, Shift+arrow by a grid step. Ctrl+C,
-  Ctrl+V, Ctrl+D. Ungroup. Undo for a just-added question. Fit page.
-
-**Fixes from the Mac test**
-- Projects made by older versions keep their layout in Enter. An
-  impossible date (31/02/2020) is marked when you leave the box.
-- Cmd-Q asks about unsaved work; the Dashboard asks too. Dashboard web
-  pages show the same confidence limits as the screen, print 50 line-list
-  rows with a count of the rest, and keep charts whole.
-- Excel-to-form keeps Min/Max, Range and simple "Show only if" rules and
-  lists what it could not use.
-- Dates look the same everywhere; DESCRIBE rounds its numbers; facility
-  names show on map hover; many layout fixes in Enter, Design form and
-  Analysis.
 
 ## What's in it
 
