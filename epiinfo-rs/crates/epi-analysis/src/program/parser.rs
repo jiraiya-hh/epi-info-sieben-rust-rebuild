@@ -1631,6 +1631,12 @@ impl Parser {
 			"LIST" => self.parse_list(line),
 			"SORT" => self.parse_sort(),
 			"TYPEOUT" => self.parse_typeout(line),
+			// Mo = MONTH(Onset), as Epi Info 7 (Simple_Assign_Statement)
+			_ if self.expect_op("=").is_ok() => {
+				let expr = self.expr()?;
+				self.end_line()?;
+				Ok(Stmt::Assign { name: cmd, expr })
+			}
 			_ => {
 				self.rest_of_line();
 				// block commands of unsupported kinds would need their END; none in the first set

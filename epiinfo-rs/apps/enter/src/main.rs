@@ -635,6 +635,12 @@ impl App {
 		if let Some(e) = &mut self.entry {
 			match e.save() {
 				Ok(true) => {
+					// an old "Not saved: …" is no longer true
+					if self.status.starts_with("Not saved")
+						|| self.status.starts_with("Could not save")
+					{
+						self.status.clear();
+					}
 					self.refresh_offline();
 					return true;
 				}
@@ -924,7 +930,12 @@ impl App {
 					None,
 				);
 			}
-			let r = epi_ui::files::project_path(ui, &mut self.path, 260.0);
+			// the path gives way, so "Design form" is never under the menus
+			let rest_id = ui.scope_id().with("after-path");
+			let rest = ui.data(|m| m.get_temp::<f32>(rest_id)).unwrap_or(0.0);
+			let width = epi_ui::app_bar_box(ui, 260.0, rest);
+			let r = epi_ui::files::project_path(ui, &mut self.path, width);
+			let path_right = r.rect.right();
 			if r.changed() {
 				self.secret = None;
 			}
@@ -956,6 +967,11 @@ impl App {
 			if self.entry.is_some() || self.mode == Mode::Design {
 				ui.separator();
 				self.mode_switch(ui);
+			}
+			let now = ui.cursor().left() - path_right + ui.spacing().item_spacing.x;
+			if (now - rest).abs() > 0.5 {
+				ui.data_mut(|m| m.insert_temp(rest_id, now));
+				ui.ctx().request_repaint();
 			}
 		});
 		if epi_data::db::is_url(&self.path) {
@@ -5095,6 +5111,89 @@ mod tests {
 		assert!(app.jump.is_none());
 	}
 
+	/// Type a project's path, Return, click a question once, Ctrl/Cmd+D.
+	#[test]
+	fn the_first_duplicate_key_works_after_typing_a_path() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let p = dir.join("typed-path.db");
+		let _ = std::fs::remove_file(&p);
+		model::create_demo(&p).unwrap();
+		let mut app = App::new(None, None, None);
+		app.mode = Mode::Design;
+		app.path.clear();
+		let ctx = egui::Context::default();
+		epi_ui::fonts::install_for_forms(&ctx);
+		let mut time = 0.0;
+		let mut frame = |app: &mut App, events: Vec<egui::Event>| {
+			time += 0.05;
+			let mut input = egui::RawInput {
+				events,
+				time: Some(time),
+				screen_rect: Some(egui::Rect::from_min_size(
+					egui::Pos2::ZERO,
+					egui::vec2(1280.0, 800.0),
+				)),
+				..Default::default()
+			};
+			canvas::route_text_clipboard(&ctx, &mut input);
+			let mut out = ctx.run_ui(input, |ui| app.frame_body(ui));
+			out.textures_delta.clear();
+			out.shapes
+		};
+		let key = |key, modifiers, pressed| egui::Event::Key {
+			key,
+			physical_key: None,
+			pressed,
+			repeat: false,
+			modifiers,
+		};
+		let press = |pos, pressed| egui::Event::PointerButton {
+			pos,
+			button: egui::PointerButton::Primary,
+			pressed,
+			modifiers: Default::default(),
+		};
+		let place = |shapes: &[egui::epaint::ClippedShape], text: &str| {
+			shapes.iter().find_map(|s| match &s.shape {
+				egui::Shape::Text(t) if t.galley.text().contains(text) => {
+					Some(t.pos + t.galley.size() / 2.0)
+				}
+				_ => None,
+			})
+		};
+		frame(&mut app, vec![]);
+		let shapes = frame(&mut app, vec![]);
+		let at = place(&shapes, "or type a path").expect("the path box");
+		frame(&mut app, vec![egui::Event::PointerMoved(at), press(at, true)]);
+		frame(&mut app, vec![press(at, false)]);
+		// a tool typed the path, and the key-up of its "d" never came
+		frame(
+			&mut app,
+			vec![
+				key(egui::Key::D, Default::default(), true),
+				egui::Event::Text(p.display().to_string()),
+			],
+		);
+		frame(&mut app, vec![key(egui::Key::Enter, Default::default(), true)]);
+		frame(&mut app, vec![key(egui::Key::Enter, Default::default(), false)]);
+		frame(&mut app, vec![]);
+		let shapes = frame(&mut app, vec![]);
+		let before = app.entry.as_ref().expect("opened").form.fields.len();
+		let page = app.entry.as_ref().unwrap().form.pages[0].page_id;
+		let prompt = app.entry.as_ref().unwrap().form.fields.iter()
+			.find(|f| f.page_id == page && f.def.name == "Age").unwrap().def.prompt.clone();
+		let at = place(&shapes, &prompt).expect("the question");
+		frame(&mut app, vec![egui::Event::PointerMoved(at)]);
+		frame(&mut app, vec![press(at, true)]);
+		frame(&mut app, vec![press(at, false)]);
+		frame(&mut app, vec![]);
+		frame(&mut app, vec![key(egui::Key::D, egui::Modifiers::COMMAND, true)]);
+		frame(&mut app, vec![key(egui::Key::D, egui::Modifiers::COMMAND, false)]);
+		assert_eq!(app.entry.as_ref().unwrap().form.fields.len(), before + 1);
+	}
+
 	#[test]
 	fn message_then_goto_is_modal_and_does_not_loop() {
 		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -5550,6 +5649,86 @@ mod tests {
 		}
 	}
 
+	/// At the normal window size "Design form" is whole, not under Help.
+	#[test]
+	fn design_form_is_not_under_the_menus() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().join("outbreak.db");
+		model::create_demo(&path).unwrap();
+		let mut app = App::new(Some(path.display().to_string()), None, None);
+		app.forms.push("A second form".into()); // so the form list is there too
+		for wide in [1280.0, 1100.0] {
+			let ctx = egui::Context::default();
+			epi_ui::fonts::install_for_forms(&ctx);
+			ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+			let mut at = std::collections::HashMap::new();
+			for _ in 0..4 {
+				let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(wide, 800.0));
+				let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+				let mut out = ctx.run_ui(input, |ui| app.top_bar(ui));
+				out.textures_delta.clear();
+				at.extend(out.shapes.iter().filter_map(|s| match &s.shape {
+					egui::Shape::Text(t) => {
+						Some((t.galley.text().to_owned(), t.visual_bounding_rect()))
+					}
+					_ => None,
+				}));
+			}
+			let (design, help) = (at[tr("Design form")], at[tr("Help")]);
+			assert!(design.right() + 8.0 < help.left(), "{wide}: {design:?} {help:?}");
+		}
+	}
+
+	/// CDC's E. coli form (EPI_SAMPLES) is tight round its DOB: the message
+	/// covers no other question's name or box there.
+	#[test]
+	fn a_date_warning_covers_nothing_on_cdcs_ecoli_form() {
+		let Some(samples) = std::env::var_os("EPI_SAMPLES") else { return };
+		let dir = tempfile::tempdir().unwrap();
+		let mdb = std::path::Path::new(&samples).join("EColi/EColi.mdb");
+		let project = Project::import_mdb(&mdb, &dir.path().join("e.db")).unwrap();
+		let form = project.form("FoodHistory").unwrap();
+		let dob = form.fields.iter().position(|f| f.def.name == "DOB").unwrap();
+		let page = form.fields[dob].page_id;
+		let ctx = egui::Context::default();
+		ctx.data_mut(|d| {
+			d.insert_temp(egui::Id::unique("date-order"), epi_data::DateOrder::DayMonthYear);
+		});
+		let mut buf = vec![String::new(); form.fields.len()];
+		buf[dob] = "31/02/2020".into();
+		let extra = Extra::default();
+		let mut shapes = Vec::new();
+		for _ in 0..3 {
+			let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+			let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+			let mut out = ctx.run_ui(input, |ui| {
+				fields_grid(ui, "fields", &form, Some(page), &mut buf, &extra);
+			});
+			out.textures_delta.clear();
+			shapes = out.shapes;
+		}
+		let texts: Vec<(String, egui::Rect)> = shapes
+			.iter()
+			.filter_map(|s| match &s.shape {
+				egui::Shape::Text(t) => {
+					let at = egui::Rect::from_min_size(t.pos, t.galley.size());
+					Some((t.galley.text().to_owned(), at.intersect(s.clip_rect)))
+				}
+				_ => None,
+			})
+			.filter(|(text, _)| !text.trim().is_empty())
+			.collect();
+		let note = texts.iter().find(|(t, _)| t.starts_with("Not a real date"));
+		let (words, note) = note.expect("the message is shown");
+		for (text, at) in texts.iter().filter(|(t, _)| t != words) {
+			let over = at.intersect(*note);
+			assert!(
+				!over.is_positive() || over.height() < 2.0,
+				"{words:?} {note:?} covers {text:?} {at:?}"
+			);
+		}
+	}
+
 	fn check_date_warning(
 		form: &epi_data::project::Form,
 		page: i64,
@@ -5694,7 +5873,7 @@ mod tests {
 		let _ = std::fs::remove_file(&path);
 		model::create_demo(&path).unwrap();
 		let project = Project::open(&path).unwrap();
-		let mut e = Entry::open(project, "Outbreak".into()).unwrap();
+		let mut e = Entry::open(project, "Outbreak").unwrap();
 		assert!(matches!(save_state_text(&e, false), SaveState::None));
 		assert!(matches!(save_state_text(&e, true), SaveState::Plain(t) if t == "Not saved yet"));
 		let i = e.form.fields.iter().position(|f| f.def.name == "Village").unwrap();

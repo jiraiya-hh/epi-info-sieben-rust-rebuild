@@ -109,8 +109,22 @@ pub fn app_bar_with_tools(
 		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 			fonts::display_menu(ui);
 			options::menus_with_tools(ui, tools);
+			let menus = ui.max_rect().right() - ui.cursor().right();
+			ui.data_mut(|m| m.insert_temp(menus_id(), menus));
 		});
 	});
+}
+
+fn menus_id() -> eframe::egui::Id {
+	eframe::egui::Id::unique("app-bar-menus")
+}
+
+/// How wide a box in the app bar can be, up to `full`, so that the `rest` of
+/// the bar's left side still fits before the menus on the right.
+pub fn app_bar_box(ui: &eframe::egui::Ui, full: f32, rest: f32) -> f32 {
+	let menus = ui.data(|m| m.get_temp::<f32>(menus_id())).unwrap_or(0.0);
+	let room = ui.max_rect().right() - ui.cursor().left() - menus - rest;
+	room.clamp(full.min(90.0), full)
 }
 
 /// Choices shown as one segmented control: each part framed, the chosen

@@ -1235,13 +1235,20 @@ fn paste_fields(
 	let delta = pos.map_or_else(
 		|| {
 			snap.on = false;
-			let others: Vec<Rect> = page_fields(&e.form, page_id, page)
-				.iter()
-				.filter(|(i, _)| e.form.fields[*i].def.kind != FieldType::Group)
-				.map(|(_, at)| at.rect())
-				.collect();
+			let (groups, others): (Vec<_>, Vec<_>) =
+				page_fields(&e.form, page_id, page)
+					.iter()
+					.map(|(i, at)| {
+						let kind = e.form.fields[*i].def.kind;
+						(kind == FieldType::Group, at.rect())
+					})
+					.partition(|(group, _)| *group);
+			let rects = |all: Vec<(bool, Rect)>| -> Vec<Rect> {
+				all.into_iter().map(|(_, rect)| rect).collect()
+			};
+			let (groups, others) = (rects(groups), rects(others));
 			let step = d.grid.size.max(2.0);
-			free_offset(page, bounds, step, &others)
+			free_offset(page, bounds, step, &others, &groups)
 				.filter(|_| beside)
 				.unwrap_or_else(|| copy_offset(page, bounds, step, beside))
 		},
@@ -1280,17 +1287,40 @@ fn paste_fields(
 }
 
 /// The nearest room for a copy that covers no other question: beside it,
-/// then below, then above.
-fn free_offset(page: Rect, bounds: Rect, step: f32, others: &[Rect]) -> Option<Vec2> {
+/// then below, then above, then the nearest free place on the page. It never
+/// lies across the edge of a group box.
+fn free_offset(
+	page: Rect,
+	bounds: Rect,
+	step: f32,
+	others: &[Rect],
+	groups: &[Rect],
+) -> Option<Vec2> {
 	let across = bounds.width() + step;
 	let down = bounds.height() + step;
 	let rows = (page.height() / down).ceil() as usize;
 	let beside = [vec2(across, 0.0), vec2(-across, 0.0)];
 	let below = (1..=rows).map(|k| vec2(0.0, down * k as f32));
 	let above = (1..=rows).map(|k| vec2(0.0, -down * k as f32));
-	beside.into_iter().chain(below).chain(above).find(|by| {
+	let across_edge = |copy: Rect| {
+		groups.iter().any(|g| {
+			g.intersects(copy) && !g.contains_rect(copy) && !copy.contains_rect(*g)
+		})
+	};
+	let free = |by: &Vec2| {
 		let copy = bounds.translate(*by);
-		page.contains_rect(copy) && !others.iter().any(|o| o.shrink(1.0).intersects(copy))
+		page.contains_rect(copy)
+			&& !others.iter().any(|o| o.shrink(1.0).intersects(copy))
+			&& !across_edge(copy)
+	};
+	beside.into_iter().chain(below).chain(above).find(free).or_else(|| {
+		let step = step.max(8.0);
+		let (left, top) = (bounds.left() - page.left(), bounds.top() - page.top());
+		let places = |size: f32| (0..=(size / step) as usize).map(move |k| k as f32 * step);
+		places(page.height())
+			.flat_map(|y| places(page.width()).map(move |x| vec2(x - left, y - top)))
+			.filter(free)
+			.min_by(|a, b| a.length_sq().total_cmp(&b.length_sq()))
 	})
 }
 
@@ -2877,7 +2907,8 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	zoom_input(ui, d, paper);
 	let z = d.zoom.scale(paper, ui.available_size());
 	let _z = set_zoom(z);
-	egui::ScrollArea::both().id_salt("design-page").show(ui, |ui| {
+	// each page keeps its own place, so a new form starts at its top
+	egui::ScrollArea::both().id_salt(("design-page", page_id)).show(ui, |ui| {
 		let (page, response) = ui.allocate_exact_size(
 			(page_size(&e.form) * z).round(),
 			Sense::click_and_drag(),
@@ -2986,7 +3017,13 @@ fn clipboard_input(ui: &Ui, e: &mut Entry, d: &mut Designer, r: &egui::Response,
 		return;
 	}
 	let mut keys = Vec::new();
+	// Held keys repeat, and one copy is enough. But a key-up can get lost (a
+	// "d" typed just before), and then the first press looks like a repeat:
+	// only a repeat after a copy made with this Ctrl/Cmd is left out.
+	let held_id = r.id.with("copy-key-held");
+	let mut held = ui.data(|m| m.get_temp::<bool>(held_id)).unwrap_or(false);
 	ui.input_mut(|input| {
+		held &= input.modifiers.command || input.modifiers.ctrl;
 		input.events.retain(|event| {
 			let egui::Event::Key { key, modifiers, pressed: true, repeat, .. } = event
 			else {
@@ -3000,12 +3037,14 @@ fn clipboard_input(ui: &Ui, e: &mut Entry, d: &mut Designer, r: &egui::Response,
 			if !matches!(key, egui::Key::C | egui::Key::V | egui::Key::D) {
 				return true;
 			}
-			if !repeat {
+			if !repeat || !held {
 				keys.push(*key);
+				held = true;
 			}
 			false
 		})
 	});
+	ui.data_mut(|m| m.insert_temp(held_id, held));
 	for key in keys {
 		let result = match key {
 			egui::Key::C => {
@@ -3894,24 +3933,47 @@ fn entry_groups(
 	(bottom, filled)
 }
 
+/// The part of a question's own label that is above or left of its box: the
+/// space kept for a label can reach into the box.
+fn outside_box(mut label: Rect, control: Rect) -> Rect {
+	if !label.intersects(control) {
+		return label;
+	}
+	if label.top() < control.top() {
+		label.max.y = control.top();
+	} else {
+		label.max.x = label.max.x.min(control.left());
+	}
+	label
+}
+
 /// Where a note of this size goes near `rect`: under it, beside it or above
-/// it, the first that covers no other question; else the one covering least.
-fn note_place(page: Rect, rect: Rect, size: Vec2, others: &[Rect]) -> Pos2 {
+/// it, or further along above or under it (after a short label): the first
+/// that covers no other question, else the one covering least.
+/// Also says how much it covers.
+fn note_place(page: Rect, rect: Rect, size: Vec2, others: &[Rect]) -> (f32, Pos2) {
 	let middle = rect.center().y - size.y / 2.0;
 	let mut best = (f32::INFINITY, rect.left_bottom() + vec2(0.0, 4.0));
+	let (under, above) = (rect.bottom() + 4.0, rect.top() - size.y - 4.0);
+	let along = (1..=(rect.width() / 4.0) as usize)
+		.map(|k| rect.left() + k as f32 * 4.0)
+		.flat_map(|x| [pos2(x, above), pos2(x, under)]);
 	for at in [
 		best.1,
 		pos2(rect.right() + 8.0, middle),
-		pos2(rect.left(), rect.top() - size.y - 4.0),
+		pos2(rect.left(), above),
 		pos2(rect.left() - size.x - 8.0, middle),
-	] {
+	]
+	.into_iter()
+	.chain(along)
+	{
 		let note = Rect::from_min_size(at, size);
 		if !page.contains_rect(note) {
 			continue;
 		}
 		let covered = others
 			.iter()
-			.map(|o| o.intersect(note))
+			.map(|o| o.intersect(note.expand2(vec2(2.0, 0.0))))
 			.filter(|o| o.is_positive())
 			.map(|o| o.area())
 			.sum::<f32>();
@@ -3919,7 +3981,7 @@ fn note_place(page: Rect, rect: Rect, size: Vec2, others: &[Rect]) -> Pos2 {
 			best = (covered, at);
 		}
 	}
-	best.1
+	best
 }
 
 /// A field with an error: a red frame round its box and the reason near it,
@@ -3938,9 +4000,25 @@ fn mark_error(ui: &Ui, rect: Rect, why: &str, others: &[Rect]) {
 		egui::Stroke::new(2.0, red),
 		egui::StrokeKind::Outside,
 	);
-	let font = egui::FontId::proportional(13.0);
-	let galley = p.layout_no_wrap(why.to_owned(), font, red);
-	let at = note_place(ui.clip_rect(), rect, galley.size(), others);
+	// in full where there is room; else on narrow lines, or only its first
+	// words ("Not a real date"): the rest is in the line beside Save
+	let short = why.split(':').next().unwrap_or(why);
+	let ways = [
+		(why, 13.0, f32::INFINITY),
+		(why, 13.0, 150.0),
+		(short, 13.0, f32::INFINITY),
+		(short, 11.0, f32::INFINITY),
+	];
+	let (_, at, galley) = ways
+		.into_iter()
+		.map(|(text, size, wrap)| {
+			let font = egui::FontId::proportional(size);
+			let galley = p.layout(text.to_owned(), font, red, wrap);
+			let (covers, at) = note_place(ui.clip_rect(), rect, galley.size(), others);
+			(covers, at, galley)
+		})
+		.min_by(|a, b| a.0.total_cmp(&b.0))
+		.expect("four ways to write it");
 	let back = Rect::from_min_size(at, galley.size()).expand(2.0);
 	p.rect_filled(back, 2.0, ui.visuals().panel_fill);
 	p.galley(at, galley, red);
@@ -4198,8 +4276,7 @@ pub(super) fn entry(
 			let text = buf.get(i).map(String::as_str);
 			let others: Vec<Rect> = taken
 				.iter()
-				.filter(|(k, r)| *k != i || !r.intersects(rect.shrink(1.0)))
-				.map(|(_, r)| *r)
+				.map(|(k, r)| if *k == i { outside_box(*r, rect) } else { *r })
 				.collect();
 			entry_error(ui, (id, i), f, text, extra, (rect, &others));
 			bottom = bottom.max(control.min_rect().bottom());
@@ -5236,7 +5313,7 @@ mod tests {
 		let race = Rect::from_min_size(pos2(200.0, 130.0), vec2(300.0, 24.0));
 		let size = vec2(240.0, 16.0);
 		let at = |others: &[Rect]| {
-			Rect::from_min_size(note_place(page, date, size, others), size)
+			Rect::from_min_size(note_place(page, date, size, others).1, size)
 		};
 		assert!(at(&[]).top() > date.bottom(), "under the box when there is room");
 		let beside = at(&[race]);
@@ -5282,8 +5359,21 @@ mod tests {
 		let name = Rect::from_min_size(pos2(20.0, 20.0), vec2(300.0, 24.0));
 		let sex = name.translate(vec2(308.0, 0.0));
 		let below = name.translate(vec2(0.0, 32.0));
-		let by = free_offset(page, name, 8.0, &[name, sex, below]).unwrap();
+		let by = free_offset(page, name, 8.0, &[name, sex, below], &[]).unwrap();
 		assert_eq!(by, vec2(0.0, 64.0));
+		// not across the edge of a group box either
+		let group = Rect::from_min_size(pos2(10.0, 10.0), vec2(640.0, 90.0));
+		let by = free_offset(page, name, 8.0, &[name, sex, below], &[group]).unwrap();
+		let copy = name.translate(by);
+		assert!(!group.intersects(copy) || group.contains_rect(copy), "{copy:?}");
+		// nothing free in line: somewhere else on the page
+		let column = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 1016.0));
+		let short = Rect::from_min_size(pos2(200.0, 20.0), vec2(190.0, 24.0));
+		let row = Rect::from_min_max(pos2(0.0, 0.0), pos2(780.0, 60.0));
+		let by = free_offset(page, short, 8.0, &[column, row], &[]).unwrap();
+		let copy = short.translate(by);
+		let inside = copy.shrink(1.0);
+		assert!(!inside.intersects(column) && !inside.intersects(row), "{copy:?}");
 	}
 
 	#[test]

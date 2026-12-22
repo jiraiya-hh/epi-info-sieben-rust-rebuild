@@ -48,11 +48,11 @@ pub fn started(ctx: &eframe::egui::Context) {
 fn mac_menu() {
 	use objc2::sel;
 	use objc2_app_kit::{NSApplication, NSMenu, NSMenuItem};
-	use objc2_foundation::{MainThreadMarker, NSProcessInfo, NSString};
+	use objc2_foundation::{MainThreadMarker, NSString};
 
 	let Some(mtm) = MainThreadMarker::new() else { return };
 	let app = NSApplication::sharedApplication(mtm);
-	let name = NSProcessInfo::processInfo().processName();
+	let name = "Epi Info Sieben";
 	let menu = |title: &str| unsafe {
 		NSMenu::initWithTitle(mtm.alloc(), &NSString::from_str(title))
 	};

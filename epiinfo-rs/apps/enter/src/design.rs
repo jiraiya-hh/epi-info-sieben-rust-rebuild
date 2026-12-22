@@ -127,7 +127,7 @@ fn typed_limit(typed: &str) -> Option<String> {
 /// A saved limit for its box. Forms from Epi Info 7 hold month/day/year.
 fn limit_text(kind: FieldType, saved: &Option<String>) -> String {
 	let saved = saved.clone().unwrap_or_default();
-	match (kind, epi_data::Date::parse(&saved)) {
+	match (kind, epi_data::Date::parse_limit(&saved)) {
 		(FieldType::Date, Some(day)) => day.to_string(),
 		_ => saved,
 	}
@@ -2737,6 +2737,9 @@ mod tests {
 		// a CDC form holds month/day/year and must not swap when reopened
 		let cdc = FieldDef { lower: Some("5/2/2026".into()), ..def };
 		assert_eq!(Draft::of(1, &cdc).lower, "2026-05-02");
+		let cdc = FieldDef { lower: Some("01-15-2011".into()), ..cdc };
+		assert_eq!(Draft::of(1, &cdc).lower, "2011-01-15");
+		assert!(Draft::of(1, &cdc).def().is_ok(), "Save changes is not blocked");
 	}
 
 	#[test]

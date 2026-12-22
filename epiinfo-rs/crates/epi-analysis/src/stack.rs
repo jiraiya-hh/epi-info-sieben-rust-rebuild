@@ -100,6 +100,7 @@ fn settle_dates(input: &mut Input) -> Vec<(String, DateNote)> {
 		let cells = || input.rows.iter().filter_map(|(_, cells, _)| cells[i].as_deref());
 		// a remark that happens to be a date stays as it is
 		if cells().filter(is_date).count() * 2 <= cells().count() {
+			notes.extend(date::unread_dates(cells()).map(|note| (name.clone(), note)));
 			continue;
 		}
 		let (order, note) = date::written_order(cells(), date::typing());
@@ -311,6 +312,21 @@ fn plan(spec: &StackSpec, base: &Path) -> Result<StackPlan, String> {
 	Ok(StackPlan { files: inputs, dates, schemas, expected, columns: names })
 }
 
+/// A result saved among its own inputs counts every record twice. It has as
+/// many records as all the others together.
+fn note_earlier_result(files: &mut [FileCheck]) {
+	let all: usize = files.iter().map(|f| f.records).sum();
+	if files.len() < 3 {
+		return;
+	}
+	for f in files.iter_mut().filter(|f| f.records > 0 && f.records * 2 == all) {
+		f.notes.push(format!(
+			"{} has as many records as all the other files together. If it is an earlier combined result, every record is counted twice: move it to another folder.",
+			f.file
+		));
+	}
+}
+
 pub fn read(spec: &StackSpec, base: &Path) -> Result<StackResult, String> {
 	let plan = plan(spec, base)?;
 	let mut collector = rows::Collector::new(plan.columns);
@@ -322,7 +338,9 @@ pub fn read(spec: &StackSpec, base: &Path) -> Result<StackResult, String> {
 		let check = FileCheck { file, records: 0, notes: Vec::new(), differences, dates };
 		collector.add(input, &schema, spec, check, &stem);
 	}
-	Ok(collector.finish())
+	let mut result = collector.finish();
+	note_earlier_result(&mut result.files);
+	Ok(result)
 }
 
 mod rows;

@@ -33,6 +33,9 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 - Check code still reads `DOB < 01/05/1998` month first, as CDC's forms are
   written. The Check Code window now points such dates out and says what to
   write instead.
+- A column of dates that has to stay text now says why: one date that does
+  not exist (31/02/2026), dates written 05.02.2026 or 05-02-2026, or years
+  with two digits.
 - The same rule holds for combining and merging files (each file is judged
   by itself), `Onset >= "05/02/2026"`, questions a program asks, Find and
   the Earliest/Latest limits in Form Designer, and dates in StatCalc.
@@ -40,7 +43,9 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 **Analysis**
 - `IF` says how many records with a missing value went to ELSE, as they do
   in Epi Info 7. `TXTTODATE` names text that is not a real date.
-- Combining workbooks says when a workbook has more sheets.
+- Combining workbooks says when a workbook has more sheets, and when one of
+  the files looks like an earlier combined result.
+- `Mo = MONTH(Onset)` works without the word ASSIGN, as in Epi Info 7.
 - **Write (Export)** saves an Excel file (.xlsx) as well as CSV and a
   database table; dates are written as real Excel dates.
 - **Combine files** stays on the screen with 100 files. If a program saves
@@ -57,6 +62,8 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 **Forms**
 - A project imported from Epi Info 7 (.mdb) takes new forms, pages and
   fields. A form left half made by 0.2.1 is repaired when you open it.
+- Earliest/Latest limits written 01-15-2011, as Epi Info 7 saves them, are
+  understood and kept to.
 - With Properties open, one click on a question shows that question.
 - A duplicated question lands in free space. A long question wraps beside
   its answer box instead of running behind the box above.
@@ -67,7 +74,8 @@ Fixes from the Mac test of 0.2.1, and Excel output without typing.
 - Start window: the tiles keep their descriptions with larger text, Tab
   starts at the first tile, and a tool already open is asked to come to
   the front.
-- Mac: a menu bar with File and Window.
+- Mac: a menu bar with File and Window; About, Hide and Quit say Epi Info
+  Sieben. A start window in full screen can be left with the green button.
 - Dashboard: the saved web page shows the data file's name, not its folder.
 - StatCalc: 2x2 results are no longer cut off in a narrow window.
 

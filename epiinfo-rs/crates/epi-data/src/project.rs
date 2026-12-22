@@ -742,8 +742,8 @@ pub fn validate(def: &FieldDef, v: &FieldValue) -> Result<(), String> {
 			}
 		}
 		(FieldType::Date, FieldValue::Date(d)) => {
-			let lo = def.lower.as_deref().and_then(Date::parse);
-			let hi = def.upper.as_deref().and_then(Date::parse);
+			let lo = def.lower.as_deref().and_then(Date::parse_limit);
+			let hi = def.upper.as_deref().and_then(Date::parse_limit);
 			if lo.is_some_and(|l| *d < l) || hi.is_some_and(|h| *d > h) {
 				return Err(format!(
 					"{label} must be between {} and {}",

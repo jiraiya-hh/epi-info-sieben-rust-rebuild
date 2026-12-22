@@ -137,3 +137,23 @@ fn an_impossible_date_is_named() {
 	assert_eq!(shown(&s, "D"), ["(.)", "(.)"]);
 	assert!(s.output.contains("\"31/02/2020\" is not a real date, so it is missing."));
 }
+
+#[test]
+fn a_variable_can_be_set_without_the_word_assign() {
+	let (_dir, mut s) = session(&[("d.csv", ONSETS)]);
+	run(&mut s, "READ {d.csv}\nDEFINE Mo NUMERIC\nMo = MONTH(Onset)\n");
+	assert_eq!(shown(&s, "Mo"), ["2", "11", "12", "2"]);
+}
+
+#[test]
+fn an_earlier_result_among_the_files_is_pointed_out() {
+	let (_dir, mut s) = session(&[
+		("a.csv", "Id\n1\n2\n"),
+		("b.csv", "Id\n3\n"),
+		("result.csv", "Id\n1\n2\n3\n"),
+	]);
+	run(&mut s, "READ {*.csv}");
+	assert!(s.output.contains("result.csv has as many records as all the other files"));
+	run(&mut s, "READ {a.csv} {b.csv}");
+	assert_eq!(s.output.matches("as many records").count(), 1);
+}

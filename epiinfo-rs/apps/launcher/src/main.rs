@@ -115,6 +115,9 @@ struct App {
 	credits: bool,
 	/// The text size (zoom) the window was last given room for.
 	sized: Option<f32>,
+	/// The text size of the last frame: the window's size is only known in
+	/// the new points one frame after a change.
+	seen: Option<f32>,
 }
 
 /// `--screenshot out.png`: save the window as PNG, quit.
@@ -162,6 +165,7 @@ impl App {
 			}),
 			credits: false,
 			sized: None,
+			seen: None,
 		}
 	}
 
@@ -329,10 +333,19 @@ impl App {
 		if self.sized == Some(zoom) {
 			return;
 		}
-		let (inner, monitor, maximized) = ctx.input(|i| {
+		if self.seen.replace(zoom) != Some(zoom) {
+			ctx.request_repaint();
+			return;
+		}
+		let (inner, monitor, maximized, full) = ctx.input(|i| {
 			let v = i.viewport();
-			(v.inner_rect, v.monitor_size, v.maximized == Some(true))
+			let full = v.fullscreen == Some(true);
+			(v.inner_rect, v.monitor_size, v.maximized == Some(true), full)
 		});
+		// a full screen has room already, and shrinking it leaves black around
+		if full {
+			return;
+		}
 		let Some(monitor) = monitor else { return };
 		// Wayland opens the window maximised and does not report its size:
 		// un-maximise first, then size it on a later frame
@@ -780,7 +793,8 @@ fn main() -> eframe::Result {
 			// desktop does not stretch it to fill the screen
 			.with_inner_size(START_SIZE)
 			.with_min_inner_size([420.0, 420.0])
-			.with_maximize_button(false),
+			// On a Mac the green button also leaves full screen.
+			.with_maximize_button(cfg!(target_os = "macos")),
 		persist_window: false,
 		persistence_path: epi_ui::portable::settings(&portable, "launcher"),
 		..epi_ui::lifecycle::native_options()
@@ -813,6 +827,38 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// Larger text: the window's size is only known in the new points one frame
+	/// later, and it is that size which decides. Full screen is left alone.
+	#[test]
+	fn a_larger_text_size_makes_room_and_full_screen_stays() {
+		let ctx = egui::Context::default();
+		let mut app = App::new(None);
+		let mut frame = |size: egui::Vec2, full: bool| {
+			let mut input = egui::RawInput::default();
+			let info = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+			info.inner_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+			info.monitor_size = Some(egui::vec2(1440.0, 900.0));
+			info.fullscreen = Some(full);
+			let mut out = ctx.run_ui(input, |ui| app.room_for_tiles(ui.ctx()));
+			out.textures_delta.clear();
+			out.viewport_output[&egui::ViewportId::ROOT].commands.iter().any(|c| {
+				matches!(c, egui::ViewportCommand::InnerSize(want) if *want == START_SIZE)
+			})
+		};
+		let asked = [frame(START_SIZE, false), frame(START_SIZE, false)];
+		assert_eq!(asked, [false, false], "already the right size");
+		ctx.set_zoom_factor(1.2);
+		// the first frame may still have the old size; the next has the new
+		let asked: Vec<bool> = [START_SIZE, START_SIZE / 1.2, START_SIZE / 1.2]
+			.map(|size| frame(size, false))
+			.to_vec();
+		assert!(asked.contains(&true), "{asked:?}");
+		ctx.set_zoom_factor(1.0);
+		for _ in 0..3 {
+			assert!(!frame(egui::vec2(1440.0, 900.0), true), "full screen is not shrunk");
+		}
+	}
 
 	#[test]
 	fn default_launcher_shows_footer_and_cards() {

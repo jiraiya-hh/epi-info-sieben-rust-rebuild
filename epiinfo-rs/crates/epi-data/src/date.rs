@@ -71,6 +71,12 @@ impl Date {
 		Date::from_ymd(year, month, d.parse().ok()?)
 	}
 
+	/// A date limit saved with a form: YYYY-MM-DD, or month first as Epi Info 7
+	/// writes them, 1/15/2011 or 01-15-2011.
+	pub fn parse_limit(s: &str) -> Option<Date> {
+		Date::parse(s).or_else(|| DateOrder::MonthDayYear.read(s))
+	}
+
 	/// Parse the date part of common forms: `2009-04-12`, `2009-04-12 00:00:00`,
 	/// `2009-04-12T08:30:00`, `4/12/2009` (US month/day/year, as Epi Info
 	/// exports). Two-digit years are not accepted (ambiguous).
@@ -142,6 +148,12 @@ pub enum DateNote {
 	Other { order: DateOrder, example: String },
 	/// Some dates only work day first, others only month first.
 	Mixed,
+	/// Most values are dates, but this one is not, so all stay text.
+	NotDate { example: String },
+	/// Dates written 05.02.2026 or 05-02-2026.
+	OtherSign { example: String },
+	/// Dates with a two-digit year.
+	ShortYear { example: String },
 	/// The Display setting is YYYY-MM-DD and nothing shows which way round.
 	Unknown { example: String },
 }
@@ -164,6 +176,15 @@ impl DateNote {
 			),
 			DateNote::Mixed => format!(
 				"{column}: kept as text, because some dates are day first and others month first. Correct them in the file."
+			),
+			DateNote::NotDate { example } => format!(
+				"{column}: kept as text, because \"{example}\" is not a real date. Correct it in the file, or use TXTTODATE({column}), which leaves it missing."
+			),
+			DateNote::OtherSign { example } => format!(
+				"{column}: kept as text ({example}). To use it as dates: DMY({column}) if the day comes first, MDY({column}) if the month does."
+			),
+			DateNote::ShortYear { example } => format!(
+				"{column}: kept as text, because {example} has a two-digit year. Write the year with four digits to use it as dates."
 			),
 			DateNote::Unknown { example } => format!(
 				"{column}: kept as text, because {example} could be day first or month first. Choose the order in Display > Typing dates and open the data again."
@@ -212,6 +233,60 @@ pub fn written_order<'a>(
 		YearMonthDay => return (None, Some(DateNote::Unknown { example })),
 	};
 	(Some(typing), Some(DateNote::Either { order: typing, example, read }))
+}
+
+/// Three numbers as in a date (5/2/2026, 05.02.2026, 5-2-26) that make a real
+/// date one way or the other: the sign between them and the year's digits.
+fn date_like(s: &str) -> Option<(char, usize)> {
+	let part = date_part(s);
+	let sign = part.chars().find(|c| !c.is_ascii_digit())?;
+	let mut it = part.split(sign);
+	let (a, b, y) = (it.next()?, it.next()?, it.next()?);
+	let digits = |s: &str, n: usize| s.len() <= n && s.bytes().all(|c| c.is_ascii_digit());
+	if !matches!(sign, '/' | '.' | '-')
+		|| it.next().is_some()
+		|| !digits(a, 2)
+		|| !digits(b, 2)
+		|| !digits(y, 4)
+		|| !matches!(y.len(), 2 | 4)
+	{
+		return None;
+	}
+	let (a, b, year) = (a.parse().ok()?, b.parse().ok()?, y.parse::<i32>().ok()?);
+	let year = if y.len() == 2 { 2000 + year } else { year };
+	Date::from_ymd(year, b, a).or(Date::from_ymd(year, a, b))?;
+	Some((sign, y.len()))
+}
+
+/// Why a column of mostly dates stays text; `None` for ordinary text.
+pub fn unread_dates<'a>(values: impl Iterator<Item = &'a str>) -> Option<DateNote> {
+	let (mut all, mut dates) = (0_usize, 0_usize);
+	let (mut bad, mut sign, mut short) = (None, None, None);
+	for value in values {
+		all += 1;
+		if !value.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+			bad = bad.or(Some(value));
+			continue;
+		}
+		match date_like(value) {
+			Some((_, 2)) => short = short.or(Some(value)),
+			Some(('.' | '-', _)) => sign = sign.or(Some(value)),
+			Some(_) => {}
+			None if Date::parse(value).is_some() => {}
+			None => {
+				bad = bad.or(Some(value));
+				continue;
+			}
+		}
+		dates += 1;
+	}
+	if dates * 2 <= all {
+		return None;
+	}
+	let example = |s: &str| s.trim().to_string();
+	short.map(|s| DateNote::ShortYear { example: example(s) })
+		.or(sign.map(|s| DateNote::OtherSign { example: example(s) }))
+		.or(bad.map(|s| DateNote::NotDate { example: example(s) }))
 }
 
 impl DateOrder {
@@ -346,6 +421,17 @@ mod order_tests {
 			order(&["25/12/2026", "12/25/2026"], Dmy),
 			(None, Some(DateNote::Mixed))
 		);
+		// a column that stays text says why, but ordinary text says nothing
+		let why = |v: &[&str]| unread_dates(v.iter().copied()).map(|n| n.text("Onset"));
+		let one = why(&["05/02/2026", "31/02/2026", "06/02/2026"]).unwrap();
+		assert!(one.contains("\"31/02/2026\" is not a real date"), "{one}");
+		assert!(why(&["05.02.2026", "06.02.2026"]).unwrap().contains("DMY(Onset)"));
+		assert!(why(&["05-02-2026"]).unwrap().contains("MDY(Onset)"));
+		assert!(why(&["5/2/26", "6/2/26"]).unwrap().contains("two-digit year"));
+		assert_eq!(why(&["Dawei", "05/02/2026", "Ye"]), None);
+		assert_eq!(why(&["09-123-4567", "1.2.3", "12/80"]), None);
+		// limits as Epi Info 7 saves them
+		assert_eq!(Date::parse_limit("01-15-2011"), Date::from_ymd(2011, 1, 15));
 		// nothing to say when it cannot matter
 		assert_eq!(order(&["05/05/2026", "2026-02-05"], Dmy).1, None);
 		// one value alone

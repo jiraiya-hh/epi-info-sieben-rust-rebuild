@@ -90,8 +90,11 @@ fn infer_typed<'a>(
 	let is_date = |v: &str| {
 		Date::parse(v).is_some() || crate::DateOrder::DayMonthYear.parse(v).is_some()
 	};
-	if present().next().is_none() || !present().all(is_date) {
+	if present().next().is_none() {
 		return (None, None);
+	}
+	if !present().all(is_date) {
+		return (None, crate::date::unread_dates(present()));
 	}
 	let (order, note) = crate::date::written_order(present(), crate::date::typing());
 	let Some(order) = order else { return (None, note) };
