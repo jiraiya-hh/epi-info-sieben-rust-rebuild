@@ -2971,12 +2971,14 @@ fn calculated(
 const ENTRY_GRID_WIDTH: f32 = 760.0;
 const ENTRY_ZOOM_STEPS: [f32; 5] = [0.75, 1.0, 1.25, 1.5, 1.75];
 
+/// The form's zoom: the size it was designed at (100%) unless the user
+/// chose another with Ctrl +/−; Ctrl 0 goes back to 100%.
 fn entry_zoom(
 	ui: &egui::Ui,
 	fixed: Option<f32>,
-	page_width: f32,
+	_page_width: f32,
 ) -> (Option<f32>, f32) {
-	let fit = ((ui.available_width() - 24.0) / page_width).clamp(1.0, 1.75);
+	let fit = 1.0;
 	let current = fixed.unwrap_or(fit).clamp(0.75, 1.75);
 	let next = ui.input_mut(|i| {
 		let cmd = egui::Modifiers::COMMAND;

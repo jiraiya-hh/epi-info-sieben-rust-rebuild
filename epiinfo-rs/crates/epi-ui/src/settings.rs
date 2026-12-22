@@ -35,7 +35,7 @@ pub struct Defaults {
 	/// "" (English), a built-in language ("es", "fr", "pt"), or the path
 	/// of a language table (CSV).
 	pub language: String,
-	/// Enter form scale. Unset means fit to the available width.
+	/// Enter form scale. Unset means 100% (the designed size).
 	pub enter_zoom: Option<f32>,
 }
 
