@@ -1083,8 +1083,8 @@ Exposure (risk factor),Exposición (factor de riesgo),review
 Epi curve,Curva epidémica,review
 Cases by date of onset,Casos por fecha de inicio,review
 Edit,Editar,review
-Add a question below the last one (or right-click the page where it should go),"Añadir una pregunta debajo de la última (o clic derecho en la página donde debe ir)",review
-Right-click the page or use + Add field,"Clic derecho en la página o + Añadir campo",review
+Add a question below the last one (or right-click the page where it should go),Añadir una pregunta debajo de la última (o clic derecho en la página donde debe ir),review
+Right-click the page or use + Add field,Clic derecho en la página o + Añadir campo,review
 Not saved: fix {field},No guardado: corrija {field},review
 Not saved yet,Aún no guardado,review
 Go to the field,Ir al campo,review
@@ -1094,3 +1094,50 @@ Go to one command's result in this run,Ir al resultado de un comando de esta eje
 Show the program,Mostrar el programa,review
 Fold the program away,Plegar el programa,review
 "Wide result: drag it, or use Shift+wheel, to see the columns on the right.","Resultado ancho: arrástrelo, o use Mayús+rueda, para ver las columnas de la derecha.",review
+Choose the variable to rename,Elija la variable que desea renombrar,review
+Type the new name,Escriba el nuevo nombre,review
+Type a name for the new variable,Escriba un nombre para la nueva variable,review
+Choose or type the variable to set,Elija o escriba la variable que desea asignar,review
+Type the calculation,Escriba el cálculo,review
+"Type which records, e.g. Age < 0","Indique qué registros, p. ej. Age < 0",review
+Choose the variable to change,Elija la variable que desea cambiar,review
+Choose the variable to group,Elija la variable que desea agrupar,review
+Each row needs a range (or one value) and its new value,Cada fila necesita un intervalo (o un valor) y su nuevo valor,review
+Fill in at least one row,Complete al menos una fila,review
+Choose the exposure,Elija la exposición,review
+Choose the case/control variable,Elija la variable caso/control,review
+Choose the matched-set variable,Elija la variable de conjunto emparejado,review
+All variables,Todas las variables,review
+Only these variables stay; the others leave this analysis (the file is not changed).,Solo quedan estas variables; las demás salen de este análisis (el archivo no cambia).,review
+These variables leave this analysis (the file is not changed).,Estas variables salen de este análisis (el archivo no cambia).,review
+"Still there, but left out of LIST * and other * output.","Siguen ahí, pero no aparecen en LIST * ni en otras salidas *.",review
+Removes a variable made with DEFINE.,Quita una variable creada con DEFINE.,review
+New name,Nuevo nombre,review
+Then use Assign or Recode to fill it in.,Luego use Assign o Recode para llenarla.,review
+or type a new name,o escriba un nombre nuevo,review
+To,Con,review
+"A calculation: + - * / ( ), or functions such as ROUND(Weight, 1), YEARS(DOB, VisitDate).","Un cálculo: + - * / ( ), o funciones como ROUND(Weight, 1), YEARS(DOB, VisitDate).",review
+Records where,Registros donde,review
+Brings back records marked as deleted.,Recupera los registros marcados como eliminados.,review
+"Marks records as deleted: they are left out, and Undelete brings them back.","Marca los registros como eliminados: quedan fuera, y Undelete los recupera.",review
+Read it as,Leerla como,review
+Replace the old variable (same name),Reemplazar la variable anterior (mismo nombre),review
+Values that cannot be read (such as - or Not done) become missing.,Los valores que no se pueden leer (como - o Not done) quedan como faltantes.,review
+Group,Agrupar,review
+Into new variable,En la nueva variable,review
+From – to = new value,Desde – hasta = nuevo valor,review
+lowest,mínimo,review
+highest,máximo,review
+Everything else,Todo lo demás,review
+(leave empty: missing),(vacío: faltante),review
+Columns by,Columnas por,review
+"Median (IQR) for numbers, instead of mean (SD)","Mediana (RIC) para números, en lugar de media (DE)",review
+p-value column,Columna de valor p,review
+Case or control,Caso o control,review
+Matched set,Conjunto emparejado,review
+{name} already exists: choose another name,{name} ya existe: elija otro nombre,review
+Insert a variable,Insertar una variable,review
+First values,Primeros valores,review
+missing,faltante,review
+Change type,Cambiar el tipo,review
+"Leave 'lowest' or 'highest' empty for no limit; the same number in both, or a word such as M, recodes just that value.","Deje 'mínimo' o 'máximo' vacío para no poner límite; el mismo número en ambos, o una palabra como M, recodifica solo ese valor.",review

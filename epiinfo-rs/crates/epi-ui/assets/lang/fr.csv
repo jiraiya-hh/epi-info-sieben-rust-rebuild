@@ -1083,8 +1083,8 @@ Exposure (risk factor),Exposition (facteur de risque),review
 Epi curve,Courbe épidémique,review
 Cases by date of onset,Cas par date de début,review
 Edit,Modifier,review
-Add a question below the last one (or right-click the page where it should go),"Ajouter une question sous la dernière (ou clic droit sur la page à l'endroit voulu)",review
-Right-click the page or use + Add field,"Clic droit sur la page ou + Ajouter un champ",review
+Add a question below the last one (or right-click the page where it should go),Ajouter une question sous la dernière (ou clic droit sur la page à l'endroit voulu),review
+Right-click the page or use + Add field,Clic droit sur la page ou + Ajouter un champ,review
 Not saved: fix {field},Non enregistré : corrigez {field},review
 Not saved yet,Pas encore enregistré,review
 Go to the field,Aller au champ,review
@@ -1094,3 +1094,50 @@ Go to one command's result in this run,Aller au résultat d’une commande de ce
 Show the program,Afficher le programme,review
 Fold the program away,Replier le programme,review
 "Wide result: drag it, or use Shift+wheel, to see the columns on the right.","Résultat large : faites-le glisser, ou Maj+molette, pour voir les colonnes de droite.",review
+Choose the variable to rename,Choisissez la variable à renommer,review
+Type the new name,Tapez le nouveau nom,review
+Type a name for the new variable,Tapez un nom pour la nouvelle variable,review
+Choose or type the variable to set,Choisissez ou tapez la variable à remplir,review
+Type the calculation,Tapez le calcul,review
+"Type which records, e.g. Age < 0","Indiquez quels enregistrements, p. ex. Age < 0",review
+Choose the variable to change,Choisissez la variable à changer,review
+Choose the variable to group,Choisissez la variable à regrouper,review
+Each row needs a range (or one value) and its new value,Chaque ligne demande un intervalle (ou une valeur) et sa nouvelle valeur,review
+Fill in at least one row,Remplissez au moins une ligne,review
+Choose the exposure,Choisissez l'exposition,review
+Choose the case/control variable,Choisissez la variable cas/témoin,review
+Choose the matched-set variable,Choisissez la variable de paires appariées,review
+All variables,Toutes les variables,review
+Only these variables stay; the others leave this analysis (the file is not changed).,Seules ces variables restent ; les autres quittent cette analyse (le fichier n'est pas modifié).,review
+These variables leave this analysis (the file is not changed).,Ces variables quittent cette analyse (le fichier n'est pas modifié).,review
+"Still there, but left out of LIST * and other * output.","Toujours là, mais absentes de LIST * et des autres sorties *.",review
+Removes a variable made with DEFINE.,Supprime une variable créée avec DEFINE.,review
+New name,Nouveau nom,review
+Then use Assign or Recode to fill it in.,Utilisez ensuite Assign ou Recode pour la remplir.,review
+or type a new name,ou tapez un nouveau nom,review
+To,Avec,review
+"A calculation: + - * / ( ), or functions such as ROUND(Weight, 1), YEARS(DOB, VisitDate).","Un calcul : + - * / ( ), ou des fonctions comme ROUND(Weight, 1), YEARS(DOB, VisitDate).",review
+Records where,Enregistrements où,review
+Brings back records marked as deleted.,Restaure les enregistrements marqués comme supprimés.,review
+"Marks records as deleted: they are left out, and Undelete brings them back.","Marque les enregistrements comme supprimés : ils sont exclus, et Undelete les restaure.",review
+Read it as,Le lire comme,review
+Replace the old variable (same name),Remplacer l'ancienne variable (même nom),review
+Values that cannot be read (such as - or Not done) become missing.,Les valeurs illisibles (comme - ou Not done) deviennent manquantes.,review
+Group,Regrouper,review
+Into new variable,Dans la nouvelle variable,review
+From – to = new value,De – à = nouvelle valeur,review
+lowest,plus bas,review
+highest,plus haut,review
+Everything else,Tout le reste,review
+(leave empty: missing),(vide : manquant),review
+Columns by,Colonnes par,review
+"Median (IQR) for numbers, instead of mean (SD)","Médiane (IIQ) pour les nombres, au lieu de la moyenne (ET)",review
+p-value column,Colonne valeur p,review
+Case or control,Cas ou témoin,review
+Matched set,Paire appariée,review
+{name} already exists: choose another name,{name} existe déjà : choisissez un autre nom,review
+Insert a variable,Insérer une variable,review
+First values,Premières valeurs,review
+missing,manquant,review
+Change type,Changer le type,review
+"Leave 'lowest' or 'highest' empty for no limit; the same number in both, or a word such as M, recodes just that value.","Laissez « plus bas » ou « plus haut » vide pour aucune limite ; le même nombre dans les deux, ou un mot comme M, recode juste cette valeur.",review

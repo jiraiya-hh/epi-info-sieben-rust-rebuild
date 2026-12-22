@@ -308,7 +308,7 @@ fn reference() -> String {
 	for (group, commands) in COMMANDS {
 		table(&mut html, group, "Command");
 		for &(label, description, example, _) in *commands {
-			if matches!(label, "EXCELDATE" | "ROUND") {
+			if matches!(label, "EXCELDATE" | "ROUND" | "Change type") {
 				continue; // Documented under functions.
 			}
 			let page = pages.get(guide_name(label, group)).copied();
@@ -321,7 +321,7 @@ fn reference() -> String {
 							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
 							| "Combine files" | "CLEANNAMES" | "DUPLICATES"
-							| "REMOVE EMPTY"
+							| "REMOVE EMPTY" | "Change type"
 					),
 				"Missing page for {label}"
 			);
