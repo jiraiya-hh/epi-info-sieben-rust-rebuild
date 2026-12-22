@@ -12,7 +12,7 @@ use crate::DataError;
 use std::cell::{Cell, RefCell};
 
 /// A value going in or coming out.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Val {
 	Null,
 	Int(i64),

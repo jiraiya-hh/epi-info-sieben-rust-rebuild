@@ -897,6 +897,7 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 type StoredLists = (Option<String>, Option<String>, Option<String>);
 
 mod keep;
+pub mod offline;
 mod package;
 pub use keep::{FormMerge, ImportRules, MergeReport};
 pub use package::PackageChoice;
@@ -976,6 +977,9 @@ impl Project {
 			project.db.batch("BEGIN")?;
 			project.db.in_transaction.set(true);
 			project.db.batch(META)?;
+			if !local {
+				project.db.batch(offline::SETTINGS)?;
+			}
 			let location = if local {
 				path.parent().map(|p| p.display().to_string()).unwrap_or_default()
 			} else {
@@ -1580,6 +1584,12 @@ impl Project {
 
 	/// A form's pages and fields.
 	pub fn form(&self, name: &str) -> Result<Form, DataError> {
+		let form = self.load_form(name)?;
+		self.ensure_data_tables(&form)?;
+		Ok(form)
+	}
+
+	fn load_form(&self, name: &str) -> Result<Form, DataError> {
 		let view_id = self.view_id(name)?;
 		let setup = self.db.rows(
 			"SELECT Name, Width, Height, Orientation, LabelAlign FROM metaViews WHERE ViewId = ?1",
@@ -1637,17 +1647,7 @@ impl Project {
 			}
 		}
 		name_code_columns(&mut fields);
-		let form = Form {
-			view_id,
-			name: fname,
-			pages,
-			fields,
-			paper,
-			landscape,
-			label_beside,
-		};
-		self.ensure_data_tables(&form)?;
-		Ok(form)
+		Ok(Form { view_id, name: fname, pages, fields, paper, landscape, label_beside })
 	}
 
 	/// Recreate a form's data tables, empty, when they are missing (DELETE

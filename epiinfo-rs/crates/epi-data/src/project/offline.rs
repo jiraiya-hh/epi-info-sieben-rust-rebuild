@@ -1,0 +1,105 @@
+//! Local copies of shared forms. Records in the copy stay ordinary SQLite records.
+
+mod design;
+mod log;
+
+use super::{new_guid, now_text, q, Project};
+use crate::db::{Db, Val};
+use crate::{postgres_security, vals, DataError};
+use std::path::Path;
+
+const SOURCE: &str = "CREATE TABLE SiebenOfflineSource (
+	CopyId TEXT PRIMARY KEY, CopyName TEXT NOT NULL, Form TEXT NOT NULL,
+	Address TEXT NOT NULL, Fingerprint TEXT NOT NULL, CopiedAt TEXT NOT NULL, SendingHours TEXT)";
+
+/// Settings shared by all clinic copies of a project.
+pub(super) const SETTINGS: &str =
+	"CREATE TABLE IF NOT EXISTS SiebenSettings (Name TEXT PRIMARY KEY, Value TEXT NOT NULL)";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfflineSource {
+	pub copy_id: String,
+	pub copy_name: String,
+	pub form: String,
+	pub address: String,
+	pub fingerprint: String,
+	pub copied_at: String,
+	pub sending_hours: Option<String>,
+}
+
+impl Project {
+	/// Create a new SQLite file from one consistent server snapshot.
+	pub fn take_local_copy(
+		&self,
+		form_name: &str,
+		destination: &Path,
+	) -> Result<Project, DataError> {
+		if !self.is_shared() || crate::db::is_url(&destination.to_string_lossy()) {
+			return Err(DataError::Format(
+				"Choose a local file for the shared form.".into(),
+			));
+		}
+		let tx = self.db.begin()?;
+		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		let form = self.load_form(form_name)?;
+		design::check_supported(self, &form)?;
+		let design = design::Design::read(self, &form)?;
+		let source_name = destination.file_stem().unwrap_or_default().to_string_lossy();
+		let address = postgres_security::stored_address(&self.path.to_string_lossy());
+		let hours = sending_hours(&self.db)?;
+		let fingerprint = design.fingerprint()?;
+		let copied_at = now_text();
+		let copy = Project::create_with(destination, &source_name, |copy| {
+			design.install(copy)?;
+			copy.db.batch(SOURCE)?;
+			copy.db.batch(log::SCHEMA)?;
+			copy.db.exec(
+				"INSERT INTO SiebenOfflineSource VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+				&vals![new_guid(), source_name.as_ref(), &form.name, address, fingerprint, copied_at, hours],
+			)?;
+			Ok(())
+		})?;
+		// This transaction is read-only. The complete local snapshot is already durable.
+		drop(tx);
+		Ok(copy)
+	}
+
+	pub fn offline_source(&self) -> Result<Option<OfflineSource>, DataError> {
+		if self.is_shared() || !self.db.has_table("SiebenOfflineSource")? {
+			return Ok(None);
+		}
+		Ok(self.db.row("SELECT CopyId, CopyName, Form, Address, Fingerprint, CopiedAt, SendingHours FROM SiebenOfflineSource", &[])?
+			.map(|row| OfflineSource {
+				copy_id: super::txt(&row[0]),
+				copy_name: super::txt(&row[1]),
+				form: super::txt(&row[2]),
+				address: super::txt(&row[3]),
+				fingerprint: super::txt(&row[4]),
+				copied_at: super::txt(&row[5]),
+				sending_hours: row[6].text(),
+			}))
+	}
+}
+
+fn insert_rows(db: &Db, table: &str, cols: &[String], rows: &[Vec<Val>]) -> Result<(), DataError> {
+	let columns = cols.iter().map(|c| q(c)).collect::<Vec<_>>().join(", ");
+	let marks = (1..=cols.len()).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+	let sql = format!("INSERT INTO {} ({columns}) VALUES ({marks})", q(table));
+	for row in rows {
+		db.exec(&sql, row)?;
+	}
+	Ok(())
+}
+
+fn sending_hours(db: &Db) -> Result<Option<String>, DataError> {
+	if !db.has_table("SiebenSettings")? {
+		return Ok(None);
+	}
+	Ok(db.value("SELECT Value FROM SiebenSettings WHERE Name = 'SendingHours'", &[])?
+		.text()
+		.filter(|hours| !hours.trim().is_empty()))
+}
+
+fn encode(value: &impl serde::Serialize) -> Result<String, DataError> {
+	serde_json::to_string(value).map_err(|e| DataError::Format(e.to_string()))
+}

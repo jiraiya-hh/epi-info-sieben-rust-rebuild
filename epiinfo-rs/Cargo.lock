@@ -1540,6 +1540,8 @@ dependencies = [
  "roxmltree 0.20.0",
  "rusqlite",
  "rustls",
+ "serde",
+ "serde_json",
  "sha1",
  "tokio-postgres-rustls",
  "webpki-roots 1.0.12",
