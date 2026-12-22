@@ -321,7 +321,7 @@ fn reference() -> String {
 							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
 							| "Combine files" | "CLEANNAMES" | "DUPLICATES"
-							| "REMOVE EMPTY" | "Change type"
+							| "REMOVE EMPTY" | "Change type" | "CLEANAGE"
 					),
 				"Missing page for {label}"
 			);

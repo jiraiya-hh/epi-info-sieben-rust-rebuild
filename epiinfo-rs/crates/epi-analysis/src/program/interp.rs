@@ -1361,6 +1361,7 @@ impl Session {
 			ReadTable(_)
 			| SelectColumns { .. }
 			| CleanNames
+			| CleanAge { .. }
 			| RemoveEmpty
 			| CsFreq { .. }
 			| CsTables { .. }
@@ -1449,6 +1450,7 @@ impl Session {
 			Duplicates(vars) => self.cmd_duplicates(line, vars)?,
 			RemoveEmpty => self.cmd_remove_empty(line)?,
 			CleanNames => self.cmd_clean_names(line)?,
+			CleanAge { from, to, months } => self.cmd_clean_age(line, from, to, *months)?,
 			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
 			ReshapeLong { vars, names, values, id } => {
 				let data = self.current(line)?;
@@ -3844,6 +3846,71 @@ impl Session {
 		Ok(())
 	}
 
+	/// CLEANAGE: read each age as years (or months), report how each was
+	/// written and list the values that could not be read.
+	fn cmd_clean_age(
+		&mut self,
+		line: usize,
+		from: &str,
+		to: &str,
+		months: bool,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let data = self.data(line)?;
+		let source = data
+			.column(from)
+			.ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
+		if data.column(to).is_some() {
+			return Err(fail(format!("\"{to}\" already exists: choose another name")));
+		}
+		self.check_record_output(line, to, "CLEANAGE")?;
+		let mut counts = std::collections::BTreeMap::new();
+		let mut unread: Vec<(String, usize)> = Vec::new();
+		let values: Vec<Option<f64>> = (0..data.rows())
+			.map(|i| {
+				let text = source.data.display(i)?;
+				match super::age::years(&text) {
+					Some((y, form)) => {
+						*counts.entry(form).or_insert(0usize) += 1;
+						Some(if months { y * 12.0 } else { y })
+					}
+					None => {
+						match unread.iter_mut().find(|(t, _)| *t == text) {
+							Some((_, n)) => *n += 1,
+							None => unread.push((text, 1)),
+						}
+						None
+					}
+				}
+			})
+			.collect();
+		let mut report = String::new();
+		let unit = if months { "months" } else { "years" };
+		report.push_str(&format!("  {to}: age in {unit}, from {from}\n\n"));
+		for (form, n) in &counts {
+			report.push_str(&format!("  {:<26}{n:>7}\n", form.label()));
+		}
+		let missing: usize = unread.iter().map(|(_, n)| n).sum();
+		report.push_str(&format!("  {:<26}{missing:>7}\n", "Could not read (missing)"));
+		if !unread.is_empty() {
+			unread.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+			let shown: Vec<String> = unread
+				.iter()
+				.take(30)
+				.map(|(t, n)| if *n > 1 { format!("{t} ({n})") } else { t.clone() })
+				.collect();
+			let more = unread.len().saturating_sub(30);
+			report.push_str(&format!(
+				"\n  Not read: {}{}\n  Fix them with RECODE or ASSIGN, then run CLEANAGE again.\n",
+				shown.join(", "),
+				if more > 0 { format!(" and {more} more") } else { String::new() }
+			));
+		}
+		self.say(report);
+		self.set_record_output(to, ColumnData::Number(values), "NUMERIC");
+		Ok(())
+	}
+
 	fn cmd_clean_names(&mut self, line: usize) -> Result<(), RunError> {
 		let data = self.data(line)?;
 		let reserved = self
@@ -4213,6 +4280,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Duplicates(_) => "DUPLICATES",
 		Stmt::RemoveEmpty => "REMOVE EMPTY",
 		Stmt::CleanNames => "CLEANNAMES",
+		Stmt::CleanAge { .. } => "CLEANAGE",
 		Stmt::RenameColumn { .. } => "RENAME",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
 		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",

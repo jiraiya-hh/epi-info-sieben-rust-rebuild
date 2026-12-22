@@ -1,5 +1,6 @@
 //! Epi Info's Analysis command language: lexer, parser and interpreter.
 
+mod age;
 mod clean;
 pub mod interp;
 pub mod lexer;

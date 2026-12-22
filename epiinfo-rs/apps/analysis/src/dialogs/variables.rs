@@ -29,6 +29,7 @@ pub enum VarDialog {
 	Recode { source: String, result: String, rows: Vec<[String; 3]>, other: String },
 	Table1 { vars: Vec<String>, by: String, median: bool, pvalue: bool },
 	Match { exposure: String, outcome: String, set: String },
+	CleanAge { source: String, result: String, months: bool },
 }
 
 fn pick(command: &'static str) -> VarDialog {
@@ -64,6 +65,7 @@ impl VarDialog {
 			},
 			"TABLE1" => Self::Table1 { vars: Vec::new(), by: String::new(), median: false, pvalue: true },
 			"MATCH" => Self::Match { exposure: String::new(), outcome: String::new(), set: String::new() },
+			"CLEANAGE" => Self::CleanAge { source: String::new(), result: String::new(), months: false },
 			_ => return None,
 		})
 	}
@@ -80,6 +82,7 @@ impl VarDialog {
 			Self::Recode { .. } => "Recode",
 			Self::Table1 { .. } => "Table 1",
 			Self::Match { .. } => "Match",
+			Self::CleanAge { .. } => "Clean ages",
 		}
 	}
 
@@ -206,6 +209,13 @@ impl VarDialog {
 				let outcome = need(outcome, "Choose the case/control variable")?;
 				let set = need(set, "Choose the matched-set variable")?;
 				Ok(format!("MATCH {} {} MATCHVAR = {}", q(&exposure), q(&outcome), q(&set)))
+			}
+			Self::CleanAge { source, result, months } => {
+				let source = need(source, "Choose the age variable")?;
+				let result = need(result, "Type a name for the new variable")?;
+				exists(known, &result)?;
+				let unit = if *months { " MONTHS" } else { "" };
+				Ok(format!("CLEANAGE {} TO {}{unit}", q(&source), q(&result)))
 			}
 		}
 	}
@@ -367,6 +377,21 @@ impl VarDialog {
 				variable_combo(ui, "match-set", set, &vars.names(any), false);
 				ui.end_row();
 			}
+			Self::CleanAge { source, result, months } => {
+				ui.label(tr("Age as written"));
+				variable_combo(ui, "age-source", source, &vars.names(any), false);
+				ui.end_row();
+				ui.label(tr("New variable"));
+				ui.add(egui::TextEdit::singleline(result).hint_text("age_years"));
+				ui.end_row();
+				ui.label(tr("Give age in"));
+				ui.horizontal(|ui| {
+					ui.radio_value(months, false, tr("years"));
+					ui.radio_value(months, true, tr("months"));
+				});
+				ui.end_row();
+				hint(ui, "Reads 32, 8 MONTH, 1yr 3months, 18/12, Miezi 8, ၈ လ. Unclear values (1/3 MONTH, adult) become missing and are listed.");
+			}
 		}
 	}
 }
@@ -421,7 +446,11 @@ fn hint(ui: &mut egui::Ui, text: &str) {
 		return;
 	}
 	ui.label("");
-	ui.label(egui::RichText::new(tr(text)).small().weak());
+	// wrapped at a calm width, so a long hint never stretches the dialog
+	ui.scope(|ui| {
+		ui.set_max_width(360.0);
+		ui.add(egui::Label::new(egui::RichText::new(tr(text)).small().weak()).wrap());
+	});
 	ui.end_row();
 }
 
@@ -545,7 +574,7 @@ mod tests {
 	#[test]
 	fn generated_commands_parse() {
 		let vs = names_of(&vars());
-		for label in ["KEEP", "DESCRIBE", "DEFINE", "ASSIGN", "DELETE", "UNDELETE", CHANGE_TYPE, "RECODE", "TABLE1", "MATCH", "RENAME"] {
+		for label in ["KEEP", "DESCRIBE", "DEFINE", "ASSIGN", "DELETE", "UNDELETE", CHANGE_TYPE, "RECODE", "TABLE1", "MATCH", "RENAME", "CLEANAGE"] {
 			let mut d = VarDialog::for_command(label).unwrap();
 			match &mut d {
 				VarDialog::Pick { vars, .. } | VarDialog::Table1 { vars, .. } => vars.push("Age".into()),
@@ -559,6 +588,7 @@ mod tests {
 					rows[0] = ["0".into(), "14".into(), "Child".into()];
 				}
 				VarDialog::Match { exposure, outcome, set } => (*exposure, *outcome, *set) = ("Age".into(), "ILL".into(), "Pair".into()),
+				VarDialog::CleanAge { source, result, .. } => (*source, *result) = ("Onset Date".into(), "AgeYears".into()),
 			}
 			let c = d.command(&vs).unwrap_or_else(|e| panic!("{label}: {e}"));
 			epi_analysis::program::parser::parse(&c).unwrap_or_else(|e| panic!("{label}: {c}\n{e:?}"));

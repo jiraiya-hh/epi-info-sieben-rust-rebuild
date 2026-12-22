@@ -305,6 +305,12 @@ pub enum Stmt {
 		keep: bool,
 	},
 	CleanNames,
+	/// CLEANAGE source TO target [MONTHS]: ages written as text, as years.
+	CleanAge {
+		from: String,
+		to: String,
+		months: bool,
+	},
 	RemoveEmpty,
 	Duplicates(Vec<String>),
 	RenameColumn {
@@ -1014,6 +1020,20 @@ impl Parser {
 				Ok(Stmt::Duplicates(vars))
 			}
 			"RENAME" => self.parse_rename_column(),
+			"CLEANAGE" => {
+				let from = self.ident("the age variable")?;
+				if !self.is_kw("TO") {
+					return Err(self.err("CLEANAGE needs TO and a new variable name"));
+				}
+				self.pos += 1;
+				let to = self.ident("a new variable name")?;
+				let months = self.is_kw("MONTHS");
+				if months {
+					self.pos += 1;
+				}
+				self.end_line()?;
+				Ok(Stmt::CleanAge { from, to, months })
+			}
 			_ => unreachable!("expected a column command"),
 		}
 	}
@@ -1533,7 +1553,7 @@ impl Parser {
 			}
 			"SUMMARIZE" => self.summarize(line),
 			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "REMOVE" | "DUPLICATES"
-			| "RENAME" => self.parse_columns_command(&cmd.to_ascii_uppercase()),
+			| "RENAME" | "CLEANAGE" => self.parse_columns_command(&cmd.to_ascii_uppercase()),
 			"DISPLAY" => self.parse_display(line),
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),

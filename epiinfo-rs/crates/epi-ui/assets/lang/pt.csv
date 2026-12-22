@@ -1143,3 +1143,10 @@ Change type,Mudar o tipo,review
 "Leave 'lowest' or 'highest' empty for no limit; the same number in both, or a word such as M, recodes just that value.","Deixe 'mínimo' ou 'máximo' vazio para sem limite; o mesmo número nos dois, ou uma palavra como M, recodifica apenas esse valor.",review
 Show the variables,Mostrar as variáveis,review
 Fold the variables away,Recolher as variáveis,review
+Choose the age variable,Escolha a variável de idade,review
+Age as written,Idade como foi escrita,review
+Give age in,Dar a idade em,review
+years,anos,review
+months,meses,review
+"Reads 32, 8 MONTH, 1yr 3months, 18/12, Miezi 8, ၈ လ. Unclear values (1/3 MONTH, adult) become missing and are listed.","Lê 32, 8 MONTH, 1yr 3months, 18/12, Miezi 8, ၈ လ. Valores pouco claros (1/3 MONTH, adult) ficam ausentes e são listados.",review
+Clean ages,Limpar idades,review
