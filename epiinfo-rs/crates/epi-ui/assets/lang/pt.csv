@@ -1089,3 +1089,7 @@ Not saved: fix {field},Não salvo: corrija {field},review
 Not saved yet,Ainda não salvo,review
 Go to the field,Ir para o campo,review
 Open in Analysis,Abrir na Análise,review
+Jump to,Ir para,review
+Go to one command's result in this run,Ir ao resultado de um comando desta execução,review
+Show the program,Mostrar o programa,review
+Fold the program away,Recolher o programa,review

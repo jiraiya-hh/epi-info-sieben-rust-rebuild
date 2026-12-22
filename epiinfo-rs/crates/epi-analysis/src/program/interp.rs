@@ -166,6 +166,9 @@ pub struct Session {
 	pub timing: bool,
 	/// Windows opt in to the byte ranges of the timing lines.
 	pub timing_output: Option<Vec<std::ops::Range<usize>>>,
+	/// Windows opt in to where each top-level command's output starts:
+	/// (byte offset in `output`, the command's line in the program).
+	pub command_output: Option<Vec<(usize, usize)>>,
 	progress: Option<Arc<Progress>>,
 	/// Windows opt in to structured FREQ and MEANS tables alongside the plain report.
 	pub frequency_output: Option<Vec<report::FrequencyOutput>>,
@@ -455,6 +458,12 @@ impl Session {
 					Some((command_name(&s.stmt), s.line, index + 1));
 			}
 			let started = top_level.then(Instant::now);
+			if top_level {
+				let at = self.output.len();
+				if let Some(starts) = &mut self.command_output {
+					starts.push((at, s.line));
+				}
+			}
 			let all = self.selection();
 			if let Err(mut error) = self.exec(s, &all) {
 				RunError::check_stop()?;

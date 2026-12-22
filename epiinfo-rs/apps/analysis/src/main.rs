@@ -218,12 +218,15 @@ enum Block {
 	},
 	/// A quiet marker, e.g. "Ran lines 3–4".
 	Note(String),
+	/// The command whose output follows, e.g. "FREQ Q3Sex".
+	Heading(String),
 	Error(String),
 	Graph(usize),
 }
 
 /// A structured piece of output waiting to be placed in the right order.
 enum Piece {
+	Heading(String),
 	Freq(epi_analysis::report::FrequencyOutput),
 	Typeout(String),
 	Timing,
@@ -276,6 +279,8 @@ struct App {
 	viewed_run: usize,
 	/// Runs marked to come back to (their ids), listed first in History.
 	bookmarks: std::collections::BTreeSet<u64>,
+	/// A heading of the viewed run to scroll to (Output's Jump to).
+	jump_to: Option<usize>,
 	/// "Oswego: 75 records, 22 variables" and the variables, after a run.
 	dataset: Option<(String, Vec<Variable>)>,
 	status: String,
@@ -456,6 +461,7 @@ impl App {
 			history_example: false,
 			viewed_run: 0,
 			bookmarks: Default::default(),
+			jump_to: None,
 			dataset: None,
 			status:
 				tr("Write a program below, or pick a command on the left. Choose Run all to run it.")
@@ -773,6 +779,7 @@ impl App {
 		session.frequency_output = Some(Vec::new());
 		session.typeout_output = Some(Vec::new());
 		session.timing_output = Some(Vec::new());
+		session.command_output = Some(Vec::new());
 		let before = session.output.len();
 		// DIALOG questions come to the window; the program waits for the answer
 		let (qtx, qrx) = channel::<(Ask, Sender<Option<String>>)>();
@@ -923,10 +930,18 @@ impl App {
 			.unwrap_or_default()
 			.into_iter()
 			.map(|range| (range, Piece::Timing)));
-		pieces.sort_by_key(|a| a.0.start);
+		let source = self.latest_run.as_ref().map(|r| r.source.clone()).unwrap_or_default();
+		pieces.extend(
+			command_headings(&session.output, start, &session.command_output.take().unwrap_or_default(), &source)
+				.into_iter()
+				.map(|(at, text)| (at..at, Piece::Heading(text))),
+		);
+		// a heading comes before anything else starting at the same place
+		pieces.sort_by_key(|a| (a.0.start, !matches!(a.1, Piece::Heading(_))));
 		for (range, piece) in pieces {
 			append_output(&mut self.output, &session.output[start..range.start]);
 			match piece {
+				Piece::Heading(text) => self.output.push(Block::Heading(text)),
 				Piece::Freq(table) => {
 					let plain = session.output[range.clone()].to_owned();
 					self.output.push(Block::Frequency(table, plain));
@@ -1137,6 +1152,8 @@ impl App {
 	/// Insert text at the editor's cursor (or at the end); a command on a
 	/// line of its own after the cursor's line.
 	fn insert(&mut self, ctx: &egui::Context, text: &str, own_line: bool) {
+		// a command added from a menu shows the program it went into
+		ctx.data_mut(|d| d.insert_persisted(egui::Id::unique("program-folded"), false));
 		let id = editor_id();
 		let state = egui::text_edit::TextEditState::load(ctx, id);
 		let at = state
@@ -1539,6 +1556,7 @@ fn output_html(
 			Block::Note(t) => {
 				body.push_str(&format!("<p class=\"note\">{}</p>\n", esc(t)))
 			}
+			Block::Heading(t) => body.push_str(&format!("<h3>{}</h3>\n", esc(t))),
 			Block::Error(e) => body
 				.push_str(&format!("<p class=\"error\">Error: {}</p>\n", esc(e))),
 			Block::Graph(n) => {
@@ -1832,9 +1850,26 @@ impl App {
 
 	/// Bottom: the toolbar and the program editor.
 	fn editor_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-		egui::Panel::bottom("editor").resizable(true).default_size(260.0).show(ui, |ui| {
+		// folded: just the Program bar, so Output gets the room (remembered)
+		let fold_id = egui::Id::unique("program-folded");
+		let mut folded = ctx.data_mut(|d| *d.get_persisted_mut_or_default::<bool>(fold_id));
+		let panel = if folded {
+			egui::Panel::bottom("editor-folded").resizable(false)
+		} else {
+			egui::Panel::bottom("editor").resizable(true).default_size(260.0)
+		};
+		panel.show(ui, |ui| {
 			ui.add_space(6.0);
 			ui.horizontal_wrapped(|ui| {
+				let arrow = if folded { "▸" } else { "▾" };
+				if ui
+					.add(egui::Button::new(arrow).frame(false))
+					.on_hover_text(if folded { tr("Show the program") } else { tr("Fold the program away") })
+					.clicked()
+				{
+					folded = !folded;
+					ctx.data_mut(|d| d.insert_persisted(fold_id, folded));
+				}
 				epi_ui::section(ui, tr("Program"));
 				if ui.add(icons::button(ui, Icon::Play, tr("Run all")))
 					.on_hover_text(if cfg!(target_os = "macos") {
@@ -1863,6 +1898,10 @@ impl App {
 				ui.separator();
 				self.file_buttons(ui, ctx);
 			});
+			if folded {
+				ui.add_space(4.0);
+				return;
+			}
 			ui.horizontal_wrapped(|ui| self.program_status(ui));
 			ui.add_space(4.0);
 			egui::ScrollArea::vertical().id_salt("editor-scroll").show(ui, |ui| {
@@ -1931,6 +1970,10 @@ impl App {
 	fn show_block(ui: &mut egui::Ui, b: &Block, graphs: &[epi_graph::Chart], run_id: u64) {
 		match b {
 			Block::Text(t) => mono_text(ui, t),
+			// drawn by the Output panel, which can scroll to it
+			Block::Heading(t) => {
+				ui.label(egui::RichText::new(t).monospace().strong());
+			}
 			Block::Timing(t) => {
 				ui.label(egui::RichText::new(t.trim_end()).monospace().weak());
 			}
@@ -2013,6 +2056,27 @@ impl App {
 			{
 				self.bookmarks.insert(id);
 			}
+		}
+		let headings: Vec<String> = self
+			.viewed_output()
+			.0
+			.iter()
+			.filter_map(|b| match b {
+				Block::Heading(t) => Some(t.clone()),
+				_ => None,
+			})
+			.collect();
+		if headings.len() > 1 {
+			ui.menu_button(tr("Jump to"), |ui| {
+				for (k, h) in headings.iter().enumerate() {
+					if ui.button(egui::RichText::new(h).monospace()).clicked() {
+						self.jump_to = Some(k);
+						ui.close();
+					}
+				}
+			})
+			.response
+			.on_hover_text(tr("Go to one command's result in this run"));
 		}
 		if !self.viewed_output().0.is_empty() {
 			if ui.button(tr("Print"))
@@ -2099,19 +2163,30 @@ impl App {
 			ui.horizontal(|ui| self.output_header(ui));
 			ui.separator();
 			ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+			let jump = self.jump_to.take();
 			let (blocks, graphs, run) = self.viewed_output();
 			let run_id = run.map_or(0, |run| run.id);
+			// each run opens at its first result (not scrolled past it)
 			egui::ScrollArea::both()
 				.id_salt(run_id)
 				.auto_shrink(false)
-				.stick_to_bottom(true)
 				.show(ui, |ui| {
 					if blocks.is_empty() {
 						ui.label(
 						egui::RichText::new(tr("Results appear here when the program runs.")).weak(),
 					);
 					}
+					let mut heading = 0;
 					for b in blocks {
+						if let Block::Heading(text) = b {
+							ui.add_space(epi_ui::fonts::SPACE_L);
+							let r = ui.label(egui::RichText::new(text).monospace().strong());
+							if jump == Some(heading) {
+								r.scroll_to_me(Some(egui::Align::Min));
+							}
+							heading += 1;
+							continue;
+						}
 						Self::show_block(ui, b, graphs, run_id);
 					}
 				});
@@ -2241,6 +2316,37 @@ fn mono_text(ui: &mut egui::Ui, t: &str) {
 			}
 		}
 	});
+}
+
+/// Where each command's output starts and its heading (the command's first
+/// line, as written): only commands that printed something, so DEFINE or
+/// ASSIGN add no empty headings. Offsets before `from` (earlier runs) are
+/// skipped.
+fn command_headings(
+	output: &str,
+	from: usize,
+	starts: &[(usize, usize)],
+	source: &str,
+) -> Vec<(usize, String)> {
+	let mut out = Vec::new();
+	for (k, &(at, line)) in starts.iter().enumerate() {
+		let end = starts.get(k + 1).map_or(output.len(), |n| n.0);
+		if at < from || output.get(at..end).is_none_or(|t| t.trim().is_empty()) {
+			continue;
+		}
+		let text: String = source
+			.lines()
+			.nth(line.saturating_sub(1))
+			.unwrap_or_default()
+			.trim()
+			.chars()
+			.take(80)
+			.collect();
+		if !text.is_empty() {
+			out.push((at, text));
+		}
+	}
+	out
 }
 
 fn append_output(blocks: &mut Vec<Block>, output: &str) {
@@ -2672,6 +2778,18 @@ mod tests {
 	}
 
 	#[test]
+	fn headings_only_for_commands_that_printed() {
+		let source = "READ {a.csv}\nDEFINE X NUMERIC\nFREQ ILL\n";
+		let output = "old run\nREAD a.csv: 4 records\nILL counts\n";
+		let from = "old run\n".len();
+		let read = from;
+		let define = output.find("ILL").unwrap();
+		let starts = [(0, 1), (read, 1), (define, 2), (define, 3)];
+		let got = command_headings(output, from, &starts, source);
+		assert_eq!(got, vec![(read, "READ {a.csv}".to_string()), (define, "FREQ ILL".to_string())]);
+	}
+
+	#[test]
 	fn typed_program_counts_as_unsaved_until_saved() {
 		let mut app = App::new(None, None);
 		assert!(!app.unsaved());
@@ -2693,7 +2811,8 @@ mod tests {
 		app.viewed_run = 0;
 		let (blocks, _, run) = app.viewed_output();
 		assert!(
-			matches!(blocks, [Block::Typeout { plain, .. }] if plain.contains("First report"))
+			matches!(blocks, [Block::Heading(h), Block::Typeout { plain, .. }]
+				if h == "TYPEOUT \"First report\"" && plain.contains("First report"))
 		);
 		assert_eq!(run.unwrap().first_command, "TYPEOUT \"First report\"");
 		app.run_history_example("TYPEOUT \"Third report\"");
