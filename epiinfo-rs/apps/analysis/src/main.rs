@@ -1420,6 +1420,40 @@ impl App {
 	}
 }
 
+/// How wide graphs and maps may grow in Output: Small, Medium (the old
+/// fixed size), Large, or the whole pane.
+const GRAPH_SIZES: [(&str, f32); 4] =
+	[("Small", 600.0), ("Medium", 900.0), ("Large", 1400.0), ("Full width", f32::INFINITY)];
+
+fn graph_size_id() -> egui::Id {
+	egui::Id::unique("graph-size")
+}
+
+/// The chosen size (an index into GRAPH_SIZES), remembered between runs.
+fn graph_size(ctx: &egui::Context) -> usize {
+	ctx.data_mut(|d| *d.get_persisted_mut_or::<usize>(graph_size_id(), 1)).min(GRAPH_SIZES.len() - 1)
+}
+
+/// A graph's width in an Output pane this wide, at a size of GRAPH_SIZES.
+fn graph_width(pane: f32, size: usize) -> f32 {
+	(pane - 24.0).min(GRAPH_SIZES[size].1).max(240.0)
+}
+
+/// The Output bar's Graph size menu: one button, so the bar stays short.
+fn graph_size_menu(ui: &mut egui::Ui) {
+	let now = graph_size(ui.ctx());
+	ui.menu_button(tr("Graph size"), |ui| {
+		for (i, (label, _)) in GRAPH_SIZES.iter().enumerate() {
+			if ui.selectable_label(i == now, tr(label)).clicked() {
+				ui.ctx().data_mut(|d| d.insert_persisted(graph_size_id(), i));
+				ui.close();
+			}
+		}
+	})
+	.response
+	.on_hover_text(tr("How wide graphs and maps are drawn in Output"));
+}
+
 /// The lines a selection touches (chars `a..b` of `program`), whole, with
 /// blank lines in front so the parser numbers them as the editor does; and
 /// a label ("line 3", "lines 3–5"). `None` when they are empty.
@@ -2049,8 +2083,9 @@ impl App {
 			Block::Graph(n) => {
 				if let Some(chart) = graphs.get(*n) {
 					let img = Self::graph_image(ui, *n, chart, run_id);
-					// the visible pane, not the scrollable width
-					let w = (ui.clip_rect().width() - 24.0).clamp(240.0, 900.0);
+					// the visible pane, not the scrollable width, up to the
+					// size chosen in the Output bar
+					let w = graph_width(ui.clip_rect().width(), graph_size(ui.ctx()));
 					let response = ui.add(img.fit_to_exact_size(egui::vec2(
 						w,
 						w * 480.0 / 900.0,
@@ -2116,6 +2151,9 @@ impl App {
 			})
 			.response
 			.on_hover_text(tr("Go to one command's result in this run"));
+		}
+		if self.viewed_output().0.iter().any(|b| matches!(b, Block::Graph(_))) {
+			graph_size_menu(ui);
 		}
 		if !self.viewed_output().0.is_empty() {
 			if ui.button(tr("Print"))
@@ -2891,6 +2929,14 @@ mod tests {
 		assert_eq!(app.viewed_run, 2);
 		assert_eq!(app.history[1].run.source, "TYPEOUT \"Second report\"");
 		assert_eq!(app.viewed_output().2.unwrap().source, app.program);
+	}
+
+	#[test]
+	fn graphs_grow_to_the_chosen_size_and_never_past_the_pane() {
+		let widths = |pane| [0, 1, 2, 3].map(|size| graph_width(pane, size));
+		assert_eq!(widths(2324.0), [600.0, 900.0, 1400.0, 2300.0]);
+		assert_eq!(widths(824.0), [600.0, 800.0, 800.0, 800.0]);
+		assert_eq!(widths(100.0), [240.0; 4]);
 	}
 
 	#[test]
