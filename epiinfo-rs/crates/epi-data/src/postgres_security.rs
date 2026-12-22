@@ -197,19 +197,26 @@ fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataErro
 			return sql("The server accepts only encrypted connections. Under Security, choose Encrypted (recommended).");
 		}
 		if problem.code().code().starts_with("28") {
-			return sql(
-				"The server refused the sign-in. Check the user name and password.",
-			);
+			return DataError::ServerSignIn;
 		}
 		if problem.code().code() == "3D000" {
 			return sql(
 				"The server could not find that database. Check the database name.",
 			);
 		}
+		return if matches!(problem.code().code(), "57P01" | "57P02" | "57P03") {
+			DataError::ServerNotReachable
+		} else {
+			sql(problem.message())
+		};
 	}
 	let mut source = std::error::Error::source(error);
 	while let Some(cause) = source {
-		if cause.to_string() == "server does not support TLS" {
+		let message = cause.to_string();
+		if message == "password missing" {
+			return DataError::ServerSignIn;
+		}
+		if message == "server does not support TLS" {
 			return sql("The server does not accept encrypted connections. Ask its manager to turn on SSL, or under Security choose Not encrypted, only on a trusted local network.");
 		}
 		if is_certificate_error(cause) {
@@ -226,7 +233,7 @@ fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataErro
 		}
 		source = cause.source();
 	}
-	sql("Could not connect to PostgreSQL. Check the address and that the server is running.")
+	DataError::ServerNotReachable
 }
 
 fn is_certificate_error(cause: &(dyn std::error::Error + 'static)) -> bool {

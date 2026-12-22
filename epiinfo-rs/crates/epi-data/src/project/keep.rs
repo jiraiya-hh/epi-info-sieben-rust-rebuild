@@ -671,11 +671,18 @@ impl Project {
 		gid: &str,
 		s: &SaveInfo,
 	) -> Result<(), DataError> {
+		let table = q(&form.name);
+		let (key_column, key_value) =
+			if self.is_shared() {
+				("", String::new())
+			} else {
+				("UniqueKey, ", format!("(SELECT COALESCE(MAX(UniqueKey), 0) + 1 FROM {table}), "))
+			};
 		self.db.exec(
 			&format!(
-				"INSERT INTO {0} (UniqueKey, RECSTATUS, GlobalRecordId, FKEY, FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime)
-                 VALUES ((SELECT COALESCE(MAX(UniqueKey), 0) + 1 FROM {0}), ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-				q(&form.name)
+				"INSERT INTO {table} ({key_column}RECSTATUS, GlobalRecordId, FKEY,
+				FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime)
+				VALUES ({key_value}?1, ?2, ?3, ?4, ?5, ?6, ?7)"
 			),
 			&[
 				Val::Int(s.status),

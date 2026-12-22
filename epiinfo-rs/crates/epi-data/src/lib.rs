@@ -302,6 +302,9 @@ pub enum DataError {
 	Io(std::io::Error),
 	Csv(String),
 	Sql(String),
+	Postgres(postgres::Error),
+	ServerNotReachable,
+	ServerSignIn,
 	Format(String),
 }
 
@@ -311,6 +314,17 @@ impl std::fmt::Display for DataError {
 			DataError::Io(e) => write!(f, "{e}"),
 			DataError::Csv(e) => write!(f, "CSV: {e}"),
 			DataError::Sql(e) => write!(f, "database: {e}"),
+			DataError::Postgres(e) => match e.as_db_error() {
+				Some(problem) => write!(f, "database: {}", problem.message()),
+				None => write!(f, "database: {e}"),
+			},
+			DataError::ServerNotReachable => {
+				write!(f, "The server isn't reachable now.")
+			}
+			DataError::ServerSignIn => write!(
+				f,
+				"The server refused the sign-in. Check the user name and password."
+			),
 			DataError::Format(e) => write!(f, "{e}"),
 		}
 	}

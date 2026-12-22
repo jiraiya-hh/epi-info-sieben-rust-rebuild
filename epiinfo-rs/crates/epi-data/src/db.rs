@@ -296,7 +296,7 @@ impl Db {
 				let refs: Vec<&(dyn postgres::types::ToSql + Sync)> =
 					p.iter().map(|v| v as &(dyn postgres::types::ToSql + Sync))
 						.collect();
-				c.execute(dollar(sql).as_str(), &refs).map_err(sqlerr)
+				c.execute(dollar(sql).as_str(), &refs).map_err(DataError::Postgres)
 			}
 		}
 	}
@@ -306,7 +306,9 @@ impl Db {
 	pub fn batch(&self, sql: &str) -> Result<(), DataError> {
 		match &mut *self.b.borrow_mut() {
 			Backend::Sqlite(c) => c.execute_batch(sql).map_err(sqlerr),
-			Backend::Pg(c) => c.batch_execute(&pg_ddl(sql)).map_err(sqlerr),
+			Backend::Pg(c) => {
+				c.batch_execute(&pg_ddl(sql)).map_err(DataError::Postgres)
+			}
 		}
 	}
 
@@ -337,7 +339,7 @@ impl Db {
 					p.iter().map(|v| v as &(dyn postgres::types::ToSql + Sync))
 						.collect();
 				Ok(c.query(dollar(sql).as_str(), &refs)
-					.map_err(sqlerr)?
+					.map_err(DataError::Postgres)?
 					.iter()
 					.map(pg_row)
 					.collect())
@@ -357,7 +359,7 @@ impl Db {
 				.collect(),
 			Backend::Pg(c) => c
 				.prepare(sql)
-				.map_err(sqlerr)?
+				.map_err(DataError::Postgres)?
 				.columns()
 				.iter()
 				.map(|col| col.name().to_string())

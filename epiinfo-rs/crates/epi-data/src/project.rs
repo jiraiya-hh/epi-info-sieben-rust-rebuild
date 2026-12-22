@@ -1116,8 +1116,36 @@ impl Project {
 					))?;
 				}
 			}
+			if self.is_shared() {
+				self.sync_shared_sequence(&f)?;
+			}
 		}
 		Ok(())
+	}
+
+	/// Older shared projects supplied UniqueKey explicitly. Move their
+	/// sequence past the existing records before using it for new ones.
+	fn sync_shared_sequence(&self, table: &str) -> Result<(), DataError> {
+		let table = q(table);
+		let seq = "pg_get_serial_sequence(?1, 'uniquekey')::regclass";
+		let behind = format!("SELECT COALESCE(pg_sequence_last_value({seq}), 0) < \
+			COALESCE((SELECT MAX(UniqueKey) FROM {table}), 0)");
+		if self.db.value(&behind, &vals![&table])?.int() != Some(1) {
+			return Ok(());
+		}
+		let tx = self.db.begin()?;
+		// Concurrent opens that both find a legacy sequence must not reset it twice.
+		self.db.rows(
+			&format!("SELECT pg_advisory_xact_lock({seq}::oid::bigint)::text"),
+			&vals![&table],
+		)?;
+		self.db.value(
+			&format!("SELECT setval({seq}, last_key) FROM \
+			(SELECT MAX(UniqueKey) AS last_key FROM {table}) AS keys \
+			WHERE last_key > COALESCE(pg_sequence_last_value({seq}), 0)"),
+			&vals![&table],
+		)?;
+		tx.commit()
 	}
 
 	/// Open an existing project: a file, or a postgresql:// address.
@@ -2122,30 +2150,18 @@ impl Project {
 			None => {
 				let g = new_guid();
 				let (who, when) = (logon(), now_text());
-				if self.db.is_pg() {
-					// several people may save at once: one new number at a time
-					self.db.batch(&format!(
-						"LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE",
-						q(&form.name)
-					))?;
-				}
-				self.db.exec(
-					&format!(
-						"INSERT INTO {0} (UniqueKey, RECSTATUS, GlobalRecordId, FirstSaveLogonName, FirstSaveTime, LastSaveLogonName, LastSaveTime)
-                         VALUES ((SELECT COALESCE(MAX(UniqueKey), 0) + 1 FROM {0}), 1, ?1, ?2, ?3, ?2, ?3)",
-						q(&form.name)
-					),
-					&vals![&g, who, when],
+				self.insert_copy(
+					form,
+					&g,
+					&keep::SaveInfo {
+						status: 1,
+						fkey: None,
+						first_who: Some(who.clone()),
+						first_time: Some(when.clone()),
+						last_who: Some(who),
+						last_time: Some(when),
+					},
 				)?;
-				for p in &form.pages {
-					self.db.exec(
-						&format!(
-							"INSERT INTO {} (GlobalRecordId) VALUES (?1)",
-							q(&form.page_table(p.page_id))
-						),
-						&vals![&g],
-					)?;
-				}
 				g
 			}
 		};
