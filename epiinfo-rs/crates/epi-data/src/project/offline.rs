@@ -3,7 +3,7 @@
 mod design;
 mod log;
 
-use super::{new_guid, now_text, q, Project};
+use super::{new_guid, now_text, q, Form, Project};
 use crate::db::{Db, Val};
 use crate::{postgres_security, vals, DataError};
 use std::path::Path;
@@ -27,12 +27,20 @@ pub struct OfflineSource {
 	pub sending_hours: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LocalCopy {
+	#[default]
+	FormOnly,
+	FormAndRecords,
+}
+
 impl Project {
 	/// Create a new SQLite file from one consistent server snapshot.
 	pub fn take_local_copy(
 		&self,
 		form_name: &str,
 		destination: &Path,
+		choice: LocalCopy,
 	) -> Result<Project, DataError> {
 		if !self.is_shared() || crate::db::is_url(&destination.to_string_lossy()) {
 			return Err(DataError::Format(
@@ -51,17 +59,30 @@ impl Project {
 		let copied_at = now_text();
 		let copy = Project::create_with(destination, &source_name, |copy| {
 			design.install(copy)?;
+			let local_form = copy.form(&form.name)?;
 			copy.db.batch(SOURCE)?;
 			copy.db.batch(log::SCHEMA)?;
 			copy.db.exec(
 				"INSERT INTO SiebenOfflineSource VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
 				&vals![new_guid(), source_name.as_ref(), &form.name, address, fingerprint, copied_at, hours],
 			)?;
+			if choice == LocalCopy::FormAndRecords {
+				copy_records(self, copy, &local_form)?;
+			}
 			Ok(())
 		})?;
 		// This transaction is read-only. The complete local snapshot is already durable.
 		drop(tx);
 		Ok(copy)
+	}
+
+	pub(super) fn check_record_removal(&self) -> Result<(), DataError> {
+		if self.offline_source()?.is_some() {
+			return Err(DataError::Format(
+				"Records cannot be deleted or restored in a local copy.".into(),
+			));
+		}
+		Ok(())
 	}
 
 	pub fn offline_source(&self) -> Result<Option<OfflineSource>, DataError> {
@@ -79,6 +100,31 @@ impl Project {
 				sending_hours: row[6].text(),
 			}))
 	}
+}
+
+fn copy_records(server: &Project, copy: &Project, form: &Form) -> Result<(), DataError> {
+	let main = q(&form.name);
+	let active = format!("SELECT GlobalRecordId FROM {main} WHERE COALESCE(RECSTATUS, 1) <> 0");
+	let sql = format!(
+		"SELECT * FROM {main} WHERE GlobalRecordId IN ({active}) ORDER BY UniqueKey"
+	);
+	let (columns, rows) = server.db.table_rows(&sql)?;
+	insert_rows(&copy.db, &form.name, &columns, &rows)?;
+	for page in &form.pages {
+		let table = form.page_table(page.page_id);
+		let (columns, rows) = server.db.table_rows(&format!(
+			"SELECT * FROM {} WHERE GlobalRecordId IN ({active})",
+			q(&table)
+		))?;
+		insert_rows(&copy.db, &table, &columns, &rows)?;
+	}
+	for (id, record) in log::read_records(&copy.db, form)? {
+		copy.db.exec(
+			"INSERT INTO SiebenSendLog (GlobalRecordId, Agreed) VALUES (?1, ?2)",
+			&vals![id, encode(&record)?],
+		)?;
+	}
+	Ok(())
 }
 
 fn insert_rows(db: &Db, table: &str, cols: &[String], rows: &[Vec<Val>]) -> Result<(), DataError> {
@@ -103,3 +149,6 @@ fn sending_hours(db: &Db) -> Result<Option<String>, DataError> {
 fn encode(value: &impl serde::Serialize) -> Result<String, DataError> {
 	serde_json::to_string(value).map_err(|e| DataError::Format(e.to_string()))
 }
+
+#[cfg(test)]
+mod tests;

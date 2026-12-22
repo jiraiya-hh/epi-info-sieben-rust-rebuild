@@ -2277,6 +2277,7 @@ impl Project {
 		global_id: &str,
 		deleted: bool,
 	) -> Result<(), DataError> {
+		self.check_record_removal()?;
 		let n = self.db.exec(
 			&format!(
 				"UPDATE {} SET RECSTATUS = ?1 WHERE GlobalRecordId = ?2",
@@ -2969,6 +2970,7 @@ impl Project {
 
 	/// Remove a record for good (all its pages). Cannot be undone.
 	pub fn purge_record(&mut self, form: &Form, global_id: &str) -> Result<(), DataError> {
+		self.check_record_removal()?;
 		let tx = self.db.begin()?;
 		for p in &form.pages {
 			self.db.exec(
@@ -3003,6 +3005,7 @@ impl Project {
 
 	/// Remove every record marked deleted, for good. Returns how many.
 	pub fn purge_deleted(&mut self, form: &Form) -> Result<usize, DataError> {
+		self.check_record_removal()?;
 		let gone: Vec<String> = self
 			.records(form)?
 			.into_iter()
@@ -3038,6 +3041,7 @@ impl Project {
 
 	/// Delete every row a [`CascadePlan`] found, in one transaction.
 	pub fn cascade_execute(&mut self, plan: &CascadePlan) -> Result<(), DataError> {
+		self.check_record_removal()?;
 		let tx = self.db.begin()?;
 		for set in &plan.sets {
 			self.delete_set(set)?;
@@ -3069,6 +3073,7 @@ impl Project {
 		keys: &[i64],
 		deleted: bool,
 	) -> Result<usize, DataError> {
+		self.check_record_removal()?;
 		if keys.is_empty() {
 			return Ok(0);
 		}

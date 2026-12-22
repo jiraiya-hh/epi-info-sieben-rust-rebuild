@@ -5618,8 +5618,7 @@ mod tests {
 		admin.batch("DROP DATABASE IF EXISTS epitest_enter WITH (FORCE)").unwrap();
 		admin.batch("CREATE DATABASE epitest_enter").unwrap();
 		let mut app = App::new(None, None, None);
-		app.server = Server { database: "epitest_enter".into(), ..Default::default() };
-		app.path = app.server.url();
+		app.path = format!("{server}epitest_enter");
 		let full = app.resolved().display().to_string();
 		app.create_project(&full, "Cases");
 		assert!(app.designer.create_error.is_none(), "{:?}", app.designer.create_error);
