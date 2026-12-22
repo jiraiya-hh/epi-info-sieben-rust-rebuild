@@ -30,7 +30,7 @@
 body { margin: 0; }
 img { max-width: 100%; height: auto; }
 a { color: var(--blue); }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
 .mono { font-family: "JetBrains Mono", "Noto Sans Mono", ui-monospace, monospace; font-size: 0.8em; color: var(--ink2); }
 
 /* top bar */
@@ -80,6 +80,7 @@ h1 { font-size: clamp(2.2rem, 4.2vw, 3.2rem); line-height: 1.1; margin: 16px 0 1
 /* sections */
 section { padding-top: 48px; padding-bottom: 24px; }
 h2 { font-size: 1.7rem; margin: 0 0 8px; }
+h2 + .grid { margin-top: 24px; }
 .section-lead { color: var(--ink2); margin: 0 0 24px; max-width: 65ch; }
 #tools { background: none; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -97,7 +98,7 @@ h2 { font-size: 1.7rem; margin: 0 0 8px; }
 
 /* the Analyze Data grey, as in the app */
 .shots { background: var(--band); max-width: none; padding-left: 0; padding-right: 0; padding-bottom: 48px; margin-top: 40px; }
-.shots h2 { max-width: 1072px; margin: 0 auto 24px; padding: 0 24px; }
+.shots h2 { max-width: 1120px; margin: 0 auto 24px; padding: 0 24px; }
 .gallery { max-width: 1120px; margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .gallery figure { margin: 0; }
 .gallery figure.wide { grid-column: 1 / -1; }
@@ -121,5 +122,6 @@ h2 { font-size: 1.7rem; margin: 0 0 8px; }
   .hero { grid-template-columns: 1fr; padding-top: 40px; }
   .grid, .grid.two, .grid.three, .gallery { grid-template-columns: 1fr; }
   .bar nav { gap: 14px; }
-  .bar nav a:nth-child(3) { display: none; }
+  .bar nav a:first-child { display: none; }
+  .notice { margin-left: 24px; margin-right: 24px; }
 }

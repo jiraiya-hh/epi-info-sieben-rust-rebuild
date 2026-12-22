@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epi Info Sieben — a short guide</title>
+<style>
+body { font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: #141413; background: #fcfcfb; max-width: 760px; margin: 32px auto; padding: 0 18px; line-height: 1.55; font-size: 16px; }
+h1 { font-family: 'Noto Sans', sans-serif; font-size: 28px; margin-bottom: 4px; }
+h2 { font-family: 'Noto Sans', sans-serif; font-size: 19px; margin-top: 34px; border-bottom: 1px solid #e1e0d9; padding-bottom: 4px; }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+code { background: #f0efea; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+pre { background: #f0efea; padding: 10px 12px; border-radius: 6px; font-size: 14px; overflow-x: auto; }
+.note { background: #f4f3ee; border-left: 3px solid #b0aea5; padding: 8px 12px; font-size: 14px; }
+nav a { margin-right: 12px; white-space: nowrap; }
+table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; font-size: 14px; }
+</style></head><body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>
+
+<h1>Epi Info Sieben — a short guide</h1>
+<p class="note">An independent rebuild of Epi Info 7 in Rust. It is not made, endorsed or supported by the U.S. Centers for Disease Control and Prevention (CDC); please do not contact CDC about it. Epi Info™ is CDC's trademark. CDC's official program and its full user guide are at <a href="https://www.cdc.gov/epiinfo">cdc.gov/epiinfo</a>.</p>
+
+<nav><a href="#start">Start</a><a href="#forms">Forms</a><a href="#enter">Enter data</a><a href="#analysis">Analysis</a><a href="#dashboard">Dashboard</a><a href="#maps">Maps</a><a href="#statcalc">StatCalc</a><a href="#nutrition">Nutrition</a><a href="#files">Your files</a></nav>
+
+<h2 id="start">Start</h2>
+<p><b>Help → About</b> shows the version, licence and credits in every tool. <b>Tools → Options</b> gathers display and typing-date settings, the working folder, and defaults used when starting a Classic Analysis session.</p>
+<p>The start window has a button for each tool. <b>Open a project…</b> is at the top right. As in Epi Info 7, each tool keeps your recent files: Enter on its opening page, Analysis in the READ dialog (<b>Recent data sources</b>), and the Dashboard under <b>Recent</b> beside Open….</p>
+<p>Everything works offline. Only two things use the internet, and only if you ask: street maps under a map, and a shared project on a PostgreSQL server.</p>
+
+<p>Open <b>Display</b> in any tool for larger text or high contrast. <b>Auto</b> follows your system theme.</p>
+<h3>Languages</h3>
+<p><b>Tools → Options → Language</b> shows Sieben in Español, Français or Português, or in your own language from a language table. Wording that Epi Info 7 does not have is our own and has not been checked by a native speaker; corrections are welcome. Save defaults, then open the window again. <b>Export language table</b> writes every text with its translation to <code>language-table.csv</code> in your working folder: fill in the second column in a spreadsheet, save it as CSV, and type its path under Language. A text you leave empty stays in English. All five programs are translated: buttons, menus, dialogs and messages. The command language, field names and your data stay as they are.</p>
+
+<h2 id="forms">Make a form</h2>
+<p>Press <b>Create Forms</b>, then <b>New project</b>. Give the file a name and the first form a name, such as <code>Cases</code>. Press <b>Create</b>.</p>
+<p>The Form Designer opens. Type a question and press Enter: the field's name is made from it, and the cursor is ready for the next question. Choose the type first if it is not text — a number, a date, yes/no, a list.</p>
+<p>In the designer’s <b>Page</b> view the page works like Epi Info 7’s Form Designer. Right-click a blank spot and choose <b>New Field</b> to create a field there. Drag a question to move its field; drag the entry box (or Shift-drag the question) to move one part. Drag the small squares on a selected box to make it wider or taller. Click a field to select it, Ctrl-click to add more, or drag a box around several on a blank spot. Double-click opens <b>Properties</b>. Right-click a field for Properties, Delete, Copy, Cut and Default Prompt Align; with several selected, right-click to align them in a column or on a row, make them the same width, height or size, copy, cut, delete, or put a <b>Group</b> box around them. Drag a group by its title and the fields inside move with it; drop a field inside a group box and it joins the group. <b>Undo</b> and <b>Redo</b> (Ctrl+Z, Ctrl+Y) step back and forward. Ctrl + mouse wheel zooms the page, as in a web browser; Ctrl + = and Ctrl + − do the same, and Ctrl + 0 goes back to 100%. The <b>Zoom</b> box shows the size, or choose <b>Fit page</b> to see the whole page. A field you have not placed yet appears below; select it in the outline and click where its question should start.</p>
+<p><b>Line up questions</b></p>
+<ol>
+<li>Click a question, then hold Ctrl and click each other question you want to line up. To match box sizes, click the question with the size you want first. You can also drag around a set of questions from a blank spot.</li>
+<li>Open <b>Arrange</b> beside the selection count. Choose <b>Line up left</b> or <b>Line up top</b>. For three or more questions, you can choose to space them evenly across or down.</li>
+<li>To match box sizes, choose <b>Same width</b> or <b>Same height</b>. The command shows the reference question. If fields would overlap, move them apart and try again. Use <b>Undo</b> to reverse an arrangement.</li>
+<li>To fine-tune positions, click a question on the canvas and press an arrow key to move the selection one page pixel. Hold Shift to move one grid step. If you hold an arrow key, one Undo reverses the repeated moves.</li>
+</ol>
+<p><b>Copy a question</b></p>
+<ol>
+<li>Click the question on the page.</li>
+<li>Press Ctrl+C. Move the pointer to the place for the copy and press Ctrl+V.</li>
+<li>To make a copy next to the selected question in one step, press Ctrl+D.</li>
+<li>Check the new field name in Properties. Add any check code the copy needs. The copy starts with its own name and empty answers.</li>
+</ol>
+<p>The <b>Format</b> menu has Alignment (As Stack, As Table), <b>Page Setup</b> (paper size, orientation, and whether a new field’s box goes below its question or beside it), <b>Grid Settings</b> (show the grid, snap, square size), <b>Background</b> (a colour and a picture for the page, also on every page if you like) and the default fonts for new questions and boxes. Each field’s own fonts are under <b>Fonts</b> in Properties. <b>Fit width</b> fills the available width. Choose <b>100%</b> to see Epi Info 7’s size. <b>Preview</b> opens the page in the browser, laid out as designed, where you can type and press Tab to try the order; nothing there is saved.</p>
+<h3>There is no "save the form"</h3>
+<p>As in Epi Info 7, the project saves as you go. A new question is saved when it is added; a changed field is saved when you move to another field, to Enter data, or close. If a change cannot be saved yet, the designer says why and asks before you lose it.</p>
+<h3>Clinic registration and visits</h3>
+<p>In New project, choose <b>Clinic</b>. Register each patient once. Use Find to open their Patient ID, then choose <b>Visits</b> to record a consultation. Registration and visit dates start as today and can be changed.</p>
+<p>AgeYears and AgeMonths describe age on RegistrationDate. Supply the birth date when known. Otherwise enter the reported age and its unit. For children under two, use months when known. For babies under one month, use days. Converting a reported age in days gives an estimate using 30.4375 days per month and 365.25 days per year. For age at a later visit, use DateOfBirth and VisitDate in Analysis after relating the forms.</p>
+<p>Choose the head village, sub-village and village. For an unlisted place, choose <b>Other / new village</b> and type its name. Count VillageID for place reports. Enter the clinical diagnosis as written and choose DiagnosisCode for disease counts. The example lists can be replaced with your programme’s own.</p>
+<h3>Load list choices</h3>
+<p>A <b>Button</b> field runs its own check code when clicked in Enter (its <i>Click</i> block): go to another page, fill in a value, colour a group box. Buttons in forms made in Epi Info 7 work the same way.</p>
+<p>To see the order in which Tab visits fields, right-click the designer page and choose <b>Tabs → Show Tab Order</b>. Choose <b>Start New Tab Order</b> and click the fields in entry order. To change part of the sequence, choose <b>Continue Tab Order</b>, click the field to continue after, then click the next fields. Choose <b>Done</b> when finished. Each page has its own order.</p>
+<p>Select a list or Codes field in Designer and choose <b>Load from file…</b>. The first row holds headings. For a workbook, use the first sheet. Match the columns, check the preview, choose <b>Add to choices</b>, then save the field. Loading again keeps existing entries.</p>
+<h3>Rules</h3>
+<p>Open <b>Rules</b> under a field: <i>show only if</i> (skip questions that do not apply), <i>calculated as</i>, <i>check</i> (with a message), and <i>starts as</i> (a value for new records).</p>
+<p>Forms made in Epi Info 7 keep and run their own check code. The designer says which commands are not run here yet.</p>
+<h3>Check Code</h3>
+<p>For more than Rules, click <b>Check Code…</b> beside the form's name. The list on the left shows the form, each page and each field, with <i>Before</i>, <i>After</i> and <i>Click</i>. Choose one, then click a command on the right (Assign, Hide, If, Set Required…). A small window asks which fields and shows the line it will write; <b>Insert</b> adds it. You can also type. Mistakes are listed in red with their line number. <b>Save</b> keeps your Rules as they are.</p>
+<h3>Other ways to make a form</h3>
+<ul>
+<li><b>Templates</b>: blocks of questions saved once and added to any form. <b>Add a template</b> also takes Epi Info 7 templates (.xml), such as Demographics or a Clinical Signs page, with their choices and check code.</li>
+<li><b>From a spreadsheet</b>: a list of questions, or a line list whose columns become fields. In a workbook with multiple sheets, choose which sheets to turn into separate forms and edit their names before creating them.</li>
+<li><b>Import</b> an Epi Info 7 project: choose its <code>.mdb</code>, <code>.accdb</code> or <code>.prj</code> with Enter’s <b>Choose and import…</b>. Its forms, fields and records are copied into a new project; the original is not changed.</li>
+<li><b>+ GPS location</b> adds Latitude and Longitude; <b>+ Case classification</b> adds Confirmed, Probable, Suspected and Not a case.</li>
+</ul>
+<p>For a questionnaire, use one row per question. Headings are case-insensitive. The preview lists unused columns and skipped conditions.</p>
+<table>
+<thead><tr><th>Accepted headings</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Question, Prompt, Label</td><td>Question text (required column)</td></tr>
+<tr><td>Type, Question_Type, Field type</td><td>Field type (required column; blank means Text)</td></tr>
+<tr><td>Name, Variable, Variable_Name, Field, Field name</td><td>Field name</td></tr>
+<tr><td>Choices, List, List_Values, Values, Options</td><td>List choices, e.g. <code>Rice; Fish</code></td></tr>
+<tr><td>Required</td><td>Use <code>Yes</code> for a required answer</td></tr>
+<tr><td>Page, PageId, Page name</td><td>Page name or number</td></tr>
+<tr><td>Min or Lower; Max or Upper</td><td>Separate lower and upper limits</td></tr>
+<tr><td>Range</td><td>Numeric limits such as <code>30-150</code>; fills in missing separate limits</td></tr>
+<tr><td>Show only if, Show if, Show_if, Relevant, If_Condition</td><td>One equality, e.g. <code>SelfMed = (+)</code> for Yes, <code>SelfMed = (-)</code> for No, or <code>Village = "North End"</code></td></tr>
+</tbody>
+</table>
+<p><b>Print blank form</b> gives the form on paper, with boxes for choices and the skip rules written out. <b>Data dictionary</b> lists every field.</p>
+
+<h2 id="enter">Enter data</h2>
+<p>To import records into the open form, choose <b>More → Import records from Epi Info 7</b>, pick the source project (.prj, .mdb or .accdb), and select its form. Choose whether to update matches by GlobalRecordId and append new records, or skip either group. <b>Preview</b> shows how many records will be added, updated or skipped and lists source fields that cannot be copied. <b>Back up and import</b> saves a backup before applying the changes together.</p>
+<p>Offices that run Epi Info 7 send records to each other as encrypted <b>data packages</b> (.edp7). To read one, choose <b>More → Receive a data package (.edp7)</b>, pick the file and type its password. Open <b>Advanced</b> only if the sending office set its own salt, init vector or iterations. Then the same preview and <b>Back up and import</b> as above. A value the package leaves out or leaves empty never overwrites what you have.</p>
+<p>To send one, choose <b>More → Package for transport (.edp7)</b>. Pick all records or just the one on screen, and tick the fields to leave out, such as names or phone numbers. Type a password twice, then save the file. Epi Info 7 opens it. Send the password to the receiver another way, never with the file.</p>
+<p>Type, then Tab to the next field. Moving to another record saves this one.</p>
+<table>
+<tr><th>Key</th><th>Does</th></tr>
+<tr><td>Ctrl+S</td><td>Save</td></tr>
+<tr><td>Ctrl+N</td><td>New record</td></tr>
+<tr><td>Page Down / Page Up</td><td>Next / previous record</td></tr>
+<tr><td>Ctrl+F</td><td>Find records</td></tr>
+</table>
+<p>Errors show in red beside the field; nothing is saved half-way. Leaving a record that isn't saved, for the Dashboard or the designer, asks first: Save, Don't save or Cancel.</p>
+<p>Type dates the way you write them. Choose the order in <b>Display → Typing dates</b> (DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD). The box shows the date in words, such as "10 Dec 2026", so you can see it was read right.</p>
+<h3>Find</h3>
+<p>Pick fields, type what to look for, press Enter. All the fields must match. In one field:</p>
+<pre>Smith OR Doe        either one
+*heart*             contains "heart"
+&lt;10   &gt;4/1/2009     numbers and dates
+(+)  (-)  (.)       yes, no, missing</pre>
+<h3>From the toolbar</h3>
+<p>When you open a form, Enter shows its first saved record. If the form is empty, you can start typing a new record.</p>
+<p>The toolbar follows Epi Info 7’s: Find, New Record, the record arrows, Save, Delete (or Undelete), then <b>Line Listing</b>, <b>Dashboard</b> and <b>Map</b>, which open this form in the Dashboard. <b>Design form</b> at the top (Epi Info 7’s Edit Form) opens the Form Designer. Save turns blue while the record has unsaved changes. The form’s pages are listed on the left; click one to go to it. <b>Print</b> gives this record, or all records, on paper.</p>
+<h3>Keep your data safe (More)</h3>
+<p><b>Back up project</b> writes a dated copy of the whole project. Keep one off the laptop, on a USB stick. A note reminds you when there has been no backup for a week.</p>
+<p><b>Bring in records</b> adds the records from a copy of this project used on another laptop. Doing it twice adds nothing; where both copies have a record, the one saved last wins. A backup is made first. A record whose ID is already used here is left out and named, so you can check it.</p>
+<p><b>Export to Excel</b> writes this form's records to an Excel file, with Yes/No and list words instead of codes.</p>
+<h3>Nothing typed is lost</h3>
+<p>If Enter closes before a record is saved, it offers the record back the next time it opens. If a program stops on a bug, it writes what happened to a log in its settings folder.</p>
+<h3>Several people at once</h3>
+<p>Use a shared PostgreSQL project when several people enter records into the same forms from their own computers.</p>
+<ol>
+<li>Ask the database manager to set <code>ssl = on</code> in <code>postgresql.conf</code>, set <code>ssl_cert_file</code> and <code>ssl_key_file</code> to the server certificate and its private key, and reload PostgreSQL. Ask for the server name, port, database name and your sign-in.</li>
+<li>For clinics across town, put the server and the clinic computers on the same Tailscale network. Use the server’s Tailscale address or MagicDNS name. To check the PostgreSQL certificate, use the name on the certificate.</li>
+<li>In <b>Create Forms</b>, expand <b>Make a shared project on a server (PostgreSQL)</b>. Enter the server, port, database, user name and password. Choose <b>Security</b>:
+<ul>
+<li><b>✓ Encrypted by Tailscale</b> uses the Tailscale connection. Sieben selects it for a Tailscale IP address or a name that resolves only to Tailscale IP addresses. If the name cannot be checked, Sieben requires PostgreSQL encryption.</li>
+<li><b>Encrypted (recommended)</b> encrypts the connection. It accepts a server with a self-signed certificate and does not check the server's identity.</li>
+<li><b>Encrypted, check the server's certificate</b> encrypts the connection and checks the certificate and server name. If the manager gives you a private CA certificate, select it with <b>Certificate file…</b>. Otherwise, leave the file empty to use the built-in trusted roots.</li>
+<li><b>Not encrypted (only on a trusted local network)</b> sends data without encryption. Choose it only when the database manager confirms that the network is trusted. For a server on this computer, the choice shows <b>Not needed on this computer</b>.</li>
+</ul></li>
+<li>Click <b>Make a new project there</b> and add your forms. Other staff can use <b>Open a shared project on a server (PostgreSQL)</b> in Enter, enter the same server details and their own password, and click <b>Open project</b>.</li>
+<li>To use the records in Analysis or Dashboard, type the address in the <b>READ</b> dialog's <b>File</b> box or the Dashboard <b>Data</b> box. For example, enter <code>postgresql://staff@clinic.example/survey</code>. Set <b>Security</b>, then click <b>Look inside</b> in Analysis or press Enter in Dashboard to list the forms. For a password-protected database, ask the manager about setting <code>PGPASSWORD</code> before starting the program.</li>
+</ol>
+<p>Saved and recent addresses keep the Security choice and any certificate file path. Enter keeps the password for the current connection in memory. If a server refuses an encrypted connection, the program shows an error and stops the connection.</p>
+
+
+<h3 id="base-setup">Setting up the base computer</h3>
+<p>Use one shared project at the base to collect records sent by the clinics.</p>
+<ol>
+<li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
+<li>Install Tailscale on the base and clinic computers and join them to the same network. For a local network without Tailscale, set up PostgreSQL encryption as described under <b>Several people at once</b>.</li>
+<li>Open <b>Create Forms</b> on the base and name the first form. Expand <b>Make a shared project on a server (PostgreSQL)</b>. Enter <code>localhost</code>, the PostgreSQL port and a new database name.</li>
+<li>Click <b>Set up this computer as the base</b>. Enter the administrator’s sign-in and choose a new clinic login and password. Click <b>Set up base</b>. The setup uses the administrator password for this step.</li>
+<li>If PostgreSQL listens only on the base computer, add its network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and clinic login from the clinics’ network using <code>scram-sha-256</code>, then reload PostgreSQL.</li>
+<li>Click <b>Copy</b> to keep the project address, then close the setup window. Open the shared project using the base’s sign-in and design the form. In Enter, use <b>Edit sending hours</b> if clinics should send at certain times. Give the clinics the project address and share the clinic password separately.</li>
+</ol>
+
+<h3 id="offline-entry">Working without steady internet</h3>
+<p>Take a local copy while connected. Enter saves each day’s work to that copy until you send it to the base.</p>
+<ol>
+<li>In Enter, expand <b>Open a shared project on a server (PostgreSQL)</b>. Paste the address the base gave you into <b>Project address</b>, enter the clinic password, and click <b>Open project</b>. Select the form.</li>
+<li>Click <b>Take a local copy</b>. Select <b>Form only</b> to start with a blank form or <b>Form and records</b> to include existing active records. Click <b>Choose where to save…</b> and save the local project.</li>
+<li>Open the local project for daily entry. Save records as usual. Enter shows how many records are waiting to send.</li>
+<li>When the base is reachable, click <b>Send to the server</b>. Review the new, changed and conflicting records, then click <b>Back up and send</b>. If the base is offline, keep entering records and try again during the sending hours.</li>
+<li>If the form changed at the base, click <b>Update the local form</b> and <b>Back up and update</b>. Compatible changes keep your records and pending edits. If Enter says a saved answer could change, ask the base for help before sending.</li>
+</ol>
+
+<h3 id="clinic-conflicts">Checking records from clinics</h3>
+<p>When a record was edited at both the base and a clinic, the base keeps its version while it waits for a decision.</p>
+<ol>
+<li>Open the shared project in Enter with the base’s sign-in. Select the form and click <b>N records from clinics need checking</b>.</li>
+<li>Open a report. Use its record ID, clinic copy name and time to identify it, then compare the answers side by side.</li>
+<li>Click <b>Keep the base's version</b> or <b>Use the clinic's version</b>. When the clinic next sends, its local copy picks up the decision and clears the pending report.</li>
+</ol>
+
+<h2 id="analysis">Classic Analysis</h2>
+<p>Analysis shows the current command and elapsed time during a run and a summary when it ends, lets you stop between commands with <b>Stop</b>, Esc or Ctrl+., and shows each command’s time when <b>Tools → Show time per command</b> or <code>SET TIMING = ON</code> is enabled.</p>
+<p>Compare commands with Epi Info 7 in the <a href="commands.html">Classic Analysis reference</a>. <b>NEW</b> marks commands Epi Info 7 does not have and options or output Sieben adds to existing commands.</p>
+<p>Use <code>DISPLAY DBVARIABLES</code> to see the first five values of each variable in the selected records. Use <code>DESCRIBE *</code> to see missing counts and a summary of every variable, or list the variables you want.</p>
+<p>Use <code>RESHAPE LONG</code> to move repeated measurements from columns to rows or <code>RESHAPE WIDE</code> to put them in columns again.</p>
+<p>Use <code>TABLE1 Age Sex BY Ill</code> to make a summary table for a paper, and add <code>PVALUE</code> to compare the groups.</p>
+<p>Choose <b>READ</b>, then <b>Choose…</b> to pick a data file. For Excel, select the sheet. The dialog writes the command for you. If you keep the data beside a saved program, you can use the filename alone.</p>
+<pre>READ {survey.db}:Cases
+FREQ SEX
+TABLES VANILLA ILL
+MEANS AGE ILL
+GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
+<p>The <b>TTEST</b> dialog lists the number variables: pick the first and second measurement. The <b>GRAPH</b> dialogs take a title and, except for a pie, X-axis and Y-axis labels; leave them empty for the automatic ones.</p>
+<p>Choose <b>Print Program</b> beside Save to print the text in the editor, including unsaved changes. Your browser opens its print dialog, where you can choose a printer or save a PDF.</p>
+<p><b>Run all</b> starts fresh (⌘+Return on Mac, Ctrl+Enter elsewhere). <b>Run selection</b> runs the highlighted lines or the current line using the loaded data. In SELECT, choose a variable to insert it in the condition. Variables shows the current record count after SELECT.</p>
+<p>Choose <b>SUMMARIZE</b> to count records, group them, or average a numeric variable. Drag the divider below Variables to see more fields. FREQ shows a table per variable with exact 95% limits. Open <b>Plain text</b> for the classic report, which uses Wilson limits from 300 records.</p>
+<p>For an outbreak, list the foods before the outcome: <code>TABLES Beansprouts Icecream Freshcelery ILL</code>. You get each 2×2 table, then one attack-rate table for all the foods, with risk ratios.</p>
+<p>For a box plot, choose a numeric variable and optionally a group. The line inside each box marks the median. Whiskers reach the outermost observations within 1.5 times the interquartile range of the hinges. Points beyond them are plotted separately.</p>
+<p>A program can be saved, run again on new data, and shared. <b>Save as web page</b> keeps the results as one page to read, print or send.</p>
+<p>Use <b>Back</b> and <b>Next</b> in Output to move between runs. <b>History</b> lists runs in this session by time and first command. <b>Save as web page</b> saves the output you are viewing.</p>
+<p>Results are checked against CDC's code and R. Where they differ from Epi Info 7, the README lists both numbers and the reason.</p>
+
+<h3>Dates in files</h3>
+<p>A date such as 05/02/2026 can be read two ways. READ follows the order under <b>Display → Typing dates</b>, unless a date in the same column works only one way: 25/12/2026 can only be day first. The note under READ says how a doubtful column was read, or why it stayed text. Real Excel dates and dates written 2026-02-05 are never in doubt.</p>
+<h3>Putting several clinics' files together</h3>
+<p>Use Combine files when clinics send CSV files or Excel sheets with the same headings. Analysis puts the records from one file after the records from the previous file. No key is needed. If two clinics use the same patient ID, both records stay in the combined file.</p>
+<ol>
+<li>In the menus above Output, open <b>Data → Combine files</b>. You can also click <b>Pick several files</b> in the Read dialog.</li>
+<li>Click <b>Add files…</b> to choose several files, or click <b>Add a folder…</b>. Use <b>Move up</b> and <b>Move down</b> to set their order. For Excel, choose a sheet name shared by the workbooks. <b>First sheet</b> uses the name of the first sheet in the first workbook.</li>
+<li>To keep track of the source, tick <b>Add a column with the file name</b> and enter a name such as <code>Clinic</code>.</li>
+<li>Click <b>Check</b>. The list shows the record count and column or row differences for each file. Fix headings in the source files, or tick <b>Fill missing columns</b> to continue with missing values and use text where types clash.</li>
+<li>Under <b>Problem rows</b>, choose <b>Leave them out</b>, <b>Bring them in as they are</b>, or <b>Stop</b>. Click <b>OK</b> to add the command to the program and run it.</li>
+</ol>
+<p>Output lists the files and counts their records. Analysis skips empty and repeated heading rows and reports any problem row with its file and row number. To send the list back, run <code>READ Problems</code> and then <code>WRITE "Excel" {problems.xlsx} *</code>. Rerun the original READ command to return to the combined records.</p>
+<p>For example, to combine the clinic CSV files in name order and identify each record's clinic, run:</p>
+<pre>READ {clinic_*.csv} SOURCE=Clinic</pre>
+<h3>Joining two files (Excel XLOOKUP, SQL JOIN)</h3>
+<p>Use RELATE to add lookup fields to the data you are analysing. Both files need a key that identifies which records match. The lookup can be a CSV, an Excel sheet (<code>{f.xlsx}:Sheet1</code>) or a project table. You can link more than one lookup by running RELATE again.</p>
+<ol>
+<li>Open the main data with <b>READ</b>.</li>
+<li>In the menus above Output, open <b>Data → Relate</b>. Click <b>Choose…</b> and select the lookup file. If prompted, select the <b>Form, table or sheet</b>.</li>
+<li>Under <b>Key in current data</b> and <b>Key in other file</b>, select the matching fields. Their names may differ.</li>
+<li>Choose <b>Keep all current records</b> for a left join or <b>Keep matching records</b> for an inner join. If you expect one lookup row per key, tick <b>Stop if a lookup key repeats</b>. Click <b>Insert &amp; Run</b>.</li>
+</ol>
+<p>Output shows the number of matches and lists unmatched keys. A repeated lookup key repeats each matching record unless you ticked the box to stop. You can use lookup fields in FREQ, TABLES and other commands. If a field name is already in use, the lookup field gets a prefix from the table, sheet or file, such as <code>villages.Site</code>. The source files stay unchanged.</p>
+<p>For example, match patients to the village list by <code>VillageID</code>. The village name becomes available for each matched patient. Patients whose village ID has no match stay in the data with a missing village name.</p>
+<pre>READ {patients.csv}
+RELATE {villages.csv} VillageID::VillageID</pre>
+<p>Use RELATE for a lookup. To add or update records by key, open <b>Data → Merge</b> after reading the main file. A plain MERGE updates matches and adds unmatched rows from the other file. For SQL UNION ALL, use <b>Combine files</b> to stack every row.</p>
+<ol>
+<li>Click <b>Choose…</b>, select the other file and choose the keys in both files.</li>
+<li>Choose <b>Update matches and add new records</b>, <b>Append new records</b> or <b>Update matching records</b>. Click <b>Insert &amp; Run</b>.</li>
+</ol>
+<p>Output shows how many records were updated and added. With <b>Append new records</b>, it lists the keys it skipped because they were already in the current data. Use WRITE to save the result of either command.</p>
+
+<h2 id="dashboard">Visual Dashboard</h2>
+<p>Open the data, then right-click the empty dashboard and choose a gadget, as in Epi Info 7 (or use <b>Add card</b> in the toolbar): frequency, combined frequency, rates, table, means, chart, aberration detection, map, line list, logistic and linear regression. The filter at the top applies to all cards; <b>Only where</b> in a card's settings adds one for that card.</p>
+<p>Drag a card by its title to move it, or drag its bottom-right corner to resize it. Save to keep the layout, choose <b>More → Auto-arrange</b> to reset it, or choose <b>Save as web page</b> to share it.</p>
+<p><b>Combined frequency</b> counts the records marked Yes for several fields and shows each field's share of the selected records. <b>Rates</b> divides a numerator by a denominator, with optional conditions and groups, then multiplies the result by 100, 1,000 or 100,000. <b>Aberration detection</b> charts daily counts and their alert thresholds. It compares each day with the baseline before a 7-day lag and lists days more than two standard deviations above the baseline mean. The lag and baseline are editable.</p>
+<p><b>Defined variables</b> makes new variables: age groups from ranges (Fill ranges makes 0-4, 5-9, …), a formula such as <code>AGE * 12</code>, or values by condition.</p>
+<p>Tick <b>every 30 s</b> to follow data entry live. A saved dashboard is an Analysis program: Analysis can run it too.</p>
+<p><b>Open dashboard…</b> also opens Epi Info 7 dashboards (<code>.cvs7</code>). Dashboard fits imported gadgets to its grid using their original positions and sizes. Combined-frequency and rates gadgets keep their fields, groups and filters. Save makes a <code>.pgm</code> beside the original.</p>
+
+<h2 id="maps">Maps</h2>
+<p>On a shaded map, choose <b>Show hotspots (Getis-Ord Gi*)</b> to compare each area and its neighbours with the whole map. Red marks hot areas, blue marks cold areas, and grey marks areas without a significant result. In Dashboard <b>Defined variables</b>, choose <b>Space-time cluster</b> to give cases linked by distance and date a cluster number. On a points map, colour by that number and choose <b>Ring each group</b>.</p>
+<p>In Dashboard map settings, choose a Facilities file and optionally a Facility name field to show facilities as squares. In an Analysis MAP command, add <code>FACILITIES={facilities.csv}</code> and optionally <code>FACILITYNAME="field"</code>.</p>
+<p>Choose <b>Built-in countries</b> for an offline shaded map. Select the data column containing country names or ISO codes. Analysis reports how many records matched, had no match or matched more than one country. For example, <code>MAP COUNT(ID) Place :: {builtin:countries} : country</code>.</p>
+<p>To show records over shaded areas, choose latitude and longitude under <b>Records on top</b>. Choose <b>Colour points by</b> for a group legend.</p>
+<p>In Enter, use <b>Place pin</b> beside a coordinate pair. Use the country outlines or choose a local boundary file. Click to preview coordinates. <b>Accept</b> fills both fields for the next save. <b>Cancel</b> keeps the original values.</p>
+<p><b>Create Maps</b> opens the Dashboard with a map card. Shade areas (a <code>.kml</code>, <code>.geojson</code> or <code>.shp</code> file of boundaries, and a variable naming each area), or put records as points from latitude and longitude. Click <b>Show street background</b> on the card to fetch street tiles. Tiles stay cached for 30 days. A saved map opens offline.</p>
+<p>To map cases per population, choose <b>Rate per population</b> under <b>Shade by</b>. Pick the population attribute from the boundary file and choose the scale under <b>Per</b>. Choose <b>Smooth small areas (empirical Bayes)</b> to reduce variation from small populations.</p>
+<p><b>Dot density</b> puts one dot for every N records inside each area. On a points map, choose a facilities file and enter <b>Rings (km)</b> to count records within that distance of each facility. With no facilities file, pick a record group as the ring centres. A <b>Time field</b> adds a slider to show records by day, week or month.</p>
+<p><b>Open dashboard…</b> also opens Epi Info 7 maps (<code>.map7</code>). Point and shaded-area layers become map cards, using the project and boundary files beside the map. <b>Save</b> makes a <code>.pgm</code> beside it. Colours and class settings that do not come over are noted at the bottom. No online tiles are fetched while opening; choose <b>Show street background</b> if you want them.</p>
+
+<p>Enter and Analysis share three offline functions. EPIWEEK(date) gives the epidemiological week. EPIYEARWEEK(date) includes the week’s year. Sunday starts the week by default. Use 2 as the second argument for Monday. NEWGUID() creates a unique ID.</p>
+
+<p>In a saved program, EXECUTE opens a local file or runs a program after you approve it. Put paths and arguments in separate quotes. Use WAITFOREXIT to wait for the program to finish. PRINTOUT opens Analysis output in your browser so you can print it with the browser's Print. BEEP plays the desktop alert.</p>
+<p>DELETE "old.csv" removes a file. DELETE TABLES {backup.db}:OldTable removes a table, including a project form's data table, after a warning; a backup is saved first. RUNSILENT skips the question. The form definition stays in the project.</p>
+
+<h2 id="statcalc">StatCalc</h2>
+<p>Calculators for summary numbers: sample size for a survey, a cohort or a case-control study; 2×2 tables with strata; chi-square for trend; Poisson; binomial; matched pairs. Results change as you type. Hover over a statistical term for a short note in plain words based on the StatCalc chapter of CDC’s Epi Info 7 user guide.</p>
+<p>Right-click a result and choose <b>Print</b> to open your browser’s print dialog, or <b>Save as picture</b> to save a PNG. Both options capture the visible calculator area.</p>
+
+<h2 id="nutrition">Nutritional anthropometry</h2>
+<p>Open Nutritional anthropometry from <b>Tools</b> at the bottom of the start window. Choose a reference and sex, then enter age in days or months, or the birth and visit dates. Enter the measured weight and length or height in the displayed units. Select the measurement position and record oedema. Each result shows the z-score, percentile and plausibility flag. A flagged score stays visible for review.</p>
+<p>Choose NCHS 1977/78 for historical records. It gives weight, length or height for age and weight for length or height. Select how the child was measured. This reference provides no plausibility flags.</p>
+<p>WHO 2007 starts at 61 months. Use WHO 2006 for younger children through day 1856. Before nine months, a standing measurement keeps its recorded value, following anthro 1.1.0. From nine months through day 730, add 0.7 cm to standing height. From day 731, subtract 0.7 cm from recumbent length. The calculator shows the adjusted measurement. CDC age scores use completed-month bins.</p>
+<p>In Dashboard, open the visits data and choose Chart → Growth chart. Choose the reference, indicator and sex. Pick the age in months, the measurement in the units shown, the child ID field and the child. For weight by size, choose the measured length or height in cm. Dots show visits in age order. Lines show the 5th, 50th and 95th percentiles. Save the dashboard to keep your choices.</p>
+<p>For saved Nutrition visits, open the child in Enter and choose Enter Measurement Data. Enter and Analysis accept <code>ZSCORE("CDC 2000", "BMI", BMI, AgeMonths, Gender)</code> and <code>PFROMZ(BMIZ)</code>. Sex codes are 1 for male and 2 for female. A missing score can mean an unavailable measurement, sex or reference row.</p>
+<p>CDC 2000 tables are public domain, credited to CDC/NCHS. WHO tables are © WHO and used under WHO’s terms for non-commercial public-health purposes. WHO does not endorse this program. Apache-2.0 does not cover the WHO tables. Commercial redistributors must check WHO’s terms or remove the tables. Both notices accompany the download.</p>
+
+<h3>A child's growth chart from Enter</h3>
+<p>Keep each child in one form and the visits in a related form with an age in months and a weight or height. On the child's record (or a visit) choose <b>More → Growth chart for this child</b>. The Dashboard opens with that child's visits on a WHO growth chart; change the reference or measurement on the card.</p>
+<h2 id="files">Your files</h2>
+<p>Projects and output go in <code>Documents/EpiInfo</code>. In the portable Windows copy (with <code>portable.txt</code> beside the programs), everything goes in its <code>Data</code> folder instead, and nothing is written elsewhere on the computer: copy the whole folder to move it.</p>
+<p>A project is one <code>.db</code> file in Epi Info 7's layout. Back it up like any file.</p>
+
+<p style="margin-top:40px;color:#6b6a64;font-size:13px">Source, downloads and notes for developers: github.com/jiraiya-hh/epi-info-sieben-rust-rebuild</p>
+</body></html>
