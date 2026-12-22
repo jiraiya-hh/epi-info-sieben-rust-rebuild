@@ -57,7 +57,7 @@ StatCalc,StatCalc,EI7
 Nutritional Anthropometry,Antropometría nutricional,review
 Child growth scores for one visit.,Puntuaciones de crecimiento infantil de una visita.,review
 Independent rebuild — not made or supported by CDC.,Reconstrucción independiente: los CDC no la crean ni la respaldan.,review
-"Epi Info 7, rebuilt in Rust · Windows, Mac and Linux","Epi Info 7, reconstruido en Rust · Windows, Mac y Linux",review
+"Epi Info 7, rebuilt in Rust","Epi Info 7, reconstruido en Rust",review
 All files,Todos los archivos,review
 or type a path and press Enter,o escriba una ruta y pulse Intro,review
 Open…,Abrir…,EI7

@@ -126,12 +126,12 @@ struct Shot {
 }
 
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
-const TILE_W: f32 = 251.0;
+const TILE_W: f32 = 272.0;
 /// The start window: two tile rows and the Analyze Data band. Recent files
 /// are in each tool, as in Epi Info 7 (READ, Dashboard's Recent, Enter).
-const START_SIZE: egui::Vec2 = egui::vec2(720.0, 510.0);
+const START_SIZE: egui::Vec2 = egui::vec2(720.0, 590.0);
 const TILE_H: f32 = 96.0;
-const TILE_GAP: f32 = 13.0;
+const TILE_GAP: f32 = 16.0;
 /// Widest the title column grows: the card grid, so the title and the
 /// cards share one left edge.
 const HOME_MAX: f32 = 2.0 * TILE_W + TILE_GAP;
@@ -369,7 +369,7 @@ impl App {
 					.color(accent(ui)));
 				ui.label(egui::RichText::new(format!(
 					"{} · {}",
-					tr("Epi Info 7, rebuilt in Rust · Windows, Mac and Linux"),
+					tr("Epi Info 7, rebuilt in Rust"),
 					env!("CARGO_PKG_VERSION")
 				))
 				.size(epi_ui::fonts::SMALL)
@@ -377,13 +377,21 @@ impl App {
 			});
 			// top right, level with the name
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+				// level with the middle of the name, not its top
+				let lift = ((ui.text_style_height(&egui::TextStyle::Heading)
+					- ui.spacing().interact_size.y)
+					/ 2.0)
+					.max(0.0);
+				ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+					ui.add_space(lift);
 				if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
 					let ctx = ui.ctx().clone();
 					self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
 				}
+				});
 			});
 		});
-		ui.add_space(if short { 4.0 } else { 8.0 });
+		ui.add_space(if short { 8.0 } else { epi_ui::fonts::SPACE_XL });
 
 		self.tool_tiles(ui);
 	}
@@ -398,7 +406,9 @@ impl App {
 		let columns = if available_width < 2.0 * TILE_W + TILE_GAP { 1 } else { 2 };
 		// full cards: two rows, the Analyze Data band (label + one row) and
 		let rows = if columns == 2 { 3.0 } else { 6.0 };
-		let full_room = rows * (TILE_H + TILE_GAP) + 40.0;
+		// + the band: its padding above and below, its label and the gap
+		// under the label (fonts::SPACE_XL / SPACE_L)
+		let full_room = rows * (TILE_H + TILE_GAP) + 96.0;
 		let look = if room >= full_room {
 			Look::Tiles
 		} else if room >= 330.0 && (columns == 2 || room >= 420.0) {
@@ -452,14 +462,14 @@ impl App {
 		let band = band_fill(ui.visuals());
 		// the band runs across the whole window (no ends showing), with
 		// room above the label and below the tiles so the cards breathe
-		let pad = if compact { 6.0 } else { 12.0 };
+		let pad = if compact { 6.0 } else { epi_ui::fonts::SPACE_XL };
 		let behind = ui.painter().add(egui::Shape::Noop);
 		let top = ui.cursor().top();
 		ui.add_space(pad);
 		ui.vertical_centered(|ui| {
 			ui.label(label);
 		});
-		ui.add_space(if compact { 4.0 } else { 6.0 });
+		ui.add_space(if compact { 4.0 } else { epi_ui::fonts::SPACE_L });
 		for (n, row) in [2, 3].chunks(columns).enumerate() {
 			if n > 0 {
 				ui.add_space(gap);
@@ -468,8 +478,8 @@ impl App {
 		}
 		ui.add_space(pad);
 		let across = ui.ctx().content_rect().x_range();
-		// on down to the footer, which has the same grey: two parts, not three
-		let rect = egui::Rect::from_x_y_ranges(across, top..=ui.clip_rect().bottom());
+		// the band ends under its tiles; a tall window shows white below it
+		let rect = egui::Rect::from_x_y_ranges(across, top..=ui.cursor().top());
 		ui.painter().set(behind, egui::Shape::rect_filled(rect, 0.0, band));
 		if let Some(t) = picked {
 			self.start(t, None);
@@ -531,14 +541,17 @@ impl App {
 			.on_hover_text(tr(t.what));
 		let v = ui.visuals();
 		let fill =
-			if resp.hovered() { v.widgets.hovered.bg_fill } else { v.extreme_bg_color };
-		ui.painter().rect(
-			rect,
-			6.0,
-			fill,
-			v.widgets.noninteractive.bg_stroke,
-			egui::StrokeKind::Inside,
-		);
+			if resp.hovered() { v.widgets.hovered.weak_bg_fill } else { v.extreme_bg_color };
+		// hover or keyboard focus: the link-coloured edge (the tile keeps a
+		// border in both themes); Tab reaches each tile, Enter opens it
+		let stroke = if resp.has_focus() {
+			egui::Stroke::new(2.0, v.hyperlink_color)
+		} else if resp.hovered() {
+			egui::Stroke::new(1.0, v.hyperlink_color)
+		} else {
+			v.widgets.noninteractive.bg_stroke
+		};
+		ui.painter().rect(rect, 6.0, fill, stroke, egui::StrokeKind::Inside);
 		let centre = egui::pos2(rect.left() + 26.0, rect.top() + 26.0);
 		tool_icon(ui, i, centre, 18.0);
 		// the title in its icon's colour (deep tones: light theme only)
@@ -558,8 +571,9 @@ impl App {
 		let what = egui::RichText::new(tr(t.what)).size(epi_ui::fonts::SMALL).color(weak);
 		// a two-line title pushes the description down
 		let below = (bottom + 6.0).max(rect.top() + 50.0);
+		// one left edge: the description under the title, not under the icon
 		let text = egui::Rect::from_min_max(
-			egui::pos2(rect.left() + 12.0, below),
+			egui::pos2(rect.left() + 52.0, below),
 			rect.max - egui::vec2(12.0, 8.0),
 		);
 		let mut child = ui.new_child(
@@ -675,7 +689,8 @@ impl eframe::App for App {
 /// Recent projects and the footer.
 fn band_fill(v: &egui::Visuals) -> egui::Color32 {
 	if v.dark_mode {
-		v.faint_bg_color
+		// a step lighter than the page (27) so the zone still reads
+		egui::Color32::from_gray(40)
 	} else {
 		egui::Color32::from_rgb(0xE6, 0xE7, 0xE8)
 	}
