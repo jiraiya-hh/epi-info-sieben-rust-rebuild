@@ -7,10 +7,15 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, WebPkiSupportedAlgorithms};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
+use std::collections::HashMap;
+use std::net::{IpAddr, ToSocketAddrs};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
 	Disable,
+	Tailscale,
 	Require,
 	VerifyFull,
 }
@@ -19,6 +24,7 @@ impl Mode {
 	fn value(self) -> &'static str {
 		match self {
 			Self::Disable => "disable",
+			Self::Tailscale => "tailscale",
 			Self::Require => "require",
 			Self::VerifyFull => "verify-full",
 		}
@@ -28,6 +34,7 @@ impl Mode {
 pub struct Security {
 	pub mode: Mode,
 	pub local: bool,
+	pub tailscale: bool,
 	pub certificate: Option<String>,
 }
 
@@ -86,7 +93,7 @@ pub fn stored_address(address: &str) -> String {
 
 /// Read a password for the current connection without keeping it in the address.
 pub fn uri_password(address: &str) -> Option<String> {
-	let (config, _) = parse(address).ok()?;
+	let (config, _) = parse_with(address, |_| Vec::new()).ok()?;
 	config.get_password().map(|bytes| String::from_utf8_lossy(bytes).into_owned())
 }
 
@@ -108,7 +115,10 @@ fn sql(message: impl Into<String>) -> DataError {
 	DataError::Sql(message.into())
 }
 
-fn parse(address: &str) -> Result<(postgres::Config, Security), DataError> {
+fn parse_with(
+	address: &str,
+	resolve: impl FnMut(&str) -> Vec<IpAddr>,
+) -> Result<(postgres::Config, Security), DataError> {
 	let mut mode = None;
 	let mut certificate = None;
 	let (base, options) = query(address);
@@ -119,9 +129,10 @@ fn parse(address: &str) -> Result<(postgres::Config, Security), DataError> {
 			"sslmode" => {
 				mode = Some(match percent_decode_str(value).decode_utf8_lossy().as_ref() {
 					"disable" => Mode::Disable,
+					"tailscale" => Mode::Tailscale,
 					"require" => Mode::Require,
 					"verify-full" => Mode::VerifyFull,
-					_ => return Err(sql("Choose disable, require, or verify-full for sslmode.")),
+					_ => return Err(sql("Choose disable, require, verify-full, or tailscale for sslmode.")),
 				});
 			}
 			"sslrootcert" => {
@@ -141,9 +152,94 @@ fn parse(address: &str) -> Result<(postgres::Config, Security), DataError> {
 		#[cfg(unix)]
 		Host::Unix(_) => true,
 	}) && cfg.get_hostaddrs().iter().all(|addr| is_local_ip(&addr.to_string()));
-	let mode = mode.unwrap_or(if local { Mode::Disable } else { Mode::Require });
-	cfg.ssl_mode(if mode == Mode::Disable { SslMode::Disable } else { SslMode::Require });
-	Ok((cfg, Security { mode, local, certificate }))
+	let validated = if local { None } else { tailnet_hosts(&cfg, resolve) };
+	let tailscale = validated.is_some();
+	let default = if local {
+		Mode::Disable
+	} else if tailscale {
+		Mode::Tailscale
+	} else {
+		Mode::Require
+	};
+	let mut mode = mode.unwrap_or(default);
+	if mode == Mode::Tailscale {
+		if let Some(pinned) = validated {
+			// The driver must connect to the addresses we checked, even if
+			// DNS changes between this check and opening the connection.
+			for ip in pinned {
+				cfg.hostaddr(ip);
+			}
+		} else if cfg.get_hosts().iter().any(|host| matches!(host, Host::Tcp(name) if name.parse::<IpAddr>().is_err() && !name.eq_ignore_ascii_case("localhost"))) {
+			mode = Mode::Require;
+		} else {
+			return Err(sql("Use Tailscale security with a Tailscale IP address."));
+		}
+	}
+	let ssl = match mode {
+		Mode::Disable | Mode::Tailscale => SslMode::Disable,
+		Mode::Require | Mode::VerifyFull => SslMode::Require,
+	};
+	cfg.ssl_mode(ssl);
+	Ok((cfg, Security { mode, local, tailscale, certificate }))
+}
+
+fn tailnet_hosts(
+	cfg: &postgres::Config,
+	mut resolve: impl FnMut(&str) -> Vec<IpAddr>,
+) -> Option<Vec<IpAddr>> {
+	let overrides = cfg.get_hostaddrs();
+	if (cfg.get_hosts().is_empty() && overrides.is_empty())
+		|| !overrides.iter().copied().all(is_tailscale_ip)
+	{
+		return None;
+	}
+	let pinned: Option<Vec<_>> = cfg
+		.get_hosts()
+		.iter()
+		.map(|host| match host {
+			Host::Tcp(name) => {
+				let addresses =
+					name.parse().map_or_else(|_| resolve(name), |ip| vec![ip]);
+				let first = addresses.first().copied()?;
+				addresses.into_iter().all(is_tailscale_ip).then_some(first)
+			}
+			#[cfg(unix)]
+			Host::Unix(_) => None,
+		})
+		.collect();
+	pinned.map(|addresses| if overrides.is_empty() { addresses } else { Vec::new() })
+}
+
+fn resolve_host(name: &str) -> Vec<IpAddr> {
+	(name, 5432)
+		.to_socket_addrs()
+		.map(|addresses| addresses.map(|address| address.ip()).collect())
+		.unwrap_or_default()
+}
+
+type HostLookups = HashMap<String, (Instant, Vec<IpAddr>)>;
+
+// Address controls redraw often. The connection itself uses a fresh lookup.
+fn cached_host(name: &str) -> Vec<IpAddr> {
+	static LOOKUPS: LazyLock<Mutex<HostLookups>> = LazyLock::new(Default::default);
+	if let Ok(mut cache) = LOOKUPS.lock() {
+		cache.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(15));
+		if let Some((_, addresses)) = cache.get(name) {
+			return addresses.clone();
+		}
+	}
+	let addresses = resolve_host(name);
+	if let Ok(mut cache) = LOOKUPS.lock() {
+		cache.insert(name.to_owned(), (Instant::now(), addresses.clone()));
+	}
+	addresses
+}
+
+pub fn is_tailscale_ip(address: IpAddr) -> bool {
+	match address {
+		IpAddr::V4(address) => matches!(address.octets(), [100, 64..=127, _, _]),
+		IpAddr::V6(address) => address.segments().starts_with(&[0xfd7a, 0x115c, 0xa1e0]),
+	}
 }
 
 fn is_local_ip(host: &str) -> bool {
@@ -151,11 +247,11 @@ fn is_local_ip(host: &str) -> bool {
 }
 
 pub fn security(address: &str) -> Result<Security, DataError> {
-	parse(address).map(|(_, security)| security)
+	parse_with(address, cached_host).map(|(_, security)| security)
 }
 
 pub(crate) fn connect(address: &str) -> Result<postgres::Client, DataError> {
-	let (mut cfg, security) = parse(address)?;
+	let (mut cfg, security) = parse_with(address, resolve_host)?;
 	if cfg.get_hosts().is_empty() && cfg.get_hostaddrs().is_empty() {
 		#[cfg(unix)]
 		for dir in ["/var/run/postgresql", "/tmp"] {
@@ -180,7 +276,7 @@ pub(crate) fn connect(address: &str) -> Result<postgres::Client, DataError> {
 	cfg.connect_timeout(std::time::Duration::from_secs(10));
 	cfg.application_name("Epi Info Sieben");
 	let result = match security.mode {
-		Mode::Disable => cfg.connect(postgres::NoTls),
+		Mode::Disable | Mode::Tailscale => cfg.connect(postgres::NoTls),
 		_ => cfg.connect(tokio_postgres_rustls::MakeRustlsConnect::new(tls_config(
 			&security,
 		)?)),
@@ -328,6 +424,10 @@ impl ServerCertVerifier for EncryptionOnly {
 mod tests {
 	use super::*;
 
+	fn parse(address: &str) -> Result<(postgres::Config, Security), DataError> {
+		parse_with(address, |_| Vec::new())
+	}
+
 	#[test]
 	fn recognizes_certificate_failure_from_bridge() {
 		let error = std::io::Error::new(
@@ -378,7 +478,67 @@ mod tests {
 				assert!(tls_config(&security).is_ok());
 			}
 		}
-		assert!(security("postgresql://clinic.example/survey?sslmode=prefer").is_err());
+		assert!(parse("postgresql://clinic.example/survey?sslmode=prefer").is_err());
+	}
+
+	#[test]
+	fn defaults_to_tailscale_only_inside_its_address_ranges() {
+		for (host, expected) in [
+			("100.63.255.255", Mode::Require),
+			("100.64.0.0", Mode::Tailscale),
+			("100.127.255.255", Mode::Tailscale),
+			("100.128.0.0", Mode::Require),
+			("[fd7a:115c:a1df:ffff:ffff:ffff:ffff:ffff]", Mode::Require),
+			("[fd7a:115c:a1e0::]", Mode::Tailscale),
+			("[fd7a:115c:a1e0:ffff:ffff:ffff:ffff:ffff]", Mode::Tailscale),
+			("[fd7a:115c:a1e1::]", Mode::Require),
+			("100.64.0.1,10.0.0.2", Mode::Require),
+			("100.64.0.1,100.127.0.2", Mode::Tailscale),
+		] {
+			let address = format!("postgresql://{host}/survey");
+			let (cfg, choice) = parse(&address).unwrap();
+			assert_eq!(choice.mode, expected, "{host}");
+			assert_eq!(
+				cfg.get_ssl_mode() == SslMode::Disable,
+				expected == Mode::Tailscale
+			);
+			assert_eq!(security(&stored_address(&address)).unwrap().mode, expected);
+		}
+		assert!(security(
+			"postgresql://100.64.0.1/survey?hostaddr=10.0.0.2&sslmode=tailscale"
+		)
+		.is_err());
+		let tls = security("postgresql://100.64.0.1/survey?sslmode=verify-full").unwrap();
+		assert!(tls.tailscale);
+		assert_eq!(tls.mode, Mode::VerifyFull);
+	}
+
+	#[test]
+	fn checks_every_dns_answer_and_pins_the_validated_address() {
+		let address = "postgresql://base.example-tailnet.ts.net/survey";
+		for (answers, expected) in [
+			(vec!["100.64.1.10", "fd7a:115c:a1e0::1"], Mode::Tailscale),
+			(vec!["100.64.1.10", "192.0.2.1"], Mode::Require),
+			(vec!["192.0.2.1"], Mode::Require),
+			(vec![], Mode::Require),
+		] {
+			let (cfg, choice) = parse_with(address, |name| {
+				assert_eq!(name, "base.example-tailnet.ts.net");
+				answers.iter().map(|ip| ip.parse().unwrap()).collect()
+			})
+			.unwrap();
+			assert_eq!(choice.mode, expected);
+			if expected == Mode::Tailscale {
+				assert_eq!(
+					cfg.get_hostaddrs(),
+					&["100.64.1.10".parse::<IpAddr>().unwrap()]
+				);
+			} else {
+				assert!(cfg.get_hostaddrs().is_empty());
+			}
+		}
+		let (_, fallback) = parse(&format!("{address}?sslmode=tailscale")).unwrap();
+		assert_eq!(fallback.mode, Mode::Require);
 	}
 
 	#[test]

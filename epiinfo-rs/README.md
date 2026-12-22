@@ -28,6 +28,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - PostgreSQL connections to another computer use rustls encryption by default and stop if the server refuses encryption. Localhost and Unix sockets keep their local defaults.
 - Use **Security** in Create Forms, Enter, Analysis and Dashboard to choose encryption and, if needed, a server certificate check.
+- PostgreSQL connections to Tailscale IP addresses and names that resolve only to those addresses use Tailscale encryption by default. The Security control also offers PostgreSQL TLS.
 - Saved and recent PostgreSQL addresses keep their security settings. Passwords are left out of saved addresses and recent projects.
 
 - The Analysis guide explains the Relate and Merge dialogs, and the command reference links Analysis tasks to their R counterparts.

@@ -1049,3 +1049,5 @@ A change to {field} could alter saved answers. Ask the base for help.,Un cambio 
 Edit sending hours,Editar el horario de envío,review
 Leave blank to hide the sending hours.,Deje el campo vacío para ocultar el horario de envío.,review
 Open the shared project to edit sending hours.,Abra el proyecto compartido para editar el horario de envío.,review
+✓ Encrypted by Tailscale,✓ Cifrado por Tailscale,review
+Tailscale encrypts the connection between these computers.,Tailscale cifra la conexión entre estos equipos.,review

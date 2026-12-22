@@ -219,7 +219,11 @@ impl Server {
 		let mode = if default.local {
 			default.mode
 		} else {
-			self.security.unwrap_or(default.mode)
+			self.security
+				.filter(|mode| {
+					default.tailscale || *mode != epi_data::postgres_security::Mode::Tailscale
+				})
+				.unwrap_or(default.mode)
 		};
 		epi_data::postgres_security::address_with_security(
 			&address,

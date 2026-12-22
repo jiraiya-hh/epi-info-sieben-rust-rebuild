@@ -25,18 +25,12 @@ pub fn controls(ui: &mut egui::Ui, address: &str) -> Option<String> {
 		ui.add_enabled_ui(!options.local, |ui| {
 			egui::ComboBox::from_id_salt("postgres-security")
 				.selected_text(selected)
-				.show_ui(ui, |ui| {
-					for mode in [Mode::Require, Mode::VerifyFull, Mode::Disable]
-					{
-						ui.selectable_value(
-							&mut options.mode,
-							mode,
-							label(mode),
-						);
-					}
-				});
+				.show_ui(ui, |ui| choices(ui, &mut options));
 		});
 	});
+	if options.mode == Mode::Tailscale {
+		ui.label(tr("Tailscale encrypts the connection between these computers."));
+	}
 	if !options.local && options.mode == Mode::Disable {
 		ui.colored_label(
 			ui.visuals().warn_fg_color,
@@ -72,8 +66,18 @@ pub fn controls(ui: &mut egui::Ui, address: &str) -> Option<String> {
 	Some(address_with_security(address, options.mode, certificate))
 }
 
+fn choices(ui: &mut egui::Ui, options: &mut epi_data::postgres_security::Security) {
+	if options.tailscale {
+		ui.selectable_value(&mut options.mode, Mode::Tailscale, label(Mode::Tailscale));
+	}
+	for mode in [Mode::Require, Mode::VerifyFull, Mode::Disable] {
+		ui.selectable_value(&mut options.mode, mode, label(mode));
+	}
+}
+
 fn label(mode: Mode) -> &'static str {
 	match mode {
+		Mode::Tailscale => tr("✓ Encrypted by Tailscale"),
 		Mode::Require => tr("Encrypted (recommended)"),
 		Mode::VerifyFull => tr("Encrypted, check the server's certificate"),
 		Mode::Disable => tr("Not encrypted (only on a trusted local network)"),
