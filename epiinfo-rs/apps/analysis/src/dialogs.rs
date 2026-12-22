@@ -910,7 +910,7 @@ fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
 
 /// Tables dialog: its rows.
 fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
-	ui.label(tr("Exposure"));
+	ui.label(tr("Exposure (risk factor)"));
 	variable_combo(ui, "t-exp", &mut d.exposure, &vars.names(any), false);
 	ui.end_row();
 	ui.label(tr("Outcome"));
@@ -1369,7 +1369,29 @@ fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 
 /// Weight and complex sample design: without a PSU the weight counts
 /// records (frequency weight); with a PSU it is the survey's sampling weight.
+/// Weight and survey design, folded under "More options" until opened (or
+/// already filled in): most analyses never need them.
 fn survey_rows(ui: &mut egui::Ui, id: &str, d: &mut SurveyD, vars: &Vars) {
+	let key = egui::Id::unique(&format!("{id}-more-options"));
+	let filled = !d.weight.is_empty() || !d.psu.is_empty();
+	let mut open = filled || ui.data(|m| m.get_temp::<bool>(key).unwrap_or(false));
+	ui.label("");
+	let arrow = if open { "▾" } else { "▸" };
+	if ui
+		.add_enabled(
+			!filled,
+			egui::Button::new(format!("{arrow} {}", tr("More options: weight, survey design")))
+				.frame(false),
+		)
+		.clicked()
+	{
+		open = !open;
+	}
+	ui.data_mut(|m| m.insert_temp(key, open));
+	ui.end_row();
+	if !open {
+		return;
+	}
 	ui.label(tr("Weight"));
 	variable_combo(ui, &format!("{id}-weight"), &mut d.weight, &vars.names(numeric), true);
 	ui.end_row();

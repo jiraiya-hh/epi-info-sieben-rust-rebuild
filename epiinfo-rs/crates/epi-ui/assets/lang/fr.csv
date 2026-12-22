@@ -1078,3 +1078,5 @@ Maps,Cartes,review
 Open program…,Ouvrir un programme…,check
 Open a saved program (.pgm): commands you saved to run again,Ouvrir un programme enregistré (.pgm) : les commandes enregistrées pour les réexécuter,check
 "This is a data file, so it opens with Read data.",Ce fichier de données s’ouvre avec Lire les données.,check
+Exposure (risk factor),Exposition (facteur de risque),review
+"More options: weight, survey design","Plus d’options : pondération, plan de sondage",review
