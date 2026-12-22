@@ -74,7 +74,7 @@ Ranked by repeated exposure in routine field work first, then setup and recovery
 2. **M · Analysis** Give Read data a **Load data** action and distinguish it from **Open program**.
 3. **M · Analysis** Show questionnaire prompts alongside variable names in statistics pickers.
 4. **M · Analysis** Link to result headings and let users collapse the Program pane.
-5. **M · Enter** Give impossible dates immediate, field-specific feedback on imported forms.
+5. ~~**M · Enter** Give impossible dates immediate, field-specific feedback on imported forms.~~ *Opus review: already done — `canvas.rs` `entry_error` draws the date warning on the page layer for placed forms (0b2a6696); not a gap.*
 6. **S · Analysis** Lead Tables with risk factor and outcome. Fold away survey options.
 7. **M · Dashboard** Make saved dashboard names and destinations visible and give reopen errors a recovery action.
 8. **S · StatCalc** Place **Save as picture…** and **Print** beside the results heading.
