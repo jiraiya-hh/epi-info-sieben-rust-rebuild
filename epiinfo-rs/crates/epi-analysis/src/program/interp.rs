@@ -430,6 +430,7 @@ impl Session {
 
 	/// Run statements; stops at the first error or at a requested stop.
 	pub fn run(&mut self, program: &[Located]) -> Result<(), RunError> {
+		DATE_ORDER.with(|o| o.set(self.display_date_order));
 		match self.progress.clone().filter(|_| self.depth == 0) {
 			Some(progress) => {
 				epi_stats::cancel::with_stop(progress.stop.clone(), || {
@@ -5220,6 +5221,13 @@ fn excel_serial_date(serial: f64) -> Option<Date> {
 		.then_some(Date { days: days as i32 })
 }
 
+thread_local! {
+	/// How the person writes dates (Display setting), for TXTTODATE's
+	/// 1/12/2024: set when a program runs.
+	static DATE_ORDER: std::cell::Cell<epi_data::DateOrder> =
+		const { std::cell::Cell::new(epi_data::DateOrder::DayMonthYear) };
+}
+
 /// Dates made from text or numbers: EXCELDATE, TXTTODATE, NUMTOTIME, NUMTODATE,
 /// EPIWEEK and EPIYEARWEEK.
 fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
@@ -5233,6 +5241,17 @@ fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 			// CDC Rule_TxtToDate: DateTime.TryParse, else the text unchanged
 			c.argc(1)?;
 			let t = show(&a[0]);
+			// 1/12/2024 the way the person writes dates (.NET reads it by
+			// the computer's culture); US order falls through to parse below
+			let order = DATE_ORDER.with(std::cell::Cell::get);
+			let date_part = t.trim().split([' ', 'T']).next().unwrap_or_default();
+			if date_part.contains('/') && order == epi_data::DateOrder::DayMonthYear {
+				// 25/12/2024 or 1/12/2024 day first; 12/25/2024 (no 25th
+				// month) still reads, the only way it can
+				if let Some(d) = order.read(date_part) {
+					return Ok(Some(Val::Date(d)));
+				}
+			}
 			let ymd_slash = || {
 				let mut it = t.trim().split('/');
 				let (y, m, d) = (it.next()?, it.next()?, it.next()?);

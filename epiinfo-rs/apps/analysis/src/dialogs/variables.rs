@@ -25,7 +25,7 @@ pub enum VarDialog {
 	Delete { undelete: bool, all: bool, condition: String },
 	/// Read a text column as dates or numbers, into a new variable or
 	/// in place of the old one.
-	ChangeType { source: String, to_number: bool, result: String, replace: bool },
+	ChangeType { source: String, to_number: bool, result: String, replace: bool, serials: bool },
 	Recode { source: String, result: String, rows: Vec<[String; 3]>, other: String },
 	Table1 { vars: Vec<String>, by: String, median: bool, pvalue: bool },
 	Match { exposure: String, outcome: String, set: String },
@@ -54,6 +54,7 @@ impl VarDialog {
 				to_number: false,
 				result: String::new(),
 				replace: true,
+				serials: false,
 			},
 			"RECODE" => Self::Recode {
 				source: String::new(),
@@ -127,7 +128,7 @@ impl VarDialog {
 				let condition = need(condition, "Type which records, e.g. Age < 0")?;
 				Ok(format!("{word} {condition}"))
 			}
-			Self::ChangeType { source, to_number, result, replace } => {
+			Self::ChangeType { source, to_number, result, replace, serials } => {
 				let source = need(source, "Choose the variable to change")?;
 				let (kind, function) = if *to_number { ("NUMERIC", "TXTTONUM") } else { ("DATEFORMAT", "TXTTODATE") };
 				let new = if *replace {
@@ -142,6 +143,14 @@ impl VarDialog {
 					new = q(&new),
 					src = q(&source)
 				);
+				if *serials && !*to_number {
+					// Excel day numbers (45514) mixed in with typed dates
+					c.push_str(&format!(
+						"\nIF {new} = (.) THEN\n  ASSIGN {new} = EXCELDATE(TXTTONUM({src}))\nEND",
+						new = q(&new),
+						src = q(&source)
+					));
+				}
 				if *replace {
 					c.push_str(&format!("\nDROP {src}\nRENAME {new} TO {src}", src = q(&source), new = q(&new)));
 				}
@@ -279,7 +288,8 @@ impl VarDialog {
 					"Marks records as deleted: they are left out, and Undelete brings them back."
 				});
 			}
-			Self::ChangeType { source, to_number, result, replace } => {
+			Self::ChangeType { source, to_number, result, replace, serials } => {
+				*serials = has_serials(vars, source);
 				ui.label(tr("Variable"));
 				variable_combo(ui, "change-source", source, &vars.names(any), false);
 				ui.end_row();
@@ -432,6 +442,13 @@ fn insert_variable(ui: &mut egui::Ui, text: &mut String, vars: &Vars) {
 	});
 }
 
+/// Whether the shown values include Excel day numbers (45514 is 2024-08-11).
+fn has_serials(vars: &Vars, source: &str) -> bool {
+	vars.values_of(source.trim())
+		.iter()
+		.any(|v| v.trim().parse::<f64>().is_ok_and(|n| (10_000.0..80_000.0).contains(&n)))
+}
+
 /// How the first values would read: "18-Dec-17 → 2017-12-18", and which
 /// would become missing.
 fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str, to_number: bool) {
@@ -442,13 +459,18 @@ fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str, to_number: bool)
 	ui.label(tr("First values"));
 	ui.vertical(|ui| {
 		for v in values.iter().take(6) {
+			let number = v.trim().parse::<f64>().ok();
 			let read = if to_number {
-				v.trim().parse::<f64>().ok().map(|n| n.to_string())
+				number.map(|n| n.to_string())
 			} else {
-				epi_data::DateTime::parse(v).map(|t| {
-					let (y, m, d) = t.date().ymd();
-					format!("{y}-{m:02}-{d:02}")
-				})
+				epi_data::DateOrder::DayMonthYear
+					.read(v.split(' ').next().unwrap_or_default())
+					.or_else(|| epi_data::DateTime::parse(v).map(|t| t.date()))
+					.or_else(|| number.filter(|n| (10_000.0..80_000.0).contains(n)).map(|n| epi_data::Date { days: (n.floor() - 25_569.0) as i32 }))
+					.map(|d| {
+						let (y, m, d) = d.ymd();
+						format!("{y}-{m:02}-{d:02}")
+					})
 			};
 			let text = match read {
 				Some(r) => format!("{v}  →  {r}"),
@@ -496,7 +518,7 @@ mod tests {
 			Ok("ASSIGN Age = Age + 1".into())
 		);
 		assert_eq!(
-			cmd(VarDialog::ChangeType { source: "Onset Date".into(), to_number: false, result: String::new(), replace: true }),
+			cmd(VarDialog::ChangeType { source: "Onset Date".into(), to_number: false, result: String::new(), replace: true, serials: false }),
 			Ok("DEFINE [Onset Date_new] DATEFORMAT\nASSIGN [Onset Date_new] = TXTTODATE([Onset Date])\nDROP [Onset Date]\nRENAME [Onset Date_new] TO [Onset Date]".into())
 		);
 		assert_eq!(

@@ -73,6 +73,10 @@ fn dates_and_times() {
 	assert_eq!(at("TXTTODATE(T)", 0), Val::Date(Date::from_ymd(1990, 1, 15).unwrap()));
 	assert_eq!(at("TXTTODATE(T)", 1), Val::Date(Date::from_ymd(2024, 12, 25).unwrap()));
 	assert_eq!(at("TXTTODATE(\"no date\")", 0), Val::Missing);
+	// day first by default (the Display setting): 1 December, not 12 January
+	assert_eq!(at("TXTTODATE(\"1/12/2024\")", 0), Val::Date(Date::from_ymd(2024, 12, 1).unwrap()));
+	assert_eq!(at("TXTTODATE(\"28/11/2024\")", 0), Val::Date(Date::from_ymd(2024, 11, 28).unwrap()));
+	assert_eq!(at("TXTTODATE(\"18-Dec-17\")", 0), Val::Date(Date::from_ymd(2017, 12, 18).unwrap()));
 	assert_eq!(text("NUMTOTIME(13, 45, 10)", 0), "13:45:10");
 	assert_eq!(num("HOUR(TXTTODATE(\"2024-01-01 14:05:09\"))", 0), 14.0);
 	assert_eq!(num("MINUTE(TXTTODATE(\"2024-01-01 14:05:09\"))", 0), 5.0);
