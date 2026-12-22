@@ -1,0 +1,215 @@
+//! Provision a project database on the PostgreSQL server on this computer.
+
+mod interfaces;
+
+use super::{check_name, q, Project};
+use crate::db::Db;
+use crate::postgres_security::{is_tailscale_ip, stored_address};
+use crate::{vals, DataError};
+use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+use std::net::IpAddr;
+use std::path::Path;
+
+pub struct BaseSetup<'a> {
+	pub host: &'a str,
+	pub port: &'a str,
+	pub database: &'a str,
+	pub form: &'a str,
+	pub admin: &'a str,
+	pub admin_password: &'a str,
+	pub clinic: &'a str,
+	pub clinic_password: &'a str,
+}
+
+pub struct BaseAddress {
+	pub address: String,
+	pub already_set_up: bool,
+	pub loopback_only: bool,
+	pub needs_tls: bool,
+	pub has_network_address: bool,
+}
+
+pub fn is_local_host(host: &str) -> bool {
+	let host = host.trim().trim_matches(['[', ']']);
+	host.is_empty()
+		|| host.eq_ignore_ascii_case("localhost")
+		|| host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+impl BaseSetup<'_> {
+	pub fn run(&self) -> Result<BaseAddress, DataError> {
+		self.validate()?;
+		let host = self.host.trim().trim_matches(['[', ']']);
+		let host = if host.is_empty() || host.eq_ignore_ascii_case("localhost") {
+			"127.0.0.1"
+		} else {
+			host
+		};
+		let port = if self.port.trim().is_empty() {
+			5432
+		} else {
+			self.port.trim().parse::<u16>().ok().filter(|p| *p != 0).ok_or_else(
+				|| format_error("Enter a PostgreSQL port between 1 and 65535."),
+			)?
+		};
+		let maintenance = self.admin_address(host, port, "postgres");
+		let admin = Db::postgres(&maintenance)?;
+		// CREATE DATABASE runs outside a transaction. Serialize setup attempts
+		// for this database while the maintenance connection is open.
+		admin.rows(
+			"SELECT pg_advisory_lock(hashtext(?1)::bigint)::text",
+			&vals![format!("Sieben base {}", self.database)],
+		)?;
+		let project_url = self.admin_address(host, port, self.database);
+		let exists = admin
+			.row("SELECT 1 FROM pg_database WHERE datname = ?1", &vals![self.database])?
+			.is_some();
+		if exists {
+			let db = Db::postgres(&project_url)?;
+			if clinic_role(&db)?.as_deref() != Some(self.clinic) {
+				return Err(format_error("This database already exists. Use a new database name or the clinic login already set up for this base."));
+			}
+		} else {
+			self.create_project(&admin, &project_url)?;
+		}
+		base_address(&admin, self.database, self.clinic, port, exists)
+	}
+
+	fn validate(&self) -> Result<(), DataError> {
+		if !is_local_host(self.host) {
+			return Err(format_error(
+				"Set up the base on the computer where PostgreSQL runs.",
+			));
+		}
+		if [self.database, self.admin, self.clinic].iter().any(|name| {
+			name.trim().is_empty() || name.len() > 63 || name.contains('\0')
+		}) {
+			return Err(format_error("Enter a database name, an administrator name and a clinic login of up to 63 bytes each."));
+		}
+		if self.clinic_password.is_empty() || self.clinic_password.contains('\0') {
+			return Err(format_error("Enter a password for the clinic login."));
+		}
+		check_name(self.form).map_err(DataError::Format)
+	}
+
+	fn admin_address(&self, host: &str, port: u16, database: &str) -> String {
+		let url = address(host, port, self.admin, database);
+		let password = escaped(self.admin_password);
+		format!("{url}?sslmode=disable&options=-csearch_path%3Dpublic&password={password}")
+	}
+
+	fn create_project(&self, admin: &Db, url: &str) -> Result<(), DataError> {
+		if admin.row("SELECT 1 FROM pg_roles WHERE rolname = ?1", &vals![self.clinic])?
+			.is_some()
+		{
+			return Err(format_error(
+				"That PostgreSQL login already exists. Choose a new clinic login.",
+			));
+		}
+		let database = q(self.database);
+		admin.pg_batch(&format!("CREATE DATABASE {database} TEMPLATE template0"))?;
+		let created = Project::create_with(Path::new(url), self.database, |project| {
+			self.install_role(project)
+		});
+		if let Err(error) = created {
+			admin.pg_batch(&format!("DROP DATABASE {database} WITH (FORCE)"))?;
+			return Err(error);
+		}
+		Ok(())
+	}
+
+	fn install_role(&self, project: &mut Project) -> Result<(), DataError> {
+		let role = q(self.clinic);
+		let database = q(self.database);
+		let password = project
+			.db
+			.value("SELECT quote_literal(?1::text)", &vals![self.clinic_password])?
+			.text()
+			.ok_or_else(|| format_error("Enter a password for the clinic login."))?;
+		project.db.pg_batch(&format!("SET LOCAL password_encryption = 'scram-sha-256';
+			CREATE ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {password}"))?;
+		project.db.exec(
+			"INSERT INTO SiebenSettings (Name, Value) VALUES ('ClinicRole', ?1)",
+			&vals![self.clinic],
+		)?;
+		project.db.pg_batch(&format!("REVOKE ALL ON DATABASE {database} FROM PUBLIC;
+			GRANT CONNECT ON DATABASE {database} TO {role};
+			REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+			GRANT USAGE ON SCHEMA public TO {role};
+			GRANT SELECT ON ALL TABLES IN SCHEMA public TO {role};
+			ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {role};
+			GRANT INSERT, UPDATE, DELETE ON SiebenConflicts TO {role};"))?;
+		project.add_form(self.form)?;
+		Ok(())
+	}
+}
+
+fn format_error(description: &str) -> DataError {
+	DataError::Format(description.into())
+}
+
+fn clinic_role(db: &Db) -> Result<Option<String>, DataError> {
+	if !db.is_pg() || !db.has_table("SiebenSettings")? {
+		return Ok(None);
+	}
+	Ok(db.value("SELECT Value FROM SiebenSettings WHERE Name = 'ClinicRole'", &[])?.text())
+}
+
+impl Project {
+	pub(super) fn grant_clinic_record_access(
+		&self,
+		table: &str,
+		main: bool,
+	) -> Result<(), DataError> {
+		let Some(role) = clinic_role(&self.db)? else { return Ok(()) };
+		let role = q(&role);
+		let table = q(table);
+		self.db.pg_batch(&format!("GRANT INSERT, UPDATE ON {table} TO {role}"))?;
+		if main {
+			let sequence = self.db.value(
+				"SELECT pg_get_serial_sequence(?1, 'uniquekey')",
+				&vals![&table],
+			)?;
+			if let Some(sequence) = sequence.text() {
+				self.db.pg_batch(&format!(
+					"GRANT USAGE, SELECT ON SEQUENCE {sequence} TO {role}"
+				))?;
+			}
+		}
+		Ok(())
+	}
+}
+
+fn escaped(value: &str) -> String {
+	utf8_percent_encode(value, NON_ALPHANUMERIC).to_string()
+}
+
+fn address(host: &str, port: u16, user: &str, database: &str) -> String {
+	let host = if host.contains(':') { format!("[{host}]") } else { host.to_owned() };
+	format!("postgresql://{}@{host}:{port}/{}", escaped(user), escaped(database))
+}
+
+fn base_address(
+	admin: &Db,
+	database: &str,
+	clinic: &str,
+	port: u16,
+	already_set_up: bool,
+) -> Result<BaseAddress, DataError> {
+	let network = interfaces::network_address();
+	let host = network.map_or_else(|| "127.0.0.1".to_string(), |ip| ip.to_string());
+	let listening = admin.value("SHOW listen_addresses", &[])?.text().unwrap_or_default();
+	let loopback_only = listening.split(',').all(is_local_host);
+	let ssl = admin.value("SHOW ssl", &[])?.text();
+	Ok(BaseAddress {
+		address: stored_address(&address(&host, port, clinic, database)),
+		already_set_up,
+		loopback_only,
+		needs_tls: network.is_some_and(|ip| !is_tailscale_ip(ip))
+			&& ssl.as_deref() != Some("on"),
+		has_network_address: network.is_some(),
+	})
+}
+
+#[cfg(test)]
+mod tests;

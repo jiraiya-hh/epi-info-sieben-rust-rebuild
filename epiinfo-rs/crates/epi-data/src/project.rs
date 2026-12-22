@@ -896,6 +896,7 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 /// A field's lists as stored: (List, SourceTableName, column).
 type StoredLists = (Option<String>, Option<String>, Option<String>);
 
+pub mod base;
 mod keep;
 pub mod offline;
 mod package;
@@ -1238,6 +1239,7 @@ impl Project {
               FKEY TEXT, FirstSaveLogonName TEXT, FirstSaveTime TEXT, LastSaveLogonName TEXT, LastSaveTime TEXT);",
 			q(name)
 		))?;
+		self.grant_clinic_record_access(name, true)?;
 		tx.commit()?;
 		self.create_page(name, "Page 1")?;
 		self.form(name)
@@ -1269,6 +1271,7 @@ impl Project {
 			"CREATE TABLE {} (GlobalRecordId TEXT PRIMARY KEY);",
 			q(&table)
 		))?;
+		self.grant_clinic_record_access(&table, false)?;
 		// existing records get an (empty) row on the new page
 		self.db.exec(
 			&format!(
@@ -1691,6 +1694,7 @@ impl Project {
                   FKEY TEXT, FirstSaveLogonName TEXT, FirstSaveTime TEXT, LastSaveLogonName TEXT, LastSaveTime TEXT);",
 				q(&form.name)
 			))?;
+			self.grant_clinic_record_access(&form.name, true)?;
 		}
 		for page in &form.pages {
 			let table = form.page_table(page.page_id);
@@ -1710,6 +1714,7 @@ impl Project {
 				q(&table),
 				cols.join(", ")
 			))?;
+			self.grant_clinic_record_access(&table, false)?;
 			// a page table holds one row per record, as add_page makes it
 			self.db.exec(
 				&format!(

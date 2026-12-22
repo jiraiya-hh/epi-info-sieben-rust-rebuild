@@ -312,6 +312,18 @@ impl Db {
 		}
 	}
 
+	/// Run a PostgreSQL command that already uses PostgreSQL syntax.
+	pub(crate) fn pg_batch(&self, sql: &str) -> Result<(), DataError> {
+		match &mut *self.b.borrow_mut() {
+			Backend::Pg(client) => {
+				client.batch_execute(sql).map_err(DataError::Postgres)
+			}
+			Backend::Sqlite(_) => {
+				Err(DataError::Sql("This command requires PostgreSQL.".into()))
+			}
+		}
+	}
+
 	/// All rows of a query.
 	pub fn rows(&self, sql: &str, params: &[Val]) -> Result<Vec<Vec<Val>>, DataError> {
 		match &mut *self.b.borrow_mut() {

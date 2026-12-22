@@ -1051,3 +1051,23 @@ Leave blank to hide the sending hours.,Deje el campo vacío para ocultar el hora
 Open the shared project to edit sending hours.,Abra el proyecto compartido para editar el horario de envío.,review
 ✓ Encrypted by Tailscale,✓ Cifrado por Tailscale,review
 Tailscale encrypts the connection between these computers.,Tailscale cifra la conexión entre estos equipos.,review
+Set up this computer as the base,Configurar este equipo como base,review
+PostgreSQL administrator,Administrador de PostgreSQL,review
+Administrator password,Contraseña del administrador,review
+Clinic login,Usuario de la clínica,review
+Clinic password,Contraseña de la clínica,review
+Set up base,Configurar la base,review
+This base is already set up.,La base ya está configurada.,review
+The base project was created.,Se creó el proyecto de la base.,review
+Address to give clinics,Dirección para compartir con las clínicas,review
+Project address,Dirección del proyecto,review
+Connect this computer to the clinics’ network and run setup again to get its address.,Conecte este equipo a la red de las clínicas y repita la configuración para obtener su dirección.,review
+"In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect.","En postgresql.conf, agregue la dirección de red de la base a listen_addresses y reinicie PostgreSQL para que las clínicas puedan conectarse.",review
+"In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in.","En pg_hba.conf, permita el usuario y la base de datos desde la red de las clínicas con scram-sha-256 y recargue PostgreSQL para que puedan iniciar sesión.",review
+"For a LAN address, enable SSL in PostgreSQL or use Tailscale.","Para una dirección de red local, active SSL en PostgreSQL o use Tailscale.",review
+Enter a PostgreSQL port between 1 and 65535.,Introduzca un puerto de PostgreSQL entre 1 y 65535.,review
+This database already exists. Use a new database name or the clinic login already set up for this base.,Esta base de datos ya existe. Use otro nombre o el usuario de la clínica ya configurado para esta base.,review
+Set up the base on the computer where PostgreSQL runs.,Configure la base en el equipo que ejecuta PostgreSQL.,review
+"Enter a database name, an administrator name and a clinic login of up to 63 bytes each.","Introduzca un nombre de base de datos, un administrador y un usuario de clínica de hasta 63 bytes cada uno.",review
+Enter a password for the clinic login.,Introduzca una contraseña para el usuario de la clínica.,review
+That PostgreSQL login already exists. Choose a new clinic login.,Ese usuario de PostgreSQL ya existe. Elija un usuario nuevo para la clínica.,review

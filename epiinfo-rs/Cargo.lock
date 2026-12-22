@@ -1545,6 +1545,7 @@ dependencies = [
  "sha1",
  "tokio-postgres-rustls",
  "webpki-roots 1.0.12",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+mod base_setup;
 mod canvas;
 mod checkcode;
 mod checkcode_commands;
@@ -174,6 +175,7 @@ struct App {
 	first_form: String,
 	/// A shared project on a PostgreSQL server: the connect form.
 	server: Server,
+	base_setup: Option<base_setup::SetupDialog>,
 	/// The password for the server project open now (kept only in memory,
 	/// never shown or saved).
 	secret: Option<String>,
@@ -199,6 +201,7 @@ struct App {
 /// Where a shared project lives.
 #[derive(Default)]
 struct Server {
+	project_address: String,
 	security: Option<epi_data::postgres_security::Mode>,
 	certificate: Option<String>,
 	host: String,
@@ -389,6 +392,7 @@ impl App {
 				port: "5432".into(),
 				..Default::default()
 			},
+			base_setup: None,
 			secret: None,
 			pending: None,
 			import_from: String::new(),
@@ -2503,14 +2507,12 @@ Backup file: {}",
 			"Open an existing project that several people can enter into at once."
 		};
 		ui.label(egui::RichText::new(what).small().weak());
-		Self::server_fields(ui, &mut self.server);
-		let security = epi_ui::postgres::controls(ui, &self.server.url())
-			.and_then(|updated| epi_data::postgres_security::security(&updated).ok());
-		if let Some(options) = security {
-			self.server.security = Some(options.mode);
-			self.server.certificate = options.certificate;
-		}
-		let ready = !self.server.database.trim().is_empty();
+		let address = self.server_address_fields(ui, allow_create);
+		let ready = if address {
+			epi_data::db::is_url(self.server.project_address.trim())
+		} else {
+			!self.server.database.trim().is_empty()
+		};
 		let (mut open, mut make) = (false, false);
 		ui.horizontal(|ui| {
 			open = ui
@@ -2526,13 +2528,27 @@ Backup file: {}",
 					.clicked();
 			}
 		});
+		if allow_create {
+			self.base_setup_button(
+				ui,
+				ready && epi_data::project::check_name(self.first_form.trim())
+					.is_ok(),
+			);
+		}
 		if let Some(e) = &self.server.error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
 		}
 		if !open && !make {
 			return;
 		}
-		self.path = self.server.url();
+		self.path = if address {
+			let input = self.server.project_address.trim().to_string();
+			self.server.project_address =
+				epi_data::postgres_security::stored_address(&input);
+			input
+		} else {
+			self.server.url()
+		};
 		self.secret =
 			(!self.server.password.is_empty()).then(|| self.server.password.clone());
 		self.server.error = None;
@@ -2549,6 +2565,35 @@ Backup file: {}",
 				self.server.error = Some(self.status.clone());
 			}
 		}
+	}
+
+	/// Display either a pasted shared-project address or the individual fields.
+	fn server_address_fields(&mut self, ui: &mut egui::Ui, allow_create: bool) -> bool {
+		if !allow_create {
+			ui.horizontal(|ui| {
+				ui.label(tr("Project address"));
+				ui.text_edit_singleline(&mut self.server.project_address);
+			});
+		}
+		let address = !allow_create && !self.server.project_address.trim().is_empty();
+		if address {
+			ui.horizontal(|ui| {
+				ui.label(tr("Password"));
+				ui.add(egui::TextEdit::singleline(&mut self.server.password)
+					.password(true));
+			});
+			epi_ui::postgres::edit(ui, &mut self.server.project_address);
+		} else {
+			Self::server_fields(ui, &mut self.server);
+			if let Some(updated) = epi_ui::postgres::controls(ui, &self.server.url()) {
+				if let Ok(options) = epi_data::postgres_security::security(&updated)
+				{
+					self.server.security = Some(options.mode);
+					self.server.certificate = options.certificate;
+				}
+			}
+		}
+		address
 	}
 
 	fn server_fields(ui: &mut egui::Ui, sv: &mut Server) {
@@ -4460,7 +4505,8 @@ impl App {
 		}
 		let message_open = !self.cc_dialogs.is_empty()
 			|| self.record_import.is_some()
-			|| self.offline.dialog_open();
+			|| self.offline.dialog_open()
+			|| self.base_setup.is_some();
 		if message_open {
 			ui.disable();
 		}
@@ -4508,6 +4554,7 @@ impl App {
 		self.merge_window(&ctx);
 		self.record_import_window(&ctx);
 		self.offline_window(&ctx);
+		self.base_setup_window(&ctx);
 		self.package_export_window(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
