@@ -2,6 +2,9 @@
 
 mod design;
 mod log;
+mod preview;
+
+pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 
 use super::{new_guid, now_text, q, Form, Project};
 use crate::db::{Db, Val};

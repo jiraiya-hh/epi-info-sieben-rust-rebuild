@@ -4,22 +4,54 @@ use crate::DataError;
 use std::collections::BTreeMap;
 
 pub(super) const SCHEMA: &str = "CREATE TABLE SiebenSendLog (
-	GlobalRecordId TEXT PRIMARY KEY, Agreed TEXT, Attempted TEXT, NeedsCheck INTEGER NOT NULL DEFAULT 0)";
+	GlobalRecordId TEXT PRIMARY KEY, Agreed TEXT, Attempted TEXT, NeedsCheck INTEGER NOT NULL DEFAULT 0, Batch TEXT)";
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Record {
 	pub(super) status: i64,
 	pub(super) saved_at: Option<String>,
+	pub(super) fkey: Option<String>,
 	pub(super) answers: BTreeMap<String, Val>,
 }
 
-pub(super) fn read_records(db: &Db, form: &Form) -> Result<BTreeMap<String, Record>, DataError> {
+type Records = BTreeMap<String, Record>;
+
+pub(super) fn read_records(db: &Db, form: &Form) -> Result<Records, DataError> {
+	read_batch(db, form, "", &[], false)
+}
+
+pub(super) fn read_selected(
+	db: &Db,
+	form: &Form,
+	ids: impl Iterator<Item = String>,
+	lock: bool,
+) -> Result<Records, DataError> {
+	let ids: Vec<_> = ids.map(Val::Text).collect();
+	let mut records = Records::new();
+	for params in ids.chunks(400) {
+		let marks =
+			(1..=params.len()).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+		let filter = format!("WHERE GlobalRecordId IN ({marks})");
+		records.extend(read_batch(db, form, &filter, params, lock)?);
+	}
+	Ok(records)
+}
+
+fn read_batch(
+	db: &Db,
+	form: &Form,
+	filter: &str,
+	params: &[Val],
+	lock: bool,
+) -> Result<Records, DataError> {
+	let locking = if lock { " FOR UPDATE" } else { "" };
 	let rows = db.rows(
 		&format!(
-			"SELECT GlobalRecordId, COALESCE(RECSTATUS, 1), LastSaveTime FROM {}",
+			"SELECT GlobalRecordId, COALESCE(RECSTATUS, 1), LastSaveTime, NULLIF(FKEY, '') FROM {} \
+		{filter} ORDER BY GlobalRecordId{locking}",
 			q(&form.name)
 		),
-		&[],
+		params,
 	)?;
 	let mut records: BTreeMap<_, _> = rows
 		.into_iter()
@@ -31,6 +63,7 @@ pub(super) fn read_records(db: &Db, form: &Form) -> Result<BTreeMap<String, Reco
 					saved_at: r[2]
 						.text()
 						.filter(|time| !time.trim().is_empty()),
+					fkey: r[3].text(),
 					answers: BTreeMap::new(),
 				},
 			)
@@ -60,4 +93,62 @@ pub(super) fn read_records(db: &Db, form: &Form) -> Result<BTreeMap<String, Reco
 		}
 	}
 	Ok(records)
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct LogEntry {
+	pub(super) agreed: Option<Record>,
+	pub(super) attempted: Option<Record>,
+	pub(super) needs_check: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct Pending {
+	pub(super) id: String,
+	pub(super) local: Record,
+	pub(super) log: LogEntry,
+}
+
+impl Record {
+	pub(super) fn same_answers(&self, other: &Self) -> bool {
+		self.status == other.status
+			&& self.fkey == other.fkey
+			&& self.answers == other.answers
+	}
+}
+
+pub(super) fn pending(db: &Db, form: &Form) -> Result<Vec<Pending>, DataError> {
+	let mut history = BTreeMap::new();
+	for row in db.rows(
+		"SELECT GlobalRecordId, Agreed, Attempted, NeedsCheck FROM SiebenSendLog",
+		&[],
+	)? {
+		history.insert(
+			txt(&row[0]),
+			LogEntry {
+				agreed: decode(&row[1])?,
+				attempted: decode(&row[2])?,
+				needs_check: row[3].int() == Some(1),
+			},
+		);
+	}
+	let mut pending = Vec::new();
+	for (id, local) in read_records(db, form)? {
+		let log = history.remove(&id).unwrap_or_default();
+		let unchanged = log.agreed.as_ref().is_some_and(|base| base.same_answers(&local));
+		if local.status != 0 && (!unchanged || log.attempted.is_some() || log.needs_check) {
+			pending.push(Pending { id, local, log });
+		}
+	}
+	Ok(pending)
+}
+
+fn decode(value: &Val) -> Result<Option<Record>, DataError> {
+	value.text()
+		.map(|text| {
+			serde_json::from_str(&text).map_err(|_| {
+				DataError::Format("The local send log could not be read.".into())
+			})
+		})
+		.transpose()
 }

@@ -25,7 +25,7 @@ impl Design {
 			("metaViews", "ViewId"),
 			("metaPages", "Position, PageId"),
 			("metaFields", "PageId, TabIndex, FieldId"),
-			("metaRules", "FieldName, Kind"),
+			("metaRules", "lower(FieldName), Kind"),
 		] {
 			if name != "metaRules" || project.db.has_table(name)? {
 				let sql = format!(
