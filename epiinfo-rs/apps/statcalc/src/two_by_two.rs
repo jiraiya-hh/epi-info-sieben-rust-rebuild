@@ -6,7 +6,10 @@ use eframe::egui::{self, Align, Layout, RichText};
 use epi_stats::stratified::{analyze, StratifiedResults};
 use epi_stats::table2x2::Estimate;
 use epi_stats::{TwoByTwo, TwoByTwoResults};
+use epi_ui::fonts::{SPACE, SPACE_L, SPACE_S};
 use epi_ui::lang::tr;
+
+use crate::result_export::ResultExport;
 
 pub struct TwoByTwoPanel {
 	/// Cells as typed, a, b, c, d, one array per stratum.
@@ -52,13 +55,39 @@ impl TwoByTwoPanel {
 		Ok(out)
 	}
 
-	pub fn ui(&mut self, ui: &mut egui::Ui) {
-		ui.add_space(8.0);
+	pub fn ui(&mut self, ui: &mut egui::Ui, export: &mut ResultExport, menu_example: bool) {
+		const INPUT_WIDTH: f32 = 320.0;
+		const RESULT_WIDTH: f32 = 584.0;
+
+		ui.add_space(SPACE);
 		ui.heading(tr("Tables (2 x 2 x N)"));
 		ui.label(tr("Counts of people by exposure and outcome, in one or more strata. Results update as you type."));
-		ui.add_space(12.0);
+		ui.add_space(SPACE_L);
 
-		ui.horizontal(|ui| {
+		let width = ui.available_width();
+		if width >= INPUT_WIDTH + SPACE_L + RESULT_WIDTH {
+			ui.scope(|ui| {
+				ui.spacing_mut().item_spacing.x = SPACE_L;
+				ui.horizontal_top(|ui| {
+					ui.vertical(|ui| {
+						ui.set_width(INPUT_WIDTH);
+						self.inputs(ui);
+					});
+					ui.vertical(|ui| {
+						ui.set_width(width - INPUT_WIDTH - SPACE_L);
+						self.result_zone(ui, export, menu_example);
+					});
+				});
+			});
+		} else {
+			self.inputs(ui);
+			ui.add_space(SPACE_L);
+			self.result_zone(ui, export, menu_example);
+		}
+	}
+
+	fn inputs(&mut self, ui: &mut egui::Ui) {
+		ui.horizontal_wrapped(|ui| {
 			ui.label(tr("Confidence level:"));
 			for c in [0.90, 0.95, 0.99] {
 				epi_ui::radio_value(
@@ -68,7 +97,8 @@ impl TwoByTwoPanel {
 					format!("{:.0}%", c * 100.0),
 				);
 			}
-			ui.add_space(24.0);
+		});
+		ui.horizontal_wrapped(|ui| {
 			if epi_ui::primary_button(ui, tr("Example"))
 				.on_hover_text("One table: 46, 29, 17, 33")
 				.clicked()
@@ -82,30 +112,48 @@ impl TwoByTwoPanel {
 				*self = Self { confidence: self.confidence, ..Default::default() };
 			}
 		});
-		ui.add_space(12.0);
+		ui.add_space(SPACE_L);
 
-		let parsed: Vec<Result<[f64; 4], String>> =
-			self.strata.iter().map(Self::parsed).collect();
 		let multi = self.strata.len() > 1;
 		let mut remove = None;
-		ui.horizontal_wrapped(|ui| {
+		egui::ScrollArea::horizontal().auto_shrink([false, true]).show(ui, |ui| {
 			for (k, cells) in self.strata.iter_mut().enumerate() {
-				if stratum_input(ui, k, cells, parsed[k].as_ref().ok(), multi) {
+				if k > 0 {
+					ui.add_space(SPACE_L);
+				}
+				let parsed = Self::parsed(cells).ok();
+				if stratum_input(ui, k, cells, parsed.as_ref(), multi) {
 					remove = Some(k);
 				}
-				ui.add_space(24.0);
 			}
 		});
 		if let Some(k) = remove {
 			self.strata.remove(k);
-			return;
 		}
-		ui.add_space(8.0);
+		ui.add_space(SPACE_L);
 		if ui.button(tr("Add stratum")).clicked() {
 			self.strata.push(Default::default());
 		}
-		ui.add_space(16.0);
+	}
 
+	fn result_zone(&self, ui: &mut egui::Ui, export: &mut ResultExport, menu_example: bool) {
+		ui.horizontal(|ui| {
+			ui.with_layout(Layout::right_to_left(Align::Center), |ui| export.buttons(ui));
+		});
+		ui.add_space(SPACE_L);
+		let area = egui::ScrollArea::horizontal().auto_shrink([false, true]).show(ui, |ui| {
+			ui.scope(|ui| self.show_results(ui))
+		});
+		export.menu(
+			&area.inner.response,
+			area.inner.response.rect.intersect(area.inner_rect),
+			menu_example,
+		);
+	}
+
+	fn show_results(&self, ui: &mut egui::Ui) {
+		let parsed: Vec<_> = self.strata.iter().map(Self::parsed).collect();
+		let multi = self.strata.len() > 1;
 		if let Some((k, msg)) = parsed.iter().enumerate().find_map(|(k, p)| match p {
 			Err(m) if !m.is_empty() => Some((k, m.clone())),
 			_ => None,
@@ -158,12 +206,12 @@ impl TwoByTwoPanel {
 }
 
 fn input_grid(ui: &mut egui::Ui, k: usize, cells: &mut [String; 4], parsed: Option<&[f64; 4]>) {
-	let cell_w = 80.0;
-	egui::Grid::new(("cells", k)).spacing([10.0, 8.0]).show(ui, |ui| {
+	let cell_w = 72.0;
+	egui::Grid::new(("cells", k)).spacing([SPACE, SPACE]).show(ui, |ui| {
 		ui.label("");
-		ui.label(RichText::new(tr("Outcome +")).strong());
-		ui.label(RichText::new(tr("Outcome −")).strong());
-		ui.label(RichText::new(tr("Total")).strong());
+		right(ui, RichText::new(tr("Outcome +")).strong());
+		right(ui, RichText::new(tr("Outcome −")).strong());
+		right(ui, RichText::new(tr("Total")).strong());
 		ui.end_row();
 
 		for (row, name) in [(0, tr("Exposed +")), (1, tr("Exposed −"))] {
@@ -175,14 +223,14 @@ fn input_grid(ui: &mut egui::Ui, k: usize, cells: &mut [String; 4], parsed: Opti
 					.align(egui::Align2::RIGHT_CENTER)
 					.hint_text(["a", "b", "c", "d"][i]));
 			}
-			ui.label(total(parsed.map(|c| c[row * 2] + c[row * 2 + 1])));
+			right(ui, total(parsed.map(|c| c[row * 2] + c[row * 2 + 1])));
 			ui.end_row();
 		}
 
 		ui.label(RichText::new(tr("Total")).strong());
-		ui.label(total(parsed.map(|c| c[0] + c[2])));
-		ui.label(total(parsed.map(|c| c[1] + c[3])));
-		ui.label(total(parsed.map(|c| c.iter().sum())));
+		right(ui, total(parsed.map(|c| c[0] + c[2])));
+		right(ui, total(parsed.map(|c| c[1] + c[3])));
+		right(ui, total(parsed.map(|c| c.iter().sum())));
 		ui.end_row();
 	});
 }
@@ -191,10 +239,10 @@ fn input_grid(ui: &mut egui::Ui, k: usize, cells: &mut [String; 4], parsed: Opti
 fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 	let pct = (r.crude.confidence * 100.0).round();
 	epi_ui::section(ui, tr("Summary: crude and adjusted"));
-	ui.add_space(4.0);
+	ui.add_space(SPACE_S);
 	egui::Grid::new("strata_summary")
 		.striped(true)
-		.spacing([24.0, 6.0])
+		.spacing([SPACE_L, SPACE_S])
 		.min_col_width(80.0)
 		.show(ui, |ui| {
 			ui.label("");
@@ -249,10 +297,10 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 			);
 		});
 
-	ui.add_space(12.0);
+	ui.add_space(SPACE_L);
 	egui::Grid::new("strata_tests")
 		.striped(true)
-		.spacing([24.0, 6.0])
+		.spacing([SPACE_L, SPACE_S])
 		.min_col_width(80.0)
 		.show(ui, |ui| {
 			ui.label("");
@@ -273,7 +321,7 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 	if let (Some(c), Some(a)) = (r.crude.odds_ratio.value, r.mh_odds_ratio.value) {
 		if c.is_finite() && a.is_finite() && a > 0.0 {
 			let change = (c / a - 1.0) * 100.0;
-			ui.add_space(8.0);
+			ui.add_space(SPACE);
 			ui.label(RichText::new(format!(
 					"The crude odds ratio is {:.0}% {} the adjusted one. A change of more than \
 					 about 10–20% suggests the stratifying variable confounds the association.",
@@ -283,7 +331,7 @@ fn summary(ui: &mut egui::Ui, r: &StratifiedResults) {
 			.weak());
 		}
 	}
-	ui.add_space(12.0);
+	ui.add_space(SPACE_L);
 }
 
 fn bold_row(ui: &mut egui::Ui, name: &str, e: &Estimate, method: &str) {
@@ -304,8 +352,8 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	let pct = (r.confidence * 100.0).round();
 
 	epi_ui::section(ui, tr("Measures of association"));
-	ui.add_space(4.0);
-	egui::Grid::new("estimates").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
+	ui.add_space(SPACE_S);
+	egui::Grid::new("estimates").striped(true).spacing([SPACE_L, SPACE_S]).min_col_width(80.0).show(
 		ui,
 		|ui| {
 			ui.label("");
@@ -353,12 +401,12 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 		},
 	);
 
-	ui.add_space(16.0);
+	ui.add_space(SPACE_L);
 	epi_ui::section(ui, tr("Statistical tests"));
-	ui.add_space(4.0);
+	ui.add_space(SPACE_S);
 	tests_grid(ui, r);
 
-	ui.add_space(12.0);
+	ui.add_space(SPACE_L);
 	if r.exact.is_none() {
 		ui.label(RichText::new(tr(
 			"Exact tests are not computed: a row or column is empty.",
@@ -384,7 +432,7 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 
 /// Chi-square, mid-p and Fisher tests for one 2 x 2 table.
 fn tests_grid(ui: &mut egui::Ui, r: &TwoByTwoResults) {
-	egui::Grid::new("tests").striped(true).spacing([24.0, 6.0]).min_col_width(80.0).show(
+	egui::Grid::new("tests").striped(true).spacing([SPACE_L, SPACE_S]).min_col_width(80.0).show(
 		ui,
 		|ui| {
 			ui.label("");

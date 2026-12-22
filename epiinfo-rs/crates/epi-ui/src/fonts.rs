@@ -361,6 +361,23 @@ mod warm_tests {
 
 const SIZES: [(&str, f32); 3] = [("Normal", 1.0), ("Large", 1.2), ("Larger", 1.4)];
 
+const THEMES: [(&str, egui::ThemePreference); 3] = [
+	("light", egui::ThemePreference::Light),
+	("dark", egui::ThemePreference::Dark),
+	("auto", egui::ThemePreference::System),
+];
+
+/// Apply the shared Display choice unless this launch specifies a theme.
+pub fn load_theme(ctx: &egui::Context, override_theme: Option<egui::ThemePreference>) {
+	let theme = override_theme.or_else(|| {
+		let saved = std::fs::read_to_string(crate::settings::dir()?.join("theme")).ok()?;
+		THEMES.iter().find(|(key, _)| *key == saved.trim()).map(|(_, theme)| *theme)
+	});
+	if let Some(theme) = theme {
+		ctx.set_theme(theme);
+	}
+}
+
 pub fn display_menu(ui: &mut egui::Ui) {
 	ui.menu_button(crate::lang::tr("Display"), display_controls);
 }
@@ -368,15 +385,15 @@ pub fn display_menu(ui: &mut egui::Ui) {
 pub(crate) fn display_controls(ui: &mut egui::Ui) {
 	use crate::lang::tr;
 	ui.label(tr("Theme"));
-	for (name, theme) in [
-		(tr("Light"), egui::ThemePreference::Light),
-		(tr("Dark"), egui::ThemePreference::Dark),
-		(tr("Auto"), egui::ThemePreference::System),
-	] {
+	for ((key, theme), name) in THEMES.into_iter().zip([tr("Light"), tr("Dark"), tr("Auto")]) {
 		if ui.selectable_label(ui.ctx().options(|o| o.theme_preference == theme), name)
 			.clicked()
 		{
 			ui.ctx().set_theme(theme);
+			if let Some(dir) = crate::settings::dir() {
+				let _ = std::fs::create_dir_all(&dir)
+					.and_then(|_| std::fs::write(dir.join("theme"), key));
+			}
 		}
 	}
 	let mut high =

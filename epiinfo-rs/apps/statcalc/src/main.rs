@@ -18,6 +18,7 @@ mod two_by_two;
 mod widgets;
 
 use eframe::egui;
+use epi_ui::fonts::{SPACE, SPACE_L};
 use epi_ui::lang::tr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -187,9 +188,9 @@ impl eframe::App for StatCalcApp {
 		epi_ui::report::bar(ui, "statcalc");
 		self.screenshot_step(&ui.ctx().clone());
 		egui::Panel::top("app-bar").show(ui, |ui| {
-			ui.add_space(6.0);
+			ui.add_space(SPACE);
 			epi_ui::app_bar(ui, "StatCalc", |_| {});
-			ui.add_space(4.0);
+			ui.add_space(SPACE);
 		});
 		if let Some(panel) = &mut self.anthstat {
 			egui::CentralPanel::default().show(ui, |ui| {
@@ -197,9 +198,9 @@ impl eframe::App for StatCalcApp {
 			});
 			return;
 		}
-		egui::Panel::left("menu").resizable(false).exact_size(230.0).show(ui, |ui| {
+		egui::Panel::left("menu").resizable(false).exact_size(230.0).show_separator_line(false).show(ui, |ui| {
 			egui::ScrollArea::vertical().show(ui, |ui| {
-				ui.add_space(8.0);
+				ui.add_space(SPACE);
 				calculator_list(ui, &mut self.current);
 			});
 		});
@@ -215,10 +216,16 @@ impl eframe::App for StatCalcApp {
 				epi_ui::fonts::sample(ui);
 				return;
 			}
+			if self.current == Calculator::TwoByTwo {
+				egui::ScrollArea::vertical().show(ui, |ui| {
+					self.two_by_two.ui(ui, &mut self.result_export, self.result_menu_example);
+				});
+				return;
+			}
 			self.result_export.buttons(ui);
 			let calculator = ui.scope(|ui| {
 				egui::ScrollArea::vertical().show(ui, |ui| match self.current {
-					Calculator::TwoByTwo => self.two_by_two.ui(ui),
+					Calculator::TwoByTwo => unreachable!(),
 					Calculator::PopulationSurvey => {
 						self.population_survey.ui(ui)
 					}
@@ -247,7 +254,7 @@ fn calculator_list(ui: &mut egui::Ui, current: &mut Calculator) {
 	for calc in Calculator::ALL {
 		if calc.group() != group {
 			group = calc.group();
-			ui.add_space(12.0);
+			ui.add_space(SPACE_L);
 			epi_ui::section(ui, egui::RichText::new(group).weak());
 			ui.separator();
 		}
@@ -315,9 +322,7 @@ fn main() -> eframe::Result {
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
-			if let Some(t) = theme {
-				cc.egui_ctx.set_theme(t);
-			}
+			epi_ui::fonts::load_theme(&cc.egui_ctx, theme);
 			let mut app = StatCalcApp::new(shot, start, nutrition);
 			if strata_example {
 				app.two_by_two.fill_strata_example();
