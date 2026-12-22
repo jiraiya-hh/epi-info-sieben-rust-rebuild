@@ -1,0 +1,153 @@
+use super::design::{check_supported, Design};
+use super::log::{self, Record};
+use super::preview::{matching_form, server_outcome};
+use super::{encode, sending_hours, SendOutcome};
+use crate::db::Val;
+use crate::project::{comment_code, q, FieldDef, FieldType, Form, Project};
+use crate::{vals, DataError};
+use std::path::Path;
+
+impl Project {
+	/// Replace an offline form's design while preserving its records and send history.
+	pub fn update_offline_form(
+		&self,
+		password: Option<&str>,
+		backup: &Path,
+	) -> Result<SendOutcome<bool>, DataError> {
+		server_outcome(self.update_form_from_server(password, backup))
+	}
+
+	fn update_form_from_server(
+		&self,
+		password: Option<&str>,
+		backup: &Path,
+	) -> Result<SendOutcome<bool>, DataError> {
+		let source = self.require_offline_source()?;
+		let server = source.connect(password)?;
+		let _snapshot = server.db.begin()?;
+		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		if !server.form_names()?.contains(&source.form) {
+			return Ok(SendOutcome::FormChanged);
+		}
+		let next = server.load_form(&source.form)?;
+		check_supported(&server, &next)?;
+		let design = Design::read(&server, &next)?;
+		let fingerprint = design.fingerprint()?;
+		if fingerprint == source.fingerprint {
+			return Ok(SendOutcome::Ready(false));
+		}
+		self.backup_to(backup)?;
+		let tx = self.db.begin()?;
+		let Some(old) = matching_form(self, &source)? else {
+			return Ok(SendOutcome::LocalFormChanged);
+		};
+		if self.form_names()? != [source.form.clone()]
+			|| self.offline_source()?.as_ref() != Some(&source)
+		{
+			return Ok(SendOutcome::LocalFormChanged);
+		}
+		let records = match migrate_answers(self, &old, &next)? {
+			Contents::Compatible(records) => records,
+			Contents::Incompatible(field) => {
+				return Ok(SendOutcome::IncompatibleForm(field))
+			}
+		};
+		Design::read(self, &old)?.remove(self)?;
+		for page in &old.pages {
+			self.db.batch(&format!("DROP TABLE {}", q(&old.page_table(page.page_id))))?;
+		}
+		design.install(self)?;
+		for (id, record) in records {
+			super::send::write_answers(self, &next, &id, None, &record)?;
+		}
+		self.db.exec(
+			"UPDATE SiebenOfflineSource SET Fingerprint = ?1, SendingHours = ?2",
+			&vals![fingerprint, sending_hours(&server.db)?],
+		)?;
+		tx.commit()?;
+		Ok(SendOutcome::Ready(true))
+	}
+}
+
+enum Contents {
+	Compatible(Vec<(String, Record)>),
+	Incompatible(String),
+}
+
+fn migrate_answers(project: &Project, old: &Form, next: &Form) -> Result<Contents, DataError> {
+	let mut records: Vec<_> = log::read_records(&project.db, old)?.into_iter().collect();
+	for (_, record) in &mut records {
+		if let Err(field) = project_answers(record, old, next) {
+			return Ok(Contents::Incompatible(field));
+		}
+	}
+	let history = project
+		.db
+		.rows("SELECT GlobalRecordId, Agreed, Attempted FROM SiebenSendLog", &[])?;
+	for row in history {
+		let mut agreed = log::decode(&row[1])?;
+		let mut attempted = log::decode(&row[2])?;
+		for record in [&mut agreed, &mut attempted].into_iter().flatten() {
+			if let Err(field) = project_answers(record, old, next) {
+				return Ok(Contents::Incompatible(field));
+			}
+		}
+		project.db.exec("UPDATE SiebenSendLog SET Agreed = ?1, Attempted = ?2 WHERE GlobalRecordId = ?3",
+			&vals![agreed.as_ref().map(encode).transpose()?, attempted.as_ref().map(encode).transpose()?, row[0].clone()])?;
+	}
+	Ok(Contents::Compatible(records))
+}
+
+fn project_answers(record: &mut Record, old: &Form, next: &Form) -> Result<(), String> {
+	for (name, value) in &record.answers {
+		if matches!(value, Val::Null) {
+			continue;
+		}
+		let compatible =
+			old.field(name).zip(next.field(name)).is_some_and(|(before, after)| {
+				before.field_id == after.field_id
+					&& before.def.name == after.def.name
+					&& before.def.kind == after.def.kind
+					&& same_meaning(&before.def, &after.def, value)
+			});
+		if !compatible {
+			return Err(name.clone());
+		}
+	}
+	let mut answers = std::mem::take(&mut record.answers);
+	record.answers = next
+		.fields
+		.iter()
+		.filter(|field| field.def.kind.has_data())
+		.map(|field| {
+			let name = &field.def.name;
+			(name.clone(), answers.remove(name).unwrap_or(Val::Null))
+		})
+		.collect();
+	Ok(())
+}
+
+fn same_meaning(before: &FieldDef, after: &FieldDef, value: &Val) -> bool {
+	let text = value.text().unwrap_or_default();
+	match before.kind {
+		FieldType::Option => {
+			let choice = |choices: &[String]| {
+				value.int()
+					.and_then(|i| usize::try_from(i).ok())
+					.and_then(|i| choices.get(i))
+					.cloned()
+			};
+			choice(&before.choices) == choice(&after.choices)
+		}
+		FieldType::CommentLegal => {
+			let choice = |choices: &[String]| {
+				choices.iter().find(|choice| comment_code(choice) == text).cloned()
+			};
+			choice(&before.choices) == choice(&after.choices)
+		}
+		FieldType::LegalValues => {
+			before.choices.contains(&text) == after.choices.contains(&text)
+		}
+		_ => true,
+	}
+}

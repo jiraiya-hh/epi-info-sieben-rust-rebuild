@@ -217,19 +217,30 @@ pub(super) fn write_record(
 		server.db.exec(&format!("UPDATE {} SET LastSaveLogonName = ?1, LastSaveTime = ?2, RECSTATUS = ?4 WHERE GlobalRecordId = ?3", q(&form.name)),
 			&vals![who, &attempt.saved_at, id, attempt.status])?;
 	}
+	write_answers(server, form, id, base, attempt)?;
+	Ok(true)
+}
+
+pub(super) fn write_answers(
+	project: &Project,
+	form: &Form,
+	id: &str,
+	base: Option<&Record>,
+	record: &Record,
+) -> Result<(), DataError> {
 	for page in &form.pages {
 		let mut values = vec![Val::from(id)];
 		let mut sets = Vec::new();
 		for field in form.fields.iter().filter(|field| field.page_id == page.page_id) {
 			let name = &field.def.name;
-			let Some(value) = attempt.answers.get(name) else { continue };
+			let Some(value) = record.answers.get(name) else { continue };
 			if base.and_then(|record| record.answers.get(name)) != Some(value) {
 				values.push(value.clone());
 				sets.push(format!("{} = ?{}", q(name), values.len()));
 			}
 		}
 		if !sets.is_empty() {
-			let updated = server.db.exec(
+			let updated = project.db.exec(
 				&format!(
 					"UPDATE {} SET {} WHERE GlobalRecordId = ?1",
 					q(&form.page_table(page.page_id)),
@@ -239,12 +250,12 @@ pub(super) fn write_record(
 			)?;
 			if updated != 1 {
 				return Err(DataError::Format(format!(
-					"Record {id} is missing a page on the server."
+					"Record {id} is missing a page."
 				)));
 			}
 		}
 	}
-	Ok(true)
+	Ok(())
 }
 
 fn store_conflict(

@@ -23,6 +23,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Preview new and changed records before backing up and sending them. The copy shows the base’s sending hours and keeps records pending when the server is unreachable.
 - The server keeps its own version of conflicting records and saves both versions for the base to review.
 - Review conflicting clinic records side by side in Enter and choose which version to keep.
+- Update a local form from the server with a backup while keeping its records and pending edits.
 
 - PostgreSQL connections to another computer use rustls encryption by default and stop if the server refuses encryption. Localhost and Unix sockets keep their local defaults.
 - Use **Security** in Create Forms, Enter, Analysis and Dashboard to choose encryption and, if needed, a server certificate check.

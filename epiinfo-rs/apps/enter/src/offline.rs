@@ -22,7 +22,8 @@ pub struct Offline {
 
 enum Dialog {
 	Copy(LocalCopy),
-	Password,
+	Password { update: bool },
+	Update,
 	Preview(SendPreview),
 	Conflicts(conflicts::Reports),
 }
@@ -32,14 +33,19 @@ impl Offline {
 		self.dialog.is_some()
 	}
 
-	fn receive<T>(&mut self, outcome: Result<SendOutcome<T>, DataError>) -> Option<T> {
+	fn receive<T>(
+		&mut self,
+		outcome: Result<SendOutcome<T>, DataError>,
+		update: bool,
+	) -> Option<T> {
 		self.message.clear();
 		self.unreachable = false;
 		match outcome {
 			Ok(SendOutcome::Ready(value)) => return Some(value),
 			Ok(SendOutcome::NotReachable) => self.unreachable = true,
-			Ok(SendOutcome::PasswordRequired) => self.dialog = Some(Dialog::Password),
+			Ok(SendOutcome::PasswordRequired) => self.dialog = Some(Dialog::Password { update }),
 			Ok(SendOutcome::FormChanged) => self.message = tr("The form changed on the server").into(),
+			Ok(SendOutcome::IncompatibleForm(field)) => self.message = tr("A change to {field} could alter saved answers. Ask the base for help.").replace("{field}", &field),
 			Ok(SendOutcome::LocalFormChanged) => self.message = tr("The local form has changed.").into(),
 			Ok(SendOutcome::PreviewChanged) => self.message =
 				tr("Records changed since the preview. Preview them again before sending.").into(),
@@ -95,6 +101,9 @@ impl App {
 			{
 				self.preview_offline_send();
 			}
+			if ui.small_button(tr("Update the local form")).clicked() {
+				self.offline.dialog = Some(Dialog::Update);
+			}
 			if let Some(hours) = self
 				.offline
 				.source
@@ -144,9 +153,12 @@ impl App {
 				ui.set_width(440.0);
 				match &mut dialog {
 					Dialog::Copy(choice) => copy_dialog(ui, choice),
-					Dialog::Password => {
-						password_dialog(ui, &mut self.offline.password)
-					}
+					Dialog::Password { update } => password_dialog(
+						ui,
+						&mut self.offline.password,
+						*update,
+					),
+					Dialog::Update => update_dialog(ui),
 					Dialog::Preview(preview) => send_dialog(ui, preview),
 					Dialog::Conflicts(_) => unreachable!(),
 				}
@@ -160,7 +172,10 @@ impl App {
 			record_import::Action::KeepOpen => self.offline.dialog = Some(dialog),
 			record_import::Action::Apply => match dialog {
 				Dialog::Copy(choice) => self.choose_copy_file(ctx, choice),
-				Dialog::Password => self.preview_offline_send(),
+				Dialog::Password { update: false } => self.preview_offline_send(),
+				Dialog::Password { update: true } | Dialog::Update => {
+					self.update_offline_form()
+				}
 				Dialog::Preview(preview) => self.apply_offline_send(&preview),
 				Dialog::Conflicts(_) => unreachable!(),
 			},
@@ -207,8 +222,40 @@ impl App {
 		let Some(entry) = &self.entry else { return };
 		let result = entry.project.preview_send(Some(&self.offline.password));
 		self.refresh_offline();
-		if let Some(preview) = self.offline.receive(result) {
+		if let Some(preview) = self.offline.receive(result, false) {
 			self.offline.dialog = Some(Dialog::Preview(preview));
+		}
+	}
+
+	fn update_offline_form(&mut self) {
+		if !self.save_current() {
+			return;
+		}
+		let backup = record_import::backup_path(
+			&self.backup_dir(),
+			&self.dated_name("before-form-update"),
+		);
+		let Some(entry) = &mut self.entry else { return };
+		let result = entry
+			.project
+			.update_offline_form(Some(&self.offline.password), &backup)
+			.and_then(|outcome| {
+				if outcome == SendOutcome::Ready(true) {
+					entry.reload()?;
+				}
+				Ok(outcome)
+			});
+		if backup.is_file() {
+			self.backup_age = Some(Some(0));
+		}
+		self.refresh_offline();
+		if let Some(updated) = self.offline.receive(result, true) {
+			self.offline.message = tr(if updated {
+				"The local form was updated."
+			} else {
+				"The local form is up to date."
+			})
+			.into();
 		}
 	}
 
@@ -232,7 +279,7 @@ impl App {
 			self.backup_age = Some(Some(0));
 		}
 		self.refresh_offline();
-		if let Some(counts) = self.offline.receive(result) {
+		if let Some(counts) = self.offline.receive(result, false) {
 			self.offline.message =
 				with_count("{count} records sent.", counts.new + counts.changed);
 		}
@@ -251,9 +298,28 @@ fn copy_dialog(ui: &mut egui::Ui, choice: &mut LocalCopy) -> record_import::Acti
 		.inner
 }
 
-fn password_dialog(ui: &mut egui::Ui, password: &mut String) -> record_import::Action {
-	ui.heading(tr("Send to the server"));
-	ui.label(tr("Enter the server password to preview the send."));
+fn update_dialog(ui: &mut egui::Ui) -> record_import::Action {
+	ui.heading(tr("Update the local form"));
+	ui.label(tr("Updating first makes a backup and keeps your records."));
+	ui.horizontal(|ui| record_import::apply_buttons(ui, true, tr("Back up and update"))).inner
+}
+
+fn password_dialog(
+	ui: &mut egui::Ui,
+	password: &mut String,
+	update: bool,
+) -> record_import::Action {
+	let (title, prompt, action) = if update {
+		(
+			"Update the local form",
+			"Enter the server password to update the form.",
+			"Back up and update",
+		)
+	} else {
+		("Send to the server", "Enter the server password to preview the send.", "Preview")
+	};
+	ui.heading(tr(title));
+	ui.label(tr(prompt));
 	let field = ui.add(egui::TextEdit::singleline(password).password(true));
 	if ui.memory(|m| m.focused().is_none()) {
 		field.request_focus();
@@ -262,7 +328,7 @@ fn password_dialog(ui: &mut egui::Ui, password: &mut String) -> record_import::A
 	if enabled && field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 		return record_import::Action::Apply;
 	}
-	ui.horizontal(|ui| record_import::apply_buttons(ui, enabled, tr("Preview"))).inner
+	ui.horizontal(|ui| record_import::apply_buttons(ui, enabled, tr(action))).inner
 }
 
 fn send_dialog(ui: &mut egui::Ui, preview: &SendPreview) -> record_import::Action {

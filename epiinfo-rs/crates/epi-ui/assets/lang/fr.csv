@@ -1039,3 +1039,10 @@ Record missing,Dossier absent,review
 Record deleted,Dossier supprimé,review
 Record active,Dossier actif,review
 The record or report changed. Open it again before deciding.,Le dossier ou le signalement a changé. Rouvrez-le avant de décider.,review
+Update the local form,Mettre à jour le formulaire local,review
+Updating first makes a backup and keeps your records.,La mise à jour crée d’abord une sauvegarde et conserve vos dossiers.,review
+Back up and update,Sauvegarder et mettre à jour,review
+The local form was updated.,Le formulaire local a été mis à jour.,review
+The local form is up to date.,Le formulaire local est à jour.,review
+Enter the server password to update the form.,Saisissez le mot de passe du serveur pour mettre à jour le formulaire.,review
+A change to {field} could alter saved answers. Ask the base for help.,Une modification de {field} pourrait altérer des réponses enregistrées. Demandez de l’aide à la base.,review

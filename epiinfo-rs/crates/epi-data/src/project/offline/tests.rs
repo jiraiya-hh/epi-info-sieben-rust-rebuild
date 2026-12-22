@@ -387,3 +387,43 @@ fn base_resolves_conflicts_and_clinics_acknowledge_both_choices() {
 		assert_eq!(copy.load(&local, id).unwrap(), answer(expected));
 	}
 }
+
+#[test]
+fn updates_the_form_and_keeps_saved_records_and_pending_answers() {
+	let Some(test) = Fixture::new() else { return };
+	let (mut server, form) = cases(&test);
+	let id = server.save(&form, None, &answer("Original")).unwrap();
+	let mut copy = server
+		.take_local_copy("Cases", &test.dir.join("clinic.db"), LocalCopy::FormAndRecords)
+		.unwrap();
+	let old = copy.form("Cases").unwrap();
+	copy.save(&old, Some(&id), &answer("Pending")).unwrap();
+	let page = server.add_page("Cases", "Follow-up").unwrap();
+	server.add_field(
+		"Cases",
+		page.page_id,
+		&FieldDef::new("Result", "Result", FieldType::Number),
+	)
+	.unwrap();
+	assert!(matches!(copy.preview_send(None).unwrap(), SendOutcome::FormChanged));
+	let backup = test.dir.join("before-update.db");
+	assert!(ready(copy.update_offline_form(None, &backup)));
+	let backup = Project::open(&backup).unwrap();
+	assert!(backup.form("Cases").unwrap().field("Result").is_none());
+	let updated = copy.form("Cases").unwrap();
+	assert_eq!(
+		copy.load(&updated, &id).unwrap(),
+		[answer("Pending")[0].clone(), ("Result".into(), FieldValue::Missing)]
+	);
+	let preview = ready(copy.preview_send(None));
+	assert_eq!(preview.counts().changed, 1);
+	ready(copy.send_offline(&preview, None, &test.dir.join("updated-send.db")));
+	assert_eq!(copy.offline_status(&updated).unwrap(), OfflineStatus::default());
+	assert_eq!(copy.offline_source().unwrap().unwrap().form, "Cases");
+
+	server.delete_field_and_data(&updated, form.fields[0].field_id).unwrap();
+	let incompatible =
+		copy.update_offline_form(None, &test.dir.join("before-refusal.db")).unwrap();
+	assert_eq!(incompatible, SendOutcome::IncompatibleForm("Answer".into()));
+	assert_eq!(copy.form("Cases").unwrap(), updated);
+}

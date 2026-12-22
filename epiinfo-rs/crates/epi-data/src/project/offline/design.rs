@@ -61,6 +61,20 @@ impl Design {
 		Ok(format!("{:x}", Sha1::digest(encode(self)?)))
 	}
 
+	pub(super) fn remove(&self, project: &Project) -> Result<(), DataError> {
+		for table in self.tables.iter().rev() {
+			if matches!(
+				table.name.as_str(),
+				"metaViews" | "metaPages" | "metaFields" | "metaRules"
+			) {
+				project.db.batch(&format!("DELETE FROM {}", q(&table.name)))?;
+			} else {
+				project.db.batch(&format!("DROP TABLE {}", q(&table.name)))?;
+			}
+		}
+		Ok(())
+	}
+
 	pub(super) fn install(&self, project: &Project) -> Result<(), DataError> {
 		for table in &self.tables {
 			match table.name.as_str() {

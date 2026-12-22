@@ -12,6 +12,7 @@ pub enum SendOutcome<T> {
 	PasswordRequired,
 	FormChanged,
 	LocalFormChanged,
+	IncompatibleForm(String),
 	PreviewChanged,
 }
 

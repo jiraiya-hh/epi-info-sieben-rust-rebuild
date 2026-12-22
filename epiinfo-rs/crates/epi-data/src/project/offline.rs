@@ -5,6 +5,7 @@ mod design;
 mod log;
 mod preview;
 mod send;
+mod update;
 
 pub(super) use send::CONFLICTS;
 

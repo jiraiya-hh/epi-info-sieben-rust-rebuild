@@ -1039,3 +1039,10 @@ Record missing,Registro ausente,review
 Record deleted,Registro excluído,review
 Record active,Registro ativo,review
 The record or report changed. Open it again before deciding.,O registro ou o relatório mudou. Abra-o novamente antes de decidir.,review
+Update the local form,Atualizar o formulário local,review
+Updating first makes a backup and keeps your records.,A atualização primeiro cria uma cópia de segurança e mantém seus registros.,review
+Back up and update,Fazer cópia de segurança e atualizar,review
+The local form was updated.,O formulário local foi atualizado.,review
+The local form is up to date.,O formulário local está em dia.,review
+Enter the server password to update the form.,Digite a senha do servidor para atualizar o formulário.,review
+A change to {field} could alter saved answers. Ask the base for help.,Uma alteração em {field} pode afetar respostas salvas. Peça ajuda à base.,review
