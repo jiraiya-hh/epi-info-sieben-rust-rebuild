@@ -1085,3 +1085,6 @@ Cases by date of onset,Casos por fecha de inicio,review
 Edit,Editar,review
 Add a question below the last one (or right-click the page where it should go),"Añadir una pregunta debajo de la última (o clic derecho en la página donde debe ir)",review
 Right-click the page or use + Add field,"Clic derecho en la página o + Añadir campo",review
+Not saved: fix {field},No guardado: corrija {field},review
+Not saved yet,Aún no guardado,review
+Go to the field,Ir al campo,review

@@ -684,6 +684,28 @@ impl App {
 		format!("Not saved: {}{more}. Fix the field marked in red.", why.join("; "))
 	}
 
+	/// Beside Save, in plain words: saved, not saved yet, or the first field
+	/// to fix (a click goes to it). The status line keeps the full summary.
+	fn save_state(&mut self, ui: &mut egui::Ui, changed: bool) {
+		let Some(e) = &self.entry else { return };
+		match save_state_text(e, changed) {
+			SaveState::Fix(i, text) => {
+				let warn = epi_ui::fonts::palette(ui.visuals()).warn;
+				if ui
+					.add(egui::Button::new(egui::RichText::new(text).color(warn)).frame(false))
+					.on_hover_text(tr("Go to the field"))
+					.clicked()
+				{
+					self.jump = Some(i);
+				}
+			}
+			SaveState::Plain(text) => {
+				ui.label(egui::RichText::new(text).weak());
+			}
+			SaveState::None => {}
+		}
+	}
+
 	/// Show the page of the field a failed save pointed to, cursor in it.
 	fn jump_to_problem(&mut self, ctx: &egui::Context) {
 		let Some(i) = self.jump.take() else { return };
@@ -1560,6 +1582,7 @@ Backup file: {}",
 			{
 				self.act("Saved", Entry::save);
 			}
+			self.save_state(ui, changed);
 			let in_record = matches!(
 				self.entry.as_ref().map(|e| e.at),
 				Some(Position::Record(_))
@@ -3156,6 +3179,30 @@ fn duplicate_rows(ui: &mut egui::Ui, hits: &[find::Hit]) -> Option<usize> {
 
 /// Save: the window's one filled (primary) button while the record has
 /// unsaved changes, a plain one otherwise.
+enum SaveState {
+	/// The first field to fix (its index) and the words to show.
+	Fix(usize, String),
+	Plain(String),
+	None,
+}
+
+fn save_state_text(e: &Entry, changed: bool) -> SaveState {
+	if let Some(&(i, _)) = e.errors.first() {
+		let what = e.form.fields.get(i).map_or(String::new(), |f| {
+			let prompt = f.def.prompt.trim().trim_end_matches(['?', ':', '*']).trim();
+			if prompt.is_empty() { f.def.name.clone() } else { prompt.to_string() }
+		});
+		return SaveState::Fix(i, tr("Not saved: fix {field}").replace("{field}", &what));
+	}
+	if changed {
+		SaveState::Plain(tr("Not saved yet").into())
+	} else if matches!(e.at, Position::Record(_)) {
+		SaveState::Plain(tr("Saved").into())
+	} else {
+		SaveState::None
+	}
+}
+
 fn save_button(ui: &egui::Ui, changed: bool) -> egui::Button<'static> {
 	if !changed {
 		return icons::button(ui, Icon::Save, tr("Save"));
@@ -5635,6 +5682,30 @@ mod tests {
 		let age = ctx.read_response(field_id(1)).unwrap();
 		assert!(age.rect.width() < 45.0, "{:?}", age.rect);
 		std::fs::remove_file(file).unwrap();
+	}
+
+	#[test]
+	fn save_state_names_the_first_field_to_fix() {
+		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+			.join("../../target/tmp-enter-tests");
+		std::fs::create_dir_all(&dir).unwrap();
+		let path = dir.join("save-state-demo.db");
+		let _ = std::fs::remove_file(&path);
+		model::create_demo(&path).unwrap();
+		let project = Project::open(&path).unwrap();
+		let mut e = Entry::open(project, "Outbreak".into()).unwrap();
+		assert!(matches!(save_state_text(&e, false), SaveState::None));
+		assert!(matches!(save_state_text(&e, true), SaveState::Plain(t) if t == "Not saved yet"));
+		let i = e.form.fields.iter().position(|f| f.def.name == "Village").unwrap();
+		let prompt = e.form.fields[i].def.prompt.trim().trim_end_matches(['?', ':', '*']).trim().to_string();
+		e.errors = vec![(i, "required".into())];
+		match save_state_text(&e, true) {
+			SaveState::Fix(at, text) => {
+				assert_eq!(at, i);
+				assert!(text.ends_with(&prompt) && text.starts_with("Not saved: fix"), "{text}");
+			}
+			_ => panic!("expected a field to fix"),
+		}
 	}
 
 	#[test]
