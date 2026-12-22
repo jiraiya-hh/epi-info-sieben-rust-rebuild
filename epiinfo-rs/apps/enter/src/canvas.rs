@@ -23,18 +23,18 @@ const GRIP_FILL: Color32 = Color32::from_rgb(0xCE, 0xE7, 0xFF);
 const PAGE_GUIDE: Color32 = Color32::from_rgb(0xFF, 0xA5, 0x00);
 
 thread_local! {
-	/// How large the Designer draws the page (1 = Epi Info 7's pixels).
+	/// How large Enter draws the form (1 = Epi Info 7's pixels).
 	static ZOOM: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
 
-fn zoom() -> f32 {
+pub(super) fn zoom() -> f32 {
 	ZOOM.with(std::cell::Cell::get)
 }
 
 /// Draw at `z` until the guard is dropped (then as before).
-struct ZoomGuard(f32);
+pub(super) struct ZoomGuard(f32);
 
-fn set_zoom(z: f32) -> ZoomGuard {
+pub(super) fn set_zoom(z: f32) -> ZoomGuard {
 	ZoomGuard(ZOOM.with(|c| c.replace(z)))
 }
 
@@ -443,7 +443,7 @@ const PAPERS: &[(&str, (i64, i64))] = &[
 	("A6", (389, 549)),
 ];
 
-fn page_size(form: &Form) -> Vec2 {
+pub(super) fn page_size(form: &Form) -> Vec2 {
 	let (w, h) = form.paper;
 	if form.landscape {
 		vec2(h as f32, w as f32)
@@ -4020,7 +4020,7 @@ pub(super) fn entry(
 	gps: &[(usize, usize)],
 ) -> Option<usize> {
 	let start = ui.cursor().min;
-	let page = Rect::from_min_size(start, page_size(form));
+	let page = Rect::from_min_size(start, (page_size(form) * zoom()).round());
 	let mut bottom = start.y;
 	let mut clicked = None;
 	let page_id = page_id?;

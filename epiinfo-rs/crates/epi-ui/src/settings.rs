@@ -35,6 +35,8 @@ pub struct Defaults {
 	/// "" (English), a built-in language ("es", "fr", "pt"), or the path
 	/// of a language table (CSV).
 	pub language: String,
+	/// Enter form scale. Unset means fit to the available width.
+	pub enter_zoom: Option<f32>,
 }
 
 impl Default for Defaults {
@@ -50,6 +52,7 @@ impl Default for Defaults {
 			statistics: "Complete".into(),
 			records: "Undeleted".into(),
 			language: String::new(),
+			enter_zoom: None,
 		}
 	}
 }

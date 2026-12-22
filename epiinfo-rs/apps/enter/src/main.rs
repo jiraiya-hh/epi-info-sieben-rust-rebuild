@@ -127,6 +127,7 @@ struct App {
 	/// Existing projects offered on Enter's start page.
 	recent: Vec<PathBuf>,
 	entry: Option<Entry>,
+	entry_zoom: Option<f32>,
 	status: String,
 	mode: Mode,
 	designer: Designer,
@@ -361,6 +362,7 @@ impl App {
 			forms: Vec::new(),
 			recent: epi_ui::recent::list(),
 			entry: None,
+			entry_zoom: epi_ui::settings::Defaults::load().enter_zoom,
 			status: "Open a project (.db), import one, or try the demo project.".into(),
 			mode: Mode::Enter,
 			designer: Designer::default(),
@@ -2329,9 +2331,35 @@ Backup file: {}",
 				}
 			}
 		}
+		let mut fields = e.form.fields.iter().filter(|f| Some(f.page_id) == page_id);
+		let placed = |f: &epi_data::project::StoredField| {
+			f.layout_index.is_some() || f.def.prompt_position.is_some()
+		};
+		let page_width = if fields.any(placed) {
+			canvas::page_size(&e.form).x
+		} else {
+			ENTRY_GRID_WIDTH
+		};
+		let (fixed, scale) = entry_zoom(ui, self.entry_zoom, page_width);
+		if fixed != self.entry_zoom {
+			self.entry_zoom = fixed;
+			let mut defaults = epi_ui::settings::Defaults::load();
+			defaults.enter_zoom = fixed;
+			if let Err(error) = defaults.save() {
+				self.status = error.to_string();
+			}
+		}
+		let _zoom = canvas::set_zoom(scale);
 		// sideways too: a wide form never hides a field
 		let clicked = egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-			ui.set_max_width(760.0);
+			ui.set_max_width(page_width.max(ENTRY_GRID_WIDTH) * scale);
+			let style = ui.style_mut();
+			for font in style.text_styles.values_mut() {
+				font.size *= scale;
+			}
+			style.spacing.interact_size *= scale;
+			style.spacing.item_spacing *= scale;
+			style.spacing.button_padding *= scale;
 			e.split_locations();
 			e.calculate();
 			let shown = e.visible();
@@ -2929,6 +2957,31 @@ fn calculated(
 	c
 }
 
+const ENTRY_GRID_WIDTH: f32 = 760.0;
+const ENTRY_ZOOM_STEPS: [f32; 5] = [0.75, 1.0, 1.25, 1.5, 1.75];
+
+fn entry_zoom(
+	ui: &egui::Ui,
+	fixed: Option<f32>,
+	page_width: f32,
+) -> (Option<f32>, f32) {
+	let fit = ((ui.available_width() - 24.0) / page_width).clamp(1.0, 1.75);
+	let current = fixed.unwrap_or(fit).clamp(0.75, 1.75);
+	let next = ui.input_mut(|i| {
+		let cmd = egui::Modifiers::COMMAND;
+		if i.consume_key(cmd, egui::Key::Num0) {
+			None
+		} else if i.consume_key(cmd, egui::Key::Plus) || i.consume_key(cmd, egui::Key::Equals) {
+			ENTRY_ZOOM_STEPS.into_iter().find(|&scale| scale > current + 0.01).or(fixed)
+		} else if i.consume_key(cmd, egui::Key::Minus) {
+			ENTRY_ZOOM_STEPS.into_iter().rev().find(|&scale| scale < current - 0.01).or(fixed)
+		} else {
+			fixed
+		}
+	});
+	(next, next.unwrap_or(fit).clamp(0.75, 1.75))
+}
+
 /// The fields of one page as Enter shows them: prompt, input, error.
 /// Fields hidden by a rule are left out; calculated ones cannot be typed in.
 fn fields_grid(
@@ -2977,8 +3030,8 @@ fn fields_grid(
 			let cols = rows.iter().map(Vec::len).max().unwrap_or(1) * 2;
 			egui::Grid::new((id, k, part))
 				.num_columns(cols)
-				.spacing([16.0, 8.0])
-				.min_col_width(if cols > 2 { 110.0 } else { 150.0 })
+				.spacing(egui::vec2(16.0, 8.0) * canvas::zoom())
+				.min_col_width(if cols > 2 { 110.0 } else { 150.0 } * canvas::zoom())
 				.show(ui, |ui| {
 					let hit = grid_rows(ui, id, form, rows, buf, extra, &gps);
 					*clicked = hit.or(*clicked);
@@ -3453,7 +3506,7 @@ fn date_widget(
 			.unwrap_or_else(|| local_date(text, order));
 		let response = ui.add(egui::TextEdit::singleline(&mut shown)
 			.id(id)
-			.desired_width(if compact { ui.available_width() } else { 160.0 })
+			.desired_width(if compact { ui.available_width() } else { 160.0 * canvas::zoom() })
 			.min_size(if compact { size } else { egui::Vec2::ZERO })
 			.align(if compact {
 				egui::Align2::LEFT_CENTER
@@ -3627,7 +3680,7 @@ fn legal_widget(
 	let mut choice = false;
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
 	// on a laid-out form: as wide as its box, so the ▼ is not cut off
-	let width = if d.prompt_position.is_some() { ui.available_width() } else { 240.0 };
+	let width = if d.prompt_position.is_some() { ui.available_width() } else { 240.0 * canvas::zoom() };
 	let combo = egui::ComboBox::from_id_salt(("combo", i.0, i.1))
 		.width(width)
 		.selected_text(shown)
@@ -3662,7 +3715,7 @@ fn time_widget(ui: &mut egui::Ui, id: egui::Id, text: &mut String) {
 	ui.horizontal(|ui| {
 		ui.add(egui::TextEdit::singleline(text)
 			.id(id)
-			.desired_width(90.0)
+			.desired_width(90.0 * canvas::zoom())
 			.hint_text("HH:MM"));
 		if ui.small_button(tr("Now")).clicked() {
 			let t = epi_data::DateTime::local_now().to_string();
@@ -3686,7 +3739,7 @@ fn codes_widget(
 ) -> bool {
 	let mut choice = false;
 	let placed = d.prompt_position.is_some().then(|| ui.available_size());
-	let w = |x: f32| placed.map_or(if narrow { x * 0.6 } else { x }, |size| size.x);
+	let w = |x: f32| placed.map_or(x * canvas::zoom() * if narrow { 0.6 } else { 1.0 }, |size| size.x);
 
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
 	let rows = || {
@@ -3780,15 +3833,15 @@ fn field_widget(
 	let i = key;
 	// side by side: inputs take less room
 	let placed = d.prompt_position.is_some().then(|| ui.available_size());
-	let w = |x: f32| placed.map_or(if narrow { x * 0.6 } else { x }, |size| size.x);
+	let w = |x: f32| placed.map_or(x * canvas::zoom() * if narrow { 0.6 } else { 1.0 }, |size| size.x);
 	let minimum = placed.unwrap_or(egui::Vec2::ZERO);
 	match d.kind {
 		FieldType::Text | FieldType::Uppercase | FieldType::Number | FieldType::Phone => {
 			// a number keeps room for a coordinate (16.674123) even side by side
 			let w = if d.kind == FieldType::Number && placed.is_none() {
-				w(140.0).max(110.0)
+				w(140.0).max(110.0 * canvas::zoom())
 			} else if d.kind == FieldType::Phone {
-				placed.map_or(200.0, |size| size.x)
+				placed.map_or(200.0 * canvas::zoom(), |size| size.x)
 			} else {
 				w(360.0)
 			};
