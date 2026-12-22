@@ -995,13 +995,29 @@ impl App {
 		self.dirty = true;
 	}
 
-	/// The toolbar's Add card menu: every card type, one click.
+	/// The toolbar's Add card menu: every card type, one click, with the
+	/// epi curve (a Chart setting) listed on its own so it can be found.
 	fn add_card_menu(&mut self, ui: &mut egui::Ui) {
+		if ui.button(tr("Epi curve")).on_hover_text(tr("Cases by date of onset")).clicked() {
+			self.add_epi_curve();
+			ui.close();
+			return;
+		}
+		ui.separator();
 		let Some(k) = Kind::ALL.into_iter().find(|k| ui.button(k.label()).clicked()) else {
 			return;
 		};
 		self.add_card(k);
 		ui.close();
+	}
+
+	/// A Chart card set to Epi Curve by day on the first date variable.
+	fn add_epi_curve(&mut self) {
+		let date = self.results.as_ref().and_then(|r| r.date_vars.first().cloned());
+		self.add_card(Kind::Chart);
+		if let Some(c) = self.dash.cards.last_mut() {
+			epi_curve_card(c, date);
+		}
 	}
 
 	/// Epi Info 7's canvas menu: right-click the dashboard to add a gadget,
@@ -1264,6 +1280,15 @@ fn card_text(ui: &mut egui::Ui, o: &model::CardOut) {
 }
 
 /// A card’s title bar with its move area and action buttons.
+/// Turn a new Chart card into a daily epi curve of `date`, if known.
+fn epi_curve_card(c: &mut Card, date: Option<String>) {
+	c.chart = "Epi Curve".into();
+	c.interval = "1 day".into();
+	if let Some(d) = date {
+		c.a = d;
+	}
+}
+
 fn card_header(
 	ui: &mut egui::Ui,
 	card: &Card,
@@ -1292,7 +1317,11 @@ fn card_header(
 			{
 				action = Some((i, "remove"));
 			}
-			if ui.add(icons::icon_button(ui, Icon::Pencil))
+			if ui.add(egui::Button::new((
+					icons::image(ui, Icon::Pencil, icons::Size::Small),
+					tr("Edit"),
+				))
+				.small())
 				.on_hover_text(tr("Change the card"))
 				.clicked()
 			{
@@ -2548,6 +2577,16 @@ fn range_rows(
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn epi_curve_card_is_a_daily_chart_of_the_date() {
+		let mut c = Card::new(Kind::Chart);
+		epi_curve_card(&mut c, Some("Onset".into()));
+		assert_eq!((c.chart.as_str(), c.interval.as_str(), c.a.as_str()), ("Epi Curve", "1 day", "Onset"));
+		let mut c = Card::new(Kind::Chart);
+		epi_curve_card(&mut c, None);
+		assert!(c.a.is_empty());
+	}
+
 	use super::*;
 
 	#[test]

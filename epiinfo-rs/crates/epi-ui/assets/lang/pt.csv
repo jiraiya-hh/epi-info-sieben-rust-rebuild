@@ -1080,3 +1080,6 @@ Open a saved program (.pgm): commands you saved to run again,Abrir um programa s
 "This is a data file, so it opens with Read data.",Este arquivo de dados é aberto com Ler dados.,check
 Exposure (risk factor),Exposição (fator de risco),review
 "More options: weight, survey design","Mais opções: ponderação, desenho amostral",review
+Epi curve,Curva epidêmica,review
+Cases by date of onset,Casos por data de início,review
+Edit,Editar,review
