@@ -113,8 +113,8 @@ struct App {
 	shot: Option<Shot>,
 	/// The Credits window is open.
 	credits: bool,
-	/// The window was checked once for room for the full tiles.
-	sized: bool,
+	/// The text size (zoom) the window was last given room for.
+	sized: Option<f32>,
 }
 
 /// `--screenshot out.png`: save the window as PNG, quit.
@@ -135,8 +135,9 @@ const TILE_GAP: f32 = 16.0;
 /// Widest the title column grows: the card grid, so the title and the
 /// cards share one left edge.
 const HOME_MAX: f32 = 2.0 * TILE_W + TILE_GAP;
-/// A slim tile in a shorter window: icon, title and line in one row.
-const SLIM_H: f32 = 48.0;
+/// A slim tile in a shorter window: still the title and its description.
+const SLIM_H: f32 = 72.0;
+const SLIM_GAP: f32 = 8.0;
 
 /// How the start window shows its tools, by the room it has.
 #[derive(Clone, Copy, PartialEq)]
@@ -160,7 +161,7 @@ impl App {
 				done: Arc::new(AtomicBool::new(false)),
 			}),
 			credits: false,
-			sized: false,
+			sized: None,
 		}
 	}
 
@@ -319,9 +320,11 @@ impl App {
 	}
 
 	/// Open as compact as Epi Info 7's start window: just room for the tiles,
-	/// once per start, with a desktop margin (text size Larger scales every point).
+	/// at the start and again when Display changes the text size (Larger scales
+	/// every point, so the same window would lose the descriptions).
 	fn room_for_tiles(&mut self, ctx: &egui::Context) {
-		if self.sized {
+		let zoom = ctx.zoom_factor();
+		if self.sized == Some(zoom) {
 			return;
 		}
 		let (inner, monitor, maximized) = ctx.input(|i| {
@@ -335,7 +338,7 @@ impl App {
 			ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
 			return;
 		}
-		self.sized = true;
+		self.sized = Some(zoom);
 		let want = START_SIZE.min(monitor * 0.95);
 		if inner.is_none_or(|r| (r.size() - want).length() > 1.0) {
 			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
@@ -411,7 +414,7 @@ impl App {
 		let full_room = rows * (TILE_H + TILE_GAP) + 96.0;
 		let look = if room >= full_room {
 			Look::Tiles
-		} else if room >= 330.0 && (columns == 2 || room >= 420.0) {
+		} else if room >= rows * (SLIM_H + SLIM_GAP) + 72.0 {
 			Look::Slim
 		} else {
 			Look::Buttons
@@ -436,7 +439,7 @@ impl App {
 	fn tool_grid(&mut self, ui: &mut egui::Ui, width: f32, columns: usize, look: Look) {
 		let gap = match look {
 			Look::Tiles => TILE_GAP,
-			Look::Slim => 12.0,
+			Look::Slim => SLIM_GAP,
 			Look::Buttons => 4.0,
 		};
 		let tall = match look {
@@ -462,14 +465,18 @@ impl App {
 		let band = band_fill(ui.visuals());
 		// the band runs across the whole window (no ends showing), with
 		// room above the label and below the tiles so the cards breathe
-		let pad = if compact { 6.0 } else { epi_ui::fonts::SPACE_XL };
+		let pad = match look {
+			Look::Tiles => epi_ui::fonts::SPACE_XL,
+			Look::Slim => 12.0,
+			Look::Buttons => 6.0,
+		};
 		let behind = ui.painter().add(egui::Shape::Noop);
 		let top = ui.cursor().top();
 		ui.add_space(pad);
 		ui.vertical_centered(|ui| {
 			ui.label(label);
 		});
-		ui.add_space(if compact { 4.0 } else { epi_ui::fonts::SPACE_L });
+		ui.add_space(if look == Look::Tiles { epi_ui::fonts::SPACE_L } else { 4.0 });
 		for (n, row) in [2, 3].chunks(columns).enumerate() {
 			if n > 0 {
 				ui.add_space(gap);
@@ -497,7 +504,7 @@ impl App {
 		ui.horizontal(|ui| {
 			let gap = match look {
 				Look::Tiles => TILE_GAP,
-				Look::Slim => 12.0,
+				Look::Slim => SLIM_GAP,
 				Look::Buttons => 4.0,
 			};
 			ui.spacing_mut().item_spacing.x = gap;
@@ -540,8 +547,11 @@ impl App {
 			.on_hover_cursor(egui::CursorIcon::PointingHand)
 			.on_hover_text(tr(t.what));
 		let v = ui.visuals();
-		let fill =
-			if resp.hovered() { v.widgets.hovered.weak_bg_fill } else { v.extreme_bg_color };
+		let fill = if resp.hovered() {
+			v.widgets.hovered.weak_bg_fill
+		} else {
+			v.extreme_bg_color
+		};
 		// hover or keyboard focus: the link-coloured edge (the tile keeps a
 		// border in both themes); Tab reaches each tile, Enter opens it
 		let stroke = if resp.has_focus() {
@@ -585,8 +595,8 @@ impl App {
 		resp.clicked()
 	}
 
-	/// A low tile for a shorter window: icon and title; the description is
-	/// the hover text.
+	/// A low tile for a shorter window (or larger text): a smaller icon and
+	/// title, with the description below as on the full tile.
 	fn slim_tile(ui: &mut egui::Ui, t: &Tool, i: usize, size: egui::Vec2) -> bool {
 		let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
 		let resp = resp
@@ -602,17 +612,30 @@ impl App {
 			v.widgets.noninteractive.bg_stroke,
 			egui::StrokeKind::Inside,
 		);
-		let centre = egui::pos2(rect.left() + 24.0, rect.center().y);
+		let centre = egui::pos2(rect.left() + 24.0, rect.top() + 20.0);
 		tool_icon(ui, i, centre, 14.0);
 		let font =
 			egui::FontId::new(15.0, egui::FontFamily::Name(epi_ui::fonts::BOLD.into()));
 		ui.painter().text(
 			centre + egui::vec2(24.0, 0.0),
 			egui::Align2::LEFT_CENTER,
-			t.title,
+			tr(t.title),
 			font,
 			accent(ui),
 		);
+		let what = egui::RichText::new(tr(t.what))
+			.size(epi_ui::fonts::SMALL)
+			.color(ui.visuals().weak_text_color());
+		let text = egui::Rect::from_min_max(
+			egui::pos2(rect.left() + 48.0, rect.top() + 34.0),
+			rect.max - egui::vec2(8.0, 2.0),
+		);
+		let mut child = ui.new_child(
+			egui::UiBuilder::new()
+				.max_rect(text)
+				.layout(egui::Layout::top_down(egui::Align::LEFT)),
+		);
+		child.add(egui::Label::new(what).selectable(false).wrap());
 		resp.clicked()
 	}
 }
@@ -814,6 +837,48 @@ mod tests {
 			);
 		}
 		assert_eq!(seen, 8, "every tool, the note and Open a project… in view");
+	}
+
+	/// Larger text on a small laptop (1366 x 768) leaves about 720 x 520
+	/// points: every tile still says what it is for.
+	#[test]
+	fn descriptions_stay_when_the_window_is_shorter() {
+		for size in [START_SIZE, egui::vec2(720.0, 520.0)] {
+			let ctx = egui::Context::default();
+			epi_ui::fonts::install(&ctx);
+			let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+			let mut app = App::new(None);
+			ctx.set_zoom_factor(1.0);
+			ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+			let mut frame = || {
+				ctx.run_ui(
+					egui::RawInput {
+						screen_rect: Some(screen),
+						..Default::default()
+					},
+					|ui| {
+						egui::Panel::bottom("status")
+							.show(ui, |ui| app.status_bar(ui));
+						egui::CentralPanel::default()
+							.show(ui, |ui| app.home(ui));
+					},
+				)
+			};
+			frame().textures_delta.clear();
+			let mut output = frame();
+			output.textures_delta.clear();
+			for tool in &TOOLS[..6] {
+				let shown = output.shapes.iter().any(|s| match &s.shape {
+					egui::Shape::Text(t) if t.galley.text() == tool.what => {
+						let rect = t.visual_bounding_rect();
+						s.clip_rect.contains_rect(rect)
+							&& screen.contains_rect(rect)
+					}
+					_ => false,
+				});
+				assert!(shown, "{} at {size:?}", tool.what);
+			}
+		}
 	}
 
 	#[test]
