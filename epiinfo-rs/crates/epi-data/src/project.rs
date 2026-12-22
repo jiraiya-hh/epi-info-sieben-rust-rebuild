@@ -1078,6 +1078,11 @@ impl Project {
 
 	/// Bring an older project's layout and save-time columns up to date.
 	fn upgrade(&self) -> Result<(), DataError> {
+		match self.number_ids() {
+			// a project on read-only storage can still be looked at
+			Err(e) if !e.to_string().contains("readonly") => return Err(e),
+			_ => {}
+		}
 		let columns = self.db.columns("metaFields")?;
 		let has = |name| columns.iter().any(|c| c.eq_ignore_ascii_case(name));
 		let add_layout = !has("LayoutIndex");
@@ -1123,6 +1128,94 @@ impl Project {
 			}
 		}
 		Ok(())
+	}
+
+	/// Projects imported from Access have plain id columns, so a new form,
+	/// page or field would get no id. Make those columns number themselves,
+	/// and give a form left without an id (Sieben 0.2.1) its id and a page.
+	fn number_ids(&self) -> Result<(), DataError> {
+		if self.is_shared() {
+			return Ok(());
+		}
+		let mut unnumbered = Vec::new();
+		let tx = self.db.begin()?;
+		for (table, id) in [
+			("metaViews", "ViewId"),
+			("metaPages", "PageId"),
+			("metaFields", "FieldId"),
+			("metaGridColumns", "GridColumnId"),
+			("metaImages", "ImageId"),
+			("metaBackgrounds", "BackgroundId"),
+		] {
+			if !self.lacks_key(table, id)? {
+				continue;
+			}
+			if table == "metaViews" {
+				unnumbered =
+					self.db.rows(
+						"SELECT Name FROM metaViews WHERE ViewId IS NULL",
+						&[],
+					)?
+					.iter()
+					.map(|r| txt(&r[0]))
+					.collect();
+			}
+			self.rebuild_with_key(table, id)?;
+		}
+		for form in unnumbered {
+			if self.db.has_table(&form)? {
+				self.create_page(&form, "Page 1")?;
+			}
+		}
+		tx.commit()
+	}
+
+	/// A table whose id column is no key, though its ids could be one.
+	fn lacks_key(&self, table: &str, id: &str) -> Result<bool, DataError> {
+		let columns =
+			self.db.rows("SELECT name, pk FROM pragma_table_info(?1)", &vals![table])?;
+		let keyed = columns.iter().any(|c| c[1].int().unwrap_or(0) > 0);
+		if keyed || !columns.iter().any(|c| txt(&c[0]).eq_ignore_ascii_case(id)) {
+			return Ok(false);
+		}
+		let unusable = self.db.value(
+			&format!("SELECT COUNT({id}) - COUNT(DISTINCT {id}) \
+				+ COUNT(CASE WHEN typeof({id}) NOT IN ('integer', 'null') THEN 1 END) FROM {table}"),
+			&[],
+		)?;
+		Ok(unusable.int() == Some(0))
+	}
+
+	fn rebuild_with_key(&self, table: &str, id: &str) -> Result<(), DataError> {
+		let columns: Vec<String> = self
+			.db
+			.rows(
+				"SELECT name, type, \"notnull\", dflt_value FROM pragma_table_info(?1)",
+				&vals![table],
+			)?
+			.iter()
+			.map(|c| {
+				let name = txt(&c[0]);
+				if name.eq_ignore_ascii_case(id) {
+					return format!("{} INTEGER PRIMARY KEY", q(&name));
+				}
+				let mut column = format!("{} {}", q(&name), txt(&c[1]));
+				if c[2].int() == Some(1) {
+					column += " NOT NULL";
+				}
+				if let Some(default) = c[3].text() {
+					column += &format!(" DEFAULT {default}");
+				}
+				column
+			})
+			.collect();
+		self.db.batch(&format!(
+			"CREATE TABLE sieben_rebuild ({});
+			 INSERT INTO sieben_rebuild SELECT * FROM {table} ORDER BY {id} IS NULL, {id};
+			 DROP TABLE {table};
+			 ALTER TABLE sieben_rebuild RENAME TO {table};",
+			columns.join(", ")
+		))
 	}
 
 	/// Older shared projects supplied UniqueKey explicitly. Move their

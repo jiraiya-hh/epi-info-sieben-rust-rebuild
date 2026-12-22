@@ -2111,6 +2111,12 @@ fn page_html(d: &Dashboard, r: &Results) -> String {
 		body.push_str("</section>\n");
 	}
 	let source = epi_data::postgres_security::saved_address(&d.source);
+	// the page is shared: the file's name, not the folders of this computer
+	let source = if source.contains("://") {
+		source
+	} else {
+		source.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
+	};
 	let source = if d.form.is_empty() { source } else { format!("{source}:{}", d.form) };
 	let filter = if d.filter.trim().is_empty() {
 		String::new()

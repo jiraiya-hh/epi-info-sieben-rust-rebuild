@@ -1235,7 +1235,15 @@ fn paste_fields(
 	let delta = pos.map_or_else(
 		|| {
 			snap.on = false;
-			copy_offset(page, bounds, d.grid.size.max(2.0), beside)
+			let others: Vec<Rect> = page_fields(&e.form, page_id, page)
+				.iter()
+				.filter(|(i, _)| e.form.fields[*i].def.kind != FieldType::Group)
+				.map(|(_, at)| at.rect())
+				.collect();
+			let step = d.grid.size.max(2.0);
+			free_offset(page, bounds, step, &others)
+				.filter(|_| beside)
+				.unwrap_or_else(|| copy_offset(page, bounds, step, beside))
 		},
 		|p| p - bounds.min,
 	);
@@ -1269,6 +1277,21 @@ fn paste_fields(
 	e.reload()?;
 	d.message = tr(COPY_STATUS).into();
 	Ok(())
+}
+
+/// The nearest room for a copy that covers no other question: beside it,
+/// then below, then above.
+fn free_offset(page: Rect, bounds: Rect, step: f32, others: &[Rect]) -> Option<Vec2> {
+	let across = bounds.width() + step;
+	let down = bounds.height() + step;
+	let rows = (page.height() / down).ceil() as usize;
+	let beside = [vec2(across, 0.0), vec2(-across, 0.0)];
+	let below = (1..=rows).map(|k| vec2(0.0, down * k as f32));
+	let above = (1..=rows).map(|k| vec2(0.0, -down * k as f32));
+	beside.into_iter().chain(below).chain(above).find(|by| {
+		let copy = bounds.translate(*by);
+		page.contains_rect(copy) && !others.iter().any(|o| o.shrink(1.0).intersects(copy))
+	})
 }
 
 fn copy_offset(page: Rect, bounds: Rect, step: f32, beside: bool) -> Vec2 {
@@ -3559,6 +3582,26 @@ fn handle_gestures(
 			}
 		} else {
 			d.selected = vec![id];
+			// Properties, when open, shows the question outlined
+			let shown = !d.panel || d.draft.field_id == Some(id);
+			if !shown && crate::design::leave(e, d) {
+				let i = e.form.fields.iter().position(|f| f.field_id == id);
+				let at = placed.iter().find(|(k, _)| Some(*k) == i);
+				if let Some(&(i, at)) = at {
+					problem = apply_field_action(
+						e,
+						d,
+						i,
+						FieldAction::Properties,
+						at,
+						page,
+					)
+					.err();
+				}
+			} else if !shown {
+				// the open question cannot be saved yet: stay on it
+				d.selected = d.draft.field_id.into_iter().collect();
+			}
 		}
 	}
 	if let Some(i) = g.double {
@@ -5128,6 +5171,41 @@ mod tests {
 		assert_eq!(e.form.field("Middle"), Some(&moved));
 		d.history.step(&mut e, false).unwrap();
 		assert_eq!(e.form.field("Middle"), Some(&original));
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn a_copy_covers_no_other_question() {
+		let page = Rect::from_min_size(Pos2::ZERO, vec2(780.0, 1016.0));
+		let name = Rect::from_min_size(pos2(20.0, 20.0), vec2(300.0, 24.0));
+		let sex = name.translate(vec2(308.0, 0.0));
+		let below = name.translate(vec2(0.0, 32.0));
+		let by = free_offset(page, name, 8.0, &[name, sex, below]).unwrap();
+		assert_eq!(by, vec2(0.0, 64.0));
+	}
+
+	#[test]
+	fn one_click_shows_the_question_in_open_properties() {
+		let (path, mut e, page) = placed_project(
+			"click-properties",
+			&[
+				("Age", FieldType::Number, (0.1, 0.1)),
+				("Sex", FieldType::Text, (0.4, 0.4)),
+			],
+		);
+		let mut d = Designer { panel: true, ..Default::default() };
+		let area = Rect::from_min_size(Pos2::ZERO, PAGE);
+		let click = |e: &mut Entry, d: &mut Designer, name: &str| {
+			let i = e.form.fields.iter().position(|f| f.def.name == name).unwrap();
+			let placed = page_fields(&e.form, page, area);
+			let g = Gestures { click: Some((i, false)), ..Default::default() };
+			handle_gestures(e, d, area, page, &placed, g);
+		};
+		click(&mut e, &mut d, "Age");
+		assert_eq!(d.draft.name, "Age");
+		click(&mut e, &mut d, "Sex");
+		assert_eq!(d.draft.name, "Sex");
+		assert_eq!(d.selected, ids(&e, &["Sex"]));
 		std::fs::remove_file(path).unwrap();
 	}
 

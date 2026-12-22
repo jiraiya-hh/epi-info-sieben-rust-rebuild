@@ -613,3 +613,32 @@ fn page_background_fonts_alignment_and_group_round_trip() {
 	p.set_background(page, None).unwrap();
 	assert_eq!(Project::open(&path).unwrap().form("Cases").unwrap().pages[0].background, None);
 }
+
+/// A project imported from Access has plain id columns (and 0.2.1 could
+/// leave a form without an id): opening it makes new forms work again.
+#[test]
+fn forms_can_be_added_to_an_imported_project() {
+	use epi_data::project::Project;
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("imported.db");
+	drop(Project::create_with(&path, "P", |p| p.add_form("First").map(|_| ())).unwrap());
+	let c = rusqlite::Connection::open(&path).unwrap();
+	for table in ["metaViews", "metaPages", "metaFields"] {
+		c.execute_batch(&format!(
+			"CREATE TABLE plain AS SELECT * FROM {table}; DROP TABLE {table}; ALTER TABLE plain RENAME TO {table};"
+		))
+		.unwrap();
+	}
+	c.execute_batch("INSERT INTO metaViews (Name) VALUES ('Broken'); CREATE TABLE Broken (UniqueKey INTEGER PRIMARY KEY, GlobalRecordId TEXT);")
+		.unwrap();
+	drop(c);
+	let mut p = Project::open(&path).unwrap();
+	assert_eq!(p.form("Broken").unwrap().pages.len(), 1);
+	let made = p.add_form("TestF").unwrap();
+	assert_eq!(made.pages.len(), 1);
+	assert_eq!(p.add_page("First", "Page 2").unwrap().position, 1);
+	drop(p);
+	let p = Project::open(&path).unwrap();
+	assert_eq!(p.form_names().unwrap(), ["First", "Broken", "TestF"]);
+	assert_eq!(p.form("First").unwrap().pages.len(), 2);
+}
