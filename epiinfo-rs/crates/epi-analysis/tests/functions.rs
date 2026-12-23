@@ -189,6 +189,21 @@ fn grouprowindex_and_lagvalue_follow_sort_order() {
 	);
 }
 
+/// With no variable it numbers the records, only the selected ones and in
+/// SORT order, as with one.
+#[test]
+fn grouprowindex_alone_numbers_the_records() {
+	let dir = tempfile::tempdir().unwrap();
+	std::fs::write(dir.path().join("v.csv"), "X\n7\n9\n8\n1\n").unwrap();
+	let mut s = epi_analysis::program::Session::new(dir.path().to_path_buf());
+	let p = "READ {v.csv}\nDEFINE A NUMERIC\nA = GROUPROWINDEX()\nSELECT X > 5\nSORT X\nDEFINE B NUMERIC\nB = GROUPROWINDEX() * 10";
+	s.run(&epi_analysis::program::parse(p).unwrap()).unwrap();
+	let get = |name: &str| s.data.as_ref().unwrap().column(name).unwrap().data.clone();
+	let numbers = |v: [Option<f64>; 4]| epi_data::ColumnData::Number(v.to_vec());
+	assert_eq!(get("A"), numbers([Some(1.0), Some(2.0), Some(3.0), Some(4.0)]));
+	assert_eq!(get("B"), numbers([Some(10.0), Some(30.0), Some(20.0), None]));
+}
+
 #[test]
 fn ordered_date_functions() {
 	let leap_day = Val::Date(Date::from_ymd(2024, 2, 29).unwrap());

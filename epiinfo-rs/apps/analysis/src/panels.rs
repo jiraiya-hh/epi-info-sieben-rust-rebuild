@@ -53,6 +53,9 @@ impl App {
 				}
 				let base = self.base_dir();
 				match &mut d {
+					Dialog::Change(change) => {
+						change.ui(ui, self.session.as_ref())
+					}
 					Dialog::Join(join) => join.ui(ui, &base, &self.vars),
 					Dialog::Stack(stack) => {
 						// OK stays on screen however long the lists are
@@ -113,6 +116,7 @@ impl App {
 			self.dialog = Dialog::for_command(stack_dialog::LABEL);
 			return;
 		}
+		self.number_records(ctx, &mut d);
 		if insert {
 			if let Ok(c) = d.command() {
 				match &d {
@@ -128,6 +132,16 @@ impl App {
 		}
 		if keep {
 			self.dialog = Some(d);
+		}
+	}
+
+	/// "Change a value" asked for record numbers: add and run them, with the
+	/// window left open to use them.
+	fn number_records(&mut self, ctx: &egui::Context, d: &mut Dialog) {
+		let Dialog::Change(change) = d else { return };
+		if let Some(command) = change.take_number() {
+			let line = self.insert(ctx, &command, true);
+			self.run_inserted(line);
 		}
 	}
 

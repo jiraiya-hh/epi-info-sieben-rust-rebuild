@@ -388,6 +388,7 @@ which records appear twice.
 | Dates that count as text | **Variables → Change type**, or read the note below |
 | Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
 | Dates that came out as `45514` | **Clean → Convert Excel dates** |
+| One wrong value in one record | **Clean → Change a value** |
 | Column names with spaces and signs | **Clean → Clean names** |
 | A title or a legend above the table | **Read data**: set **Headings are in row** |
 | Empty rows and columns | **Clean → Remove empty records and variables** |

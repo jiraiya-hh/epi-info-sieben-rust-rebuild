@@ -578,3 +578,30 @@ fn a_wide_result_follows_its_scroll_bar() {
 	});
 	assert!(moves, "no scroll bar found under the result");
 }
+
+/// "Number the records" adds the numbers, runs, and leaves the window open.
+#[test]
+fn change_a_value_can_number_the_records() {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("a.csv");
+	std::fs::write(&file, "Village,Age\nV1,34\nV1,34\n").unwrap();
+	let mut app = App::new(None, None);
+	let read = format!("READ {{{}}}\n", file.display());
+	app.run_history_example(&read);
+	let mut change = crate::dialogs::change::Change::default();
+	change.press_number();
+	app.dialog = Some(Dialog::Change(Box::new(change)));
+	let ctx = egui::Context::default();
+	let mut out = ctx.run_ui(Default::default(), |ui| app.dialog_window(ui.ctx()));
+	out.textures_delta.clear();
+	assert_eq!(
+		app.program,
+		format!("{read}DEFINE RecordNo NUMERIC\nASSIGN RecordNo = GROUPROWINDEX()\n")
+	);
+	let worker = app.running.take().expect("the program is running");
+	let result = worker.done.recv().unwrap();
+	app.finish(worker, result);
+	assert!(matches!(app.dialog, Some(Dialog::Change(_))));
+	let data = app.session.as_ref().unwrap().data.as_ref().unwrap();
+	assert_eq!(data.names(), ["Village", "Age", "RecordNo"]);
+}

@@ -1209,3 +1209,19 @@ The rows above it are left out.,Les lignes au-dessus sont ignorées.,check
 Write names as,Écrire les noms ainsi,check
 "As Epi Info advises, and as Form Designer does",Comme le conseille Epi Info et comme le fait Form Designer,check
 As is usual in R and REDCap,Comme c'est l'usage dans R et REDCap,check
+Change a value,Changer une valeur,check
+Correct one value of one record.,Corrige une valeur d'un enregistrement.,check
+say which record,indiquez l'enregistrement,check
+type the new value,tapez la nouvelle valeur,check
+this column holds numbers,cette colonne contient des nombres,check
+no record has this value,aucun enregistrement n'a cette valeur,check
+{n} records have this value; use a column that is different for every record,{n} enregistrements ont cette valeur ; utilisez une colonne différente pour chaque enregistrement,check
+SELECT leaves this record out; cancel the selection first,SELECT exclut cet enregistrement ; annulez d'abord la sélection,check
+"Run the program first, so the records can be shown.",Exécutez d'abord le programme pour voir les enregistrements.,check
+No column is different for every record.,Aucune colonne n'est différente pour chaque enregistrement.,check
+Number the records,Numéroter les enregistrements,check
+"Adds RecordNo: 1, 2, 3… in the order of the file","Ajoute RecordNo : 1, 2, 3… dans l'ordre du fichier",check
+Column,Colonne,check
+Value now,Valeur actuelle,check
+this is not a date,ce n'est pas une date,check
+"a value cannot hold the sign "" here","une valeur ne peut pas contenir ici le signe """,check

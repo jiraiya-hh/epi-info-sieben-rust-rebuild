@@ -294,6 +294,12 @@ pub fn eval_with_notes(
 			}
 			Val::Num(k)
 		}
+		// no variable: one count over all the records
+		Expr::Call(f, args)
+			if f.eq_ignore_ascii_case("GROUPROWINDEX") && args.is_empty() =>
+		{
+			Val::Num(i as f64 + 1.0)
+		}
 		Expr::Call(f, args) => {
 			let vals: Vec<Val> = args
 				.iter()
@@ -414,6 +420,12 @@ pub(super) fn previous_row_columns(
 	fn walk(e: &mut Expr, found: &mut Vec<(String, String)>) {
 		match e {
 			Expr::Call(f, args)
+				if f.eq_ignore_ascii_case("GROUPROWINDEX") && args.is_empty() =>
+			{
+				found.push(("GROUPROWINDEX".into(), String::new()));
+				*e = Expr::Var("\u{1}GROUPROWINDEX\u{1}".into());
+			}
+			Expr::Call(f, args)
 				if (f.eq_ignore_ascii_case("LAGVALUE")
 					|| f.eq_ignore_ascii_case("GROUPROWINDEX"))
 					&& args.len() == 1 =>
@@ -444,13 +456,20 @@ pub(super) fn previous_row_columns(
 	}
 	let mut out = d.clone();
 	for (f, v) in found {
-		let col = d
-			.column(&v)
-			.ok_or_else(|| format!("there is no variable called \"{v}\""))?;
 		let name = format!("\u{1}{f}\u{1}{}", v.to_ascii_uppercase());
 		if out.column(&name).is_some() {
 			continue;
 		}
+		if v.is_empty() {
+			// GROUPROWINDEX(): the records are one group
+			let mut numbers = vec![None; d.rows()];
+			rows.iter().zip(1..).for_each(|(&i, n)| numbers[i] = Some(f64::from(n)));
+			out.columns.push(Column::new(name, epi_data::ColumnData::Number(numbers)));
+			continue;
+		}
+		let col = d
+			.column(&v)
+			.ok_or_else(|| format!("there is no variable called \"{v}\""))?;
 		let mut values: Vec<Option<Val>> = vec![None; d.rows()];
 		let mut prev: Option<usize> = None;
 		for &i in rows {

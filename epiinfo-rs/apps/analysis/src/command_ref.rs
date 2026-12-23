@@ -163,6 +163,11 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded.",
 			"Epi Info 7 has no EXCELDATE function.",
 		),
+		"Change a value" => (
+			"IF ID = value THEN\n  variable = new value\nEND",
+			"The window under Clean writes this for you. Choose the record by a column that is different for every record; the window shows the record and its value now. It refuses when no record or more than one has the value, because IF would change them all. The note above the command keeps the old value. If no column is different for every record, Number the records adds one with GROUPROWINDEX(). The file itself is not changed: use WRITE to save the corrected data.",
+			"Epi Info 7 has the IF command but not this window.",
+		),
 		"CLEANNAMES" => (
 			"CLEANNAMES [STYLE=PASCAL|SNAKE]",
 			"Read a dataset first. PASCAL writes PatientLastName, as the Epi Info 7 User Guide advises for field names; N goes before a leading digit. SNAKE writes patient_last_name, as is usual in R and REDCap; x goes before a leading digit. CLEANNAMES alone means SNAKE, so older programs give the same names. Only the letters A to Z, digits and underscores are used. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names.",
@@ -322,6 +327,7 @@ fn reference() -> String {
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
 							| "Combine files" | "CLEANNAMES" | "DUPLICATES"
 							| "REMOVE EMPTY" | "Change type" | "CLEANAGE"
+							| "Change a value"
 					),
 				"Missing page for {label}"
 			);

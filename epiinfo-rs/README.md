@@ -36,6 +36,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - Read data finds the heading row when a title or a legend is above the
   table, and you can change it. The command is `READ {file} HEADER=5`. READ
   alone never leaves rows out; it only suggests the row.
+- **Clean → Change a value** corrects one value of one record. You choose the
+  record by its ID, see the value now and type the new one; it writes the IF
+  for you, with a note of the old value. Without an ID it can number the
+  records.
 - Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
   patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
 

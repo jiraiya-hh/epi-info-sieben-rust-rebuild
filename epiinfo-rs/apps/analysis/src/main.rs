@@ -58,6 +58,7 @@ const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Find duplicates", ADDED_IN_SIEBEN),
 	("Convert Excel dates", ADDED_IN_SIEBEN),
 	("Clean names", ADDED_IN_SIEBEN),
+	("Change a value", ADDED_IN_SIEBEN),
 	("Clean ages", ADDED_IN_SIEBEN),
 	("Read", "In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=."),
 	("Relate", "In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys."),
@@ -107,6 +108,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Clean",
 		&[
+			("Change a value", "Correct one value of one record.", "IF ID = 3 THEN\n  Age = 40\nEND", "IF <ID> = 3 THEN\n  <variable> = 40\nEND"),
 			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
 			("DUPLICATES", "List records that share the same variable values.", "DUPLICATES PatientID VisitDate", "DUPLICATES variable [variable ...] | DUPLICATES *"),
 			("ROUND", "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
