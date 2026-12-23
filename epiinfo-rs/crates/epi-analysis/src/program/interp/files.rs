@@ -1,0 +1,610 @@
+//! READ, WRITE, MERGE, RELATE and other work on whole tables.
+
+use super::*;
+
+impl Session {
+	/// The file the data were last READ from, if any.
+	pub fn source_file(&self) -> Option<&Path> {
+		self.source_file.as_deref()
+	}
+
+	/// The records of a MERGE / RELATE source.
+	pub(super) fn source(&self, src: &super::super::parser::Source) -> Result<Dataset, String> {
+		if src.file {
+			let p = epi_data::resolve(&self.base_dir, &src.path);
+			epi_data::open(&p, src.what.as_deref()).map_err(|e| e.to_string())
+		} else if let Some((_, d)) =
+			self.tables.iter().find(|(n, _)| n.eq_ignore_ascii_case(&src.path))
+		{
+			Ok(d.clone())
+		} else {
+			// another form of the project read
+			let form = self.source_file.as_ref().map(|f| epi_data::open(f, Some(&src.path)));
+			let why = match form {
+				Some(Ok(d)) => return Ok(d),
+				Some(Err(e)) => format!(" ({e})"),
+				None => String::new(),
+			};
+			Err(format!(
+				"there is no table or form called \"{}\"{why}; give a file in braces, e.g. {{lab.csv}}",
+				src.path
+			))
+		}
+	}
+
+	/// How dates written 05/02/2026 were read, under the READ line.
+	pub(super) fn say_date_notes(&mut self, d: &Dataset) {
+		for note in d.date_notes() {
+			self.say(format!("  {note}\n"));
+		}
+	}
+
+	/// Read command (one arm of `exec`).
+	pub(super) fn cmd_read(
+		&mut self,
+		line: usize,
+		path: &str,
+		what: &Option<String>,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let p = self.read_path(path);
+		let preview = self.read_preview.take().filter(|r| {
+			self.settings.process == epi_data::sqlite::Scope::Undeleted
+				&& r.matches(&p, what, self.display_date_order)
+		});
+		let d = match preview {
+			Some(r) => r.data,
+			None => epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
+				.map_err(|e| fail(e.to_string()))?,
+		};
+		let shown = epi_data::postgres_security::saved_address(path);
+		self.say(format!(
+			"\n  READ {shown}{}: {} records, {} variables\n",
+			what.as_ref().map(|w| format!(":{w}")).unwrap_or_default(),
+			d.rows(),
+			d.columns.len()
+		));
+		self.say_date_notes(&d);
+		self.last_read = Some((path.to_string(), what.clone()));
+		self.new_data(d);
+		let shown = Path::new(&shown);
+		let file = shown.file_name().unwrap_or(shown.as_os_str()).to_string_lossy();
+		self.data_name = Some(match what {
+			Some(part) => format!("{file} › {part}"),
+			None => file.into_owned(),
+		});
+		self.source_file = Some(p);
+		self.defined.clear();
+		Ok(())
+	}
+
+	pub(super) fn cmd_read_stack(
+		&mut self,
+		line: usize,
+		spec: &crate::stack::StackSpec,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		self.stack_patterns = spec
+			.files
+			.iter()
+			.map(|(path, _)| epi_data::resolve(&self.base_dir, path))
+			.collect();
+		// never count this program's own earlier result as one more input
+		let made_before = |file: &PathBuf| {
+			self.writes.iter().any(|(at, made)| *at < line && made == file)
+		};
+		if let Some((_, own)) = self.writes.iter().find(|(at, w)| {
+			*at > line
+				&& w.exists() && !made_before(w)
+				&& self.stack_patterns
+					.iter()
+					.any(|p| crate::stack::pattern_takes(p, w))
+		}) {
+			let name = own.file_name().unwrap_or_default().to_string_lossy();
+			return Err(fail(format!("{name} is in the folder being combined, but this program also writes it, so its records would be counted twice. Change WRITE to another folder, and move {name} out of this one.")));
+		}
+		let result = crate::stack::read(spec, &self.base_dir).map_err(fail)?;
+		let differences = result
+			.files
+			.iter()
+			.flat_map(|f| &f.differences)
+			.cloned()
+			.collect::<Vec<_>>();
+		if !spec.fill && !differences.is_empty() {
+			return Err(fail(differences.join("; ")));
+		}
+		let problem_count = result.problems.rows();
+		self.tables.retain(|(name, _)| !name.eq_ignore_ascii_case("Problems"));
+		self.tables.push(("Problems".into(), result.problems));
+		for note in differences.iter().chain(result.files.iter().flat_map(|f| &f.notes)) {
+			self.say(format!("  {note}\n"));
+		}
+		if problem_count > 0 && spec.problems == crate::stack::Problems::Stop {
+			return Err(fail(format!("READ stopped: {problem_count} problem row(s). Use READ Problems to see them.")));
+		}
+		if problem_count > 0 {
+			let action = if spec.problems == crate::stack::Problems::In {
+				"kept"
+			} else {
+				"left out"
+			};
+			self.say(format!("  {problem_count} problem row(s) {action}. Use READ Problems to see them.\n"));
+		}
+		let counts = result
+			.files
+			.iter()
+			.map(|f| {
+				let stem = Path::new(&f.file)
+					.file_stem()
+					.unwrap_or(f.file.as_ref())
+					.to_string_lossy();
+				format!("{stem} {}", vb_group(f.records as f64, 0))
+			})
+			.collect::<Vec<_>>()
+			.join(", ");
+		let file_count = result.files.len();
+		let label = if file_count == 1 { "file" } else { "files" };
+		self.say(format!(
+			"\n  READ {file_count} {label}: {} records ({counts})\n",
+			vb_group(result.data.rows() as f64, 0)
+		));
+		for note in crate::stack::date_notes(&result.files) {
+			self.say(format!("  {note}\n"));
+		}
+		self.new_data(result.data);
+		self.data_name = Some("Combined files".into());
+		self.source_file = None;
+		self.last_read = None;
+		self.defined.clear();
+		Ok(())
+	}
+
+	/// Execute command (one arm of `exec`).
+	pub(super) fn cmd_execute(
+		&mut self,
+		line: usize,
+		launch: &crate::desktop::Launch,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let question = Ask {
+			title: "Run external program?".into(),
+			prompt: launch.description(),
+			kind: AskKind::YesNo,
+		};
+		let yes = self.asker.as_mut().and_then(|ask| (ask.0)(&question)).is_some_and(|s| {
+			matches!(
+				s.to_ascii_lowercase().as_str(),
+				"yes" | "y" | "1" | "(+)" | "true"
+			)
+		});
+		if !yes {
+			return Err(fail(
+				"EXECUTE cancelled. Run in Analysis to approve the program.".into(),
+			));
+		}
+		launch.run(&self.base_dir).map_err(|err| fail(format!("EXECUTE: {err}")))?;
+		Ok(())
+	}
+
+	/// ReadTable command (one arm of `exec`).
+	pub(super) fn cmd_read_table(&mut self, line: usize, name: &str) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let d = self
+			.tables
+			.iter()
+			.find(|(n, _)| n.eq_ignore_ascii_case(name))
+			.map(|(_, d)| d.clone())
+			.ok_or_else(|| fail(format!("there is no table called \"{name}\" in this session (make one with SUMMARIZE ... TO {name}, or READ a file in braces)")))?;
+		self.say(format!(
+			"\n  READ {name}: {} records, {} variables\n",
+			d.rows(),
+			d.columns.len()
+		));
+		self.new_data(d);
+		self.data_name = Some(name.to_string());
+		if name.eq_ignore_ascii_case("Problems") {
+			self.source_file = None;
+			self.last_read = None;
+			self.defined.clear();
+		}
+		Ok(())
+	}
+
+	pub(super) fn use_reshape(&mut self, direction: &str, data: Dataset) {
+		self.say(format!(
+			"\n  RESHAPE {direction}: {} records, {} variables\n",
+			data.rows(),
+			data.columns.len()
+		));
+		self.new_data(data);
+		self.data_name = Some(format!("RESHAPE {direction}"));
+		self.source_file = None;
+		self.last_read = None;
+		self.defined.clear();
+	}
+
+	/// Merge command (one arm of `exec`).
+	pub(super) fn cmd_merge(
+		&mut self,
+		line: usize,
+		source: &Source,
+		keys: &[(String, String)],
+		mode: &crate::combine::MergeMode,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let other = self.source(source).map_err(&fail)?;
+		let cur = self.data(line)?.clone();
+		let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(fail)?;
+		let mut note = format!(
+			"\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
+			r.updated,
+			r.appended,
+			d.rows(),
+			d.columns.len()
+		);
+		for (f, n) in &r.not_converted {
+			note += &format!(
+				"  ({n} value(s) of {f} did not fit the field's kind and were left as they were)\n"
+			);
+		}
+		if r.skipped > 0 {
+			let fields = keys
+				.iter()
+				.map(|(name, _)| name.as_str())
+				.collect::<Vec<_>>()
+				.join(" / ");
+			let values = listed_keys(&r.skipped_keys, r.skipped);
+			note += &format!("  {} record(s) skipped: their {fields} is already in the data ({values})\n", r.skipped);
+		}
+		self.say(note);
+		let keep = self.read_names.clone();
+		self.new_data(d);
+		self.read_names.extend(keep);
+		Ok(())
+	}
+
+	/// Relate command (one arm of `exec`).
+	pub(super) fn cmd_relate(
+		&mut self,
+		line: usize,
+		source: &Source,
+		keys: &[(String, String)],
+		all: bool,
+		unique: bool,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let other = self.source(source).map_err(&fail)?;
+		let prefix = std::path::Path::new(&source.path)
+			.file_stem()
+			.map(|s| s.to_string_lossy().to_string())
+			.unwrap_or_else(|| "related".into());
+		let prefix = source.what.clone().unwrap_or(prefix);
+		let cur = self.data(line)?.clone();
+		let (d, r) =
+			crate::combine::relate_checked(&cur, &other, keys, all, &prefix, unique)
+				.map_err(|message| fail(format!("{}: {message}", source.path)))?;
+		self.say(format!(
+			"\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
+			r.matched,
+			r.unmatched,
+			if all { " (kept)" } else { " (left out: MATCHING)" },
+			r.rows,
+			d.columns.len()
+		));
+		if r.unmatched > 0 {
+			self.say(format!(
+				"  {} without a match: {}\n",
+				r.unmatched,
+				listed_keys(&r.unmatched_keys, r.unmatched)
+			));
+		}
+		let fields =
+			keys.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>().join(" / ");
+		let file = Path::new(&source.path)
+			.file_name()
+			.unwrap_or(source.path.as_ref())
+			.to_string_lossy();
+		let without_repeats = r.matched + if all { r.unmatched } else { 0 };
+		for duplicate in r.duplicates {
+			let frequency = if duplicate.occurrences == 2 {
+				"twice".into()
+			} else {
+				format!("{} times", duplicate.occurrences)
+			};
+			self.say(format!("  {fields} {} appears {} times in {file}; {} record(s) now appear {frequency} ({} -> {} records).\n",
+				duplicate.value, duplicate.occurrences, duplicate.matched_records, without_repeats, r.rows));
+		}
+		let keep = self.read_names.clone();
+		self.new_data(d);
+		self.read_names.extend(keep);
+		Ok(())
+	}
+
+	/// Write command (one arm of `exec`).
+	pub(super) fn cmd_write(&mut self, line: usize, spec: &WriteSpec) -> Result<(), RunError> {
+		let WriteSpec { mode, format, table, vars, except, .. } = spec;
+		let fail = |message: String| RunError { line, message };
+		let cur = self.current(line)?;
+		let except = self.group_members(except);
+		// which columns: *, a list, * EXCEPT a list
+		let mut cols: Vec<String> = if vars.iter().any(|v| v == "*") {
+			self.star_names(&cur)
+		} else {
+			self.group_members(vars)
+		};
+		for v in cols.iter().chain(except.iter()) {
+			if cur.column(v).is_none() {
+				return Err(fail(format!("there is no variable called \"{v}\"")));
+			}
+		}
+		cols.retain(|c| !except.iter().any(|e| e.eq_ignore_ascii_case(c)));
+		let out = Dataset {
+			columns: cols.iter().filter_map(|c| cur.column(c).cloned()).collect(),
+		};
+		let mode = match mode.as_deref() {
+			Some("REPLACE") => epi_data::write::WriteMode::Replace,
+			Some("APPEND") => epi_data::write::WriteMode::Append,
+			_ => epi_data::write::WriteMode::New,
+		};
+		let file = write_target(&self.base_dir, spec);
+		let fmt = format.to_ascii_lowercase().replace(' ', "");
+		let written = if fmt == "text" {
+			epi_data::write::write_csv(&file, &out, mode)
+		} else if fmt.starts_with("epi7") || fmt.starts_with("sqlite") {
+			let t = table.clone().ok_or_else(|| fail("WRITE to a database needs a table: {file.db}:TableName".into()))?;
+			epi_data::write::write_sqlite(&file, &t, &out, mode)
+		} else if fmt.starts_with("excel") || fmt == "xlsx" {
+			epi_data::write::write_xlsx(&file, table.as_deref(), &out, mode)
+		} else {
+			return Err(fail(format!("WRITE in format \"{format}\" is not supported yet; use \"Text\" (CSV), \"Excel\" (.xlsx) or \"Epi7\" (a .db database)")));
+		}
+		.map_err(|e| fail(e.to_string()))?;
+		let target = match table {
+			Some(t) if fmt != "text" && !fmt.starts_with("excel") && fmt != "xlsx" => {
+				format!("{}:{t}", file.display())
+			}
+			_ => file.display().to_string(),
+		};
+		self.say(format!(
+			"\n  WRITE: {written} records, {} variables to {target}\n",
+			out.columns.len()
+		));
+		if let Some(pattern) =
+			self.stack_patterns.iter().find(|p| crate::stack::pattern_takes(p, &file))
+		{
+			let pattern = pattern.display().to_string();
+			self.say(format!("  Note: READ {{{pattern}}} would read this file too and count its records twice. Write it to another folder.\n"));
+		}
+		Ok(())
+	}
+
+	pub(super) fn cmd_select_columns(
+		&mut self,
+		line: usize,
+		patterns: &[String],
+		keep: bool,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let data = self.data(line)?;
+		let mut indices = Vec::new();
+		let mut matched = std::collections::HashSet::new();
+		for pattern in patterns {
+			let lower = pattern.to_ascii_lowercase();
+			let wildcard = pattern.contains('*');
+			let mut found = false;
+			for (i, col) in data.columns.iter().enumerate() {
+				let matches = if wildcard {
+					like(&col.name.to_ascii_lowercase(), &lower)
+				} else {
+					col.name.eq_ignore_ascii_case(pattern)
+				};
+				found |= matches;
+				if matches && matched.insert(i) {
+					indices.push(i);
+				}
+			}
+			if !found {
+				return Err(fail(format!("no variable matches {pattern}")));
+			}
+		}
+		if !keep {
+			indices =
+				(0..data.columns.len()).filter(|i| !matched.contains(i)).collect();
+		}
+		if indices.is_empty() {
+			return Err(fail("keep at least one variable in the dataset".into()));
+		}
+		let data = self.data.as_mut().unwrap();
+		let mut columns: Vec<_> =
+			std::mem::take(&mut data.columns).into_iter().map(Some).collect();
+		data.columns = indices.into_iter().map(|i| columns[i].take().unwrap()).collect();
+		self.read_names.retain(|n| data.column(n).is_some());
+		self.defined.retain(|(n, _)| data.column(n).is_some());
+		self.groups.retain(|_, members| {
+			members.retain(|n| data.column(n).is_some());
+			!members.is_empty()
+		});
+		Ok(())
+	}
+
+	pub(super) fn cmd_duplicates(&mut self, line: usize, vars: &[String]) -> Result<(), RunError> {
+		let data = self.data(line)?;
+		let result = super::super::clean::duplicates(data, vars, self.current_rows())
+			.map_err(|message| RunError { line, message })?;
+		let columns = result.columns.iter().collect::<Vec<_>>();
+		self.say(format!("\n  DUPLICATES: {} repeated record(s).\n", result.rows()));
+		self.say(table_text(&result, &columns, self.display_date_order));
+		Ok(())
+	}
+
+	pub(super) fn cmd_remove_empty(&mut self, line: usize) -> Result<(), RunError> {
+		let data = self.data(line)?;
+		let (kept, rows, removed_vars) = super::super::clean::remove_empty(data);
+		let old_rows = data.rows();
+		let removed_rows = old_rows - rows.len();
+		if removed_rows != 0 {
+			for mask in [&mut self.selected, &mut self.deleted].into_iter().flatten() {
+				*mask = rows.iter().map(|&i| mask[i]).collect();
+			}
+			if let Some(order) = &mut self.order {
+				let mut new_index = vec![None; old_rows];
+				for (new, &old) in rows.iter().enumerate() {
+					new_index[old] = Some(new);
+				}
+				*order = order.iter().filter_map(|&i| new_index[i]).collect();
+			}
+		}
+		let keep = |name: &str| !removed_vars.contains(&name.to_ascii_lowercase());
+		self.read_names.retain(|n| keep(n));
+		self.hidden.retain(|n| keep(n));
+		self.defined.retain(|(n, _)| keep(n));
+		self.groups.retain(|_, members| {
+			members.retain(|n| keep(n));
+			!members.is_empty()
+		});
+		self.data = Some(kept);
+		if removed_rows != 0 || !removed_vars.is_empty() {
+			self.source_file = None;
+			self.last_read = None;
+		}
+		self.say(format!(
+			"\n  REMOVE EMPTY: {removed_rows} empty record(s) and {} empty variable(s) removed.\n",
+			removed_vars.len()
+		));
+		Ok(())
+	}
+
+	/// CLEANAGE: read each age as years (or months), report how each was
+	/// written and list the values that could not be read.
+	pub(super) fn cmd_clean_age(
+		&mut self,
+		line: usize,
+		from: &str,
+		to: &str,
+		months: bool,
+	) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let data = self.data(line)?;
+		let source = data
+			.column(from)
+			.ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
+		if data.column(to).is_some() {
+			return Err(fail(format!("\"{to}\" already exists: choose another name")));
+		}
+		self.check_record_output(line, to, "CLEANAGE")?;
+		let mut counts = std::collections::BTreeMap::new();
+		let mut unread: Vec<(String, usize)> = Vec::new();
+		let values: Vec<Option<f64>> = (0..data.rows())
+			.map(|i| {
+				let text = source.data.display(i)?;
+				match super::super::age::years(&text) {
+					Some((y, form)) => {
+						*counts.entry(form).or_insert(0usize) += 1;
+						Some(if months { y * 12.0 } else { y })
+					}
+					None => {
+						match unread.iter_mut().find(|(t, _)| *t == text) {
+							Some((_, n)) => *n += 1,
+							None => unread.push((text, 1)),
+						}
+						None
+					}
+				}
+			})
+			.collect();
+		let mut report = String::new();
+		let unit = if months { "months" } else { "years" };
+		report.push_str(&format!("  {to}: age in {unit}, from {from}\n\n"));
+		for (form, n) in &counts {
+			report.push_str(&format!("  {:<26}{n:>7}\n", form.label()));
+		}
+		let missing: usize = unread.iter().map(|(_, n)| n).sum();
+		report.push_str(&format!("  {:<26}{missing:>7}\n", "Could not read (missing)"));
+		if !unread.is_empty() {
+			unread.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+			let shown: Vec<String> = unread
+				.iter()
+				.take(30)
+				.map(|(t, n)| if *n > 1 { format!("{t} ({n})") } else { t.clone() })
+				.collect();
+			let more = unread.len().saturating_sub(30);
+			report.push_str(&format!(
+				"\n  Not read: {}{}\n  Fix them with RECODE or ASSIGN, then run CLEANAGE again.\n",
+				shown.join(", "),
+				if more > 0 { format!(" and {more} more") } else { String::new() }
+			));
+		}
+		self.say(report);
+		self.set_record_output(to, ColumnData::Number(values), "NUMERIC");
+		Ok(())
+	}
+
+	pub(super) fn cmd_clean_names(&mut self, line: usize) -> Result<(), RunError> {
+		let data = self.data(line)?;
+		let reserved = self
+			.globals
+			.iter()
+			.map(|(name, _)| name.as_str())
+			.chain(self.global_kinds.iter().map(|(name, _)| name.as_str()))
+			.chain(self.groups.keys().map(String::as_str));
+		let names = super::super::clean::names(data, reserved);
+		let old = data.columns.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+		let mapping: std::collections::HashMap<_, _> =
+			old.iter().zip(&names).map(|(a, b)| (a.to_ascii_lowercase(), b)).collect();
+		let rename = |name: &mut String| {
+			if let Some(new) = mapping.get(&name.to_ascii_lowercase()) {
+				name.clone_from(new);
+			}
+		};
+		for (col, name) in self.data.as_mut().unwrap().columns.iter_mut().zip(&names) {
+			col.name.clone_from(name);
+		}
+		self.read_names.iter_mut().chain(&mut self.hidden).for_each(rename);
+		self.defined.iter_mut().for_each(|(name, _)| rename(name));
+		self.groups.values_mut().flatten().for_each(rename);
+		let report = Dataset {
+			columns: [("Old name", old), ("New name", names)]
+				.into_iter()
+				.map(|(name, values)| {
+					Column::new(
+						name,
+						ColumnData::Text(
+							values.into_iter().map(Some).collect(),
+						),
+					)
+				})
+				.collect(),
+		};
+		self.say(table_text(
+			&report,
+			&report.columns.iter().collect::<Vec<_>>(),
+			self.display_date_order,
+		));
+		Ok(())
+	}
+
+	pub(super) fn cmd_rename_column(&mut self, line: usize, from: &str, to: &str) -> Result<(), RunError> {
+		let fail = |message: String| RunError { line, message };
+		let data = self.data(line)?;
+		let index = data
+			.columns
+			.iter()
+			.position(|col| col.name.eq_ignore_ascii_case(from))
+			.ok_or_else(|| fail(format!("unknown variable {from}")))?;
+		if self.variable_names().iter().any(|name| name.eq_ignore_ascii_case(to))
+			|| self.groups.keys().any(|name| name.eq_ignore_ascii_case(to))
+		{
+			return Err(fail(format!("variable {to} already exists")));
+		}
+		let rename = |name: &mut String| {
+			if name.eq_ignore_ascii_case(from) {
+				*name = to.to_string();
+			}
+		};
+		rename(&mut self.data.as_mut().unwrap().columns[index].name);
+		self.read_names.iter_mut().chain(&mut self.hidden).for_each(rename);
+		self.defined.iter_mut().for_each(|(name, _)| rename(name));
+		self.groups.values_mut().flatten().for_each(rename);
+		Ok(())
+	}
+}

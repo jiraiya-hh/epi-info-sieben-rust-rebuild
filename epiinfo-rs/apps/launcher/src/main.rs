@@ -189,7 +189,6 @@ impl App {
 		}
 	}
 
-
 	fn help_menu(&mut self, ui: &mut egui::Ui) {
 		ui.menu_button(tr("Help"), |ui| {
 			epi_ui::options::about_item(ui);
