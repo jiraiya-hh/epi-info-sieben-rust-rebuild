@@ -462,6 +462,8 @@ impl CommandForm for If {
 pub struct CleanAge {
 	pub(super) source: String,
 	pub(super) result: String,
+	/// The name proposed for `result`, replaced while nobody has typed one.
+	pub(super) proposed: String,
 	pub(super) months: bool,
 }
 
@@ -471,7 +473,7 @@ impl CommandForm for CleanAge {
 	}
 
 	fn command(&self, known: &[String]) -> Result<String, String> {
-		let Self { source, result, months } = self;
+		let Self { source, result, months, .. } = self;
 		let source = need(source, "Choose the age variable")?;
 		let result = need(result, "Type a name for the new variable")?;
 		exists(known, &result)?;
@@ -480,12 +482,13 @@ impl CommandForm for CleanAge {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { source, result, months } = self;
+		let Self { source, result, proposed, months } = self;
 		ui.label(tr("Age as written"));
 		variable_combo(ui, "age-source", source, &vars.names(any), false);
 		ui.end_row();
 		ui.label(tr("New variable"));
-		ui.add(egui::TextEdit::singleline(result).hint_text("age_years"));
+		propose(result, proposed, source, if *months { "Months" } else { "Years" });
+		ui.text_edit_singleline(result);
 		ui.end_row();
 		ui.label(tr("Give age in"));
 		ui.horizontal(|ui| {

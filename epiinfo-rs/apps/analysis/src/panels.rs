@@ -2,6 +2,29 @@
 
 use super::*;
 
+/// The command a dialog writes, or what is still to choose.
+fn written_command(ui: &mut egui::Ui, command: &Result<String, String>, steady: bool) {
+	const ROOM: f32 = 72.0;
+	let top = ui.cursor().top();
+	match command {
+		Ok(command) => {
+			egui::ScrollArea::vertical()
+				.id_salt("dialog-command")
+				.max_height(ROOM)
+				.show(ui, |ui| {
+					ui.label(egui::RichText::new(command).monospace());
+				});
+		}
+		Err(e) => {
+			ui.label(egui::RichText::new(format!("To finish: {e}")).weak());
+		}
+	}
+	// where each correction adds a line, room is kept for them, so that the
+	// buttons above stay under the mouse
+	let used = ui.cursor().top() - top;
+	ui.add_space(6.0 + if steady { (ROOM - used).max(0.0) } else { 0.0 });
+}
+
 impl App {
 	pub(super) fn preview_read(&mut self, ctx: &egui::Context, r: &dialogs::ReadD) {
 		let path = epi_data::resolve(&self.base_dir(), &r.path);
@@ -76,24 +99,7 @@ impl App {
 				ui.add_space(8.0);
 				ui.separator();
 				let cmd = d.command();
-				match &cmd {
-					Ok(c) => {
-						egui::ScrollArea::vertical()
-							.id_salt("dialog-command")
-							.max_height(72.0)
-							.show(ui, |ui| {
-								ui.label(egui::RichText::new(c)
-									.monospace());
-							});
-					}
-					Err(e) => {
-						ui.label(egui::RichText::new(format!(
-							"To finish: {e}"
-						))
-						.weak());
-					}
-				}
-				ui.add_space(6.0);
+				written_command(ui, &cmd, matches!(d, Dialog::CleanText(_)));
 				ui.horizontal(|ui| {
 					let ok = cmd.is_ok();
 					let stack = matches!(d, Dialog::Stack(_));

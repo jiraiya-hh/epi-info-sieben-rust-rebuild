@@ -137,6 +137,10 @@ pub fn q(name: &str) -> String {
 impl ReadD {
 	/// List the file's forms, tables or sheets (picking the first).
 	pub fn look(&mut self) {
+		if self.path.trim().is_empty() {
+			self.note = tr("Choose a file first.").into();
+			return;
+		}
 		let here = std::env::current_dir().unwrap_or_default();
 		match epi_data::parts(&epi_data::resolve(&here, &self.path)) {
 			Ok(p) => {

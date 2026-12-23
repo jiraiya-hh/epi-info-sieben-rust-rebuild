@@ -91,7 +91,9 @@ impl Session {
 		let new = if limit.is_some() { &names[..] } else { &names[..1] };
 		let source = self.to_clean(line, from, new, "CLEANDATE")?;
 		let later = limit.map(|l| self.later_dates(line, &l.before)).transpose()?;
-		let (dates, mut report) = self.read_dates(&source, to);
+		// the new column covers every record; the report counts the ones in use
+		let now = self.selection();
+		let (dates, mut report) = self.read_dates(&source, to, &now);
 		let Some((limit, later)) = limit.zip(later) else {
 			self.say(report);
 			self.set_record_output(to, ColumnData::Date(dates), "DATEFORMAT");
@@ -99,23 +101,56 @@ impl Session {
 		};
 		let (dates, checks) = check_dates(dates, &later, limit);
 		let mut counts = Vec::new();
-		checks.iter().for_each(|c| count(&mut counts, c));
+		checks.iter()
+			.zip(&now)
+			.filter(|(_, now)| **now)
+			.for_each(|(c, _)| count(&mut counts, c));
 		counts.sort_by_key(|(text, n)| (text != "OK", std::cmp::Reverse(*n)));
 		report += &format!("\n  {check_name}: {to} beside {}\n\n", limit.before);
 		for (text, n) in &counts {
 			report += &line_of(text, *n);
 		}
-		if counts.iter().any(|(text, _)| text != "OK" && text != "No date") {
-			report += &format!(
-				"\n  To see them: SELECT {} <> \"OK\", then LIST\n",
-				shown_name(&check_name)
-			);
-		}
 		self.say(report);
+		let odd: Vec<usize> = self.current_rows().filter(|&i| checks[i] != "OK").collect();
 		self.set_record_output(to, ColumnData::Date(dates), "DATEFORMAT");
 		let checks = checks.into_iter().map(Some).collect();
 		self.set_record_output(&check_name, ColumnData::Text(checks), "TEXTINPUT");
+		self.say(self.to_check(line, &odd, [from, to, &limit.before, &check_name])?);
 		Ok(())
+	}
+
+	/// The records whose date does not fit, with the first variable of the
+	/// file (its ID, as a rule) to find them by.
+	fn to_check(
+		&self,
+		line: usize,
+		odd: &[usize],
+		about: [&str; 4],
+	) -> Result<String, RunError> {
+		if odd.is_empty() {
+			return Ok(String::new());
+		}
+		let data = self.data(line)?;
+		let first = data.columns.first().map(|c| c.name.as_str());
+		let mut names: Vec<&str> = first
+			.into_iter()
+			.filter(|name| !about.iter().any(|a| a.eq_ignore_ascii_case(name)))
+			.collect();
+		names.extend(about);
+		let shown = data.take(&names, &odd[..odd.len().min(LISTED)]);
+		let columns: Vec<_> = shown.columns.iter().collect();
+		let mut text = format!(
+			"\n  Records to check\n{}",
+			super::output::table_text(&shown, &columns, self.display_date_order)
+		);
+		if odd.len() > LISTED {
+			text += &format!(
+				"\n  ...and {} more: SELECT {} <> \"OK\", then LIST\n",
+				odd.len() - LISTED,
+				shown_name(about[3])
+			);
+		}
+		Ok(text)
 	}
 
 	/// The column with the date that comes later.
@@ -137,7 +172,12 @@ impl Session {
 	}
 
 	/// The column read as dates, and the report on how each was written.
-	fn read_dates(&self, source: &epi_data::Column, to: &str) -> (Vec<Option<Date>>, String) {
+	fn read_dates(
+		&self,
+		source: &epi_data::Column,
+		to: &str,
+		now: &[bool],
+	) -> (Vec<Option<Date>>, String) {
 		let texts: Vec<Option<String>> =
 			(0..source.data.len()).map(|i| source.data.display(i)).collect();
 		let is_date = matches!(source.data.kind(), Kind::Date | Kind::DateTime);
@@ -146,18 +186,23 @@ impl Session {
 		let (mut unread, mut missing) = (Vec::new(), 0);
 		let dates = texts
 			.iter()
-			.map(|text| {
+			.zip(now)
+			.map(|(text, &now)| {
 				let Some(text) = text.as_deref().filter(|t| !t.trim().is_empty())
 				else {
-					missing += 1;
+					missing += usize::from(now);
 					return None;
 				};
 				let Some((date, form)) = tidy::date(text, order) else {
-					count(&mut unread, text.trim());
+					if now {
+						count(&mut unread, text.trim());
+					}
 					return None;
 				};
 				let form = if is_date { Written::Date } else { form };
-				*forms.entry(form).or_insert(0usize) += 1;
+				if now {
+					*forms.entry(form).or_insert(0usize) += 1;
+				}
 				date
 			})
 			.collect();
@@ -195,8 +240,9 @@ impl Session {
 		let ColumnData::Text(values) = &source.data else {
 			return Err(RunError { line, message: format!("\"{from}\" is not text") });
 		};
-		let out = tidy::tidy(values, fixes);
-		let words = tidy::words(&out.values);
+		let now = self.selection();
+		let out = tidy::tidy(values, fixes, &now);
+		let words = tidy::words(&tidy::in_use(&out.values, &now));
 		let changed: usize = out.changed.iter().map(|(_, _, n)| n).sum();
 		let mut report = format!(
 			"\n  {to}: text, from {}\n  {changed} record(s) changed; {} different value(s) now\n",
@@ -263,7 +309,7 @@ fn check_dates(
 }
 
 /// A name as a program writes it.
-fn shown_name(name: &str) -> String {
+pub(super) fn shown_name(name: &str) -> String {
 	if name.chars().all(|c| c.is_alphanumeric() || c == '_') {
 		name.into()
 	} else {

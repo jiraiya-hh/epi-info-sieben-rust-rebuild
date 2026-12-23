@@ -191,3 +191,57 @@ fn reshape_rejects_bad_syntax() {
 		assert!(epi_analysis::program::parse(src).is_err(), "{src}");
 	}
 }
+
+/// Records left out by DELETE or SELECT stay out after RELATE and MERGE.
+#[test]
+fn deleted_and_unselected_records_stay_out() {
+	let dir = tempfile::tempdir().unwrap();
+	let put = |name: &str, text: &str| std::fs::write(dir.path().join(name), text).unwrap();
+	put("p.csv", "ID,Village,Age\n1,A,10\n2,B,20\n3,A,30\nTotal,3,\n");
+	put("v.csv", "Name,Zone\nA,North\nA,South\nB,North\n");
+	put("new.csv", "ID,Village,Age\n1,A,11\n5,B,50\n6,A,5\n");
+	let run = |commands: &str| {
+		let mut s = epi_analysis::program::Session::new(dir.path());
+		let text = format!("READ {{p.csv}}\n{commands}");
+		s.run(&epi_analysis::program::parse(&text).unwrap()).unwrap();
+		let ids = s.data.as_ref().unwrap().column("ID").unwrap().data.clone();
+		let used: Vec<String> = s
+			.selection()
+			.iter()
+			.enumerate()
+			.filter(|(_, now)| **now)
+			.map(|(i, _)| ids.display(i).unwrap())
+			.collect();
+		(used.join(" "), s.output.clone())
+	};
+	let (ids, out) = run("DELETE ID = \"Total\"\nRELATE {v.csv} Village::Name ONCE");
+	assert_eq!(ids, "1 2 3");
+	assert!(
+		out.contains("3 record(s) matched, 0 without a match (kept); now 3 records"),
+		"{out}"
+	);
+	assert_eq!(run("DELETE ID = \"Total\"\nRELATE {v.csv} Village::Name").0, "1 1 2 3 3");
+	assert_eq!(run("SELECT Age > 15\nRELATE {v.csv} Village::Name ONCE").0, "2 3");
+	// all can come back
+	let back = "SELECT Age > 15\nRELATE {v.csv} Village::Name ONCE\nSELECT";
+	assert_eq!(run(back).0, "1 2 3 Total");
+	let (ids, out) = run("DELETE ID = \"Total\"\nMERGE {new.csv} ID::ID");
+	assert_eq!(ids, "1 2 3 5 6");
+	assert!(out.contains("now 5 records"), "{out}");
+	// an added record must meet the condition too
+	assert_eq!(run("SELECT Age > 15\nMERGE {new.csv} ID::ID").0, "2 3 5");
+}
+
+#[test]
+fn sort_stays_after_relate() {
+	let dir = tempfile::tempdir().unwrap();
+	std::fs::write(dir.path().join("p.csv"), "ID,Village\n1,A\n2,B\n3,A\n").unwrap();
+	std::fs::write(dir.path().join("v.csv"), "Name,Zone\nA,North\nB,South\n").unwrap();
+	let mut s = epi_analysis::program::Session::new(dir.path());
+	let text = "READ {p.csv}\nSORT ID DESCENDING\nRELATE {v.csv} Village::Name\nLIST ID Zone";
+	s.run(&epi_analysis::program::parse(text).unwrap()).unwrap();
+	let lines: Vec<_> = s.output.lines().filter(|l| !l.trim().is_empty()).collect();
+	let ids: Vec<_> =
+		lines[lines.len() - 3..].iter().map(|l| l.split_whitespace().next()).collect();
+	assert_eq!(ids, [Some("3"), Some("2"), Some("1")], "{}", s.output);
+}

@@ -185,7 +185,7 @@ impl DateNote {
 				"{column}: kept as text, because some dates are day first and others month first. Correct them in the file."
 			),
 			DateNote::NotDate { example } => format!(
-				"{column}: kept as text, because \"{example}\" is not a real date. Correct it in the file, or use TXTTODATE({column}), which leaves it missing."
+				"{column}: kept as text, because \"{example}\" is not a date like the others. In Analysis: Clean > Clean dates."
 			),
 			DateNote::OtherSign { example } => format!(
 				"{column}: kept as text ({example}). To use it as dates: DMY({column}) if the day comes first, MDY({column}) if the month does."
@@ -431,7 +431,7 @@ mod order_tests {
 		// a column that stays text says why, but ordinary text says nothing
 		let why = |v: &[&str]| unread_dates(v.iter().copied()).map(|n| n.text("Onset"));
 		let one = why(&["05/02/2026", "31/02/2026", "06/02/2026"]).unwrap();
-		assert!(one.contains("\"31/02/2026\" is not a real date"), "{one}");
+		assert!(one.contains("\"31/02/2026\" is not a date like the others"), "{one}");
 		assert!(why(&["05.02.2026", "06.02.2026"]).unwrap().contains("DMY(Onset)"));
 		assert!(why(&["05-02-2026"]).unwrap().contains("MDY(Onset)"));
 		assert!(why(&["5/2/26", "6/2/26"]).unwrap().contains("two-digit year"));

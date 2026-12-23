@@ -705,6 +705,96 @@ and 2 May to others. Sieben reads such a column in the order set under
 settles it: 25/12/2026 can only be day first. When there is doubt,
 Output says how it read them. Compare two or three with the source
 before you draw a curve.</p>
+<h3 id="try-it-a-messy-line-list">Try it: a messy line list</h3>
+<p>Practise on invented data first: 40 patients with watery diarrhoea,
+typed by several people. Download <a href="linelist.csv">linelist.csv</a> and <a href="villages.csv">villages.csv</a> into one folder. It takes about 15
+minutes.</p>
+<ol type="1">
+<li><strong>Read data…</strong>, choose <code>linelist.csv</code>. The
+table has a title above it, and Sieben has found the headings in row 3.
+Click <strong>Insert &amp; Run</strong>. Output says two things: the
+onset dates are still text, and record 41 is a total, not a
+patient.</li>
+<li><strong>Clean → Clean names</strong>, <strong>Insert &amp;
+Run</strong>. <code>Date of onset</code> becomes
+<code>DateOfOnset</code>.</li>
+<li><strong>Data → Delete Records</strong>, type
+<code>PatientID = &quot;Total&quot;</code>. The file itself is not changed. 40
+records are left.</li>
+<li><strong>Clean → Clean text</strong>, choose <code>HomeVillage</code>
+and call the new variable <code>Village</code>. <code>riverside</code>
+and <code>RIVERSIDE</code> are already made the same. Click the three
+suggestions (<code>Riverside?</code>, <code>Hilltop?</code>,
+<code>Lakeview?</code>), and type a dot beside <code>??</code>: nobody
+knows that village.</li>
+<li><strong>Clean → Clean text</strong> again for <code>Sex</code>:
+write <code>F</code> beside <code>Female</code> and <code>M</code>
+beside <code>male</code>.</li>
+<li><strong>Clean → Clean ages</strong> for <code>Age</code>. &quot;8 months&quot;
+becomes 0.67 years. &quot;unknown&quot; becomes missing.</li>
+<li><strong>Clean → Clean dates</strong>, choose
+<code>DateOfOnset</code> and call the new variable <code>Onset</code>.
+Under <strong>Must not be after</strong> choose
+<code>DateOfVisit</code>, because nobody visits a clinic before falling
+ill. Tick <strong>Swap day and month where only that fits</strong>.</li>
+</ol>
+<p>Output ends with the records to check:</p>
+<table>
+<thead>
+<tr>
+<th>Patient</th>
+<th>Written</th>
+<th>Visit</th>
+<th>What happened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P007</td>
+<td>03/05/2025</td>
+<td>07/03/2025</td>
+<td>Day and month swapped: now 5 March</td>
+</tr>
+<tr>
+<td>P018</td>
+<td>03/08/2025</td>
+<td>09/03/2025</td>
+<td>Day and month swapped: now 8 March</td>
+</tr>
+<tr>
+<td>P022</td>
+<td>08/03/2024</td>
+<td>10/03/2025</td>
+<td>A year too early: probably a typing mistake</td>
+</tr>
+<tr>
+<td>P035</td>
+<td>31/02/2025</td>
+<td>14/03/2025</td>
+<td>No such day: now missing</td>
+</tr>
+</tbody>
+</table>
+<p>Sieben does not guess the last two. You look in the clinic register.
+Say it shows 8 March 2025 for P022, and nothing for P035.</p>
+<ol start="8" type="1">
+<li><strong>Clean → Change a value</strong>: find <code>P022</code>,
+choose <code>Onset</code>, type the date.</li>
+<li><strong>Data → Relate</strong>, choose <code>villages.csv</code>,
+with <code>Village</code> as the key on both sides. Riverside is there
+twice, once for each hamlet, so keep <strong>Link each record
+once</strong>. Output names Palm Grove: a patient&#39;s village that is not
+on the list.</li>
+<li><strong>Graphs → Epi Curve</strong> for <code>Onset</code>, and
+<strong>Statistics → Frequencies</strong> for <code>Village</code>.</li>
+</ol>
+<p>You should find 39 onsets from 4 to 17 March, most of them from 6 to
+10 March. Riverside has the most patients (17). Is that because it is
+big? Divide by the population: 17 of 820 people is 21 per 1,000. In Old
+Market it is 7 of 1,150, or 6 per 1,000. So Riverside is the place to
+visit first.</p>
+<p>Save the program. It is the record of every repair you made, and next
+week it cleans the new file in one click.</p>
 <h3 id="make-groups">Make groups</h3>
 <p>To turn ages into groups, choose <strong>Variables → Recode</strong>,
 or type:</p>

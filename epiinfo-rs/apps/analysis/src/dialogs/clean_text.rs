@@ -3,7 +3,7 @@
 
 use super::{combo, egui, q, tr};
 use epi_analysis::program::{
-	tidy::{tidy, words, Word},
+	tidy::{in_use, tidy, words, Word},
 	Session,
 };
 use epi_data::{ColumnData, Dataset};
@@ -63,7 +63,7 @@ impl CleanText {
 		Ok(command)
 	}
 
-	fn look(&mut self, data: &Dataset) {
+	fn look(&mut self, data: &Dataset, now: &[bool]) {
 		if self.columns.is_empty() {
 			let text = data
 				.columns
@@ -78,7 +78,8 @@ impl CleanText {
 		self.asked = self.source.clone();
 		self.find.clear();
 		if let Some(ColumnData::Text(values)) = data.column(&self.source).map(|c| &c.data) {
-			let tidied = tidy(values, &[]);
+			let values = in_use(values, now);
+			let tidied = tidy(&values, &[], &vec![true; values.len()]);
 			self.united = tidied.changed.iter().map(|(_, _, n)| n).sum();
 			let mut found = words(&tidied.values);
 			// likely misspellings first: these are the ones to look at
@@ -91,11 +92,12 @@ impl CleanText {
 	}
 
 	pub fn ui(&mut self, ui: &mut egui::Ui, session: Option<&Session>) {
-		let Some(data) = session.and_then(|s| s.data.as_ref()) else {
+		let Some((session, data)) = session.and_then(|s| Some((s, s.data.as_ref()?)))
+		else {
 			ui.label(tr("Run the program first, so the records can be shown."));
 			return;
 		};
-		self.look(data);
+		self.look(data, &session.selection());
 		ui.set_min_width(480.0);
 		egui::Grid::new("clean-text").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 			ui.label(tr("Text as written"));
@@ -132,9 +134,11 @@ impl CleanText {
 			.filter(|row| row.word.text.to_lowercase().contains(&find))
 			.collect();
 		let more = shown.len().saturating_sub(SHOWN);
-		egui::ScrollArea::vertical().id_salt("clean-words").max_height(280.0).show(
-			ui,
-			|ui| {
+		egui::ScrollArea::vertical()
+			.id_salt("clean-words")
+			.max_height(280.0)
+			.auto_shrink([false, true])
+			.show(ui, |ui| {
 				egui::Grid::new("clean-word-grid")
 					.num_columns(4)
 					.spacing([12.0, 6.0])
@@ -147,8 +151,7 @@ impl CleanText {
 							word_row(ui, row);
 						}
 					});
-			},
-		);
+			});
 		if more > 0 {
 			ui.weak(tr("{n} more words: use Find").replace("{n}", &more.to_string()));
 		}

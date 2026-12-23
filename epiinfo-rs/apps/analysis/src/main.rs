@@ -470,7 +470,7 @@ impl App {
 			jump_to: None,
 			dataset: None,
 			status:
-				tr("Write a program below, or pick a command on the left. Choose Run all to run it.")
+				tr("Write a program below, or pick a command from the menus. Choose Run all to run it.")
 					.into(),
 			dialog: None,
 			vars: Vars::default(),

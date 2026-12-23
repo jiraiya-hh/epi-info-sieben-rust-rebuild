@@ -113,7 +113,8 @@ pub struct Tidied {
 /// One spelling for each word: the correction where there is one, otherwise
 /// the most frequent spelling among those that differ only in capitals or
 /// spaces.
-pub fn tidy(values: &[Option<String>], fixes: &[Fix]) -> Tidied {
+/// `now` marks the records in use: only these are counted.
+pub fn tidy(values: &[Option<String>], fixes: &[Fix], now: &[bool]) -> Tidied {
 	let fix: HashMap<String, usize> =
 		fixes.iter().enumerate().map(|(i, (old, _))| (same_word(old), i)).collect();
 	let mut used = vec![false; fixes.len()];
@@ -137,9 +138,10 @@ pub fn tidy(values: &[Option<String>], fixes: &[Fix]) -> Tidied {
 	}
 	let mut out = Tidied::default();
 	let mut place: HashMap<&str, usize> = HashMap::new();
-	for (old, new) in values.iter().zip(corrected) {
+	for ((old, new), &now) in values.iter().zip(corrected).zip(now) {
 		let new = new.map(|t| spelling[&same_word(&t)].clone());
-		if let Some(old) = old.as_deref().filter(|old| Some(*old) != new.as_deref()) {
+		if let Some(old) = old.as_deref().filter(|old| now && Some(*old) != new.as_deref())
+		{
 			let at = *place.entry(old).or_insert_with(|| {
 				out.changed.push((old.to_string(), new.clone(), 0));
 				out.changed.len() - 1
@@ -156,6 +158,11 @@ pub fn tidy(values: &[Option<String>], fixes: &[Fix]) -> Tidied {
 		.map(|((old, _), _)| old.clone())
 		.collect();
 	out
+}
+
+/// The values of the records in use.
+pub fn in_use(values: &[Option<String>], now: &[bool]) -> Vec<Option<String>> {
+	values.iter().zip(now).filter(|(_, now)| **now).map(|(v, _)| v.clone()).collect()
 }
 
 /// For each word, its most frequent spelling (the first one in a tie).
@@ -322,7 +329,7 @@ mod tests {
 			("??".into(), None),
 			("Nroth".into(), Some("North".into())),
 		];
-		let t = tidy(&v, &fixes);
+		let t = tidy(&v, &fixes, &vec![true; v.len()]);
 		assert_eq!(
 			t.values,
 			column(&["North", "North", "North", "F", "F", "F", "F", "", ""])
@@ -330,7 +337,7 @@ mod tests {
 		assert_eq!(t.unused, ["Nroth"]);
 		assert_eq!(t.changed.len(), 4);
 		// the typed spelling is used, though another is more frequent
-		let t = tidy(&v, &[("north".into(), Some("NORTH".into()))]);
+		let t = tidy(&v, &[("north".into(), Some("NORTH".into()))], &vec![true; v.len()]);
 		assert_eq!(t.values[0].as_deref(), Some("NORTH"));
 	}
 

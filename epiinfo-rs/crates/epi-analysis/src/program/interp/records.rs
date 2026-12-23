@@ -386,10 +386,10 @@ impl Session {
 					let names = self.read_names.clone();
 					self.new_data(kept);
 					self.read_names = names;
-					self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left)\n  this file type is read-only here; use WRITE to save the change\n", n - count));
+					self.say(format!("\n  DELETE PERMANENT: {count} record(s) removed from this session's data ({} left)\n  Your file is not changed. To keep the result: Data > Write (Export).\n", n - count));
 				} else {
 					self.mark_session(&hit);
-					self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session\n  this file type is read-only here; use WRITE to save the change\n"));
+					self.say(format!("\n  DELETE: {count} record(s) marked deleted in this session\n  Your file is not changed. To keep the result: Data > Write (Export).\n"));
 				}
 			}
 		}
@@ -454,7 +454,7 @@ impl Session {
 				self.say(format!("\n  UNDELETE: {count} record(s) back\n"));
 				if target.is_none() {
 					self.say(
-						"\n  this file type is read-only here; use WRITE to save the change\n",
+						"\n  Your file is not changed. To keep the result: Data > Write (Export).\n",
 					);
 				}
 			}

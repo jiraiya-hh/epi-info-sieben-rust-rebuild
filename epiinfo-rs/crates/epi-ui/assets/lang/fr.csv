@@ -809,7 +809,7 @@ Open data…,Ouvrir des données…,review
 Print Program,Imprimer le programme,review
 Sample size and power,Taille d'échantillon et puissance,EI7
 Upper {pct}%,Supérieure {pct} %,review
-"Write a program below, or pick a command on the left. Choose Run all to run it.",Écrivez un programme ci-dessous ou choisissez une commande à gauche. Cliquez sur Tout exécuter pour l'exécuter.,review
+"Write a program below, or pick a command from the menus. Choose Run all to run it.","Écrivez un programme ci-dessous ou choisissez une commande dans les menus. Cliquez sur Tout exécuter pour l'exécuter.",review
 First measurement,Première mesure,review
 Second measurement,Deuxième mesure,review
 TTEST: paired t-test,TTEST : test t apparié,review
@@ -1254,3 +1254,5 @@ Mark who was found in a new Yes/No variable,Marquer les trouvés dans une nouvel
 "optional, e.g. Covered","facultatif, p. ex. Couvert",check
 Find,Rechercher,check
 Stop and show the key,Arrêter et montrer la clé,check
+Choose a file first.,"Choisissez d'abord un fichier.",check
+"To check the date beside a later one, such as the visit, clean that date first.","Pour comparer la date à une date plus tardive, comme la visite, nettoyez d'abord celle-ci.",check

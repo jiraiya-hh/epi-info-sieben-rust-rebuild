@@ -20,8 +20,54 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## For the next version (draft)
+## Release notes for 0.3.0
 
+A line list as it comes from the field can now be cleaned from the menus,
+step by step. The manual has a 15-minute lesson with a practice file. Files,
+projects and programs from 0.2.4 work as they are, but read the next lines.
+
+**Can change results**
+- Records left out with DELETE or SELECT stay out after RELATE and MERGE, as
+  in Epi Info 7. Before, both commands brought all records back without
+  saying so. **If a program of yours uses DELETE or SELECT before RELATE or
+  MERGE, run it again and compare the counts.** SORT also stays after RELATE.
+- When a CSV or Excel file used the same heading twice, every column with
+  that heading showed the first one's values. Each now has its own name
+  (Type, Type_2), and the output says so.
+- Combine files leaves out totals (Total, Subtotal, or an unnamed sum) and
+  remarks under the table, and names each one in the output. Before, a total
+  could be read as one more record, which counted its cases twice. Reading
+  one file keeps every row, but warns when a record looks like a total and
+  says how to leave it out.
+
+**Cleaning**
+- Read data finds the heading row when a title or a legend is above the
+  table, and you can change it. The command is `READ {file} HEADER=5`. READ
+  alone never leaves rows out; it only suggests the row.
+- Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
+  patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
+- **Clean → Clean text** shows each word of a column with its number of
+  records. Capitals and spaces are made the same for you; type a correction
+  beside a wrong word, or accept a look-alike. It writes `CLEANTEXT`.
+- **Clean → Clean dates** reads typed dates and Excel day numbers, also mixed
+  in one column. It can check each date beside a later one (onset and visit)
+  and lists the records that do not fit, such as day and month swapped. It
+  writes `CLEANDATE`, and takes the place of Convert Excel dates.
+- **Clean → Change a value** corrects one value of one record. You choose the
+  record by its ID, see the value now and type the new one; it writes the IF
+  for you, with a note of the old value. Without an ID it can number the
+  records.
+- Clean ages counts only the records in use, and proposes a name (AgeYears).
+
+**Joining files**
+- RELATE lists each name without a match once, with its number of records and
+  the most frequent first. It also lists the names in the other file that no
+  record uses, so a different spelling is easy to find.
+- `RELATE ... ONCE` links each record once when the other file repeats a key,
+  and leaves out the fields that differ. `FOUND=Covered` adds a Yes/No
+  variable for who was found. Both are in the Relate window.
+
+**Output and the rest**
 - Output opens at the new result: after Insert & Run, after Run selection,
   and after Run all when a line was added or changed. If a command fails,
   it opens at the error.
@@ -30,40 +76,12 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - A wide result (LIST of many columns) slides to the right without jumping
   back, and can be dragged with the mouse.
 - The offline manual has the new Oswego lesson.
-- Fixed: when a CSV or Excel file used the same heading twice, every column
-  with that heading showed the first one's values. Each now has its own name
-  (Type, Type_2), and the output says so.
-- Read data finds the heading row when a title or a legend is above the
-  table, and you can change it. The command is `READ {file} HEADER=5`. READ
-  alone never leaves rows out; it only suggests the row.
-- **Clean → Change a value** corrects one value of one record. You choose the
-  record by its ID, see the value now and type the new one; it writes the IF
-  for you, with a note of the old value. Without an ID it can number the
-  records.
-- Combine files leaves out totals (Total, Subtotal, or an unnamed sum) and
-  remarks under the table, and names each one in the output. Before, a total
-  could be read as one more record, which counted its cases twice. Reading
-  one file keeps every row, and warns when a record looks like a total.
-- RELATE lists each name without a match once, with its number of records and
-  the most frequent first. It also lists the names in the other file that no
-  record uses, so a different spelling is easy to find.
-- **Clean → Clean text** shows each word of a column with its number of
-  records. Capitals and spaces are made the same for you; type a correction
-  beside a wrong word, or accept a look-alike. It writes `CLEANTEXT`.
-- **Clean → Clean dates** reads typed dates and Excel day numbers, also mixed
-  in one column. It can check each date beside a later one (onset and visit)
-  and marks what does not fit, such as day and month swapped. It writes
-  `CLEANDATE`, and takes the place of Convert Excel dates.
-- `RELATE ... ONCE` links each record once when the other file repeats a key,
-  and leaves out the fields that differ. `FOUND=Covered` adds a Yes/No
-  variable for who was found. Both are in the Relate window.
 - `TRIM()` removes spaces at both ends of a text and repeated spaces inside.
 - Weekly epi curves can start on Monday (WHO) or Sunday (CDC): choose it in
   the dialog, or add `STARTFROM="Monday"`. Without it, weeks still start on
   the day of the first record, as in Epi Info 7, and the output now says so.
   A STARTFROM that cannot be read is now an error.
-- Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
-  patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
+- The number of records above the Fields list leaves out deleted records.
 
 ## Release notes for 0.2.4
 

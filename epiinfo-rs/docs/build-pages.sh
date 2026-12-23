@@ -37,14 +37,14 @@ sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
     -e "s|(\.\./README\.md|($blob/README.md|" \
     -e "s|(analysis-explained\.md)|($blob/docs/analysis-explained.md)|" \
     -e "s|(coming-from-r\.md)|($blob/docs/coming-from-r.md)|" \
-    -e 's|(manual/oswego\.csv)|(oswego.csv)|' manual.md |
+    -e 's|(manual/\([a-z]*\.csv\))|(\1)|' manual.md |
 	pandoc -f gfm -t html5 -s --embed-resources --no-highlight \
 		--metadata pagetitle="Epi Info Sieben: user manual" \
 		--metadata lang=en -H "$style" -o manual.html
 
 [ -n "$site" ] || exit 0
 home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
-cp manual/oswego.csv "$site/"
+cp manual/*.csv "$site/"
 for page in manual commands coming-from-r; do
 	sed "s|<body>|<body>$home|" "$page.html" > "$site/$page.html"
 done

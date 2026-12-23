@@ -1,0 +1,44 @@
+"Line list, watery diarrhoea (invented data)",,,,,,
+,,,,,,
+Patient ID,Patient Name,Age,Sex,Home village,Date of onset,Date of visit
+P001,Ada A.,34,F,Riverside,04/03/2025,04/03/2025
+P002,Ben D.,8 months,M,Riverside,04/03/2025,05/03/2025
+P003,Cleo G.,5,f,Riverside,04/03/2025,05/03/2025
+P004,Dan B.,27,Female,riverside,04/03/2025,05/03/2025
+P005,Eva E.,1yr 6months,M,Riverside,45720,06/03/2025
+P006,Finn H.,61,male,Riverside,06/03/2025,06/03/2025
+P007,Gia C.,3,F,Riverside,03/05/2025,07/03/2025
+P008,Hugo F.,45,F,Riversde,06/03/2025,07/03/2025
+P009,Ida A.,19,M,Old Market,06/03/2025,07/03/2025
+P010,Jon D.,11 months,m,Riverside,06-Mar-25,08/03/2025
+P011,Kay G.,8,F,Riverside,07/03/2025,08/03/2025
+P012,Leo B.,52,M, Riverside ,06/03/2025,09/03/2025
+P013,Mia E.,30,f,Riverside,06/03/2025,09/03/2025
+P014,Ned H.,2,Female,Riverside,45723,09/03/2025
+P015,Ola C.,71,M,Old Market,07/03/2025,09/03/2025
+P016,Pia F.,14,male,RIVERSIDE,08/03/2025,09/03/2025
+P017,Quin A.,2 years,F,Hilltop,08/03/2025,09/03/2025
+P018,Rae D.,38,F,Old Market,03/08/2025,09/03/2025
+P019,Sam G.,23,M,Riverside,09/03/2025,09/03/2025
+P020,Tess B.,6,m,Hill top,09/03/2025,09/03/2025
+P021,Ada E.,49,F,Old Market,09/03/2025,09/03/2025
+P022,Ben H.,5 months,M,Riverside,08/03/2024,10/03/2025
+P023,Cleo C.,12,f,Old Market,45724,10/03/2025
+P024,Dan F.,33,Female,Riverside,09/03/2025,10/03/2025
+P025,Eva A.,57,M,Old  Market,09/03/2025,11/03/2025
+P026,Finn D.,4,male,Hilltop,10/03/2025,11/03/2025
+P027,Gia G.,28,F,Hilltop,10-Mar-25,12/03/2025
+P028,Hugo B.,3yrs,F,Old Market,10/03/2025,12/03/2025
+P029,Ida E.,66,M,Lake view,11/03/2025,12/03/2025
+P030,Jon H.,17,m,Hilltop,12/03/2025,12/03/2025
+P031,Kay C.,9,F,Hilltop,45726,13/03/2025
+P032,Leo F.,41,M,Hilltop,12/03/2025,13/03/2025
+P033,Mia A.,25,f,Lakeview,12/03/2025,14/03/2025
+P034,Ned D.,1,Female,hilltop,13/03/2025,14/03/2025
+P035,Ola G.,36,M,Hilltop,31/02/2025,14/03/2025
+P036,Pia B.,7,male,Lakeview,13/03/2025,15/03/2025
+P037,Quin E.,54,F,??,13/03/2025,16/03/2025
+P038,Rae H.,20,F,Palm Grove,14/03/2025,16/03/2025
+P039,Sam C.,unknown,M,Lakeview,16/03/2025,19/03/2025
+P040,Tess F.,31,m,Lakeview,17/03/2025,19/03/2025
+Total,40,,,,,

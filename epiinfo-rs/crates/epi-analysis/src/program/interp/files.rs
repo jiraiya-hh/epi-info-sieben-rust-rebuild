@@ -18,6 +18,22 @@ fn other_heading(p: &Path, what: Option<&str>) -> Option<String> {
 	))
 }
 
+/// Which records are marked; `None` when none are.
+type Mask = Option<Vec<bool>>;
+
+/// `, where Village = "Total"`, when the record can be told apart like that.
+fn total_condition(data: &Dataset, suspect: &epi_data::summary_rows::Suspect) -> String {
+	let Some(column) = suspect.column.map(|c| &data.columns[c]) else {
+		return String::new();
+	};
+	match column.data.display(suspect.row).filter(|word| !word.contains('"')) {
+		Some(word) => {
+			format!(", where {} = \"{word}\"", super::tidy::shown_name(&column.name))
+		}
+		None => String::new(),
+	}
+}
+
 /// Totals that a plain READ took as records, for the person to decide on.
 fn total_warnings(data: &Dataset) -> Vec<String> {
 	const SHOWN: usize = 3;
@@ -28,9 +44,10 @@ fn total_warnings(data: &Dataset) -> Vec<String> {
 		.map(|suspect| {
 			let cells = data.columns.iter().filter_map(|c| c.data.display(suspect.row));
 			format!(
-				"Record {} looks like a total ({}). It is counted as a record.",
+				"Record {} looks like a total ({}). It is counted as a record.\n  To leave it out: Data > Delete Records{}.",
 				suspect.row + 1,
-				cells.collect::<Vec<_>>().join(" | ")
+				cells.collect::<Vec<_>>().join(" | "),
+				total_condition(data, suspect)
 			)
 		})
 		.collect();
@@ -317,11 +334,16 @@ impl Session {
 		let other = self.source(source).map_err(&fail)?;
 		let cur = self.data(line)?.clone();
 		let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(fail)?;
+		let (selected, deleted) = self.masks_after_merge(line, &d)?;
+		let in_use = (0..d.rows()).filter(|&i| {
+			selected.as_ref().is_none_or(|rows| rows[i])
+				&& deleted.as_ref().is_none_or(|rows| !rows[i])
+		});
 		let mut note = format!(
 			"\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
 			r.updated,
 			r.appended,
-			d.rows(),
+			in_use.count(),
 			d.columns.len()
 		);
 		for (f, n) in &r.not_converted {
@@ -340,9 +362,37 @@ impl Session {
 		}
 		self.say(note);
 		let keep = self.read_names.clone();
+		let conditions = std::mem::take(&mut self.conditions);
 		self.new_data(d);
 		self.read_names.extend(keep);
+		(self.selected, self.deleted) = (selected, deleted);
+		self.conditions = conditions;
 		Ok(())
+	}
+
+	/// SELECT and DELETE stay in force after MERGE: an added record is in use
+	/// when it meets the conditions of SELECT.
+	fn masks_after_merge(
+		&self,
+		line: usize,
+		merged: &Dataset,
+	) -> Result<(Mask, Mask), RunError> {
+		let added = self.rows()..merged.rows();
+		let mut selected = self.selected.clone();
+		for i in added.clone().filter(|_| self.selected.is_some()) {
+			let mut meets = true;
+			for condition in &self.conditions {
+				let value = eval(condition, merged, i)
+					.map_err(|message| RunError { line, message })?;
+				meets &= truthy(&value);
+			}
+			selected.as_mut().unwrap().push(meets);
+		}
+		let mut deleted = self.deleted.clone();
+		if let Some(rows) = &mut deleted {
+			rows.extend(added.map(|_| false));
+		}
+		Ok((selected, deleted))
 	}
 
 	/// Relate command (one arm of `exec`).
@@ -361,7 +411,8 @@ impl Session {
 			.unwrap_or_else(|| "related".into());
 		let prefix = source.what.clone().unwrap_or(prefix);
 		let cur = self.data(line)?.clone();
-		let (d, r) = crate::combine::relate_checked(&cur, &other, keys, &prefix, how)
+		let now = self.selection();
+		let (d, r) = crate::combine::relate_checked(&cur, &other, keys, &prefix, how, &now)
 			.map_err(|message| fail(format!("{}: {message}", source.path)))?;
 		self.say(format!(
 			"\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
@@ -393,8 +444,24 @@ impl Session {
 				duplicate.value, duplicate.occurrences, duplicate.matched_records, without_repeats, r.rows));
 		}
 		let keep = self.read_names.clone();
+		// SELECT, DELETE and SORT stay in force, as in Epi Info 7
+		let follow = |mask: Vec<bool>| r.from.iter().map(|&i| mask[i]).collect();
+		let selected: Mask = self.selected.take().map(follow);
+		let deleted: Mask = self.deleted.take().map(follow);
+		let conditions = std::mem::take(&mut self.conditions);
+		let order = self.order.take().map(|order| {
+			let mut place = vec![0; order.len()];
+			for (at, &i) in order.iter().enumerate() {
+				place[i] = at;
+			}
+			let mut rows: Vec<usize> = (0..r.from.len()).collect();
+			rows.sort_by_key(|&row| place[r.from[row]]);
+			rows
+		});
 		self.new_data(d);
 		self.read_names.extend(keep);
+		(self.selected, self.deleted, self.order) = (selected, deleted, order);
+		self.conditions = conditions;
 		Ok(())
 	}
 
@@ -625,6 +692,8 @@ impl Session {
 			return Err(fail(format!("\"{to}\" already exists: choose another name")));
 		}
 		self.check_record_output(line, to, "CLEANAGE")?;
+		// the new column covers every record; the report counts the ones in use
+		let now = self.selection();
 		let mut counts = std::collections::BTreeMap::new();
 		let mut unread: Vec<(String, usize)> = Vec::new();
 		let values: Vec<Option<f64>> = (0..data.rows())
@@ -632,9 +701,12 @@ impl Session {
 				let text = source.data.display(i)?;
 				match super::super::age::years(&text) {
 					Some((y, form)) => {
-						*counts.entry(form).or_insert(0usize) += 1;
+						if now[i] {
+							*counts.entry(form).or_insert(0usize) += 1;
+						}
 						Some(if months { y * 12.0 } else { y })
 					}
+					None if !now[i] => None,
 					None => {
 						match unread.iter_mut().find(|(t, _)| *t == text) {
 							Some((_, n)) => *n += 1,

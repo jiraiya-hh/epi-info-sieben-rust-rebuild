@@ -127,3 +127,37 @@ fn commands_in_small_letters_do_the_same() {
 	let s = ok("keep ID Sex\ncleantext Sex to SexClean");
 	assert_eq!(s.data.unwrap().names(), ["ID", "Sex", "SexClean"]);
 }
+
+/// Deleted and unselected records get their clean value, but no count.
+#[test]
+fn reports_count_only_the_records_in_use() {
+	let rest = "CLEANDATE Onset TO D BEFORE=Seen DAYS=14\nCLEANTEXT Village TO V";
+	let line = |s: &Session, label: &str| {
+		let found = s.output.lines().find(|l| l.trim_start().starts_with(label));
+		found.map(|l| l.split_whitespace().last().unwrap().to_string())
+	};
+	let all = ok(rest);
+	assert_eq!(line(&all, "No date").as_deref(), Some("3"));
+	assert_eq!(line(&all, "\"Eest\""), None);
+	for leave_out in ["DELETE ID = 4 OR ID = 2", "SELECT ID <> 4 AND ID <> 2"] {
+		let s = ok(&format!("{leave_out}\n{rest}"));
+		assert_eq!(line(&s, "No date").as_deref(), Some("2"), "{}", s.output);
+		assert_eq!(line(&s, "Typed date").as_deref(), Some("3"), "{}", s.output);
+		assert_eq!(line(&s, "Could not read").as_deref(), Some("0"), "{}", s.output);
+		assert!(s.output.contains("0 record(s) changed; 3 different"), "{}", s.output);
+		assert_eq!(column(&s, "D")[1], "2024-09-12", "cleaned all the same");
+		assert_eq!(column(&s, "V")[1], "North Hill");
+	}
+}
+
+#[test]
+fn cleandate_lists_the_records_to_check() {
+	let s = ok("SORT ID DESCENDING\nCLEANDATE Onset TO D BEFORE=Seen DAYS=14");
+	let list = s.output.split_once("Records to check").unwrap().1;
+	let ids: Vec<_> = list.lines().filter_map(|l| l.split_whitespace().next()).collect();
+	assert_eq!(ids[0], "ID", "{list}");
+	assert_eq!(ids[ids.len() - 6..], ["8", "7", "6", "5", "4", "3"], "{list}");
+	assert!(list.contains("09/12/2024"), "as written: {list}");
+	let fine = ok("SELECT ID = 1\nCLEANDATE Onset TO D BEFORE=Seen DAYS=14");
+	assert!(!fine.output.contains("Records to check"), "{}", fine.output);
+}

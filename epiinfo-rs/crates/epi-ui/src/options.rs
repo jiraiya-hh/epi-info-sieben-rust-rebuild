@@ -61,11 +61,15 @@ pub fn guide_items(ui: &mut egui::Ui) -> Option<String> {
 
 const GUIDE: &str = include_str!("../../../apps/launcher/src/guide.html");
 const COMMANDS: &str = include_str!("../../../docs/commands.html");
-/// Made from docs/manual.md by docs/build-pages.sh, with its practice file.
+/// Made from docs/manual.md by docs/build-pages.sh, with its practice files.
 const MANUAL: &str = include_str!("../../../docs/manual.html");
-const PRACTICE: &str = include_str!("../../../docs/manual/oswego.csv");
+const PRACTICE: [(&str, &str); 3] = [
+	("oswego.csv", include_str!("../../../docs/manual/oswego.csv")),
+	("linelist.csv", include_str!("../../../docs/manual/linelist.csv")),
+	("villages.csv", include_str!("../../../docs/manual/villages.csv")),
+];
 
-/// Write the manual with its practice file, the guide and the command
+/// Write the manual with its practice files, the guide and the command
 /// reference beside each other, so the links between them work offline.
 fn write_guides(dir: &std::path::Path) -> std::io::Result<()> {
 	std::fs::create_dir_all(dir)?;
@@ -73,7 +77,7 @@ fn write_guides(dir: &std::path::Path) -> std::io::Result<()> {
 	std::fs::write(dir.join("commands.html"), COMMANDS)?;
 	std::fs::write(dir.join("guide.html"), guide)?;
 	std::fs::write(dir.join("manual.html"), MANUAL)?;
-	std::fs::write(dir.join("oswego.csv"), PRACTICE)
+	PRACTICE.iter().try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
 }
 
 /// Write the help pages in the settings folder, then open `page` in the

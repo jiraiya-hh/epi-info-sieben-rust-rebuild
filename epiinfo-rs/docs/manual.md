@@ -411,6 +411,62 @@ dates**, unless a date in the column settles it: 25/12/2026 can only be day
 first. When there is doubt, Output says how it read them. Compare two or
 three with the source before you draw a curve.
 
+### Try it: a messy line list
+
+Practise on invented data first: 40 patients with watery diarrhoea, typed by
+several people. Download [linelist.csv](manual/linelist.csv) and
+[villages.csv](manual/villages.csv) into one folder. It takes about 15
+minutes.
+
+1. **Read data…**, choose `linelist.csv`. The table has a title above it, and
+   Sieben has found the headings in row 3. Click **Insert & Run**. Output
+   says two things: the onset dates are still text, and record 41 is a
+   total, not a patient.
+2. **Clean → Clean names**, **Insert & Run**. `Date of onset` becomes
+   `DateOfOnset`.
+3. **Data → Delete Records**, type `PatientID = "Total"`. The file itself is
+   not changed. 40 records are left.
+4. **Clean → Clean text**, choose `HomeVillage` and call the new variable
+   `Village`. `riverside` and `RIVERSIDE` are already made the same. Click
+   the three suggestions (`Riverside?`, `Hilltop?`, `Lakeview?`), and type a
+   dot beside `??`: nobody knows that village.
+5. **Clean → Clean text** again for `Sex`: write `F` beside `Female` and `M`
+   beside `male`.
+6. **Clean → Clean ages** for `Age`. "8 months" becomes 0.67 years. "unknown"
+   becomes missing.
+7. **Clean → Clean dates**, choose `DateOfOnset` and call the new variable
+   `Onset`. Under **Must not be after** choose `DateOfVisit`, because nobody
+   visits a clinic before falling ill. Tick **Swap day and month where only
+   that fits**.
+
+Output ends with the records to check:
+
+| Patient | Written | Visit | What happened |
+|---|---|---|---|
+| P007 | 03/05/2025 | 07/03/2025 | Day and month swapped: now 5 March |
+| P018 | 03/08/2025 | 09/03/2025 | Day and month swapped: now 8 March |
+| P022 | 08/03/2024 | 10/03/2025 | A year too early: probably a typing mistake |
+| P035 | 31/02/2025 | 14/03/2025 | No such day: now missing |
+
+Sieben does not guess the last two. You look in the clinic register. Say it
+shows 8 March 2025 for P022, and nothing for P035.
+
+8. **Clean → Change a value**: find `P022`, choose `Onset`, type the date.
+9. **Data → Relate**, choose `villages.csv`, with `Village` as the key on both
+   sides. Riverside is there twice, once for each hamlet, so keep **Link each
+   record once**. Output names Palm Grove: a patient's village that is not on
+   the list.
+10. **Graphs → Epi Curve** for `Onset`, and **Statistics → Frequencies** for
+    `Village`.
+
+You should find 39 onsets from 4 to 17 March, most of them from 6 to 10
+March. Riverside has the most patients (17). Is that because it is big?
+Divide by the population: 17 of 820 people is 21 per 1,000. In Old Market it
+is 7 of 1,150, or 6 per 1,000. So Riverside is the place to visit first.
+
+Save the program. It is the record of every repair you made, and next week it
+cleans the new file in one click.
+
 ### Make groups
 
 To turn ages into groups, choose **Variables → Recode**, or type:

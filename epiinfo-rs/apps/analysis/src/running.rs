@@ -320,7 +320,13 @@ impl App {
 					mask.iter().filter(|v| **v).count(),
 					d.rows()
 				),
-				None => format!("{} records", d.rows()),
+				None => match session.selection().iter().filter(|v| **v).count() {
+					n if n < d.rows() => format!(
+						"{n} of {} records, the others deleted",
+						d.rows()
+					),
+					n => format!("{n} records"),
+				},
 			};
 			(
 				format!(

@@ -178,7 +178,7 @@ fn delete_undelete_sort() {
 	assert_eq!(s.data.as_ref().unwrap().rows(), 2);
 	assert!(s
 		.output
-		.contains("this file type is read-only here; use WRITE to save the change"));
+		.contains("Your file is not changed. To keep the result: Data > Write (Export)."));
 }
 
 #[test]

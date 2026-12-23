@@ -227,6 +227,8 @@ pub struct Session {
 	pub tables: Vec<(String, Dataset)>,
 	/// Records marked by DELETE (left out like unselected ones).
 	deleted: Option<Vec<bool>>,
+	/// The conditions behind `selected`, for records that MERGE adds.
+	conditions: Vec<Expr>,
 	/// Variables left out of `*` lists (HIDE).
 	hidden: Vec<String>,
 	/// The fields the data came with (UNDEFINE removes only others).
@@ -592,8 +594,8 @@ impl Session {
 		self.data.as_ref().map_or(0, Dataset::rows)
 	}
 
-	/// The current selection as a mask.
-	fn selection(&self) -> Vec<bool> {
+	/// The records in use, as a mask: selected and not deleted.
+	pub fn selection(&self) -> Vec<bool> {
 		let mut sel = self.selected.clone().unwrap_or_else(|| vec![true; self.rows()]);
 		if let Some(del) = &self.deleted {
 			for (s, d) in sel.iter_mut().zip(del) {
@@ -700,6 +702,7 @@ impl Session {
 		self.read_names = d.names().iter().map(|s| s.to_string()).collect();
 		self.data = Some(d);
 		self.selected = None;
+		self.conditions.clear();
 		self.order = None;
 		self.deleted = None;
 		// GLOBAL and PERMANENT values (and DIALOG answers) stay
@@ -940,6 +943,7 @@ impl Session {
 
 	fn cancel_select(&mut self) {
 		self.selected = None;
+		self.conditions.clear();
 		self.say(format!("\n  SELECT cancelled: {} records\n", self.rows()));
 	}
 
@@ -959,6 +963,7 @@ impl Session {
 		}
 		let n = sel.iter().filter(|x| **x).count();
 		self.selected = Some(sel);
+		self.conditions.push(e.clone());
 		self.say(format!("\n  SELECT: {n} of {} records\n", self.rows()));
 		Ok(())
 	}

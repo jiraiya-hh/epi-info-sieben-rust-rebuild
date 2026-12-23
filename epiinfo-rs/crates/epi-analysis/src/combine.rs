@@ -454,8 +454,10 @@ pub struct RelateReport {
 	/// ONCE: the fields left out, as they differ between rows of one key.
 	pub left_out: Vec<String>,
 	pub duplicates: Vec<DuplicateKey>,
-	/// Records in the result.
+	/// Records in use in the result.
 	pub rows: usize,
+	/// The record of the current data behind each record of the result.
+	pub from: Vec<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -482,6 +484,7 @@ pub fn relate(
 		keys,
 		prefix,
 		&RelateHow { matching: !all, ..Default::default() },
+		&vec![true; cur.rows()],
 	)
 }
 
@@ -496,6 +499,20 @@ fn differing(other: &Dataset, repeated: &[(&String, &Vec<usize>)]) -> Vec<String
 	other.columns.iter().filter(differs).map(|c| c.name.clone()).collect()
 }
 
+/// The keys that `other` has more than once, not yet matched.
+fn duplicates(
+	other: &Dataset,
+	keys: &[String],
+	repeated: &[(&String, &Vec<usize>)],
+) -> Vec<DuplicateKey> {
+	let one = |rows: &Vec<usize>| DuplicateKey {
+		value: key_label(other, keys, rows[0]),
+		occurrences: rows.len(),
+		matched_records: 0,
+	};
+	repeated.iter().map(|(_, rows)| one(rows)).collect()
+}
+
 /// The rows of each key.
 fn rows_of_keys(table: &Dataset, keys: &[String]) -> std::collections::HashMap<String, Vec<usize>> {
 	let mut index = std::collections::HashMap::<String, Vec<usize>>::new();
@@ -507,12 +524,15 @@ fn rows_of_keys(table: &Dataset, keys: &[String]) -> std::collections::HashMap<S
 	index
 }
 
+/// `now` marks the records in use (selected, not deleted). All are joined, so
+/// that they can come back, but only these are counted in the report.
 pub(crate) fn relate_checked(
 	cur: &Dataset,
 	other: &Dataset,
 	keys: &[(String, String)],
 	prefix: &str,
 	how: &RelateHow,
+	now: &[bool],
 ) -> Result<(Dataset, RelateReport), String> {
 	let (kc, ko): (Vec<String>, Vec<String>) = keys.iter().cloned().unzip();
 	for k in &kc {
@@ -540,31 +560,25 @@ pub(crate) fn relate_checked(
 	let (mut left, mut right): (Vec<usize>, Vec<Option<usize>>) = (Vec::new(), Vec::new());
 	let mut report = RelateReport {
 		left_out: if once { differing(other, &repeated) } else { Vec::new() },
-		duplicates: repeated
-			.iter()
-			.map(|(_, rows)| DuplicateKey {
-				value: key_label(other, &ko, rows[0]),
-				occurrences: rows.len(),
-				matched_records: 0,
-			})
-			.collect(),
+		duplicates: duplicates(other, &ko, &repeated),
 		..Default::default()
 	};
 	// where each key without a match sits in the report
 	let mut missing: std::collections::HashMap<Option<String>, usize> =
 		std::collections::HashMap::new();
 	let mut used = std::collections::HashSet::new();
-	for i in 0..cur.rows() {
+	for (i, &now) in now.iter().enumerate() {
 		let key = key_text(cur, &kc, i);
 		match key.as_ref().and_then(|k| index.get(k)) {
 			Some(js) => {
-				if let Some(&duplicate) =
-					key.as_deref().and_then(|k| duplicate_index.get(k))
-				{
-					report.duplicates[duplicate].matched_records += 1;
+				if now {
+					let k = key.as_deref();
+					if let Some(&at) = k.and_then(|k| duplicate_index.get(k)) {
+						report.duplicates[at].matched_records += 1;
+					}
+					report.matched += 1;
+					used.insert(js[0]);
 				}
-				report.matched += 1;
-				used.insert(js[0]);
 				let js = if once { &js[..1] } else { &js[..] };
 				for &j in js {
 					left.push(i);
@@ -572,13 +586,15 @@ pub(crate) fn relate_checked(
 				}
 			}
 			None => {
-				report.unmatched += 1;
-				let keys = &mut report.unmatched_keys;
-				let at = *missing.entry(key).or_insert_with(|| {
-					keys.push((key_label(cur, &kc, i), 0));
-					keys.len() - 1
-				});
-				keys[at].1 += 1;
+				if now {
+					report.unmatched += 1;
+					let keys = &mut report.unmatched_keys;
+					let at = *missing.entry(key).or_insert_with(|| {
+						keys.push((key_label(cur, &kc, i), 0));
+						keys.len() - 1
+					});
+					keys[at].1 += 1;
+				}
 				if !how.matching {
 					left.push(i);
 					right.push(None);
@@ -612,6 +628,7 @@ pub(crate) fn relate_checked(
 		let found = right.iter().map(|j| Some(j.is_some())).collect();
 		out.columns.push(epi_data::Column::new(name, ColumnData::YesNo(found)));
 	}
-	report.rows = out.rows();
+	report.rows = left.iter().filter(|&&i| now[i]).count();
+	report.from = left;
 	Ok((out, report))
 }

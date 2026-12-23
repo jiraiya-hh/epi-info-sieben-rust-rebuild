@@ -59,6 +59,10 @@ impl CommandForm for CleanDate {
 		let is_date = |kind: &str| kind.starts_with("date");
 		variable_combo(ui, "date-before", &mut self.before, &vars.names(is_date), true);
 		ui.end_row();
+		if vars.names(is_date).is_empty() {
+			hint(ui, "To check the date beside a later one, such as the visit, clean that date first.");
+			return;
+		}
 		if self.before.is_empty() {
 			hint(ui, "Optional. For an onset date, choose the visit date: each record is then marked OK or with what is wrong.");
 			return;
