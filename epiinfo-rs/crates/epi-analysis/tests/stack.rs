@@ -151,3 +151,24 @@ fn stacking_keeps_real_records() {
 		assert!(!notes.contains("left out"), "{name}: {notes}");
 	}
 }
+
+/// Every clinic writes the same title over several cells, so no file shows
+/// the others what the headings are.
+#[test]
+fn stacking_skips_titles_that_every_file_has() {
+	let sheet = |clinic: &str, id: u32| {
+		format!("Clinic,{clinic},,\nReport month,March,2026,\n,,,\nID,Village,Age,Cases\n{id},V1,34,2\n{id}0,V2,12,3\n,,,\n,Total,,5\n")
+	};
+	let (a, b) = (sheet("A", 1), sheet("B", 2));
+	let fixtures: [(&str, &str); 2] = [("a.csv", &a), ("b.csv", &b)];
+	for count in [1, 2] {
+		let (rows, notes) = combined(
+			&format!("same-title-{count}"),
+			&fixtures[..count],
+			Problems::Stop,
+		);
+		let all = ["1,V1,34,2", "10,V2,12,3", "2,V1,34,2", "20,V2,12,3"];
+		assert_eq!(rows, all[..count * 2], "{notes}");
+		assert!(notes.contains("a: 2 title row(s) skipped"), "{notes}");
+	}
+}

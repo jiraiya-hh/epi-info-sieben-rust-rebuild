@@ -11,6 +11,7 @@ use std::path::Path;
 /// compare with.
 const LOOK: usize = 50;
 const BELOW: usize = 100;
+pub(crate) const ENOUGH: usize = LOOK + BELOW;
 
 /// The first rows of a file, as text; row 1 is `rows[0]`.
 #[derive(Debug, Clone, Default)]
@@ -46,11 +47,10 @@ pub fn top(path: &Path, sheet: Option<&str>) -> Result<Option<Top>, DataError> {
 	if !has_rows(path) {
 		return Ok(None);
 	}
-	let limit = LOOK + BELOW;
 	let rows = if matches!(extension(path).as_str(), "csv" | "txt") {
-		stack_input::csv_rows(&std::fs::read(path)?, limit)?
+		stack_input::csv_rows(&std::fs::read(path)?, ENOUGH)?
 	} else {
-		excel::stack_rows(path, sheet, limit)?.0
+		excel::stack_rows(path, sheet, ENOUGH)?.0
 	};
 	let rows: Vec<_> = rows.into_iter().map(|(_, cells)| cells).collect();
 	let Some(first) = rows.iter().position(|cells| filled(cells) > 0) else {
@@ -64,30 +64,27 @@ fn filled(cells: &stack_input::Cells) -> usize {
 	cells.iter().flatten().count()
 }
 
-/// The first row keeps its place unless at least half the columns below have
-/// no heading in it. Then: the first row that names nearly every column in
-/// words, with numbers, dates or yes/no in at least one column below it.
+/// The first row that looks like headings, or else the first row.
 fn likely(rows: &[stack_input::Cells], first: usize) -> usize {
-	if filled(&rows[first]) * 2 > columns_used(&rows[first + 1..]) {
-		return first;
-	}
-	(first + 1..rows.len().min(LOOK))
-		.find(|&i| {
-			let below = &rows[i + 1..rows.len().min(i + 1 + BELOW)];
-			let names = filled(&rows[i]);
-			names > 1
-				&& names * 5 >= columns_used(below) * 4
-				&& rows[i]
-					.iter()
-					.flatten()
-					.all(|cell| kind([Some(cell)]) == Kind::Text)
-				&& (0..rows[i].len()).any(|j| {
-					let column = below.iter().map(|r| r.get(j)?.as_ref());
-					column.clone().flatten().next().is_some()
-						&& kind(column) != Kind::Text
-				})
-		})
-		.unwrap_or(first)
+	looks_like_headings(rows).unwrap_or(first)
+}
+
+/// The first row that names nearly every column below it in words, with
+/// numbers, dates or yes/no in at least one of them. A title such as
+/// "Report month | March" names too few; a record is not all words.
+pub(crate) fn looks_like_headings(rows: &[stack_input::Cells]) -> Option<usize> {
+	(0..rows.len().min(LOOK)).find(|&i| {
+		let below = &rows[i + 1..rows.len().min(i + 1 + BELOW)];
+		let names = filled(&rows[i]);
+		names > 0
+			&& names * 5 >= columns_used(below) * 4
+			&& rows[i].iter().flatten().all(|cell| kind([Some(cell)]) == Kind::Text)
+			&& (0..rows[i].len()).any(|j| {
+				let column = below.iter().map(|r| r.get(j)?.as_ref());
+				column.clone().flatten().next().is_some()
+					&& kind(column) != Kind::Text
+			})
+	})
 }
 
 fn columns_used(rows: &[stack_input::Cells]) -> usize {

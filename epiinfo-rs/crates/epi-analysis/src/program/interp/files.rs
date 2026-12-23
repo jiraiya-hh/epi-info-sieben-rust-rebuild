@@ -112,9 +112,9 @@ impl Session {
 				"  Headings from row {row}; the rows above it are left out.\n"
 			));
 		}
-		// most columns without a heading: the table may start lower down
+		// a column without a heading: the table may start lower down
 		let unnamed = d.columns.iter().filter(|c| c.name.starts_with("Column")).count();
-		if heading.is_none() && unnamed * 2 >= d.columns.len() {
+		if heading.is_none() && unnamed > 0 {
 			if let Some(hint) = other_heading(&p, what.as_deref()) {
 				self.say(format!("  {hint}\n"));
 			}

@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, path::Path};
 
-use crate::{csv_reader::is_missing, excel, summary_rows, DataError};
+use crate::{csv_reader::is_missing, excel, heading, summary_rows, DataError};
 
 pub type Cells = Vec<Option<String>>;
 pub type Rows = Vec<(usize, Cells)>;
@@ -121,6 +121,11 @@ fn heading_index(rows: &Rows, expected: &[String]) -> Option<usize> {
 	let (index, (_, chosen)) = best?;
 	if heading_score(chosen, &expected) > 0 {
 		return Some(index);
+	}
+	let top: Vec<_> =
+		rows.iter().take(heading::ENOUGH).map(|(_, cells)| cells.clone()).collect();
+	if let Some(found) = heading::looks_like_headings(&top) {
+		return Some(found);
 	}
 	// Without a known heading, allow a one-cell title above a wider heading.
 	// Start at the first nonempty row and stop at the first wider row.

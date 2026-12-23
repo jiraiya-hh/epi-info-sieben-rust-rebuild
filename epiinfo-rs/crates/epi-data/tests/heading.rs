@@ -71,6 +71,15 @@ fn a_repeated_heading_keeps_its_own_values_and_is_reported() {
 	);
 }
 
+/// A title over several cells, and the column's totals below.
+#[test]
+fn a_wide_title_is_not_the_headings() {
+	let dir = tempfile::tempdir().unwrap();
+	let text = "Clinic B,Month,March,\nID,Village,Age,Cases\n1,V3,40,1\n,Total,,1\n";
+	let found = top(&file(&dir, "wide.csv", text), None).unwrap().unwrap();
+	assert_eq!((found.first, found.likely), (1, 2));
+}
+
 #[test]
 fn ordinary_files_keep_their_first_row() {
 	let dir = tempfile::tempdir().unwrap();
@@ -80,6 +89,8 @@ fn ordinary_files_keep_their_first_row() {
 		",Village,Age\n1,Dawei,34\n2,Hpa-An,40\n", // R's row numbers
 		"Name,\nAung,Dawei\nSoe,Hpa-An\n",         // nothing shows where the table starts
 		"ID\n1\n",
+		"ID,2024,2025\n1,5,6\n", // years as headings
+		"Name,Age,,\nAung,34,x,y\nSoe,NA,x,y\n",
 		"ID,Age\n",
 	] {
 		let found = top(&file(&dir, "plain.csv", text), None).unwrap().unwrap();
