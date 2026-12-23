@@ -5,8 +5,25 @@ use super::*;
 impl App {
 	/// Run the whole program in a fresh session (output cleared).
 	pub(super) fn run(&mut self) {
+		let opens = self
+			.last_full_run
+			.as_deref()
+			.and_then(|old| first_new_line(old, &self.program))
+			.map_or(Opens::Top, Opens::AtLine);
+		self.run_all(opens);
+	}
+
+	/// Run the whole program and show the result of the command on `line`.
+	pub(super) fn run_inserted(&mut self, line: usize) {
+		self.run_all(Opens::AtLine(line));
+	}
+
+	fn run_all(&mut self, opens: Opens) {
 		let src = self.program.clone();
-		self.execute(&src, true, None);
+		if self.running.is_none() {
+			self.last_full_run = Some(src.clone());
+		}
+		self.execute(&src, opens, None);
 	}
 
 	/// Run a small, non-interactive program for the history example.
@@ -36,23 +53,27 @@ impl App {
 			self.status = "Nothing to run on this line; select some commands.".into();
 			return;
 		};
+		let added = Opens::AtBlock(self.output.len());
 		let needs_read = self.session.as_ref().is_none_or(|s| s.data.is_none())
 			&& parse(&src)
 				.is_ok_and(|p| p.first().is_some_and(|cmd| needs_data(&cmd.stmt)));
 		if needs_read {
 			if let Some(read) = self.program.lines().find(|l| parse(l).is_ok_and(|p| matches!(p.as_slice(), [cmd] if matches!(cmd.stmt, epi_analysis::program::Stmt::Read { .. } | epi_analysis::program::Stmt::ReadStack(_))))) {
-				self.execute(&format!("{read}\n{src}"), false, Some(format!("the first READ, then {label}")));
+				self.execute(&format!("{read}\n{src}"), added, Some(format!("the first READ, then {label}")));
 				return;
 			}
 		}
-		self.execute(&src, false, Some(label));
+		self.execute(&src, added, Some(label));
 	}
 
-	pub(super) fn execute(&mut self, src: &str, fresh: bool, label: Option<String>) {
+	/// Run `src`: a selection adds to the results already there, anything
+	/// else starts afresh. `opens` says which result to show at the end.
+	pub(super) fn execute(&mut self, src: &str, opens: Opens, label: Option<String>) {
 		if self.running.is_some() {
 			self.status = "Still running the last program…".into();
 			return;
 		}
+		let fresh = !matches!(opens, Opens::AtBlock(_));
 		let started = Instant::now();
 		self.preview = None;
 		self.archive_output(!fresh);
@@ -62,24 +83,16 @@ impl App {
 		}
 		self.run_id += 1;
 		let program = parse(src);
-		let first_line = program
-			.as_ref()
-			.ok()
-			.and_then(|commands| commands.first())
-			.and_then(|command| src.lines().nth(command.line.saturating_sub(1)))
-			.or_else(|| src.lines().find(|line| !line.trim().is_empty()));
 		self.latest_run = Some(RunInfo {
 			id: self.run_id,
 			started: epi_data::DateTime::local_now(),
-			first_command: first_line.map_or_else(
-				|| "Empty program".into(),
-				|line| program_for_storage(line).trim().chars().take(100).collect(),
-			),
+			first_command: first_command(src, program.as_deref().unwrap_or_default()),
 			source: program_for_storage(src),
 		});
 		let program = match program {
 			Ok(p) => p,
 			Err(e) => {
+				self.jump_to = Some(self.output.len());
 				self.output.push(Block::Error(format!(
 					"{e}. No commands ran in this run."
 				)));
@@ -142,8 +155,14 @@ impl App {
 				c.request_repaint();
 			}
 		});
-		self.running =
-			Some(Running { done: drx, questions: qrx, before, progress, started });
+		self.running = Some(Running {
+			opens,
+			done: drx,
+			questions: qrx,
+			before,
+			progress,
+			started,
+		});
 	}
 
 	/// Pick up a question or the end of the running program.
@@ -231,6 +250,7 @@ impl App {
 	/// Show what a finished run printed and drew.
 	pub(super) fn finish(&mut self, run: Running, result: RunResult) {
 		self.status = run.final_status(&result);
+		let run_opens = run.opens;
 		let RunResult { mut session, result, vars, .. } = result;
 		self.vars_from_session = vars.is_some();
 		if let Some(vars) = vars {
@@ -263,13 +283,18 @@ impl App {
 			&source,
 		)
 		.into_iter()
-		.map(|(at, text)| (at..at, Piece::Heading(text))));
+		.map(|(at, line, text)| (at..at, Piece::Heading(line, text))));
 		// a heading comes before anything else starting at the same place
-		pieces.sort_by_key(|a| (a.0.start, !matches!(a.1, Piece::Heading(_))));
+		pieces.sort_by_key(|a| (a.0.start, !matches!(a.1, Piece::Heading(..))));
+		// where each command's result starts: its line and its block
+		let mut results: Vec<(usize, usize)> = Vec::new();
 		for (range, piece) in pieces {
 			append_output(&mut self.output, &session.output[start..range.start]);
 			match piece {
-				Piece::Heading(text) => self.output.push(Block::Heading(text)),
+				Piece::Heading(line, text) => {
+					results.push((line, self.output.len()));
+					self.output.push(Block::Heading(text));
+				}
 				Piece::Freq(table) => {
 					let plain = session.output[range.clone()].to_owned();
 					self.output.push(Block::Frequency(table, plain));
@@ -285,6 +310,7 @@ impl App {
 			start = range.end;
 		}
 		append_output(&mut self.output, &session.output[start..]);
+		self.jump_to = block_to_show(run_opens, &results);
 		self.graphs = session.graphs.clone();
 		self.dataset = session.data.as_ref().map(|d| {
 			let vars = d.columns.iter().map(variable_of).collect();
@@ -310,9 +336,43 @@ impl App {
 		});
 		if let Err(error) = result {
 			if !error.is_stopped() {
+				self.jump_to = Some(self.output.len());
 				self.output.push(Block::Error(error.to_string()));
 			}
 		}
 		self.session = Some(session);
+	}
+}
+
+/// How a run is named in History: its first command, as written.
+fn first_command(src: &str, program: &[epi_analysis::program::Located]) -> String {
+	program.first()
+		.and_then(|command| src.lines().nth(command.line.saturating_sub(1)))
+		.or_else(|| src.lines().find(|line| !line.trim().is_empty()))
+		.map_or_else(
+			|| "Empty program".into(),
+			|line| program_for_storage(line).trim().chars().take(100).collect(),
+		)
+}
+
+/// The first line (from 1) where `new` differs from `old`; `None` when
+/// nothing was changed or added.
+pub(super) fn first_new_line(old: &str, new: &str) -> Option<usize> {
+	let mut before = old.trim_end().lines();
+	new.trim_end().lines().position(|line| before.next() != Some(line)).map(|n| n + 1)
+}
+
+/// The block to scroll to. A command that prints nothing, such as DEFINE,
+/// shows the next result, or the last one when none follows.
+pub(super) fn block_to_show(opens: Opens, results: &[(usize, usize)]) -> Option<usize> {
+	match opens {
+		// a new page opens at its top by itself
+		Opens::Top | Opens::AtLine(1) => None,
+		Opens::AtBlock(block) => Some(block),
+		Opens::AtLine(line) => results
+			.iter()
+			.find(|(at, _)| *at >= line)
+			.or_else(|| results.last())
+			.map(|(_, block)| *block),
 	}
 }

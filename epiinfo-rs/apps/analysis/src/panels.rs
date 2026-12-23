@@ -118,9 +118,9 @@ impl App {
 					Dialog::Read(r) if !run => self.preview_read(ctx, r),
 					_ => {}
 				}
-				self.insert(ctx, &c, true);
+				let line = self.insert(ctx, &c, true);
 				if run {
-					self.run();
+					self.run_inserted(line);
 				}
 			}
 			keep = false;

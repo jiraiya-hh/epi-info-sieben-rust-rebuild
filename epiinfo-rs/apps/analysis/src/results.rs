@@ -366,12 +366,13 @@ impl App {
 
 	/// "Jump to" one command's result, when there are several.
 	pub(super) fn jump_menu(&mut self, ui: &mut egui::Ui) {
-		let headings: Vec<String> = self
+		let headings: Vec<(usize, String)> = self
 			.viewed_output()
 			.0
 			.iter()
-			.filter_map(|b| match b {
-				Block::Heading(t) => Some(t.clone()),
+			.enumerate()
+			.filter_map(|(k, b)| match b {
+				Block::Heading(t) => Some((k, t.clone())),
 				_ => None,
 			})
 			.collect();
@@ -379,9 +380,9 @@ impl App {
 			return;
 		}
 		ui.menu_button(tr("Jump to"), |ui| {
-			for (k, h) in headings.iter().enumerate() {
+			for (k, h) in &headings {
 				if ui.button(egui::RichText::new(h).monospace()).clicked() {
-					self.jump_to = Some(k);
+					self.jump_to = Some(*k);
 					ui.close();
 				}
 			}
@@ -472,7 +473,7 @@ impl App {
 		}
 	}
 
-	/// The results; `jump`: scroll to that command's heading.
+	/// The results; `jump`: scroll to that block.
 	pub(super) fn show_blocks(
 		ui: &mut egui::Ui,
 		blocks: &[Block],
@@ -480,18 +481,17 @@ impl App {
 		run_id: u64,
 		jump: Option<usize>,
 	) {
-		let mut heading = 0;
-		for b in blocks {
-			let Block::Heading(text) = b else {
-				Self::show_block(ui, b, graphs, run_id);
-				continue;
-			};
-			ui.add_space(epi_ui::fonts::SPACE_L);
-			let r = ui.label(egui::RichText::new(text).monospace().strong());
-			if jump == Some(heading) {
-				r.scroll_to_me(Some(egui::Align::Min));
+		for (k, b) in blocks.iter().enumerate() {
+			if matches!(b, Block::Heading(_)) {
+				ui.add_space(epi_ui::fonts::SPACE_L);
 			}
-			heading += 1;
+			let top = ui.cursor().min;
+			Self::show_block(ui, b, graphs, run_id);
+			if jump == Some(k) {
+				// the top of the block, at the left edge
+				let at = egui::Rect::from_min_size(top, egui::vec2(1.0, 1.0));
+				ui.scroll_to_rect(at, Some(egui::Align::Min));
+			}
 		}
 	}
 
@@ -597,7 +597,7 @@ pub(super) fn mono_text(ui: &mut egui::Ui, t: &str) {
 	});
 }
 
-/// Where each command's output starts and its heading (the command's first
+/// Where each command's output starts, its line and its heading (the command's first
 /// line, as written): only commands that printed something, so DEFINE or
 /// ASSIGN add no empty headings. Offsets before `from` (earlier runs) are
 /// skipped.
@@ -606,7 +606,7 @@ pub(super) fn command_headings(
 	from: usize,
 	starts: &[(usize, usize)],
 	source: &str,
-) -> Vec<(usize, String)> {
+) -> Vec<(usize, usize, String)> {
 	let mut out = Vec::new();
 	for (k, &(at, line)) in starts.iter().enumerate() {
 		let end = starts.get(k + 1).map_or(output.len(), |n| n.0);
@@ -622,7 +622,7 @@ pub(super) fn command_headings(
 			.take(80)
 			.collect();
 		if !text.is_empty() {
-			out.push((at, text));
+			out.push((at, line, text));
 		}
 	}
 	out

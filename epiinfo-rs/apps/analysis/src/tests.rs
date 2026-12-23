@@ -1,3 +1,4 @@
+use super::running::{block_to_show, first_new_line};
 use super::*;
 
 #[test]
@@ -27,7 +28,10 @@ fn headings_only_for_commands_that_printed() {
 	let define = output.find("ILL").unwrap();
 	let starts = [(0, 1), (read, 1), (define, 2), (define, 3)];
 	let got = command_headings(output, from, &starts, source);
-	assert_eq!(got, vec![(read, "READ {a.csv}".to_string()), (define, "FREQ ILL".to_string())]);
+	assert_eq!(
+		got,
+		vec![(read, 1, "READ {a.csv}".to_string()), (define, 3, "FREQ ILL".to_string())]
+	);
 }
 
 #[test]
@@ -348,4 +352,98 @@ fn dialog_waits_for_the_answer() {
 	);
 	// the session goes on: running a selection uses V
 	assert!(app.session.as_ref().unwrap().data.as_ref().unwrap().column("V").is_some());
+}
+
+/// Draw Output and say how far down the window `text` is.
+fn height_of(ctx: &egui::Context, app: &mut App, text: &str) -> Option<f32> {
+	fn find(shape: &egui::Shape, text: &str) -> Option<f32> {
+		match shape {
+			egui::Shape::Text(t) if t.galley.text().contains(text) => Some(t.pos.y),
+			egui::Shape::Vec(all) => all.iter().find_map(|s| find(s, text)),
+			_ => None,
+		}
+	}
+	let mut found = None;
+	for frame in 0..40 {
+		let input = egui::RawInput {
+			screen_rect: Some(egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(1000.0, 600.0),
+			)),
+			time: Some(ctx.input(|i| i.time) + f64::from(frame.min(1)) * 0.1),
+			..Default::default()
+		};
+		let mut out = ctx.run_ui(input, |ui| app.output_panel(ui));
+		out.textures_delta.clear();
+		found = out.shapes.iter().find_map(|s| find(&s.shape, text));
+	}
+	found.filter(|y| (0.0..600.0).contains(y))
+}
+
+fn finish_run(app: &mut App) {
+	let worker = app.running.take().expect("a run started");
+	let result = worker.done.recv_timeout(Duration::from_secs(20)).expect("it ended");
+	app.finish(worker, result);
+}
+
+#[test]
+fn output_opens_at_the_new_result() {
+	let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+		.join("../../crates/epi-analysis/tests/cases.csv");
+	let ctx = egui::Context::default();
+	let mut app = App::new(None, None);
+	let long = "FREQ AGE\nMEANS AGE ILL\n".repeat(6);
+	app.program = format!("READ {{{}}}\n{long}", cases.display());
+	app.run();
+	finish_run(&mut app);
+	// a first run opens at its top
+	assert!(height_of(&ctx, &mut app, "READ {").is_some());
+
+	// Insert & Run, in the middle of the program
+	let mut state = egui::text_edit::TextEditState::default();
+	let at = app.program.find("FREQ").unwrap();
+	let after = app.program[..at + long.len() / 2].chars().count() - 2;
+	state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(
+		after,
+	))));
+	state.clone().store(&ctx, editor_id());
+	let line = app.insert(&ctx, "TABLES VILLAGE ILL", true);
+	assert_eq!(app.program.lines().nth(line - 1), Some("TABLES VILLAGE ILL"));
+	app.run_inserted(line);
+	finish_run(&mut app);
+	let y = height_of(&ctx, &mut app, "TABLES VILLAGE ILL").expect("the new result shows");
+	assert!(y < 150.0, "at the top of Output, not at {y}");
+
+	// a line typed at the end, then Run all
+	app.program.push_str("FREQ VILLAGE\nMEANS AGE VILLAGE\nMEANS AGE\n");
+	app.run();
+	finish_run(&mut app);
+	assert!(height_of(&ctx, &mut app, "FREQ VILLAGE").is_some());
+
+	// Run selection adds to the results and shows what it added
+	let last = app.program.trim_end().chars().count();
+	state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(
+		last,
+	))));
+	state.clone().store(&ctx, editor_id());
+	app.run_selection(&ctx);
+	finish_run(&mut app);
+	assert!(height_of(&ctx, &mut app, "Ran ").is_some());
+
+	// an error is shown, not left below the fold
+	app.program.push_str("FREQ NOTHERE\n");
+	app.run();
+	finish_run(&mut app);
+	assert!(height_of(&ctx, &mut app, "Error: ").is_some());
+}
+
+#[test]
+fn a_changed_program_opens_at_its_first_new_line() {
+	assert_eq!(first_new_line("A\nB\n", "A\nB\nC\n"), Some(3));
+	assert_eq!(first_new_line("A\nB\n", "A\nX\nB\n"), Some(2));
+	assert_eq!(first_new_line("A\nB", "A\nB\n\n"), None);
+	let results = [(1, 0), (4, 6)];
+	assert_eq!(block_to_show(Opens::AtLine(2), &results), Some(6));
+	assert_eq!(block_to_show(Opens::AtLine(9), &results), Some(6));
+	assert_eq!(block_to_show(Opens::Top, &results), None);
 }

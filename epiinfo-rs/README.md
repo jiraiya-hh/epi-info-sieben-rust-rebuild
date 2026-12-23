@@ -20,6 +20,15 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## For the next version (draft)
+
+- Output opens at the new result: after Insert & Run, after Run selection,
+  and after Run all when a line was added or changed. If a command fails,
+  it opens at the error.
+- MEANS takes fewer lines on the screen: the mean on one, the median on the
+  next, then the total, the variance and the normality test.
+- The offline manual has the new Oswego lesson.
+
 ## Release notes for 0.2.4
 
 A small version, but update if you use MATCH. Files, projects and programs

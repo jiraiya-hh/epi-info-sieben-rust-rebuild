@@ -30,7 +30,7 @@ fn means_display_has_striped_sections_and_the_t_statistic() {
 	};
 	let result = crate::means::means(&data, "Age", None).unwrap();
 	let display = FrequencyOutput::means(0..0, &result);
-	assert_eq!(display.header_rows, [0, 1, 3, 5, 7]);
+	assert_eq!(display.header_rows, [0, 2, 4]);
 	assert!(display.statistic.starts_with("T statistic "));
 	assert!(display.statistic.contains(" · df 2 · p "));
 	assert!(display.tail.is_empty());

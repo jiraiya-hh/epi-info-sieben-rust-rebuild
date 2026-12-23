@@ -39,6 +39,7 @@ impl App {
 				self.cleared = None;
 				self.saved_program.clone_from(&s);
 				self.program = s;
+				self.last_full_run = None;
 				self.status = format!("Opened {}", self.path.trim());
 			}
 			Err(e) => self.status = format!("Could not open {}: {e}", self.path.trim()),
@@ -112,6 +113,7 @@ impl App {
 			return;
 		};
 		self.program = text;
+		self.last_full_run = None;
 		self.autosaved.clone_from(&self.program);
 		self.owns_recovery = true;
 		self.status =
@@ -244,8 +246,8 @@ impl App {
 	}
 
 	/// Insert text at the editor's cursor (or at the end); a command on a
-	/// line of its own after the cursor's line.
-	pub(super) fn insert(&mut self, ctx: &egui::Context, text: &str, own_line: bool) {
+	/// line of its own after the cursor's line. Returns the line it is on.
+	pub(super) fn insert(&mut self, ctx: &egui::Context, text: &str, own_line: bool) -> usize {
 		// a command added from a menu shows the program it went into
 		ctx.data_mut(|d| d.insert_persisted(egui::Id::unique("program-folded"), false));
 		let id = editor_id();
@@ -282,6 +284,8 @@ impl App {
 			s.store(ctx, id);
 		}
 		ctx.memory_mut(|m| m.request_focus(id));
+		let inside = piece.len() - piece.trim_start_matches('\n').len();
+		self.program[..byte + inside].matches('\n').count() + 1
 	}
 
 	/// A new READ dialog starts from the last file read.

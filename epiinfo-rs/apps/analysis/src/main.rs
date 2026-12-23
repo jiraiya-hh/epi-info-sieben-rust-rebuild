@@ -239,7 +239,8 @@ enum Block {
 
 /// A structured piece of output waiting to be placed in the right order.
 enum Piece {
-	Heading(String),
+	/// The command's line and its text.
+	Heading(usize, String),
 	Freq(epi_analysis::report::FrequencyOutput),
 	Typeout(String),
 	Timing,
@@ -292,7 +293,10 @@ struct App {
 	viewed_run: usize,
 	/// Runs marked to come back to (their ids), listed first in History.
 	bookmarks: std::collections::BTreeSet<u64>,
-	/// A heading of the viewed run to scroll to (Output's Jump to).
+	/// The program as Run all last ran it, to find what is new in it.
+	last_full_run: Option<String>,
+	/// A block of the viewed run to scroll to: a new result, or the one
+	/// chosen under Output's Jump to.
 	jump_to: Option<usize>,
 	/// "Oswego: 75 records, 22 variables" and the variables, after a run.
 	dataset: Option<(String, Vec<Variable>)>,
@@ -328,7 +332,18 @@ struct App {
 	files: epi_ui::files::FileWindow,
 }
 
+/// Which result Output shows when a run ends.
+#[derive(Clone, Copy)]
+enum Opens {
+	Top,
+	/// The command on this line of the program (from 1).
+	AtLine(usize),
+	/// What this run added after the results already there.
+	AtBlock(usize),
+}
+
 struct Running {
+	opens: Opens,
 	done: Receiver<RunResult>,
 	questions: Receiver<(Ask, Sender<Option<String>>)>,
 	before: usize,
@@ -447,6 +462,7 @@ impl App {
 			history_example: false,
 			viewed_run: 0,
 			bookmarks: Default::default(),
+			last_full_run: None,
 			jump_to: None,
 			dataset: None,
 			status:

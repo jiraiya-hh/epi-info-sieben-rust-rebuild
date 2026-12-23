@@ -122,24 +122,19 @@ impl FrequencyOutput {
 	}
 
 	pub fn means(range: std::ops::Range<usize>, m: &MeansResult) -> Self {
-		let title = format!(
-			"{} {}",
-			m.variable,
-			m.by.as_deref().map(|b| format!("by {b}")).unwrap_or_default()
-		);
+		// one variable alone: its name stands beside the column names
+		let mut rows: Vec<Vec<String>> =
+			m.by.iter().map(|by| vec![format!("{} by {by}", m.variable)]).collect();
+		rows.push(vec![
+			m.by.as_ref().unwrap_or(&m.variable).clone(),
+			"Obs".into(),
+			"Mean".into(),
+			"Std Dev".into(),
+			"LCL 95%".into(),
+			"UCL 95%".into(),
+		]);
 		let group = m.by.clone().unwrap_or_default();
-		let mut rows = vec![
-			vec![title],
-			vec![
-				group.clone(),
-				"Obs".into(),
-				"Mean".into(),
-				"Std Dev".into(),
-				"LCL 95%".into(),
-				"UCL 95%".into(),
-			],
-		];
-		let mut header_rows = vec![0, 1];
+		let mut header_rows: Vec<usize> = (0..rows.len()).collect();
 		for (label, d) in &m.groups {
 			let (lower, upper) = mean_limits(d);
 			rows.push(vec![
@@ -174,15 +169,18 @@ impl FrequencyOutput {
 			]);
 		}
 		header_rows.push(rows.len());
-		rows.push(vec![group.clone(), "Total".into(), "Variance".into()]);
-		for (label, d) in &m.groups {
-			rows.push(vec![label.clone(), num(d.total), num(d.variance)]);
-		}
-		header_rows.push(rows.len());
-		rows.push(vec![group, "Shapiro–Wilk W".into(), "p-value".into()]);
+		rows.push(vec![
+			group,
+			"Total".into(),
+			"Variance".into(),
+			"Shapiro–Wilk W".into(),
+			"Shapiro–Wilk p".into(),
+		]);
 		for (label, d) in &m.groups {
 			rows.push(vec![
 				label.clone(),
+				num(d.total),
+				num(d.variance),
 				d.shapiro.map_or_else(|| "—".into(), |s| format!("{:.4}", s.w)),
 				d.shapiro.map_or_else(|| "—".into(), |s| p(s.p)),
 			]);
