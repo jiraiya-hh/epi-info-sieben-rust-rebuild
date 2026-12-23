@@ -20,19 +20,22 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## For the next version (draft)
+## Release notes for 0.2.4
 
-- Credits name Gemini, Google's AI, with which the egret icon and the
-  one-line egret were drawn.
+A small version, but update if you use MATCH. Files, projects and programs
+from 0.2.3 work as they are.
+
+- MATCH no longer prints a meaningless, enormous odds ratio when the matched
+  sets all point one way. It says that it cannot be calculated.
 - Statistics > Tables takes several exposures: tick the foods, pick the
   outcome, and the last table compares their attack rates.
 - TABLES shows the plain table of counts first. Row and column percents
   stand below it, no longer between the rows.
 - FREQ and MEANS show the 95% limits on the line of the value they belong to.
-- MATCH no longer prints a meaningless, enormous odds ratio when the matched
-  sets all point one way. It says that it cannot be calculated.
 - Stratified TABLES says when a zero cell leaves no ratio. SUMMARIZE shows
   averages with 4 decimals and keeps the full value in the data.
+- Credits name Gemini, Google's AI, with which the egret icon and the
+  one-line egret were drawn.
 
 ## Release notes for 0.2.3
 
