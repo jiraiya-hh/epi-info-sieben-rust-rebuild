@@ -1,7 +1,7 @@
 # Epi Info Sieben: user manual
 
 This manual shows you how to do the work, from the first form to the final
-report. Start with the lesson in part 2. It takes about twenty minutes and
+report. Start with the lesson in part 2. It takes about half an hour and
 uses a real outbreak.
 
 For one button or one command, look it up in the
@@ -77,6 +77,12 @@ On 18 April 1940, people ate a church supper in Oswego, New York. That
 night many of them fell ill. CDC has taught outbreak investigation with
 this story for decades. You will find the food most likely behind it.
 
+An outbreak asks three questions: *who* fell ill, *when*, and *where*
+([Gordis](#sources), p. 33). Here the *where* is known: one supper. If one
+food made people ill, this is a **common-vehicle** outbreak: the cases share
+one contaminated source. If it was served once, it is also a **single
+exposure** (p. 26).
+
 Download the practice file: [oswego.csv](manual/oswego.csv). It has 75
 people, one row each. Names are replaced by numbers.
 
@@ -90,55 +96,130 @@ Output says *75 records, 22 variables*. The Program area below shows the
 command that did it. Every dialog writes a command, and that is how you
 learn them.
 
-### Count
+### Who? Count the cases
 
 4. Choose **Statistics → Frequencies**, pick `ILL`, and click **Insert &
    Run**.
 
-You see 46 of 75 ill: an attack rate of 61.3%.
+You see 46 of 75 ill. The 46 are the *cases*, the numerator. The 75 are the
+*people at risk*, the denominator. Divide one by the other and you have the
+**attack rate**: 61.3% (p. 32).
 
-### Look at time
+### When? Draw the epidemic curve
 
 5. Choose **Graphs → Epi Curve**. Pick `DATEONSET` and set **Interval** to
    `1 hour`. Click **Insert & Run**.
 
-Most cases fall between 9 at night and 3 in the morning. A single steep
-hill suggests that everyone met the cause at about the same time: one meal.
-One case at 3 in the afternoon came before the rest. Ask about that person.
-In an outbreak the odd case is often the clue.
+The **epidemic curve** shows when each case began (p. 30). Of the 46 cases,
+44 began between 9 at night and 3 in the morning. One steep hill is what a
+single, common exposure looks like. Illness that passes from person to
+person tends to make several hills.
 
-### Compare the foods
+Two cases stand apart. Look at them, for the odd case is often the clue:
 
-6. Choose **Statistics → Tables**. For **Exposures** tick `VANILLA`, for
+- A boy of 8 fell ill at 3 in the afternoon, before the rest. The file says
+  he ate at 11 that morning.
+- A woman of 32 fell ill at 10:30 the next morning. Was she a late case? Did
+  she catch it from someone who ate the food (a **secondary case**, p. 33)?
+  Or did someone write 10:30 for 22:30? The file cannot say. In a real
+  outbreak you would ask her.
+
+### How long? Find the incubation period
+
+The **incubation period** runs from infection to the first symptoms (p. 29).
+With food, count from the meal. Exposure, onset and incubation period belong
+together: know two and you can work out the third (p. 32).
+
+6. Type these lines at the end of the program. Select them and click **Run
+   selection**.
+
+```
+DEFINE INCUBATION NUMERIC
+ASSIGN INCUBATION = HOURS(TIMESUPPER, DATEONSET)
+MEANS INCUBATION
+```
+
+The median is 4 hours, and the range 3 to 7. The boy who fell ill early
+took 4 hours too, so he fits. So short a time points to a toxin already in
+the food, more than to germs that must first multiply in the body.
+
+Only 22 of the 46 cases have both times. Say so in your report.
+
+### Which food? Compare the attack rates
+
+7. Choose **Statistics → Tables**. For **Exposures** tick `VANILLA`, for
    **Outcome** pick `ILL`. Click **Insert & Run**.
 
-| Vanilla ice cream | Ill | Not ill | Attack rate |
-|---|---:|---:|---:|
-| Ate it | 43 | 11 | 79.6% |
-| Did not | 3 | 18 | 14.3% |
+| Vanilla ice cream | Ill | Not ill | Total | Attack rate |
+|---|---:|---:|---:|---:|
+| Ate it | 43 | 11 | 54 | 79.6% |
+| Did not | 3 | 18 | 21 | 14.3% |
 
-The risk ratio is 5.57 (95% CI 1.94 to 16.03). People who ate vanilla ice
-cream were over five times as likely to fall ill. The interval stays well
-above 1, so chance is a poor explanation.
+The attack rate among those who ate a food is its **food-specific attack
+rate** (p. 32). In Output it is the *Row %* under *Yes*. *Col %* answers
+another question: of the people who fell ill, how many ate it? Here 93.5%.
 
-One food proves little until you compare it with the others. Choose
-**Statistics → Tables** again. Tick `BAKEDHAM`, `SPINACH`, `CAKES`,
-`VANILLA` and `CHOCOLATE`, pick `ILL` for **Outcome**, and click
-**Insert & Run**. The program writes this line for you:
+The **risk ratio** divides the two attack rates: 79.6 ÷ 14.3 = 5.57 (95% CI
+1.94 to 16.03). People who ate vanilla ice cream were over five times as
+likely to fall ill. The interval stays well above 1, so chance is a poor
+explanation.
+
+One food proves little until you compare it with the others.
+
+8. Choose **Statistics → Tables** again. Tick `BAKEDHAM`, `SPINACH`,
+   `CAKES`, `VANILLA` and `CHOCOLATE`, pick `ILL` for **Outcome**, and click
+   **Insert & Run**. The program writes this line for you:
 
 ```
 TABLES BAKEDHAM SPINACH CAKES VANILLA CHOCOLATE ILL
 ```
 
-The last table lists the foods together. Vanilla stands alone. For every
-other food the interval includes 1.
+The last table lists the foods together. Look for a food with a high attack
+rate in those who ate it *and* a low one in those who did not. Vanilla
+stands alone. For every other food the interval includes 1.
+
+### Is it really that food? Cross-tabulate
+
+Chocolate ice cream has a risk ratio of 0.72. Did chocolate protect people?
+Many ate both kinds, so look at the two together. This is
+**cross-tabulation** (pp. 39–40).
+
+9. Choose **Statistics → Tables**. For **Exposures** tick only `CHOCOLATE`,
+   for **Outcome** pick `ILL`, and for **Stratify by** pick `VANILLA`. Click
+   **Insert & Run**.
+
+| Attack rate | Ate vanilla | No vanilla |
+|---|---:|---:|
+| Ate chocolate | 22 of 28 (78.6%) | 3 of 19 (15.8%) |
+| No chocolate | 20 of 25 (80.0%) | 0 of 2 (0.0%) |
+
+Read *down* the vanilla column: with or without chocolate, about 80% fell
+ill. Chocolate made no difference. Now read *across* each row: with vanilla
+many fell ill, without it few did. The adjusted risk ratio for chocolate is
+1.01. It only looked protective because most people who skipped chocolate
+had eaten vanilla.
+
+Be careful with the last box: it holds two people. One person is left out,
+because nobody knows if they ate chocolate.
+
+### What you can say
+
+Vanilla ice cream is the food most likely behind the outbreak. That is a
+strong *hypothesis*, not proof. Three people fell ill who said they ate no
+vanilla. They may have forgotten, or shared a spoon, or caught it later.
+Laboratory tests, and a talk with whoever made the ice cream, would test the
+idea.
+
+Then finish the job: control this outbreak, prevent the next one, and write
+the report. Gordis lists the usual steps of an investigation in Box 2.2
+(p. 39).
 
 ### Keep your work
 
-7. Click **Save as…** beside the program. Next week, open it with **Open
-   program…** and click **Run all**. New data, same steps.
-8. Click **Save as web page** above Output. That one file holds the
-   tables and the graph. Send it, or print it.
+10. Click **Save as…** beside the program. Next week, open it with **Open
+    program…** and click **Run all**. New data, same steps.
+11. Click **Save as web page** above Output. That one file holds the
+    tables and the graph. Send it, or print it.
 
 You have done an outbreak analysis. The rest of this manual does the same
 with your own data.
@@ -501,9 +582,36 @@ from **Help → About**. Issues are public: never attach real patient data.
 | Program | a saved list of commands (`.pgm`) |
 | Check code | rules that run while you type |
 
+**Words of an outbreak** (pages in [Gordis](#sources))
+
+| Word | Means |
+|---|---|
+| Attack rate | the ill, divided by everyone at risk (p. 32) |
+| Food-specific attack rate | the attack rate among those who ate that food (p. 32) |
+| Common-vehicle outbreak | the cases share one contaminated source (p. 26) |
+| Epidemic curve | a graph of when each case began (p. 30) |
+| Incubation period | the time from infection to the first symptoms (p. 29) |
+| Primary case | someone who fell ill from the source itself (p. 33) |
+| Secondary case | someone who caught it from a primary case (p. 33) |
+| Secondary attack rate | the attack rate among susceptible people exposed only to a primary case (p. 33) |
+| Cross-tabulation | the attack rates for two exposures, seen together (pp. 39–40) |
+
 **Read more**
 
 - [Guide](../apps/launcher/src/guide.html): every tool, feature by feature
 - [Command reference](commands.html): every command, with an example
 - [Analysis explained](analysis-explained.md): what each statistic means
 - [Coming from R](coming-from-r.md): commands beside their R functions
+
+### Sources
+
+The outbreak words in this manual follow:
+
+> Celentano DD, Szklo M, Farag YMK. *Gordis Epidemiology*. 7th ed.
+> Philadelphia: Elsevier; 2025. Chapter 2, The Dynamics of Disease
+> Transmission, pp. 26–40. ISBN 978-0-323-87775-6.
+
+The explanations are in our own words, and any mistake in them is ours. The
+authors and publisher have not reviewed or endorsed Epi Info Sieben. The
+Oswego data come from CDC's Epi Info 7 sample project; the results are our
+own, checked in R.
