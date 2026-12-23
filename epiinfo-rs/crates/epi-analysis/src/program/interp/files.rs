@@ -18,6 +18,28 @@ fn other_heading(p: &Path, what: Option<&str>) -> Option<String> {
 	))
 }
 
+/// Totals that a plain READ took as records, for the person to decide on.
+fn total_warnings(data: &Dataset) -> Vec<String> {
+	const SHOWN: usize = 3;
+	let found = epi_data::summary_rows::totals_in(data);
+	let mut lines: Vec<_> = found
+		.iter()
+		.take(SHOWN)
+		.map(|suspect| {
+			let cells = data.columns.iter().filter_map(|c| c.data.display(suspect.row));
+			format!(
+				"Record {} looks like a total ({}). It is counted as a record.",
+				suspect.row + 1,
+				cells.collect::<Vec<_>>().join(" | ")
+			)
+		})
+		.collect();
+	if found.len() > SHOWN {
+		lines.push(format!("{} more records look like totals.", found.len() - SHOWN));
+	}
+	lines
+}
+
 impl Session {
 	/// The file the data were last READ from, if any.
 	pub fn source_file(&self) -> Option<&Path> {
@@ -120,6 +142,11 @@ impl Session {
 			}
 		}
 		self.say_read_notes(&d);
+		if epi_data::heading::has_rows(&p) {
+			for warning in total_warnings(&d) {
+				self.say(format!("  {warning}\n"));
+			}
+		}
 		self.last_read = Some((path.to_string(), what.clone(), heading));
 		self.new_data(d);
 		let shown = Path::new(&shown);

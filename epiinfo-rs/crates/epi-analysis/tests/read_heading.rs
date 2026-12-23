@@ -62,3 +62,39 @@ fn a_wrong_header_is_refused() {
 		assert!(parse(bad).is_err(), "{bad}");
 	}
 }
+
+/// A total is pointed out, and stays: the person decides.
+#[test]
+fn plain_read_warns_of_a_total() {
+	for (text, warning) in [
+		(
+			"ID,Village,Cases\n1,V1,2\n2,V2,3\n,Total,5\n",
+			"Record 3 looks like a total (Total | 5).",
+		),
+		(
+			"Village,Cases\nV1,2\nTotal:,2\nV2,3\n",
+			"Record 2 looks like a total (Total: | 2).",
+		),
+		("ID,Village,Cases\n1,V1,2\n2,V2,3\n,,5\n", "Record 3 looks like a total (5)."),
+	] {
+		let (_dir, mut s) = session(text);
+		s.run(&parse("READ {r.csv}").unwrap()).unwrap();
+		assert!(s.output.contains(warning), "{}", s.output);
+		assert_eq!(s.data.as_ref().unwrap().rows(), 3);
+	}
+	for text in [
+		"ID,Village,Cases\n1,Total,2\n2,V2,3\n",   // a village
+		"ID,Village,Cases\n1,V1,2\n2,V2,3\n,,4\n", // not the sum
+		"ID,Village,Cases\n1,V1,2\n2,V2,3\n,V3,5\n",
+		"ID,Village,Cases\n",
+	] {
+		let (_dir, mut s) = session(text);
+		s.run(&parse("READ {r.csv}").unwrap()).unwrap();
+		assert!(!s.output.contains("total"), "{}", s.output);
+	}
+	let many = format!("Village,Cases\nV1,2\n{}", "Total,2\n".repeat(5));
+	let (_dir, mut s) = session(&many);
+	s.run(&parse("READ {r.csv}").unwrap()).unwrap();
+	assert_eq!(s.output.matches("looks like a total").count(), 3);
+	assert!(s.output.contains("2 more records look like totals."), "{}", s.output);
+}

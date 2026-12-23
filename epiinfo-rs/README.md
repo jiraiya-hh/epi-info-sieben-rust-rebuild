@@ -42,7 +42,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   records.
 - Combine files leaves out totals (Total, Subtotal, or an unnamed sum) and
   remarks under the table, and names each one in the output. Before, a total
-  could be read as one more record, which counted its cases twice.
+  could be read as one more record, which counted its cases twice. Reading
+  one file keeps every row, and warns when a record looks like a total.
 - Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
   patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
 

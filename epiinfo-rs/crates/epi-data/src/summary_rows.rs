@@ -3,7 +3,7 @@
 //! A total read as a record counts every case twice, so these rows are left
 //! out when files are combined. Each one is reported with its row number.
 
-use crate::{csv_reader, stack_input::Cells, ColumnData, Kind};
+use crate::{csv_reader, stack_input::Cells, ColumnData, Dataset, Kind};
 
 /// A row below the headings, before it is known to be a record.
 pub(crate) struct Row {
@@ -109,10 +109,46 @@ fn is_unnamed_total(rows: &[Row]) -> bool {
 			else {
 				return false;
 			};
-			let parts: Vec<f64> = parts.into_iter().flatten().collect();
-			let total: f64 = parts.iter().sum();
-			parts.len() > 1 && sum != 0.0 && (total - sum).abs() <= 1e-9 * sum.abs()
+			is_sum(&parts, sum)
 		})
+}
+
+fn is_sum(parts: &[Option<f64>], sum: f64) -> bool {
+	let total: f64 = parts.iter().flatten().sum();
+	parts.iter().flatten().count() > 1 && sum != 0.0 && (total - sum).abs() <= 1e-9 * sum.abs()
+}
+
+/// A record of a file read whole that looks like a total.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suspect {
+	/// The record, from 0.
+	pub row: usize,
+	/// The column that says "Total"; `None` for sums without a name.
+	pub column: Option<usize>,
+}
+
+/// The records that look like totals, by the same rules as [`take_out`].
+pub fn totals_in(data: &Dataset) -> Vec<Suspect> {
+	let columns = &data.columns;
+	let mut found: Vec<_> = (0..data.rows())
+		.filter_map(|row| {
+			let column = columns.iter().position(|c| !c.data.is_missing(row))?;
+			let ColumnData::Text(cells) = &columns[column].data else { return None };
+			is_total(cells[row].as_deref()?)
+				.then_some(Suspect { row, column: Some(column) })
+		})
+		.collect();
+	let Some(last) = data.rows().checked_sub(1) else { return found };
+	let mut filled = columns.iter().filter(|c| !c.data.is_missing(last)).peekable();
+	if columns[0].data.is_missing(last)
+		&& filled.peek().is_some()
+		&& filled.all(|c| {
+			matches!(&c.data, ColumnData::Number(v)
+				if v[last].is_some_and(|sum| is_sum(&v[..last], sum)))
+		}) {
+		found.push(Suspect { row: last, column: None });
+	}
+	found
 }
 
 fn number(cell: Option<&str>) -> Option<f64> {
