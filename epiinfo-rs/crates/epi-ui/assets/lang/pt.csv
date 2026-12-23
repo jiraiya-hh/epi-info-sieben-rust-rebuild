@@ -1200,3 +1200,5 @@ Full width,Largura total,review
 Excel file (.xlsx),Arquivo do Excel (.xlsx),review
 "A record with a missing value does not meet the condition, so it goes to Otherwise (as in Epi Info 7).","Um registro com valor ausente não cumpre a condição, então vai para «Caso contrário» (como no Epi Info 7).",review
 "{date} is read month first ({read}), as in CDC's forms. If you mean {other}, write ""{iso}"".","{date} é lido com o mês primeiro ({read}), como nos formulários do CDC. Se quiser dizer {other}, escreva ""{iso}"".",review
+Exposures (risk factors),Exposições (fatores de risco),review
+tick several to compare them in one attack-rate table,marque várias para compará-las em uma única tabela de taxas de ataque,review

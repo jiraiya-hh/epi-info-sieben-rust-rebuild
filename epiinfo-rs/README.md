@@ -24,6 +24,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 - Credits name Gemini, Google's AI, with which the egret icon and the
   one-line egret were drawn.
+- Statistics > Tables takes several exposures: tick the foods, pick the
+  outcome, and the last table compares their attack rates.
 
 ## Release notes for 0.2.3
 

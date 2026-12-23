@@ -78,11 +78,24 @@ pub(super) fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
 
 /// Tables dialog: its rows.
 pub(super) fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
-	ui.label(tr("Exposure (risk factor)"));
-	variable_combo(ui, "t-exp", &mut d.exposure, &vars.names(any), false);
+	// the outcome is not offered as its own exposure
+	let mut names = vars.names(any);
+	names.retain(|v| v.name != d.outcome);
+	ui.label(tr("Exposures (risk factors)"));
+	checklist(ui, "t-exp", &mut d.exposures, &names);
 	ui.end_row();
+	if d.strata.is_empty() && d.survey.psu.is_empty() {
+		ui.label("");
+		ui.label(egui::RichText::new(tr(
+			"tick several to compare them in one attack-rate table",
+		))
+		.small()
+		.weak());
+		ui.end_row();
+	}
 	ui.label(tr("Outcome"));
 	variable_combo(ui, "t-out", &mut d.outcome, &vars.names(any), false);
+	d.exposures.retain(|e| *e != d.outcome);
 	ui.end_row();
 	ui.label(if d.survey.psu.is_empty() { "Stratify by" } else { "Design strata" });
 	variable_combo(ui, "t-strata", &mut d.strata, &vars.names(any), true);

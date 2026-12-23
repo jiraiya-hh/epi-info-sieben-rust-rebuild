@@ -191,7 +191,8 @@ impl SurveyD {
 #[derive(Debug, Clone, Default)]
 pub struct TablesD {
 	pub force_exact: bool,
-	pub exposure: String,
+	/// One or more: each gets its own table against the outcome.
+	pub exposures: Vec<String>,
 	pub outcome: String,
 	pub strata: String,
 	pub survey: SurveyD,
@@ -567,24 +568,7 @@ impl Dialog {
 				))
 			}
 			Dialog::Freq(d) => freq_command(d),
-			Dialog::Tables(d) => {
-				need(&d.exposure, "the exposure")?;
-				need(&d.outcome, "the outcome")?;
-				Ok(format!(
-					"TABLES {} {}{}{}{}",
-					q(&d.exposure),
-					q(&d.outcome),
-					opt_strata(&d.strata),
-					d.survey.options(),
-					if d.force_exact
-						&& !d.strata.is_empty() && d.survey.psu.is_empty()
-					{
-						" EXACT=ON"
-					} else {
-						""
-					}
-				))
-			}
+			Dialog::Tables(d) => tables_command(d),
 			Dialog::Means(d) => means_command(d),
 			Dialog::TTest { first, second } => {
 				need(first, "the first measurement")?;

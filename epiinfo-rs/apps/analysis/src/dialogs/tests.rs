@@ -19,7 +19,7 @@ fn names_with_spaces_are_bracketed() {
 #[test]
 fn commands_are_written_as_epi_info_reads_them() {
 	let d = Dialog::Tables(TablesD {
-		exposure: "VANILLA".into(),
+		exposures: vec!["VANILLA".into()],
 		outcome: "ILL".into(),
 		strata: "SEX".into(),
 		..Default::default()
@@ -152,11 +152,26 @@ fn missing_fields_are_named() {
 	assert!(Dialog::Freq(FreqD::default()).command().is_err());
 }
 
+/// Several foods against one outcome; a survey design takes one exposure.
+#[test]
+fn tables_takes_several_exposures() {
+	let mut d = TablesD {
+		exposures: vec!["BAKEDHAM".into(), "Ice cream".into()],
+		outcome: "ILL".into(),
+		..Default::default()
+	};
+	let command = Dialog::Tables(d.clone()).command().unwrap();
+	assert_eq!(command, "TABLES BAKEDHAM [Ice cream] ILL");
+	epi_analysis::program::parse(&command).unwrap();
+	d.survey.psu = "CLUSTER".into();
+	assert!(Dialog::Tables(d).command().unwrap_err().contains("one exposure"));
+}
+
 /// Statistics dialogs with strata and survey designs.
 fn design_dialogs() -> Vec<Dialog> {
 	vec![
 		Dialog::Tables(TablesD {
-			exposure: "A".into(),
+			exposures: vec!["A".into()],
 			outcome: "B".into(),
 			strata: "C".into(),
 			..Default::default()

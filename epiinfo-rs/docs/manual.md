@@ -109,7 +109,7 @@ In an outbreak the odd case is often the clue.
 
 ### Compare the foods
 
-6. Choose **Statistics → Tables**. For **Exposure** pick `VANILLA`, for
+6. Choose **Statistics → Tables**. For **Exposures** tick `VANILLA`, for
    **Outcome** pick `ILL`. Click **Insert & Run**.
 
 | Vanilla ice cream | Ill | Not ill | Attack rate |
@@ -121,8 +121,10 @@ The risk ratio is 5.57 (95% CI 1.94 to 16.03). People who ate vanilla ice
 cream were over five times as likely to fall ill. The interval stays well
 above 1, so chance is a poor explanation.
 
-One food proves little until you compare it with the others. Type this line
-at the end of the program and click **Run selection**:
+One food proves little until you compare it with the others. Choose
+**Statistics → Tables** again. Tick `BAKEDHAM`, `SPINACH`, `CAKES`,
+`VANILLA` and `CHOCOLATE`, pick `ILL` for **Outcome**, and click
+**Insert & Run**. The program writes this line for you:
 
 ```
 TABLES BAKEDHAM SPINACH CAKES VANILLA CHOCOLATE ILL

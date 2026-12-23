@@ -285,7 +285,8 @@ you write 5 February as 05/02/2026, choose DD/MM/YYYY.</p>
 ill, and why?</h2>
 <p>On 18 April 1940, people ate a church supper in Oswego, New York.
 That night many of them fell ill. CDC has taught outbreak investigation
-with this story for decades. You will find the food most likely behind it.</p>
+with this story for decades. You will find the food most likely behind
+it.</p>
 <p>Download the practice file: <a href="oswego.csv">oswego.csv</a>. It
 has 75 people, one row each. Names are replaced by numbers.</p>
 <h3 id="open-the-data">Open the data</h3>
@@ -317,7 +318,7 @@ that person. In an outbreak the odd case is often the clue.</p>
 <h3 id="compare-the-foods">Compare the foods</h3>
 <ol start="6" type="1">
 <li>Choose <strong>Statistics → Tables</strong>. For
-<strong>Exposure</strong> pick <code>VANILLA</code>, for
+<strong>Exposures</strong> tick <code>VANILLA</code>, for
 <strong>Outcome</strong> pick <code>ILL</code>. Click <strong>Insert
 &amp; Run</strong>.</li>
 </ol>
@@ -348,9 +349,12 @@ that person. In an outbreak the odd case is often the clue.</p>
 <p>The risk ratio is 5.57 (95% CI 1.94 to 16.03). People who ate vanilla
 ice cream were over five times as likely to fall ill. The interval stays
 well above 1, so chance is a poor explanation.</p>
-<p>One food proves little until you compare it with the others. Type
-this line at the end of the program and click <strong>Run
-selection</strong>:</p>
+<p>One food proves little until you compare it with the others. Choose
+<strong>Statistics → Tables</strong> again. Tick <code>BAKEDHAM</code>,
+<code>SPINACH</code>, <code>CAKES</code>, <code>VANILLA</code> and
+<code>CHOCOLATE</code>, pick <code>ILL</code> for
+<strong>Outcome</strong>, and click <strong>Insert &amp; Run</strong>.
+The program writes this line for you:</p>
 <pre><code>TABLES BAKEDHAM SPINACH CAKES VANILLA CHOCOLATE ILL</code></pre>
 <p>The last table lists the foods together. Vanilla stands alone. For
 every other food the interval includes 1.</p>

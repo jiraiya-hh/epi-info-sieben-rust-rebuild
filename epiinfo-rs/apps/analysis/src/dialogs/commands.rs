@@ -42,6 +42,25 @@ pub(super) fn freq_command(d: &FreqD) -> Result<String, String> {
 	Ok(format!("FREQ {fields}{}{}", opt_strata(&d.strata), d.survey.options()))
 }
 
+pub(super) fn tables_command(d: &TablesD) -> Result<String, String> {
+	if d.exposures.is_empty() {
+		return Err("choose the exposure".into());
+	}
+	need(&d.outcome, "the outcome")?;
+	let survey = !d.survey.psu.is_empty();
+	if survey && d.exposures.len() > 1 {
+		return Err("choose one exposure only: a survey design (PSU) takes one".into());
+	}
+	let exposures = d.exposures.iter().map(|e| q(e)).collect::<Vec<_>>().join(" ");
+	let exact = if d.force_exact && !d.strata.is_empty() && !survey { " EXACT=ON" } else { "" };
+	Ok(format!(
+		"TABLES {exposures} {}{}{}{exact}",
+		q(&d.outcome),
+		opt_strata(&d.strata),
+		d.survey.options()
+	))
+}
+
 pub(super) fn means_command(d: &MeansD) -> Result<String, String> {
 	need(&d.var, "a numeric variable")?;
 	let base = if d.by.is_empty() {
