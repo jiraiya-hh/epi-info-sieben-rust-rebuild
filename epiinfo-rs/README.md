@@ -20,7 +20,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## For the next version (draft)
+## Release notes for 0.2.3
+
+A small version: fixes, and a clean-up of the code inside. Files, projects
+and programs from 0.2.2 work as they are.
 
 - The user manual is under Help in every program, and in the start window.
 - Small p-values in the attack-rate table are written as everywhere else
