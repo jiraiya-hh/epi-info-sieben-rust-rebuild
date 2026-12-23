@@ -1427,7 +1427,7 @@ fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 /// Weight and survey design, folded under "More options" until opened (or
 /// already filled in): most analyses never need them.
 fn survey_rows(ui: &mut egui::Ui, id: &str, d: &mut SurveyD, vars: &Vars) {
-	let key = egui::Id::unique(&format!("{id}-more-options"));
+	let key = egui::Id::unique(format!("{id}-more-options"));
 	let filled = !d.weight.is_empty() || !d.psu.is_empty();
 	let mut open = filled || ui.data(|m| m.get_temp::<bool>(key).unwrap_or(false));
 	ui.label("");
