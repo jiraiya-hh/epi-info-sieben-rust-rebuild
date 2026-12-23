@@ -5068,17 +5068,9 @@ fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
 			let (x, y) = (as_datetime(&a).unwrap(), as_datetime(&b).unwrap());
 			Val::Num((x.seconds - y.seconds) as f64 / 86_400.0)
 		}
-		Add | Sub if matches!(a, Val::Date(_)) && num(&b).is_some() => {
-			let Val::Date(dt) = a else { unreachable!() };
-			let k = num(&b).unwrap().round() as i32;
-			Val::Date(Date { days: dt.days + if op == Add { k } else { -k } })
-		}
-		Add | Sub if matches!(a, Val::DateTime(_)) && num(&b).is_some() => {
-			let Val::DateTime(t) = a else { unreachable!() };
-			let s = (num(&b).unwrap() * 86_400.0).round() as i64;
-			Val::DateTime(DateTime {
-				seconds: t.seconds + if op == Add { s } else { -s },
-			})
+		Add | Sub if matches!(a, Val::Date(_) | Val::DateTime(_)) && num(&b).is_some() => {
+			let n = num(&b).unwrap_or_default();
+			shift_days(&a, if op == Add { n } else { -n })
 		}
 		_ => {
 			let x = num(&a).ok_or_else(|| format!("{} is not a number", show(&a)))?;
@@ -5099,6 +5091,21 @@ fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
 			}
 		}
 	})
+}
+
+/// A date (or date-time) `days` later. Missing outside the years 1 to 9999,
+/// the dates Epi Info 7 can hold: a phone number added by mistake must not
+/// become a date.
+fn shift_days(from: &Val, days: f64) -> Val {
+	let moved = match from {
+		Val::Date(d) => Val::Date(Date { days: (f64::from(d.days) + days.round()) as i32 }),
+		Val::DateTime(t) => Val::DateTime(DateTime {
+			seconds: (t.seconds as f64 + (days * 86_400.0).round()) as i64,
+		}),
+		_ => return Val::Missing,
+	};
+	let year = as_datetime(&moved).map(|t| t.date().ymd().0);
+	if year.is_some_and(|y| (1..=9999).contains(&y)) { moved } else { Val::Missing }
 }
 
 /// An Epi Info function call: its name and values, for checks and messages.

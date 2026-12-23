@@ -51,6 +51,21 @@ fn text(expr: &str, row: usize) -> String {
 	}
 }
 
+/// A number far too large (a phone number column) gives missing, not a crash
+/// or a made-up date; ordinary sums are as before.
+#[test]
+fn a_date_never_leaves_the_calendar() {
+	let day = |y, m, d| Val::Date(Date::from_ymd(y, m, d).unwrap());
+	assert_eq!(at("VISIT + 1", 0), day(2024, 3, 1));
+	assert_eq!(at("VISIT - 60", 0), day(2023, 12, 31));
+	assert_eq!(at("VISIT + 3000000000", 0), Val::Missing);
+	assert_eq!(at("VISIT - 3000000000", 0), Val::Missing);
+	assert_eq!(at("VISIT + 959123456", 0), Val::Missing);
+	let noon = "TXTTODATE(\"2024-02-29 12:00:00\")";
+	assert!(matches!(at(&format!("{noon} + 1"), 0), Val::Date(_) | Val::DateTime(_)));
+	assert_eq!(at(&format!("{noon} + 3000000000000"), 0), Val::Missing);
+}
+
 #[test]
 fn round_is_half_away_from_zero_with_optional_decimals() {
 	assert_eq!(num("ROUND(X)", 0), -3.0);
