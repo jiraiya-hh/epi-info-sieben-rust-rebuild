@@ -218,9 +218,7 @@ impl Draft {
 				for (what, v) in
 					[("earliest", &self.lower), ("latest", &self.upper)]
 				{
-					if !v.trim().is_empty()
-						&& typed_limit(v).is_none()
-					{
+					if !v.trim().is_empty() && typed_limit(v).is_none() {
 						return Err(format!("the {what} date must be a date, e.g. 2026-01-01"));
 					}
 				}

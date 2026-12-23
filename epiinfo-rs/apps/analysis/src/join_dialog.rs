@@ -77,7 +77,8 @@ impl JoinDialog {
 		match epi_data::open(&path, what) {
 			Ok(data) => {
 				self.note.clear();
-				self.other_fields = data.columns.iter().map(super::variable_of).collect();
+				self.other_fields =
+					data.columns.iter().map(super::variable_of).collect();
 				for (_, other) in &mut self.keys {
 					if !self.other_fields.iter().any(|v| v.name == *other) {
 						other.clear();
@@ -104,7 +105,8 @@ impl JoinDialog {
 			command += &format!(":{}", q(&self.part));
 		}
 		for (i, (current, other)) in self.keys.iter().enumerate() {
-			if current.is_empty() || !self.other_fields.iter().any(|v| v.name == *other) {
+			if current.is_empty() || !self.other_fields.iter().any(|v| v.name == *other)
+			{
 				return Err(tr("Choose a key from each file").into());
 			}
 			let separator = if i == 0 { " " } else { " AND " };
@@ -221,7 +223,11 @@ mod tests {
 			let d = JoinDialog {
 				path: "lookup.xlsx".into(),
 				part: "Cases".into(),
-				other_fields: vec![Variable { name: "Case ID".into(), kind: "text", prompt: None }],
+				other_fields: vec![Variable {
+					name: "Case ID".into(),
+					kind: "text",
+					prompt: None,
+				}],
 				keys: vec![("PatientID".into(), "Case ID".into())],
 				mode,
 				unique,

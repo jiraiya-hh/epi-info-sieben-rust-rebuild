@@ -261,11 +261,7 @@ struct Chosen<'a> {
 	missing: u64,
 }
 
-fn chosen<'a>(
-	data: &'a Dataset,
-	var: &str,
-	by: Option<&str>,
-) -> Result<Chosen<'a>, GraphError> {
+fn chosen<'a>(data: &'a Dataset, var: &str, by: Option<&str>) -> Result<Chosen<'a>, GraphError> {
 	let column = |name: &str| {
 		data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()))
 	};

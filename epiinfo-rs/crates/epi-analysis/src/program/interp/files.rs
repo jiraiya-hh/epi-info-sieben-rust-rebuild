@@ -19,7 +19,10 @@ impl Session {
 			Ok(d.clone())
 		} else {
 			// another form of the project read
-			let form = self.source_file.as_ref().map(|f| epi_data::open(f, Some(&src.path)));
+			let form = self
+				.source_file
+				.as_ref()
+				.map(|f| epi_data::open(f, Some(&src.path)));
 			let why = match form {
 				Some(Ok(d)) => return Ok(d),
 				Some(Err(e)) => format!(" ({e})"),
@@ -427,7 +430,11 @@ impl Session {
 		Ok(())
 	}
 
-	pub(super) fn cmd_duplicates(&mut self, line: usize, vars: &[String]) -> Result<(), RunError> {
+	pub(super) fn cmd_duplicates(
+		&mut self,
+		line: usize,
+		vars: &[String],
+	) -> Result<(), RunError> {
 		let data = self.data(line)?;
 		let result = super::super::clean::duplicates(data, vars, self.current_rows())
 			.map_err(|message| RunError { line, message })?;
@@ -583,7 +590,12 @@ impl Session {
 		Ok(())
 	}
 
-	pub(super) fn cmd_rename_column(&mut self, line: usize, from: &str, to: &str) -> Result<(), RunError> {
+	pub(super) fn cmd_rename_column(
+		&mut self,
+		line: usize,
+		from: &str,
+		to: &str,
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let data = self.data(line)?;
 		let index = data

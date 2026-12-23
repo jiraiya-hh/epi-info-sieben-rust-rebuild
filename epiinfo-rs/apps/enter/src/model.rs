@@ -2,9 +2,9 @@
 //! boxes, turned into values and checked on save; moving between records;
 //! a demo project. Tested on its own.
 
-mod values;
 mod check_code;
 mod saving;
+mod values;
 
 pub use values::*;
 
@@ -295,7 +295,8 @@ impl Entry {
 		let vals = match self.project.load(&self.form, g) {
 			Ok(vals) => vals,
 			Err(err) => {
-				self.problems.push(format!("The pictures could not be read: {err}"));
+				self.problems
+					.push(format!("The pictures could not be read: {err}"));
 				return;
 			}
 		};
@@ -319,7 +320,8 @@ impl Entry {
 		self.child_counts = vec![0; self.form.fields.len()];
 		let Some(g) = gid else { return };
 		for (i, f) in self.form.fields.iter().enumerate() {
-			let related = f.def.related.as_ref().filter(|_| f.def.kind == FieldType::Related);
+			let related =
+				f.def.related.as_ref().filter(|_| f.def.kind == FieldType::Related);
 			match related.map(|form| self.project.children(form, &g)) {
 				Some(Ok(n)) => self.child_counts[i] = n,
 				Some(Err(err)) => self.problems.push(format!(

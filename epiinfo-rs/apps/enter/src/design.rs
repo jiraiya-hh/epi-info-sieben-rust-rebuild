@@ -4,16 +4,16 @@
 //! (epi_data::project explains why when asked).
 
 mod draft;
-mod field_kinds;
-mod sheets;
-mod outline;
 mod editor;
+mod field_kinds;
+mod outline;
+mod sheets;
 
 pub use draft::*;
-pub use field_kinds::*;
-pub use sheets::*;
-pub use outline::*;
 pub use editor::*;
+pub use field_kinds::*;
+pub use outline::*;
+pub use sheets::*;
 
 use crate::model::Entry;
 use eframe::egui;
@@ -481,8 +481,7 @@ fn stored_draft(e: &Entry, idx: usize) -> Result<Draft, String> {
 /// Put the field back as it is in the project (or clear a new one).
 pub fn discard(e: &Entry, d: &mut Designer) {
 	let stored =
-		d.draft.field_id
-			.and_then(|id| e.form.fields.iter().position(|f| f.field_id == id));
+		d.draft.field_id.and_then(|id| e.form.fields.iter().position(|f| f.field_id == id));
 	match stored.map(|idx| stored_draft(e, idx)) {
 		Some(Ok(draft)) => d.open(draft),
 		Some(Err(why)) => {

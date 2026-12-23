@@ -12,7 +12,13 @@ pub(super) fn grips(rect: Rect) -> [(Pos2, bool, bool, egui::CursorIcon); 3] {
 
 /// Give each field its handles: question, box, grips (a group: its title
 /// strip and grips), and gather what the pointer did.
-pub(super) fn interact(ui: &mut Ui, e: &Entry, d: &Designer, placed: &[(usize, Placement)], g: &mut Gestures) {
+pub(super) fn interact(
+	ui: &mut Ui,
+	e: &Entry,
+	d: &Designer,
+	placed: &[(usize, Placement)],
+	g: &mut Gestures,
+) {
 	let editing_tabs = d.tabs.next.is_some();
 	let selected_group = has_selected_group(&e.form, &d.selected);
 	let several = d.selected.len() > 1;
@@ -144,7 +150,12 @@ pub(super) fn span(r: &Rect, across: bool) -> (f32, f32) {
 /// column) as `b`, the start for `b` that makes its gap to a neighbour equal
 /// to the next gap along (or centres it between two neighbours), if one is
 /// within `tol`; and the gap marks for where `b` is now.
-pub(super) fn equal_gap(others: &[Rect], b: Rect, across: bool, tol: f32) -> (Option<f32>, Vec<[Pos2; 2]>) {
+pub(super) fn equal_gap(
+	others: &[Rect],
+	b: Rect,
+	across: bool,
+	tol: f32,
+) -> (Option<f32>, Vec<[Pos2; 2]>) {
 	let (lo, hi) = span(&b, across);
 	let len = hi - lo;
 	let cross = |r: &Rect| span(r, !across);
@@ -224,7 +235,12 @@ pub(super) fn align_shift(mine: &[Rect], others: &[Rect], across: bool, tol: f32
 }
 
 /// The nearest page alignment, centre first; returns the shift and page coordinate.
-pub(super) fn page_alignment(mine: &[Rect], page: Rect, across: bool, tol: f32) -> Option<(f32, f32)> {
+pub(super) fn page_alignment(
+	mine: &[Rect],
+	page: Rect,
+	across: bool,
+	tol: f32,
+) -> Option<(f32, f32)> {
 	let (p0, p1) = span(&page, across);
 	let centre = (p0 + p1) / 2.0;
 	let mut best: Option<(f32, f32, f32)> = None;
@@ -250,7 +266,10 @@ pub(super) fn page_alignment(mine: &[Rect], page: Rect, across: bool, tol: f32) 
 }
 
 /// Page matches win a tie with field matches.
-pub(super) fn prefer_page(field: Option<f32>, page: Option<(f32, f32)>) -> (Option<f32>, Option<f32>) {
+pub(super) fn prefer_page(
+	field: Option<f32>,
+	page: Option<(f32, f32)>,
+) -> (Option<f32>, Option<f32>) {
 	match (field, page) {
 		(Some(f), Some((p, at))) if p.abs() <= f.abs() => (Some(p), Some(at)),
 		(Some(f), Some(_)) => (Some(f), None),
@@ -519,7 +538,12 @@ pub(super) fn paint_guides(
 /// A drag on one handle: how far so far, and whether it was let go. egui
 /// forgets the distance on the frame the button is released, so the last
 /// one is kept.
-pub(super) fn drag_of(ui: &Ui, r: &egui::Response, i: usize, part: Part) -> Option<(usize, Part, Vec2, bool)> {
+pub(super) fn drag_of(
+	ui: &Ui,
+	r: &egui::Response,
+	i: usize,
+	part: Part,
+) -> Option<(usize, Part, Vec2, bool)> {
 	if r.drag_stopped() {
 		let delta = ui.data_mut(|m| m.remove_temp::<Vec2>(r.id)).or(r.total_drag_delta())?;
 		return Some((i, part, delta, true));

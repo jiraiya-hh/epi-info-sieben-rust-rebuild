@@ -153,9 +153,9 @@ impl TwoByTwoPanel {
 		// Print first, then Save as picture, just above the tables they act on
 		export.buttons(ui);
 		ui.add_space(SPACE);
-		let area = egui::ScrollArea::horizontal().auto_shrink([false, true]).show(ui, |ui| {
-			ui.scope(|ui| self.show_results(ui))
-		});
+		let area = egui::ScrollArea::horizontal()
+			.auto_shrink([false, true])
+			.show(ui, |ui| ui.scope(|ui| self.show_results(ui)));
 		export.menu(
 			&area.inner.response,
 			area.inner.response.rect.intersect(area.inner_rect),
@@ -365,9 +365,11 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 
 	epi_ui::section(ui, tr("Measures of association"));
 	ui.add_space(SPACE_S);
-	egui::Grid::new("estimates").striped(true).spacing([SPACE_L, SPACE_S]).min_col_width(80.0).show(
-		ui,
-		|ui| {
+	egui::Grid::new("estimates")
+		.striped(true)
+		.spacing([SPACE_L, SPACE_S])
+		.min_col_width(80.0)
+		.show(ui, |ui| {
 			ui.label("");
 			right(ui, RichText::new(tr("Estimate")).strong());
 			bound_heading(ui, tr("Lower {pct}%"), pct);
@@ -410,8 +412,7 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 				&r.risk_difference,
 				"Taylor series",
 			);
-		},
-	);
+		});
 
 	ui.add_space(SPACE_L);
 	epi_ui::section(ui, tr("Statistical tests"));
@@ -444,9 +445,11 @@ fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 
 /// Chi-square, mid-p and Fisher tests for one 2 x 2 table.
 fn tests_grid(ui: &mut egui::Ui, r: &TwoByTwoResults) {
-	egui::Grid::new("tests").striped(true).spacing([SPACE_L, SPACE_S]).min_col_width(80.0).show(
-		ui,
-		|ui| {
+	egui::Grid::new("tests")
+		.striped(true)
+		.spacing([SPACE_L, SPACE_S])
+		.min_col_width(80.0)
+		.show(ui, |ui| {
 			ui.label("");
 			right(ui, RichText::new("Chi-square").strong());
 			right(ui, RichText::new("1-tailed p").strong());
@@ -476,8 +479,7 @@ fn tests_grid(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 				right(ui, p(e.fisher_p_two_tailed));
 				ui.end_row();
 			}
-		},
-	);
+		});
 }
 
 fn estimate_row(ui: &mut egui::Ui, name: &str, e: &Estimate, method: &str) {

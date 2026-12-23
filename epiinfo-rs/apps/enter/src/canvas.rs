@@ -1,22 +1,22 @@
 //! The Form Designer's page, as Epi Info 7's MakeView canvas: positions are
 //! fractions of the page size, fonts are points at 96 dpi, and a group is a
 //! titled box whose List names the fields inside it.
-mod settings;
-mod place;
-mod paint;
-mod history;
 mod arrange;
-mod guides;
-mod keys;
 mod entry;
+mod guides;
+mod history;
+mod keys;
+mod paint;
+mod place;
+mod settings;
 
-pub use settings::*;
-pub(crate) use place::*;
-pub(crate) use paint::*;
 pub(crate) use arrange::*;
+pub(crate) use entry::*;
 use guides::*;
 pub(crate) use keys::*;
-pub(crate) use entry::*;
+pub(crate) use paint::*;
+pub(crate) use place::*;
+pub use settings::*;
 
 use super::{cell_input, cell_prompt, Designer, Entry, Extra};
 use eframe::egui::{self, pos2, vec2, Color32, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};

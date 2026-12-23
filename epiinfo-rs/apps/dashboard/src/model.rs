@@ -19,7 +19,8 @@ use epi_data::{ColumnData, Date};
 use std::path::{Path, PathBuf};
 
 /// Opening a program that reads no data: plain words and what to do next.
-pub const NOT_A_DASHBOARD: &str = "this is an Analysis program, not a saved dashboard (it opens no data). \
+pub const NOT_A_DASHBOARD: &str =
+	"this is an Analysis program, not a saved dashboard (it opens no data). \
 	Open it in Analysis, or choose a dashboard you saved here";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

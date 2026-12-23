@@ -98,7 +98,13 @@ pub(crate) fn route_text_clipboard(ctx: &egui::Context, input: &mut egui::RawInp
 	});
 }
 
-pub(super) fn clipboard_input(ui: &Ui, e: &mut Entry, d: &mut Designer, r: &egui::Response, page_id: i64) {
+pub(super) fn clipboard_input(
+	ui: &Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	r: &egui::Response,
+	page_id: i64,
+) {
 	// the selected question answers Ctrl/Cmd+D also when no widget has the
 	// keyboard (after a toolbar button), but never while text is typed
 	let elsewhere = ui.memory(|m| m.focused()).is_some_and(|id| id != r.id);
@@ -173,12 +179,22 @@ pub(super) fn keyboard_fields(form: &Form, d: &Designer, page_id: i64) -> Vec<Fi
 		.collect()
 }
 
-pub(crate) fn duplicate(e: &mut Entry, d: &mut Designer, page_id: i64) -> Result<(), epi_data::DataError> {
+pub(crate) fn duplicate(
+	e: &mut Entry,
+	d: &mut Designer,
+	page_id: i64,
+) -> Result<(), epi_data::DataError> {
 	let defs = keyboard_fields(&e.form, d, page_id);
 	paste_fields(e, d, page_id, None, Some(&defs))
 }
 
-pub(super) fn nudge_input(ui: &Ui, e: &mut Entry, d: &mut Designer, response: &egui::Response, page_id: i64) {
+pub(super) fn nudge_input(
+	ui: &Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	response: &egui::Response,
+	page_id: i64,
+) {
 	if !response.has_focus()
 		|| d.selected.is_empty()
 		|| d.tabs.next.is_some()

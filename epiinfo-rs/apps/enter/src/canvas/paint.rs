@@ -165,7 +165,10 @@ pub(super) fn picture_ink(page: Rect, background: Option<&Background>) -> Vec<Re
 				Vec2::splat(CELL as f32) * scale,
 			);
 			match ink.last_mut() {
-				Some(run) if run.top() == cell.top() && run.right() + 0.5 >= cell.left() => {
+				Some(run)
+					if run.top() == cell.top()
+						&& run.right() + 0.5 >= cell.left() =>
+				{
 					run.max.x = cell.right();
 				}
 				_ => ink.push(cell),
@@ -229,7 +232,12 @@ pub(super) fn group_handle(rect: Rect, def: &FieldDef) -> Rect {
 	Rect::from_min_size(rect.min, vec2(w + 16.0, h))
 }
 
-pub(super) fn tab_marker(ui: &mut Ui, field: &StoredField, place: Placement, editing: bool) -> bool {
+pub(super) fn tab_marker(
+	ui: &mut Ui,
+	field: &StoredField,
+	place: Placement,
+	editing: bool,
+) -> bool {
 	let label = field.tab_index.to_string();
 	let rect = Rect::from_min_size(
 		place.control - vec2(4.0, 4.0),
@@ -262,7 +270,13 @@ pub(super) fn tab_marker(ui: &mut Ui, field: &StoredField, place: Placement, edi
 		|| ui.interact(prompt, id.with("prompt"), Sense::click()).clicked()
 }
 
-pub(super) fn paint_group_move(ui: &Ui, form: &Form, d: &Designer, placed: &[(usize, Placement)], id: i64) {
+pub(super) fn paint_group_move(
+	ui: &Ui,
+	form: &Form,
+	d: &Designer,
+	placed: &[(usize, Placement)],
+	id: i64,
+) {
 	let ids = if d.selected.contains(&id) { &d.selected } else { std::slice::from_ref(&id) };
 	let moving = with_members(form, ids);
 	for (i, at) in placed {

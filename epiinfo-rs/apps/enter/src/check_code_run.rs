@@ -444,7 +444,10 @@ impl App {
 				Ok(child) if launch.wait => self.running = Some(child),
 				Ok(mut child) => {
 					std::thread::spawn(move || {
-						epi_data::files::report("wait for the program", child.wait());
+						epi_data::files::report(
+							"wait for the program",
+							child.wait(),
+						);
 					});
 				}
 				Err(err) => self.status = format!("EXECUTE: {err}"),

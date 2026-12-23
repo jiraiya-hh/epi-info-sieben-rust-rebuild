@@ -51,11 +51,14 @@ impl Date {
 	/// The month is a word, so day and month cannot be mixed up; a two-digit
 	/// year follows Excel (00–29 → 2000s, 30–99 → 1900s).
 	fn parse_month_word(s: &str) -> Option<Date> {
-		const MONTHS: [&str; 12] =
-			["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+		const MONTHS: [&str; 12] = [
+			"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
+			"nov", "dec",
+		];
 		let mut it = s.split(['-', '/']);
 		let (d, m, y) = (it.next()?, it.next()?, it.next()?);
-		if it.next().is_some() || m.len() < 3 || !m.chars().all(|c| c.is_ascii_alphabetic()) {
+		if it.next().is_some() || m.len() < 3 || !m.chars().all(|c| c.is_ascii_alphabetic())
+		{
 			return None;
 		}
 		let m = m.to_ascii_lowercase();
@@ -63,7 +66,11 @@ impl Date {
 		let year: i32 = match y.len() {
 			2 => {
 				let yy: i32 = y.parse().ok()?;
-				if yy < 30 { 2000 + yy } else { 1900 + yy }
+				if yy < 30 {
+					2000 + yy
+				} else {
+					1900 + yy
+				}
 			}
 			4 => y.parse().ok()?,
 			_ => return None,

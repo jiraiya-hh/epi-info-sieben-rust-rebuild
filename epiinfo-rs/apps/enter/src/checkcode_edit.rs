@@ -1,8 +1,8 @@
 //! Source-level Check Code editing. The runner parses statements; this module
 //! changes only whole event blocks so unfamiliar code remains untouched.
 
-use epi_ui::lang::tr;
 use super::checkcode::{same_scope, Scope, When};
+use epi_ui::lang::tr;
 use std::ops::Range;
 
 #[derive(Debug, Clone)]
@@ -380,11 +380,13 @@ pub fn date_warnings(code: &str) -> Vec<(usize, String)> {
 			let before = &line[..start];
 			// quoted text is a date only where something is compared with it
 			let compared = before.strip_suffix('"').is_none_or(|b| {
-				!upper.starts_with("ASSIGN") && b.trim_end().ends_with(['<', '>', '='])
+				!upper.starts_with("ASSIGN")
+					&& b.trim_end().ends_with(['<', '>', '='])
 			});
 			let month_first = epi_data::DateOrder::MonthDayYear.parse(text);
 			let day_first = epi_data::DateOrder::DayMonthYear.parse(text);
-			let (true, Some(read), Some(other)) = (compared, month_first, day_first) else {
+			let (true, Some(read), Some(other)) = (compared, month_first, day_first)
+			else {
 				continue;
 			};
 			if read != other {

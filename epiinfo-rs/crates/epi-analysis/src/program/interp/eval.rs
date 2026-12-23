@@ -394,7 +394,11 @@ pub(super) fn shift_days(from: &Val, days: f64) -> Val {
 		_ => return Val::Missing,
 	};
 	let year = as_datetime(&moved).map(|t| t.date().ymd().0);
-	if year.is_some_and(|y| (1..=9999).contains(&y)) { moved } else { Val::Missing }
+	if year.is_some_and(|y| (1..=9999).contains(&y)) {
+		moved
+	} else {
+		Val::Missing
+	}
 }
 
 /// LAGVALUE(var) and GROUPROWINDEX(var) inside an ASSIGN: CDC evaluates them

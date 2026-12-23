@@ -114,7 +114,11 @@ impl Session {
 		));
 	}
 
-	pub(super) fn cmd_print(&mut self, line: usize, path: Option<&str>) -> Result<(), RunError> {
+	pub(super) fn cmd_print(
+		&mut self,
+		line: usize,
+		path: Option<&str>,
+	) -> Result<(), RunError> {
 		let file = path.map(|p| epi_data::resolve(&self.base_dir, p));
 		crate::desktop::print_report(file.as_deref(), &self.output)
 			.map_err(|err| RunError { line, message: format!("PRINTOUT: {err}") })?;
@@ -153,7 +157,12 @@ impl Session {
 		Ok(())
 	}
 
-	pub(super) fn cmd_route_out(&mut self, line: usize, path: &str, append: bool) -> Result<(), RunError> {
+	pub(super) fn cmd_route_out(
+		&mut self,
+		line: usize,
+		path: &str,
+		append: bool,
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let p = epi_data::resolve(&self.base_dir, path);
 		if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -287,7 +296,11 @@ impl Session {
 	}
 
 	/// Set command (one arm of `exec`).
-	pub(super) fn cmd_set(&mut self, line: usize, opts: &[(String, Vec<String>)]) -> Result<(), RunError> {
+	pub(super) fn cmd_set(
+		&mut self,
+		line: usize,
+		opts: &[(String, Vec<String>)],
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let before = self.settings.process;
 		let mut notes = Vec::new();

@@ -133,7 +133,14 @@ impl App {
 	pub(super) fn dialog_picker(&mut self, ctx: &egui::Context, d: &mut Dialog) {
 		if let Dialog::Vars(v) = d {
 			if let Some((title, kinds)) = v.0.take_browse() {
-				self.files.show(ctx, "vars-file", tr(title), self.base_dir(), kinds, None);
+				self.files.show(
+					ctx,
+					"vars-file",
+					tr(title),
+					self.base_dir(),
+					kinds,
+					None,
+				);
 			}
 			return;
 		}
@@ -210,7 +217,12 @@ pub(super) fn variable_of(column: &epi_data::Column) -> Variable {
 	Variable {
 		name: column.name.clone(),
 		kind: kind_name(&column.data),
-		prompt: column.prompt.as_deref().map(str::trim).filter(|p| !p.is_empty()).map(str::to_owned),
+		prompt: column
+			.prompt
+			.as_deref()
+			.map(str::trim)
+			.filter(|p| !p.is_empty())
+			.map(str::to_owned),
 	}
 }
 
@@ -307,7 +319,9 @@ impl App {
 			ui.add_space(epi_ui::fonts::SPACE_S);
 			let mut insert = None;
 			let was_open = self.dialog.is_some();
-			ui.horizontal_wrapped(|ui| command_menus(ui, &mut self.dialog, &mut insert));
+			ui.horizontal_wrapped(|ui| {
+				command_menus(ui, &mut self.dialog, &mut insert)
+			});
 			if !was_open {
 				self.start_read_from_last();
 			}
@@ -325,26 +339,38 @@ impl App {
 		let folded = ctx.data_mut(|d| *d.get_persisted_mut_or_default::<bool>(fold_id));
 		let mut toggle = false;
 		if folded {
-			egui::Panel::left("fields-strip").resizable(false).exact_size(28.0).show(ui, |ui| {
-				ui.add_space(8.0);
-				toggle = ui
-					.add(egui::Button::new("▸").frame(false))
-					.on_hover_text(tr("Show the variables"))
-					.clicked();
-			});
-		} else {
-			egui::Panel::left("commands").resizable(true).default_size(240.0).show(ui, |ui| {
-				ui.add_space(4.0);
-				ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+			egui::Panel::left("fields-strip").resizable(false).exact_size(28.0).show(
+				ui,
+				|ui| {
+					ui.add_space(8.0);
 					toggle = ui
-						.add(egui::Button::new("◂").frame(false))
-						.on_hover_text(tr("Fold the variables away"))
+						.add(egui::Button::new("▸").frame(false))
+						.on_hover_text(tr("Show the variables"))
 						.clicked();
-				});
-				if let Some((name, own_line)) = self.variables_list(ui) {
-					self.insert(ctx, &name, own_line);
-				}
-			});
+				},
+			);
+		} else {
+			egui::Panel::left("commands").resizable(true).default_size(240.0).show(
+				ui,
+				|ui| {
+					ui.add_space(4.0);
+					ui.with_layout(
+						egui::Layout::right_to_left(egui::Align::Min),
+						|ui| {
+							toggle = ui
+								.add(egui::Button::new("◂")
+									.frame(false))
+								.on_hover_text(tr(
+									"Fold the variables away",
+								))
+								.clicked();
+						},
+					);
+					if let Some((name, own_line)) = self.variables_list(ui) {
+						self.insert(ctx, &name, own_line);
+					}
+				},
+			);
 		}
 		if toggle {
 			ctx.data_mut(|d| d.insert_persisted(fold_id, !folded));
@@ -367,7 +393,9 @@ impl App {
 	/// The program's file and editing buttons.
 	pub(super) fn file_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		if ui.button(tr("Open program…"))
-			.on_hover_text(tr("Open a saved program (.pgm): commands you saved to run again"))
+			.on_hover_text(tr(
+				"Open a saved program (.pgm): commands you saved to run again",
+			))
 			.clicked()
 		{
 			self.files.show(
@@ -475,9 +503,12 @@ impl App {
 			ui.add_space(6.0);
 			ui.horizontal_wrapped(|ui| {
 				let arrow = if folded { "▸" } else { "▾" };
-				if ui
-					.add(egui::Button::new(arrow).frame(false))
-					.on_hover_text(if folded { tr("Show the program") } else { tr("Fold the program away") })
+				if ui.add(egui::Button::new(arrow).frame(false))
+					.on_hover_text(if folded {
+						tr("Show the program")
+					} else {
+						tr("Fold the program away")
+					})
 					.clicked()
 				{
 					folded = !folded;
@@ -592,9 +623,8 @@ pub(super) fn command_menus(
 ) {
 	if epi_ui::primary_button(ui, tr("Read data…"))
 		.on_hover_text(tr("Open a data file (READ). Ctrl+O"))
-		.clicked()
-		|| (dialog.is_none()
-			&& ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)))
+		.clicked() || (dialog.is_none()
+		&& ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)))
 	{
 		*dialog = Dialog::for_command("READ");
 	}
@@ -690,7 +720,8 @@ pub(super) fn command_group(
 		let name = tree_name(label);
 		let note = NOT_IN_EPI_INFO_7.iter().find(|(n, _)| *n == name).map(|(_, h)| *h);
 		let added = note.is_some_and(|h| h.starts_with(ADDED_IN_SIEBEN));
-		let row = ui.add(egui::Button::selectable(false, menu_label(ui, tr(name), added)))
+		let row = ui
+			.add(egui::Button::selectable(false, menu_label(ui, tr(name), added)))
 			.on_hover_ui(|ui| {
 				ui.label(tr(help));
 				ui.monospace(*example);

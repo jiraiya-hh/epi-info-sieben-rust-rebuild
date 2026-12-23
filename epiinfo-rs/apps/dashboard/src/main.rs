@@ -8,13 +8,13 @@
 
 mod cards;
 mod edit;
-mod report;
 mod recodes;
+mod report;
 
 use cards::*;
 use edit::*;
-use report::*;
 use recodes::*;
+use report::*;
 
 mod cvs7;
 mod map7;
@@ -502,7 +502,8 @@ impl App {
 			}
 			Err(e) => {
 				let program = e == model::NOT_A_DASHBOARD;
-				self.status_file = program.then(|| (p.clone(), StatusFile::Program));
+				self.status_file =
+					program.then(|| (p.clone(), StatusFile::Program));
 				self.status = format!("Could not open {}: {e}", p.display());
 			}
 		}
@@ -798,9 +799,7 @@ impl App {
 	) -> (Option<CardAction>, Option<egui::Response>) {
 		use epi_ui::fonts::SPACE;
 
-		let frame = egui::Frame::group(ui.style())
-			.corner_radius(8.0)
-			.inner_margin(SPACE);
+		let frame = egui::Frame::group(ui.style()).corner_radius(8.0).inner_margin(SPACE);
 		frame.show(ui, |ui| {
 			ui.set_width(ui.available_width());
 			ui.spacing_mut().item_spacing.y = SPACE;
@@ -1011,7 +1010,8 @@ impl App {
 	/// The toolbar's Add card menu: every card type, one click, with the
 	/// epi curve (a Chart setting) listed on its own so it can be found.
 	fn add_card_menu(&mut self, ui: &mut egui::Ui) {
-		if ui.button(tr("Epi curve")).on_hover_text(tr("Cases by date of onset")).clicked() {
+		if ui.button(tr("Epi curve")).on_hover_text(tr("Cases by date of onset")).clicked()
+		{
 			self.add_epi_curve();
 			ui.close();
 			return;
@@ -1238,7 +1238,9 @@ impl eframe::App for App {
 		egui::Panel::bottom("status").show(ui, |ui| {
 			ui.horizontal_wrapped(|ui| {
 				ui.label(egui::RichText::new(&self.status).small());
-				if let Some(note) = status_file_button(ui, self.status_file.as_ref()) {
+				if let Some(note) =
+					status_file_button(ui, self.status_file.as_ref())
+				{
 					self.status = note;
 				}
 			});

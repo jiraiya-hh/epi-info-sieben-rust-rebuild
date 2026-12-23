@@ -211,7 +211,11 @@ impl Entry {
 
 	/// Show what a block changed: enabled, hidden, highlighted fields and the
 	/// things Enter does after it.
-	pub(super) fn cc_apply(&mut self, fx: crate::checkcode::Effects, scope: &crate::checkcode::Scope) {
+	pub(super) fn cc_apply(
+		&mut self,
+		fx: crate::checkcode::Effects,
+		scope: &crate::checkcode::Scope,
+	) {
 		let pos = |n: &str| {
 			self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(n))
 		};
@@ -318,9 +322,10 @@ impl Entry {
 				let def = &self.form.fields[*i].def;
 				match eval(e, &d, 0) {
 					Ok(v) => self.buf[*i] = val_text(def.kind, &v),
-					Err(err) => self
-						.problems
-						.push(format!("The default of {} failed: {err}", def.name)),
+					Err(err) => self.problems.push(format!(
+						"The default of {} failed: {err}",
+						def.name
+					)),
 				}
 			}
 		}

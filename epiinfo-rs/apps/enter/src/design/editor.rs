@@ -133,7 +133,9 @@ pub(super) fn delete_field(e: &mut Entry, d: &mut Designer, form: &Form, id: i64
 			return;
 		}
 		Err(err) => {
-			d.message = format!("Not deleted: whether it holds data could not be checked: {err}");
+			d.message = format!(
+				"Not deleted: whether it holds data could not be checked: {err}"
+			);
 			return;
 		}
 	}
@@ -275,7 +277,11 @@ pub fn print_blank(e: &Entry, form: &Form) -> String {
 }
 
 /// Store the draft's rules for the field `name` (the form re-read first).
-pub(super) fn save_rules(e: &mut Entry, name: &str, draft: &Draft) -> Result<(), epi_data::DataError> {
+pub(super) fn save_rules(
+	e: &mut Entry,
+	name: &str,
+	draft: &Draft,
+) -> Result<(), epi_data::DataError> {
 	let form = e.project.form(&e.form.name)?;
 	for (k, ex, m) in draft.rules() {
 		let rule = (!ex.is_empty()).then_some((ex.as_str(), m.as_str()));

@@ -60,7 +60,11 @@ pub(super) fn date_widget(
 			.unwrap_or_else(|| local_date(text, order));
 		let response = ui.add(egui::TextEdit::singleline(&mut shown)
 			.id(id)
-			.desired_width(if compact { ui.available_width() } else { 160.0 * canvas::zoom() })
+			.desired_width(if compact {
+				ui.available_width()
+			} else {
+				160.0 * canvas::zoom()
+			})
 			.min_size(if compact { size } else { egui::Vec2::ZERO })
 			.align(if compact {
 				egui::Align2::LEFT_CENTER
@@ -125,7 +129,11 @@ pub(super) fn entered_day(text: &str, order: epi_data::DateOrder) -> Option<epi_
 	order.read(text.split_once(' ').map_or(text, |(day, _)| day))
 }
 
-pub(super) fn date_error(text: &str, order: epi_data::DateOrder, focused: bool) -> Option<&'static str> {
+pub(super) fn date_error(
+	text: &str,
+	order: epi_data::DateOrder,
+	focused: bool,
+) -> Option<&'static str> {
 	(!focused && !text.trim().is_empty() && entered_day(text, order).is_none())
 		.then(|| tr("Not a real date: check the day and month"))
 }
@@ -234,7 +242,11 @@ pub(super) fn legal_widget(
 	let mut choice = false;
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
 	// on a laid-out form: as wide as its box, so the ▼ is not cut off
-	let width = if d.prompt_position.is_some() { ui.available_width() } else { 240.0 * canvas::zoom() };
+	let width = if d.prompt_position.is_some() {
+		ui.available_width()
+	} else {
+		240.0 * canvas::zoom()
+	};
 	let combo = egui::ComboBox::from_id_salt(("combo", i.0, i.1))
 		.width(width)
 		.selected_text(shown)
@@ -293,7 +305,9 @@ pub(super) fn codes_widget(
 ) -> bool {
 	let mut choice = false;
 	let placed = d.prompt_position.is_some().then(|| ui.available_size());
-	let w = |x: f32| placed.map_or(x * canvas::zoom() * if narrow { 0.6 } else { 1.0 }, |size| size.x);
+	let w = |x: f32| {
+		placed.map_or(x * canvas::zoom() * if narrow { 0.6 } else { 1.0 }, |size| size.x)
+	};
 
 	let shown = if text.is_empty() { "choose…".to_string() } else { text.clone() };
 	let rows = || {
@@ -387,7 +401,9 @@ pub(super) fn field_widget(
 	let i = key;
 	// side by side: inputs take less room
 	let placed = d.prompt_position.is_some().then(|| ui.available_size());
-	let w = |x: f32| placed.map_or(x * canvas::zoom() * if narrow { 0.6 } else { 1.0 }, |size| size.x);
+	let w = |x: f32| {
+		placed.map_or(x * canvas::zoom() * if narrow { 0.6 } else { 1.0 }, |size| size.x)
+	};
 	let minimum = placed.unwrap_or(egui::Vec2::ZERO);
 	match d.kind {
 		FieldType::Text | FieldType::Uppercase | FieldType::Number | FieldType::Phone => {

@@ -424,8 +424,10 @@ mod tests {
 	/// early (simulated p) instead of listing billions of splits.
 	#[test]
 	fn wide_table_with_big_totals_falls_back_without_filling_memory() {
-		let weeks = [10u64, 160, 143, 148, 141, 97, 53, 77, 48, 32, 32, 45, 435, 269, 270, 386,
-			198, 191, 261, 271, 205, 155, 190, 141, 83, 24];
+		let weeks = [
+			10u64, 160, 143, 148, 141, 97, 53, 77, 48, 32, 32, 45, 435, 269, 270, 386,
+			198, 191, 261, 271, 205, 155, 190, 141, 83, 24,
+		];
 		let table: Vec<Vec<u64>> = weeks
 			.iter()
 			.map(|&w| (0..7).map(|k| (w * (k + 2) / 35).max(1)).collect())

@@ -1,361 +1,351 @@
-	use super::*;
+use super::*;
 
-	#[test]
-	fn describe_follows_display_and_new_badges_match_tree_rows() {
-		let (_, variables) =
-			COMMANDS.iter().find(|(group, _)| *group == "Variables").unwrap();
-		let display = variables.iter().position(|command| command.0 == "DISPLAY").unwrap();
-		let (label, _, _, template) = variables[display + 1];
-		assert_eq!((tree_name(label), template), ("Describe", "DESCRIBE *"));
-		for (label, _) in NOT_IN_EPI_INFO_7 {
-			assert_eq!(
-				COMMANDS.iter()
-					.flat_map(|(_, commands)| commands.iter())
-					.filter(|command| tree_name(command.0) == *label)
-					.count(),
-				1,
-				"{label}"
+#[test]
+fn describe_follows_display_and_new_badges_match_tree_rows() {
+	let (_, variables) = COMMANDS.iter().find(|(group, _)| *group == "Variables").unwrap();
+	let display = variables.iter().position(|command| command.0 == "DISPLAY").unwrap();
+	let (label, _, _, template) = variables[display + 1];
+	assert_eq!((tree_name(label), template), ("Describe", "DESCRIBE *"));
+	for (label, _) in NOT_IN_EPI_INFO_7 {
+		assert_eq!(
+			COMMANDS.iter()
+				.flat_map(|(_, commands)| commands.iter())
+				.filter(|command| tree_name(command.0) == *label)
+				.count(),
+			1,
+			"{label}"
+		);
+	}
+}
+
+#[test]
+fn headings_only_for_commands_that_printed() {
+	let source = "READ {a.csv}\nDEFINE X NUMERIC\nFREQ ILL\n";
+	let output = "old run\nREAD a.csv: 4 records\nILL counts\n";
+	let from = "old run\n".len();
+	let read = from;
+	let define = output.find("ILL").unwrap();
+	let starts = [(0, 1), (read, 1), (define, 2), (define, 3)];
+	let got = command_headings(output, from, &starts, source);
+	assert_eq!(got, vec![(read, "READ {a.csv}".to_string()), (define, "FREQ ILL".to_string())]);
+}
+
+#[test]
+fn giving_up_a_program_removes_its_recovery_file() {
+	let mut app = App::new(None, None);
+	app.program = "READ {a.csv}".into();
+	assert!(app.autosave_due(), "typed text is kept");
+	app.autosaved.clone_from(&app.program);
+	app.owns_recovery = true;
+	assert!(!app.autosave_due(), "nothing new to keep");
+	// what "Don't save" and Save do
+	app.saved_program.clone_from(&app.program);
+	assert!(app.autosave_due() && !app.keeps_recovery());
+}
+
+#[test]
+fn typed_program_counts_as_unsaved_until_saved() {
+	let mut app = App::new(None, None);
+	assert!(!app.unsaved());
+	app.program = "FREQ ILL".into();
+	assert!(app.unsaved());
+	let dir = tempfile::tempdir().unwrap();
+	app.path = dir.path().join("p.pgm").display().to_string();
+	assert!(app.save());
+	assert!(!app.unsaved());
+}
+
+#[test]
+fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
+	let mut app = App::new(None, None);
+	app.run_history_example("TYPEOUT \"First report\"");
+	app.run_history_example("TYPEOUT \"Second report\"");
+	assert_eq!(app.history.len(), 1);
+	assert_eq!(app.viewed_run, 1);
+	app.viewed_run = 0;
+	let (blocks, _, run) = app.viewed_output();
+	assert!(matches!(blocks, [Block::Heading(h), Block::Typeout { plain, .. }]
+				if h == "TYPEOUT \"First report\"" && plain.contains("First report")));
+	assert_eq!(run.unwrap().first_command, "TYPEOUT \"First report\"");
+	app.run_history_example("TYPEOUT \"Third report\"");
+	assert_eq!(app.viewed_run, 2);
+	assert_eq!(app.history[1].run.source, "TYPEOUT \"Second report\"");
+	assert_eq!(app.viewed_output().2.unwrap().source, app.program);
+}
+
+#[test]
+fn graphs_grow_to_the_chosen_size_and_never_past_the_pane() {
+	let widths = |pane| [0, 1, 2, 3].map(|size| graph_width(pane, size));
+	assert_eq!(widths(2324.0), [600.0, 900.0, 1400.0, 2300.0]);
+	assert_eq!(widths(824.0), [600.0, 800.0, 800.0, 800.0]);
+	assert_eq!(widths(100.0), [240.0; 4]);
+}
+
+#[test]
+fn undo_clear_restores_program_and_path() {
+	let mut app = App::new(None, None);
+	app.program = "LIST AGE".into();
+	app.path = "survey.pgm".into();
+	app.clear_program();
+	assert!(app.program.is_empty() && app.path.is_empty());
+	app.undo_clear();
+	assert_eq!(app.program, "LIST AGE");
+	assert_eq!(app.path, "survey.pgm");
+	assert!(app.cleared.is_none());
+}
+
+#[test]
+fn tree_uses_epi_info_7_names_and_graph_opens_its_dialog() {
+	for (group, commands) in COMMANDS.iter().filter(|(g, _)| *g != "Graphs") {
+		for (label, ..) in *commands {
+			let name = tree_name(label);
+			assert!(
+				name != *label || !label.chars().all(|c| !c.is_lowercase()),
+				"{group}: {label} has no Epi Info 7 name"
 			);
 		}
 	}
-
-	#[test]
-	fn headings_only_for_commands_that_printed() {
-		let source = "READ {a.csv}\nDEFINE X NUMERIC\nFREQ ILL\n";
-		let output = "old run\nREAD a.csv: 4 records\nILL counts\n";
-		let from = "old run\n".len();
-		let read = from;
-		let define = output.find("ILL").unwrap();
-		let starts = [(0, 1), (read, 1), (define, 2), (define, 3)];
-		let got = command_headings(output, from, &starts, source);
-		assert_eq!(got, vec![(read, "READ {a.csv}".to_string()), (define, "FREQ ILL".to_string())]);
+	assert_eq!(tree_name("FREQ"), "Frequencies");
+	assert_eq!(tree_name("REGRESS"), "Linear Regression");
+	let (_, graphs) = COMMANDS.iter().find(|(g, _)| *g == "Graphs").unwrap();
+	for (label, ..) in *graphs {
+		assert!(Dialog::for_command(label).is_some(), "{label}");
+		assert!(!tree_name(label).starts_with("GRAPH"), "{label}");
 	}
+	assert_eq!(tree_name("GRAPH Box Plot"), "Box Plot");
+}
 
-	#[test]
-	fn giving_up_a_program_removes_its_recovery_file() {
-		let mut app = App::new(None, None);
-		app.program = "READ {a.csv}".into();
-		assert!(app.autosave_due(), "typed text is kept");
-		app.autosaved.clone_from(&app.program);
-		app.owns_recovery = true;
-		assert!(!app.autosave_due(), "nothing new to keep");
-		// what "Don't save" and Save do
-		app.saved_program.clone_from(&app.program);
-		assert!(app.autosave_due() && !app.keeps_recovery());
+#[test]
+fn help_examples_parse() {
+	for (_, commands) in COMMANDS {
+		for (label, _, example, _) in *commands {
+			parse(example).unwrap_or_else(|e| panic!("{label}: {e:?}"));
+		}
 	}
+}
 
-	#[test]
-	fn typed_program_counts_as_unsaved_until_saved() {
-		let mut app = App::new(None, None);
-		assert!(!app.unsaved());
-		app.program = "FREQ ILL".into();
-		assert!(app.unsaved());
-		let dir = tempfile::tempdir().unwrap();
-		app.path = dir.path().join("p.pgm").display().to_string();
-		assert!(app.save());
-		assert!(!app.unsaved());
-	}
+const PROG: &str = "READ {a.csv}\nFREQ ILL\nTABLES A B\n\nMEANS AGE";
 
-	#[test]
-	fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
-		let mut app = App::new(None, None);
-		app.run_history_example("TYPEOUT \"First report\"");
-		app.run_history_example("TYPEOUT \"Second report\"");
-		assert_eq!(app.history.len(), 1);
-		assert_eq!(app.viewed_run, 1);
-		app.viewed_run = 0;
-		let (blocks, _, run) = app.viewed_output();
-		assert!(
-			matches!(blocks, [Block::Heading(h), Block::Typeout { plain, .. }]
-				if h == "TYPEOUT \"First report\"" && plain.contains("First report"))
-		);
-		assert_eq!(run.unwrap().first_command, "TYPEOUT \"First report\"");
-		app.run_history_example("TYPEOUT \"Third report\"");
-		assert_eq!(app.viewed_run, 2);
-		assert_eq!(app.history[1].run.source, "TYPEOUT \"Second report\"");
-		assert_eq!(app.viewed_output().2.unwrap().source, app.program);
-	}
+#[test]
+fn cursor_runs_its_line() {
+	// cursor inside "FREQ ILL" (line 2), no selection
+	let at = PROG.find("ILL").unwrap();
+	let (src, label) = selected_lines(PROG, at, at).unwrap();
+	assert_eq!(label, "line 2");
+	assert_eq!(src, "\nFREQ ILL");
+}
 
-	#[test]
-	fn graphs_grow_to_the_chosen_size_and_never_past_the_pane() {
-		let widths = |pane| [0, 1, 2, 3].map(|size| graph_width(pane, size));
-		assert_eq!(widths(2324.0), [600.0, 900.0, 1400.0, 2300.0]);
-		assert_eq!(widths(824.0), [600.0, 800.0, 800.0, 800.0]);
-		assert_eq!(widths(100.0), [240.0; 4]);
-	}
+#[test]
+fn selection_widens_to_whole_lines() {
+	let a = PROG.find("ILL").unwrap();
+	let b = PROG.find(" B").unwrap();
+	let (src, label) = selected_lines(PROG, b, a).unwrap(); // either direction
+	assert_eq!(label, "lines 2–3");
+	assert_eq!(src, "\nFREQ ILL\nTABLES A B");
+	// parsed, the commands keep the editor's line numbers
+	let p = epi_analysis::program::parse(&src).unwrap();
+	assert_eq!(p.iter().map(|l| l.line).collect::<Vec<_>>(), [2, 3]);
+}
 
-	#[test]
-	fn undo_clear_restores_program_and_path() {
-		let mut app = App::new(None, None);
-		app.program = "LIST AGE".into();
-		app.path = "survey.pgm".into();
-		app.clear_program();
-		assert!(app.program.is_empty() && app.path.is_empty());
-		app.undo_clear();
-		assert_eq!(app.program, "LIST AGE");
-		assert_eq!(app.path, "survey.pgm");
-		assert!(app.cleared.is_none());
-	}
+/// A command clicked on the left goes after the cursor's line, not
+/// into the middle of a word.
+#[test]
+fn command_goes_after_the_cursor_line() {
+	let ctx = egui::Context::default();
+	let mut app = App::new(None, None);
+	app.program = "DEFINE ratio NUMERIC\nLIST".into();
+	let mut s = egui::text_edit::TextEditState::default();
+	s.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(9))));
+	s.store(&ctx, editor_id());
+	app.insert(&ctx, "TYPEOUT \"Note\"", true);
+	assert_eq!(app.program, "DEFINE ratio NUMERIC\nTYPEOUT \"Note\"\nLIST");
+	// at the very end, without a final newline
+	app.program = "FREQ ILL".into();
+	app.insert(&ctx, "LIST", true);
+	assert!(app.program.starts_with("FREQ ILL\nLIST"), "{:?}", app.program);
+}
 
-	#[test]
-	fn tree_uses_epi_info_7_names_and_graph_opens_its_dialog() {
-		for (group, commands) in COMMANDS.iter().filter(|(g, _)| *g != "Graphs") {
-			for (label, ..) in *commands {
-				let name = tree_name(label);
-				assert!(
-					name != *label || !label.chars().all(|c| !c.is_lowercase()),
-					"{group}: {label} has no Epi Info 7 name"
-				);
+#[test]
+fn selection_ending_at_a_line_start_stops_before_it() {
+	let a = 0;
+	let b = PROG.find("FREQ").unwrap(); // start of line 2
+	assert_eq!(selected_lines(PROG, a, b).unwrap().1, "line 1");
+}
+
+#[test]
+fn blank_line_runs_nothing() {
+	let at = PROG.find("\n\n").unwrap() + 1;
+	assert!(selected_lines(PROG, at, at).is_none());
+}
+
+#[test]
+fn output_file_names() {
+	let base = std::path::Path::new("/work");
+	assert_eq!(output_file(base, "report"), PathBuf::from("/work/report.html"));
+	assert_eq!(output_file(base, "out/Oswego.HTML"), PathBuf::from("/work/out/Oswego.HTML"));
+	let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+	assert_eq!(
+		output_file(base, "~/Documents/EpiInfo/a"),
+		home.join("Documents/EpiInfo/a.html")
+	);
+}
+
+#[test]
+fn print_page_preserves_the_current_program_as_literal_text() {
+	let program = "\n  TYPEOUT \"</code><script>& é\"\n\tFREQ Age\n";
+	let page = program_print_page(program, "Cases & visits.pgm").unwrap();
+	let html = std::fs::read_to_string(&page).unwrap();
+	assert!(html.contains("<title>Cases &amp; visits.pgm</title>"));
+	assert!(html.contains("<pre><code>\n  TYPEOUT \"&lt;/code&gt;&lt;script&gt;&amp; é\"\n\tFREQ Age\n</code></pre>"));
+	assert!(html.contains("window.print()"));
+}
+
+#[test]
+fn output_page_has_results_graphs_and_program() {
+	let chart = epi_graph::Chart {
+		title: "Onset".into(),
+		x_title: String::new(),
+		y_title: String::new(),
+		kind: epi_graph::Kind::Pie { slices: vec![("A".into(), 1.0)] },
+	};
+	let blocks = [
+		Block::Note("Ran line 2".into()),
+		Block::Text("ILL  <Yes>\n".into()),
+		Block::Graph(0),
+		Block::Error("x".into()),
+	];
+	let html = output_html("oswego", &blocks, &[chart], "FREQ ILL");
+	assert!(html.starts_with("<!doctype html>"));
+	assert!(html.contains("<pre>ILL  &lt;Yes&gt;</pre>"));
+	assert!(html.contains("<figure><svg"));
+	assert!(html.contains("<p class=\"error\">Error: x</p>"));
+	assert!(html.contains("<summary>Program</summary><pre>FREQ ILL</pre>"));
+}
+
+#[test]
+fn stopping_keeps_completed_output() {
+	let mut app = App::new(None, None);
+	app.program =
+		"TYPEOUT \"Kept\"\nDIALOG \"Continue?\" TARGET TEXTINPUT\nTYPEOUT \"Skipped\""
+			.into();
+	app.run();
+	let run = app.running.take().unwrap();
+	let (_, reply) = run.questions.recv_timeout(Duration::from_secs(5)).unwrap();
+	assert!(run.status().starts_with("Running DIALOG (line 2)… "));
+	run.progress.stop.store(true, Ordering::Relaxed);
+	reply.send(Some("yes".into())).unwrap();
+	let result = run.done.recv_timeout(Duration::from_secs(5)).unwrap();
+	app.finish(run, result);
+	assert!(app.status.starts_with("Stopped after 2 of 3 commands, "));
+	let html = output_html("Stopped", &app.output, &[], "");
+	assert!(html.contains("Kept"));
+	assert!(!html.contains("Skipped"));
+}
+
+#[test]
+fn timing_is_kept_in_saved_output() {
+	let mut app = App::new(None, None);
+	app.run_history_example("SET TIMING = ON\nTYPEOUT \"Summary\"");
+	assert!(app.status.starts_with("Ran 2 commands in "));
+	let html = output_html("Timing", &app.output, &[], "");
+	assert_eq!(html.matches("<pre class=\"timing\">  (").count(), 2);
+}
+
+#[test]
+fn output_page_keeps_typeout_styling() {
+	let blocks = [Block::Typeout {
+		html: "<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>".into(),
+		plain: "Hi".into(),
+	}];
+	let html = output_html("t", &blocks, &[], "");
+	assert!(html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>"), "{html}");
+}
+
+#[test]
+fn table1_output_page_uses_a_table() {
+	let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+		.join("../../crates/epi-analysis/tests/cases.csv");
+	let mut app = App::new(None, None);
+	app.run_history_example(&format!(
+		"READ {{{}}}\nSELECT AGE >= 18\nTABLE1 VILLAGE BY ILL PVALUE",
+		cases.display()
+	));
+	let html = output_html("Table 1", &app.output, &[], "");
+	assert!(html.contains("<table><tr><th>Variable</th>"), "{html}");
+	assert!(html.contains("<th>Overall</th><th>p-value</th>"), "{html}");
+	assert!(html.contains("<tr><td>VILLAGE</td>"), "{html}");
+	assert!(html.contains("<tr><td>N</td><td>1</td><td>2</td><td>3</td>"), "{html}");
+}
+
+#[test]
+fn output_page_keeps_means_as_plain_text() {
+	let table = epi_analysis::report::FrequencyOutput {
+		range: 0..0,
+		rows: Vec::new(),
+		header_rows: Vec::new(),
+		missing: 0,
+		tail: String::new(),
+		statistic: String::new(),
+		web_table: false,
+	};
+	let blocks = [Block::Frequency(table, "AGE\n  Mean < 40\n".into())];
+	let html = output_html("t", &blocks, &[], "");
+	assert!(html.contains("<pre>AGE\n  Mean &lt; 40</pre>"), "{html}");
+	assert!(!html.contains("<table>"));
+}
+
+#[test]
+fn dialog_waits_for_the_answer() {
+	let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+		.join("../../crates/epi-analysis/tests/cases.csv");
+	let mut app = App::new(None, None);
+	app.program = format!("READ {{{}}}\nDIALOG \"Which village?\" V DBVALUES cases VILLAGE\nSELECT VILLAGE = V\nLIST NAME\n", cases.display());
+	let ctx = egui::Context::default();
+	let frame = |app: &mut App| {
+		let mut out = ctx.run_ui(Default::default(), |ui| {
+			app.ctx = Some(ui.ctx().clone());
+			app.poll_run();
+			app.dialog_box(ui.ctx());
+		});
+		out.textures_delta.clear();
+	};
+	let wait_for = |app: &mut App, ready: fn(&App) -> bool, message: &str| {
+		let deadline = Instant::now() + Duration::from_secs(10);
+		while !ready(app) {
+			assert!(Instant::now() < deadline, "{message}");
+			frame(app);
+			if !ready(app) {
+				std::thread::sleep(Duration::from_millis(5));
 			}
 		}
-		assert_eq!(tree_name("FREQ"), "Frequencies");
-		assert_eq!(tree_name("REGRESS"), "Linear Regression");
-		let (_, graphs) = COMMANDS.iter().find(|(g, _)| *g == "Graphs").unwrap();
-		for (label, ..) in *graphs {
-			assert!(Dialog::for_command(label).is_some(), "{label}");
-			assert!(!tree_name(label).starts_with("GRAPH"), "{label}");
-		}
-		assert_eq!(tree_name("GRAPH Box Plot"), "Box Plot");
+	};
+	app.run();
+	wait_for(&mut app, |app| app.asking.is_some(), "the dialog did not appear");
+	let a = app.asking.as_ref().unwrap();
+	assert_eq!(a.ask.kind, AskKind::Choice(vec!["Demoso".into(), "Loikaw".into()]));
+	// The program stays suspended across frames and until we send a reply.
+	for _ in 0..30 {
+		frame(&mut app);
 	}
-
-	#[test]
-	fn help_examples_parse() {
-		for (_, commands) in COMMANDS {
-			for (label, _, example, _) in *commands {
-				parse(example).unwrap_or_else(|e| panic!("{label}: {e:?}"));
-			}
-		}
-	}
-
-	const PROG: &str = "READ {a.csv}\nFREQ ILL\nTABLES A B\n\nMEANS AGE";
-
-	#[test]
-	fn cursor_runs_its_line() {
-		// cursor inside "FREQ ILL" (line 2), no selection
-		let at = PROG.find("ILL").unwrap();
-		let (src, label) = selected_lines(PROG, at, at).unwrap();
-		assert_eq!(label, "line 2");
-		assert_eq!(src, "\nFREQ ILL");
-	}
-
-	#[test]
-	fn selection_widens_to_whole_lines() {
-		let a = PROG.find("ILL").unwrap();
-		let b = PROG.find(" B").unwrap();
-		let (src, label) = selected_lines(PROG, b, a).unwrap(); // either direction
-		assert_eq!(label, "lines 2–3");
-		assert_eq!(src, "\nFREQ ILL\nTABLES A B");
-		// parsed, the commands keep the editor's line numbers
-		let p = epi_analysis::program::parse(&src).unwrap();
-		assert_eq!(p.iter().map(|l| l.line).collect::<Vec<_>>(), [2, 3]);
-	}
-
-	/// A command clicked on the left goes after the cursor's line, not
-	/// into the middle of a word.
-	#[test]
-	fn command_goes_after_the_cursor_line() {
-		let ctx = egui::Context::default();
-		let mut app = App::new(None, None);
-		app.program = "DEFINE ratio NUMERIC\nLIST".into();
-		let mut s = egui::text_edit::TextEditState::default();
-		s.cursor.set_char_range(Some(egui::text::CCursorRange::one(
-			egui::text::CCursor::new(9),
-		)));
-		s.store(&ctx, editor_id());
-		app.insert(&ctx, "TYPEOUT \"Note\"", true);
-		assert_eq!(app.program, "DEFINE ratio NUMERIC\nTYPEOUT \"Note\"\nLIST");
-		// at the very end, without a final newline
-		app.program = "FREQ ILL".into();
-		app.insert(&ctx, "LIST", true);
-		assert!(app.program.starts_with("FREQ ILL\nLIST"), "{:?}", app.program);
-	}
-
-	#[test]
-	fn selection_ending_at_a_line_start_stops_before_it() {
-		let a = 0;
-		let b = PROG.find("FREQ").unwrap(); // start of line 2
-		assert_eq!(selected_lines(PROG, a, b).unwrap().1, "line 1");
-	}
-
-	#[test]
-	fn blank_line_runs_nothing() {
-		let at = PROG.find("\n\n").unwrap() + 1;
-		assert!(selected_lines(PROG, at, at).is_none());
-	}
-
-	#[test]
-	fn output_file_names() {
-		let base = std::path::Path::new("/work");
-		assert_eq!(output_file(base, "report"), PathBuf::from("/work/report.html"));
-		assert_eq!(
-			output_file(base, "out/Oswego.HTML"),
-			PathBuf::from("/work/out/Oswego.HTML")
-		);
-		let home = PathBuf::from(std::env::var_os("HOME").unwrap());
-		assert_eq!(
-			output_file(base, "~/Documents/EpiInfo/a"),
-			home.join("Documents/EpiInfo/a.html")
-		);
-	}
-
-	#[test]
-	fn print_page_preserves_the_current_program_as_literal_text() {
-		let program = "\n  TYPEOUT \"</code><script>& é\"\n\tFREQ Age\n";
-		let page = program_print_page(program, "Cases & visits.pgm").unwrap();
-		let html = std::fs::read_to_string(&page).unwrap();
-		assert!(html.contains("<title>Cases &amp; visits.pgm</title>"));
-		assert!(html.contains("<pre><code>\n  TYPEOUT \"&lt;/code&gt;&lt;script&gt;&amp; é\"\n\tFREQ Age\n</code></pre>"));
-		assert!(html.contains("window.print()"));
-	}
-
-	#[test]
-	fn output_page_has_results_graphs_and_program() {
-		let chart = epi_graph::Chart {
-			title: "Onset".into(),
-			x_title: String::new(),
-			y_title: String::new(),
-			kind: epi_graph::Kind::Pie { slices: vec![("A".into(), 1.0)] },
-		};
-		let blocks = [
-			Block::Note("Ran line 2".into()),
-			Block::Text("ILL  <Yes>\n".into()),
-			Block::Graph(0),
-			Block::Error("x".into()),
-		];
-		let html = output_html("oswego", &blocks, &[chart], "FREQ ILL");
-		assert!(html.starts_with("<!doctype html>"));
-		assert!(html.contains("<pre>ILL  &lt;Yes&gt;</pre>"));
-		assert!(html.contains("<figure><svg"));
-		assert!(html.contains("<p class=\"error\">Error: x</p>"));
-		assert!(html.contains("<summary>Program</summary><pre>FREQ ILL</pre>"));
-	}
-
-	#[test]
-	fn stopping_keeps_completed_output() {
-		let mut app = App::new(None, None);
-		app.program = "TYPEOUT \"Kept\"\nDIALOG \"Continue?\" TARGET TEXTINPUT\nTYPEOUT \"Skipped\"".into();
-		app.run();
-		let run = app.running.take().unwrap();
-		let (_, reply) = run.questions.recv_timeout(Duration::from_secs(5)).unwrap();
-		assert!(run.status().starts_with("Running DIALOG (line 2)… "));
-		run.progress.stop.store(true, Ordering::Relaxed);
-		reply.send(Some("yes".into())).unwrap();
-		let result = run.done.recv_timeout(Duration::from_secs(5)).unwrap();
-		app.finish(run, result);
-		assert!(app.status.starts_with("Stopped after 2 of 3 commands, "));
-		let html = output_html("Stopped", &app.output, &[], "");
-		assert!(html.contains("Kept"));
-		assert!(!html.contains("Skipped"));
-	}
-
-	#[test]
-	fn timing_is_kept_in_saved_output() {
-		let mut app = App::new(None, None);
-		app.run_history_example("SET TIMING = ON\nTYPEOUT \"Summary\"");
-		assert!(app.status.starts_with("Ran 2 commands in "));
-		let html = output_html("Timing", &app.output, &[], "");
-		assert_eq!(html.matches("<pre class=\"timing\">  (").count(), 2);
-	}
-
-	#[test]
-	fn output_page_keeps_typeout_styling() {
-		let blocks = [Block::Typeout {
-			html: "<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>".into(),
-			plain: "Hi".into(),
-		}];
-		let html = output_html("t", &blocks, &[], "");
-		assert!(
-			html.contains("<FONT SIZE=\"12\" COLOR=\"RED\"><B>Hi</B></FONT><BR/>"),
-			"{html}"
-		);
-	}
-
-	#[test]
-	fn table1_output_page_uses_a_table() {
-		let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-			.join("../../crates/epi-analysis/tests/cases.csv");
-		let mut app = App::new(None, None);
-		app.run_history_example(&format!(
-			"READ {{{}}}\nSELECT AGE >= 18\nTABLE1 VILLAGE BY ILL PVALUE",
-			cases.display()
-		));
-		let html = output_html("Table 1", &app.output, &[], "");
-		assert!(html.contains("<table><tr><th>Variable</th>"), "{html}");
-		assert!(html.contains("<th>Overall</th><th>p-value</th>"), "{html}");
-		assert!(html.contains("<tr><td>VILLAGE</td>"), "{html}");
-		assert!(html.contains("<tr><td>N</td><td>1</td><td>2</td><td>3</td>"), "{html}");
-	}
-
-	#[test]
-	fn output_page_keeps_means_as_plain_text() {
-		let table = epi_analysis::report::FrequencyOutput {
-			range: 0..0,
-			rows: Vec::new(),
-			header_rows: Vec::new(),
-			missing: 0,
-			tail: String::new(),
-			statistic: String::new(),
-			web_table: false,
-		};
-		let blocks = [Block::Frequency(table, "AGE\n  Mean < 40\n".into())];
-		let html = output_html("t", &blocks, &[], "");
-		assert!(html.contains("<pre>AGE\n  Mean &lt; 40</pre>"), "{html}");
-		assert!(!html.contains("<table>"));
-	}
-
-	#[test]
-	fn dialog_waits_for_the_answer() {
-		let cases = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-			.join("../../crates/epi-analysis/tests/cases.csv");
-		let mut app = App::new(None, None);
-		app.program = format!("READ {{{}}}\nDIALOG \"Which village?\" V DBVALUES cases VILLAGE\nSELECT VILLAGE = V\nLIST NAME\n", cases.display());
-		let ctx = egui::Context::default();
-		let frame = |app: &mut App| {
-			let mut out = ctx.run_ui(Default::default(), |ui| {
-				app.ctx = Some(ui.ctx().clone());
-				app.poll_run();
-				app.dialog_box(ui.ctx());
-			});
-			out.textures_delta.clear();
-		};
-		let wait_for = |app: &mut App, ready: fn(&App) -> bool, message: &str| {
-			let deadline = Instant::now() + Duration::from_secs(10);
-			while !ready(app) {
-				assert!(Instant::now() < deadline, "{message}");
-				frame(app);
-				if !ready(app) {
-					std::thread::sleep(Duration::from_millis(5));
-				}
-			}
-		};
-		app.run();
-		wait_for(&mut app, |app| app.asking.is_some(), "the dialog did not appear");
-		let a = app.asking.as_ref().unwrap();
-		assert_eq!(a.ask.kind, AskKind::Choice(vec!["Demoso".into(), "Loikaw".into()]));
-		// The program stays suspended across frames and until we send a reply.
-		for _ in 0..30 {
-			frame(&mut app);
-		}
-		assert!(app.asking.is_some() && app.running.is_some());
-		assert!(matches!(
-			app.running.as_ref().unwrap().done.recv_timeout(Duration::from_millis(150)),
-			Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-		));
-		let a = app.asking.take().unwrap();
-		a.reply.send(Some("Loikaw".into())).unwrap();
-		wait_for(&mut app, |app| app.running.is_none(), "the program did not finish");
-		let text: String = app
-			.output
-			.iter()
-			.filter_map(
-				|b| if let Block::Text(t) = b { Some(t.as_str()) } else { None },
-			)
-			.collect();
-		assert!(
-			text.contains("V = Loikaw")
-				&& text.contains("Daw Mya") && !text.contains("Ko Aung"),
-			"{text}"
-		);
-		// the session goes on: running a selection uses V
-		assert!(app.session.as_ref().unwrap().data.as_ref().unwrap().column("V").is_some());
-	}
+	assert!(app.asking.is_some() && app.running.is_some());
+	assert!(matches!(
+		app.running.as_ref().unwrap().done.recv_timeout(Duration::from_millis(150)),
+		Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+	));
+	let a = app.asking.take().unwrap();
+	a.reply.send(Some("Loikaw".into())).unwrap();
+	wait_for(&mut app, |app| app.running.is_none(), "the program did not finish");
+	let text: String = app
+		.output
+		.iter()
+		.filter_map(|b| if let Block::Text(t) = b { Some(t.as_str()) } else { None })
+		.collect();
+	assert!(
+		text.contains("V = Loikaw")
+			&& text.contains("Daw Mya")
+			&& !text.contains("Ko Aung"),
+		"{text}"
+	);
+	// the session goes on: running a selection uses V
+	assert!(app.session.as_ref().unwrap().data.as_ref().unwrap().column("V").is_some());
+}

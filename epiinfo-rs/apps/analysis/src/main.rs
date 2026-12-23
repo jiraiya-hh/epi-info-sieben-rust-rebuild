@@ -15,14 +15,14 @@
 //!                [--dialog COMMAND]   (open a command's dialog at start, e.g. LOGISTIC; SAVE: the save box)
 //!                [--save-output]      (with --run: also save the output as a web page)
 
-mod program_file;
-mod running;
-mod results;
 mod panels;
+mod program_file;
+mod results;
+mod running;
 
+use panels::*;
 use program_file::*;
 use results::*;
-use panels::*;
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
@@ -687,18 +687,29 @@ impl eframe::App for App {
 
 /// File types handled by READ.
 fn is_data_file(path: &std::path::Path) -> bool {
-	path.extension()
-		.and_then(|ext| ext.to_str())
-		.is_some_and(|ext| epi_ui::files::DATA.1.iter().any(|kind| kind.eq_ignore_ascii_case(ext)))
+	path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
+		epi_ui::files::DATA.1.iter().any(|kind| kind.eq_ignore_ascii_case(ext))
+	})
 }
 
 #[cfg(test)]
 #[test]
 fn detects_read_file_extensions() {
-	for name in ["data.DB", "data.sqlite", "data.SQLite3", "data.mdb", "data.accdb",
-		"data.prj", "data.csv", "data.txt", "data.xlsx", "data.xls", "data.xlsb",
-		"data.xlsm", "data.ods"]
-	{
+	for name in [
+		"data.DB",
+		"data.sqlite",
+		"data.SQLite3",
+		"data.mdb",
+		"data.accdb",
+		"data.prj",
+		"data.csv",
+		"data.txt",
+		"data.xlsx",
+		"data.xls",
+		"data.xlsb",
+		"data.xlsm",
+		"data.ods",
+	] {
 		assert!(is_data_file(std::path::Path::new(name)), "{name}");
 	}
 	for name in ["data.csv.pgm", "script", "data.json", "data.sav", "data.dta"] {

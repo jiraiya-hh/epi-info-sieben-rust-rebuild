@@ -32,7 +32,10 @@ pub(super) fn card_text(ui: &mut egui::Ui, o: &model::CardOut) {
 }
 
 /// The status line's button for its file; returns a new status on error.
-pub(super) fn status_file_button(ui: &mut egui::Ui, file: Option<&(PathBuf, StatusFile)>) -> Option<String> {
+pub(super) fn status_file_button(
+	ui: &mut egui::Ui,
+	file: Option<&(PathBuf, StatusFile)>,
+) -> Option<String> {
 	let (path, kind) = file?;
 	match kind {
 		StatusFile::Saved => {
@@ -90,10 +93,10 @@ pub(super) fn card_header(
 				action = Some((i, "remove"));
 			}
 			if ui.add(egui::Button::new((
-					icons::image(ui, Icon::Pencil, icons::Size::Small),
-					tr("Edit"),
-				))
-				.small())
+				icons::image(ui, Icon::Pencil, icons::Size::Small),
+				tr("Edit"),
+			))
+			.small())
 				.on_hover_text(tr("Change the card"))
 				.clicked()
 			{

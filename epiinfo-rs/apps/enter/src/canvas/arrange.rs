@@ -231,18 +231,18 @@ pub(super) fn paste_fields(
 			};
 			let (groups, others) = (rects(groups), rects(others));
 			let step = d.grid.size.max(2.0);
-			let background = e
-				.form
-				.pages
-				.iter()
-				.find(|p| p.page_id == page_id)
-				.and_then(|p| p.background.as_ref());
+			let background =
+				e.form.pages
+					.iter()
+					.find(|p| p.page_id == page_id)
+					.and_then(|p| p.background.as_ref());
 			let free = || {
 				// clear of the page's picture too, unless it fills the page
 				let ink = picture_ink(page, background);
 				let all = [others.as_slice(), ink.as_slice()].concat();
-				free_offset(page, bounds, step, &all, &groups)
-					.or_else(|| free_offset(page, bounds, step, &others, &groups))
+				free_offset(page, bounds, step, &all, &groups).or_else(|| {
+					free_offset(page, bounds, step, &others, &groups)
+				})
 			};
 			beside.then(free)
 				.flatten()
@@ -350,7 +350,11 @@ pub(super) fn copy_offset(page: Rect, bounds: Rect, step: f32, beside: bool) -> 
 }
 
 /// The selected fields on this page, in tab order, with their places.
-pub(super) fn selection(e: &Entry, d: &Designer, placed: &[(usize, Placement)]) -> Vec<(usize, Placement)> {
+pub(super) fn selection(
+	e: &Entry,
+	d: &Designer,
+	placed: &[(usize, Placement)],
+) -> Vec<(usize, Placement)> {
 	placed.iter()
 		.filter(|(i, _)| d.selected.contains(&e.form.fields[*i].field_id))
 		.copied()

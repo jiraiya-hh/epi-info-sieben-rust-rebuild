@@ -126,7 +126,6 @@ impl StatCalcApp {
 			shot.step(ctx, 5, true);
 		}
 	}
-
 }
 
 impl eframe::App for StatCalcApp {
@@ -155,12 +154,16 @@ impl eframe::App for StatCalcApp {
 			});
 			return;
 		}
-		egui::Panel::left("menu").resizable(false).exact_size(230.0).show_separator_line(false).show(ui, |ui| {
-			egui::ScrollArea::vertical().show(ui, |ui| {
-				ui.add_space(SPACE);
-				calculator_list(ui, &mut self.current);
+		egui::Panel::left("menu")
+			.resizable(false)
+			.exact_size(230.0)
+			.show_separator_line(false)
+			.show(ui, |ui| {
+				egui::ScrollArea::vertical().show(ui, |ui| {
+					ui.add_space(SPACE);
+					calculator_list(ui, &mut self.current);
+				});
 			});
-		});
 
 		self.result_export.poll(ui.ctx(), frame);
 		if !self.result_export.status.is_empty() {
@@ -175,7 +178,11 @@ impl eframe::App for StatCalcApp {
 			}
 			if self.current == Calculator::TwoByTwo {
 				egui::ScrollArea::vertical().show(ui, |ui| {
-					self.two_by_two.ui(ui, &mut self.result_export, self.result_menu_example);
+					self.two_by_two.ui(
+						ui,
+						&mut self.result_export,
+						self.result_menu_example,
+					);
 				});
 				return;
 			}

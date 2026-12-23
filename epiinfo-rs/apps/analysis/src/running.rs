@@ -256,11 +256,14 @@ impl App {
 			.into_iter()
 			.map(|range| (range, Piece::Timing)));
 		let source = self.latest_run.as_ref().map(|r| r.source.clone()).unwrap_or_default();
-		pieces.extend(
-			command_headings(&session.output, start, &session.command_output.take().unwrap_or_default(), &source)
-				.into_iter()
-				.map(|(at, text)| (at..at, Piece::Heading(text))),
-		);
+		pieces.extend(command_headings(
+			&session.output,
+			start,
+			&session.command_output.take().unwrap_or_default(),
+			&source,
+		)
+		.into_iter()
+		.map(|(at, text)| (at..at, Piece::Heading(text))));
 		// a heading comes before anything else starting at the same place
 		pieces.sort_by_key(|a| (a.0.start, !matches!(a.1, Piece::Heading(_))));
 		for (range, piece) in pieces {
@@ -284,11 +287,7 @@ impl App {
 		append_output(&mut self.output, &session.output[start..]);
 		self.graphs = session.graphs.clone();
 		self.dataset = session.data.as_ref().map(|d| {
-			let vars = d
-				.columns
-				.iter()
-				.map(variable_of)
-				.collect();
+			let vars = d.columns.iter().map(variable_of).collect();
 			let records = match &session.selected {
 				Some(mask) => format!(
 					"{} of {} records selected",

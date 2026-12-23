@@ -83,14 +83,19 @@ impl Session {
 					t.to_ascii_lowercase().as_str(),
 					"yes" | "y" | "(+)" | "1" | "true"
 				)),
-				AskKind::Date => Val::Date(self.display_date_order.parse_one(t).ok_or_else(|| {
-					format!("\"{t}\" is not a date ({})", self.display_date_order.label())
-				})?),
-				AskKind::DateTime => {
-					Val::DateTime(self.display_date_order.parse_one_time(t).ok_or_else(|| {
-						format!("\"{t}\" is not a date and time")
-					})?)
-				}
+				AskKind::Date => Val::Date(
+					self.display_date_order.parse_one(t).ok_or_else(|| {
+						format!(
+							"\"{t}\" is not a date ({})",
+							self.display_date_order.label()
+						)
+					})?,
+				),
+				AskKind::DateTime => Val::DateTime(
+					self.display_date_order.parse_one_time(t).ok_or_else(
+						|| format!("\"{t}\" is not a date and time"),
+					)?,
+				),
 				_ => Val::Text(t.to_string()),
 			}
 		};
@@ -193,7 +198,10 @@ impl Session {
 	}
 
 	/// DISPLAY DBVARIABLES: variable details, and the same rows as a table.
-	pub(super) fn display_variables(&self, filter: &DisplayFilter) -> Result<(String, Dataset), String> {
+	pub(super) fn display_variables(
+		&self,
+		filter: &DisplayFilter,
+	) -> Result<(String, Dataset), String> {
 		let d = self.data.as_ref().ok_or_else(|| "no data: use READ first".to_string())?;
 		let names: Vec<String> = match filter {
 			DisplayFilter::All => d.names().iter().map(|s| s.to_string()).collect(),

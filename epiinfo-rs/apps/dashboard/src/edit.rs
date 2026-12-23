@@ -680,7 +680,12 @@ pub(super) fn field_menu(ui: &mut egui::Ui, fields: &mut Vec<String>, vars: &[St
 	changed
 }
 
-pub(super) fn combined_settings(ui: &mut egui::Ui, i: usize, c: &mut Card, vars: &[String]) -> bool {
+pub(super) fn combined_settings(
+	ui: &mut egui::Ui,
+	i: usize,
+	c: &mut Card,
+	vars: &[String],
+) -> bool {
 	let mut changed = false;
 	ui.label(tr("Fields"));
 	ui.vertical(|ui| {

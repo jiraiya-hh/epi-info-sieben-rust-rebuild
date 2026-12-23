@@ -83,8 +83,8 @@ impl App {
 		match save_state_text(e, changed) {
 			SaveState::Fix(i, text) => {
 				let warn = epi_ui::fonts::palette(ui.visuals()).warn;
-				if ui
-					.add(egui::Button::new(egui::RichText::new(text).color(warn)).frame(false))
+				if ui.add(egui::Button::new(egui::RichText::new(text).color(warn))
+					.frame(false))
 					.on_hover_text(tr("Go to the field"))
 					.clicked()
 				{

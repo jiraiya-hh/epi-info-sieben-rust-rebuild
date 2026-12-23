@@ -1,202 +1,190 @@
-	#[test]
-	fn epi_curve_card_is_a_daily_chart_of_the_date() {
-		let mut c = Card::new(Kind::Chart);
-		epi_curve_card(&mut c, Some("Onset".into()));
-		assert_eq!((c.chart.as_str(), c.interval.as_str(), c.a.as_str()), ("Epi Curve", "1 day", "Onset"));
-		let mut c = Card::new(Kind::Chart);
-		epi_curve_card(&mut c, None);
-		assert!(c.a.is_empty());
+#[test]
+fn epi_curve_card_is_a_daily_chart_of_the_date() {
+	let mut c = Card::new(Kind::Chart);
+	epi_curve_card(&mut c, Some("Onset".into()));
+	assert_eq!(
+		(c.chart.as_str(), c.interval.as_str(), c.a.as_str()),
+		("Epi Curve", "1 day", "Onset")
+	);
+	let mut c = Card::new(Kind::Chart);
+	epi_curve_card(&mut c, None);
+	assert!(c.a.is_empty());
+}
+
+use super::*;
+
+#[test]
+fn canvas_menu_offers_every_gadget_once() {
+	let mut listed: Vec<Kind> = GADGETS.iter().flat_map(|(_, k)| k.iter().copied()).collect();
+	assert_eq!(listed.len(), Kind::ALL.len());
+	listed.dedup();
+	for k in Kind::ALL {
+		assert!(listed.contains(&k), "{k:?} missing");
 	}
+}
 
-	use super::*;
+#[test]
+fn opening_an_old_map_requires_a_fresh_choice_for_tiles() {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("old.pgm");
+	std::fs::write(&file, "READ {cases.csv}\nMAP POINTS LAT LON BACKGROUND=STREETS\n").unwrap();
+	std::fs::write(dir.path().join("cases.csv"), "LAT,LON\n16,97\n").unwrap();
+	let mut app = App::new(Some(file.display().to_string()), None);
+	assert!(!app.dash.cards[0].background);
+	app.refresh();
+	assert!(app.results.as_ref().unwrap().cards[0].error.is_none());
+	assert!(!app.dash.to_program().contains("BACKGROUND=STREETS"));
+}
 
-	#[test]
-	fn canvas_menu_offers_every_gadget_once() {
-		let mut listed: Vec<Kind> =
-			GADGETS.iter().flat_map(|(_, k)| k.iter().copied()).collect();
-		assert_eq!(listed.len(), Kind::ALL.len());
-		listed.dedup();
-		for k in Kind::ALL {
-			assert!(listed.contains(&k), "{k:?} missing");
-		}
-	}
-
-	#[test]
-	fn opening_an_old_map_requires_a_fresh_choice_for_tiles() {
-		let dir = tempfile::tempdir().unwrap();
-		let file = dir.path().join("old.pgm");
-		std::fs::write(&file, "READ {cases.csv}\nMAP POINTS LAT LON BACKGROUND=STREETS\n")
-			.unwrap();
-		std::fs::write(dir.path().join("cases.csv"), "LAT,LON\n16,97\n").unwrap();
-		let mut app = App::new(Some(file.display().to_string()), None);
-		assert!(!app.dash.cards[0].background);
-		app.refresh();
-		assert!(app.results.as_ref().unwrap().cards[0].error.is_none());
-		assert!(!app.dash.to_program().contains("BACKGROUND=STREETS"));
-	}
-
-	#[test]
-	fn opening_a_map7_switches_save_to_a_neighbouring_pgm() {
-		let dir = tempfile::tempdir().unwrap();
-		let file = dir.path().join("outbreak.map7");
-		std::fs::write(
+#[test]
+fn opening_a_map7_switches_save_to_a_neighbouring_pgm() {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("outbreak.map7");
+	std::fs::write(
 			&file,
 			r#"<Layers baseMapType="blank"><dataLayer layerType="EpiDashboard.Mapping.ClusterLayerProperties"><latitude>LAT</latitude><longitude>LON</longitude><dashboardHelper /></dataLayer></Layers>"#,
 		)
 		.unwrap();
-		let app = App::new(Some(file.display().to_string()), None);
-		assert_eq!(app.file, file.with_extension("pgm").display().to_string());
-		assert_eq!(app.dash.cards.len(), 1);
-		assert!(app.dash.cards[0].cluster);
-		assert!(!app.dash.cards[0].background);
-	}
+	let app = App::new(Some(file.display().to_string()), None);
+	assert_eq!(app.file, file.with_extension("pgm").display().to_string());
+	assert_eq!(app.dash.cards.len(), 1);
+	assert!(app.dash.cards[0].cluster);
+	assert!(!app.dash.cards[0].background);
+}
 
-	#[test]
-	fn web_page_has_every_card() {
-		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-			.join("../../crates/epi-analysis/tests");
-		let mut chart = Card::new(Kind::Chart);
-		chart.a = "VILLAGE".into();
-		chart.place = Some(Place { col: 7, row: 0, w: 5, h: 6 });
-		let d = Dashboard {
-			source: "cases.csv".into(),
-			cards: vec![Card { a: "ILL".into(), ..Card::new(Kind::Frequency) }, chart],
-			..Default::default()
-		};
-		let r = d.run(&dir).unwrap();
-		let html = page_html(&d, &r);
-		assert!(html.starts_with("<!doctype html>")
-			&& html.contains("<h2>Frequency of ILL</h2>")
-			&& html.contains("<figure><svg"));
-		assert!(html.contains("grid-template-columns: repeat(12, 1fr)"));
-		assert!(html.contains("grid-column: 8 / span 5"));
-		assert!(html.contains("@media print, (max-width: 899px)"));
-		assert!(html.contains("4 of 4 records"));
-		assert!(html.contains("class=\"chart\""));
-		assert!(html.contains("section.chart { break-inside:avoid"));
-	}
+#[test]
+fn web_page_has_every_card() {
+	let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests");
+	let mut chart = Card::new(Kind::Chart);
+	chart.a = "VILLAGE".into();
+	chart.place = Some(Place { col: 7, row: 0, w: 5, h: 6 });
+	let d = Dashboard {
+		source: "cases.csv".into(),
+		cards: vec![Card { a: "ILL".into(), ..Card::new(Kind::Frequency) }, chart],
+		..Default::default()
+	};
+	let r = d.run(&dir).unwrap();
+	let html = page_html(&d, &r);
+	assert!(html.starts_with("<!doctype html>")
+		&& html.contains("<h2>Frequency of ILL</h2>")
+		&& html.contains("<figure><svg"));
+	assert!(html.contains("grid-template-columns: repeat(12, 1fr)"));
+	assert!(html.contains("grid-column: 8 / span 5"));
+	assert!(html.contains("@media print, (max-width: 899px)"));
+	assert!(html.contains("4 of 4 records"));
+	assert!(html.contains("class=\"chart\""));
+	assert!(html.contains("section.chart { break-inside:avoid"));
+}
 
-	#[test]
-	fn web_line_list_limits_records_and_escapes_cells() {
-		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
-		let csv = (1..=360).fold(String::from("Label,Number\n"), |mut csv, i| {
-			use std::fmt::Write as _;
-			writeln!(csv, "\"A  <&>\nB\",{i}").unwrap();
-			csv
-		});
-		std::fs::write(dir.path().join("list.csv"), csv).unwrap();
-		let d = Dashboard {
-			source: "list.csv".into(),
-			cards: vec![Card { a: "*".into(), ..Card::new(Kind::List) }],
-			..Default::default()
-		};
-		let r = d.run(dir.path()).unwrap();
-		assert!(r.cards[0].text.contains("360"));
-		let html = page_html(&d, &r);
-		assert_eq!(html.matches("<td>A  &lt;&amp;&gt;\nB</td>").count(), 50);
-		assert!(html.contains("<td>50</td>") && !html.contains("<td>51</td>"));
-		assert!(html.contains("…and 310 more"));
-	}
+#[test]
+fn web_line_list_limits_records_and_escapes_cells() {
+	let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+	let csv = (1..=360).fold(String::from("Label,Number\n"), |mut csv, i| {
+		use std::fmt::Write as _;
+		writeln!(csv, "\"A  <&>\nB\",{i}").unwrap();
+		csv
+	});
+	std::fs::write(dir.path().join("list.csv"), csv).unwrap();
+	let d = Dashboard {
+		source: "list.csv".into(),
+		cards: vec![Card { a: "*".into(), ..Card::new(Kind::List) }],
+		..Default::default()
+	};
+	let r = d.run(dir.path()).unwrap();
+	assert!(r.cards[0].text.contains("360"));
+	let html = page_html(&d, &r);
+	assert_eq!(html.matches("<td>A  &lt;&amp;&gt;\nB</td>").count(), 50);
+	assert!(html.contains("<td>50</td>") && !html.contains("<td>51</td>"));
+	assert!(html.contains("…and 310 more"));
+}
 
-	#[test]
-	fn web_frequency_uses_the_cards_exact_limits_above_the_classic_cutoff() {
-		let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
-		let csv = format!("Sex\nF\n{}", "M\n".repeat(299));
-		std::fs::write(dir.path().join("cases.csv"), csv).unwrap();
-		let d = Dashboard {
-			source: "cases.csv".into(),
-			cards: vec![Card { a: "Sex".into(), ..Card::new(Kind::Frequency) }],
-			..Default::default()
-		};
-		let r = d.run(dir.path()).unwrap();
-		let table = &r.cards[0].frequencies[0];
-		assert_eq!(table.rows[0][4..], ["Exact 95% lower", "Exact 95% upper"]);
-		assert_eq!(table.rows[1][0], "F");
-		assert_eq!(table.rows[1][4..], ["0.01%", "1.84%"]);
+#[test]
+fn web_frequency_uses_the_cards_exact_limits_above_the_classic_cutoff() {
+	let dir = tempfile::tempdir_in(std::env::temp_dir()).unwrap();
+	let csv = format!("Sex\nF\n{}", "M\n".repeat(299));
+	std::fs::write(dir.path().join("cases.csv"), csv).unwrap();
+	let d = Dashboard {
+		source: "cases.csv".into(),
+		cards: vec![Card { a: "Sex".into(), ..Card::new(Kind::Frequency) }],
+		..Default::default()
+	};
+	let r = d.run(dir.path()).unwrap();
+	let table = &r.cards[0].frequencies[0];
+	assert_eq!(table.rows[0][4..], ["Exact 95% lower", "Exact 95% upper"]);
+	assert_eq!(table.rows[1][0], "F");
+	assert_eq!(table.rows[1][4..], ["0.01%", "1.84%"]);
 
-		let html = page_html(&d, &r);
-		assert!(html.contains("<th>Exact 95% lower</th><th>Exact 95% upper</th>"));
-		assert!(html.contains("<td>0.01%</td><td>1.84%</td></tr>"));
-		assert!(!html.contains("Wilson"));
-	}
+	let html = page_html(&d, &r);
+	assert!(html.contains("<th>Exact 95% lower</th><th>Exact 95% upper</th>"));
+	assert!(html.contains("<td>0.01%</td><td>1.84%</td></tr>"));
+	assert!(!html.contains("Wilson"));
+}
 
-	#[test]
-	fn toolbar_controls_and_count_fit_at_narrow_and_medium_widths() {
-		fn has_text(shape: &egui::Shape, clip: egui::Rect, label: &str) -> bool {
-			match shape {
-				egui::Shape::Text(text) => {
-					text.galley.text() == label
-						&& clip.contains_rect(text.visual_bounding_rect())
-				}
-				egui::Shape::Vec(shapes) => {
-					shapes.iter().any(|shape| has_text(shape, clip, label))
-				}
-				_ => false,
+#[test]
+fn toolbar_controls_and_count_fit_at_narrow_and_medium_widths() {
+	fn has_text(shape: &egui::Shape, clip: egui::Rect, label: &str) -> bool {
+		match shape {
+			egui::Shape::Text(text) => {
+				text.galley.text() == label
+					&& clip.contains_rect(text.visual_bounding_rect())
 			}
-		}
-
-		let mut app = App::new(None, None);
-		app.parts = vec!["FoodHistory".into()];
-		app.dash.form = app.parts[0].clone();
-		app.results = Some(Results { total: 360, shown: 360, ..Default::default() });
-		for width in [420.0, 760.0] {
-			let ctx = egui::Context::default();
-			let frame = || egui::RawInput {
-				screen_rect: Some(egui::Rect::from_min_size(
-					egui::Pos2::ZERO,
-					egui::vec2(width, 600.0),
-				)),
-				..Default::default()
-			};
-			let mut draw = |ui: &mut egui::Ui| app.top(ui);
-			ctx.run_ui(frame(), &mut draw).textures_delta.clear();
-			let mut out = ctx.run_ui(frame(), &mut draw);
-			out.textures_delta.clear();
-			for label in
-				["Tools", "Help", "Display", "Filters", "Refresh", "360 records"]
-			{
-				assert!(
-					out.shapes.iter().any(|s| has_text(
-						&s.shape,
-						s.clip_rect,
-						label
-					)),
-					"{label} is clipped at {width} points"
-				);
+			egui::Shape::Vec(shapes) => {
+				shapes.iter().any(|shape| has_text(shape, clip, label))
 			}
+			_ => false,
 		}
 	}
 
-	#[test]
-	fn cards_draw_without_crashing() {
-		let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-			.join("../../crates/epi-analysis/tests");
-		let mut app = App::new(None, None);
-		app.file = dir.join("dash.pgm").display().to_string();
-		app.dash.source = "cases.csv".into();
-		for k in Kind::ALL {
-			app.dash.cards.push(Card {
-				a: "AGE".into(),
-				b: "ILL".into(),
-				..Card::new(k)
-			});
-		}
-		app.editing = Some(1);
-		app.refresh();
-		assert!(app.error.is_none()
-			&& app.results.as_ref().unwrap().cards.len() == Kind::ALL.len());
+	let mut app = App::new(None, None);
+	app.parts = vec!["FoodHistory".into()];
+	app.dash.form = app.parts[0].clone();
+	app.results = Some(Results { total: 360, shown: 360, ..Default::default() });
+	for width in [420.0, 760.0] {
 		let ctx = egui::Context::default();
-		for w in [700.0, 1300.0, 2000.0] {
-			let input = egui::RawInput {
-				screen_rect: Some(egui::Rect::from_min_size(
-					egui::Pos2::ZERO,
-					egui::vec2(w, 900.0),
-				)),
-				..Default::default()
-			};
-			let mut out = ctx.run_ui(input, |ui| {
-				egui::CentralPanel::default().show(ui, |ui| app.cards(ui));
-			});
-			out.textures_delta.clear();
+		let frame = || egui::RawInput {
+			screen_rect: Some(egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(width, 600.0),
+			)),
+			..Default::default()
+		};
+		let mut draw = |ui: &mut egui::Ui| app.top(ui);
+		ctx.run_ui(frame(), &mut draw).textures_delta.clear();
+		let mut out = ctx.run_ui(frame(), &mut draw);
+		out.textures_delta.clear();
+		for label in ["Tools", "Help", "Display", "Filters", "Refresh", "360 records"] {
+			assert!(
+				out.shapes.iter().any(|s| has_text(&s.shape, s.clip_rect, label)),
+				"{label} is clipped at {width} points"
+			);
 		}
 	}
+}
+
+#[test]
+fn cards_draw_without_crashing() {
+	let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests");
+	let mut app = App::new(None, None);
+	app.file = dir.join("dash.pgm").display().to_string();
+	app.dash.source = "cases.csv".into();
+	for k in Kind::ALL {
+		app.dash.cards.push(Card { a: "AGE".into(), b: "ILL".into(), ..Card::new(k) });
+	}
+	app.editing = Some(1);
+	app.refresh();
+	assert!(app.error.is_none() && app.results.as_ref().unwrap().cards.len() == Kind::ALL.len());
+	let ctx = egui::Context::default();
+	for w in [700.0, 1300.0, 2000.0] {
+		let input = egui::RawInput {
+			screen_rect: Some(egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(w, 900.0),
+			)),
+			..Default::default()
+		};
+		let mut out = ctx.run_ui(input, |ui| {
+			egui::CentralPanel::default().show(ui, |ui| app.cards(ui));
+		});
+		out.textures_delta.clear();
+	}
+}

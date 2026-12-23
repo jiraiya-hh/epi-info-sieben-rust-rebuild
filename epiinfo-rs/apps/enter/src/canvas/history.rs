@@ -43,7 +43,11 @@ impl History {
 		self.redo.clear();
 	}
 
-	pub(super) fn step(&mut self, e: &mut Entry, redo: bool) -> Result<(), epi_data::DataError> {
+	pub(super) fn step(
+		&mut self,
+		e: &mut Entry,
+		redo: bool,
+	) -> Result<(), epi_data::DataError> {
 		self.nudging = false;
 		let (from, to) = if redo {
 			(&mut self.redo, &mut self.undo)
@@ -93,7 +97,11 @@ impl History {
 		e.reload()
 	}
 
-	pub(super) fn toolbar(&mut self, ui: &mut Ui, e: &mut Entry) -> Result<bool, epi_data::DataError> {
+	pub(super) fn toolbar(
+		&mut self,
+		ui: &mut Ui,
+		e: &mut Entry,
+	) -> Result<bool, epi_data::DataError> {
 		for (label, key, redo, available) in [
 			("Undo", egui::Key::Z, false, !self.undo.is_empty()),
 			("Redo", egui::Key::Y, true, !self.redo.is_empty()),

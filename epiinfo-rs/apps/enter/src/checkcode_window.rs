@@ -151,7 +151,8 @@ fn centre_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form, action: &mut A
 	egui::ScrollArea::vertical().id_salt("check-code-problems").max_height(90.0).show(
 		ui,
 		|ui| {
-			let problems = problems.into_iter().map(|p| (p, ui.visuals().error_fg_color));
+			let problems =
+				problems.into_iter().map(|p| (p, ui.visuals().error_fg_color));
 			let dates = dates.into_iter().map(|d| (d, ui.visuals().warn_fg_color));
 			for ((line, problem), colour) in problems.chain(dates).collect::<Vec<_>>() {
 				ui.colored_label(

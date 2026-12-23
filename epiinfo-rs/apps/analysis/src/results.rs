@@ -127,7 +127,8 @@ impl App {
 
 /// The chosen size (an index into GRAPH_SIZES), remembered between runs.
 pub(super) fn graph_size(ctx: &egui::Context) -> usize {
-	ctx.data_mut(|d| *d.get_persisted_mut_or::<usize>(graph_size_id(), 1)).min(GRAPH_SIZES.len() - 1)
+	ctx.data_mut(|d| *d.get_persisted_mut_or::<usize>(graph_size_id(), 1))
+		.min(GRAPH_SIZES.len() - 1)
 }
 
 /// A graph's width in an Output pane this wide, at a size of GRAPH_SIZES.
@@ -254,7 +255,12 @@ pub(super) fn output_html(
 
 impl App {
 	/// One block of output: text, a table, a note, an error or a graph.
-	pub(super) fn show_block(ui: &mut egui::Ui, b: &Block, graphs: &[epi_graph::Chart], run_id: u64) {
+	pub(super) fn show_block(
+		ui: &mut egui::Ui,
+		b: &Block,
+		graphs: &[epi_graph::Chart],
+		run_id: u64,
+	) {
 		match b {
 			Block::Text(t) => wide_or_plain_text(ui, t),
 			// drawn by the Output panel, which can scroll to it
@@ -299,7 +305,10 @@ impl App {
 					let img = Self::graph_image(ui, *n, chart, run_id);
 					// the visible pane, not the scrollable width, up to the
 					// size chosen in the Output bar
-					let w = graph_width(ui.clip_rect().width(), graph_size(ui.ctx()));
+					let w = graph_width(
+						ui.clip_rect().width(),
+						graph_size(ui.ctx()),
+					);
 					let response = ui.add(img.fit_to_exact_size(egui::vec2(
 						w,
 						w * 480.0 / 900.0,
@@ -397,8 +406,7 @@ impl App {
 		{
 			self.save_as = Some(self.suggested_output_path());
 		}
-		if ui.add_enabled(self.running.is_none(), egui::Button::new(tr("Clear")))
-			.clicked()
+		if ui.add_enabled(self.running.is_none(), egui::Button::new(tr("Clear"))).clicked()
 		{
 			self.archive_output(false);
 		}
@@ -497,17 +505,17 @@ impl App {
 			let (blocks, graphs, run) = self.viewed_output();
 			let run_id = run.map_or(0, |run| run.id);
 			// each run opens at its first result (not scrolled past it)
-			egui::ScrollArea::both()
-				.id_salt(run_id)
-				.auto_shrink(false)
-				.show(ui, |ui| {
+			egui::ScrollArea::both().id_salt(run_id).auto_shrink(false).show(
+				ui,
+				|ui| {
 					if blocks.is_empty() {
 						ui.label(
 						egui::RichText::new(tr("Results appear here when the program runs.")).weak(),
 					);
 					}
 					Self::show_blocks(ui, blocks, graphs, run_id, jump);
-				});
+				},
+			);
 		});
 	}
 }
@@ -528,19 +536,18 @@ pub(super) fn timing_option(ui: &mut egui::Ui, status: &mut String) {
 /// Shift+wheel to move sideways, instead of hunting for the bar under
 /// thousands of rows. Narrow results stay as plain text.
 pub(super) fn wide_or_plain_text(ui: &mut egui::Ui, t: &str) {
-	let char_w = ui.fonts_mut(|f| {
-		f.glyph_width(&egui::TextStyle::Monospace.resolve(ui.style()), '0')
-	});
+	let char_w = ui
+		.fonts_mut(|f| f.glyph_width(&egui::TextStyle::Monospace.resolve(ui.style()), '0'));
 	let widest = t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 * char_w;
 	if widest <= ui.available_width() {
 		mono_text(ui, t);
 		return;
 	}
-	ui.label(
-		egui::RichText::new(tr("Wide result: drag it, or use Shift+wheel, to see the columns on the right."))
-			.small()
-			.weak(),
-	);
+	ui.label(egui::RichText::new(tr(
+		"Wide result: drag it, or use Shift+wheel, to see the columns on the right.",
+	))
+	.small()
+	.weak());
 	let height = (ui.ctx().content_rect().height() * 0.6).max(200.0);
 	egui::Frame::group(ui.style()).show(ui, |ui| {
 		egui::ScrollArea::both()

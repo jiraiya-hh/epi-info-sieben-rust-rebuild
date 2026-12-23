@@ -162,7 +162,12 @@ pub(super) fn type_tiles(ui: &mut egui::Ui, kind: &mut FieldType, right: f32) {
 	}
 }
 
-pub(super) fn type_group(ui: &mut egui::Ui, kind: &mut FieldType, group: &str, tiles: &[(FieldType, &str)]) {
+pub(super) fn type_group(
+	ui: &mut egui::Ui,
+	kind: &mut FieldType,
+	group: &str,
+	tiles: &[(FieldType, &str)],
+) {
 	ui.horizontal_top(|ui| {
 		ui.allocate_ui_with_layout(
 			egui::vec2(68.0, ui.spacing().interact_size.y),
@@ -184,7 +189,13 @@ pub(super) fn type_group(ui: &mut egui::Ui, kind: &mut FieldType, group: &str, t
 
 /// The field's settings: type, question, name and the rows for its type.
 /// True when Enter was pressed in the question box (adds a new field).
-pub(super) fn draft_grid(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form, new: bool) -> bool {
+pub(super) fn draft_grid(
+	ui: &mut egui::Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	form: &Form,
+	new: bool,
+) -> bool {
 	let mut enter_adds = false;
 	egui::Grid::new("draft").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 		ui.label(tr("Type"));

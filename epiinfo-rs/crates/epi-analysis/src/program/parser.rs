@@ -4,11 +4,11 @@
 //! commands supported so far; any other command becomes
 //! [`Stmt::Unsupported`] so the rest of a program still runs.
 
-mod expr;
-mod stats;
 mod data;
+mod expr;
 mod maps;
 mod output;
+mod stats;
 
 use super::lexer::{lex, lex_with_joins, LexError, Tok, Token};
 

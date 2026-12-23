@@ -167,7 +167,10 @@ impl App {
 		let open = self.children.iter_mut().find(|(running, _)| *running == key);
 		if let Some((_, child)) = open.filter(|_| file.is_none()) {
 			epi_ui::launch::to_front(child);
-			self.status = format!("{} is already open; its window comes to the front.", t.title);
+			self.status = format!(
+				"{} is already open; its window comes to the front.",
+				t.title
+			);
 			self.started_at = Some(std::time::Instant::now());
 			return;
 		}
@@ -852,9 +855,9 @@ mod tests {
 			info.fullscreen = Some(full);
 			let mut out = ctx.run_ui(input, |ui| app.room_for_tiles(ui.ctx()));
 			out.textures_delta.clear();
-			out.viewport_output[&egui::ViewportId::ROOT].commands.iter().any(|c| {
-				matches!(c, egui::ViewportCommand::InnerSize(want) if *want == START_SIZE)
-			})
+			out.viewport_output[&egui::ViewportId::ROOT].commands.iter().any(
+				|c| matches!(c, egui::ViewportCommand::InnerSize(want) if *want == START_SIZE),
+			)
 		};
 		let asked = [frame(START_SIZE, false), frame(START_SIZE, false)];
 		assert_eq!(asked, [false, false], "already the right size");
@@ -866,7 +869,10 @@ mod tests {
 		assert!(asked.contains(&true), "{asked:?}");
 		ctx.set_zoom_factor(1.0);
 		for _ in 0..3 {
-			assert!(!frame(egui::vec2(1440.0, 900.0), true), "full screen is not shrunk");
+			assert!(
+				!frame(egui::vec2(1440.0, 900.0), true),
+				"full screen is not shrunk"
+			);
 		}
 		for _ in 0..3 {
 			frame(START_SIZE, false); // a normal window at Normal

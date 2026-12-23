@@ -13,13 +13,13 @@
 //! Deleting a record marks it (`RECSTATUS = 0`), as Epi Info does; it stays
 //! in the file and can be restored.
 
-mod kinds;
-mod upgrade;
-mod forms;
-mod fields;
-mod records;
 mod cascade;
+mod fields;
+mod forms;
+mod kinds;
+mod records;
 mod rules;
+mod upgrade;
 
 pub use kinds::*;
 

@@ -49,9 +49,11 @@ impl Unit {
 /// English, Swahili and Myanmar words for the units (lower case).
 fn unit(word: &str) -> Option<Unit> {
 	Some(match word {
-		"y" | "yr" | "yrs" | "year" | "years" | "yo" | "mwaka" | "miaka" | "နှစ်" => Unit::Year,
-		"m" | "mo" | "mos" | "mon" | "mth" | "mths" | "mnth" | "mnths" | "month" | "months"
-		| "miezi" | "mwezi" | "လ" => Unit::Month,
+		"y" | "yr" | "yrs" | "year" | "years" | "yo" | "mwaka" | "miaka" | "နှစ်" => {
+			Unit::Year
+		}
+		"m" | "mo" | "mos" | "mon" | "mth" | "mths" | "mnth" | "mnths" | "month"
+		| "months" | "miezi" | "mwezi" | "လ" => Unit::Month,
 		"w" | "wk" | "wks" | "week" | "weeks" | "wiki" | "ပတ်" => Unit::Week,
 		"d" | "day" | "days" | "siku" | "ရက်" => Unit::Day,
 		_ => return None,
@@ -81,15 +83,17 @@ fn tokens(s: &str) -> Vec<Tok> {
 	let mut i = 0;
 	while i < chars.len() {
 		let c = chars[i];
-		let zero_in_word =
-			c == '0' && i > 0 && letter(chars[i - 1]) && chars.get(i + 1).is_some_and(|&n| letter(n));
+		let zero_in_word = c == '0'
+			&& i > 0 && letter(chars[i - 1])
+			&& chars.get(i + 1).is_some_and(|&n| letter(n));
 		if letter(c) || zero_in_word {
 			let mut w = String::new();
 			while i < chars.len()
 				&& (letter(chars[i])
 					|| (chars[i] == '0'
-						&& i > 0 && letter(chars[i - 1])
-						&& chars.get(i + 1).is_some_and(|&n| letter(n))))
+						&& i > 0 && letter(chars[i - 1]) && chars
+						.get(i + 1)
+						.is_some_and(|&n| letter(n))))
 			{
 				w.push(if chars[i] == '0' { 'o' } else { chars[i] });
 				i += 1;
@@ -99,7 +103,9 @@ fn tokens(s: &str) -> Vec<Tok> {
 			let start = i;
 			while i < chars.len()
 				&& (chars[i].is_ascii_digit()
-					|| (chars[i] == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
+					|| (chars[i] == '.'
+						&& chars.get(i + 1)
+							.is_some_and(char::is_ascii_digit)))
 			{
 				i += 1;
 			}
@@ -129,7 +135,9 @@ pub fn years(s: &str) -> Option<(f64, Form)> {
 					return None;
 				}
 				// a fraction: 18/12 months, 3/52 weeks, 10/365 days
-				if let (Some(Tok::Slash), Some(Tok::Num(b))) = (toks.get(i + 1), toks.get(i + 2)) {
+				if let (Some(Tok::Slash), Some(Tok::Num(b))) =
+					(toks.get(i + 1), toks.get(i + 2))
+				{
 					let u = match *b as i64 {
 						12 => Unit::Month,
 						52 => Unit::Week,
@@ -137,7 +145,8 @@ pub fn years(s: &str) -> Option<(f64, Form)> {
 						_ => return None, // 1/3: a third of what?
 					};
 					// "1/12 MONTH": a fraction and a unit word: unclear
-					if matches!(toks.get(i + 3), Some(Tok::Word(w)) if unit(w).is_some()) {
+					if matches!(toks.get(i + 3), Some(Tok::Word(w)) if unit(w).is_some())
+					{
 						return None;
 					}
 					total += u.years(a);
@@ -163,7 +172,9 @@ pub fn years(s: &str) -> Option<(f64, Form)> {
 			}
 			Tok::Word(w) => {
 				match unit(w) {
-					Some(u) if matches!(toks.get(i + 1), Some(Tok::Num(_))) => waiting = Some(u),
+					Some(u) if matches!(toks.get(i + 1), Some(Tok::Num(_))) => {
+						waiting = Some(u)
+					}
 					// a unit with no number, or a word that is not a unit ("adult")
 					_ if matches!(w.as_str(), "and" | "na" | "") => {}
 					_ => return None,
@@ -223,7 +234,16 @@ mod tests {
 
 	#[test]
 	fn unclear_values_are_not_guessed() {
-		for s in ["1/3 MONTH", "1/6 MONTH", "1/12 MONTH", "adult", "", "months", "250", "6 months 2"] {
+		for s in [
+			"1/3 MONTH",
+			"1/6 MONTH",
+			"1/12 MONTH",
+			"adult",
+			"",
+			"months",
+			"250",
+			"6 months 2",
+		] {
 			assert_eq!(years(s), None, "{s}");
 		}
 	}

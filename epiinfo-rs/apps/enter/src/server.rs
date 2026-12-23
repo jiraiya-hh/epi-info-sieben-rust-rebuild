@@ -89,7 +89,11 @@ impl App {
 	}
 
 	/// Display either a pasted shared-project address or the individual fields.
-	pub(super) fn server_address_fields(&mut self, ui: &mut egui::Ui, allow_create: bool) -> bool {
+	pub(super) fn server_address_fields(
+		&mut self,
+		ui: &mut egui::Ui,
+		allow_create: bool,
+	) -> bool {
 		if !allow_create {
 			ui.horizontal(|ui| {
 				ui.label(tr("Project address"));
@@ -112,7 +116,9 @@ impl App {
 						self.server.security = Some(options.mode);
 						self.server.certificate = options.certificate;
 					}
-					Err(err) => self.status = format!("Security not changed: {err}"),
+					Err(err) => {
+						self.status = format!("Security not changed: {err}")
+					}
 				}
 			}
 		}

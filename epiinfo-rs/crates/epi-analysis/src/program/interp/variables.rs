@@ -307,7 +307,11 @@ impl Session {
 	}
 
 	/// Undefine command (one arm of `exec`).
-	pub(super) fn cmd_undefine(&mut self, line: usize, names: &[String]) -> Result<(), RunError> {
+	pub(super) fn cmd_undefine(
+		&mut self,
+		line: usize,
+		names: &[String],
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let targets = {
 			let d = self
@@ -418,7 +422,12 @@ impl Session {
 
 	/// ASSIGN to a GLOBAL / PERMANENT variable: one value for the run, taken
 	/// from the first selected record and written into every row.
-	pub(super) fn assign_global(&mut self, name: &str, expr: &Expr, mask: &[bool]) -> Result<(), String> {
+	pub(super) fn assign_global(
+		&mut self,
+		name: &str,
+		expr: &Expr,
+		mask: &[bool],
+	) -> Result<(), String> {
 		let mut expr = expr.clone();
 		self.objects.bind(&mut expr)?;
 		let (v, notes) = match self.data.as_ref() {

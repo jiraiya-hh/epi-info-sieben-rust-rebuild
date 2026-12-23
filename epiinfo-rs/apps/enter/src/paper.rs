@@ -3,14 +3,18 @@
 use super::*;
 
 /// The form that opens this visit form, with the child's values.
-pub(super) fn child_of_visit(e: &Entry, parent: &str) -> Result<(epi_data::project::Form, model::Buffer), String> {
+pub(super) fn child_of_visit(
+	e: &Entry,
+	parent: &str,
+) -> Result<(epi_data::project::Form, model::Buffer), String> {
 	let opens = |f: &epi_data::project::Form| {
 		f.fields.iter().any(|x| x.def.related.as_deref() == Some(e.form.name.as_str()))
 	};
 	for name in e.project.form_names().map_err(|x| x.to_string())? {
 		let form = e.project.form(&name).map_err(|x| x.to_string())?;
 		if opens(&form) {
-			let values = model::load(&e.project, &form, parent).map_err(|x| x.to_string())?;
+			let values = model::load(&e.project, &form, parent)
+				.map_err(|x| x.to_string())?;
 			return Ok((form, values));
 		}
 	}
@@ -84,13 +88,14 @@ impl App {
 			return;
 		}
 		let Some(e) = &self.entry else { return };
-		let rules = match e.project.rules(&e.form) {
-			Ok(rules) => rules,
-			Err(err) => {
-				self.status = format!("Not printed: the form's rules could not be read: {err}");
-				return;
-			}
-		};
+		let rules =
+			match e.project.rules(&e.form) {
+				Ok(rules) => rules,
+				Err(err) => {
+					self.status = format!("Not printed: the form's rules could not be read: {err}");
+					return;
+				}
+			};
 		let project = std::path::Path::new(&self.path)
 			.file_stem()
 			.map(|s| s.to_string_lossy().to_string())

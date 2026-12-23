@@ -10,20 +10,20 @@
 //!
 //!   epi-enter [project.db] [--form NAME] [--page N] [--design | --tab-order] [--theme light|dark] [--screenshot out.png]
 
-mod projects;
-mod server;
-mod leaving;
 mod bars;
-mod transfer;
-mod paper;
-mod restore;
 mod check_code_run;
 mod form_view;
+mod leaving;
+mod paper;
+mod projects;
+mod restore;
+mod server;
+mod transfer;
 mod widgets;
 
+use form_view::*;
 use projects::*;
 use transfer::*;
-use form_view::*;
 use widgets::*;
 
 use eframe::egui;
@@ -416,7 +416,8 @@ impl App {
 		match e.project.form_names() {
 			Ok(forms) => self.forms = forms,
 			Err(err) => {
-				d.message = format!("The project's forms could not be listed: {err}")
+				d.message =
+					format!("The project's forms could not be listed: {err}")
 			}
 		}
 		// one side panel at a time: while Properties is open the page gets
@@ -765,8 +766,11 @@ impl App {
 				self.backup_reminder(ui);
 			}
 		});
-		let problems =
-			self.entry.as_mut().map(|e| std::mem::take(&mut e.problems)).unwrap_or_default();
+		let problems = self
+			.entry
+			.as_mut()
+			.map(|e| std::mem::take(&mut e.problems))
+			.unwrap_or_default();
 		for problem in problems {
 			self.add_status(&problem);
 		}

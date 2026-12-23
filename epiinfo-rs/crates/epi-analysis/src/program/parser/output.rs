@@ -130,7 +130,11 @@ impl Parser {
 
 	/// DISPLAY DBVARIABLES' variable names, up to OUTTABLE or the line's end.
 	/// `place` finishes the error for anything else ("after LIST").
-	pub(super) fn display_vars(&mut self, line: usize, place: &str) -> Result<Vec<String>, ParseError> {
+	pub(super) fn display_vars(
+		&mut self,
+		line: usize,
+		place: &str,
+	) -> Result<Vec<String>, ParseError> {
 		let mut vars = Vec::new();
 		while !self.at_eol() && !self.is_outtable() {
 			match self.next() {
@@ -223,7 +227,11 @@ impl Parser {
 	}
 
 	/// The DIALOG kind named by `word` (NUMERIC, YN, DBVALUES ...).
-	pub(super) fn dialog_kind(&mut self, line: usize, word: &str) -> Result<DialogKind, ParseError> {
+	pub(super) fn dialog_kind(
+		&mut self,
+		line: usize,
+		word: &str,
+	) -> Result<DialogKind, ParseError> {
 		Ok(match word {
 			"NUMERIC" => DialogKind::Number,
 			"TEXTINPUT" => DialogKind::Text,

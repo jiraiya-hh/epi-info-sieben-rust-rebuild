@@ -465,7 +465,11 @@ pub fn parse_location(text: &str) -> Option<(f64, f64)> {
 }
 
 /// A form's records; with a parent, only those linked to it.
-pub(super) fn fetch(project: &Project, form: &Form, parent: Option<&str>) -> Result<Vec<RecordId>, DataError> {
+pub(super) fn fetch(
+	project: &Project,
+	form: &Form,
+	parent: Option<&str>,
+) -> Result<Vec<RecordId>, DataError> {
 	let mut r = project.records(form)?;
 	if let Some(p) = parent {
 		r.retain(|x| x.fkey.as_deref() == Some(p));

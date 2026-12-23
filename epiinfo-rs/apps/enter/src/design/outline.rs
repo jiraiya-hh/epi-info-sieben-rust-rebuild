@@ -50,7 +50,8 @@ pub(super) fn field_row(
 				0.0,
 				egui::TextFormat::simple(small, ui.visuals().weak_text_color()),
 			);
-			job.wrap.max_width = ui.available_width() - 2.0 * ui.spacing().button_padding.x;
+			job.wrap.max_width =
+				ui.available_width() - 2.0 * ui.spacing().button_padding.x;
 			job.wrap.break_anywhere = true;
 			ui.add(egui::Button::selectable(selected, job))
 				.on_hover_text(format!("{}\n{kind}", f.def.name))
@@ -246,8 +247,10 @@ pub(super) fn templates_ui(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, f
 		let ok = !name.is_empty() && !name.contains(['/', '\\']);
 		for (label, page) in [("this page", Some(page_id)), ("whole form", None)] {
 			if ui.add_enabled(ok, egui::Button::new(label).small()).clicked() {
-				d.message = save_template(e, form, page, &name)
-					.unwrap_or_else(|err| format!("Could not save the template: {err}"));
+				d.message =
+					save_template(e, form, page, &name).unwrap_or_else(|err| {
+						format!("Could not save the template: {err}")
+					});
 			}
 		}
 	});
@@ -288,7 +291,11 @@ pub fn add_template(
 }
 
 /// Add a Latitude/Longitude pair (Latitude2/Longitude2… if taken).
-pub(super) fn add_gps(e: &mut Entry, form: &Form, page_id: i64) -> Result<String, epi_data::DataError> {
+pub(super) fn add_gps(
+	e: &mut Entry,
+	form: &Form,
+	page_id: i64,
+) -> Result<String, epi_data::DataError> {
 	let taken = |n: &str| form.fields.iter().any(|f| f.def.name.eq_ignore_ascii_case(n));
 	let k = (1..).find(|k| {
 		let s = if *k == 1 { String::new() } else { k.to_string() };
@@ -313,7 +320,11 @@ pub(super) fn add_gps(e: &mut Entry, form: &Form, page_id: i64) -> Result<String
 	Ok(format!("Latitude{s} and Longitude{s} added"))
 }
 
-pub(super) fn add_case_class(e: &mut Entry, form: &Form, page_id: i64) -> Result<String, epi_data::DataError> {
+pub(super) fn add_case_class(
+	e: &mut Entry,
+	form: &Form,
+	page_id: i64,
+) -> Result<String, epi_data::DataError> {
 	if form.field("CaseClass").is_some() {
 		return Ok("CaseClass is already on this form".into());
 	}

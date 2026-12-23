@@ -68,7 +68,8 @@ impl Parser {
 			"CLEANAGE" => {
 				let from = self.ident("the age variable")?;
 				if !self.is_kw("TO") {
-					return Err(self.err("CLEANAGE needs TO and a new variable name"));
+					return Err(self
+						.err("CLEANAGE needs TO and a new variable name"));
 				}
 				self.pos += 1;
 				let to = self.ident("a new variable name")?;
@@ -137,7 +138,11 @@ impl Parser {
 
 	/// MERGE {file}[:table] ID::ID [AND K::K] [APPEND|UPDATE];
 	/// RELATE {file}[:table] ID::CASEID [ALL|MATCHING]
-	pub(super) fn merge_relate(&mut self, line: usize, merge: bool) -> Result<Stmt, ParseError> {
+	pub(super) fn merge_relate(
+		&mut self,
+		line: usize,
+		merge: bool,
+	) -> Result<Stmt, ParseError> {
 		let cmd = if merge { "MERGE" } else { "RELATE" };
 		let source = match self.next() {
 			Some(Tok::Brace(p)) | Some(Tok::Str(p)) => {
@@ -484,7 +489,10 @@ impl Parser {
 		Ok(Stmt::ReadStack(spec))
 	}
 
-	pub(super) fn read_file(&mut self, line: usize) -> Result<(String, Option<String>), ParseError> {
+	pub(super) fn read_file(
+		&mut self,
+		line: usize,
+	) -> Result<(String, Option<String>), ParseError> {
 		let path = match self.next() {
 			Some(Tok::Brace(s)) | Some(Tok::Str(s)) => s,
 			_ => {

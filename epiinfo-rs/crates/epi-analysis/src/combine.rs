@@ -212,8 +212,7 @@ fn set_from(dst: &mut ColumnData, i: usize, src: &ColumnData, j: usize) -> bool 
 			None => v[i] = None,
 			// `with_dates` already turned 05/02/2026 into 2026-02-05; what is
 			// left with slashes could not be read safely
-			Some(t) => match epi_data::DateOrder::YearMonthDay.parse(t)
-			{
+			Some(t) => match epi_data::DateOrder::YearMonthDay.parse(t) {
 				Some(d) => v[i] = Some(d),
 				None => return false,
 			},

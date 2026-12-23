@@ -40,16 +40,24 @@ fn variable_label(ui: &egui::Ui, name: &str, prompt: Option<&str>) -> egui::Widg
 	let Some(prompt) = prompt else { return name.into() };
 	let mut label = egui::text::LayoutJob::default();
 	let font_id = egui::TextStyle::Body.resolve(ui.style());
-	label.append(name, 0.0, egui::TextFormat {
-		font_id: font_id.clone(),
-		color: egui::Color32::PLACEHOLDER,
-		..Default::default()
-	});
-	label.append(prompt, 8.0, egui::TextFormat {
-		font_id,
-		color: ui.visuals().weak_text_color(),
-		..Default::default()
-	});
+	label.append(
+		name,
+		0.0,
+		egui::TextFormat {
+			font_id: font_id.clone(),
+			color: egui::Color32::PLACEHOLDER,
+			..Default::default()
+		},
+	);
+	label.append(
+		prompt,
+		8.0,
+		egui::TextFormat {
+			font_id,
+			color: ui.visuals().weak_text_color(),
+			..Default::default()
+		},
+	);
 	label.into()
 }
 
@@ -69,7 +77,10 @@ impl Vars {
 		self.list
 			.iter()
 			.filter(|v| {
-				keep(v.kind) && !SYSTEM_FIELDS.iter().any(|s| s.eq_ignore_ascii_case(&v.name))
+				keep(v.kind)
+					&& !SYSTEM_FIELDS
+						.iter()
+						.any(|s| s.eq_ignore_ascii_case(&v.name))
 			})
 			.collect()
 	}
@@ -346,7 +357,9 @@ impl WriteD {
 		self.kind = kind;
 		let known = WriteAs::ALL
 			.iter()
-			.find_map(|(_, _, ending)| self.path.trim().strip_suffix(&format!(".{ending}")))
+			.find_map(|(_, _, ending)| {
+				self.path.trim().strip_suffix(&format!(".{ending}"))
+			})
 			.map(str::to_owned);
 		let ending = WriteAs::ALL.iter().find(|(k, ..)| *k == kind).map_or("csv", |k| k.2);
 		if let Some(stem) = known {
@@ -688,7 +701,13 @@ impl Dialog {
 				Dialog::Select(d) => select_rows(ui, d, vars),
 				Dialog::Sort(d) => {
 					ui.label(tr("Sort by"));
-					variable_combo(ui, "sort-var", &mut d.text, &vars.names(any), false);
+					variable_combo(
+						ui,
+						"sort-var",
+						&mut d.text,
+						&vars.names(any),
+						false,
+					);
 					ui.end_row();
 					ui.label("");
 					ui.checkbox(&mut d.descending, tr("Descending"));
@@ -1432,13 +1451,12 @@ fn survey_rows(ui: &mut egui::Ui, id: &str, d: &mut SurveyD, vars: &Vars) {
 	let mut open = filled || ui.data(|m| m.get_temp::<bool>(key).unwrap_or(false));
 	ui.label("");
 	let arrow = if open { "▾" } else { "▸" };
-	if ui
-		.add_enabled(
-			!filled,
-			egui::Button::new(format!("{arrow} {}", tr("More options: weight, survey design")))
-				.frame(false),
-		)
-		.clicked()
+	if ui.add_enabled(
+		!filled,
+		egui::Button::new(format!("{arrow} {}", tr("More options: weight, survey design")))
+			.frame(false),
+	)
+	.clicked()
 	{
 		open = !open;
 	}
@@ -1515,7 +1533,9 @@ pub(super) fn variable_combo(
 	optional: bool,
 ) {
 	combo_choices(
-		ui, id, value,
+		ui,
+		id,
+		value,
 		variables.iter().map(|v| (v.name.as_str(), v.prompt.as_deref())),
 		optional,
 	);
@@ -1536,14 +1556,23 @@ fn combo_choices<'a>(
 		return;
 	}
 	let shown = if value.is_empty() {
-		if optional { "(none)" } else { "choose…" }
+		if optional {
+			"(none)"
+		} else {
+			"choose…"
+		}
 	} else {
 		value.as_str()
 	};
-	let prompt = choices.clone().find(|(name, _)| name.eq_ignore_ascii_case(shown))
+	let prompt = choices
+		.clone()
+		.find(|(name, _)| name.eq_ignore_ascii_case(shown))
 		.and_then(|(_, prompt)| prompt);
 	let label = variable_label(ui, shown, prompt);
-	let result = egui::ComboBox::from_id_salt(id).width(220.0).truncate().selected_text(label)
+	let result = egui::ComboBox::from_id_salt(id)
+		.width(220.0)
+		.truncate()
+		.selected_text(label)
 		.show_ui(ui, |ui| {
 			if optional {
 				ui.selectable_value(value, String::new(), tr("(none)"));
@@ -1552,7 +1581,10 @@ fn combo_choices<'a>(
 			ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
 			for (name, prompt) in choices {
 				let label = variable_label(ui, name, prompt);
-				prompt_hover(ui.selectable_value(value, name.to_owned(), label), prompt);
+				prompt_hover(
+					ui.selectable_value(value, name.to_owned(), label),
+					prompt,
+				);
 			}
 		});
 	prompt_hover(result.response, prompt);
@@ -1579,7 +1611,12 @@ fn checklist(ui: &mut egui::Ui, id: &str, chosen: &mut Vec<String>, names: &[&Va
 				for var in names {
 					let n = &var.name;
 					let mut on = chosen.contains(n);
-					if prompt_hover(ui.checkbox(&mut on, var.label(ui)), var.prompt.as_deref()).changed() {
+					if prompt_hover(
+						ui.checkbox(&mut on, var.label(ui)),
+						var.prompt.as_deref(),
+					)
+					.changed()
+					{
 						toggle(
 							chosen,
 							on,
@@ -1666,33 +1703,47 @@ fn terms(
 	egui::ScrollArea::vertical().id_salt(id).min_scrolled_height(180.0).max_height(200.0).show(
 		ui,
 		|ui| {
-			egui::Grid::new(format!("{id}-grid")).num_columns(2).max_col_width(300.0).show(ui, |ui| {
-				ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-				for var in names.iter().filter(|v| v.name != exclude && v.matches(&find)) {
-					let n = &var.name;
-					let pos = chosen.iter().position(|(c, _)| c == n);
-					let mut on = pos.is_some();
-					if prompt_hover(ui.checkbox(&mut on, var.label(ui)), var.prompt.as_deref()).changed() {
-						toggle(
-							chosen,
-							on,
-							n,
-							names,
-							|| (n.clone(), false),
-							|(c, _)| c.as_str(),
-						);
-					}
-					if let Some(i) = chosen.iter().position(|(c, _)| c == n) {
-						ui.checkbox(&mut chosen[i].1, tr("categories"))
+			egui::Grid::new(format!("{id}-grid"))
+				.num_columns(2)
+				.max_col_width(300.0)
+				.show(ui, |ui| {
+					ui.style_mut().wrap_mode =
+						Some(egui::TextWrapMode::Truncate);
+					for var in names
+						.iter()
+						.filter(|v| v.name != exclude && v.matches(&find))
+					{
+						let n = &var.name;
+						let pos = chosen.iter().position(|(c, _)| c == n);
+						let mut on = pos.is_some();
+						if prompt_hover(
+							ui.checkbox(&mut on, var.label(ui)),
+							var.prompt.as_deref(),
+						)
+						.changed()
+						{
+							toggle(
+								chosen,
+								on,
+								n,
+								names,
+								|| (n.clone(), false),
+								|(c, _)| c.as_str(),
+							);
+						}
+						if let Some(i) =
+							chosen.iter().position(|(c, _)| c == n)
+						{
+							ui.checkbox(&mut chosen[i].1, tr("categories"))
 							.on_hover_text(tr(
 							"Treat this number as categories: (VAR)",
 						));
-					} else {
-						ui.label("");
+						} else {
+							ui.label("");
+						}
+						ui.end_row();
 					}
-					ui.end_row();
-				}
-			});
+				});
 		},
 	);
 }
@@ -1982,9 +2033,16 @@ mod tests {
 
 	#[test]
 	fn write_dialog_saves_excel_files() {
-		let mut d = WriteD { path: "/data/out.csv".into(), mode: "REPLACE", ..Default::default() };
+		let mut d = WriteD {
+			path: "/data/out.csv".into(),
+			mode: "REPLACE",
+			..Default::default()
+		};
 		d.save_as(WriteAs::Excel);
-		assert_eq!(write_command(&d).unwrap(), "WRITE REPLACE \"Excel\" {/data/out.xlsx} *");
+		assert_eq!(
+			write_command(&d).unwrap(),
+			"WRITE REPLACE \"Excel\" {/data/out.xlsx} *"
+		);
 		epi_analysis::program::parse(&write_command(&d).unwrap()).unwrap();
 		d.path = "/data/click.csv".into();
 		d.follow_ending();

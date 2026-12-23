@@ -57,7 +57,11 @@ pub fn sheet_box(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) -> Option<S
 	}
 }
 
-pub(super) fn single_sheet_preview(ui: &mut egui::Ui, file: &std::path::Path, form: &mut SheetForm) {
+pub(super) fn single_sheet_preview(
+	ui: &mut egui::Ui,
+	file: &std::path::Path,
+	form: &mut SheetForm,
+) {
 	let n: usize = form.template.pages.iter().map(|(_, fields)| fields.len()).sum();
 	let file = file.file_name().unwrap_or_default().to_string_lossy();
 	ui.label(egui::RichText::new(format!("A form from {file}")).strong());
@@ -162,7 +166,10 @@ pub(super) fn remove_empty_form(project: &mut epi_data::project::Project, name: 
 	}
 }
 
-pub(super) fn make_sheet_forms(project: &mut Project, plan: &SheetPlan) -> Result<(String, String), String> {
+pub(super) fn make_sheet_forms(
+	project: &mut Project,
+	plan: &SheetPlan,
+) -> Result<(String, String), String> {
 	let selected = || plan.forms.iter().filter(|form| form.selected);
 	let first = selected().next().ok_or("no sheet selected")?.form_name.trim();
 	let apply = |project: &mut Project| {

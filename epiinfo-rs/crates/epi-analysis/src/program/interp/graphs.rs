@@ -91,7 +91,11 @@ impl Session {
 	}
 
 	/// Graph command (one arm of `exec`).
-	pub(super) fn cmd_graph(&mut self, line: usize, g: &super::super::parser::GraphSpec) -> Result<(), RunError> {
+	pub(super) fn cmd_graph(
+		&mut self,
+		line: usize,
+		g: &super::super::parser::GraphSpec,
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		// WEIGHTVAR: frequency weights, as for FREQ and TABLES
@@ -190,7 +194,11 @@ impl Session {
 	}
 
 	/// MapAreas command (one arm of `exec`).
-	pub(super) fn cmd_map_areas(&mut self, line: usize, spec: &MapAreasSpec) -> Result<(), RunError> {
+	pub(super) fn cmd_map_areas(
+		&mut self,
+		line: usize,
+		spec: &MapAreasSpec,
+	) -> Result<(), RunError> {
 		let MapAreasSpec {
 			agg,
 			var,
@@ -272,7 +280,11 @@ impl Session {
 	}
 
 	/// MapPoints command (one arm of `exec`).
-	pub(super) fn cmd_map_points(&mut self, line: usize, spec: &MapPointsSpec) -> Result<(), RunError> {
+	pub(super) fn cmd_map_points(
+		&mut self,
+		line: usize,
+		spec: &MapPointsSpec,
+	) -> Result<(), RunError> {
 		let MapPointsSpec {
 			lat,
 			lon,
@@ -495,7 +507,11 @@ pub(super) fn first_values(
 }
 
 /// GRAPH STRATAVAR: one dataset per value of `sv`, named "SV = value".
-pub(super) fn graph_strata(line: usize, cur: &Dataset, sv: &str) -> Result<Vec<(String, Dataset)>, RunError> {
+pub(super) fn graph_strata(
+	line: usize,
+	cur: &Dataset,
+	sv: &str,
+) -> Result<Vec<(String, Dataset)>, RunError> {
 	let fail = |message: String| RunError { line, message };
 	let c = cur
 		.column(sv)

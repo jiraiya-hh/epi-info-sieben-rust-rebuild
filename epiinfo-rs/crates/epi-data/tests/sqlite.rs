@@ -46,10 +46,12 @@ fn project(test: &str) -> PathBuf {
 fn reads_prompts_from_the_form_when_present() {
 	let path = project("prompts");
 	let connection = Connection::open(&path).unwrap();
-	connection.execute_batch(
-		"ALTER TABLE metaFields ADD COLUMN PromptText TEXT;
+	connection
+		.execute_batch(
+			"ALTER TABLE metaFields ADD COLUMN PromptText TEXT;
 		 UPDATE metaFields SET PromptText = 'Date symptoms began' WHERE Name = 'Onset';",
-	).unwrap();
+		)
+		.unwrap();
 	let data = read_form(&path, "survey").unwrap();
 	assert_eq!(data.column("onset").unwrap().prompt.as_deref(), Some("Date symptoms began"));
 	assert_eq!(data.column("Age").unwrap().prompt, None);

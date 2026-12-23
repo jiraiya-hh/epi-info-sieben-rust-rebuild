@@ -360,8 +360,8 @@ impl Dashboard {
 		let read = parse(&self.read_line(self.source.trim())).map_err(|e| e.to_string())?;
 		let path = epi_data::resolve(base, self.source.trim());
 		let table = (!self.form.trim().is_empty()).then(|| self.form.trim().to_string());
-		s.read_preview =
-			ReadPreview::for_refresh(cache, path, table, order).map_err(|e| e.to_string())?;
+		s.read_preview = ReadPreview::for_refresh(cache, path, table, order)
+			.map_err(|e| e.to_string())?;
 		s.run(&read).map_err(|e| e.message)?;
 		let total = s.data.as_ref().map_or(0, |d| d.rows());
 		let date_notes = s.data.as_ref().map(|d| d.date_notes()).unwrap_or_default();

@@ -221,8 +221,16 @@ fn form_fields(conn: &Db, view_id: i64, form: &str) -> Result<(String, Vec<Field
 		optional("List")?,
 		optional("PromptText")?,
 	);
-	type Row =
-		(String, i64, i64, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>);
+	type Row = (
+		String,
+		i64,
+		i64,
+		Option<String>,
+		Option<String>,
+		Option<String>,
+		Option<String>,
+		Option<String>,
+	);
 	let rows: Vec<Row> = conn
 		.rows(
 			&format!(

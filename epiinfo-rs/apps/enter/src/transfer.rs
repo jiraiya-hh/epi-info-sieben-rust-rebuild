@@ -354,7 +354,9 @@ Backup file: {}",
 				.duration_since(std::time::UNIX_EPOCH)
 				.map_or(0, |d| d.as_secs() as i64);
 			let last = e.project.last_backup().unwrap_or_else(|err| {
-				problem = Some(format!("The last backup's date could not be read: {err}"));
+				problem = Some(format!(
+					"The last backup's date could not be read: {err}"
+				));
 				None
 			});
 			last.map(|t| (now - t.seconds) / 86_400)

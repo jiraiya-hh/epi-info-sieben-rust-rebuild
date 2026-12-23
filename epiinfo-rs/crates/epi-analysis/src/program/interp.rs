@@ -8,22 +8,22 @@
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
 mod display;
-mod records;
-mod output;
-mod files;
-mod variables;
-mod stats;
-mod graphs;
 mod eval;
+mod files;
 mod functions;
+mod graphs;
+mod output;
+mod records;
+mod stats;
+mod variables;
 mod vb_format;
 
-use output::*;
-use variables::*;
-use stats::*;
-use graphs::*;
 pub use eval::*;
 use functions::*;
+use graphs::*;
+use output::*;
+use stats::*;
+use variables::*;
 use vb_format::*;
 
 use super::parser::{
@@ -689,7 +689,9 @@ impl Session {
 		for (name, _) in self.globals.clone() {
 			if self.data.as_ref().is_some_and(|d| d.column(&name).is_none()) {
 				if let Err(e) = self.store_global(&name) {
-					self.say(format!("  Not carried over to these records: {e}\n"));
+					self.say(format!(
+						"  Not carried over to these records: {e}\n"
+					));
 				}
 			}
 		}

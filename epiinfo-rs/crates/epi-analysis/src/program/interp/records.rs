@@ -3,7 +3,11 @@
 use super::*;
 
 impl Session {
-	pub(super) fn confirm_delete(&mut self, target: String, silent: bool) -> Result<(), String> {
+	pub(super) fn confirm_delete(
+		&mut self,
+		target: String,
+		silent: bool,
+	) -> Result<(), String> {
 		if silent {
 			return Ok(());
 		}
@@ -131,7 +135,13 @@ impl Session {
 		let db = Db::sqlite(file).map_err(|e| e.to_string())?;
 		let actual = db.table(table).map_err(|e| e.to_string())?.ok_or("Unknown table.")?;
 		let rows = db
-			.rows(&format!("SELECT rowid FROM {}", super::super::delete::quote(&actual)), &[])
+			.rows(
+				&format!(
+					"SELECT rowid FROM {}",
+					super::super::delete::quote(&actual)
+				),
+				&[],
+			)
 			.map_err(|e| e.to_string())?;
 		if rows.len() != d.rows() {
 			return Err(
@@ -200,9 +210,12 @@ impl Session {
 		silent: &bool,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let paths =
-			super::super::delete::files(&self.base_dir, pattern, self.source_file.as_deref())
-				.map_err(fail)?;
+		let paths = super::super::delete::files(
+			&self.base_dir,
+			pattern,
+			self.source_file.as_deref(),
+		)
+		.map_err(fail)?;
 		self.confirm_delete(
 			paths.iter()
 				.map(|p| p.display().to_string())
@@ -257,12 +270,15 @@ impl Session {
 					*silent,
 				)
 				.map_err(fail)?;
-				let out = super::super::delete::table(&db, name, *keep).map_err(fail)?;
+				let out = super::super::delete::table(&db, name, *keep)
+					.map_err(fail)?;
 				self.say(format!("DELETE TABLES {} completed.\n", out.name));
 			} else {
-				let info = super::super::delete::table_info(&db, name).map_err(fail)?;
+				let info = super::super::delete::table_info(&db, name)
+					.map_err(fail)?;
 				self.confirm_delete(format!("DELETE TABLES will permanently remove {} ({} records) from {}. A backup is saved first. Delete?", info.name, info.records, db.display()), *silent).map_err(fail)?;
-				let out = super::super::delete::table(&db, name, *keep).map_err(fail)?;
+				let out = super::super::delete::table(&db, name, *keep)
+					.map_err(fail)?;
 				self.say(format!(
 					"DELETE TABLES removed {} ({} records) from {}. Backup: {}\n",
 					out.name,
@@ -349,8 +365,9 @@ impl Session {
 						));
 					} else {
 						self.confirm_delete(format!("DELETE will permanently remove {} record(s) from {display}. A backup is saved first. Delete?", rowids.len()), *silent).map_err(fail)?;
-						let backup = super::super::delete::backup_sqlite(&file)
-							.map_err(fail)?;
+						let backup =
+							super::super::delete::backup_sqlite(&file)
+								.map_err(fail)?;
 						delete_rowids(&file, &table, &rowids)
 							.map_err(fail)?;
 						self.apply_permanent(&d, &hit);
@@ -380,7 +397,11 @@ impl Session {
 	}
 
 	/// Undelete command (one arm of `exec`).
-	pub(super) fn cmd_undelete(&mut self, line: usize, cond: &Option<Expr>) -> Result<(), RunError> {
+	pub(super) fn cmd_undelete(
+		&mut self,
+		line: usize,
+		cond: &Option<Expr>,
+	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let d = self.data(line)?.clone();
 		let n = d.rows();
@@ -444,7 +465,11 @@ impl Session {
 
 /// DELETE PERMANENT on a plain SQLite table: removes these rowids in one
 /// transaction, 500 at a time.
-pub(super) fn delete_rowids(file: &std::path::Path, table: &str, rowids: &[i64]) -> Result<(), String> {
+pub(super) fn delete_rowids(
+	file: &std::path::Path,
+	table: &str,
+	rowids: &[i64],
+) -> Result<(), String> {
 	let db = Db::sqlite(file).map_err(|e| e.to_string())?;
 	let actual = db
 		.table(table)

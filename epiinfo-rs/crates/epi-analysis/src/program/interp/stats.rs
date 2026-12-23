@@ -415,7 +415,12 @@ impl Session {
 		Ok(())
 	}
 
-	pub(super) fn cmd_ttest(&mut self, line: usize, first: &str, second: &str) -> Result<(), RunError> {
+	pub(super) fn cmd_ttest(
+		&mut self,
+		line: usize,
+		first: &str,
+		second: &str,
+	) -> Result<(), RunError> {
 		let cur = self.current_of(line, &[Some(first), Some(second)])?;
 		let result = paired_means(&cur, first, second)
 			.map_err(|e| RunError { line, message: e.to_string() })?;
@@ -424,7 +429,11 @@ impl Session {
 	}
 
 	/// Logistic command (one arm of `exec`).
-	pub(super) fn cmd_logistic(&mut self, line: usize, spec: &LogisticSpec) -> Result<(), RunError> {
+	pub(super) fn cmd_logistic(
+		&mut self,
+		line: usize,
+		spec: &LogisticSpec,
+	) -> Result<(), RunError> {
 		let LogisticSpec { outcome, terms, confidence, match_var, weight, intercept } =
 			spec;
 		let fail = |message: String| RunError { line, message };
@@ -463,7 +472,11 @@ impl Session {
 	}
 
 	/// KmSurvival command (one arm of `exec`).
-	pub(super) fn cmd_km_survival(&mut self, line: usize, spec: &KmSurvivalSpec) -> Result<(), RunError> {
+	pub(super) fn cmd_km_survival(
+		&mut self,
+		line: usize,
+		spec: &KmSurvivalSpec,
+	) -> Result<(), RunError> {
 		let KmSurvivalSpec { time, group, status, failure, weight, out } = spec;
 		let fail = |message: String| RunError { line, message };
 		let vars = [Some(time.as_str()), Some(group), Some(status), weight.as_deref()];

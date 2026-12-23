@@ -201,7 +201,11 @@ impl Project {
 
 	/// The ViewId a related-form field opens (checked: another form of
 	/// this project).
-	pub(super) fn related_view(&self, form: &Form, def: &FieldDef) -> Result<Option<i64>, DataError> {
+	pub(super) fn related_view(
+		&self,
+		form: &Form,
+		def: &FieldDef,
+	) -> Result<Option<i64>, DataError> {
 		if def.kind != FieldType::Related {
 			return Ok(None);
 		}

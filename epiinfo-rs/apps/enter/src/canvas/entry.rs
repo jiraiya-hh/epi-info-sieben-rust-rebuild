@@ -215,15 +215,21 @@ pub(super) fn entry_error(
 		let order = epi_ui::fonts::date_order(ui.ctx());
 		let id = super::super::field_widget_id(key);
 		let Some(response) = ui.ctx().read_response(id) else { return };
-		if let Some(why) =
-			text.and_then(|text| super::super::date_error(text, order, response.has_focus()))
-		{
+		if let Some(why) = text.and_then(|text| {
+			super::super::date_error(text, order, response.has_focus())
+		}) {
 			mark_error(ui, response.rect, why, others);
 		}
 	}
 }
 
-pub(super) fn entry_child(ui: &mut Ui, pos: Pos2, size: Vec2, font: egui::FontId, ink: Option<Color32>) -> Ui {
+pub(super) fn entry_child(
+	ui: &mut Ui,
+	pos: Pos2,
+	size: Vec2,
+	font: egui::FontId,
+	ink: Option<Color32>,
+) -> Ui {
 	let mut child = ui.new_child(
 		UiBuilder::new()
 			.max_rect(Rect::from_min_size(pos, size))

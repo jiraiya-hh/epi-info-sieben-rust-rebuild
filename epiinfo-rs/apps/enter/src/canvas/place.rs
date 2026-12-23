@@ -37,7 +37,13 @@ pub(super) fn centred(prompt: Pos2, label: Vec2, control: Pos2, size: Vec2) -> P
 
 /// How far a set of fields moves when dragged by `delta`: snapped by the
 /// field held (its question, or its box), and kept on the page as a whole.
-pub(super) fn snapped(page: Rect, set: &[Placement], held: Placement, delta: Vec2, snap: Snap) -> Vec2 {
+pub(super) fn snapped(
+	page: Rect,
+	set: &[Placement],
+	held: Placement,
+	delta: Vec2,
+	snap: Snap,
+) -> Vec2 {
 	let mut by = delta;
 	if snap.on && (snap.prompt || snap.field) {
 		let anchor = if snap.prompt && !held.single { held.prompt } else { held.control };

@@ -30,12 +30,17 @@ impl App {
 		ui.label(egui::RichText::new(tr("Pages")).strong());
 		let mut page = e.page;
 		for (i, p) in e.form.pages.iter().enumerate() {
-			let width = (ui.available_width() - 2.0 * ui.spacing().button_padding.x).max(1.0);
+			let width = (ui.available_width() - 2.0 * ui.spacing().button_padding.x)
+				.max(1.0);
 			let text = egui::WidgetText::from(format!("{}. {}", i + 1, p.name));
 			let label = text.into_galley_impl(
 				ui.ctx(),
 				ui.style(),
-				egui::text::TextWrapping { max_width: width, max_rows: 2, ..Default::default() },
+				egui::text::TextWrapping {
+					max_width: width,
+					max_rows: 2,
+					..Default::default()
+				},
 				egui::TextStyle::Button.into(),
 				egui::Align::Center,
 			);
@@ -216,10 +221,16 @@ pub(super) fn entry_zoom(
 		let cmd = egui::Modifiers::COMMAND;
 		if i.consume_key(cmd, egui::Key::Num0) {
 			None
-		} else if i.consume_key(cmd, egui::Key::Plus) || i.consume_key(cmd, egui::Key::Equals) {
+		} else if i.consume_key(cmd, egui::Key::Plus)
+			|| i.consume_key(cmd, egui::Key::Equals)
+		{
 			ENTRY_ZOOM_STEPS.into_iter().find(|&scale| scale > current + 0.01).or(fixed)
 		} else if i.consume_key(cmd, egui::Key::Minus) {
-			ENTRY_ZOOM_STEPS.into_iter().rev().find(|&scale| scale < current - 0.01).or(fixed)
+			ENTRY_ZOOM_STEPS
+				.into_iter()
+				.rev()
+				.find(|&scale| scale < current - 0.01)
+				.or(fixed)
 		} else {
 			fixed
 		}
@@ -276,7 +287,9 @@ pub(super) fn fields_grid(
 			egui::Grid::new((id, k, part))
 				.num_columns(cols)
 				.spacing(egui::vec2(16.0, 8.0) * canvas::zoom())
-				.min_col_width(if cols > 2 { 110.0 } else { 150.0 } * canvas::zoom())
+				.min_col_width(
+					if cols > 2 { 110.0 } else { 150.0 } * canvas::zoom(),
+				)
 				.show(ui, |ui| {
 					let hit = grid_rows(ui, id, form, rows, buf, extra, &gps);
 					*clicked = hit.or(*clicked);
@@ -372,7 +385,11 @@ pub(super) fn save_state_text(e: &Entry, changed: bool) -> SaveState {
 	if let Some(&(i, _)) = e.errors.first() {
 		let what = e.form.fields.get(i).map_or(String::new(), |f| {
 			let prompt = f.def.prompt.trim().trim_end_matches(['?', ':', '*']).trim();
-			if prompt.is_empty() { f.def.name.clone() } else { prompt.to_string() }
+			if prompt.is_empty() {
+				f.def.name.clone()
+			} else {
+				prompt.to_string()
+			}
 		});
 		return SaveState::Fix(i, tr("Not saved: fix {field}").replace("{field}", &what));
 	}

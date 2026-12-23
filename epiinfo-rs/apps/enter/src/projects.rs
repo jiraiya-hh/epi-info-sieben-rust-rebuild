@@ -198,7 +198,11 @@ impl App {
 				let moved = p.go_to_id(&b.record);
 				p.adopt_globals(&globals);
 				self.status = match moved {
-					Ok(_) => format!("Back to {}. {}", p.form.name, p.position_text()),
+					Ok(_) => format!(
+						"Back to {}. {}",
+						p.form.name,
+						p.position_text()
+					),
 					Err(err) => format!(
 						"Back to {}, but not to the record you left: {err}",
 						p.form.name
@@ -680,7 +684,13 @@ impl App {
 	}
 }
 
-pub(super) fn start_page(app: &mut App, page: usize, design: bool, tab_order: bool, field_picker: bool) {
+pub(super) fn start_page(
+	app: &mut App,
+	page: usize,
+	design: bool,
+	tab_order: bool,
+	field_picker: bool,
+) {
 	if let Some(e) = &mut app.entry {
 		e.page = page.saturating_sub(1).min(e.form.pages.len().saturating_sub(1));
 	}

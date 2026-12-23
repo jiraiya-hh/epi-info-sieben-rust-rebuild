@@ -28,8 +28,11 @@ impl App {
 		if self.offline.review.checked_at.is_none_or(|at| at.elapsed() >= interval) {
 			self.offline.review.checked_at = Some(Instant::now());
 			let found = entry.project.can_manage_offline().and_then(|manage| {
-				let count =
-					if manage { entry.project.conflict_count(&entry.form)? } else { 0 };
+				let count = if manage {
+					entry.project.conflict_count(&entry.form)?
+				} else {
+					0
+				};
 				Ok((manage, count))
 			});
 			// after an error: as it was at the last check
@@ -39,8 +42,9 @@ impl App {
 					self.offline.review.count = count;
 				}
 				Err(err) => {
-					self.status =
-						format!("The server could not be checked for conflicts: {err}")
+					self.status = format!(
+					"The server could not be checked for conflicts: {err}"
+				)
 				}
 			}
 		}

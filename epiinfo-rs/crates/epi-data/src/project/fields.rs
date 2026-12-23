@@ -350,7 +350,11 @@ impl Project {
 
 	/// Lists of a field as stored: (List, SourceTableName, column), making
 	/// the code table for legal values / comment legal.
-	pub(super) fn store_choices(&self, form: &str, def: &FieldDef) -> Result<StoredLists, DataError> {
+	pub(super) fn store_choices(
+		&self,
+		form: &str,
+		def: &FieldDef,
+	) -> Result<StoredLists, DataError> {
 		Ok(match def.kind {
 			FieldType::Group if def.group_columns.is_some() => (
 				Some(format!(
@@ -470,7 +474,12 @@ impl Project {
 		Ok(())
 	}
 
-	pub(super) fn unique_index(&self, table: &str, id: i64, field: &str) -> Result<(), DataError> {
+	pub(super) fn unique_index(
+		&self,
+		table: &str,
+		id: i64,
+		field: &str,
+	) -> Result<(), DataError> {
 		self.db.batch(&format!(
 			"CREATE UNIQUE INDEX epi_unique_{id} ON {} ({})",
 			q(table),

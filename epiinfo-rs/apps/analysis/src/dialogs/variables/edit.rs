@@ -545,7 +545,11 @@ fn insert_variable(ui: &mut egui::Ui, text: &mut String, vars: &Vars) {
 		egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
 			for v in vars.names(any) {
 				if ui.button(v.label(ui)).clicked() {
-					let space = if text.is_empty() || text.ends_with(' ') { "" } else { " " };
+					let space = if text.is_empty() || text.ends_with(' ') {
+						""
+					} else {
+						" "
+					};
 					text.push_str(&format!("{space}{}", q(&v.name)));
 					ui.close();
 				}
