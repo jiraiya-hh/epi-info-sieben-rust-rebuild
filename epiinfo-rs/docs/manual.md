@@ -75,7 +75,7 @@ DD/MM/YYYY.
 
 On 18 April 1940, people ate a church supper in Oswego, New York. That
 night many of them fell ill. CDC has taught outbreak investigation with
-this story for decades. You will find the food that did it.
+this story for decades. You will find the food most likely behind it.
 
 Download the practice file: [oswego.csv](manual/oswego.csv). It has 75
 people, one row each. Names are replaced by numbers.
