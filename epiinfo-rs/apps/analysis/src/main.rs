@@ -605,8 +605,6 @@ fn variable_search_matches_the_name_and_form_prompt() {
 	assert!(!variable.matches("date of interview"));
 }
 
-/// The Analysis window, one panel at a time.
-
 impl eframe::App for App {
 	fn persist_egui_memory(&self) -> bool {
 		self.shot.is_none()

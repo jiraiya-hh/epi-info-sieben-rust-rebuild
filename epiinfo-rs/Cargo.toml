@@ -32,6 +32,10 @@ rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 # The programs people download: small and fast.
+# The exact tests are far too slow unoptimised (the tests took a minute more).
+[profile.dev.package.epi-stats]
+opt-level = 2
+
 [profile.release]
 lto = "thin"
 codegen-units = 4

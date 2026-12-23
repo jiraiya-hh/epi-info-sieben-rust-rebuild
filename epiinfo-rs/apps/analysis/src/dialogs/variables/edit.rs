@@ -539,18 +539,20 @@ fn kind_row(ui: &mut egui::Ui, kind: &mut usize) {
 	ui.end_row();
 }
 
+fn add_word(text: &mut String, word: &str) {
+	if !text.is_empty() && !text.ends_with(' ') {
+		text.push(' ');
+	}
+	text.push_str(word);
+}
+
 /// "Insert a variable ▾": adds the chosen name at the end of `text`.
 fn insert_variable(ui: &mut egui::Ui, text: &mut String, vars: &Vars) {
 	ui.menu_button(tr("Insert a variable"), |ui| {
 		egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
 			for v in vars.names(any) {
 				if ui.button(v.label(ui)).clicked() {
-					let space = if text.is_empty() || text.ends_with(' ') {
-						""
-					} else {
-						" "
-					};
-					text.push_str(&format!("{space}{}", q(&v.name)));
+					add_word(text, &q(&v.name));
 					ui.close();
 				}
 			}

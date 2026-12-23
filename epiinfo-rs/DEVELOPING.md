@@ -141,20 +141,26 @@ As the kernel does for its own Rust, `rustfmt` handles the layout
 - **Comments say what and why**, above the function.
 - **Names**: descriptive for public items, short for locals (`i`, `n`,
   `row`). No clever macros.
+- **No error is dropped.** No `let _ =` on a result, and no
+  `unwrap_or_default()` that turns a failed read into "nothing there".
+  What touches records or results is said in the window, and the work stops
+  if going on would give a wrong answer. Only what costs the user nothing (a
+  remembered window size) goes to the terminal, with
+  `epi_data::files::report`.
+- **One subject per file**, under about 1,500 lines. A big file gets a folder
+  of its own name (`canvas.rs`, `canvas/guides.rs`…).
 - **Not taken from the kernel**: 80 columns and brace placement (`rustfmt`
   decides) and `goto` cleanup (`?` and `Drop` do it).
 
 Before committing:
 
 ```bash
-rustfmt --check path/to/file.rs          # format the lines you changed
-cargo clippy --workspace --all-targets   # must print no new warnings
+cargo fmt --all                          # layout
+cargo clippy --workspace --all-targets   # must print no warnings
 cargo test
 ```
 
-Do not run `cargo fmt --all`: parts of the tree are not in its layout, and
-your change would drown in the noise. `clippy` still warns about three deeply
-nested blocks in the start window and StatCalc; add no others. A few
+GitHub checks the first two on every push (the `style` job). A few
 functions carry an explicit `#[allow]` with a reason; index loops are
 allowed where they follow a matrix formula. On Ubuntu the tools are the
 `rustfmt-1.97` and `rust-1.97-clippy` packages; run clippy with

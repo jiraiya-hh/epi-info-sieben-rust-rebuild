@@ -20,6 +20,20 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## For the next version (draft)
+
+- The user manual is under Help in every program, and in the start window.
+- Small p-values in the attack-rate table are written as everywhere else
+  (1.45e-11), not 0.0000.
+- A date plus a number far too large (a phone number, say) is missing, not a
+  wrong date.
+- Errors that used to pass in silence are now said. The ones that mattered:
+  adding a template no longer replaces the form's check code when that code
+  cannot be read; a field is not deleted when its data cannot be counted;
+  printing all records and ROUTEOUT stop instead of leaving something out;
+  the Dashboard stops if its filter cannot be restored.
+- The Credits link works.
+
 ## Release notes for 0.2.2
 
 Fixes from the Mac test of 0.2.1, and Excel output without typing.
