@@ -79,3 +79,75 @@ fn stacking_finds_headings_and_keeps_problem_row_numbers() {
 	assert_eq!(result.data.column("Age").unwrap().data.display(2).as_deref(), Some("F"));
 	assert!(result.data.column("Problem").unwrap().data.display(3).unwrap().contains("extra"));
 }
+
+/// The combined data, one text line for each record, and all the notes.
+fn combined(name: &str, fixtures: &[(&str, &str)], problems: Problems) -> (Vec<String>, String) {
+	let dir = files(name, fixtures);
+	let mut spec = spec(&["*.csv"]);
+	spec.problems = problems;
+	let result = read(&spec, &dir).unwrap();
+	let shown = |i| {
+		let cells =
+			result.data.columns.iter().map(|c| c.data.display(i).unwrap_or_default());
+		cells.collect::<Vec<_>>().join(",")
+	};
+	let notes: Vec<_> = result.files.iter().flat_map(|f| f.notes.clone()).collect();
+	assert_eq!(result.problems.rows(), 0, "{notes:?}");
+	((0..result.data.rows()).map(shown).collect(), notes.join("\n"))
+}
+
+/// A total counted as a record doubles the cases, wherever its name stands.
+#[test]
+fn stacking_leaves_out_totals_and_remarks_and_says_so() {
+	let (rows, notes) = combined(
+		"totals",
+		&[
+			("a.csv", "Clinic A,,,\nReport month: March,,,\n,,,\nID,Village,Age,Cases\nA1,V1,34,2\nA2,V2,12,3\n,,,\n,,,\nTotal,,,5\nPrepared by the nurse,,,\nChecked,,,\n,,,\n"),
+			("b.csv", "ID,Village,Age,Cases\nB1,V3,40,1\nSub-total,,,1\nB2,V4,22,4\n,Grand Total:,,5\n"),
+			("c.csv", "ID,Village,Age,Cases\nC1,V5,50,1.5\nC2,V6,60,2\n,,,3.5\nDate:,2026-03-31,,\n"),
+		],
+		Problems::Stop,
+	);
+	assert_eq!(
+		rows,
+		[
+			"A1,V1,34,2",
+			"A2,V2,12,3",
+			"B1,V3,40,1",
+			"B2,V4,22,4",
+			"C1,V5,50,1.5",
+			"C2,V6,60,2"
+		],
+		"{notes}"
+	);
+	for note in [
+		"a row 9: total left out (Total | 5)",
+		"a row 10: remark left out (Prepared by the nurse)",
+		"a row 11: remark left out (Checked)",
+		"b row 3: total left out (Sub-total | 1)",
+		"b row 5: total left out (Grand Total: | 5)",
+		"c row 4: total (the sum of the rows above) left out (3.5)",
+		"c row 5: remark left out (Date: | 2026-03-31)",
+	] {
+		assert!(notes.contains(note), "{note} is not in:\n{notes}");
+	}
+}
+
+/// Records that only look a little like a total or a remark.
+#[test]
+fn stacking_keeps_real_records() {
+	for (name, text) in [
+		("village", "ID,Village,Cases\n1,Total,1\n2,V1,2\n"),
+		("half-filled", "Name,Age,Cases\nAung Aung,30,1\nSoe Soe,,\n"),
+		("not-the-sum", "ID,Age,Cases\n1,30,2\n2,40,3\n,20,1\n"),
+		("part-sum", "ID,Age,Cases\n1,30,2\n2,40,3\n,33,5\n"),
+		("one-above", "ID,Age,Cases\n1,30,2\n,30,2\n"),
+		("zeros", "ID,Age,Cases\n1,30,0\n2,40,0\n,,0\n"),
+		("after-gap", "ID,Age,Cases\n1,30,2\n,,\n2,40,3\n"),
+	] {
+		let records = text.lines().skip(1).filter(|l| *l != ",,").count();
+		let (rows, notes) = combined(name, &[("a.csv", text)], Problems::Out);
+		assert_eq!(rows.len(), records, "{name}: {notes}");
+		assert!(!notes.contains("left out"), "{name}: {notes}");
+	}
+}

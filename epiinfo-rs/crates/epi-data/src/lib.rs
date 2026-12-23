@@ -19,6 +19,7 @@ pub use open::{field_groups, home, open, open_scoped, parts, programs, resolve, 
 pub mod project;
 pub mod sqlite;
 pub mod stack_input;
+mod summary_rows;
 pub mod write;
 
 pub use date::{Date, DateNote, DateOrder, DateTime};

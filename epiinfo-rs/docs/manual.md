@@ -351,6 +351,10 @@ One line does the same, and works again next week:
 READ {clinic_*.csv} SOURCE=Clinic
 ```
 
+A clinic name or report month above the headings, empty rows, totals and
+remarks such as "Prepared by" are left out. Output names each total and
+remark with its row number, so look through them once.
+
 Check the count before you go on: it should equal the sum of the files.
 Save the combined file in another folder. Otherwise next week's run could
 read it as one more clinic.

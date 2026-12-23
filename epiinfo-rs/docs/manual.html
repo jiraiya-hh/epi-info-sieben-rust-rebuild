@@ -621,6 +621,9 @@ names any column that differs. Click <strong>OK</strong>.</li>
 </ol>
 <p>One line does the same, and works again next week:</p>
 <pre><code>READ {clinic_*.csv} SOURCE=Clinic</code></pre>
+<p>A clinic name or report month above the headings, empty rows, totals
+and remarks such as &quot;Prepared by&quot; are left out. Output names each total
+and remark with its row number, so look through them once.</p>
 <p>Check the count before you go on: it should equal the sum of the
 files. Save the combined file in another folder. Otherwise next week&#39;s
 run could read it as one more clinic.</p>

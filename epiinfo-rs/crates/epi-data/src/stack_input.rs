@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, path::Path};
 
-use crate::{csv_reader::is_missing, excel, DataError};
+use crate::{csv_reader::is_missing, excel, summary_rows, DataError};
 
 pub type Cells = Vec<Option<String>>;
 pub type Rows = Vec<(usize, Cells)>;
@@ -97,6 +97,8 @@ pub struct Input {
 	pub empty_columns: usize,
 	pub title_rows: usize,
 	pub repeated_headings: usize,
+	/// Totals and remarks under the table, each as a line to show.
+	pub left_out: Vec<String>,
 }
 
 pub fn normalize(name: &str) -> String {
@@ -184,10 +186,12 @@ pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 		.count();
 	let mut repeated_headings = 0;
 	let mut data = Vec::new();
+	let mut after_gap = false;
 	for (line, cells) in rows.into_iter().skip(head + 1) {
-		if is_empty_row(cells.iter().map(Option::is_none)) {
+		let Some(first) = cells.iter().flatten().next().cloned() else {
+			after_gap = true;
 			continue;
-		}
+		};
 		let extra: Vec<_> = cells
 			.iter()
 			.enumerate()
@@ -205,16 +209,19 @@ pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 			}) {
 			repeated_headings += 1;
 		} else {
-			data.push((line, values, extra));
+			data.push(summary_rows::Row { line, values, extra, first, after_gap });
 		}
+		after_gap = false;
 	}
+	let (data, left_out) = summary_rows::take_out(data);
 	Ok(Input {
 		other_sheets: Vec::new(),
 		names,
-		rows: data,
+		rows: data.into_iter().map(|r| (r.line, r.values, r.extra)).collect(),
 		empty_rows,
 		empty_columns,
 		title_rows,
 		repeated_headings,
+		left_out,
 	})
 }

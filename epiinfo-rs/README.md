@@ -40,6 +40,9 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   record by its ID, see the value now and type the new one; it writes the IF
   for you, with a note of the old value. Without an ID it can number the
   records.
+- Combine files leaves out totals (Total, Subtotal, or an unnamed sum) and
+  remarks under the table, and names each one in the output. Before, a total
+  could be read as one more record, which counted its cases twice.
 - Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
   patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
 

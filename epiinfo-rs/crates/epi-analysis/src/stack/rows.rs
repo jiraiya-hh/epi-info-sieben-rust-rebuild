@@ -43,6 +43,7 @@ impl Collector {
 				notes.push(format!("{stem}: {count} {description}"));
 			}
 		}
+		notes.extend(input.left_out.iter().map(|row| format!("{stem} {row}")));
 		if !input.other_sheets.is_empty() {
 			notes.push(format!(
 				"{stem}: only the first sheet was read; it also has {}",
