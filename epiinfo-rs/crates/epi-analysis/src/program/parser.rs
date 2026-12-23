@@ -140,6 +140,17 @@ pub enum NameStyle {
 	Pascal,
 }
 
+/// CLEANDATE BEFORE=later DAYS=n SWAP: what the date must agree with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DateLimit {
+	/// The date that comes on the same day or later.
+	pub before: String,
+	/// The most days between them.
+	pub days: Option<u32>,
+	/// Swap day and month where only that agrees.
+	pub swap: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
 	/// READ {file}:form   (`what` = form, table or sheet)
@@ -331,6 +342,19 @@ pub enum Stmt {
 		to: String,
 		months: bool,
 	},
+	/// CLEANDATE source TO target [BEFORE=later [DAYS=n] [SWAP]]: typed dates
+	/// and Excel day numbers as dates, checked beside a later date.
+	CleanDate {
+		from: String,
+		to: String,
+		limit: Option<DateLimit>,
+	},
+	/// CLEANTEXT source TO target, then "old" = "new" lines and END.
+	CleanText {
+		from: String,
+		to: String,
+		fixes: Vec<super::tidy::Fix>,
+	},
 	RemoveEmpty,
 	Duplicates(Vec<String>),
 	RenameColumn {
@@ -363,12 +387,11 @@ pub enum Stmt {
 		keys: Vec<(String, String)>,
 		mode: crate::combine::MergeMode,
 	},
-	/// RELATE source KEY::KEY [AND ...] [ALL|MATCHING]
+	/// RELATE source KEY::KEY [AND ...] [ALL|MATCHING] [UNIQUE|ONCE] [FOUND=x]
 	Relate {
 		source: Source,
 		keys: Vec<(String, String)>,
-		all: bool,
-		unique: bool,
+		how: crate::combine::RelateHow,
 	},
 	/// WRITE [REPLACE|APPEND] "Text"|"Epi7" {file}[:table] * [EXCEPT vars] | vars
 	Write(WriteSpec),
@@ -807,7 +830,7 @@ impl Parser {
 			}
 			"SUMMARIZE" => self.summarize(line),
 			"RESHAPE" | "KEEP" | "DROP" | "CLEANNAMES" | "REMOVE" | "DUPLICATES"
-			| "RENAME" | "CLEANAGE" => self.parse_columns_command(&cmd.to_ascii_uppercase()),
+			| "RENAME" | "CLEANAGE" | "CLEANDATE" | "CLEANTEXT" => self.columns(&cmd),
 			"DISPLAY" => self.parse_display(line),
 			"UNDEFINE" => self.parse_undefine(),
 			"HIDE" | "UNHIDE" => self.parse_hide(&cmd),

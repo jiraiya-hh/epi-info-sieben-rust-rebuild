@@ -1,7 +1,7 @@
 use super::*;
 use crate::dialogs::{Variable, Vars};
 
-const LABELS: [&str; 18] = [
+const LABELS: [&str; 19] = [
 	"KEEP",
 	"DESCRIBE",
 	"DEFINE",
@@ -14,6 +14,7 @@ const LABELS: [&str; 18] = [
 	"MATCH",
 	"RENAME",
 	"CLEANAGE",
+	"CLEANDATE",
 	"IF",
 	"RESHAPE",
 	"MAP (areas)",
@@ -152,6 +153,12 @@ fn generated_commands_parse() {
 			}
 			VarDialog::CleanAge(CleanAge { source, result, .. }) => {
 				(*source, *result) = ("Onset Date".into(), "AgeYears".into())
+			}
+			VarDialog::CleanDate(CleanDate {
+				source, result, before, swap, ..
+			}) => {
+				(*source, *result) = ("Onset Date".into(), "OnsetClean".into());
+				(*before, *swap) = ("Visit Date".into(), true);
 			}
 			VarDialog::If(If { condition, target, then, otherwise }) => {
 				(*condition, *target, *then, *otherwise) = (

@@ -36,8 +36,9 @@ impl Parser {
 		Ok(Stmt::SelectColumns { patterns, keep })
 	}
 
-	pub(super) fn parse_columns_command(&mut self, command: &str) -> Result<Stmt, ParseError> {
-		match command {
+	pub(super) fn columns(&mut self, command: &str) -> Result<Stmt, ParseError> {
+		let command = command.to_ascii_uppercase();
+		match command.as_str() {
 			"RESHAPE" => self.parse_reshape(),
 			"KEEP" | "DROP" => self.parse_select_columns(command == "KEEP"),
 			"CLEANNAMES" => {
@@ -94,8 +95,86 @@ impl Parser {
 				self.end_line()?;
 				Ok(Stmt::CleanAge { from, to, months })
 			}
+			"CLEANDATE" => self.parse_clean_date(),
+			"CLEANTEXT" => self.parse_clean_text(),
 			_ => unreachable!("expected a column command"),
 		}
+	}
+
+	/// `source TO target` of CLEANDATE and CLEANTEXT.
+	fn source_and_target(&mut self, command: &str) -> Result<(String, String), ParseError> {
+		let from = self.ident("the variable to clean")?;
+		if !self.is_kw("TO") {
+			return Err(self.err(format!("{command} needs TO and a new variable name")));
+		}
+		self.pos += 1;
+		Ok((from, self.ident("a new variable name")?))
+	}
+
+	fn parse_clean_date(&mut self) -> Result<Stmt, ParseError> {
+		let (from, to) = self.source_and_target("CLEANDATE")?;
+		let (mut before, mut days, mut swap) = (None, None, false);
+		while !self.at_eol() {
+			if self.is_kw("SWAP") {
+				self.pos += 1;
+				swap = true;
+			} else if self.is_kw("BEFORE") {
+				self.pos += 1;
+				self.expect_op("=")?;
+				before = Some(self.ident("the date that comes later")?);
+			} else if self.is_kw("DAYS") {
+				self.pos += 1;
+				self.expect_op("=")?;
+				days = match self.next() {
+					Some(Tok::Num(n)) if n >= 0.0 && n.fract() == 0.0 => {
+						Some(n as u32)
+					}
+					_ => return Err(self.err("DAYS needs a whole number")),
+				};
+			} else {
+				return Err(self.err("use CLEANDATE Onset TO OnsetDate BEFORE=Visit DAYS=14 SWAP"));
+			}
+		}
+		if before.is_none() && (swap || days.is_some()) {
+			return Err(self
+				.err("DAYS and SWAP need BEFORE= and the date that comes later"));
+		}
+		self.end_line()?;
+		let limit = before.map(|before| DateLimit { before, days, swap });
+		Ok(Stmt::CleanDate { from, to, limit })
+	}
+
+	/// The corrections are lines of `"old" = "new"` with END; without any,
+	/// the command is one line.
+	fn parse_clean_text(&mut self) -> Result<Stmt, ParseError> {
+		let (from, to) = self.source_and_target("CLEANTEXT")?;
+		self.end_line()?;
+		let mut fixes = Vec::new();
+		while let Some(Token { tok: Tok::Str(old), .. }) = self.peek() {
+			let old = old.clone();
+			self.pos += 1;
+			self.expect_op("=")?;
+			fixes.push((
+				old,
+				match self.expr()? {
+					Expr::Str(new) => Some(new),
+					Expr::Missing => None,
+					_ => return Err(self.err(
+						"write the new text in quotes, or (.) for missing",
+					)),
+				},
+			));
+			self.end_line()?;
+		}
+		if !fixes.is_empty() {
+			if !self.is_kw("END") {
+				return Err(self
+					.err("the corrections of CLEANTEXT need END after them"));
+			}
+			self.pos += 1;
+			self.end_line()?;
+		}
+		Ok(Stmt::CleanText { from, to, fixes })
 	}
 
 	pub(super) fn parse_rename_column(&mut self) -> Result<Stmt, ParseError> {
@@ -150,8 +229,35 @@ impl Parser {
 		Ok(id)
 	}
 
+	/// One option of RELATE after its keys; false when it is a key.
+	fn relate_option(
+		&mut self,
+		how: &mut crate::combine::RelateHow,
+	) -> Result<bool, ParseError> {
+		use crate::combine::Repeats;
+		let next = |s: &Self, op: &str| matches!(s.toks.get(s.pos + 1), Some(Token { tok: Tok::Op(o), .. }) if *o == op);
+		if next(self, ":") {
+			return Ok(false); // a key called All, Once or Found
+		}
+		if self.is_kw("UNIQUE") {
+			how.repeats = Repeats::Stop;
+		} else if self.is_kw("ONCE") {
+			how.repeats = Repeats::Once;
+		} else if self.is_kw("ALL") || self.is_kw("MATCHING") {
+			how.matching = self.is_kw("MATCHING");
+		} else if self.is_kw("FOUND") && next(self, "=") {
+			self.pos += 2;
+			how.found = Some(self.ident("a name for the new Yes/No variable")?);
+			return Ok(true);
+		} else {
+			return Ok(false);
+		}
+		self.pos += 1;
+		Ok(true)
+	}
+
 	/// MERGE {file}[:table] ID::ID [AND K::K] [APPEND|UPDATE];
-	/// RELATE {file}[:table] ID::CASEID [ALL|MATCHING]
+	/// RELATE {file}[:table] ID::CASEID [ALL|MATCHING] [UNIQUE|ONCE] [FOUND=x]
 	pub(super) fn merge_relate(
 		&mut self,
 		line: usize,
@@ -183,8 +289,8 @@ impl Parser {
 			}
 		};
 		let mut keys = Vec::new();
-		let mut unique = false;
-		let (mut mode, mut all) = (crate::combine::MergeMode::Both, true);
+		let mut mode = crate::combine::MergeMode::Both;
+		let mut how = crate::combine::RelateHow::default();
 		while !self.at_eol() {
 			if self.is_kw("AND") {
 				self.pos += 1;
@@ -199,14 +305,7 @@ impl Parser {
 				self.pos += 1;
 				continue;
 			}
-			if !merge && self.is_kw("UNIQUE") {
-				unique = true;
-				self.pos += 1;
-				continue;
-			}
-			if !merge && (self.is_kw("ALL") || self.is_kw("MATCHING")) {
-				all = self.is_kw("ALL");
-				self.pos += 1;
+			if !merge && self.relate_option(&mut how)? {
 				continue;
 			}
 			let a = self.ident("a key: CURRENTFIELD::OTHERFIELD")?;
@@ -229,7 +328,7 @@ impl Parser {
 		Ok(if merge {
 			Stmt::Merge { source, keys, mode }
 		} else {
-			Stmt::Relate { source, keys, all, unique }
+			Stmt::Relate { source, keys, how }
 		})
 	}
 

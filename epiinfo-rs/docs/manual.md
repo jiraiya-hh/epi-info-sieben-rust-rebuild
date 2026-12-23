@@ -365,11 +365,17 @@ villages or the laboratory results. Join them with a key they share: choose
 
 ```
 READ {patients.csv}
-RELATE {villages.csv} VillageID::VillageID
+RELATE {villages.csv} VillageID::VillageID ONCE FOUND=Covered
 ```
 
-Output lists the keys that found no match. Read that list. It usually
-shows typing mistakes.
+`ONCE` keeps one record for each patient, even when the village list has
+several rows for one village (one for each hamlet, for example). `FOUND`
+adds a Yes/No variable: is this patient's village on the list?
+
+Output lists the names that found no match, the most frequent first, and
+the names on the list that no patient has. Compare the two. A name spelled
+in two ways is in both: correct it with **Clean → Clean text**, then link
+again.
 
 ## 7. Clean the data
 
@@ -389,9 +395,10 @@ which records appear twice.
 
 | You see | Do this |
 |---|---|
-| Dates that count as text | **Variables → Change type**, or read the note below |
+| Dates that count as text, or came out as `45514` | **Clean → Clean dates** |
+| An onset after the visit | **Clean → Clean dates**, with **Must not be after** |
+| `M`, `m` and `Male`, or a village spelled two ways | **Clean → Clean text** |
 | Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
-| Dates that came out as `45514` | **Clean → Convert Excel dates** |
 | "Record 9 looks like a total" | **Data → Delete Records**, so it is not counted as a person |
 | One wrong value in one record | **Clean → Change a value** |
 | Column names with spaces and signs | **Clean → Clean names** |

@@ -22,7 +22,7 @@ pub mod stack_input;
 pub mod summary_rows;
 pub mod write;
 
-pub use date::{Date, DateNote, DateOrder, DateTime};
+pub use date::{written_order, Date, DateNote, DateOrder, DateTime};
 
 /// The values of one variable.
 #[derive(Debug, Clone, PartialEq)]

@@ -5,7 +5,7 @@ pub enum Cleaning {
 	CleanNames { snake: bool },
 	RemoveEmpty,
 	Duplicates { all: bool, vars: Vec<String> },
-	Calculate { excel: bool, source: String, result: String, places: u32 },
+	Round { source: String, result: String, places: u32 },
 }
 
 impl Cleaning {
@@ -14,8 +14,7 @@ impl Cleaning {
 			"CLEANNAMES" => Self::CleanNames { snake: false },
 			"REMOVE EMPTY" => Self::RemoveEmpty,
 			"DUPLICATES" => Self::Duplicates { all: true, vars: Vec::new() },
-			"EXCELDATE" | "ROUND" => Self::Calculate {
-				excel: label == "EXCELDATE",
+			"ROUND" => Self::Round {
 				source: String::new(),
 				result: String::new(),
 				places: 0,
@@ -29,8 +28,7 @@ impl Cleaning {
 			Self::CleanNames { .. } => "CLEANNAMES",
 			Self::RemoveEmpty => "REMOVE EMPTY",
 			Self::Duplicates { .. } => "DUPLICATES",
-			Self::Calculate { excel: true, .. } => "EXCELDATE",
-			Self::Calculate { excel: false, .. } => "ROUND",
+			Self::Round { .. } => "ROUND",
 		})
 	}
 
@@ -49,7 +47,7 @@ impl Cleaning {
 				let names = vars.iter().map(|name| q(name)).collect::<Vec<_>>();
 				Ok(format!("DUPLICATES {}", names.join(" ")))
 			}
-			Self::Calculate { excel, source, result, places } => {
+			Self::Round { source, result, places } => {
 				if source.trim().is_empty() || result.trim().is_empty() {
 					return Err(tr(
 						"Choose a source and enter a new variable name",
@@ -58,12 +56,9 @@ impl Cleaning {
 				}
 				let source = q(source.trim());
 				let result = q(result.trim());
-				let (kind, formula) = if *excel {
-					("DATEFORMAT", format!("EXCELDATE({source})"))
-				} else {
-					("NUMERIC", format!("ROUND({source}, {places})"))
-				};
-				Ok(format!("DEFINE {result} {kind}\nASSIGN {result} = {formula}"))
+				Ok(format!(
+					"DEFINE {result} NUMERIC\nASSIGN {result} = ROUND({source}, {places})"
+				))
 			}
 		}
 	}
@@ -100,7 +95,7 @@ impl Cleaning {
 					ui.end_row();
 				}
 			}
-			Self::Calculate { excel, source, result, places } => {
+			Self::Round { source, result, places } => {
 				ui.label(tr("Source variable"));
 				variable_combo(
 					ui,
@@ -113,11 +108,9 @@ impl Cleaning {
 				ui.label(tr("New variable name"));
 				ui.text_edit_singleline(result);
 				ui.end_row();
-				if !*excel {
-					ui.label(tr("Decimal places"));
-					ui.add(egui::DragValue::new(places).range(0..=15));
-					ui.end_row();
-				}
+				ui.label(tr("Decimal places"));
+				ui.add(egui::DragValue::new(places).range(0..=15));
+				ui.end_row();
 			}
 		}
 	}
@@ -131,7 +124,7 @@ mod tests {
 	#[test]
 	fn cleaning_commands_have_dialogs_in_clean() {
 		let (_, commands) = COMMANDS.iter().find(|(group, _)| *group == "Clean").unwrap();
-		for label in ["CLEANNAMES", "REMOVE EMPTY", "DUPLICATES", "EXCELDATE", "ROUND"] {
+		for label in ["CLEANNAMES", "REMOVE EMPTY", "DUPLICATES", "ROUND"] {
 			assert!(commands.iter().any(|(key, ..)| *key == label), "{label}");
 			let dialog = Dialog::for_command(label).unwrap();
 			assert_eq!(dialog.title(), crate::tree_name(label));
@@ -146,15 +139,8 @@ mod tests {
 	fn cleaning_dialogs_generate_classic_analysis_programs() {
 		let selected =
 			Cleaning::Duplicates { all: false, vars: vec!["Case Number".into()] };
-		let excel = Cleaning::Calculate {
-			excel: true,
-			source: "Visit Serial".into(),
-			result: "VisitDate".into(),
-			places: 0,
-		};
-		let round = Cleaning::Calculate {
-			excel: false,
-			source: "Weight".into(),
+		let round = Cleaning::Round {
+			source: "Birth Weight".into(),
 			result: "RoundedWeight".into(),
 			places: 1,
 		};
@@ -164,8 +150,7 @@ mod tests {
 			(Cleaning::RemoveEmpty, "REMOVE EMPTY"),
 			(Cleaning::for_command("DUPLICATES").unwrap(), "DUPLICATES *"),
 			(selected, "DUPLICATES [Case Number]"),
-			(excel, "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE([Visit Serial])"),
-			(round, "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
+			(round, "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND([Birth Weight], 1)"),
 		] {
 			let source = dialog.command().unwrap();
 			assert_eq!(source, expected);

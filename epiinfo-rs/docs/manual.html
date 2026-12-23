@@ -631,9 +631,15 @@ run could read it as one more clinic.</p>
 patients, another the villages or the laboratory results. Join them with
 a key they share: choose <strong>Data → Relate</strong>.</p>
 <pre><code>READ {patients.csv}
-RELATE {villages.csv} VillageID::VillageID</code></pre>
-<p>Output lists the keys that found no match. Read that list. It usually
-shows typing mistakes.</p>
+RELATE {villages.csv} VillageID::VillageID ONCE FOUND=Covered</code></pre>
+<p><code>ONCE</code> keeps one record for each patient, even when the
+village list has several rows for one village (one for each hamlet, for
+example). <code>FOUND</code> adds a Yes/No variable: is this patient&#39;s
+village on the list?</p>
+<p>Output lists the names that found no match, the most frequent first,
+and the names on the list that no patient has. Compare the two. A name
+spelled in two ways is in both: correct it with <strong>Clean → Clean
+text</strong>, then link again.</p>
 <h2 id="7-clean-the-data">7. Clean the data</h2>
 <p>Never change the original file. Write each repair as a command. Then
 you can show what you did, and do it again.</p>
@@ -652,17 +658,22 @@ and which records appear twice.</p>
 </thead>
 <tbody>
 <tr>
-<td>Dates that count as text</td>
-<td><strong>Variables → Change type</strong>, or read the note
-below</td>
+<td>Dates that count as text, or came out as <code>45514</code></td>
+<td><strong>Clean → Clean dates</strong></td>
+</tr>
+<tr>
+<td>An onset after the visit</td>
+<td><strong>Clean → Clean dates</strong>, with <strong>Must not be
+after</strong></td>
+</tr>
+<tr>
+<td><code>M</code>, <code>m</code> and <code>Male</code>, or a village
+spelled two ways</td>
+<td><strong>Clean → Clean text</strong></td>
 </tr>
 <tr>
 <td>Ages such as <code>8 MONTH</code> or <code>1yr 3months</code></td>
 <td><strong>Clean → Clean ages</strong></td>
-</tr>
-<tr>
-<td>Dates that came out as <code>45514</code></td>
-<td><strong>Clean → Convert Excel dates</strong></td>
 </tr>
 <tr>
 <td>&quot;Record 9 looks like a total&quot;</td>

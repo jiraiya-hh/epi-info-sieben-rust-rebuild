@@ -12,6 +12,7 @@ pub(crate) use pickers::*;
 use rows::*;
 
 pub mod change;
+mod clean_text;
 mod cleaning;
 pub mod heading;
 pub mod variables;
@@ -97,6 +98,15 @@ impl Vars {
 	fn values_of(&self, var: &str) -> &[String] {
 		self.values.iter().find(|(n, _)| n == var).map_or(&[], |(_, v)| v)
 	}
+}
+
+/// Propose `source` + `ending` as the new name, until one is typed.
+fn propose(result: &mut String, proposed: &mut String, source: &str, ending: &str) {
+	if source.is_empty() || *result != *proposed {
+		return;
+	}
+	*result = format!("{source}{ending}");
+	proposed.clone_from(result);
 }
 
 fn any(_: &str) -> bool {
@@ -394,6 +404,7 @@ pub enum Dialog {
 	Cleaning(cleaning::Cleaning),
 	/// Correct one value of one record.
 	Change(Box<change::Change>),
+	CleanText(Box<clean_text::CleanText>),
 	/// A Variables/Data/Output dialog and the variable names it last saw.
 	Vars(Box<(variables::VarDialog, Vec<String>)>),
 	Read(ReadD),
@@ -445,10 +456,11 @@ impl Dialog {
 		!matches!(
 			self,
 			Dialog::Read(_)
-				| Dialog::Change(_) | Dialog::Stack(_)
-				| Dialog::Header { .. } | Dialog::Typeout(_)
-				| Dialog::RouteOut { .. } | Dialog::RunPgm(_)
-				| Dialog::Ask(_) | Dialog::Set(_)
+				| Dialog::Change(_) | Dialog::CleanText(_)
+				| Dialog::Stack(_) | Dialog::Header { .. }
+				| Dialog::Typeout(_) | Dialog::RouteOut { .. }
+				| Dialog::RunPgm(_) | Dialog::Ask(_)
+				| Dialog::Set(_)
 		)
 	}
 
@@ -460,6 +472,7 @@ impl Dialog {
 			)),
 			super::stack_dialog::LABEL => Dialog::Stack(Box::default()),
 			"Change a value" => Dialog::Change(Box::default()),
+			"CLEANTEXT" => Dialog::CleanText(Box::default()),
 			"READ" => Dialog::Read(ReadD {
 				recent: if cfg!(test) {
 					Vec::new()
@@ -525,6 +538,7 @@ impl Dialog {
 			Dialog::Stack(_) => super::stack_dialog::LABEL,
 			Dialog::Cleaning(d) => d.title(),
 			Dialog::Change(_) => "Change a value",
+			Dialog::CleanText(_) => "Clean text",
 			Dialog::Vars(d) => d.0.title(),
 			Dialog::Summarize { .. } => "SUMMARIZE: count records",
 			Dialog::Freq(_) => "FREQ: frequencies",
@@ -555,6 +569,7 @@ impl Dialog {
 			Dialog::Stack(d) => d.command(),
 			Dialog::Cleaning(d) => d.command(),
 			Dialog::Change(d) => d.command(),
+			Dialog::CleanText(d) => d.command(),
 			Dialog::Vars(d) => d.0.command(&d.1),
 			Dialog::Join(d) => d.command(),
 			Dialog::Read(d) => {
@@ -636,7 +651,10 @@ impl Dialog {
 		egui::Grid::new("dialog-grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 			match self {
 				Dialog::Read(d) => read_rows(ui, d),
-				Dialog::Stack(_) | Dialog::Join(_) | Dialog::Change(_) => {}
+				Dialog::Stack(_)
+				| Dialog::Join(_)
+				| Dialog::Change(_)
+				| Dialog::CleanText(_) => {}
 				Dialog::Cleaning(d) => d.ui(ui, vars),
 				Dialog::Vars(d) => {
 					d.1 = variables::names_of(vars);

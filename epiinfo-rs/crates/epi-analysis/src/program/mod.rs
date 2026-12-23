@@ -23,3 +23,5 @@ pub mod portable;
 mod delete;
 
 mod reshape;
+
+pub mod tidy;

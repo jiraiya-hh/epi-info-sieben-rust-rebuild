@@ -351,8 +351,7 @@ impl Session {
 		line: usize,
 		source: &Source,
 		keys: &[(String, String)],
-		all: bool,
-		unique: bool,
+		how: &crate::combine::RelateHow,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let other = self.source(source).map_err(&fail)?;
@@ -362,14 +361,13 @@ impl Session {
 			.unwrap_or_else(|| "related".into());
 		let prefix = source.what.clone().unwrap_or(prefix);
 		let cur = self.data(line)?.clone();
-		let (d, r) =
-			crate::combine::relate_checked(&cur, &other, keys, all, &prefix, unique)
-				.map_err(|message| fail(format!("{}: {message}", source.path)))?;
+		let (d, r) = crate::combine::relate_checked(&cur, &other, keys, &prefix, how)
+			.map_err(|message| fail(format!("{}: {message}", source.path)))?;
 		self.say(format!(
 			"\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
 			r.matched,
 			r.unmatched,
-			if all { " (kept)" } else { " (left out: MATCHING)" },
+			if !how.matching { " (kept)" } else { " (left out: MATCHING)" },
 			r.rows,
 			d.columns.len()
 		));
@@ -380,8 +378,12 @@ impl Session {
 			.unwrap_or(source.path.as_ref())
 			.to_string_lossy();
 		self.relate_keys_to_check(&r, &file);
-		let without_repeats = r.matched + if all { r.unmatched } else { 0 };
-		for duplicate in r.duplicates {
+		let without_repeats = r.matched + if how.matching { 0 } else { r.unmatched };
+		let once = how.repeats == crate::combine::Repeats::Once;
+		if once {
+			self.related_once(&r, &file);
+		}
+		for duplicate in r.duplicates.iter().filter(|_| !once) {
 			let frequency = if duplicate.occurrences == 2 {
 				"twice".into()
 			} else {
@@ -394,6 +396,23 @@ impl Session {
 		self.new_data(d);
 		self.read_names.extend(keep);
 		Ok(())
+	}
+
+	/// What ONCE did with a key that is in several rows.
+	fn related_once(&mut self, r: &crate::combine::RelateReport, file: &str) {
+		if r.duplicates.is_empty() {
+			return;
+		}
+		self.say(format!(
+			"  {} key(s) are in several rows of {file}; each record was linked once.\n",
+			r.duplicates.len()
+		));
+		if !r.left_out.is_empty() {
+			self.say(format!(
+				"  Left out, because they differ between those rows: {}\n",
+				r.left_out.join(", ")
+			));
+		}
 	}
 
 	/// The names to check after RELATE: a spelling that differs between the

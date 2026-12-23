@@ -339,7 +339,7 @@ pub(super) fn call_calendar(c: &Call) -> Result<Option<Val>, String> {
 	}))
 }
 
-pub(super) fn excel_serial_date(serial: f64) -> Option<Date> {
+pub(in crate::program) fn excel_serial_date(serial: f64) -> Option<Date> {
 	let day = serial.floor();
 	// Excel assigns serial 60 to a day that never existed.
 	if day == 60.0 {

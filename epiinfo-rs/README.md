@@ -47,6 +47,16 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - RELATE lists each name without a match once, with its number of records and
   the most frequent first. It also lists the names in the other file that no
   record uses, so a different spelling is easy to find.
+- **Clean → Clean text** shows each word of a column with its number of
+  records. Capitals and spaces are made the same for you; type a correction
+  beside a wrong word, or accept a look-alike. It writes `CLEANTEXT`.
+- **Clean → Clean dates** reads typed dates and Excel day numbers, also mixed
+  in one column. It can check each date beside a later one (onset and visit)
+  and marks what does not fit, such as day and month swapped. It writes
+  `CLEANDATE`, and takes the place of Convert Excel dates.
+- `RELATE ... ONCE` links each record once when the other file repeats a key,
+  and leaves out the fields that differ. `FOUND=Covered` adds a Yes/No
+  variable for who was found. Both are in the Relate window.
 - `TRIM()` removes spaces at both ends of a text and repeated spaces inside.
 - Weekly epi curves can start on Monday (WHO) or Sunday (CDC): choose it in
   the dialog, or add `STARTFROM="Monday"`. Without it, weeks still start on

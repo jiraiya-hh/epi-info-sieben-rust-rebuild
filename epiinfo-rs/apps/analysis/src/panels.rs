@@ -56,6 +56,9 @@ impl App {
 					Dialog::Change(change) => {
 						change.ui(ui, self.session.as_ref())
 					}
+					Dialog::CleanText(text) => {
+						text.ui(ui, self.session.as_ref())
+					}
 					Dialog::Join(join) => join.ui(ui, &base, &self.vars),
 					Dialog::Stack(stack) => {
 						// OK stays on screen however long the lists are
@@ -690,9 +693,10 @@ pub(super) fn tree_name(label: &str) -> &str {
 		"REMOVE EMPTY" => "Remove empty records and variables",
 		"DUPLICATES" => "Find duplicates",
 		"ROUND" => "Round numbers",
-		"EXCELDATE" => "Convert Excel dates",
 		"CLEANNAMES" => "Clean names",
 		"CLEANAGE" => "Clean ages",
+		"CLEANDATE" => "Clean dates",
+		"CLEANTEXT" => "Clean text",
 		"RESHAPE" => "Reshape",
 		"KEEP" => "Keep variables",
 		"DROP" => "Drop variables",

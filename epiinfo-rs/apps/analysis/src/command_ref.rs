@@ -169,6 +169,16 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"The window under Clean writes this for you. Choose the record by a column that is different for every record; the window shows the record and its value now. It refuses when no record or more than one has the value, because IF would change them all. The note above the command keeps the old value. If no column is different for every record, Number the records adds one with GROUPROWINDEX(). The file itself is not changed: use WRITE to save the corrected data.",
 			"Epi Info 7 has the IF command but not this window.",
 		),
+		"CLEANDATE" => (
+			"CLEANDATE variable TO new_variable [BEFORE=later_date [DAYS=n] [SWAP]]",
+			"Reads typed dates (25/12/2024, 25-12-2024, 2024-12-25, 18-Dec-17) and Excel day numbers (45545), also mixed in one column, as dates. 0 and text that is not a date become missing, and Output lists the text. BEFORE names a date that comes on the same day or later, such as the visit after an onset. It adds a second variable, new_variable + Check, with OK, No date, After ..., Over n days before, or Day and month swapped? when the date fits only the other way round. SWAP makes that swap. The old variable stays as it is.",
+			"Epi Info 7 has no CLEANDATE command.",
+		),
+		"CLEANTEXT" => (
+			"CLEANTEXT variable TO new_variable\n  \"old\" = \"new\"\n  \"old\" = (.)\nEND",
+			"Removes extra spaces and gives words that differ only in capitals their most frequent spelling. The lines are your corrections; (.) means missing. Without corrections, leave out END. Output lists every change and the words that look almost the same, which it does not change. The old variable stays as it is.",
+			"Epi Info 7 has no CLEANTEXT command.",
+		),
 		"CLEANNAMES" => (
 			"CLEANNAMES [STYLE=PASCAL|SNAKE]",
 			"Read a dataset first. PASCAL writes PatientLastName, as the Epi Info 7 User Guide advises for field names; N goes before a leading digit. SNAKE writes patient_last_name, as is usual in R and REDCap; x goes before a leading digit. CLEANNAMES alone means SNAKE, so older programs give the same names. Only the letters A to Z, digits and underscores are used. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names.",
@@ -190,9 +200,9 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Sieben lists the keys of records skipped by APPEND and can merge CSV, Excel and SQLite data.",
 		),
 		"RELATE" => (
-			"RELATE {file}[:table] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [UNIQUE]",
-			"Use READ to open the main data. Key names may differ between files. Use AND between key pairs when all pairs must match. By default or with ALL, unmatched current records stay and their lookup values are missing. MATCHING leaves them out. A repeated lookup key repeats each matching record. UNIQUE stops if a lookup key repeats. Lookup key columns are omitted. If a lookup field name is already in use, Sieben adds the table or sheet name (or filename without the extension) and a dot, as in villages.Site. Run another RELATE to add fields from another table. Use WRITE to save the combined data.",
-			"Sieben accepts CSV, Excel and SQLite sources, warns about repeated lookup keys, lists unmatched keys, and adds UNIQUE. Sieben keeps unmatched current records by default. Epi Info 7 Classic Analysis relates Epi Info 7 projects, needs ALL to keep unmatched current records and uses sequence numbers for duplicate field names.",
+			"RELATE {file}[:table] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [ONCE|UNIQUE] [FOUND=new_variable]",
+			"Use READ to open the main data. Key names may differ between files. Use AND between key pairs when all pairs must match. By default or with ALL, unmatched current records stay and their lookup values are missing. MATCHING leaves them out. A repeated lookup key repeats each matching record. ONCE links each record once and leaves out the fields that differ between the rows of one key. UNIQUE stops if a lookup key repeats. FOUND adds a Yes/No variable: Yes where the key was found. Lookup key columns are omitted. If a lookup field name is already in use, Sieben adds the table or sheet name (or filename without the extension) and a dot, as in villages.Site. Run another RELATE to add fields from another table. Use WRITE to save the combined data.",
+			"Sieben accepts CSV, Excel and SQLite sources, warns about repeated lookup keys, lists unmatched keys, and adds ONCE, UNIQUE and FOUND. Sieben keeps unmatched current records by default. Epi Info 7 Classic Analysis relates Epi Info 7 projects, needs ALL to keep unmatched current records and uses sequence numbers for duplicate field names.",
 		),
 		_ => return None,
 	})
@@ -329,7 +339,7 @@ fn reference() -> String {
 							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
 							| "Combine files" | "CLEANNAMES" | "DUPLICATES"
 							| "REMOVE EMPTY" | "Change type" | "CLEANAGE"
-							| "Change a value"
+							| "CLEANDATE" | "CLEANTEXT" | "Change a value"
 					),
 				"Missing page for {label}"
 			);

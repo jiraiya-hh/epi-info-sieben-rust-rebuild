@@ -3,11 +3,13 @@
 //! Each writes the same command a user would type (Epi Info 7's way: the
 //! program shows what ran).
 
-use super::{any, checklist, egui, q, tr, variable_combo, Vars};
+use super::{any, checklist, egui, propose, q, tr, variable_combo, Vars};
+use clean_date::CleanDate;
 use edit::{Assign, ChangeType, CleanAge, Define, Delete, If, Pick, Recode, Rename};
 use maps::{Clusters, MapAreas, MapPoints, Nearest};
 use tables::{Match, Reshape, Table1};
 
+mod clean_date;
 mod edit;
 mod maps;
 mod tables;
@@ -53,6 +55,7 @@ pub enum VarDialog {
 	Table1(Table1),
 	Match(Match),
 	CleanAge(CleanAge),
+	CleanDate(CleanDate),
 	If(If),
 	Reshape(Reshape),
 	MapAreas(MapAreas),
@@ -93,6 +96,7 @@ impl VarDialog {
 			"TABLE1" => Self::Table1(Table1 { pvalue: true, ..Default::default() }),
 			"MATCH" => Self::Match(Match::default()),
 			"CLEANAGE" => Self::CleanAge(CleanAge::default()),
+			"CLEANDATE" => Self::CleanDate(CleanDate::default()),
 			"IF" => Self::If(If::default()),
 			"RESHAPE" => Self::Reshape(Reshape {
 				long: true,
@@ -128,6 +132,7 @@ impl VarDialog {
 			Self::Table1(form) => form,
 			Self::Match(form) => form,
 			Self::CleanAge(form) => form,
+			Self::CleanDate(form) => form,
 			Self::If(form) => form,
 			Self::Reshape(form) => form,
 			Self::MapAreas(form) => form,
@@ -149,6 +154,7 @@ impl VarDialog {
 			Self::Table1(form) => form,
 			Self::Match(form) => form,
 			Self::CleanAge(form) => form,
+			Self::CleanDate(form) => form,
 			Self::If(form) => form,
 			Self::Reshape(form) => form,
 			Self::MapAreas(form) => form,

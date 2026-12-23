@@ -15,6 +15,8 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `REMOVE EMPTY` | `janitor::remove_empty()` | Drops entirely missing records and variables. |
 | `DUPLICATES` | `janitor::get_dupes()` | Lists groups of repeated records and their sizes. |
 | `EXCELDATE(number)` | `janitor::excel_numeric_to_date()` | Converts a 1900-system Excel serial to a date. |
+| `CLEANDATE x TO y` | `janitor::convert_to_date()` | Reads typed dates and Excel day numbers mixed in one column. `BEFORE=` checks them beside a later date. |
+| `CLEANTEXT x TO y` | `stringr::str_squish()` with `dplyr::recode()` | Gives each word one spelling and applies your corrections. |
 | `DEFINE` + `ASSIGN` | `dplyr::mutate()` | Define a variable and fill it with a calculation. |
 | `RECODE` | `dplyr::case_when()` / `cut()` | Assign new values using rules or ranges. |
 | `SELECT` | `dplyr::filter()` | Use only records that meet a condition. |

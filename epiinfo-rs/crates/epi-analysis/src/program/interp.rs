@@ -15,10 +15,12 @@ mod graphs;
 mod output;
 mod records;
 mod stats;
+mod tidy;
 mod variables;
 mod vb_format;
 
 pub use eval::*;
+pub(super) use functions::excel_serial_date;
 use functions::*;
 use graphs::*;
 use output::*;
@@ -791,6 +793,8 @@ impl Session {
 			| SelectColumns { .. }
 			| CleanNames(_)
 			| CleanAge { .. }
+			| CleanDate { .. }
+			| CleanText { .. }
 			| RemoveEmpty
 			| CsFreq { .. }
 			| CsTables { .. }
@@ -882,6 +886,12 @@ impl Session {
 			CleanAge { from, to, months } => {
 				self.cmd_clean_age(line, from, to, *months)?
 			}
+			CleanDate { from, to, limit } => {
+				self.cmd_clean_date(line, from, to, limit.as_ref())?
+			}
+			CleanText { from, to, fixes } => {
+				self.cmd_clean_text(line, from, to, fixes)?
+			}
 			RenameColumn { from, to } => self.cmd_rename_column(line, from, to)?,
 			ReshapeLong { vars, names, values, id } => {
 				let data = self.current(line)?;
@@ -914,9 +924,7 @@ impl Session {
 				self.cmd_summarize(line, aggs, to, strata, weight)?
 			}
 			Merge { source, keys, mode } => self.cmd_merge(line, source, keys, mode)?,
-			Relate { source, keys, all, unique } => {
-				self.cmd_relate(line, source, keys, *all, *unique)?
-			}
+			Relate { source, keys, how } => self.cmd_relate(line, source, keys, how)?,
 			Write(spec) => self.cmd_write(line, spec)?,
 			Delete { cond, permanent, silent, savedata: _ } => {
 				self.cmd_delete(line, cond, permanent, silent)?
@@ -1028,6 +1036,8 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::RemoveEmpty => "REMOVE EMPTY",
 		Stmt::CleanNames(_) => "CLEANNAMES",
 		Stmt::CleanAge { .. } => "CLEANAGE",
+		Stmt::CleanDate { .. } => "CLEANDATE",
+		Stmt::CleanText { .. } => "CLEANTEXT",
 		Stmt::RenameColumn { .. } => "RENAME",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",
 		Stmt::MapPoints(MapPointsSpec { .. }) => "MAP",

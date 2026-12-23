@@ -56,12 +56,13 @@ const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	(stack_dialog::LABEL, ADDED_IN_SIEBEN),
 	("Remove empty records and variables", ADDED_IN_SIEBEN),
 	("Find duplicates", ADDED_IN_SIEBEN),
-	("Convert Excel dates", ADDED_IN_SIEBEN),
 	("Clean names", ADDED_IN_SIEBEN),
 	("Change a value", ADDED_IN_SIEBEN),
 	("Clean ages", ADDED_IN_SIEBEN),
+	("Clean dates", ADDED_IN_SIEBEN),
+	("Clean text", ADDED_IN_SIEBEN),
 	("Read", "In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=."),
-	("Relate", "In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys."),
+	("Relate", "In Epi Info 7, with new: ONCE, UNIQUE, FOUND=, repeated-key warnings and the names that did not match."),
 	("Merge", "In Epi Info 7, with new: APPEND lists keys it skipped."),
 	("Reshape", ADDED_IN_SIEBEN),
 	("Keep variables", ADDED_IN_SIEBEN),
@@ -108,13 +109,14 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Clean",
 		&[
-			("Change a value", "Correct one value of one record.", "IF ID = 3 THEN\n  Age = 40\nEND", "IF <ID> = 3 THEN\n  <variable> = 40\nEND"),
-			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
-			("DUPLICATES", "List records that share the same variable values.", "DUPLICATES PatientID VisitDate", "DUPLICATES variable [variable ...] | DUPLICATES *"),
-			("ROUND", "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
-			("EXCELDATE", "Convert an Excel serial number to a date.", "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)", "DEFINE VisitDate DATEFORMAT\nASSIGN VisitDate = EXCELDATE(VisitSerial)"),
 			("CLEANNAMES", "Standardise variable names.", "CLEANNAMES", "CLEANNAMES"),
+			("CLEANTEXT", "Give each word one spelling: capitals, spaces and your own corrections.", "CLEANTEXT Sex TO SexClean\n  \"Female\" = \"F\"\n  \"Male\" = \"M\"\n  \"9\" = (.)\nEND", "CLEANTEXT <variable> TO <new_variable>"),
+			("CLEANDATE", "Read typed dates and Excel day numbers as dates, and check them beside a later date.", "CLEANDATE Onset TO OnsetDate BEFORE=VisitDate DAYS=14", "CLEANDATE <variable> TO <new_variable>"),
 			("CLEANAGE", "Read ages written as text (8 MONTH, 1yr 3months, 18/12, Miezi 8) as years.", "CLEANAGE AgeText TO AgeYears\nCLEANAGE AgeText TO AgeMonths MONTHS", "CLEANAGE <variable> TO <new_variable>"),
+			("Change a value", "Correct one value of one record.", "IF ID = 3 THEN\n  Age = 40\nEND", "IF <ID> = 3 THEN\n  <variable> = 40\nEND"),
+			("DUPLICATES", "List records that share the same variable values.", "DUPLICATES PatientID VisitDate", "DUPLICATES variable [variable ...] | DUPLICATES *"),
+			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
+			("ROUND", "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
 			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
 		],
 	),
@@ -560,6 +562,7 @@ fn needs_data(stmt: &epi_analysis::program::Stmt) -> bool {
 			| Match { .. } | Delete { .. }
 			| Undelete(_) | Summarize { .. }
 			| Merge { .. } | Relate { .. }
+			| CleanDate { .. } | CleanText { .. }
 			| Write { .. } | CoxPh { .. }
 			| Regress { .. } | List { .. }
 			| Sort { .. } | Table1 { .. }

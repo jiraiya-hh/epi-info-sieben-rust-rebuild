@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use eframe::egui;
+use epi_analysis::combine::Repeats;
 use epi_ui::lang::tr;
 
 use super::dialogs::{combo, q, variable_combo, Variable, Vars};
@@ -24,7 +25,9 @@ pub struct JoinDialog {
 	other_fields: Vec<Variable>,
 	keys: Vec<(String, String)>,
 	mode: Mode,
-	unique: bool,
+	repeats: Repeats,
+	/// The new Yes/No variable: was the key found?
+	found: String,
 	note: String,
 }
 
@@ -39,7 +42,8 @@ impl JoinDialog {
 			other_fields: Vec::new(),
 			keys: vec![(String::new(), String::new())],
 			mode: if merge { Mode::Both } else { Mode::All },
-			unique: false,
+			repeats: Repeats::Once,
+			found: String::new(),
 			note: String::new(),
 		}
 	}
@@ -118,8 +122,16 @@ impl JoinDialog {
 			Mode::Update => " UPDATE",
 			Mode::Matching => " MATCHING",
 		};
-		if self.unique {
-			command += " UNIQUE";
+		if self.merge {
+			return Ok(command);
+		}
+		command += match self.repeats {
+			Repeats::Once => " ONCE",
+			Repeats::Stop => " UNIQUE",
+			Repeats::Repeat => "",
+		};
+		if !self.found.trim().is_empty() {
+			command += &format!(" FOUND={}", q(self.found.trim()));
 		}
 		Ok(command)
 	}
@@ -157,7 +169,20 @@ impl JoinDialog {
 		} else {
 			ui.radio_value(&mut self.mode, Mode::All, tr("Keep all current records"));
 			ui.radio_value(&mut self.mode, Mode::Matching, tr("Keep matching records"));
-			ui.checkbox(&mut self.unique, tr("Stop if a lookup key repeats"));
+			ui.add_space(6.0);
+			ui.label(tr("If the other file has a key more than once"));
+			for (repeats, label) in [
+				(Repeats::Once, "Link each record once; leave out what differs"),
+				(Repeats::Repeat, "Repeat the record for each row"),
+				(Repeats::Stop, "Stop and show the key"),
+			] {
+				ui.radio_value(&mut self.repeats, repeats, tr(label));
+			}
+			ui.add_space(6.0);
+			ui.label(tr("Mark who was found in a new Yes/No variable"));
+			ui.add(egui::TextEdit::singleline(&mut self.found)
+				.hint_text(tr("optional, e.g. Covered"))
+				.desired_width(260.0));
 		}
 	}
 
@@ -206,18 +231,27 @@ mod tests {
 
 	#[test]
 	fn dialogs_write_keys_and_mode() {
-		for (merge, mode, unique, expected) in [
+		for (merge, mode, repeats, found, expected) in [
 			(
 				true,
 				Mode::Append,
-				false,
+				Repeats::Once,
+				"",
 				"MERGE {lookup.xlsx}:Cases PatientID::[Case ID] APPEND",
 			),
 			(
 				false,
 				Mode::Matching,
-				true,
+				Repeats::Stop,
+				"",
 				"RELATE {lookup.xlsx}:Cases PatientID::[Case ID] MATCHING UNIQUE",
+			),
+			(
+				false,
+				Mode::All,
+				Repeats::Once,
+				"Covered",
+				"RELATE {lookup.xlsx}:Cases PatientID::[Case ID] ONCE FOUND=Covered",
 			),
 		] {
 			let d = JoinDialog {
@@ -230,7 +264,8 @@ mod tests {
 				}],
 				keys: vec![("PatientID".into(), "Case ID".into())],
 				mode,
-				unique,
+				repeats,
+				found: found.into(),
 				..JoinDialog::new(merge)
 			};
 			assert_eq!(d.command().unwrap(), expected);

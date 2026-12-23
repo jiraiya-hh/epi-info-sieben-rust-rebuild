@@ -973,7 +973,6 @@ Force exact adjusted odds-ratio limits,Forcer les limites exactes du rapport de 
 Clean names,Normaliser les noms,review
 Remove empty records and variables,Supprimer les enregistrements et variables vides,review
 Find duplicates,Rechercher les doublons,review
-Convert Excel dates,Convertir les dates Excel,review
 Round numbers,Arrondir les nombres,review
 Standardise variable names.,Normalisez les noms de variables.,review
 Remove entirely missing records and variables.,Supprimez les enregistrements et variables sans aucune valeur.,review
@@ -1229,3 +1228,29 @@ Weeks start on,Début des semaines,check
 Monday (WHO),Lundi (OMS),check
 Sunday (CDC),Dimanche (CDC),check
 Day of the first case,Jour du premier cas,check
+Clean dates,Nettoyer les dates,check
+Clean text,Nettoyer le texte,check
+Date as written,Date telle qu'elle est écrite,check
+Must not be after,Ne doit pas être après,check
+At most,Au plus,check
+days before,jours avant,check
+Swap day and month where only that fits,Inverser le jour et le mois là où seul cela convient,check
+Choose the date as written,Choisissez la date telle qu'elle est écrite,check
+"Reads 25/12/2024, 2024-12-25, 18-Dec-17 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.","Lit 25/12/2024, 2024-12-25, 18-Dec-17 et les numéros de jour Excel comme 45545, même mélangés. Ce qui ne peut pas être lu devient manquant et est listé.",check
+"Optional. For an onset date, choose the visit date: each record is then marked OK or with what is wrong.","Facultatif. Pour une date de début, choisissez la date de visite : chaque enregistrement est marqué OK ou avec ce qui ne va pas.",check
+Text as written,Texte tel qu'il est écrit,check
+Choose the text to clean,Choisissez le texte à nettoyer,check
+{n} records differ only in capitals or spaces: they are fixed for you.,{n} enregistrements ne diffèrent que par les majuscules ou les espaces : ils sont corrigés pour vous.,check
+Type a correction only where a word is wrong. A dot means missing.,Tapez une correction seulement là où un mot est faux. Un point signifie manquant.,check
+Written,Écrit,check
+Correct to,Corriger en,check
+(unchanged),(inchangé),check
+Looks almost the same. Click to use it.,Presque identique. Cliquez pour l'utiliser.,check
+{n} more words: use Find,{n} mots de plus : utilisez Rechercher,check
+If the other file has a key more than once,Si l'autre fichier contient une clé plusieurs fois,check
+Link each record once; leave out what differs,Lier chaque enregistrement une fois ; omettre ce qui diffère,check
+Repeat the record for each row,Répéter l'enregistrement pour chaque ligne,check
+Mark who was found in a new Yes/No variable,Marquer les trouvés dans une nouvelle variable Oui/Non,check
+"optional, e.g. Covered","facultatif, p. ex. Couvert",check
+Find,Rechercher,check
+Stop and show the key,Arrêter et montrer la clé,check

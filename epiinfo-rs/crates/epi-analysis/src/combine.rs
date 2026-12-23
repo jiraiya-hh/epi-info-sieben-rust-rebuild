@@ -419,6 +419,28 @@ pub fn merge(
 	Ok((out, report))
 }
 
+/// What RELATE does when a key is there more than once in the other table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Repeats {
+	/// The record repeats for each row (Epi Info 7).
+	#[default]
+	Repeat,
+	/// ONCE: each record stays one record.
+	Once,
+	/// UNIQUE: an error.
+	Stop,
+}
+
+/// The options of RELATE.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RelateHow {
+	/// Only the records with a match.
+	pub matching: bool,
+	pub repeats: Repeats,
+	/// A new Yes/No variable: was the key there?
+	pub found: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RelateReport {
 	/// Current records with at least one match.
@@ -429,6 +451,8 @@ pub struct RelateReport {
 	pub unmatched_keys: Vec<(String, usize)>,
 	/// Keys of the other table that no current record has, in its order.
 	pub unused_keys: Vec<String>,
+	/// ONCE: the fields left out, as they differ between rows of one key.
+	pub left_out: Vec<String>,
 	pub duplicates: Vec<DuplicateKey>,
 	/// Records in the result.
 	pub rows: usize,
@@ -452,16 +476,43 @@ pub fn relate(
 	all: bool,
 	prefix: &str,
 ) -> Result<(Dataset, RelateReport), String> {
-	relate_checked(cur, other, keys, all, prefix, false)
+	relate_checked(
+		cur,
+		other,
+		keys,
+		prefix,
+		&RelateHow { matching: !all, ..Default::default() },
+	)
+}
+
+/// The columns of `other` that differ between the rows of one key.
+fn differing(other: &Dataset, repeated: &[(&String, &Vec<usize>)]) -> Vec<String> {
+	let differs = |c: &&epi_data::Column| {
+		repeated.iter().any(|(_, rows)| {
+			let first = c.data.display(rows[0]);
+			rows.iter().any(|&j| c.data.display(j) != first)
+		})
+	};
+	other.columns.iter().filter(differs).map(|c| c.name.clone()).collect()
+}
+
+/// The rows of each key.
+fn rows_of_keys(table: &Dataset, keys: &[String]) -> std::collections::HashMap<String, Vec<usize>> {
+	let mut index = std::collections::HashMap::<String, Vec<usize>>::new();
+	for j in 0..table.rows() {
+		if let Some(k) = key_text(table, keys, j) {
+			index.entry(k).or_default().push(j);
+		}
+	}
+	index
 }
 
 pub(crate) fn relate_checked(
 	cur: &Dataset,
 	other: &Dataset,
 	keys: &[(String, String)],
-	all: bool,
 	prefix: &str,
-	unique: bool,
+	how: &RelateHow,
 ) -> Result<(Dataset, RelateReport), String> {
 	let (kc, ko): (Vec<String>, Vec<String>) = keys.iter().cloned().unzip();
 	for k in &kc {
@@ -470,16 +521,11 @@ pub(crate) fn relate_checked(
 	for k in &ko {
 		column(other, k)?;
 	}
-	let mut index: std::collections::HashMap<String, Vec<usize>> =
-		std::collections::HashMap::new();
-	for j in 0..other.rows() {
-		if let Some(k) = key_text(other, &ko, j) {
-			index.entry(k).or_default().push(j);
-		}
-	}
+	let index = rows_of_keys(other, &ko);
 	let mut repeated: Vec<_> = index.iter().filter(|(_, rows)| rows.len() > 1).collect();
 	repeated.sort_by_key(|(_, rows)| rows[0]);
-	if unique {
+	let once = how.repeats == Repeats::Once;
+	if how.repeats == Repeats::Stop {
 		if let Some((_, rows)) = repeated.first() {
 			let value = key_label(other, &ko, rows[0]);
 			return Err(format!(
@@ -493,6 +539,7 @@ pub(crate) fn relate_checked(
 		repeated.iter().enumerate().map(|(i, (key, _))| (key.as_str(), i)).collect();
 	let (mut left, mut right): (Vec<usize>, Vec<Option<usize>>) = (Vec::new(), Vec::new());
 	let mut report = RelateReport {
+		left_out: if once { differing(other, &repeated) } else { Vec::new() },
 		duplicates: repeated
 			.iter()
 			.map(|(_, rows)| DuplicateKey {
@@ -518,6 +565,7 @@ pub(crate) fn relate_checked(
 				}
 				report.matched += 1;
 				used.insert(js[0]);
+				let js = if once { &js[..1] } else { &js[..] };
 				for &j in js {
 					left.push(i);
 					right.push(Some(j));
@@ -531,7 +579,7 @@ pub(crate) fn relate_checked(
 					keys.len() - 1
 				});
 				keys[at].1 += 1;
-				if all {
+				if !how.matching {
 					left.push(i);
 					right.push(None);
 				}
@@ -547,13 +595,22 @@ pub(crate) fn relate_checked(
 	let mut out = cur.take_rows(&left);
 	let rel = other.take_rows_opt(&right);
 	for mut c in rel.columns {
-		if ko.iter().any(|k| k.eq_ignore_ascii_case(&c.name)) {
+		if ko.iter().any(|k| k.eq_ignore_ascii_case(&c.name))
+			|| report.left_out.contains(&c.name)
+		{
 			continue;
 		}
 		if out.column(&c.name).is_some() {
 			c.name = format!("{prefix}.{}", c.name);
 		}
 		out.columns.push(c);
+	}
+	if let Some(name) = &how.found {
+		if out.column(name).is_some() {
+			return Err(format!("\"{name}\" already exists: choose another name"));
+		}
+		let found = right.iter().map(|j| Some(j.is_some())).collect();
+		out.columns.push(epi_data::Column::new(name, ColumnData::YesNo(found)));
 	}
 	report.rows = out.rows();
 	Ok((out, report))
