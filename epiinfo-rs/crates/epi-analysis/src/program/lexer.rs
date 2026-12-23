@@ -63,213 +63,241 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
 
 /// Record whether each token touches a preceding word, bracketed name or asterisk.
 pub(super) fn lex_with_joins(src: &str, joins: &mut Vec<bool>) -> Result<Vec<Token>, LexError> {
-	let chars: Vec<char> = src.chars().collect();
-	let mut out = Vec::new();
-	let (mut i, mut line, mut depth) = (0usize, 1usize, 0i32);
-	let mut at_line_start = true;
-	let err = |line, m: &str| LexError { line, message: m.to_string() };
-	while i < chars.len() {
-		let c = chars[i];
-		// comments: "*" first on a line, "//" to end of line, "/* ... */"
-		if at_line_start && c == '*' {
-			while i < chars.len() && chars[i] != '\n' {
-				i += 1;
-			}
-			continue;
+	let mut lexer = Lexer {
+		chars: src.chars().collect(),
+		i: 0,
+		line: 1,
+		depth: 0,
+		at_line_start: true,
+		joined: false,
+		out: Vec::new(),
+		joins,
+	};
+	while let Some(c) = lexer.peek(0) {
+		if !lexer.space_or_comment(c)? {
+			lexer.token(c)?;
 		}
-		if c == '/' && chars.get(i + 1) == Some(&'/') {
-			while i < chars.len() && chars[i] != '\n' {
-				i += 1;
-			}
-			continue;
+	}
+	lexer.end_statement();
+	Ok(lexer.out)
+}
+
+/// The program's text and how far it has been read.
+struct Lexer<'a> {
+	chars: Vec<char>,
+	/// The next character to read
+	i: usize,
+	line: usize,
+	/// Open parentheses: inside them a line break does not end a statement
+	depth: i32,
+	at_line_start: bool,
+	/// The token being read touches the word before it
+	joined: bool,
+	out: Vec<Token>,
+	joins: &'a mut Vec<bool>,
+}
+
+impl Lexer<'_> {
+	fn peek(&self, ahead: usize) -> Option<char> {
+		self.chars.get(self.i + ahead).copied()
+	}
+
+	fn err(&self, message: &str) -> LexError {
+		LexError { line: self.line, message: message.to_string() }
+	}
+
+	fn push(&mut self, tok: Tok) {
+		self.out.push(Token { tok, line: self.line });
+		self.joins.push(self.joined);
+	}
+
+	/// The text of the next `len` characters, read past.
+	fn take(&mut self, len: usize) -> String {
+		let text = self.chars[self.i..self.i + len].iter().collect();
+		self.i += len;
+		text
+	}
+
+	/// How many characters from `ahead` on fit.
+	fn count(&self, ahead: usize, fits: impl Fn(char) -> bool) -> usize {
+		self.chars[self.i + ahead..].iter().take_while(|c| fits(**c)).count()
+	}
+
+	/// The text between the character here and `close`, read past both.
+	fn enclosed(&mut self, close: char, unclosed: &str) -> Result<String, LexError> {
+		let len = self.count(1, |c| c != close);
+		if self.peek(1 + len).is_none() {
+			return Err(self.err(unclosed));
 		}
-		if c == '/' && chars.get(i + 1) == Some(&'*') {
-			i += 2;
-			while i < chars.len()
-				&& !(chars[i] == '*' && chars.get(i + 1) == Some(&'/'))
-			{
-				if chars[i] == '\n' {
-					line += 1;
-				}
-				i += 1;
-			}
-			if i >= chars.len() {
-				return Err(err(line, "a /* comment is not closed"));
-			}
-			i += 2;
-			continue;
+		self.i += 1;
+		let text = self.take(len);
+		self.i += 1;
+		Ok(text)
+	}
+
+	/// End the statement, unless it is empty.
+	fn end_statement(&mut self) {
+		if self.out.last().is_some_and(|t| t.tok != Tok::Newline) {
+			self.joined = false;
+			self.push(Tok::Newline);
 		}
-		if c == '\n' {
-			if depth == 0 && out.last().is_some_and(|t: &Token| t.tok != Tok::Newline) {
-				out.push(Token { tok: Tok::Newline, line });
-				joins.push(false);
+	}
+
+	/// Skip a comment, a line break or a space. False: a token starts here.
+	/// Comments are an asterisk first on a line, two slashes to the end of
+	/// the line, or a slash and asterisk to the matching pair.
+	fn space_or_comment(&mut self, c: char) -> Result<bool, LexError> {
+		let next = self.peek(1);
+		if (self.at_line_start && c == '*') || (c == '/' && next == Some('/')) {
+			self.i += self.count(0, |c| c != '\n');
+		} else if c == '/' && next == Some('*') {
+			self.block_comment()?;
+		} else if c == '\n' {
+			if self.depth == 0 {
+				self.end_statement();
 			}
-			line += 1;
-			i += 1;
-			at_line_start = true;
-			continue;
+			self.line += 1;
+			self.i += 1;
+			self.at_line_start = true;
+		} else if c.is_whitespace() {
+			self.i += 1;
+		} else {
+			return Ok(false);
 		}
-		if c.is_whitespace() {
-			i += 1;
-			continue;
+		Ok(true)
+	}
+
+	fn block_comment(&mut self) -> Result<(), LexError> {
+		self.i += 2;
+		while let Some(c) = self.peek(0) {
+			if c == '*' && self.peek(1) == Some('/') {
+				self.i += 2;
+				return Ok(());
+			}
+			self.line += usize::from(c == '\n');
+			self.i += 1;
 		}
-		at_line_start = false;
-		let start_line = line;
-		let joined = i > 0
-			&& (chars[i - 1].is_alphanumeric()
-				|| matches!(chars[i - 1], '_' | '.' | ']' | '*'));
-		let mut push = |out: &mut Vec<Token>, tok| {
-			out.push(Token { tok, line: start_line });
-			joins.push(joined);
+		Err(self.err("a /* comment is not closed"))
+	}
+
+	/// Read one token, which starts with `c`.
+	fn token(&mut self, c: char) -> Result<(), LexError> {
+		self.at_line_start = false;
+		self.joined = self.i > 0 && {
+			let before = self.chars[self.i - 1];
+			before.is_alphanumeric() || matches!(before, '_' | '.' | ']' | '*')
 		};
-		// (.) (+) (-)
-		if c == '(' && chars.get(i + 2) == Some(&')') {
-			let lit = match chars[i + 1] {
-				'.' => Some(Tok::Missing),
-				'+' => Some(Tok::Yes),
-				'-' => Some(Tok::No),
-				_ => None,
-			};
-			if let Some(t) = lit {
-				push(&mut out, t);
-				i += 3;
-				continue;
-			}
+		if matches!(c, '(' | ')') {
+			self.parenthesis(c);
+		} else if matches!(c, '"' | '\'') {
+			self.quoted(c)?;
+		} else if c == '{' {
+			let file = self.enclosed('}', "a { file name } is not closed")?;
+			self.push(Tok::Brace(file));
+		} else if let Some(len) = date_literal_len(&self.chars[self.i..]) {
+			self.date(len);
+		} else if c.is_ascii_digit()
+			|| (c == '.' && self.peek(1).is_some_and(|d| d.is_ascii_digit()))
+		{
+			self.number()?;
+		} else if url_scheme_len(&self.chars, self.i).is_some() {
+			let len = self.count(0, |c| !c.is_whitespace());
+			let url = self.take(len);
+			self.push(Tok::Url(url));
+		} else if c == '[' {
+			let name = self.enclosed(']', "a [name] is not closed")?;
+			self.push(Tok::Ident(name));
+		} else if c.is_alphabetic() || c == '_' {
+			let len = self.count(0, |c| c.is_alphanumeric() || c == '_' || c == '.');
+			let name = self.take(len);
+			self.push(Tok::Ident(name));
+		} else {
+			self.colour_or_operator(c)?;
 		}
-		if c == '(' {
-			depth += 1;
-			push(&mut out, Tok::Op("("));
-			i += 1;
-			continue;
-		}
+		Ok(())
+	}
+
+	/// (.) (+) (-), or a parenthesis by itself
+	fn parenthesis(&mut self, c: char) {
 		if c == ')' {
-			depth -= 1;
-			push(&mut out, Tok::Op(")"));
-			i += 1;
-			continue;
+			self.depth -= 1;
+			self.push(Tok::Op(")"));
+			self.i += 1;
+			return;
 		}
-		if matches!(c, '"' | '\'') {
-			let mut s = String::new();
-			i += 1;
-			loop {
-				match chars.get(i) {
-					None | Some('\n') => {
-						return Err(err(
-							start_line,
-							"a text in quotes is not closed",
-						))
-					}
-					Some(&q) if q == c && chars.get(i + 1) == Some(&c) => {
-						s.push(c);
-						i += 2;
-					}
-					Some(&q) if q == c => {
-						i += 1;
-						break;
-					}
-					Some(&ch) => {
-						s.push(ch);
-						i += 1;
-					}
+		let literal = match (self.peek(1), self.peek(2)) {
+			(Some('.'), Some(')')) => Some(Tok::Missing),
+			(Some('+'), Some(')')) => Some(Tok::Yes),
+			(Some('-'), Some(')')) => Some(Tok::No),
+			_ => None,
+		};
+		if let Some(literal) = literal {
+			self.push(literal);
+			self.i += 3;
+		} else {
+			self.depth += 1;
+			self.push(Tok::Op("("));
+			self.i += 1;
+		}
+	}
+
+	/// Text in quotes, on one line; a doubled quote is a quote.
+	fn quoted(&mut self, quote: char) -> Result<(), LexError> {
+		let mut text = String::new();
+		self.i += 1;
+		loop {
+			match self.peek(0) {
+				None | Some('\n') => {
+					return Err(self.err("a text in quotes is not closed"))
+				}
+				Some(c) if c == quote && self.peek(1) != Some(quote) => break,
+				Some(c) => {
+					text.push(c);
+					self.i += if c == quote { 2 } else { 1 };
 				}
 			}
-			push(&mut out, Tok::Str(s));
-			continue;
 		}
-		if c == '{' {
-			let end = chars[i..]
-				.iter()
-				.position(|&ch| ch == '}')
-				.ok_or_else(|| err(start_line, "a { file name } is not closed"))?;
-			push(&mut out, Tok::Brace(chars[i + 1..i + end].iter().collect()));
-			i += end + 1;
-			continue;
-		}
-		if let Some(len) = date_literal_len(&chars[i..]) {
-			// 31/01/2025 in SELECT or IF (Epi Info 7 takes written dates):
-			// read as TXTTODATE("31/01/2025"), so it follows the date order
-			let text: String = chars[i..i + len].iter().collect();
-			for tok in [
-				Tok::Ident("TXTTODATE".into()),
-				Tok::Op("("),
-				Tok::Str(text),
-				Tok::Op(")"),
-			] {
-				push(&mut out, tok);
-			}
-			i += len;
-			continue;
-		}
-		if c.is_ascii_digit()
-			|| (c == '.' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
-		{
-			let j = i + chars[i..]
-				.iter()
-				.take_while(|ch| ch.is_ascii_digit() || **ch == '.')
-				.count();
-			let text: String = chars[i..j].iter().collect();
-			let n = text.parse().map_err(|_| {
-				err(start_line, &format!("\"{text}\" is not a number"))
-			})?;
-			push(&mut out, Tok::Num(n));
-			i = j;
-			continue;
-		}
-		if url_scheme_len(&chars, i).is_some() {
-			let end = chars[i..]
-				.iter()
-				.position(|ch| ch.is_whitespace())
-				.map_or(chars.len(), |k| i + k);
-			push(&mut out, Tok::Url(chars[i..end].iter().collect()));
-			i = end;
-			continue;
-		}
-		if c.is_alphabetic() || c == '_' || c == '[' {
-			// [Name With Spaces] or a plain identifier
-			if c == '[' {
-				let end = chars[i..]
-					.iter()
-					.position(|&ch| ch == ']')
-					.ok_or_else(|| err(start_line, "a [name] is not closed"))?;
-				push(&mut out, Tok::Ident(chars[i + 1..i + end].iter().collect()));
-				i += end + 1;
-				continue;
-			}
-			let j = i + chars[i..]
-				.iter()
-				.take_while(|ch| ch.is_alphanumeric() || **ch == '_' || **ch == '.')
-				.count();
-			push(&mut out, Tok::Ident(chars[i..j].iter().collect()));
-			i = j;
-			continue;
-		}
-		if c == '#' {
-			let j = i + 1 + chars[i + 1..]
-				.iter()
-				.take_while(|ch| ch.is_ascii_hexdigit())
-				.count();
-			if j > i + 1 {
-				push(&mut out, Tok::Hex(chars[i..j].iter().collect()));
-				i = j;
-				continue;
-			}
-		}
-		let rest: String = chars[i..chars.len().min(i + 2)].iter().collect();
-		match OPS.iter().find(|op| rest.starts_with(**op)) {
-			Some(op) => {
-				push(&mut out, Tok::Op(op));
-				i += op.len();
-			}
-			None => {
-				return Err(err(start_line, &format!("unexpected character '{c}'")))
-			}
-		}
+		self.i += 1;
+		self.push(Tok::Str(text));
+		Ok(())
 	}
-	if out.last().is_some_and(|t| t.tok != Tok::Newline) {
-		out.push(Token { tok: Tok::Newline, line });
-		joins.push(false);
+
+	/// 31/01/2025 in SELECT or IF (Epi Info 7 takes written dates): read as
+	/// TXTTODATE("31/01/2025"), so it follows the date order.
+	fn date(&mut self, len: usize) {
+		let text = self.take(len);
+		self.push(Tok::Ident("TXTTODATE".into()));
+		self.push(Tok::Op("("));
+		self.push(Tok::Str(text));
+		self.push(Tok::Op(")"));
 	}
-	Ok(out)
+
+	fn number(&mut self) -> Result<(), LexError> {
+		let len = self.count(0, |c| c.is_ascii_digit() || c == '.');
+		let text = self.take(len);
+		let n = text
+			.parse()
+			.map_err(|_| self.err(&format!("\"{text}\" is not a number")))?;
+		self.push(Tok::Num(n));
+		Ok(())
+	}
+
+	/// #RRGGBB, or one of the operators
+	fn colour_or_operator(&mut self, c: char) -> Result<(), LexError> {
+		let digits = self.count(1, |c| c.is_ascii_hexdigit());
+		if c == '#' && digits > 0 {
+			let colour = self.take(1 + digits);
+			self.push(Tok::Hex(colour));
+			return Ok(());
+		}
+		let here: String = [Some(c), self.peek(1)].into_iter().flatten().collect();
+		let Some(op) = OPS.iter().find(|op| here.starts_with(**op)) else {
+			return Err(self.err(&format!("unexpected character '{c}'")));
+		};
+		self.push(Tok::Op(op));
+		self.i += op.len();
+		Ok(())
+	}
 }
 
 /// The length of a written date at the start: 1-2 digits / 1-2 digits /
