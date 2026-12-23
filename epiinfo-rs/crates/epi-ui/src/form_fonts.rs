@@ -92,8 +92,9 @@ fn find(dirs: &[PathBuf], names: &[&str]) -> Option<Vec<u8>> {
 		for entry in entries.flatten() {
 			let file = entry.file_name().to_string_lossy().to_ascii_lowercase();
 			if names.contains(&file.as_str()) {
-				if let Ok(bytes) = std::fs::read(entry.path()) {
-					return Some(bytes);
+				match std::fs::read(entry.path()) {
+					Ok(bytes) => return Some(bytes),
+					Err(err) => eprintln!("Could not read font {file}: {err}"),
 				}
 			}
 		}
@@ -126,7 +127,8 @@ pub(crate) fn add(defs: &mut FontDefinitions, fallback: &[String], fallback_bold
 		set.insert(register(family_name("segoe ui", false), SELAWIK.to_vec(), false));
 		set.insert(register(family_name("segoe ui", true), SELAWIK_BOLD.to_vec(), true));
 	}
-	let _ = REGISTERED.set(set);
+	// the same fonts for every window: the first set stays
+	REGISTERED.get_or_init(|| set);
 }
 
 /// Selawik Regular and Bold (SIL OFL 1.1, see assets/fonts/OFL-Selawik.txt).

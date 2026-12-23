@@ -469,11 +469,14 @@ impl Tx<'_> {
 impl Drop for Tx<'_> {
 	fn drop(&mut self) {
 		if !self.done {
-			let _ = self.db.batch(if self.nested {
+			let undone = self.db.batch(if self.nested {
 				"ROLLBACK TO design_step; RELEASE design_step"
 			} else {
 				"ROLLBACK"
 			});
+			// The error that led here is the one the user sees. If the
+			// connection is gone, the database rolls back by itself.
+			crate::files::report("roll back", undone);
 			self.db.in_transaction.set(self.nested);
 		}
 	}

@@ -202,6 +202,8 @@ pub struct Session {
 	runpgm_project: Option<PathBuf>,
 	/// ROUTEOUT: output is also written to this file.
 	route: Option<PathBuf>,
+	/// Why the ROUTEOUT file could not be written; stops the program.
+	route_error: Option<String>,
 	/// QUIT was run.
 	quit: bool,
 	/// RUNPGM nesting (guards against a program running itself).
@@ -495,6 +497,9 @@ impl Session {
 				RunError::check_stop()?;
 				self.suggest_name(&mut error);
 				return Err(error);
+			}
+			if let Some(message) = self.route_error.take() {
+				return Err(RunError { line: s.line, message });
 			}
 			if let Some(started) = started.filter(|_| self.timing) {
 				let offset = self.output.len();
@@ -853,7 +858,9 @@ impl Session {
 		// GLOBAL and PERMANENT values (and DIALOG answers) stay
 		for (name, _) in self.globals.clone() {
 			if self.data.as_ref().is_some_and(|d| d.column(&name).is_none()) {
-				let _ = self.store_global(&name);
+				if let Err(e) = self.store_global(&name) {
+					self.say(format!("  Not carried over to these records: {e}\n"));
+				}
 			}
 		}
 	}
@@ -1265,16 +1272,16 @@ impl Session {
 			self.tables.iter().find(|(n, _)| n.eq_ignore_ascii_case(&src.path))
 		{
 			Ok(d.clone())
-		} else if let Some(d) = self
-			.source_file
-			.as_ref()
-			.and_then(|f| epi_data::open(f, Some(&src.path)).ok())
-		{
-			// another form of the project read
-			Ok(d)
 		} else {
+			// another form of the project read
+			let form = self.source_file.as_ref().map(|f| epi_data::open(f, Some(&src.path)));
+			let why = match form {
+				Some(Ok(d)) => return Ok(d),
+				Some(Err(e)) => format!(" ({e})"),
+				None => String::new(),
+			};
 			Err(format!(
-				"there is no table or form called \"{}\"; give a file in braces, e.g. {{lab.csv}}",
+				"there is no table or form called \"{}\"{why}; give a file in braces, e.g. {{lab.csv}}",
 				src.path
 			))
 		}
@@ -1317,10 +1324,17 @@ impl Session {
 			} else {
 				text.to_owned()
 			};
-			if let Ok(mut f) =
-				std::fs::OpenOptions::new().create(true).append(true).open(p)
-			{
-				let _ = f.write_all(chunk.as_bytes());
+			let written = std::fs::OpenOptions::new()
+				.create(true)
+				.append(true)
+				.open(p)
+				.and_then(|mut f| f.write_all(chunk.as_bytes()));
+			if let Err(e) = written {
+				self.route_error = Some(format!(
+					"ROUTEOUT: could not write to {}: {e}",
+					p.display()
+				));
+				self.route = None;
 			}
 		}
 	}

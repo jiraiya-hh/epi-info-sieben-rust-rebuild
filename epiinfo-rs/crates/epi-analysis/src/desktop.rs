@@ -7,9 +7,11 @@ pub fn beep() -> io::Result<()> {
 	#[cfg(target_os = "windows")]
 	{
 		#[link(name = "user32")]
+		// SAFETY: the signature is user32.dll's.
 		unsafe extern "system" {
 			fn MessageBeep(kind: u32) -> i32;
 		}
+		// SAFETY: MessageBeep takes a plain number and keeps nothing.
 		return if unsafe { MessageBeep(0) } != 0 {
 			Ok(())
 		} else {
@@ -240,7 +242,7 @@ impl Launch {
 			}
 		} else {
 			std::thread::spawn(move || {
-				let _ = child.wait();
+				epi_data::files::report("wait for the program", child.wait());
 			});
 		}
 		Ok(())

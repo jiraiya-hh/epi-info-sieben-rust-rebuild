@@ -99,8 +99,10 @@ impl ResultExport {
 			self.capture = Some(rx);
 			ctx.request_screenshot(move |image| {
 				let result = result_png(&image, rect, scale);
-				let _ = tx.send((action, result));
-				wake.request_repaint();
+				// fails only when StatCalc has closed: nobody is waiting
+				if tx.send((action, result)).is_ok() {
+					wake.request_repaint();
+				}
 			});
 		}
 		let mut items = |ui: &mut egui::Ui| {

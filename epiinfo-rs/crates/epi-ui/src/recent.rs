@@ -17,8 +17,8 @@ pub fn list() -> Vec<PathBuf> {
 	file().map(|f| list_in(&f)).unwrap_or_default()
 }
 
-/// Put a file at the top of the list. Errors are ignored: the list is a
-/// convenience, never a reason to fail.
+/// Put a file at the top of the list. An error is only said on the
+/// terminal: the list is a convenience, never a reason to fail.
 pub fn add(path: &Path) {
 	if let Some(f) = file() {
 		add_in(&f, path);
@@ -60,11 +60,8 @@ pub fn add_in(file: &Path, path: &Path) {
 	let mut all = vec![path.clone()];
 	all.extend(list_in(file).into_iter().filter(|p| p != &path));
 	all.truncate(MAX);
-	if let Some(d) = file.parent() {
-		let _ = std::fs::create_dir_all(d);
-	}
 	let text: String = all.iter().map(|p| format!("{}\n", p.display())).collect();
-	let _ = std::fs::write(file, text);
+	epi_data::files::report("keep the recent list", epi_data::files::write_file(file, text));
 }
 
 #[cfg(test)]

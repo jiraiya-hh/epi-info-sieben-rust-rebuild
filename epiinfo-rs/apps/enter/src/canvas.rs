@@ -146,10 +146,8 @@ impl GridSettings {
 			b(self.snap_prompt),
 			b(self.snap_field)
 		);
-		if let Some(dir) = file.parent() {
-			let _ = std::fs::create_dir_all(dir);
-		}
-		let _ = std::fs::write(file, text);
+		let kept = epi_data::files::write_file(&file, text);
+		epi_data::files::report("remember the grid", kept);
 	}
 }
 
@@ -171,11 +169,9 @@ pub fn default_font(input: bool) -> Option<FontSpec> {
 fn save_default_font(input: bool, font: &FontSpec) {
 	let name = if input { "designer-input-font" } else { "designer-prompt-font" };
 	if let Some(dir) = (!cfg!(test)).then(epi_ui::settings::dir).flatten() {
-		let _ = std::fs::create_dir_all(&dir);
-		let _ = std::fs::write(
-			dir.join(name),
-			format!("{}|{}|{}", font.family, font.style, font.size),
-		);
+		let text = format!("{}|{}|{}", font.family, font.style, font.size);
+		let kept = epi_data::files::write_file(&dir.join(name), text);
+		epi_data::files::report("remember the font", kept);
 	}
 }
 

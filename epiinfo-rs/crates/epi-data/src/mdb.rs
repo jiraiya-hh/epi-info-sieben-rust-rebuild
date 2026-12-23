@@ -158,7 +158,7 @@ impl MdbProject {
 			N.fetch_add(1, Ordering::Relaxed)
 		));
 		let project = MdbProject { sqlite_path };
-		let _ = std::fs::remove_file(&project.sqlite_path);
+		crate::files::remove_if_there(&project.sqlite_path)?;
 		let conn = Connection::open(&project.sqlite_path)
 			.map_err(|e| DataError::Sql(e.to_string()))?;
 		if !mdbtools {
@@ -236,6 +236,7 @@ impl MdbProject {
 
 impl Drop for MdbProject {
 	fn drop(&mut self) {
-		let _ = std::fs::remove_file(&self.sqlite_path);
+		let gone = crate::files::remove_if_there(&self.sqlite_path);
+		crate::files::report("remove the temporary copy", gone);
 	}
 }

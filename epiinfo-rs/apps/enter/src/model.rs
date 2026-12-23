@@ -268,6 +268,8 @@ pub struct Entry {
 	/// The values when Codes fields were last looked at: their targets
 	/// change only when a choice changes, not when a record is opened.
 	pub codes_seen: Vec<String>,
+	/// What could not be read or worked out, for the window to show.
+	pub problems: Vec<String>,
 }
 
 /// The next `Entry::shown` number.
@@ -691,6 +693,7 @@ impl Entry {
 			shown: next_shown(),
 			opened: next_shown(),
 			codes_seen: Vec::new(),
+			problems: Vec::new(),
 		};
 		e.load_rules()?;
 		if e.records.is_empty() {
@@ -844,7 +847,13 @@ impl Entry {
 		if !self.form.fields.iter().any(|f| f.def.kind == FieldType::Image) {
 			return;
 		}
-		let Ok(vals) = self.project.load(&self.form, g) else { return };
+		let vals = match self.project.load(&self.form, g) {
+			Ok(vals) => vals,
+			Err(err) => {
+				self.problems.push(format!("The pictures could not be read: {err}"));
+				return;
+			}
+		};
 		for (i, f) in self.form.fields.iter().enumerate() {
 			if let Some((_, FieldValue::Image(b))) =
 				vals.iter().find(|(n, _)| *n == f.def.name)
@@ -862,17 +871,19 @@ impl Entry {
 		if let Some(g) = &gid {
 			self.load_photos(g);
 		}
-		self.child_counts = self
-			.form
-			.fields
-			.iter()
-			.map(|f| match (&f.def.related, &gid) {
-				(Some(t), Some(g)) if f.def.kind == FieldType::Related => {
-					self.project.children(t, g).unwrap_or(0)
-				}
-				_ => 0,
-			})
-			.collect();
+		self.child_counts = vec![0; self.form.fields.len()];
+		let Some(g) = gid else { return };
+		for (i, f) in self.form.fields.iter().enumerate() {
+			let related = f.def.related.as_ref().filter(|_| f.def.kind == FieldType::Related);
+			match related.map(|form| self.project.children(form, &g)) {
+				Some(Ok(n)) => self.child_counts[i] = n,
+				Some(Err(err)) => self.problems.push(format!(
+					"The records linked by {} could not be counted: {err}",
+					f.def.name
+				)),
+				None => {}
+			}
+		}
 	}
 
 	/// The expression text of field `i`'s rule of `kind` (empty if none).
@@ -885,9 +896,15 @@ impl Entry {
 	}
 
 	fn load_rules(&mut self) -> Result<(), DataError> {
-		// the form's own check code, made in Epi Info 7
 		let code = self.project.foreign_check_code(&self.form)?;
-		self.cc = crate::checkcode::parse(&code, &self.form.name);
+		let rules = self.project.rules(&self.form)?;
+		self.use_rules(&code, rules);
+		Ok(())
+	}
+
+	/// Make ready the form's own check code (made in Epi Info 7) and rules.
+	fn use_rules(&mut self, code: &str, rules: Vec<epi_data::project::Rule>) {
+		self.cc = crate::checkcode::parse(code, &self.form.name);
 		for d in &self.cc.defines {
 			if !self.cc_vars.iter().any(|(n, _)| n.eq_ignore_ascii_case(&d.name)) {
 				self.cc_vars.push((d.name.clone(), String::new()));
@@ -898,7 +915,7 @@ impl Entry {
 		self.rules.clear();
 		self.rule_texts.clear();
 		self.rule_problems.clear();
-		for r in self.project.rules(&self.form)? {
+		for r in rules {
 			let Some(i) = self
 				.form
 				.fields
@@ -916,7 +933,6 @@ impl Entry {
 				)),
 			}
 		}
-		Ok(())
 	}
 
 	/// PERMANENT variables shared with Analysis: reload their values from
@@ -1182,8 +1198,12 @@ impl Entry {
 		let d = record_dataset(&self.form, &self.buf);
 		for (i, k, e, _) in &self.rules {
 			if *k == RuleKind::Default && self.buf[*i].is_empty() {
-				if let Ok(v) = eval(e, &d, 0) {
-					self.buf[*i] = val_text(self.form.fields[*i].def.kind, &v);
+				let def = &self.form.fields[*i].def;
+				match eval(e, &d, 0) {
+					Ok(v) => self.buf[*i] = val_text(def.kind, &v),
+					Err(err) => self
+						.problems
+						.push(format!("The default of {} failed: {err}", def.name)),
 				}
 			}
 		}
@@ -1258,27 +1278,32 @@ impl Entry {
 	}
 
 	/// Re-read the form after its design changed; stays on the same record.
+	/// Everything is read before anything is replaced: if a read fails (a
+	/// server that went away), the old form, records and values still match.
 	pub fn reload(&mut self) -> Result<(), DataError> {
-		self.form = self.project.form(&self.form.name)?;
-		self.load_rules()?;
-		self.records = fetch(&self.project, &self.form, self.parent.as_deref())?;
-		self.errors.clear();
-		self.page = self.page.min(self.form.pages.len().saturating_sub(1));
+		let form = self.project.form(&self.form.name)?;
+		let code = self.project.foreign_check_code(&form)?;
+		let rules = self.project.rules(&form)?;
+		let records = fetch(&self.project, &form, self.parent.as_deref())?;
 		let at = match self.at {
-			Position::Record(i) if i < self.records.len() => Position::Record(i),
-			Position::Record(_) if !self.records.is_empty() => {
-				Position::Record(self.records.len() - 1)
+			Position::Record(i) if i < records.len() => Position::Record(i),
+			Position::Record(_) if !records.is_empty() => {
+				Position::Record(records.len() - 1)
 			}
 			_ => Position::New,
 		};
-		self.at = at;
-		self.buf = match at {
-			Position::Record(i) => {
-				load(&self.project, &self.form, &self.records[i].global_id)?
-			}
-			Position::New => blank(&self.form),
+		let buf = match at {
+			Position::Record(i) => load(&self.project, &form, &records[i].global_id)?,
+			Position::New => blank(&form),
 		};
-		self.saved = if at == Position::New { blank(&self.form) } else { self.buf.clone() };
+		self.form = form;
+		self.use_rules(&code, rules);
+		self.records = records;
+		self.errors.clear();
+		self.page = self.page.min(self.form.pages.len().saturating_sub(1));
+		self.at = at;
+		self.saved = if at == Position::New { blank(&self.form) } else { buf.clone() };
+		self.buf = buf;
 		self.count_children();
 		Ok(())
 	}
@@ -1720,7 +1745,7 @@ mod tests {
 				.collect(),
 		};
 		let recovery = dest.with_extension("json");
-		crate::recovery::keep_in(&recovery, &pending);
+		crate::recovery::keep_in(&recovery, &pending).unwrap();
 		assert!(!child.save().unwrap());
 		assert_eq!(get(child, "WeightPounds"), "invalid");
 		assert_eq!(child.project.load(&child.form, &record).unwrap(), prior);
@@ -2341,7 +2366,7 @@ mod tests {
 				.map(|(f, v)| (f.def.name.clone(), v.clone()))
 				.collect(),
 		};
-		crate::recovery::keep_in(&recovery, &snapshot);
+		crate::recovery::keep_in(&recovery, &snapshot).unwrap();
 		assert_eq!(crate::recovery::read_in(&recovery).unwrap(), snapshot);
 		set(&mut e, "CaseID", "PIN1");
 		assert!(e.save().unwrap());
@@ -2512,7 +2537,7 @@ mod tests {
 		set(&mut e, "Township", "Nowhere");
 		assert!(!e.save().unwrap());
 		// a template keeps the table
-		let t = crate::templates::Template::of_form(&e.project, &e.form, Some(page));
+		let t = crate::templates::Template::of_form(&e.project, &e.form, Some(page)).unwrap();
 		let back = crate::templates::Template::from_json(&t.to_json()).unwrap();
 		assert_eq!(
 			back.pages[0]

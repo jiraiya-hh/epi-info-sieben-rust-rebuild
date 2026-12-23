@@ -1530,11 +1530,18 @@ fn map_times(s: &Session, c: &Card) -> Vec<Date> {
 		.unwrap_or_default()
 }
 
-fn restore_filter(s: &mut Session, canvas: &str) {
-	let _ = s.run(&parse("SELECT").unwrap_or_default());
-	if !canvas.is_empty() {
-		let _ = parse(&format!("SELECT {canvas}")).map(|p| s.run(&p));
-	}
+/// Keep only the records that meet `condition`, within those now kept.
+fn select(s: &mut Session, condition: &str) -> Result<(), String> {
+	let program = parse(&format!("SELECT {condition}")).map_err(|e| e.message)?;
+	s.run(&program).map_err(|e| e.message)
+}
+
+/// After a card with its own filter: back to the canvas filter. If that
+/// fails the refresh stops; the next cards would count the wrong records.
+fn restore_filter(s: &mut Session, canvas: &str) -> Result<(), String> {
+	select(s, "")
+		.and_then(|()| if canvas.is_empty() { Ok(()) } else { select(s, canvas) })
+		.map_err(|e| format!("Filter: {e}"))
 }
 
 fn apply_recodes(s: &mut Session, recodes: &[Recode]) -> Vec<Option<String>> {
@@ -1778,10 +1785,6 @@ impl Dashboard {
 		let recode_errors = apply_recodes(&mut s, &self.recodes);
 		let (vars, date_vars) = variable_names(&s);
 		let canvas = self.filter.trim();
-		let select = |s: &mut Session, cond: &str| -> Result<(), String> {
-			let sel = parse(&format!("SELECT {cond}")).map_err(|e| e.message)?;
-			s.run(&sel).map_err(|e| e.message)
-		};
 		if !canvas.is_empty() {
 			select(&mut s, canvas).map_err(|e| format!("Filter: {e}"))?;
 		}
@@ -1815,7 +1818,7 @@ impl Dashboard {
 					error: Some(format!("This card's filter: {e}")),
 					..Default::default()
 				});
-				restore_filter(&mut s, canvas);
+				restore_filter(&mut s, canvas)?;
 				continue;
 			}
 			if crate::surveillance::is_card(c.kind) {
@@ -1826,7 +1829,7 @@ impl Dashboard {
 					..crate::surveillance::run(&s, c)
 				});
 				if !own.is_empty() {
-					restore_filter(&mut s, canvas);
+					restore_filter(&mut s, canvas)?;
 				}
 				continue;
 			}
@@ -1861,7 +1864,7 @@ impl Dashboard {
 				error: result.err(),
 			});
 			if !own.is_empty() {
-				restore_filter(&mut s, canvas);
+				restore_filter(&mut s, canvas)?;
 			}
 		}
 		Ok(Results { total, shown, cards, vars, date_vars, recode_errors, date_notes })
@@ -1881,6 +1884,21 @@ pub fn base_of(file: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// If the canvas filter cannot come back after a card with its own
+	/// filter, the refresh fails: the next cards would count every record.
+	#[test]
+	fn a_filter_that_cannot_return_stops_the_refresh() {
+		let dir = tempfile::tempdir().unwrap();
+		std::fs::write(dir.path().join("a.csv"), "Age\n1\n20\n30\n").unwrap();
+		let mut s = Session::new(dir.path());
+		s.run(&parse("READ {a.csv}").unwrap()).unwrap();
+		select(&mut s, "Age > 25").unwrap();
+		restore_filter(&mut s, "Age > 15").unwrap();
+		assert_eq!(s.selected, Some(vec![false, true, true]));
+		let err = restore_filter(&mut s, "NoSuch > 1").unwrap_err();
+		assert!(err.starts_with("Filter: "), "{err}");
+	}
 
 	fn tests_dir() -> PathBuf {
 		PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/epi-analysis/tests")

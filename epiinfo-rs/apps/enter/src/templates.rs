@@ -11,6 +11,7 @@
 //! [{field, kind, expression, message}]}.
 
 use epi_data::project::{check_name, FieldDef, FieldType, Form, Project, Rule, RuleKind};
+use epi_data::DataError;
 use serde_json::{json, Value};
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -208,8 +209,12 @@ impl Template {
 	}
 
 	/// One page of a form (or all pages) as a template.
-	pub fn of_form(project: &Project, form: &Form, page: Option<i64>) -> Template {
-		let rules = project.rules(form).unwrap_or_default();
+	pub fn of_form(
+		project: &Project,
+		form: &Form,
+		page: Option<i64>,
+	) -> Result<Template, DataError> {
+		let rules = project.rules(form)?;
 		let pages: Vec<(String, Vec<FieldDef>)> = form
 			.pages
 			.iter()
@@ -240,7 +245,7 @@ impl Template {
 				.unwrap_or_default(),
 			None => form.name.clone(),
 		};
-		Template { name, pages, rules }
+		Ok(Template { name, pages, rules })
 	}
 }
 
@@ -769,7 +774,7 @@ mod tests {
 			"{rules:?}"
 		);
 		// saved from the form, read back
-		let t = Template::of_form(&p, &f, Some(page));
+		let t = Template::of_form(&p, &f, Some(page)).unwrap();
 		let back = Template::from_json(&t.to_json()).unwrap();
 		assert_eq!(back.pages[0].1.len(), 12);
 		assert!(back.rules.len() >= 4);

@@ -19,7 +19,8 @@ fn changed_log(program: &str) -> Option<String> {
 pub fn clean_exit(program: &str) {
 	let Some(path) = crate::crash::log_file(program) else { return };
 	if let Ok(meta) = fs::metadata(&path) {
-		let _ = fs::write(path.with_extension("seen"), meta.len().to_string());
+		let noted = fs::write(path.with_extension("seen"), meta.len().to_string());
+		epi_data::files::report("note that the crash log was seen", noted);
 	}
 }
 

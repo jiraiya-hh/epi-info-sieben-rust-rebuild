@@ -447,6 +447,18 @@ fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
 	changed
 }
 
+/// Read the form again after a change. If that fails, the message says so
+/// after what it already says (the change itself is stored).
+fn reload(e: &mut Entry, d: &mut Designer) {
+	if let Err(err) = e.reload() {
+		d.add_message(&not_reloaded(&err));
+	}
+}
+
+fn not_reloaded(err: &epi_data::DataError) -> String {
+	format!("The form could not be read again, so what is shown may be old: {err}")
+}
+
 /// A saved field's new font shows on the canvas at once, the rest of the
 /// draft still waiting for Save.
 fn live_font(e: &mut Entry, d: &mut Designer, form: &Form) {
@@ -463,7 +475,7 @@ fn live_font(e: &mut Entry, d: &mut Designer, form: &Form) {
 		o.prompt_font.clone_from(&d.draft.prompt_font);
 		o.control_font.clone_from(&d.draft.control_font);
 	}
-	let _ = e.reload();
+	reload(e, d);
 }
 
 /// How far below the last quick-added question the next one goes (page px).
@@ -686,6 +698,14 @@ impl Default for Designer {
 }
 
 impl Designer {
+	/// Add to the message shown, keeping what it already says.
+	pub fn add_message(&mut self, more: &str) {
+		if !self.message.is_empty() {
+			self.message.push_str(". ");
+		}
+		self.message.push_str(more);
+	}
+
 	/// Start editing a field (or a new one); remember it as it was.
 	pub fn open(&mut self, draft: Draft) {
 		self.new_position = None;
@@ -787,7 +807,10 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 			format!("{} saved{warning}", def.name)
 		}
 	};
-	let _ = e.reload();
+	let msg = match e.reload() {
+		Ok(()) => msg,
+		Err(err) => format!("{msg}. {}", not_reloaded(&err)),
+	};
 	if let Some(field) = e.form.fields.iter().find(|f| Some(f.field_id) == added) {
 		d.history.added_question(field);
 	}
@@ -814,20 +837,32 @@ pub fn leave(e: &mut Entry, d: &mut Designer) -> bool {
 	}
 }
 
+/// A stored field with its rules, ready to edit. Without its rules it must
+/// not open: saving it would remove them.
+fn stored_draft(e: &Entry, idx: usize) -> Result<Draft, String> {
+	let rules = e
+		.project
+		.rules(&e.form)
+		.map_err(|err| format!("The field's rules could not be read: {err}"))?;
+	let f = &e.form.fields[idx];
+	let mut draft = Draft::of(f.field_id, &f.def).with_rules(&rules);
+	draft.beside = epi_data::project::beside_previous(&e.form, idx);
+	Ok(draft)
+}
+
 /// Put the field back as it is in the project (or clear a new one).
 pub fn discard(e: &Entry, d: &mut Designer) {
-	let form = &e.form;
-	let back =
+	let stored =
 		d.draft.field_id
-			.and_then(|id| form.fields.iter().position(|f| f.field_id == id))
-			.map(|idx| {
-				let f = &form.fields[idx];
-				let rules = e.project.rules(form).unwrap_or_default();
-				let mut dr = Draft::of(f.field_id, &f.def).with_rules(&rules);
-				dr.beside = epi_data::project::beside_previous(form, idx);
-				dr
-			});
-	d.open(back.unwrap_or_else(Draft::new_field));
+			.and_then(|id| e.form.fields.iter().position(|f| f.field_id == id));
+	match stored.map(|idx| stored_draft(e, idx)) {
+		Some(Ok(draft)) => d.open(draft),
+		Some(Err(why)) => {
+			d.message = why;
+			return;
+		}
+		None => d.open(Draft::new_field()),
+	}
 	d.message = "Changes discarded".into();
 }
 
@@ -870,7 +905,7 @@ fn field_row(
 			if let Err(err) = e.project.move_field(form, f.field_id, up) {
 				d.message = err.to_string();
 			}
-			let _ = e.reload();
+			reload(e, d);
 		}
 	}
 	let kind = tr(short(f.def.kind));
@@ -902,16 +937,17 @@ fn field_row(
 				return;
 			}
 			// Read again: leaving may just have saved a change.
-			let form = e.form.clone();
-			let rules = e.project.rules(&form).unwrap_or_default();
-			let Some(idx) = form.fields.iter().position(|x| x.field_id == f.field_id)
+			let Some(idx) = e.form.fields.iter().position(|x| x.field_id == f.field_id)
 			else {
 				return;
 			};
-			let mut dr =
-				Draft::of(f.field_id, &form.fields[idx].def).with_rules(&rules);
-			dr.beside = epi_data::project::beside_previous(&form, idx);
-			d.open(dr);
+			match stored_draft(e, idx) {
+				Ok(draft) => d.open(draft),
+				Err(why) => {
+					d.message = why;
+					return;
+				}
+			}
 		}
 		d.selected = vec![f.field_id];
 		d.reveal_field = Some(f.field_id);
@@ -963,7 +999,7 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 					}
 					Err(err) => d.message = err.to_string(),
 				}
-				let _ = e.reload();
+				reload(e, d);
 			}
 			if let Some(p) = form
 				.pages
@@ -977,7 +1013,7 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 					}
 					Err(err) => err.to_string(),
 				};
-				let _ = e.reload();
+				reload(e, d);
 			}
 		});
 		if let Some(p) = form.pages.get(d.page) {
@@ -995,7 +1031,7 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 						Ok(()) => "Page renamed".into(),
 						Err(err) => err.to_string(),
 					};
-					let _ = e.reload();
+					reload(e, d);
 				}
 			});
 		}
@@ -1016,14 +1052,14 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 				Some(p) => add_gps(e, &form, p.page_id).unwrap_or_else(|err| err.to_string()),
 				None => "Add a page first".into(),
 			};
-			let _ = e.reload();
+			reload(e, d);
 		}
 		if ui.button(tr("+ Case classification")).on_hover_text(tr("A list field CaseClass: Confirmed, Probable, Suspected, Not a case")).clicked() && leave(e, d) {
 			d.message = match form.pages.get(d.page) {
 				Some(p) => add_case_class(e, &form, p.page_id).unwrap_or_else(|err| err.to_string()),
 				None => "Add a page first".into(),
 			};
-			let _ = e.reload();
+			reload(e, d);
 		}
 		});
 	});
@@ -1085,25 +1121,27 @@ fn templates_ui(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form)
 		let ok = !name.is_empty() && !name.contains(['/', '\\']);
 		for (label, page) in [("this page", Some(page_id)), ("whole form", None)] {
 			if ui.add_enabled(ok, egui::Button::new(label).small()).clicked() {
-				let t = crate::templates::Template {
-					name: name.clone(),
-					..crate::templates::Template::of_form(
-						&e.project, form, page,
-					)
-				};
-				let dir = crate::templates::folder();
-				let file = dir.join(format!("{name}.json"));
-				d.message = match std::fs::create_dir_all(&dir)
-					.and_then(|_| std::fs::write(&file, t.to_json()))
-				{
-					Ok(()) => {
-						format!("Template {name} saved ({}); it is listed with ★", file.display())
-					}
-					Err(err) => format!("Could not save the template: {err}"),
-				};
+				d.message = save_template(e, form, page, &name)
+					.unwrap_or_else(|err| format!("Could not save the template: {err}"));
 			}
 		}
 	});
+}
+
+/// Keep a page (or the whole form) as the user's own template.
+fn save_template(
+	e: &Entry,
+	form: &Form,
+	page: Option<i64>,
+	name: &str,
+) -> Result<String, epi_data::DataError> {
+	let t = crate::templates::Template {
+		name: name.to_string(),
+		..crate::templates::Template::of_form(&e.project, form, page)?
+	};
+	let file = crate::templates::folder().join(format!("{name}.json"));
+	epi_data::files::write_file(&file, t.to_json())?;
+	Ok(format!("Template {name} saved ({}); it is listed with ★", file.display()))
 }
 
 /// Add a template's questions to a page; reports what happened.
@@ -1114,10 +1152,13 @@ pub fn add_template(
 	t: &crate::templates::Template,
 ) -> String {
 	let r = crate::templates::apply(&mut e.project, form, page_id, t);
-	let _ = e.reload();
-	match r {
+	let said = match r {
 		Ok(n) => format!("{} added: {n} question(s)", t.name),
 		Err(err) => format!("Could not add {}: {err}", t.name),
+	};
+	match e.reload() {
+		Ok(()) => said,
+		Err(err) => format!("{said}. {}", not_reloaded(&err)),
 	}
 }
 
@@ -2103,11 +2144,44 @@ fn workbook_sheets_make_separate_forms() {
 	assert_eq!(project.form_names().unwrap().len(), 2);
 }
 
+/// Delete a field at once if it holds no data, else ask first. When that
+/// cannot be told, nothing is deleted.
+fn delete_field(e: &mut Entry, d: &mut Designer, form: &Form, id: i64) {
+	match e.project.values_in(form, id) {
+		Ok(0) => {}
+		Ok(used) => {
+			d.ask = Some(Ask::DeleteFieldData(id, d.draft.name.clone(), used));
+			return;
+		}
+		Err(err) => {
+			d.message = format!("Not deleted: whether it holds data could not be checked: {err}");
+			return;
+		}
+	}
+	d.message = match e.project.delete_field(form, id) {
+		Ok(()) => {
+			d.open(Draft::new_field());
+			"Field deleted".into()
+		}
+		Err(err) => err.to_string(),
+	};
+	reload(e, d);
+}
+
 /// Rows for Related fields.
 fn kind_related(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 	ui.label(tr("Opens form"));
 	ui.vertical(|ui| {
-		let others: Vec<String> = e.project.form_names().unwrap_or_default().into_iter().filter(|f| !f.eq_ignore_ascii_case(&form.name)).collect();
+		let others: Vec<String> = match e.project.form_names() {
+			Ok(names) => names
+				.into_iter()
+				.filter(|f| !f.eq_ignore_ascii_case(&form.name))
+				.collect(),
+			Err(err) => {
+				d.message = format!("The project's forms could not be listed: {err}");
+				return;
+			}
+		};
 		if !others.is_empty() {
 			ui.horizontal_wrapped(|ui| pick_form(ui, &mut d.draft.related, &others));
 		}
@@ -2168,20 +2242,7 @@ fn draft_buttons(
 			discard(e, d);
 		}
 		if ui.button(tr("Delete field")).clicked() {
-			let used = e.project.values_in(form, id).unwrap_or(0);
-			if used > 0 {
-				// it holds data: ask before removing it with its data
-				d.ask = Some(Ask::DeleteFieldData(id, d.draft.name.clone(), used));
-			} else {
-				d.message = match e.project.delete_field(form, id) {
-					Ok(()) => {
-						d.open(Draft::new_field());
-						"Field deleted".into()
-					}
-					Err(err) => err.to_string(),
-				};
-				let _ = e.reload();
-			}
+			delete_field(e, d, form, id);
 		}
 		if ui.button(tr("New field")).clicked() && leave(e, d) {
 			d.open(Draft::new_field());
@@ -2209,17 +2270,8 @@ fn form_tools(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 		}
 	}
 	if ui.small_button(tr("Data dictionary")).on_hover_text(tr("Every field, its question, type, choices and rules, as a web page to read, print or share")).clicked() {
-		let rules = e.project.rules(form).unwrap_or_default();
-		let project = e.project.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-		let html = crate::dictionary::html(&project, form, &rules);
-		let out = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), &format!("~/Documents/EpiInfo/{}-{}-dictionary.html", project, form.name));
-		if let Some(dir) = out.parent() {
-			let _ = std::fs::create_dir_all(dir);
-		}
-		d.message = match std::fs::write(&out, html) {
-			Ok(()) => epi_ui::files::open_with_desktop(&out),
-			Err(err) => format!("Could not save the dictionary: {err}"),
-		};
+		d.message = save_dictionary(e, form)
+			.unwrap_or_else(|err| format!("Could not save the dictionary: {err}"));
 	}
 	if ui.small_button(tr("Print blank form")).on_hover_text(tr("The form on paper: answer lines, ☐ boxes for choices, skip rules written out; opens in the browser to print")).clicked() {
 		d.message = print_blank(e, form);
@@ -2229,10 +2281,9 @@ fn form_tools(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer, form: &Form) {
 	}
 }
 
-/// The blank form on paper, for collecting answers in the field; opened in
-/// the browser to print. Returns what happened, to show.
-pub fn print_blank(e: &Entry, form: &Form) -> String {
-	let rules = e.project.rules(form).unwrap_or_default();
+/// A form's page for the browser: ~/Documents/EpiInfo/Project-Form-what.html,
+/// and the project's name to print on it.
+fn page_file(e: &Entry, form: &Form, what: &str) -> (std::path::PathBuf, String) {
 	let project = e
 		.project
 		.path
@@ -2241,13 +2292,29 @@ pub fn print_blank(e: &Entry, form: &Form) -> String {
 		.unwrap_or_default();
 	let out = epi_data::resolve(
 		&std::env::current_dir().unwrap_or_default(),
-		&format!("~/Documents/EpiInfo/{}-{}-form.html", project, form.name),
+		&format!("~/Documents/EpiInfo/{project}-{}-{what}.html", form.name),
 	);
-	if let Some(dir) = out.parent() {
-		let _ = std::fs::create_dir_all(dir);
-	}
-	match std::fs::write(&out, crate::printform::html(&project, form, &rules)) {
-		Ok(()) => format!(
+	(out, project)
+}
+
+fn save_dictionary(e: &Entry, form: &Form) -> Result<String, epi_data::DataError> {
+	let rules = e.project.rules(form)?;
+	let (out, project) = page_file(e, form, "dictionary");
+	epi_data::files::write_file(&out, crate::dictionary::html(&project, form, &rules))?;
+	Ok(epi_ui::files::open_with_desktop(&out))
+}
+
+/// The blank form on paper, for collecting answers in the field; opened in
+/// the browser to print. Returns what happened, to show.
+pub fn print_blank(e: &Entry, form: &Form) -> String {
+	let save = || -> Result<std::path::PathBuf, epi_data::DataError> {
+		let rules = e.project.rules(form)?;
+		let (out, project) = page_file(e, form, "form");
+		epi_data::files::write_file(&out, crate::printform::html(&project, form, &rules))?;
+		Ok(out)
+	};
+	match save() {
+		Ok(out) => format!(
 			"{} (print it from the browser)",
 			epi_ui::files::open_with_desktop(&out)
 		),
@@ -2543,6 +2610,37 @@ mod tests {
 		for c in r#"/\:*?"<>|"#.chars() {
 			assert!(project_file_name(&format!("a{c}b")).is_err());
 		}
+	}
+
+	/// A project that stops being readable (a server that went away): the
+	/// form on the screen stays whole, the message says so, and a field whose
+	/// data cannot be counted is not deleted.
+	#[test]
+	fn a_failed_read_is_said_and_loses_nothing() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().join("away.db");
+		crate::model::create_demo(&path).unwrap();
+		let project = epi_data::project::Project::open(&path).unwrap();
+		let mut e = Entry::open(project, "Outbreak").unwrap();
+		let mut d = Designer::default();
+		let idx = e.form.fields.iter().position(|f| f.def.name == "Age").unwrap();
+		d.open(stored_draft(&e, idx).unwrap());
+		let (form, id) = (e.form.clone(), e.form.fields[idx].field_id);
+
+		let other = epi_data::db::Db::sqlite(&path).unwrap();
+		other.batch("ALTER TABLE Outbreak1 RENAME TO Away1").unwrap();
+		delete_field(&mut e, &mut d, &form, id);
+		assert!(d.message.starts_with("Not deleted"), "{}", d.message);
+		assert!(d.ask.is_none());
+		other.batch("ALTER TABLE Away1 RENAME TO Outbreak1").unwrap();
+		assert!(e.project.form("Outbreak").unwrap().field("Age").is_some());
+
+		other.batch("ALTER TABLE metaPages RENAME TO awayPages").unwrap();
+		d.message = "Page renamed".into();
+		reload(&mut e, &mut d);
+		assert!(d.message.starts_with("Page renamed. The form could not"), "{}", d.message);
+		assert_eq!(e.form, form);
+		assert_eq!(e.buf.len(), form.fields.len());
 	}
 
 	#[test]

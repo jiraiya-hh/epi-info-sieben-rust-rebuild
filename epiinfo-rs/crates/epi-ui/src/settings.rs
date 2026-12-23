@@ -4,20 +4,14 @@
 
 use std::path::PathBuf;
 
-pub fn dir() -> Option<PathBuf> {
-	Some(if let Some(h) = std::env::var_os("EPIINFO_HOME").filter(|x| !x.is_empty()) {
-		PathBuf::from(h).join("settings")
-	} else if cfg!(windows) {
-		PathBuf::from(std::env::var_os("APPDATA")?).join("EpiInfo-rs")
-	} else if cfg!(target_os = "macos") {
-		PathBuf::from(std::env::var_os("HOME")?)
-			.join("Library/Application Support/EpiInfo-rs")
-	} else {
-		match std::env::var_os("XDG_CONFIG_HOME").filter(|x| !x.is_empty()) {
-			Some(c) => PathBuf::from(c).join("epiinfo-rs"),
-			None => PathBuf::from(std::env::var_os("HOME")?).join(".config/epiinfo-rs"),
-		}
-	})
+pub use epi_data::files::settings_dir as dir;
+
+/// Keep a small choice (theme, text size…) for next time.
+pub(crate) fn remember(file: &str, text: &str) {
+	if let Some(dir) = dir() {
+		let kept = epi_data::files::write_file(&dir.join(file), text);
+		epi_data::files::report("remember this choice", kept);
+	}
 }
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]

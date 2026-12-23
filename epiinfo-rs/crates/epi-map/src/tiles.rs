@@ -91,10 +91,13 @@ fn fetch_one(z: u32, x: u32, y: u32) -> Result<Vec<u8>, String> {
 		});
 	match got {
 		Ok(b) => {
-			if let Some(d) = path.parent() {
-				let _ = std::fs::create_dir_all(d);
+			let kept = path
+				.parent()
+				.map_or(Ok(()), std::fs::create_dir_all)
+				.and_then(|()| std::fs::write(&path, &b));
+			if let Err(e) = kept {
+				eprintln!("Could not keep a map tile for offline use: {e}");
 			}
-			let _ = std::fs::write(&path, &b);
 			Ok(b)
 		}
 		// offline: an old cached tile is better than none

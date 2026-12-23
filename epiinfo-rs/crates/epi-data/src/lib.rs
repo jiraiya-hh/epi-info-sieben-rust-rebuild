@@ -10,6 +10,7 @@ pub mod date;
 pub mod db;
 pub mod edp7;
 pub mod excel;
+pub mod files;
 pub mod mdb;
 pub mod open;
 pub mod postgres_security;

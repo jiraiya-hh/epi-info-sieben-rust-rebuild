@@ -392,24 +392,18 @@ pub(crate) fn display_controls(ui: &mut egui::Ui) {
 			.clicked()
 		{
 			ui.ctx().set_theme(theme);
-			if let Some(dir) = crate::settings::dir() {
-				let _ = std::fs::create_dir_all(&dir)
-					.and_then(|_| std::fs::write(dir.join("theme"), key));
-			}
+			crate::settings::remember("theme", key);
 		}
 	}
 	let mut high =
 		ui.ctx().data(|d| d.get_temp(egui::Id::unique("high-contrast")).unwrap_or(false));
 	if ui.checkbox(&mut high, tr("High contrast")).changed() {
 		apply_contrast(ui.ctx(), high);
-		if let Some(dir) = crate::settings::dir() {
-			let path = dir.join("high-contrast");
-			if high {
-				let _ = std::fs::create_dir_all(&dir)
-					.and_then(|_| std::fs::write(path, ""));
-			} else {
-				let _ = std::fs::remove_file(path);
-			}
+		if high {
+			crate::settings::remember("high-contrast", "");
+		} else if let Some(dir) = crate::settings::dir() {
+			let gone = epi_data::files::remove_if_there(&dir.join("high-contrast"));
+			epi_data::files::report("remember this choice", gone);
 		}
 	}
 	ui.separator();
@@ -453,22 +447,12 @@ pub fn date_order(ctx: &egui::Context) -> epi_data::DateOrder {
 fn set_date_order(ctx: &egui::Context, o: epi_data::DateOrder) {
 	ctx.data_mut(|d| d.insert_temp(egui::Id::unique("date-order"), o));
 	epi_data::date::set_typing(o);
-	let Some(dir) = crate::settings::dir() else { return };
-	let saved = std::fs::create_dir_all(&dir)
-		.and_then(|_| std::fs::write(dir.join("date-order"), o.name()));
-	if let Err(err) = saved {
-		eprintln!("Could not remember the date order: {err}");
-	}
+	crate::settings::remember("date-order", o.name());
 }
 
 /// Keep the chosen text size for next time (settings/text-size).
 fn remember_text_size(name: &str) {
-	let Some(dir) = crate::settings::dir() else { return };
-	let saved = std::fs::create_dir_all(&dir)
-		.and_then(|_| std::fs::write(dir.join("text-size"), name));
-	if let Err(err) = saved {
-		eprintln!("Could not remember text size: {err}");
-	}
+	crate::settings::remember("text-size", name);
 }
 
 /// `--font-sample`: titles, body text in several scripts, and a column of

@@ -230,7 +230,9 @@ impl Street {
 		let (tx, rx) = mpsc::channel();
 		std::thread::spawn(move || {
 			let [x0, y0, x1, y1] = area;
-			let _ = tx.send(epi_map::tiles::background((x0, y0, x1, y1), width_px));
+			let tiles = epi_map::tiles::background((x0, y0, x1, y1), width_px);
+			// fails only when the map was closed meanwhile: nobody is waiting
+			tx.send(tiles).ok();
 		});
 		self.loading = Some(rx);
 	}

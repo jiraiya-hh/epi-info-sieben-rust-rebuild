@@ -19,7 +19,7 @@ pub fn install(program: &'static str) {
 	let before = std::panic::take_hook();
 	std::panic::set_hook(Box::new(move |info| {
 		let location = info.location().map(|loc| loc.to_string()).unwrap_or_default();
-		let _ = write(program, &location);
+		epi_data::files::report("write the crash log", write(program, &location));
 		before(info);
 	}));
 }

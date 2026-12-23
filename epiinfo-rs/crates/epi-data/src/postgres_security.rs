@@ -9,7 +9,7 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
 use std::collections::HashMap;
 use std::net::{IpAddr, ToSocketAddrs};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +77,7 @@ pub fn saved_address(address: &str) -> String {
 }
 
 /// Format an address for persistence, recording the effective security mode.
+/// One whose security cannot be read is kept as written: opening it says why.
 pub fn stored_address(address: &str) -> String {
 	let address = saved_address(address);
 	if crate::db::is_url(&address) {
@@ -222,16 +223,17 @@ type HostLookups = HashMap<String, (Instant, Vec<IpAddr>)>;
 // Address controls redraw often. The connection itself uses a fresh lookup.
 fn cached_host(name: &str) -> Vec<IpAddr> {
 	static LOOKUPS: LazyLock<Mutex<HostLookups>> = LazyLock::new(Default::default);
-	if let Ok(mut cache) = LOOKUPS.lock() {
-		cache.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(15));
-		if let Some((_, addresses)) = cache.get(name) {
+	// a lookup that stopped half-way leaves the cache usable
+	let cache = || LOOKUPS.lock().unwrap_or_else(PoisonError::into_inner);
+	{
+		let mut known = cache();
+		known.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(15));
+		if let Some((_, addresses)) = known.get(name) {
 			return addresses.clone();
 		}
 	}
 	let addresses = resolve_host(name);
-	if let Ok(mut cache) = LOOKUPS.lock() {
-		cache.insert(name.to_owned(), (Instant::now(), addresses.clone()));
-	}
+	cache().insert(name.to_owned(), (Instant::now(), addresses.clone()));
 	addresses
 }
 

@@ -219,7 +219,7 @@ fn survey_options(args: &[String]) -> (Vec<String>, Option<epi_analysis::complex
 	}
 	if psu.is_none() {
 		if let Some(w) = &weight {
-			let _ = COUNT_WEIGHT.set(w.clone());
+			COUNT_WEIGHT.get_or_init(|| w.clone());
 		}
 	}
 	(rest, psu.map(|psu| epi_analysis::complex::SurveySpec { psu, strata, weight }))
@@ -493,7 +493,7 @@ fn km_cmd(args: &[String]) -> ExitCode {
 			"--by" => by = it.next().cloned(),
 			"--weight" => {
 				if let Some(w) = it.next() {
-					let _ = COUNT_WEIGHT.set(w.clone());
+					COUNT_WEIGHT.get_or_init(|| w.clone());
 				}
 			}
 			v => vars.push(v.to_string()),

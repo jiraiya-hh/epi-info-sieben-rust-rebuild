@@ -23,7 +23,9 @@ pub fn setup() -> Option<PathBuf> {
 /// Make `data` the place for everything (also used by tests).
 pub fn use_folder(data: &Path) -> PathBuf {
 	for sub in ["", "settings", "cache", "temp"] {
-		let _ = std::fs::create_dir_all(data.join(sub));
+		// a write-protected stick: each later save says it failed, too
+		let made = std::fs::create_dir_all(data.join(sub));
+		epi_data::files::report("make the portable Data folder", made);
 	}
 	// before any other thread starts: setting the environment is safe here
 	std::env::set_var("EPIINFO_HOME", data);

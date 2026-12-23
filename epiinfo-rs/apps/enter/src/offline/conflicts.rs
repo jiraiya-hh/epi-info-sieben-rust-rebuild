@@ -27,13 +27,21 @@ impl App {
 		let interval = Duration::from_secs(5);
 		if self.offline.review.checked_at.is_none_or(|at| at.elapsed() >= interval) {
 			self.offline.review.checked_at = Some(Instant::now());
-			self.offline.review.can_manage =
-				entry.project.can_manage_offline().unwrap_or(false);
-			if self.offline.review.can_manage {
-				self.offline.review.count = entry
-					.project
-					.conflict_count(&entry.form)
-					.unwrap_or(self.offline.review.count);
+			let found = entry.project.can_manage_offline().and_then(|manage| {
+				let count =
+					if manage { entry.project.conflict_count(&entry.form)? } else { 0 };
+				Ok((manage, count))
+			});
+			// after an error: as it was at the last check
+			match found {
+				Ok((manage, count)) => {
+					self.offline.review.can_manage = manage;
+					self.offline.review.count = count;
+				}
+				Err(err) => {
+					self.status =
+						format!("The server could not be checked for conflicts: {err}")
+				}
 			}
 		}
 		ui.ctx().request_repaint_after(interval);

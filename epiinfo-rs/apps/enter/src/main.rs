@@ -94,14 +94,13 @@ fn read_template(p: &Path) -> Result<ei7_template::Ei7Template, String> {
 fn keep_ei7_code(e: &mut model::Entry, t: &ei7_template::Ei7Template) -> String {
 	let mut note = String::new();
 	if !t.check_code.trim().is_empty() {
-		let code = e.project.foreign_check_code(&e.form).unwrap_or_default();
-		let joined =
-			format!("{}\n{}", code.trim_end(), t.check_code).trim_start().to_string();
-		note = match e
-			.project
-			.write_foreign_check_code(&e.form, &joined)
-			.and_then(|()| e.reload())
-		{
+		// the form's own code must be read first: writing without it would lose it
+		let added = e.project.foreign_check_code(&e.form).and_then(|code| {
+			let joined = format!("{}\n{}", code.trim_end(), t.check_code);
+			e.project.write_foreign_check_code(&e.form, joined.trim_start())?;
+			e.reload()
+		});
+		note = match added {
 			Ok(()) => ". Its check code was added".into(),
 			Err(err) => format!(". Its check code could not be added: {err}"),
 		};
@@ -110,6 +109,32 @@ fn keep_ei7_code(e: &mut model::Entry, t: &ei7_template::Ei7Template) -> String 
 		note.push_str(&format!(". {}", t.notes.join(" ")));
 	}
 	note
+}
+
+/// The form that opens this visit form, with the child's values.
+fn child_of_visit(e: &Entry, parent: &str) -> Result<(epi_data::project::Form, model::Buffer), String> {
+	let opens = |f: &epi_data::project::Form| {
+		f.fields.iter().any(|x| x.def.related.as_deref() == Some(e.form.name.as_str()))
+	};
+	for name in e.project.form_names().map_err(|x| x.to_string())? {
+		let form = e.project.form(&name).map_err(|x| x.to_string())?;
+		if opens(&form) {
+			let values = model::load(&e.project, &form, parent).map_err(|x| x.to_string())?;
+			return Ok((form, values));
+		}
+	}
+	Err("the child's form was not found".into())
+}
+
+/// The related form that holds this child's visits, if there is one.
+fn visit_form(e: &Entry) -> Result<Option<epi_data::project::Form>, String> {
+	for name in e.form.fields.iter().filter_map(|f| f.def.related.as_deref()) {
+		let form = e.project.form(name).map_err(|x| x.to_string())?;
+		if growth::fits(&form) {
+			return Ok(Some(form));
+		}
+	}
+	Ok(None)
 }
 
 /// Bring in records: the copy and what each choice would do.
@@ -488,7 +513,14 @@ impl App {
 						epi_ui::recent::add(&self.resolved());
 					}
 				}
-				self.forms = p.form_names().unwrap_or_default();
+				self.forms = match p.form_names() {
+					Ok(forms) => forms,
+					Err(err) => {
+						self.entry = None;
+						self.status = format!("The project's forms could not be listed: {err}");
+						return;
+					}
+				};
 				let pick = form
 					.map(str::to_string)
 					.or_else(|| self.forms.first().cloned());
@@ -588,11 +620,17 @@ impl App {
 				self.status = format!("Could not open {target}: {err}");
 				self.trail.clear();
 				// reopen the parent so nothing is lost
-				if let Ok(p) = Project::open(&self.resolved()) {
-					self.open_form_in(p, &back.form);
-					if let Some(pe) = &mut self.entry {
-						pe.adopt_globals(&globals);
+				match Project::open(&self.resolved()) {
+					Ok(p) => {
+						self.open_form_in(p, &back.form);
+						if let Some(pe) = &mut self.entry {
+							pe.adopt_globals(&globals);
+						}
 					}
+					Err(err) => self.status.push_str(&format!(
+						". {} could not be opened again: {err}",
+						back.form
+					)),
 				}
 			}
 		}
@@ -607,10 +645,15 @@ impl App {
 		let globals = e.globals();
 		match Entry::open_with(e.project, &b.form, b.parent) {
 			Ok(mut p) => {
-				let _ = p.go_to_id(&b.record);
+				let moved = p.go_to_id(&b.record);
 				p.adopt_globals(&globals);
-				self.status =
-					format!("Back to {}. {}", p.form.name, p.position_text());
+				self.status = match moved {
+					Ok(_) => format!("Back to {}. {}", p.form.name, p.position_text()),
+					Err(err) => format!(
+						"Back to {}, but not to the record you left: {err}",
+						p.form.name
+					),
+				};
 				self.entry = Some(p);
 			}
 			Err(err) => self.status = format!("Could not go back: {err}"),
@@ -777,9 +820,7 @@ impl App {
 				Leave::Open(what, extra) => self.launch_in(&what, &extra),
 				Leave::Design => {
 					self.mode = Mode::Design;
-					if let Some(e) = &mut self.entry {
-						let _ = e.reload();
-					}
+					self.reload_entry();
 				}
 			}
 		}
@@ -870,8 +911,8 @@ impl App {
 				if matches!(c, Confirm::Form(_)) {
 					// open another form of the project, if any
 					self.open_project(None);
-				} else if let Some(e) = &mut self.entry {
-					let _ = e.reload();
+				} else {
+					self.reload_entry();
 				}
 			}
 			Err(err) => self.status = format!("Problem: {err}"),
@@ -1024,9 +1065,24 @@ impl App {
 			return;
 		}
 		// entering → design: keep what was typed; design → entry: pick up changes
-		if let Some(e) = &mut self.entry {
-			let _ = e.reload();
+		self.reload_entry();
+	}
+
+	/// Read the open form again. If that fails, the old one stays and the
+	/// status line says so, after what it already says.
+	fn reload_entry(&mut self) {
+		if let Some(Err(err)) = self.entry.as_mut().map(Entry::reload) {
+			self.add_status(&format!(
+				"The form could not be read again, so what is shown may be old: {err}"
+			));
 		}
+	}
+
+	fn add_status(&mut self, more: &str) {
+		if !self.status.is_empty() {
+			self.status.push_str(". ");
+		}
+		self.status.push_str(more);
 	}
 
 	/// "Back to" the record that opened this child form, if any. True
@@ -1167,7 +1223,8 @@ impl App {
 	fn backup_dir(&self) -> PathBuf {
 		let here = std::env::current_dir().unwrap_or_default();
 		let dir = epi_data::resolve(&here, "~/Documents/EpiInfo/Backups");
-		let _ = std::fs::create_dir_all(&dir);
+		// the backup itself then fails, too, and says so in the window
+		epi_data::files::report("make the Backups folder", std::fs::create_dir_all(&dir));
 		dir
 	}
 
@@ -1281,7 +1338,6 @@ impl App {
 			e.project.backup_to(&backup)?;
 			e.project.merge_with(&other, ask.update)
 		});
-		let _ = e.reload();
 		self.notice = Some(match result {
 			Ok(r) => format!(
 				"{}.\n\nA copy from before was kept: {}",
@@ -1290,6 +1346,7 @@ impl App {
 			),
 			Err(err) => format!("Nothing brought in: {err}"),
 		});
+		self.reload_entry();
 		self.refresh_offline();
 	}
 
@@ -1467,12 +1524,20 @@ Backup file: {}",
 		if epi_data::db::is_url(&self.path) || e.records.is_empty() {
 			return;
 		}
+		let mut problem = None;
 		let age = *self.backup_age.get_or_insert_with(|| {
 			let now = std::time::SystemTime::now()
 				.duration_since(std::time::UNIX_EPOCH)
 				.map_or(0, |d| d.as_secs() as i64);
-			e.project.last_backup().ok().flatten().map(|t| (now - t.seconds) / 86_400)
+			let last = e.project.last_backup().unwrap_or_else(|err| {
+				problem = Some(format!("The last backup's date could not be read: {err}"));
+				None
+			});
+			last.map(|t| (now - t.seconds) / 86_400)
 		});
+		if let Some(problem) = problem {
+			self.status = problem;
+		}
 		let text = match age {
 			Some(d) if d < 7 => return,
 			Some(d) => tr("Last backup: {d} days ago.").replace("{d}", &d.to_string()),
@@ -1701,45 +1766,17 @@ Backup file: {}",
 		let Some(e) = &self.entry else { return };
 		let plan = match e.parent.as_deref() {
 			// on a visit: the child is the parent record
-			Some(parent) => e
-				.project
-				.form_names()
-				.unwrap_or_default()
-				.iter()
-				.filter_map(|name| e.project.form(name).ok())
-				.find(|f| {
-					f.fields.iter().any(|x| {
-						x.def.related.as_deref() == Some(&e.form.name)
-					})
-				})
-				.map_or_else(
-					|| Err("the child's form was not found".to_string()),
-					|child| {
-						let values =
-							model::load(&e.project, &child, parent)
-								.unwrap_or_default();
-						growth::plan(
-							&child,
-							&values,
-							Some(parent),
-							Some(&e.form),
-						)
-					},
-				),
-			None => {
-				let visits =
-					e.form.fields
-						.iter()
-						.filter_map(|f| f.def.related.as_deref())
-						.filter_map(|name| e.project.form(name).ok())
-						.find(growth::fits);
+			Some(parent) => child_of_visit(e, parent).and_then(|(child, values)| {
+				growth::plan(&child, &values, Some(parent), Some(&e.form))
+			}),
+			None => visit_form(e).and_then(|visits| {
 				growth::plan(
 					&e.form,
 					&e.buf,
 					e.current_id().as_deref(),
 					visits.as_ref(),
 				)
-			}
+			}),
 		};
 		let p = match plan {
 			Ok(p) => p,
@@ -1822,7 +1859,7 @@ Backup file: {}",
 		match typing {
 			Some(e) => {
 				if self.kept.as_ref() != Some(&e.buf) {
-					recovery::keep(&recovery::Pending {
+					let kept = recovery::keep(&recovery::Pending {
 						project: self.open_path.clone(),
 						form: e.form.name.clone(),
 						record: match e.at {
@@ -1842,14 +1879,25 @@ Backup file: {}",
 							})
 							.collect(),
 					});
+					if let Err(err) = kept {
+						self.status = format!("What you type is not protected if the computer stops ({err}). Save this record soon.");
+					}
 					self.kept = Some(e.buf.clone());
 				}
 			}
 			None => {
 				if self.kept.take().is_some() {
-					recovery::clear();
+					self.clear_recovery();
 				}
 			}
+		}
+	}
+
+	/// The recovery copy is not needed any more. One that stays would be
+	/// offered again next time, so say it.
+	fn clear_recovery(&mut self) {
+		if let Err(err) = recovery::clear() {
+			self.add_status(&format!("The recovery copy could not be removed: {err}"));
 		}
 	}
 
@@ -1872,7 +1920,7 @@ Backup file: {}",
 				"The form {} is not in this project any more; the record could not be restored.",
 				p.form
 			);
-			recovery::clear();
+			self.clear_recovery();
 			return;
 		}
 		// the record itself; if it was removed meanwhile, as a new one
@@ -1929,7 +1977,7 @@ Backup file: {}",
 			self.restore();
 		} else if discard {
 			self.offer = None;
-			recovery::clear();
+			self.clear_recovery();
 			self.status = "Discarded the unsaved record from last time.".into();
 		}
 	}
@@ -2246,7 +2294,13 @@ Backup file: {}",
 			return;
 		}
 		let Some(e) = &self.entry else { return };
-		let rules = e.project.rules(&e.form).unwrap_or_default();
+		let rules = match e.project.rules(&e.form) {
+			Ok(rules) => rules,
+			Err(err) => {
+				self.status = format!("Not printed: the form's rules could not be read: {err}");
+				return;
+			}
+		};
 		let project = std::path::Path::new(&self.path)
 			.file_stem()
 			.map(|s| s.to_string_lossy().to_string())
@@ -2254,8 +2308,16 @@ Backup file: {}",
 		let mut recs: Vec<(String, Vec<String>)> = Vec::new();
 		if all {
 			for (k, r) in e.records.iter().enumerate().filter(|(_, r)| !r.deleted) {
-				if let Ok(v) = model::load(&e.project, &e.form, &r.global_id) {
-					recs.push((format!("Record {}", k + 1), v));
+				// a record left out must not go unseen: print all or say why not
+				match model::load(&e.project, &e.form, &r.global_id) {
+					Ok(v) => recs.push((format!("Record {}", k + 1), v)),
+					Err(err) => {
+						self.status = format!(
+							"Not printed: record {} could not be read: {err}",
+							k + 1
+						);
+						return;
+					}
 				}
 			}
 		} else {
@@ -2276,10 +2338,7 @@ Backup file: {}",
 			&std::env::current_dir().unwrap_or_default(),
 			&format!("~/Documents/EpiInfo/{}-{}-{which}.html", project, e.form.name),
 		);
-		if let Some(dir) = out.parent() {
-			let _ = std::fs::create_dir_all(dir);
-		}
-		self.status = match std::fs::write(
+		self.status = match epi_data::files::write_file(
 			&out,
 			printform::html_records(&project, &e.form, &rules, &recs),
 		) {
@@ -2656,10 +2715,12 @@ Backup file: {}",
 		} else {
 			Self::server_fields(ui, &mut self.server);
 			if let Some(updated) = epi_ui::postgres::controls(ui, &self.server.url()) {
-				if let Ok(options) = epi_data::postgres_security::security(&updated)
-				{
-					self.server.security = Some(options.mode);
-					self.server.certificate = options.certificate;
+				match epi_data::postgres_security::security(&updated) {
+					Ok(options) => {
+						self.server.security = Some(options.mode);
+						self.server.certificate = options.certificate;
+					}
+					Err(err) => self.status = format!("Security not changed: {err}"),
 				}
 			}
 		}
@@ -2859,8 +2920,11 @@ Backup file: {}",
 		let Some(e) = &mut self.entry else { return };
 		let d = &mut self.designer;
 		// keep the form list current (new forms appear at once)
-		if let Ok(f) = e.project.form_names() {
-			self.forms = f;
+		match e.project.form_names() {
+			Ok(forms) => self.forms = forms,
+			Err(err) => {
+				d.message = format!("The project's forms could not be listed: {err}")
+			}
 		}
 		// one side panel at a time: while Properties is open the page gets
 		// the outline's room (the canvas is where the work is)
@@ -4298,7 +4362,7 @@ impl App {
 				Ok(child) if launch.wait => self.running = Some(child),
 				Ok(mut child) => {
 					std::thread::spawn(move || {
-						let _ = child.wait();
+						epi_data::files::report("wait for the program", child.wait());
 					});
 				}
 				Err(err) => self.status = format!("EXECUTE: {err}"),
@@ -4658,6 +4722,11 @@ impl App {
 				self.backup_reminder(ui);
 			}
 		});
+		let problems =
+			self.entry.as_mut().map(|e| std::mem::take(&mut e.problems)).unwrap_or_default();
+		for problem in problems {
+			self.add_status(&problem);
+		}
 		egui::Panel::bottom("status").show(ui, |ui| {
 			ui.label(egui::RichText::new(&self.status).weak());
 		});
@@ -4708,13 +4777,16 @@ impl App {
 /// `--check-code`: the Check Code window open (for screenshots).
 fn open_check_code(app: &mut App, open: bool) {
 	let Some(e) = app.entry.as_ref().filter(|_| open) else { return };
-	if let Ok(code) = e.project.foreign_check_code(&e.form) {
-		app.designer.check_code = Some(checkcode_edit::Editor::new(
-			e.form.view_id,
-			code,
-			checkcode::Scope::Form,
-			checkcode::When::After,
-		));
+	match e.project.foreign_check_code(&e.form) {
+		Ok(code) => {
+			app.designer.check_code = Some(checkcode_edit::Editor::new(
+				e.form.view_id,
+				code,
+				checkcode::Scope::Form,
+				checkcode::When::After,
+			));
+		}
+		Err(err) => app.status = format!("Could not open Check Code: {err}"),
 	}
 }
 

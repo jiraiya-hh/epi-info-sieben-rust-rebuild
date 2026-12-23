@@ -137,7 +137,9 @@ impl FileWindow {
 		std::thread::spawn(move || {
 			let got = pick(d.set_title(&title).set_directory(start));
 			if let Some(p) = got {
-				let _ = tx.send((tag, p));
+				if tx.send((tag, p)).is_err() {
+					return; // that window has closed: nobody is waiting
+				}
 			}
 			ctx.request_repaint();
 		});

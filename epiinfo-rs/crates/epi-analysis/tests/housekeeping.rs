@@ -206,6 +206,21 @@ fn typeout_formatting_styles_html_and_keeps_plain_text() {
 	assert_eq!(out[1].html, "Plain<BR/>");
 }
 
+/// An output file that cannot be written stops the program at that line: the
+/// user must not find half a report later.
+#[test]
+fn routeout_that_cannot_write_says_so() {
+	let temp = tmp();
+	let dir = temp.path();
+	std::fs::write(dir.join("a.csv"), "Age\n1\n").unwrap();
+	std::fs::create_dir(dir.join("report.txt")).unwrap();
+	let mut s = epi_analysis::program::Session::new(dir);
+	let program = "READ {a.csv}\nROUTEOUT {report.txt} APPEND\nFREQ Age\n";
+	let err = s.run(&epi_analysis::program::parse(program).unwrap()).unwrap_err();
+	assert!(err.message.starts_with("ROUTEOUT: could not write"), "{}", err.message);
+	assert!(!s.output.contains("FREQ"), "stopped before the next command");
+}
+
 #[test]
 fn routeout_header_typeout_runpgm_quit() {
 	let temp = tmp();

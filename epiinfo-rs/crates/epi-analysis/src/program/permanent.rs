@@ -8,23 +8,7 @@ use epi_data::{Date, DateTime};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// The folder small per-user files live in: the portable app's Data/settings,
-/// else the system settings folder (the same logic as epi-ui's settings).
-pub fn settings_dir() -> Option<PathBuf> {
-	Some(if let Some(h) = std::env::var_os("EPIINFO_HOME").filter(|x| !x.is_empty()) {
-		PathBuf::from(h).join("settings")
-	} else if cfg!(windows) {
-		PathBuf::from(std::env::var_os("APPDATA")?).join("EpiInfo-rs")
-	} else if cfg!(target_os = "macos") {
-		PathBuf::from(std::env::var_os("HOME")?)
-			.join("Library/Application Support/EpiInfo-rs")
-	} else {
-		match std::env::var_os("XDG_CONFIG_HOME").filter(|x| !x.is_empty()) {
-			Some(c) => PathBuf::from(c).join("epiinfo-rs"),
-			None => PathBuf::from(std::env::var_os("HOME")?).join(".config/epiinfo-rs"),
-		}
-	})
-}
+pub use epi_data::files::settings_dir;
 
 pub fn permanent_file() -> Option<PathBuf> {
 	settings_dir().map(|d| d.join("permanent-variables.json"))
