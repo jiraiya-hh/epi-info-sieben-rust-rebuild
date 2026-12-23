@@ -27,6 +27,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   it opens at the error.
 - MEANS takes fewer lines on the screen: the mean on one, the median on the
   next, then the total, the variance and the normality test.
+- A wide result (LIST of many columns) slides to the right without jumping
+  back, and can be dragged with the mouse.
 - The offline manual has the new Oswego lesson.
 
 ## Release notes for 0.2.4

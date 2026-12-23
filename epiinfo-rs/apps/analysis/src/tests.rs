@@ -447,3 +447,134 @@ fn a_changed_program_opens_at_its_first_new_line() {
 	assert_eq!(block_to_show(Opens::AtLine(9), &results), Some(6));
 	assert_eq!(block_to_show(Opens::Top, &results), None);
 }
+
+/// How far the wide result has moved to the left, frame by frame.
+fn wide_positions(
+	ctx: &egui::Context,
+	app: &mut App,
+	clock: &mut f64,
+	steps: &[Vec<egui::Event>],
+) -> Vec<f32> {
+	fn left(shape: &egui::Shape) -> Option<f32> {
+		match shape {
+			egui::Shape::Text(t) if t.galley.text().contains("WIDE1") => Some(t.pos.x),
+			egui::Shape::Vec(all) => all.iter().find_map(left),
+			_ => None,
+		}
+	}
+	let mut at = Vec::new();
+	for events in steps {
+		*clock += 0.02;
+		let input = egui::RawInput {
+			screen_rect: Some(egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(1000.0, 600.0),
+			)),
+			time: Some(*clock),
+			events: events.clone(),
+			..Default::default()
+		};
+		let mut out = ctx.run_ui(input, |ui| app.output_panel(ui));
+		out.textures_delta.clear();
+		at.extend(out.shapes.iter().find_map(|s| left(&s.shape)));
+	}
+	at
+}
+
+/// A result of 60 lines and 39 columns, or longer.
+fn wide_app(lines: usize) -> App {
+	let mut text = String::new();
+	for r in 0..lines {
+		for c in 1..40 {
+			let cell = if r == 0 { format!("WIDE{c}") } else { format!("{r}.{c}") };
+			text += &format!("{cell:<12}");
+		}
+		text.push('\n');
+	}
+	let mut app = App::new(None, None);
+	app.output.push(Block::Text(text));
+	app
+}
+
+fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+	egui::Event::PointerButton {
+		pos,
+		button: egui::PointerButton::Primary,
+		pressed,
+		modifiers: egui::Modifiers::NONE,
+	}
+}
+
+/// It is drawn in every frame and only ever goes further to the left.
+fn slides(at: &[f32], frames: usize) {
+	assert_eq!(at.len(), frames, "gone from some frames: {at:?}");
+	assert!(at.windows(2).all(|w| w[1] <= w[0] + 0.5), "it jumps back: {at:?}");
+	assert!(at[0] - at[at.len() - 1] > 100.0, "it does not move: {at:?}");
+}
+
+#[test]
+fn a_wide_result_follows_the_mouse() {
+	use egui::Event::PointerMoved;
+	// drawn whole, in parts, and in parts of which some are off screen
+	for lines in [20, 60, 900] {
+		let (ctx, mut app, mut clock) = (egui::Context::default(), wide_app(lines), 0.0);
+		wide_positions(&ctx, &mut app, &mut clock, &vec![vec![]; 5]);
+		let from = egui::pos2(700.0, 150.0);
+		let mut steps = vec![
+			vec![PointerMoved(from)],
+			vec![PointerMoved(from)],
+			vec![button(from, true)],
+		];
+		steps.extend((1..=40)
+			.map(|k| vec![PointerMoved(from - egui::vec2(15.0 * k as f32, 0.0))]));
+		let at = wide_positions(&ctx, &mut app, &mut clock, &steps);
+		slides(&at, steps.len());
+		let moved = at[0] - at[at.len() - 1];
+		assert!((moved - 600.0).abs() < 20.0, "600 to the left, not {moved}");
+	}
+}
+
+#[test]
+fn a_wide_result_follows_shift_and_wheel() {
+	for lines in [20, 60, 900] {
+		let (ctx, mut app, mut clock) = (egui::Context::default(), wide_app(lines), 0.0);
+		let mut steps = vec![vec![egui::Event::PointerMoved(egui::pos2(500.0, 150.0))]; 5];
+		for _ in 0..8 {
+			steps.push(vec![egui::Event::MouseWheel {
+				unit: egui::MouseWheelUnit::Line,
+				delta: egui::vec2(0.0, -1.0),
+				phase: egui::TouchPhase::Move,
+				source: egui::MouseWheelSource::Wheel,
+				modifiers: egui::Modifiers::SHIFT,
+			}]);
+			steps.extend(vec![vec![]; 3]);
+		}
+		slides(&wide_positions(&ctx, &mut app, &mut clock, &steps), steps.len());
+	}
+}
+
+/// The bar under the result: found by trying, as its place depends on the style.
+#[test]
+fn a_wide_result_follows_its_scroll_bar() {
+	use egui::Event::PointerMoved;
+	let moves = (330..420).step_by(4).any(|y| {
+		let (ctx, mut app, mut clock) = (egui::Context::default(), wide_app(60), 0.0);
+		wide_positions(&ctx, &mut app, &mut clock, &vec![vec![]; 5]);
+		let from = egui::pos2(80.0, y as f32);
+		let mut steps = vec![
+			vec![PointerMoved(from)],
+			vec![PointerMoved(from)],
+			vec![button(from, true)],
+		];
+		steps.extend((1..=20)
+			.map(|k| vec![PointerMoved(from + egui::vec2(10.0 * k as f32, 0.0))]));
+		let at = wide_positions(&ctx, &mut app, &mut clock, &steps);
+		// to the right on the bar, so the result goes to the left
+		let bar = at.last().is_some_and(|last| at[0] - last > 100.0);
+		if bar {
+			slides(&at, steps.len());
+		}
+		bar
+	});
+	assert!(moves, "no scroll bar found under the result");
+}

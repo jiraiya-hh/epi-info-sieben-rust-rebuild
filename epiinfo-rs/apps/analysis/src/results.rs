@@ -536,10 +536,7 @@ pub(super) fn timing_option(ui: &mut egui::Ui, status: &mut String) {
 /// Shift+wheel to move sideways, instead of hunting for the bar under
 /// thousands of rows. Narrow results stay as plain text.
 pub(super) fn wide_or_plain_text(ui: &mut egui::Ui, t: &str) {
-	let char_w = ui
-		.fonts_mut(|f| f.glyph_width(&egui::TextStyle::Monospace.resolve(ui.style()), '0'));
-	let widest = t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 * char_w;
-	if widest <= ui.available_width() {
+	if text_width(ui, t) <= ui.available_width() {
 		mono_text(ui, t);
 		return;
 	}
@@ -554,12 +551,21 @@ pub(super) fn wide_or_plain_text(ui: &mut egui::Ui, t: &str) {
 			.id_salt(("wide-result", t.as_ptr() as usize))
 			.max_height(height)
 			.auto_shrink([false, true])
+			// by default only a touch screen drags the contents
+			.scroll_source(egui::containers::scroll_area::ScrollSource::ALL)
 			.show(ui, |ui| {
 				// plain text here, so a drag moves the result instead of selecting
 				ui.style_mut().interaction.selectable_labels = false;
 				mono_text(ui, t);
 			});
 	});
+}
+
+/// How wide the longest line of monospace text is.
+fn text_width(ui: &egui::Ui, t: &str) -> f32 {
+	let char_w = ui
+		.fonts_mut(|f| f.glyph_width(&egui::TextStyle::Monospace.resolve(ui.style()), '0'));
+	t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 * char_w
 }
 
 /// Monospace output. A long result (a LIST of every record) is drawn
@@ -587,11 +593,14 @@ pub(super) fn mono_text(ui: &mut egui::Ui, t: &str) {
 			let (chunk, tail) = rest.split_at(end);
 			rest = tail.strip_prefix('\n').unwrap_or(tail);
 			let h = chunk.split('\n').count() as f32 * row;
-			let place = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, h));
-			if ui.is_rect_visible(place) {
+			// Up and down only: moved to the right, a part is still on screen
+			// though its left edge is not. A part not drawn keeps its width
+			// too, or the result would jump back to the left.
+			let top = ui.cursor().min.y;
+			if ui.clip_rect().y_range().intersects(egui::Rangef::new(top, top + h)) {
 				label(ui, chunk);
 			} else {
-				ui.allocate_space(egui::vec2(1.0, h));
+				ui.allocate_space(egui::vec2(text_width(ui, chunk), h));
 			}
 		}
 	});
