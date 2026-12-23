@@ -13,6 +13,7 @@ url = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 eframe.workspace = true
+image.workspace = true
 egui_extras = { workspace = true, features = ["svg"] }
 rfd.workspace = true
 epi-data.workspace = true

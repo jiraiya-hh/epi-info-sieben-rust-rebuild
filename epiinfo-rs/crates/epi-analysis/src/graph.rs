@@ -254,6 +254,33 @@ fn clock_bins(
 	))
 }
 
+/// The columns of a graph and the records that have a value in each.
+struct Chosen<'a> {
+	c: &'a epi_data::Column,
+	rows: Vec<usize>,
+	missing: u64,
+}
+
+fn chosen<'a>(
+	data: &'a Dataset,
+	var: &str,
+	by: Option<&str>,
+) -> Result<Chosen<'a>, GraphError> {
+	let column = |name: &str| {
+		data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()))
+	};
+	let c = column(var)?;
+	let byc = by.map(column).transpose()?;
+	let rows: Vec<usize> = (0..data.rows())
+		.filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i)))
+		.collect();
+	let missing = (data.rows() - rows.len()) as u64;
+	if rows.is_empty() {
+		return Err(GraphError::NoData);
+	}
+	Ok(Chosen { c, rows, missing })
+}
+
 /// Epidemic curve of `var`, optionally stacked by `by`. Without an
 /// interval: 1 day for dates; for date-times 1 hour when the records span
 /// under 3 days, else 1 day; 1 for numbers.
@@ -264,20 +291,7 @@ pub fn epi_curve(
 	interval: Option<Interval>,
 	start: Option<&str>,
 ) -> Result<Graph, GraphError> {
-	let c = data.column(var).ok_or_else(|| GraphError::NoSuchVariable(var.into()))?;
-	let byc = match by {
-		Some(b) => {
-			Some(data.column(b).ok_or_else(|| GraphError::NoSuchVariable(b.into()))?)
-		}
-		None => None,
-	};
-	let rows: Vec<usize> = (0..data.rows())
-		.filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i)))
-		.collect();
-	let missing = (data.rows() - rows.len()) as u64;
-	if rows.is_empty() {
-		return Err(GraphError::NoData);
-	}
+	let Chosen { c, rows, missing } = chosen(data, var, by)?;
 	// each value in seconds (dates, date-times) or as a number
 	let (vals, is_time): (Vec<f64>, bool) = match &c.data {
 		ColumnData::Date(v) => (
@@ -360,20 +374,7 @@ pub fn columns(
 	by: Option<&str>,
 	stacked: bool,
 ) -> Result<Graph, GraphError> {
-	let c = data.column(var).ok_or_else(|| GraphError::NoSuchVariable(var.into()))?;
-	let byc = match by {
-		Some(b) => {
-			Some(data.column(b).ok_or_else(|| GraphError::NoSuchVariable(b.into()))?)
-		}
-		None => None,
-	};
-	let rows: Vec<usize> = (0..data.rows())
-		.filter(|&i| !c.data.is_missing(i) && byc.is_none_or(|b| !b.data.is_missing(i)))
-		.collect();
-	let missing = (data.rows() - rows.len()) as u64;
-	if rows.is_empty() {
-		return Err(GraphError::NoData);
-	}
+	let Chosen { c, rows, missing } = chosen(data, var, by)?;
 	let (cats, cat_of) = {
 		let mut levels: Vec<(Key, usize)> = Vec::new();
 		for &i in &rows {
@@ -488,7 +489,11 @@ fn box_group(name: String, mut values: Vec<f64>) -> epi_graph::BoxGroup {
 	epi_graph::BoxGroup { name, five, outliers }
 }
 
-pub fn box_plot(data: &Dataset, var: &str, by: Option<&str>) -> Result<Graph, GraphError> {
+/// The values of a number by group (all under the variable's own name
+/// without `by`), and how many records miss either.
+type Samples = std::collections::BTreeMap<String, Vec<f64>>;
+
+fn samples(data: &Dataset, var: &str, by: Option<&str>) -> Result<(Samples, u64), GraphError> {
 	let column = |name: &str| {
 		data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()))
 	};
@@ -496,7 +501,7 @@ pub fn box_plot(data: &Dataset, var: &str, by: Option<&str>) -> Result<Graph, Gr
 		return Err(GraphError::NotNumeric(var.into()));
 	};
 	let group = by.map(column).transpose()?;
-	let mut samples = std::collections::BTreeMap::<String, Vec<f64>>::new();
+	let mut samples = Samples::new();
 	let mut missing = 0;
 	for (i, value) in numbers.iter().enumerate() {
 		let label = group.map_or_else(|| Some(var.into()), |g| g.label(i));
@@ -509,6 +514,11 @@ pub fn box_plot(data: &Dataset, var: &str, by: Option<&str>) -> Result<Graph, Gr
 	if samples.is_empty() {
 		return Err(GraphError::NoData);
 	}
+	Ok((samples, missing))
+}
+
+pub fn box_plot(data: &Dataset, var: &str, by: Option<&str>) -> Result<Graph, GraphError> {
+	let (samples, missing) = samples(data, var, by)?;
 	let groups = samples.into_iter().map(|(name, values)| box_group(name, values)).collect();
 	let title = by.map_or_else(|| var.into(), |g| format!("{var} by {g}"));
 	Ok(Graph {
@@ -547,26 +557,7 @@ pub fn normal_qq(
 	var: &str,
 	by: Option<&str>,
 ) -> Result<(Vec<Chart>, u64), GraphError> {
-	let column = |name: &str| {
-		data.column(name).ok_or_else(|| GraphError::NoSuchVariable(name.into()))
-	};
-	let ColumnData::Number(numbers) = &column(var)?.data else {
-		return Err(GraphError::NotNumeric(var.into()));
-	};
-	let group = by.map(column).transpose()?;
-	let mut samples = std::collections::BTreeMap::<String, Vec<f64>>::new();
-	let mut missing = 0;
-	for (i, value) in numbers.iter().enumerate() {
-		let label = group.map_or_else(|| Some(var.into()), |g| g.label(i));
-		if let (Some(name), Some(value)) = (label, value.filter(|v| v.is_finite())) {
-			samples.entry(name).or_default().push(value);
-		} else {
-			missing += 1;
-		}
-	}
-	if samples.is_empty() {
-		return Err(GraphError::NoData);
-	}
+	let (samples, missing) = samples(data, var, by)?;
 	let charts = samples
 		.into_iter()
 		.map(|(name, values)| {

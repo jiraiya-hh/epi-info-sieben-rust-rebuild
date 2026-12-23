@@ -69,24 +69,34 @@ impl TwoByTwoPanel {
 
 		let width = ui.available_width();
 		if width >= INPUT_WIDTH + SPACE_L + result_width {
-			ui.scope(|ui| {
-				ui.spacing_mut().item_spacing.x = SPACE_L;
-				ui.horizontal_top(|ui| {
-					ui.vertical(|ui| {
-						ui.set_width(INPUT_WIDTH);
-						self.inputs(ui);
-					});
-					ui.vertical(|ui| {
-						ui.set_width(width - INPUT_WIDTH - SPACE_L);
-						self.result_zone(ui, export, menu_example);
-					});
-				});
-			});
+			ui.scope(|ui| self.side_by_side(ui, INPUT_WIDTH, export, menu_example));
 		} else {
 			self.inputs(ui);
 			ui.add_space(SPACE_L);
 			self.result_zone(ui, export, menu_example);
 		}
+	}
+
+	/// The inputs, `input_width` wide, with the results to their right.
+	fn side_by_side(
+		&mut self,
+		ui: &mut egui::Ui,
+		input_width: f32,
+		export: &mut ResultExport,
+		menu_example: bool,
+	) {
+		let width = ui.available_width();
+		ui.spacing_mut().item_spacing.x = SPACE_L;
+		ui.horizontal_top(|ui| {
+			ui.vertical(|ui| {
+				ui.set_width(input_width);
+				self.inputs(ui);
+			});
+			ui.vertical(|ui| {
+				ui.set_width(width - input_width - SPACE_L);
+				self.result_zone(ui, export, menu_example);
+			});
+		});
 	}
 
 	fn inputs(&mut self, ui: &mut egui::Ui) {

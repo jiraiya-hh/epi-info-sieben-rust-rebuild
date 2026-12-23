@@ -10,8 +10,6 @@ use eframe::egui;
 use epi_ui::icons::{self, Icon, Size};
 use epi_ui::lang::tr;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 /// A tool on the start window.
 struct Tool {
@@ -110,7 +108,7 @@ struct App {
 	/// The tools this window started while they run.
 	children: Vec<(&'static str, std::process::Child)>,
 	files: epi_ui::files::FileWindow,
-	shot: Option<Shot>,
+	shot: Option<epi_ui::shot::Shot>,
 	/// The Credits window is open.
 	credits: bool,
 	/// The text size (zoom) the window was last given room for.
@@ -118,14 +116,6 @@ struct App {
 	/// The text size of the last frame: the window's size is only known in
 	/// the new points one frame after a change.
 	seen: Option<f32>,
-}
-
-/// `--screenshot out.png`: save the window as PNG, quit.
-struct Shot {
-	path: PathBuf,
-	frames: u32,
-	requested: bool,
-	done: Arc<AtomicBool>,
 }
 
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
@@ -157,12 +147,7 @@ impl App {
 			started_at: None,
 			children: Vec::new(),
 			files: Default::default(),
-			shot: shot.map(|path| Shot {
-				path,
-				frames: 0,
-				requested: false,
-				done: Arc::new(AtomicBool::new(false)),
-			}),
+			shot: shot.map(epi_ui::shot::Shot::new),
 			credits: false,
 			sized: None,
 			seen: None,
@@ -199,38 +184,11 @@ impl App {
 	}
 
 	fn screenshot_step(&mut self, ctx: &egui::Context) {
-		let Some(shot) = &mut self.shot else { return };
-		if shot.done.load(Ordering::SeqCst) {
-			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-			return;
+		if let Some(shot) = &mut self.shot {
+			shot.step(ctx, 12, true);
 		}
-		shot.frames += 1;
-		if shot.frames >= 12 && !shot.requested {
-			shot.requested = true;
-			let (path, done, ctx2) =
-				(shot.path.clone(), shot.done.clone(), ctx.clone());
-			ctx.request_screenshot(move |img| {
-				let [w, h] = img.size;
-				let bytes: Vec<u8> =
-					img.pixels.iter().flat_map(|c| c.to_array()).collect();
-				match image::save_buffer(
-					&path,
-					&bytes,
-					w as u32,
-					h as u32,
-					image::ColorType::Rgba8,
-				) {
-					Ok(()) => eprintln!("saved {}", path.display()),
-					Err(e) => {
-						eprintln!("could not save {}: {e}", path.display())
-					}
-				}
-				done.store(true, Ordering::SeqCst);
-				ctx2.request_repaint();
-			});
-		}
-		ctx.request_repaint();
 	}
+
 
 	fn help_menu(&mut self, ui: &mut egui::Ui) {
 		ui.menu_button(tr("Help"), |ui| {
@@ -376,6 +334,24 @@ impl App {
 		});
 	}
 
+	/// "Open a project…", level with the middle of the name, not its top.
+	fn open_button(&mut self, ui: &mut egui::Ui) {
+		const TYPES: (&str, &[&str]) = (
+			"Epi Info project (.db, .mdb, .accdb, .prj)",
+			&["db", "mdb", "accdb", "prj"],
+		);
+		let name = ui.text_style_height(&egui::TextStyle::Heading);
+		let lift = ((name - ui.spacing().interact_size.y) / 2.0).max(0.0);
+		ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+			ui.add_space(lift);
+			let open = ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data"));
+			if open.clicked() {
+				let start = epi_ui::files::start_dir("");
+				self.files.show(ui.ctx(), "open", "Open a project", start, TYPES, None);
+			}
+		});
+	}
+
 	/// The start page inside its column.
 	fn home_column(&mut self, ui: &mut egui::Ui) {
 		let short = ui.available_height() < 440.0;
@@ -397,18 +373,7 @@ impl App {
 			});
 			// top right, level with the name
 			ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-				// level with the middle of the name, not its top
-				let lift = ((ui.text_style_height(&egui::TextStyle::Heading)
-					- ui.spacing().interact_size.y)
-					/ 2.0)
-					.max(0.0);
-				ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
-					ui.add_space(lift);
-				if ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data")).clicked() {
-					let ctx = ui.ctx().clone();
-					self.files.show(&ctx, "open", "Open a project", epi_ui::files::start_dir(""), ("Epi Info project (.db, .mdb, .accdb, .prj)", &["db", "mdb", "accdb", "prj"]), None);
-				}
-				});
+				self.open_button(ui);
 			});
 		});
 		ui.add_space(if short { 8.0 } else { epi_ui::fonts::SPACE_XL });

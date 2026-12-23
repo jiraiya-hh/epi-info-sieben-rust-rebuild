@@ -16,8 +16,6 @@ use epi_ui::icons::{self, Icon};
 use epi_ui::lang::tr;
 use model::{Card, Dashboard, Kind, Place, Results, AGGS, CHARTS, MAPS};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const DEFAULT_FILE: &str = "~/Documents/EpiInfo/dashboard.pgm";
@@ -116,7 +114,7 @@ struct App {
 	/// Hold the loading frame for a screenshot.
 	loading_example: bool,
 	dirty: bool,
-	shot: Option<Shot>,
+	shot: Option<epi_ui::shot::Shot>,
 	/// The system's Open / Save window.
 	files: epi_ui::files::FileWindow,
 	/// Map files' attribute names (or why they could not be read), by path.
@@ -126,13 +124,6 @@ struct App {
 /// What Open dashboard… offers: our own, and Epi Info 7's dashboards and maps.
 const DASHBOARDS: (&str, &[&str]) =
 	("Dashboard (.pgm, Epi Info 7 .cvs7, .map7)", &["pgm", "cvs7", "map7"]);
-
-struct Shot {
-	path: PathBuf,
-	frames: u32,
-	requested: bool,
-	done: Arc<AtomicBool>,
-}
 
 impl App {
 	fn new(file: Option<String>, shot: Option<PathBuf>) -> App {
@@ -175,12 +166,7 @@ impl App {
 			files: Default::default(),
 			map_attrs: Default::default(),
 			recent: if cfg!(test) { Vec::new() } else { epi_ui::recent::list() },
-			shot: shot.map(|path| Shot {
-				path,
-				frames: 0,
-				requested: false,
-				done: Arc::new(AtomicBool::new(false)),
-			}),
+			shot: shot.map(epi_ui::shot::Shot::new),
 		};
 		if file.is_some() {
 			app.open_file();
@@ -505,7 +491,7 @@ impl App {
 				self.saved_dash.clone_from(&self.dash);
 			}
 			Err(e) => {
-				let program = e.to_string() == model::NOT_A_DASHBOARD;
+				let program = e == model::NOT_A_DASHBOARD;
 				self.status_file = program.then(|| (p.clone(), StatusFile::Program));
 				self.status = format!("Could not open {}: {e}", p.display());
 			}
@@ -1188,38 +1174,11 @@ impl App {
 	}
 
 	fn screenshot_step(&mut self, ctx: &egui::Context) {
-		let Some(shot) = &mut self.shot else { return };
-		if shot.done.load(Ordering::SeqCst) {
-			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-			return;
+		if let Some(shot) = &mut self.shot {
+			shot.step(ctx, 12, true);
 		}
-		shot.frames += 1;
-		if shot.frames >= 12 && !shot.requested {
-			shot.requested = true;
-			let (path, done, ctx2) =
-				(shot.path.clone(), shot.done.clone(), ctx.clone());
-			ctx.request_screenshot(move |img| {
-				let [w, h] = img.size;
-				let bytes: Vec<u8> =
-					img.pixels.iter().flat_map(|c| c.to_array()).collect();
-				match image::save_buffer(
-					&path,
-					&bytes,
-					w as u32,
-					h as u32,
-					image::ColorType::Rgba8,
-				) {
-					Ok(()) => eprintln!("saved {}", path.display()),
-					Err(e) => {
-						eprintln!("could not save {}: {e}", path.display())
-					}
-				}
-				done.store(true, Ordering::SeqCst);
-				ctx2.request_repaint();
-			});
-		}
-		ctx.request_repaint();
 	}
+
 }
 
 /// A variable picker; `optional` adds "(none)". True if changed.

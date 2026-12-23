@@ -16,6 +16,7 @@ pub mod postgres;
 pub mod recent;
 pub mod report;
 pub mod settings;
+pub mod shot;
 
 /// A Sieben window: the little egret as its icon, and one id for all five
 /// programs, the same as the menu entry (epi-info.desktop), so the desktop

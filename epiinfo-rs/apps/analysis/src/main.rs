@@ -28,7 +28,7 @@ use epi_analysis::program::interp::ReadPreview;
 type PreviewResult = Result<(Vars, String, ReadPreview), String>;
 use epi_analysis::program::{parse, Ask, AskKind, Asker, Progress, RunError, Session, Stmt};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -308,7 +308,7 @@ struct App {
 	last_saved: Option<PathBuf>,
 	/// Keep print pages available to the browser until Analysis closes.
 	print_pages: Vec<tempfile::TempPath>,
-	shot: Option<Screenshot>,
+	shot: Option<epi_ui::shot::Shot>,
 	/// A program running in the background (DIALOG can pause it).
 	running: Option<Running>,
 	/// A DIALOG box waiting for the user.
@@ -378,13 +378,6 @@ struct Asking {
 	ask: Ask,
 	reply: Sender<Option<String>>,
 	answer: String,
-}
-
-struct Screenshot {
-	path: PathBuf,
-	frames: u32,
-	requested: bool,
-	done: Arc<AtomicBool>,
 }
 
 /// Keep credentials out of saved and recovery programs. READ and the other
@@ -481,12 +474,7 @@ impl App {
 			save_as: None,
 			last_saved: None,
 			print_pages: Vec::new(),
-			shot: shot.map(|path| Screenshot {
-				path,
-				frames: 0,
-				requested: false,
-				done: Arc::new(AtomicBool::new(false)),
-			}),
+			shot: shot.map(epi_ui::shot::Shot::new),
 			running: None,
 			asking: None,
 			ctx: None,
@@ -1388,39 +1376,12 @@ impl App {
 	}
 
 	fn screenshot_step(&mut self, ctx: &egui::Context) {
-		let Some(shot) = &mut self.shot else { return };
-		if shot.done.load(Ordering::SeqCst) {
-			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-			return;
+		let ready = self.running.is_none();
+		if let Some(shot) = &mut self.shot {
+			shot.step(ctx, 12, ready);
 		}
-		shot.frames += 1;
-		// a few frames for the graphs to load
-		if shot.frames >= 12 && !shot.requested && self.running.is_none() {
-			shot.requested = true;
-			let (path, done, ctx2) =
-				(shot.path.clone(), shot.done.clone(), ctx.clone());
-			ctx.request_screenshot(move |img| {
-				let [w, h] = img.size;
-				let bytes: Vec<u8> =
-					img.pixels.iter().flat_map(|c| c.to_array()).collect();
-				match image::save_buffer(
-					&path,
-					&bytes,
-					w as u32,
-					h as u32,
-					image::ColorType::Rgba8,
-				) {
-					Ok(()) => eprintln!("saved {}", path.display()),
-					Err(e) => {
-						eprintln!("could not save {}: {e}", path.display())
-					}
-				}
-				done.store(true, Ordering::SeqCst);
-				ctx2.request_repaint();
-			});
-		}
-		ctx.request_repaint();
 	}
+
 
 	fn graph_image(
 		ui: &egui::Ui,
@@ -2156,6 +2117,18 @@ impl App {
 				self.bookmarks.insert(id);
 			}
 		}
+		self.jump_menu(ui);
+		if self.viewed_output().0.iter().any(|b| matches!(b, Block::Graph(_))) {
+			graph_size_menu(ui);
+		}
+		if !self.viewed_output().0.is_empty() {
+			self.output_actions(ui);
+		}
+		self.saved_page(ui);
+	}
+
+	/// "Jump to" one command's result, when there are several.
+	fn jump_menu(&mut self, ui: &mut egui::Ui) {
 		let headings: Vec<String> = self
 			.viewed_output()
 			.0
@@ -2165,42 +2138,46 @@ impl App {
 				_ => None,
 			})
 			.collect();
-		if headings.len() > 1 {
-			ui.menu_button(tr("Jump to"), |ui| {
-				for (k, h) in headings.iter().enumerate() {
-					if ui.button(egui::RichText::new(h).monospace()).clicked() {
-						self.jump_to = Some(k);
-						ui.close();
-					}
+		if headings.len() < 2 {
+			return;
+		}
+		ui.menu_button(tr("Jump to"), |ui| {
+			for (k, h) in headings.iter().enumerate() {
+				if ui.button(egui::RichText::new(h).monospace()).clicked() {
+					self.jump_to = Some(k);
+					ui.close();
 				}
-			})
-			.response
-			.on_hover_text(tr("Go to one command's result in this run"));
-		}
-		if self.viewed_output().0.iter().any(|b| matches!(b, Block::Graph(_))) {
-			graph_size_menu(ui);
-		}
-		if !self.viewed_output().0.is_empty() {
-			if ui.button(tr("Print"))
-				.on_hover_text(tr("Results and graphs, printed from your browser"))
-				.clicked()
-			{
-				self.print_output();
 			}
-			if ui.button(tr("Save as web page"))
-				.on_hover_text(tr(
-					"Results and graphs as an .html file, next to the program",
-				))
-				.clicked()
-			{
-				self.save_as = Some(self.suggested_output_path());
-			}
-			if ui.add_enabled(self.running.is_none(), egui::Button::new(tr("Clear")))
-				.clicked()
-			{
-				self.archive_output(false);
-			}
+		})
+		.response
+		.on_hover_text(tr("Go to one command's result in this run"));
+	}
+
+	/// Print, save or clear the results shown.
+	fn output_actions(&mut self, ui: &mut egui::Ui) {
+		if ui.button(tr("Print"))
+			.on_hover_text(tr("Results and graphs, printed from your browser"))
+			.clicked()
+		{
+			self.print_output();
 		}
+		if ui.button(tr("Save as web page"))
+			.on_hover_text(tr(
+				"Results and graphs as an .html file, next to the program",
+			))
+			.clicked()
+		{
+			self.save_as = Some(self.suggested_output_path());
+		}
+		if ui.add_enabled(self.running.is_none(), egui::Button::new(tr("Clear")))
+			.clicked()
+		{
+			self.archive_output(false);
+		}
+	}
+
+	/// The web page saved last, with ways to open it.
+	fn saved_page(&mut self, ui: &mut egui::Ui) {
 		if let Some(f) = self.last_saved.clone() {
 			ui.separator();
 			let name = f
@@ -2259,6 +2236,29 @@ impl App {
 		}
 	}
 
+	/// The results; `jump`: scroll to that command's heading.
+	fn show_blocks(
+		ui: &mut egui::Ui,
+		blocks: &[Block],
+		graphs: &[epi_graph::Chart],
+		run_id: u64,
+		jump: Option<usize>,
+	) {
+		let mut heading = 0;
+		for b in blocks {
+			let Block::Heading(text) = b else {
+				Self::show_block(ui, b, graphs, run_id);
+				continue;
+			};
+			ui.add_space(epi_ui::fonts::SPACE_L);
+			let r = ui.label(egui::RichText::new(text).monospace().strong());
+			if jump == Some(heading) {
+				r.scroll_to_me(Some(egui::Align::Min));
+			}
+			heading += 1;
+		}
+	}
+
 	/// Centre: the output.
 	fn output_panel(&mut self, ui: &mut egui::Ui) {
 		egui::CentralPanel::default().show(ui, |ui| {
@@ -2278,19 +2278,7 @@ impl App {
 						egui::RichText::new(tr("Results appear here when the program runs.")).weak(),
 					);
 					}
-					let mut heading = 0;
-					for b in blocks {
-						if let Block::Heading(text) = b {
-							ui.add_space(epi_ui::fonts::SPACE_L);
-							let r = ui.label(egui::RichText::new(text).monospace().strong());
-							if jump == Some(heading) {
-								r.scroll_to_me(Some(egui::Align::Min));
-							}
-							heading += 1;
-							continue;
-						}
-						Self::show_block(ui, b, graphs, run_id);
-					}
+					Self::show_blocks(ui, blocks, graphs, run_id, jump);
 				});
 		});
 	}

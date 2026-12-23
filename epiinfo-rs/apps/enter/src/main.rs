@@ -15,8 +15,6 @@ use epi_data::project::{comment_code, FieldType, Project};
 use epi_ui::icons::{self, Icon};
 use epi_ui::lang::tr;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 mod base_setup;
 mod canvas;
@@ -216,7 +214,7 @@ struct App {
 	merge_ask: Option<MergeAsk>,
 	/// Package for transport: its window, also while the save window is open.
 	package_export: Option<package_export::PackageExport>,
-	shot: Option<Screenshot>,
+	shot: Option<epi_ui::shot::Shot>,
 	/// The system's Open / Save window.
 	files: epi_ui::files::FileWindow,
 	/// Related forms opened from parent records, outermost first: where to
@@ -358,13 +356,6 @@ impl Confirm {
 	}
 }
 
-struct Screenshot {
-	path: PathBuf,
-	frames: u32,
-	requested: bool,
-	done: Arc<AtomicBool>,
-}
-
 const DEMO: &str = "~/Documents/EpiInfo/demo.db";
 
 /// A relative page offset from GOTO (`GOTO +1` / `GOTO -1`): the signed
@@ -428,12 +419,7 @@ impl App {
 			offline: offline::Offline::default(),
 			merge_ask: None,
 			package_export: None,
-			shot: shot.map(|path| Screenshot {
-				path,
-				frames: 0,
-				requested: false,
-				done: Arc::new(AtomicBool::new(false)),
-			}),
+			shot: shot.map(epi_ui::shot::Shot::new),
 			trail: Vec::new(),
 			files: Default::default(),
 		};
@@ -920,41 +906,14 @@ impl App {
 	}
 
 	fn screenshot_step(&mut self, ctx: &egui::Context) {
-		let Some(shot) = &mut self.shot else { return };
-		if shot.done.load(Ordering::SeqCst) {
-			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-			return;
-		}
-		shot.frames += 1;
 		// a street map still downloading: wait for it (at most ~300 frames)
-		let waiting =
-			self.pin.as_ref().is_some_and(pin::Picker::loading) && shot.frames < 300;
-		if shot.frames >= 8 && !shot.requested && !waiting {
-			shot.requested = true;
-			let (path, done, ctx2) =
-				(shot.path.clone(), shot.done.clone(), ctx.clone());
-			ctx.request_screenshot(move |img| {
-				let [w, h] = img.size;
-				let bytes: Vec<u8> =
-					img.pixels.iter().flat_map(|c| c.to_array()).collect();
-				match image::save_buffer(
-					&path,
-					&bytes,
-					w as u32,
-					h as u32,
-					image::ColorType::Rgba8,
-				) {
-					Ok(()) => eprintln!("saved {}", path.display()),
-					Err(e) => {
-						eprintln!("could not save {}: {e}", path.display())
-					}
-				}
-				done.store(true, Ordering::SeqCst);
-				ctx2.request_repaint();
-			});
+		let downloading = self.pin.as_ref().is_some_and(pin::Picker::loading);
+		if let Some(shot) = &mut self.shot {
+			let ready = !downloading || shot.frames() >= 300;
+			shot.step(ctx, 8, ready);
 		}
-		ctx.request_repaint();
 	}
+
 
 	fn top_bar(&mut self, ui: &mut egui::Ui) {
 		epi_ui::app_bar(ui, "Enter", |ui| {

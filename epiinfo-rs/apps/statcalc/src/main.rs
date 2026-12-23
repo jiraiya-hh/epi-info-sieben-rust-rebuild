@@ -21,8 +21,6 @@ use eframe::egui;
 use epi_ui::fonts::{SPACE, SPACE_L};
 use epi_ui::lang::tr;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Calculator {
@@ -82,20 +80,11 @@ struct StatCalcApp {
 	poisson: poisson::PoissonPanel,
 	binomial: binomial::BinomialPanel,
 	matched_pair: matched_pair::MatchedPairPanel,
-	shot: Option<Screenshot>,
+	shot: Option<epi_ui::shot::Shot>,
 	/// `--font-sample`: show the typography check instead of a calculator.
 	font_sample: bool,
 	result_export: result_export::ResultExport,
 	result_menu_example: bool,
-}
-
-/// `--screenshot out.png`: fill the example, save the window as PNG, quit.
-/// Used to check each calculator without clicking through it by hand.
-struct Screenshot {
-	path: PathBuf,
-	frames: u32,
-	requested: bool,
-	done: Arc<AtomicBool>,
 }
 
 impl StatCalcApp {
@@ -120,12 +109,7 @@ impl StatCalcApp {
 			font_sample: false,
 			result_export: Default::default(),
 			result_menu_example: false,
-			shot: shot.map(|path| Screenshot {
-				path,
-				frames: 0,
-				requested: false,
-				done: Arc::new(AtomicBool::new(false)),
-			}),
+			shot: shot.map(epi_ui::shot::Shot::new),
 		};
 		if app.shot.is_some() {
 			app.two_by_two.fill_example();
@@ -138,38 +122,11 @@ impl StatCalcApp {
 	}
 
 	fn screenshot_step(&mut self, ctx: &egui::Context) {
-		let Some(shot) = &mut self.shot else { return };
-		if shot.done.load(Ordering::SeqCst) {
-			ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-			return;
+		if let Some(shot) = &mut self.shot {
+			shot.step(ctx, 5, true);
 		}
-		shot.frames += 1;
-		if shot.frames >= 5 && !shot.requested {
-			shot.requested = true;
-			let (path, done, ctx2) =
-				(shot.path.clone(), shot.done.clone(), ctx.clone());
-			ctx.request_screenshot(move |img| {
-				let [w, h] = img.size;
-				let bytes: Vec<u8> =
-					img.pixels.iter().flat_map(|c| c.to_array()).collect();
-				match image::save_buffer(
-					&path,
-					&bytes,
-					w as u32,
-					h as u32,
-					image::ColorType::Rgba8,
-				) {
-					Ok(()) => eprintln!("saved {}", path.display()),
-					Err(e) => {
-						eprintln!("could not save {}: {e}", path.display())
-					}
-				}
-				done.store(true, Ordering::SeqCst);
-				ctx2.request_repaint();
-			});
-		}
-		ctx.request_repaint();
 	}
+
 }
 
 impl eframe::App for StatCalcApp {
