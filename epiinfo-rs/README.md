@@ -26,6 +26,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   one-line egret were drawn.
 - Statistics > Tables takes several exposures: tick the foods, pick the
   outcome, and the last table compares their attack rates.
+- TABLES shows the plain table of counts first. Row and column percents
+  stand below it, no longer between the rows.
 
 ## Release notes for 0.2.3
 

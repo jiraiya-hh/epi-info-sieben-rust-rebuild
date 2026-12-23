@@ -67,6 +67,28 @@ fn freq_and_tables_follow_the_settings() {
 	assert!(run("SET COLOR = RED\n").unwrap_err().contains("no option COLOR"));
 }
 
+/// The counts stand together as a plain table; the percents come after it.
+#[test]
+fn percents_stand_below_the_counts() {
+	let table = |percents| {
+		epi_analysis::report::cells_with(
+			"VANILLA",
+			"ILL",
+			&["Yes".into(), "No".into()],
+			&["Yes".into(), "No".into()],
+			&[vec![43, 11], vec![3, 18]],
+			percents,
+		)
+	};
+	let out = table(true);
+	let below = out.strip_prefix(table(false).as_str()).expect("the plain table first");
+	let words: Vec<Vec<&str>> = below.lines().map(|l| l.split_whitespace().collect()).collect();
+	assert_eq!(words[1], ["Yes", "79.63", "20.37", "100.00"]);
+	assert_eq!(words[2], ["No", "14.29", "85.71", "100.00"]);
+	assert_eq!(words[5], ["Yes", "93.48", "37.93", "72.00"]);
+	assert_eq!(words[6], ["No", "6.52", "62.07", "28.00"]);
+}
+
 #[test]
 fn missing_values_counted_when_asked() {
 	let (out, _) = run("READ {cases.csv}\nSET MISSING = ON\nFREQ ONSET\n").unwrap();

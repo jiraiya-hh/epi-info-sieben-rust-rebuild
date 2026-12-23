@@ -59,7 +59,7 @@ impl StatisticsLevel {
 /// How tables are printed (Analysis SET PERCENTS / STATISTICS).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Show {
-	/// Row and column percents under each row of counts.
+	/// Row and column percents, in blocks below the counts.
 	pub percents: bool,
 	/// Confidence limits and tests (STATISTICS=NONE leaves them out).
 	pub statistics: bool,

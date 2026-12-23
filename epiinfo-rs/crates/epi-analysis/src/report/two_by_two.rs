@@ -12,7 +12,7 @@ pub fn cells(
 	cells_with(row_var, col_var, rows, cols, counts, false)
 }
 
-/// [`cells`], with row and column percents under each row if asked.
+/// [`cells`], then the row percents and the column percents, if asked.
 pub fn cells_with(
 	row_var: &str,
 	col_var: &str,
@@ -41,36 +41,42 @@ pub fn cells_with(
 			col_tot[j] += x;
 		}
 		writeln!(o, "{:>wc$}", row.iter().sum::<u64>()).unwrap();
-		if percents {
-			let n: u64 = row.iter().sum();
-			let pct = |a: u64, b: u64| {
-				if b == 0 {
-					"-".to_string()
-				} else {
-					format!("{:.2}", 100.0 * a as f64 / b as f64)
-				}
-			};
-			write!(o, "  {:<w0$}", "  Row %").unwrap();
-			for x in row {
-				write!(o, "{:>wc$}", pct(*x, n)).unwrap();
-			}
-			writeln!(o, "{:>wc$}", if n > 0 { "100.00" } else { "-" }).unwrap();
-			write!(o, "  {:<w0$}", "  Col %").unwrap();
-			let col_n: Vec<u64> =
-				(0..row.len()).map(|j| counts.iter().map(|r| r[j]).sum()).collect();
-			for (j, x) in row.iter().enumerate() {
-				write!(o, "{:>wc$}", pct(*x, col_n[j])).unwrap();
-			}
-			writeln!(o, "{:>wc$}", pct(n, col_n.iter().sum())).unwrap();
-		}
 	}
 	write!(o, "  {:<w0$}", "Total").unwrap();
 	for x in &col_tot {
 		write!(o, "{x:>wc$}").unwrap();
 	}
-	writeln!(o, "{:>wc$}", col_tot.iter().sum::<u64>()).unwrap();
+	let all: u64 = col_tot.iter().sum();
+	writeln!(o, "{all:>wc$}").unwrap();
 	writeln!(o).unwrap();
+	if percents {
+		let row_tot: Vec<u64> = counts.iter().map(|r| r.iter().sum()).collect();
+		let mut block = |title: String, whole: &dyn Fn(usize, usize) -> u64| {
+			writeln!(o, "  {title}").unwrap();
+			for (i, (r, row)) in rows.iter().zip(counts).enumerate() {
+				write!(o, "  {r:<w0$}").unwrap();
+				for (j, x) in row.iter().chain([&row_tot[i]]).enumerate() {
+					write!(o, "{:>wc$}", percent_of(*x, whole(i, j))).unwrap();
+				}
+				writeln!(o).unwrap();
+			}
+			writeln!(o).unwrap();
+		};
+		block(format!("Row % (each {row_var} row adds up to 100)"), &|i, _| row_tot[i]);
+		// past the last column stands the total of all
+		block(format!("Col % (each {col_var} column adds up to 100)"), &|_, j| {
+			col_tot.get(j).copied().unwrap_or(all)
+		});
+	}
 	o
+}
+
+/// `part` as a percent of `whole`, "-" when there is nothing to divide by.
+fn percent_of(part: u64, whole: u64) -> String {
+	if whole == 0 {
+		return "-".into();
+	}
+	format!("{:.2}", 100.0 * part as f64 / whole as f64)
 }
 
 pub fn two_by_two(r: &epi_stats::TwoByTwoResults) -> String {
