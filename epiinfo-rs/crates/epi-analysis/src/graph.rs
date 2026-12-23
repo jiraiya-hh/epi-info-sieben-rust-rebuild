@@ -75,6 +75,8 @@ pub enum GraphError {
 	NoData,
 	/// A scatter needs numbers.
 	NotNumeric(String),
+	/// STARTFROM that is neither a date, a number nor a weekday.
+	BadStart(String),
 	/// Too many intervals to draw (the interval is too short).
 	TooManyIntervals(usize),
 }
@@ -92,6 +94,10 @@ impl std::fmt::Display for GraphError {
 			GraphError::NotNumeric(v) => {
 				write!(f, "choose a numeric variable for this graph: {v}")
 			}
+			GraphError::BadStart(s) => write!(
+				f,
+				"STARTFROM=\"{s}\" needs a date such as 2024-08-05, or a weekday such as Monday"
+			),
 			GraphError::NoData => write!(f, "no records with a value to graph"),
 			GraphError::TooManyIntervals(n) => {
 				write!(f, "that makes {n} intervals; choose a longer INTERVAL")
@@ -277,6 +283,35 @@ fn chosen<'a>(data: &'a Dataset, var: &str, by: Option<&str>) -> Result<Chosen<'
 	Ok(Chosen { c, rows, missing })
 }
 
+const WEEKDAYS: [&str; 7] =
+	["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/// Days since 1970-01-01, a Thursday, to 0 (Sunday) through 6.
+fn weekday(days: i64) -> i64 {
+	(days + 4).rem_euclid(7)
+}
+
+/// STARTFROM as seconds or a number. A weekday means the last such day on or
+/// before the first record, so that weekly bars are epi weeks.
+fn start_value(text: &str, lo: f64, is_time: bool) -> Result<f64, GraphError> {
+	let t = text.trim();
+	if let Some(day) = WEEKDAYS.iter().position(|d| is_time && d.eq_ignore_ascii_case(t)) {
+		let first = (lo / 86_400.0).floor() as i64;
+		let start = first - (weekday(first) - day as i64).rem_euclid(7);
+		return Ok(start as f64 * 86_400.0);
+	}
+	DateTime::parse(t)
+		.map(|d| d.seconds as f64)
+		.or_else(|| t.parse().ok())
+		.ok_or_else(|| GraphError::BadStart(t.into()))
+}
+
+/// The weekday that the weekly bars of `graph` start on.
+pub fn week_start(graph: &Graph) -> Option<&'static str> {
+	let first = epi_data::Date::parse(graph.labels.first()?)?;
+	Some(WEEKDAYS[weekday(first.days.into()) as usize])
+}
+
 /// Epidemic curve of `var`, optionally stacked by `by`. Without an
 /// interval: 1 day for dates; for date-times 1 hour when the records span
 /// under 3 days, else 1 day; 1 for numbers.
@@ -311,11 +346,7 @@ pub fn epi_curve(
 		(ColumnData::DateTime(_), true) => Interval { count: 1, unit: Unit::Hours },
 		_ => Interval { count: 1, unit: Unit::Days },
 	});
-	let start_at = start.and_then(|s| {
-		DateTime::parse(s)
-			.map(|d| d.seconds as f64)
-			.or_else(|| s.trim().parse::<f64>().ok())
-	});
+	let start_at = start.map(|s| start_value(s, lo, is_time)).transpose()?;
 
 	// bin index per record, and each bin's label
 	let (bin_of, labels) = if !is_time {

@@ -35,7 +35,7 @@ This checklist follows chapter 14 of the Epi Info 7 user guide (Functions and Op
 | 14-32 | TRUNC | Works | |
 | 14-33 | TXTTODATE | Works | ISO, US month/day/year and year/month/day text. Differs: text that is not a date gives a missing value; Epi Info 7 returns the text unchanged. |
 | 14-33 | TXTTONUM | Works | |
-| 14-34 | UPPERCASE | Works | LOWERCASE too. |
+| 14-34 | UPPERCASE | Works | LOWERCASE and TRIM too. TRIM removes spaces at both ends and repeated spaces inside. |
 | 14-35 | YEAR | Works | |
 | 14-35 | YEARS | Works | Completed years. |
 

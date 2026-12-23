@@ -81,6 +81,8 @@ fn text_functions() {
 	assert_eq!(num("FINDTEXT(\"x\", NAME)", 1), 0.0);
 	assert_eq!(num("STRLEN(NAME)", 0), 10.0);
 	assert_eq!(text("LINEBREAK()", 0), "\n");
+	assert_eq!(text("TRIM(\"  North   Hill\u{a0} \")", 0), "North Hill");
+	assert_eq!(at("TRIM(\"   \")", 0), Val::Missing);
 }
 
 #[test]

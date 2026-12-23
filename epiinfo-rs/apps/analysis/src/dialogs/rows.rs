@@ -185,6 +185,23 @@ pub(super) fn survival_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 }
 
 /// Graph dialog: its rows.
+/// Which weekday weekly bars start on, so that they are epi weeks.
+fn week_start_row(ui: &mut egui::Ui, start: &mut &'static str) {
+	const STARTS: [(&str, &str); 3] = [
+		("Monday", "Monday (WHO)"),
+		("Sunday", "Sunday (CDC)"),
+		("", "Day of the first case"),
+	];
+	let shown = STARTS.iter().find(|(day, _)| day == start).map_or("", |(_, label)| label);
+	ui.label(tr("Weeks start on"));
+	egui::ComboBox::from_id_salt("g-week-start").selected_text(tr(shown)).show_ui(ui, |ui| {
+		for (day, label) in STARTS {
+			ui.selectable_value(start, day, tr(label));
+		}
+	});
+	ui.end_row();
+}
+
 pub(super) fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 	ui.label(tr("Type"));
 	egui::ComboBox::from_id_salt("g-type").selected_text(d.kind).show_ui(ui, |ui| {
@@ -228,6 +245,9 @@ pub(super) fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 				});
 		});
 		ui.end_row();
+		if d.interval_unit == "Weeks" {
+			week_start_row(ui, &mut d.week_start);
+		}
 	}
 	if d.kind != "Scatter" {
 		ui.label(tr("One graph per"));

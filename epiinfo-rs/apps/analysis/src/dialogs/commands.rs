@@ -154,6 +154,9 @@ pub(super) fn graph_command(d: &GraphD) -> Result<String, String> {
 	s.push_str(&format!(" GRAPHTYPE=\"{}\"", d.kind));
 	if d.kind == "Epi Curve" {
 		s.push_str(&format!(" INTERVAL=\"{} {}\"", d.interval_n.max(1), d.interval_unit));
+		if d.interval_unit == "Weeks" && !d.week_start.is_empty() {
+			s.push_str(&format!(" STARTFROM=\"{}\"", d.week_start));
+		}
 	}
 	s.push_str(&opt_strata(&d.strata));
 	if !d.title.trim().is_empty() {

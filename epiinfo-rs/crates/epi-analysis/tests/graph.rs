@@ -90,3 +90,21 @@ fn count_chart_kinds_and_scatter() {
 	assert_eq!(points.len(), 41);
 	assert!(scatter(&d, "TREATMENT", "SURVTIME").is_err());
 }
+
+#[test]
+fn weekly_bars_can_start_on_the_epi_week() {
+	// Wednesday 7, Sunday 11 and Monday 12 August 2024
+	let d = epi_data::csv_reader::read_csv(&b"Seen\n2024-08-07\n2024-08-11\n2024-08-12\n"[..])
+		.unwrap();
+	let curve = |start| epi_curve(&d, "Seen", None, Interval::parse("1 week"), start);
+	let bars = |start| {
+		let g = curve(start).unwrap();
+		(g.labels.clone(), series(&g)[0].1.to_vec())
+	};
+	let labels = |a: &str, b: &str| vec![a.to_string(), b.to_string()];
+	// Epi Info 7: from the first record
+	assert_eq!(bars(None).0, ["2024-08-07"]);
+	assert_eq!(bars(Some("Monday")), (labels("2024-08-05", "2024-08-12"), vec![2.0, 1.0]));
+	assert_eq!(bars(Some("sunday")), (labels("2024-08-04", "2024-08-11"), vec![1.0, 2.0]));
+	assert!(curve(Some("Mondy")).unwrap_err().to_string().contains("weekday such as Monday"));
+}

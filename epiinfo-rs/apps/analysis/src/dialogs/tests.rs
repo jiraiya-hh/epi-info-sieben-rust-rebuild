@@ -89,6 +89,13 @@ fn assert_other_command_syntax() {
 		..Default::default()
 	});
 	assert_eq!(d.command().unwrap(), "GRAPH DATEONSET * SEX GRAPHTYPE=\"Epi Curve\" INTERVAL=\"2 Hours\" TITLETEXT=\"Onset\"");
+	// weekly bars: epi weeks unless the person chooses otherwise
+	let mut w = GraphD { var: "Seen".into(), interval_unit: "Weeks", ..Default::default() };
+	let c = Dialog::Graph(w.clone()).command().unwrap();
+	assert!(c.ends_with("INTERVAL=\"1 Weeks\" STARTFROM=\"Monday\""), "{c}");
+	epi_analysis::program::parse(&c).unwrap();
+	w.week_start = "";
+	assert!(!Dialog::Graph(w).command().unwrap().contains("STARTFROM"));
 	// axis labels: written when given, never for a pie
 	let mut g = GraphD {
 		kind: "Column",

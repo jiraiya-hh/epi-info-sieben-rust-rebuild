@@ -425,7 +425,10 @@ pub struct RelateReport {
 	pub matched: usize,
 	/// Current records with none.
 	pub unmatched: usize,
-	pub unmatched_keys: Vec<String>,
+	/// Each key without a match and its records, the most frequent first.
+	pub unmatched_keys: Vec<(String, usize)>,
+	/// Keys of the other table that no current record has, in its order.
+	pub unused_keys: Vec<String>,
 	pub duplicates: Vec<DuplicateKey>,
 	/// Records in the result.
 	pub rows: usize,
@@ -500,6 +503,10 @@ pub(crate) fn relate_checked(
 			.collect(),
 		..Default::default()
 	};
+	// where each key without a match sits in the report
+	let mut missing: std::collections::HashMap<Option<String>, usize> =
+		std::collections::HashMap::new();
+	let mut used = std::collections::HashSet::new();
 	for i in 0..cur.rows() {
 		let key = key_text(cur, &kc, i);
 		match key.as_ref().and_then(|k| index.get(k)) {
@@ -510,6 +517,7 @@ pub(crate) fn relate_checked(
 					report.duplicates[duplicate].matched_records += 1;
 				}
 				report.matched += 1;
+				used.insert(js[0]);
 				for &j in js {
 					left.push(i);
 					right.push(Some(j));
@@ -517,9 +525,12 @@ pub(crate) fn relate_checked(
 			}
 			None => {
 				report.unmatched += 1;
-				if report.unmatched_keys.len() < 10 {
-					report.unmatched_keys.push(key_label(cur, &kc, i));
-				}
+				let keys = &mut report.unmatched_keys;
+				let at = *missing.entry(key).or_insert_with(|| {
+					keys.push((key_label(cur, &kc, i), 0));
+					keys.len() - 1
+				});
+				keys[at].1 += 1;
 				if all {
 					left.push(i);
 					right.push(None);
@@ -527,6 +538,12 @@ pub(crate) fn relate_checked(
 			}
 		}
 	}
+	// the names behind the most records are the ones to check first
+	report.unmatched_keys.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+	let mut unused: Vec<usize> =
+		index.values().map(|rows| rows[0]).filter(|j| !used.contains(j)).collect();
+	unused.sort_unstable();
+	report.unused_keys = unused.into_iter().map(|j| key_label(other, &ko, j)).collect();
 	let mut out = cur.take_rows(&left);
 	let rel = other.take_rows_opt(&right);
 	for mut c in rel.columns {

@@ -233,6 +233,17 @@ pub(super) fn call_text(c: &Call) -> Result<Option<Val>, String> {
 			c.argc(1)?;
 			Val::Text(show(&a[0]).to_uppercase())
 		}
+		"TRIM" => {
+			// not in Epi Info 7. As in Excel, repeated spaces inside become
+			// one; split_whitespace also takes the no-break space of web pages
+			c.argc(1)?;
+			let t = show(&a[0]).split_whitespace().collect::<Vec<_>>().join(" ");
+			if t.is_empty() {
+				Val::Missing
+			} else {
+				Val::Text(t)
+			}
+		}
 		"LOWERCASE" => {
 			c.argc(1)?;
 			Val::Text(show(&a[0]).to_lowercase())

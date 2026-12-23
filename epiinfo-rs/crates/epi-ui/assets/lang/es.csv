@@ -1225,3 +1225,7 @@ Column,Columna,check
 Value now,Valor actual,check
 this is not a date,esto no es una fecha,check
 "a value cannot hold the sign "" here","un valor no puede llevar aquí el signo """,check
+Weeks start on,Las semanas empiezan el,check
+Monday (WHO),Lunes (OMS),check
+Sunday (CDC),Domingo (CDC),check
+Day of the first case,Día del primer caso,check

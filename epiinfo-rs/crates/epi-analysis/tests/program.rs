@@ -791,13 +791,33 @@ fn relate_reports_repeated_lookup_keys_and_unmatched_keys() {
 	.unwrap();
 	let s = run(&dir, "READ {patients.csv}\nRELATE {villages.csv} VillageID::VillageID");
 	assert_eq!(s.data.as_ref().unwrap().rows(), 5);
-	assert!(s.output.contains("1 without a match: V09"), "{}", s.output);
+	assert!(s.output.contains("1 without a match, 1 different: V09"), "{}", s.output);
+	assert!(s.output.contains("1 in villages.csv with no record here: V02\n"), "{}", s.output);
 	assert!(s.output.contains("VillageID V01 appears 2 times in villages.csv"), "{}", s.output);
 	assert!(s.output.contains("VillageID V02 appears 2 times in villages.csv"), "{}", s.output);
 	let mut s = Session::new(&dir);
 	let error = s.run(&parse("READ {patients.csv}\nRELATE {villages.csv} VillageID::VillageID MATCHING UNIQUE").unwrap()).unwrap_err();
 	assert!(error.message.contains("V01 appears 2 times"), "{error}");
 	assert_eq!(s.data.as_ref().unwrap().rows(), 3);
+}
+
+#[test]
+fn relate_lists_each_unmatched_name_once_the_most_frequent_first() {
+	let dir = setup("relate-names");
+	std::fs::write(
+		dir.join("patients.csv"),
+		"Village\nEast Hil\nNorth\nWest\nwest\n\nWest\nNORTH\n",
+	)
+	.unwrap();
+	std::fs::write(dir.join("villages.csv"), "Village,Pop\nNorth,10\nEast Hill,20\n").unwrap();
+	let s = run(&dir, "READ {patients.csv}\nRELATE {villages.csv} Village::Village UNIQUE");
+	assert!(s.output.contains("2 record(s) matched"), "{}", s.output);
+	assert!(s.output.contains("different: West (3), East Hil"), "{}", s.output);
+	assert!(
+		s.output.contains("1 in villages.csv with no record here: East Hill\n"),
+		"{}",
+		s.output
+	);
 }
 
 #[test]

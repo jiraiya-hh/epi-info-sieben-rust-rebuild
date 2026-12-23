@@ -23,6 +23,8 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `RENAME` | `dplyr::rename()` | Change a variable name in the working data. |
 | `RESHAPE LONG` / `RESHAPE WIDE` | `tidyr::pivot_longer()` / `tidyr::pivot_wider()` | Move repeat measurements between rows and columns. |
 | `ROUND()` | `janitor::round_half_up()` | Round numbers to a chosen number of decimal places. |
+| **Work with text** | | |
+| `TRIM()` | `stringr::str_squish()` | Remove spaces at both ends and repeated spaces inside. |
 | **Work with dates** | | |
 | `DMY()` / `MDY()` / `YMD()` | `lubridate::dmy()` / `mdy()` / `ymd()` | Read dates in a fixed order regardless of the display setting. |
 | `SYSTEMDATE` / `NUMTODATE()` | `Sys.Date()` / `lubridate::make_date()` | Get today's date or build one from year, month and day. |

@@ -188,9 +188,23 @@ impl Session {
 				gr.chart.y_title = t.clone();
 			}
 			self.say(format!("\n  {}\n{}", gr.chart.title, crate::graph::table(&gr)));
+			if interval.is_some_and(|i| i.unit == crate::graph::Unit::Weeks) {
+				self.say_week_start(&gr, g.start.is_some());
+			}
 			self.add_graph(gr.chart);
 		}
 		Ok(())
+	}
+
+	/// Weeks from the first record, as in Epi Info 7, are rarely epi weeks.
+	fn say_week_start(&mut self, graph: &crate::graph::Graph, chosen: bool) {
+		let Some(day) = crate::graph::week_start(graph) else { return };
+		let hint = if chosen {
+			""
+		} else {
+			" For epi weeks add STARTFROM=\"Monday\" (WHO) or STARTFROM=\"Sunday\" (CDC)."
+		};
+		self.say(format!("  Weeks start on {day}.{hint}\n"));
 	}
 
 	/// MapAreas command (one arm of `exec`).

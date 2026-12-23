@@ -120,6 +120,7 @@ fn r_line(label: &str) -> String {
 		"FLOORDATE" => "lubridate::floor_date().",
 		"ADDMONTHS" => "lubridate’s %m+% with months().",
 		"WEEKDAY" => "lubridate::wday().",
+		"TRIM" => "stringr::str_squish().",
 		"QUARTER" => "lubridate::quarter().",
 		"YEAR" => "lubridate::year().",
 		"MONTH" => "lubridate::month().",
@@ -283,6 +284,7 @@ fn functions(html: &mut String) {
 		row(html, name, ADDED, note, example, "Use four-digit years and /, - or . separators. Invalid dates give a missing value.");
 	}
 	for (name, example, note) in [
+		("TRIM", "TRIM(Village)", "Removes spaces at both ends and makes repeated spaces inside one. Use it with UPPERCASE to make a key for RELATE."),
 		("FLOORDATE", r#"FLOORDATE(Onset, "week", 2)"#, "First day of a week, month, quarter or year. Weeks start Sunday by default. For weeks, give 1 (Sunday) through 7 (Saturday) to choose a different start."),
 		("ADDMONTHS", "ADDMONTHS(Onset, 1)", "Move by a whole number of months. If the day is too large, use the last day of the destination month."),
 		("WEEKDAY", "WEEKDAY(Onset)", "Day of the week from 1 (Sunday) through 7 (Saturday)."),

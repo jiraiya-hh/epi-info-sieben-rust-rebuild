@@ -373,19 +373,13 @@ impl Session {
 			r.rows,
 			d.columns.len()
 		));
-		if r.unmatched > 0 {
-			self.say(format!(
-				"  {} without a match: {}\n",
-				r.unmatched,
-				listed_keys(&r.unmatched_keys, r.unmatched)
-			));
-		}
 		let fields =
 			keys.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>().join(" / ");
 		let file = Path::new(&source.path)
 			.file_name()
 			.unwrap_or(source.path.as_ref())
 			.to_string_lossy();
+		self.relate_keys_to_check(&r, &file);
 		let without_repeats = r.matched + if all { r.unmatched } else { 0 };
 		for duplicate in r.duplicates {
 			let frequency = if duplicate.occurrences == 2 {
@@ -400,6 +394,40 @@ impl Session {
 		self.new_data(d);
 		self.read_names.extend(keep);
 		Ok(())
+	}
+
+	/// The names to check after RELATE: a spelling that differs between the
+	/// two tables shows up in both lists.
+	fn relate_keys_to_check(&mut self, r: &crate::combine::RelateReport, file: &str) {
+		const SHOWN: usize = 10;
+		if r.unmatched > 0 {
+			let shown: Vec<String> =
+				r.unmatched_keys
+					.iter()
+					.take(SHOWN)
+					.map(|(key, n)| {
+						if *n == 1 {
+							key.clone()
+						} else {
+							format!("{key} ({n})")
+						}
+					})
+					.collect();
+			self.say(format!(
+				"  {} without a match, {} different: {}\n",
+				r.unmatched,
+				r.unmatched_keys.len(),
+				listed_keys(&shown, r.unmatched_keys.len())
+			));
+		}
+		if !r.unused_keys.is_empty() {
+			let shown = &r.unused_keys[..r.unused_keys.len().min(SHOWN)];
+			self.say(format!(
+				"  {} in {file} with no record here: {}\n",
+				r.unused_keys.len(),
+				listed_keys(shown, r.unused_keys.len())
+			));
+		}
 	}
 
 	/// Write command (one arm of `exec`).

@@ -254,6 +254,8 @@ pub struct GraphD {
 	pub strata: String,
 	pub interval_n: u32,
 	pub interval_unit: &'static str,
+	/// The weekday weekly bars start on; "" is the first record's day.
+	pub week_start: &'static str,
 	pub title: String,
 	/// XTITLE / YTITLE: the axis labels; empty keeps the automatic ones.
 	pub x_title: String,
@@ -269,6 +271,7 @@ impl Default for GraphD {
 			strata: String::new(),
 			interval_n: 1,
 			interval_unit: "Days",
+			week_start: "Monday",
 			title: String::new(),
 			x_title: String::new(),
 			y_title: String::new(),

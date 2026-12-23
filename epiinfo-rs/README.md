@@ -44,6 +44,14 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   remarks under the table, and names each one in the output. Before, a total
   could be read as one more record, which counted its cases twice. Reading
   one file keeps every row, and warns when a record looks like a total.
+- RELATE lists each name without a match once, with its number of records and
+  the most frequent first. It also lists the names in the other file that no
+  record uses, so a different spelling is easy to find.
+- `TRIM()` removes spaces at both ends of a text and repeated spaces inside.
+- Weekly epi curves can start on Monday (WHO) or Sunday (CDC): choose it in
+  the dialog, or add `STARTFROM="Monday"`. Without it, weeks still start on
+  the day of the first record, as in Epi Info 7, and the output now says so.
+  A STARTFROM that cannot be read is now an error.
 - Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
   patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
 
