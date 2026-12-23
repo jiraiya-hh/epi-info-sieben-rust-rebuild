@@ -288,11 +288,7 @@ impl Session {
 		self.say(format!(
 			"\n  SUMMARIZE{note}: {} row(s) to {to} (READ {to} to use it)\n{}",
 			t.rows(),
-			table_text(
-				&t,
-				&t.columns.iter().collect::<Vec<_>>(),
-				epi_data::DateOrder::YearMonthDay
-			)
+			summary_text(&t, strata.len(), epi_data::DateOrder::YearMonthDay)
 		));
 		self.tables.retain(|(n, _)| !n.eq_ignore_ascii_case(to));
 		self.tables.push((to.to_string(), t));

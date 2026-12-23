@@ -329,10 +329,17 @@ pub fn strata(st: &StratifiedTables) -> String {
 	strata_with(st, Show::default())
 }
 
-/// "value (lower - upper)", with Undefined for a missing number.
+/// "value (lower - upper)", or that a zero cell leaves nothing to divide by.
 pub(super) fn estimate_text(e: &Estimate) -> String {
-	let g = |v: Option<f64>| v.map(num).unwrap_or_else(|| "Undefined".into());
-	format!("{} ({} - {})", g(e.value), g(e.lower), g(e.upper))
+	let Some(value) = e.value.filter(|v| v.is_finite()) else {
+		return "cannot be calculated (a cell is 0)".into();
+	};
+	match (e.lower, e.upper) {
+		(Some(lower), Some(upper)) => {
+			format!("{} ({} - {})", num(value), num(lower), num(upper))
+		}
+		_ => format!("{} (no limits: a cell is 0)", num(value)),
+	}
 }
 
 pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
@@ -359,7 +366,7 @@ pub(crate) fn strata_with_exact(st: &StratifiedTables, show: Show, force_exact: 
 				let f = estimate_text;
 				writeln!(
 					o,
-					"  Odds ratio {}    Risk ratio {}",
+					"  Odds ratio: {}\n  Risk ratio: {}",
 					f(&r.odds_ratio),
 					f(&r.risk_ratio)
 				)

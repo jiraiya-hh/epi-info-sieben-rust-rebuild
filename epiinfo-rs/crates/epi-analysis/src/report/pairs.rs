@@ -129,7 +129,7 @@ pub fn matched(r: &crate::matched::MatchResult) -> String {
 			)
 			.unwrap();
 		}
-		None => writeln!(o, "  {:<34}{:>10}", "Mantel-Haenszel odds ratio", "Undefined")
+		None => writeln!(o, "  Mantel-Haenszel odds ratio: {}", crate::matched::ONE_WAY)
 			.unwrap(),
 	}
 	match &r.conditional {

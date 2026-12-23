@@ -133,21 +133,22 @@ impl FrequencyOutput {
 			vec![
 				group.clone(),
 				"Obs".into(),
-				"Total".into(),
 				"Mean".into(),
-				"Variance".into(),
 				"Std Dev".into(),
+				"LCL 95%".into(),
+				"UCL 95%".into(),
 			],
 		];
 		let mut header_rows = vec![0, 1];
 		for (label, d) in &m.groups {
+			let (lower, upper) = mean_limits(d);
 			rows.push(vec![
 				label.clone(),
 				format!("{:.0}", d.obs),
-				format!("{:.4}", d.total),
-				format!("{:.4}", d.mean),
-				format!("{:.4}", d.variance),
-				format!("{:.4}", d.std_dev),
+				num(d.mean),
+				num(d.std_dev),
+				lower,
+				upper,
 			]);
 		}
 		header_rows.push(rows.len());
@@ -173,11 +174,9 @@ impl FrequencyOutput {
 			]);
 		}
 		header_rows.push(rows.len());
-		rows.push(vec![group.clone(), "Mean".into(), "LCL 95%".into(), "UCL 95%".into()]);
+		rows.push(vec![group.clone(), "Total".into(), "Variance".into()]);
 		for (label, d) in &m.groups {
-			let (lo, hi) = mean_ci(d)
-				.map_or(("—".into(), "—".into()), |(a, b)| (num(a), num(b)));
-			rows.push(vec![label.clone(), num(d.mean), lo, hi]);
+			rows.push(vec![label.clone(), num(d.total), num(d.variance)]);
 		}
 		header_rows.push(rows.len());
 		rows.push(vec![group, "Shapiro–Wilk W".into(), "p-value".into()]);
@@ -242,36 +241,31 @@ pub fn freq_with(t: &FreqTable, show: Show) -> String {
 			.unwrap_or(0)
 			.max(t.variable.len())
 			.max(5);
+	let method = match t.method {
+		epi_stats::freq::LimitMethod::Exact => "Exact",
+		epi_stats::freq::LimitMethod::Wilson => "Wilson",
+	};
+	let limits = format!("{method} 95% Conf Limits");
+	let mut head = vec![t.variable.as_str(), "Frequency", "Percent", "Cum. Percent"];
+	if show.statistics {
+		head.push(&limits);
+	}
 	o.push('\n');
-	text_row(
-		&mut o,
-		[t.variable.as_str(), "Frequency", "Percent", "Cum. Percent"],
-		&[w, 9, 8, 12],
-	);
+	text_row(&mut o, head, &[w, 9, 8, 12, 22]);
 	for r in &t.rows {
-		writeln!(
+		write!(
 			o,
 			"  {:<w$}  {:>9}  {:>7.2}%  {:>11.2}%",
 			r.label, r.count, r.percent, r.cum_percent
 		)
 		.unwrap();
+		if show.statistics {
+			write!(o, "  {:>9.2}%  {:>9.2}%", r.lower, r.upper).unwrap();
+		}
+		o.push('\n');
 	}
 	writeln!(o, "  {:<w$}  {:>9}  {:>7.2}%  {:>11.2}%", "Total", t.total, 100.0, 100.0)
 		.unwrap();
-	if !show.statistics {
-		if t.missing > 0 {
-			writeln!(o, "  ({} missing, not counted)", t.missing).unwrap();
-		}
-		return o;
-	}
-	let method = match t.method {
-		epi_stats::freq::LimitMethod::Exact => "Exact",
-		epi_stats::freq::LimitMethod::Wilson => "Wilson",
-	};
-	writeln!(o, "\n  {method} 95% Conf Limits").unwrap();
-	for r in &t.rows {
-		writeln!(o, "  {:<w$}  {:>7.2}%  {:>7.2}%", r.label, r.lower, r.upper).unwrap();
-	}
 	if t.missing > 0 {
 		writeln!(o, "  ({} missing, not counted)", t.missing).unwrap();
 	}

@@ -1,6 +1,7 @@
 //! SET: which records READ takes, missing values, labels for yes/no,
 //! percents and statistics.
 
+use epi_analysis::program::{parse, Session};
 use std::path::PathBuf;
 
 fn run(src: &str) -> Result<(String, epi_data::Dataset), String> {
@@ -95,4 +96,52 @@ fn missing_values_counted_when_asked() {
 	assert!(out.contains("(.)"), "{out}");
 	let (out, _) = run("READ {cases.csv}\nFREQ ONSET\n").unwrap();
 	assert!(!out.contains("(.) ") && out.contains("missing, not counted"), "{out}");
+}
+
+fn session(csv: &str, commands: &str, tag: &str) -> Session {
+	let dir = std::env::temp_dir().join(format!("epi-layout-{tag}-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	std::fs::write(dir.join("d.csv"), csv).unwrap();
+	let mut s = Session::new(dir);
+	s.run(&parse(&format!("READ {{d.csv}}\n{commands}\n")).unwrap()).unwrap();
+	s
+}
+
+fn has_line(out: &str, words: &[&str]) -> bool {
+	out.lines().any(|l| l.split_whitespace().eq(words.iter().copied()))
+}
+
+/// What belongs to a value stands on its line: limits in FREQ and MEANS.
+#[test]
+fn limits_stand_beside_their_values() {
+	let s = session("X,G\n1,a\n2,a\n3,a\n", "FREQ G\nMEANS X", "limits");
+	// R: binom.test(3, 3), t.test(c(1, 2, 3))
+	assert!(has_line(&s.output, &["a", "3", "100.00%", "100.00%", "29.24%", "100.00%"]));
+	assert!(has_line(&s.output, &["3", "2.0000", "1.0000", "-0.4841", "4.4841"]));
+	assert!(has_line(&s.output, &["6.0000", "1.0000"]), "{}", s.output);
+}
+
+/// SUMMARIZE shows 4 decimals and keeps the full value.
+#[test]
+fn summarize_rounds_only_what_it_shows() {
+	let s = session(
+		"X,G\n1,1.123456\n1,1.123456\n2,1.123456\n",
+		"SUMMARIZE M::AVG(X) N::COUNT() TO S STRATAVAR=G\nREAD S",
+		"summarize",
+	);
+	assert!(has_line(&s.output, &["1.123456", "1.3333", "3"]), "{}", s.output);
+	let epi_data::ColumnData::Number(m) = &s.data.as_ref().unwrap().column("M").unwrap().data
+	else {
+		panic!("M is a number");
+	};
+	assert_eq!(m[0], Some(4.0 / 3.0));
+}
+
+/// A zero cell is said in words, not as "Undefined (Undefined - Undefined)".
+#[test]
+fn zero_cells_are_said_in_words() {
+	let csv = "E,O,S\nYes,Yes,a\nYes,No,a\nNo,No,a\nNo,No,a\nYes,Yes,b\nYes,No,b\nNo,Yes,b\nNo,No,b\n";
+	let out = session(csv, "TABLES E O STRATAVAR=S", "zero").output;
+	assert!(out.contains("Risk ratio: cannot be calculated (a cell is 0)"), "{out}");
+	assert!(!out.contains("Undefined - Undefined"), "{out}");
 }

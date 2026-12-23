@@ -101,6 +101,9 @@ fn mantel_haenszel(sets: &[MatchSet]) -> Option<(f64, Option<(f64, f64)>)> {
 	})
 }
 
+/// Why a matched odds ratio has no value.
+pub(crate) const ONE_WAY: &str = "cannot be calculated (the matched sets all point one way)";
+
 pub fn match_analysis(
 	data: &Dataset,
 	exposure: &str,
@@ -177,7 +180,14 @@ pub fn match_analysis(
 	}
 	let conditional = conditional_logistic(&y, &x, &set, &[exposure.to_string()], 0.95)
 		.map_err(|e| e.to_string())
-		.and_then(|f| f.terms.into_iter().next().ok_or_else(|| "no estimate".to_string()));
+		.and_then(|f| {
+			// every informative set points the same way: the estimate runs off to
+			// 0 or infinity, and where it stopped means nothing
+			if !f.converged {
+				return Err(ONE_WAY.to_string());
+			}
+			f.terms.into_iter().next().ok_or_else(|| "no estimate".to_string())
+		});
 
 	Ok(MatchResult {
 		exposure: e.name.clone(),

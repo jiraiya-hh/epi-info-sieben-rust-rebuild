@@ -28,6 +28,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   outcome, and the last table compares their attack rates.
 - TABLES shows the plain table of counts first. Row and column percents
   stand below it, no longer between the rows.
+- FREQ and MEANS show the 95% limits on the line of the value they belong to.
+- MATCH no longer prints a meaningless, enormous odds ratio when the matched
+  sets all point one way. It says that it cannot be calculated.
+- Stratified TABLES says when a zero cell leaves no ratio. SUMMARIZE shows
+  averages with 4 decimals and keeps the full value in the data.
 
 ## Release notes for 0.2.3
 

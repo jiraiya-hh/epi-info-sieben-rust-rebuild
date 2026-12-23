@@ -377,7 +377,7 @@ fn means_shows_rounded_total_and_tied_modes() {
 	assert!(session
 		.output
 		.lines()
-		.any(|line| line.split_whitespace().take(2).eq(["4", "624.4000"])));
+		.any(|line| line.split_whitespace().next() == Some("624.4000")));
 	assert!(session.output.contains("153.1 (multiple)"));
 	let error = session.run(&parse("MEANS Measure").unwrap()).unwrap_err();
 	assert!(error.message.contains("Did you mean Measurement?"));

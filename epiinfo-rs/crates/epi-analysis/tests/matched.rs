@@ -87,3 +87,19 @@ fn in_a_program() {
 		.unwrap_err();
 	assert!(e.to_string().contains("yes/no or 1/0"), "{e}");
 }
+
+/// Every pair that differs points the same way: no number is made up.
+#[test]
+fn pairs_pointing_one_way_have_no_odds_ratio() {
+	for exposed in ["Yes", "No"] {
+		let mut csv = "S,CASE,EXP\n".to_string();
+		let other = if exposed == "Yes" { "No" } else { "Yes" };
+		for set in 0..9 {
+			csv += &format!("{set},Yes,{exposed}\n{set},No,{other}\n");
+		}
+		let d = epi_data::csv_reader::read_csv(csv.as_bytes()).unwrap();
+		let r = epi_analysis::matched::match_analysis(&d, "EXP", "CASE", &["S".into()])
+			.unwrap();
+		assert!(r.conditional.unwrap_err().contains("cannot be calculated"));
+	}
+}

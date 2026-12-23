@@ -86,9 +86,11 @@ fn wide_numbers_stay_in_separate_report_columns() {
 	let output = means(&summary);
 	assert!(output.lines().any(|line| {
 		let fields: Vec<_> = line.split_whitespace().collect();
-		fields.get(..3)
-			== Some(["3", "3000000000003.0000", "1000000000001.0000"].as_slice())
+		fields.get(..2) == Some(["3", "1000000000001.0000"].as_slice())
 	}));
+	assert!(output
+		.lines()
+		.any(|line| { line.split_whitespace().next() == Some("3000000000003.0000") }));
 	assert!(output.lines().any(|line| {
 		let fields: Vec<_> = line.split_whitespace().collect();
 		fields.first() == Some(&"1000000000000") && fields.get(2) == Some(&"1000000000001")

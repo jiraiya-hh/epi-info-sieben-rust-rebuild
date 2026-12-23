@@ -423,16 +423,47 @@ pub(super) fn table_row(cols: &[&Column], i: usize, order: epi_data::DateOrder) 
 
 /// Records as a text table (LIST, SUMMARIZE): labels, (.) for missing.
 pub(super) fn table_text(d: &Dataset, cols: &[&Column], order: epi_data::DateOrder) -> String {
-	let text: Vec<Vec<String>> = (0..d.rows()).map(|i| table_row(cols, i, order)).collect();
-	let w: Vec<usize> = cols
+	let names: Vec<&str> = cols.iter().map(|c| c.name.as_str()).collect();
+	let text: Vec<_> = (0..d.rows()).map(|i| table_row(cols, i, order)).collect();
+	lined_up(&names, &text)
+}
+
+/// SUMMARIZE's table: a long average is shown with 4 decimals. The data keep
+/// the full value. `groups` is how many columns come before the summaries.
+pub(super) fn summary_text(d: &Dataset, groups: usize, order: epi_data::DateOrder) -> String {
+	let names: Vec<&str> = d.columns.iter().map(|c| c.name.as_str()).collect();
+	let all: Vec<&Column> = d.columns.iter().collect();
+	let mut text: Vec<_> = (0..d.rows()).map(|i| table_row(&all, i, order)).collect();
+	for (j, column) in d.columns.iter().enumerate().skip(groups) {
+		let epi_data::ColumnData::Number(values) = &column.data else {
+			continue;
+		};
+		let long = |v: &f64| (v * 1e4).fract() != 0.0;
+		// a value that 4 decimals would turn into 0 keeps its own digits
+		let tiny = |v: &f64| *v != 0.0 && v.abs() < 0.001;
+		if values.iter().flatten().any(tiny) || !values.iter().flatten().any(long) {
+			continue;
+		}
+		for (row, value) in text.iter_mut().zip(values) {
+			if let Some(v) = value {
+				row[j] = format!("{v:.4}");
+			}
+		}
+	}
+	lined_up(&names, &text)
+}
+
+/// Names and rows of cells as columns of text.
+fn lined_up(names: &[&str], text: &[Vec<String>]) -> String {
+	let w: Vec<usize> = names
 		.iter()
 		.enumerate()
-		.map(|(j, c)| {
+		.map(|(j, name)| {
 			text.iter()
 				.map(|r| r[j].chars().count())
 				.max()
 				.unwrap_or(0)
-				.max(c.name.chars().count())
+				.max(name.chars().count())
 		})
 		.collect();
 	// one line at a time, trimmed on its own (trimming the whole text per
@@ -447,8 +478,8 @@ pub(super) fn table_text(d: &Dataset, cols: &[&Column], order: epi_data::DateOrd
 		l
 	};
 	let mut out = String::from("\n");
-	out += &line(&mut cols.iter().zip(&w).map(|(c, w)| (c.name.as_str(), *w)));
-	for r in &text {
+	out += &line(&mut names.iter().zip(&w).map(|(name, w)| (*name, *w)));
+	for r in text {
 		out += &line(&mut r.iter().zip(&w).map(|(v, w)| (v.as_str(), *w)));
 	}
 	out

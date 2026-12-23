@@ -99,22 +99,38 @@ pub(super) fn mean_ci(d: &epi_stats::means::Descriptives) -> Option<(f64, f64)> 
 	Some((d.mean - t * d.std_err, d.mean + t * d.std_err))
 }
 
-/// Each group's mean with its 95% confidence interval.
-pub(super) fn means_ci(o: &mut String, m: &MeansResult, w: usize) {
-	writeln!(o, "\n  Mean with 95% confidence interval (R: t.test(x)$conf.int)").unwrap();
+/// The 95% limits of a mean as text, "—" when there are none.
+pub(super) fn mean_limits(d: &epi_stats::means::Descriptives) -> (String, String) {
+	mean_ci(d).map_or(("—".into(), "—".into()), |(a, b)| (num(a), num(b)))
+}
+
+/// Each group on one line: how many, the mean, its spread and its limits.
+fn means_summary(o: &mut String, m: &MeansResult, head: &str, w: usize) {
 	writeln!(
 		o,
-		"  {:<w$} {:>11} {:>11} {:>11}",
-		m.by.as_deref().unwrap_or(""),
-		"Mean",
-		"LCL 95%",
-		"UCL 95%"
+		"\n  {head:<w$} {:>7} {:>12} {:>12} {:>12} {:>12}",
+		"Obs", "Mean", "Std Dev", "LCL 95%", "UCL 95%"
 	)
 	.unwrap();
 	for (label, d) in &m.groups {
-		let (lo, hi) =
-			mean_ci(d).map_or(("—".into(), "—".into()), |(a, b)| (num(a), num(b)));
-		writeln!(o, "  {:<w$} {:>11} {lo:>11} {hi:>11}", label, num(d.mean)).unwrap();
+		let (lower, upper) = mean_limits(d);
+		writeln!(
+			o,
+			"  {label:<w$} {:>7} {:>12} {:>12} {lower:>12} {upper:>12}",
+			d.obs,
+			num(d.mean),
+			num(d.std_dev)
+		)
+		.unwrap();
+	}
+	writeln!(o, "  (limits of the mean; R: t.test(x)$conf.int)").unwrap();
+}
+
+/// Each group's total and variance.
+fn means_totals(o: &mut String, m: &MeansResult, head: &str, w: usize) {
+	writeln!(o, "\n  {head:<w$} {:>12} {:>12}", "Total", "Variance").unwrap();
+	for (label, d) in &m.groups {
+		writeln!(o, "  {label:<w$} {:>12} {:>12}", num(d.total), num(d.variance)).unwrap();
 	}
 }
 
@@ -243,20 +259,7 @@ pub fn means(m: &MeansResult) -> String {
 		m.by.as_deref().map(|b| format!("by {b}")).unwrap_or_default()
 	)
 	.unwrap();
-	writeln!(
-		o,
-		"\n  {:<w$} {:>7} {:>12} {:>12} {:>12} {:>12}",
-		head, "Obs", "Total", "Mean", "Variance", "Std Dev"
-	)
-	.unwrap();
-	for (l, d) in &m.groups {
-		writeln!(
-			o,
-			"  {:<w$} {:>7} {:>12.4} {:>12.4} {:>12.4} {:>12.4}",
-			l, d.obs, d.total, d.mean, d.variance, d.std_dev
-		)
-		.unwrap();
-	}
+	means_summary(&mut o, m, &head, w);
 	writeln!(
 		o,
 		"\n  {:<w$} {:>9} {:>9} {:>9} {:>9} {:>9} {:>9}",
@@ -272,7 +275,7 @@ pub fn means(m: &MeansResult) -> String {
 		)
 		.unwrap();
 	}
-	means_ci(&mut o, m, w);
+	means_totals(&mut o, m, &head, w);
 	means_shapiro(&mut o, m, w);
 	if m.missing > 0 {
 		writeln!(o, "  ({} records with a missing value left out)", m.missing).unwrap();
