@@ -4,7 +4,7 @@ This checklist follows the printed chapter, including EXECUTE and REGRESS, which
 
 ## Enter check code
 
-The [check-code interpreter and tests](../apps/enter/src/checkcode.rs) read the form’s saved commands. [Enter](../apps/enter/src/main.rs) applies their effects during entry.
+The [check-code interpreter](../apps/enter/src/checkcode.rs) and its [tests](../apps/enter/src/checkcode/tests.rs) read the form’s saved commands. [Enter](../apps/enter/src/main.rs) applies their effects during entry.
 
 | Page | Command | Status | Behavior |
 | --- | --- | --- | --- |
