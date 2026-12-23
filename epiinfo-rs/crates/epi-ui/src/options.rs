@@ -42,18 +42,21 @@ pub(crate) fn menus_with_tools(ui: &mut egui::Ui, tools: impl FnOnce(&mut egui::
 }
 
 /// The manual, the user guide and the command reference: written to the settings
-/// folder and opened in the browser, from every program's Help.
-pub fn guide_items(ui: &mut egui::Ui) {
+/// folder and opened in the browser, from every program's Help. Returns what
+/// to tell the user when one was chosen.
+pub fn guide_items(ui: &mut egui::Ui) -> Option<String> {
+	let mut said = None;
 	for (label, page) in [
 		("User manual", "manual.html"),
 		("User guide", "guide.html"),
 		("Command reference", "commands.html"),
 	] {
 		if ui.button(tr(label)).clicked() {
-			let _ = open_guide(page);
+			said = Some(open_guide(page));
 			ui.close();
 		}
 	}
+	said
 }
 
 const GUIDE: &str = include_str!("../../../apps/launcher/src/guide.html");
@@ -62,17 +65,22 @@ const COMMANDS: &str = include_str!("../../../docs/commands.html");
 const MANUAL: &str = include_str!("../../../docs/manual.html");
 const PRACTICE: &str = include_str!("../../../docs/manual/oswego.csv");
 
-/// Write the manual, the guide and the command reference beside each other
-/// in the settings folder, then open `page` in the browser.
+/// Write the manual with its practice file, the guide and the command
+/// reference beside each other, so the links between them work offline.
+fn write_guides(dir: &std::path::Path) -> std::io::Result<()> {
+	std::fs::create_dir_all(dir)?;
+	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
+	std::fs::write(dir.join("commands.html"), COMMANDS)?;
+	std::fs::write(dir.join("guide.html"), guide)?;
+	std::fs::write(dir.join("manual.html"), MANUAL)?;
+	std::fs::write(dir.join("oswego.csv"), PRACTICE)
+}
+
+/// Write the help pages in the settings folder, then open `page` in the
+/// browser.
 pub fn open_guide(page: &str) -> String {
 	let dir = settings::dir().unwrap_or_else(std::env::temp_dir);
-	let _ = std::fs::create_dir_all(&dir);
-	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
-	match std::fs::write(dir.join("commands.html"), COMMANDS)
-		.and_then(|()| std::fs::write(dir.join("guide.html"), guide))
-		.and_then(|()| std::fs::write(dir.join("manual.html"), MANUAL))
-		.and_then(|()| std::fs::write(dir.join("oswego.csv"), PRACTICE))
-	{
+	match write_guides(&dir) {
 		Ok(()) => crate::files::open_with_desktop(&dir.join(page)),
 		Err(e) => format!("Could not write the guide: {e}"),
 	}
@@ -248,4 +256,26 @@ fn analysis_defaults(ui: &mut egui::Ui, defaults: &mut settings::Defaults) {
 	}
 	ui.checkbox(&mut defaults.percents, "Show row and column percentages in tables");
 	ui.checkbox(&mut defaults.include_missing, "Include missing values in frequencies");
+}
+
+#[cfg(test)]
+mod tests {
+	/// Every page a help page links to by name is written beside it.
+	#[test]
+	fn help_pages_link_to_each_other_offline() {
+		let dir = std::env::temp_dir().join(format!("sieben-help-{}", std::process::id()));
+		super::write_guides(&dir).unwrap();
+		for page in ["manual.html", "guide.html", "commands.html"] {
+			let text = std::fs::read_to_string(dir.join(page)).unwrap();
+			for link in
+				text.split("href=\"").skip(1).filter_map(|t| t.split('"').next())
+			{
+				let file = link.split('#').next().unwrap();
+				if !file.is_empty() && !file.contains(':') {
+					assert!(dir.join(file).is_file(), "{page} links to {link}");
+				}
+			}
+		}
+		std::fs::remove_dir_all(&dir).unwrap();
+	}
 }

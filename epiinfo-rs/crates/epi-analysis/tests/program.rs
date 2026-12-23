@@ -663,6 +663,27 @@ fn attack_rate_table_after_several_exposures() {
 	assert!(table.contains("Left out (not two values): Age"), "{table}");
 }
 
+/// A very small p-value in the attack-rate table is written as everywhere
+/// else (1.45e-11), never rounded to 0.0000.
+#[test]
+fn attack_rate_table_small_p_value() {
+	let dir = setup("attack-small-p");
+	let mut csv = String::from("Food,Water,Ill\n");
+	for i in 0..40 {
+		let ill = if i < 20 { "Yes" } else { "No" };
+		let water = if i % 2 == 0 { "Yes" } else { "No" };
+		csv += &format!("{ill},{water},{ill}\n");
+	}
+	std::fs::write(dir.join("meal.csv"), csv).unwrap();
+	let s = run(&dir, "READ {meal.csv}\nTABLES Food Water Ill\n");
+	let at = s.output.find("Attack rates: Ill = Yes").expect("attack-rate table");
+	let table = &s.output[at..];
+	// all 20 who ate ill, none of the 20 others: p = 2 / C(40, 20)
+	let food = table.lines().find(|l| l.trim_start().starts_with("Food ")).unwrap();
+	assert!(food.ends_with(" 1.45e-11"), "{table}");
+	assert!(!table.contains("0.0000"), "{table}");
+}
+
 #[test]
 fn normal_qq_by_group_and_stratum() {
 	let dir = setup("normal-qq");

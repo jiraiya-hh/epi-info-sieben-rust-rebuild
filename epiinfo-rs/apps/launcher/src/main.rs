@@ -235,9 +235,8 @@ impl App {
 	fn help_menu(&mut self, ui: &mut egui::Ui) {
 		ui.menu_button(tr("Help"), |ui| {
 			epi_ui::options::about_item(ui);
-			if ui.button(tr("User guide")).clicked() {
-				self.status = epi_ui::options::open_guide("guide.html");
-				ui.close();
+			if let Some(said) = epi_ui::options::guide_items(ui) {
+				self.status = said;
 			}
 			if ui.button(tr("Report a problem")).clicked() {
 				epi_ui::report::problem(ui.ctx());
@@ -830,6 +829,50 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// A click on Help in the start window offers the same pages as the tools.
+	#[test]
+	fn help_offers_the_manual() {
+		let ctx = egui::Context::default();
+		epi_ui::fonts::install_for_forms(&ctx);
+		let mut app = App::new(None);
+		let mut frame = |events: Vec<egui::Event>| {
+			let screen = egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(800.0, 600.0),
+			);
+			let input = egui::RawInput {
+				screen_rect: Some(screen),
+				events,
+				..Default::default()
+			};
+			let mut out = ctx.run_ui(input, |ui| app.help_menu(ui));
+			out.textures_delta.clear();
+			let texts = out.shapes.iter().filter_map(|s| match &s.shape {
+				egui::Shape::Text(t) => {
+					Some((t.galley.text().to_owned(), t.visual_bounding_rect()))
+				}
+				_ => None,
+			});
+			texts.collect::<std::collections::HashMap<_, _>>()
+		};
+		frame(vec![]);
+		let pos = frame(vec![])[tr("Help")].center();
+		let button = |pressed| egui::Event::PointerButton {
+			pos,
+			button: egui::PointerButton::Primary,
+			pressed,
+			modifiers: egui::Modifiers::NONE,
+		};
+		frame(vec![egui::Event::PointerMoved(pos)]);
+		frame(vec![button(true)]);
+		frame(vec![button(false)]);
+		frame(vec![]);
+		let menu = frame(vec![]);
+		for item in ["User manual", "User guide", "Command reference", "Report a problem"] {
+			assert!(menu.contains_key(tr(item)), "{item}: {:?}", menu.keys());
+		}
+	}
 
 	/// Larger text: the window's size is only known in the new points one frame
 	/// later, and it is that size which decides. Full screen is left alone.
