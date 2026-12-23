@@ -389,6 +389,7 @@ which records appear twice.
 | Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
 | Dates that came out as `45514` | **Clean → Convert Excel dates** |
 | Column names with spaces and signs | **Clean → Clean names** |
+| A title or a legend above the table | **Read data**: set **Headings are in row** |
 | Empty rows and columns | **Clean → Remove empty records and variables** |
 
 **Check your dates.** 05/02/2026 is 5 February to some and 2 May to others.

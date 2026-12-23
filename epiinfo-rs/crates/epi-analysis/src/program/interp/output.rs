@@ -365,20 +365,17 @@ impl Session {
 		}
 		// a project form is read again with the records now asked for
 		if self.settings.process != before {
-			if let Some((path, what)) = self.last_read.clone() {
+			if let Some((path, what, heading)) = self.last_read.clone() {
 				let p = self.read_path(&path);
-				let d = epi_data::open_scoped(
-					&p,
-					what.as_deref(),
-					self.settings.process,
-				)
-				.map_err(|e| fail(e.to_string()))?;
+				let d = self
+					.open_read(&p, what.as_deref(), heading)
+					.map_err(fail)?;
 				self.data_name = Some(what.map_or_else(
 					|| path.clone(),
 					|part| format!("{path} › {part}"),
 				));
 				self.say(format!("  READ again: {} records\n", d.rows()));
-				self.say_date_notes(&d);
+				self.say_read_notes(&d);
 				self.new_data(d);
 				self.defined.clear();
 			}

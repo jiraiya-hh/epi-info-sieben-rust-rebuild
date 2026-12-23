@@ -41,8 +41,22 @@ impl Parser {
 			"RESHAPE" => self.parse_reshape(),
 			"KEEP" | "DROP" => self.parse_select_columns(command == "KEEP"),
 			"CLEANNAMES" => {
+				let mut style = NameStyle::default();
+				if self.is_kw("STYLE") {
+					self.pos += 1;
+					self.expect_op("=")?;
+					let name = self.ident("PASCAL or SNAKE")?;
+					style =
+						match name.to_ascii_uppercase().as_str() {
+							"PASCAL" => NameStyle::Pascal,
+							"SNAKE" => NameStyle::Snake,
+							_ => return Err(self.err(
+								"STYLE needs PASCAL or SNAKE",
+							)),
+						};
+				}
 				self.end_line()?;
-				Ok(Stmt::CleanNames)
+				Ok(Stmt::CleanNames(style))
 			}
 			"REMOVE" => {
 				if !self.is_kw("EMPTY") {
@@ -449,8 +463,13 @@ impl Parser {
 				Some(Token { tok: Tok::Brace(_) | Tok::Str(_), .. })
 			) || ["SOURCE", "FILL", "PROBLEMS"].iter().any(|option| self.is_kw(option));
 		if !is_stack {
-			self.rest_of_line(); // legacy file options
-			return Ok(Stmt::Read { path, what, line });
+			let heading =
+				self.is_kw("HEADER").then(|| self.heading_row()).transpose()?;
+			match heading {
+				Some(_) => self.end_line()?,
+				None => self.rest_of_line(), // legacy file options
+			}
+			return Ok(Stmt::Read { path, what, heading, line });
 		}
 		let mut spec =
 			crate::stack::StackSpec { files: vec![(path, what)], ..Default::default() };
@@ -481,12 +500,26 @@ impl Parser {
 						))
 					}
 				};
+			} else if self.is_kw("HEADER") {
+				return Err(self.err("HEADER= is for one file; with several, READ finds the headings of each"));
 			} else {
 				return Err(self.err("Expected SOURCE=, FILL or PROBLEMS="));
 			}
 		}
 		self.skip_newlines();
 		Ok(Stmt::ReadStack(spec))
+	}
+
+	/// `HEADER=13`: the row that holds the headings.
+	fn heading_row(&mut self) -> Result<usize, ParseError> {
+		self.pos += 1;
+		self.expect_op("=")?;
+		match self.next() {
+			Some(Tok::Num(n)) if n >= 1.0 && n.fract() == 0.0 && n < 1e7 => {
+				Ok(n as usize)
+			}
+			_ => Err(self.err("HEADER needs a row number, e.g. HEADER=5")),
+		}
 	}
 
 	pub(super) fn read_file(

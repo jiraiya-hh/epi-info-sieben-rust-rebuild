@@ -12,6 +12,7 @@ pub(crate) use pickers::*;
 use rows::*;
 
 mod cleaning;
+pub mod heading;
 pub mod variables;
 
 use eframe::egui;
@@ -152,6 +153,8 @@ pub struct ReadD {
 	/// Forms/tables/sheets found in the file.
 	pub parts: Vec<String>,
 	pub note: String,
+	/// Which row holds the headings (CSV and Excel).
+	pub heading: heading::HeadingRow,
 	/// Choose… was pressed: the window shows the system's file window.
 	pub browse: bool,
 	/// Files opened lately in any Sieben tool, newest first (EI7's
@@ -552,7 +555,8 @@ impl Dialog {
 				} else {
 					format!(":{}", q(&d.part))
 				};
-				Ok(format!("READ {{{}}}{part}", d.path.trim()))
+				let heading = d.heading.option()?;
+				Ok(format!("READ {{{}}}{part}{heading}", d.path.trim()))
 			}
 			Dialog::Summarize { mean, group, table } => {
 				need(table, "a name for the summary table")?;

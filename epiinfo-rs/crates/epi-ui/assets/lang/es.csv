@@ -1202,3 +1202,10 @@ Excel file (.xlsx),Archivo de Excel (.xlsx),review
 "{date} is read month first ({read}), as in CDC's forms. If you mean {other}, write ""{iso}"".","{date} se lee con el mes primero ({read}), como en los formularios de CDC. Si quiere decir {other}, escriba ""{iso}"".",review
 Exposures (risk factors),Exposiciones (factores de riesgo),review
 tick several to compare them in one attack-rate table,marque varias para compararlas en una sola tabla de tasas de ataque,review
+Headings are in row,Los encabezados están en la fila,check
+This row is empty.,Esta fila está vacía.,check
+The rows above it are left out.,Se omiten las filas anteriores.,check
+"wait, looking for the headings","espere, buscando los encabezados",check
+Write names as,Escribir los nombres como,check
+"As Epi Info advises, and as Form Designer does",Como aconseja Epi Info y como hace Form Designer,check
+As is usual in R and REDCap,Como es habitual en R y REDCap,check

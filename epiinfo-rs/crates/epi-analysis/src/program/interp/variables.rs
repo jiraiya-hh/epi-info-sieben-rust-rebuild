@@ -415,7 +415,14 @@ impl Session {
 		};
 		let data = build(kind, &merged).map_err(|e| format!("\"{name}\": {e}"))?;
 		let (labels, prompt) = existing.map(|c| (c.labels, c.prompt)).unwrap_or_default();
-		d.set_column(Column { name: name.to_string(), data, labels, prompt, dates: None });
+		d.set_column(Column {
+			name: name.to_string(),
+			data,
+			labels,
+			prompt,
+			dates: None,
+			repeats: None,
+		});
 		debug_assert_eq!(d.column(name).unwrap().data.len(), n);
 		Ok(())
 	}

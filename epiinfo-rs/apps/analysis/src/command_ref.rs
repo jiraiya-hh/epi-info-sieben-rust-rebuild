@@ -164,13 +164,13 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Epi Info 7 has no EXCELDATE function.",
 		),
 		"CLEANNAMES" => (
-			"CLEANNAMES",
-			"Read a dataset first. Names use lowercase ASCII letters, digits and underscores. A name beginning with a digit gets an x prefix. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names.",
+			"CLEANNAMES [STYLE=PASCAL|SNAKE]",
+			"Read a dataset first. PASCAL writes PatientLastName, as the Epi Info 7 User Guide advises for field names; N goes before a leading digit. SNAKE writes patient_last_name, as is usual in R and REDCap; x goes before a leading digit. CLEANNAMES alone means SNAKE, so older programs give the same names. Only the letters A to Z, digits and underscores are used. Repeated names receive suffixes such as _2. The output lists the old and new names. READ restores the source names. WRITE saves the new names.",
 			"Epi Info 7 has no CLEANNAMES command.",
 		),
 		"READ" | "Combine files" => (
-			"READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]",
-			"List CSV and Excel files in record order, or use * and ? in a file name to take matching files in name order. SOURCE gives each row the file name without its extension. Headings match by name, ignoring case and extra spaces. FILL allows missing columns and converts conflicting types to text. Completely empty rows and columns, title rows above the headings, and repeated headings are reported. OUT leaves problem rows out, IN keeps them with a Problem column, and STOP ends the read. Use READ Problems to inspect them.",
+			"READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]\nREAD {file}[:sheet] HEADER=row",
+			"HEADER=5 takes the headings of one CSV or Excel file from row 5, as the spreadsheet numbers it, and leaves out the rows above. Without it no row is left out, and the output suggests a row when another looks like the headings. A heading used twice gets a number, such as Type_2. List CSV and Excel files in record order, or use * and ? in a file name to take matching files in name order. SOURCE gives each row the file name without its extension. Headings match by name, ignoring case and extra spaces. FILL allows missing columns and converts conflicting types to text. Completely empty rows and columns, title rows above the headings, and repeated headings are reported. OUT leaves problem rows out, IN keeps them with a Problem column, and STOP ends the read. Use READ Problems to inspect them.",
 			"Epi Info 7 lacks file patterns and lists in READ, SOURCE, FILL, PROBLEMS and the Combine files dialog.",
 		),
 		"TABLES" => (

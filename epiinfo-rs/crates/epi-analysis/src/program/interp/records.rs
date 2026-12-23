@@ -43,7 +43,7 @@ impl Session {
 		if !is_sqlite && !epi_data::db::is_url(&loc) {
 			return None;
 		}
-		let what = self.last_read.as_ref().and_then(|(_, w)| w.clone());
+		let what = self.last_read.as_ref().and_then(|(_, w, _)| w.clone());
 		let forms = epi_data::sqlite::list_forms(&file).ok()?;
 		let is_form = what
 			.as_ref()

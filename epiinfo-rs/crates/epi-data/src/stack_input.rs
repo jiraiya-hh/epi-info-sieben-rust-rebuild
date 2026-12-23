@@ -18,23 +18,25 @@ fn extension(path: &Path) -> String {
 /// The file's rows, and the names of the workbook's other sheets.
 pub fn read(path: &Path, sheet: Option<&str>) -> Result<(Rows, Vec<String>), DataError> {
 	match extension(path).as_str() {
-		"csv" => Ok((csv(path)?, Vec::new())),
-		"xls" | "xlsx" => excel::stack_rows(path, sheet),
+		"csv" => Ok((csv_rows(&std::fs::read(path)?, usize::MAX)?, Vec::new())),
+		"xls" | "xlsx" => excel::stack_rows(path, sheet, usize::MAX),
 		_ => Err(DataError::Format("choose CSV, XLS or XLSX files".into())),
 	}
 }
 
-fn csv(path: &Path) -> Result<Rows, DataError> {
-	let bytes = std::fs::read(path)?;
+/// The first `limit` rows, blank ones included, each with its line number.
+pub(crate) fn csv_rows(bytes: &[u8], limit: usize) -> Result<Rows, DataError> {
 	let mut reader = csv::ReaderBuilder::new()
 		.has_headers(false)
 		.flexible(true)
 		.trim(csv::Trim::All)
-		.from_reader(bytes.as_slice());
+		.from_reader(bytes);
 	let mut rows = Vec::new();
 	let mut record = csv::StringRecord::new();
 	let (mut offset, mut line) = (0, 1);
-	while reader.read_record(&mut record).map_err(|e| DataError::Csv(e.to_string()))? {
+	while rows.len() < limit
+		&& reader.read_record(&mut record).map_err(|e| DataError::Csv(e.to_string()))?
+	{
 		let end = reader.position().byte() as usize;
 		// The CSV reader advances over blank lines before reading a record.
 		skip_blank_lines(&bytes[..end], &mut offset, &mut line, &mut rows);
@@ -48,8 +50,20 @@ fn csv(path: &Path) -> Result<Rows, DataError> {
 			offset += 1;
 		}
 	}
-	skip_blank_lines(&bytes, &mut offset, &mut line, &mut rows);
+	skip_blank_lines(bytes, &mut offset, &mut line, &mut rows);
+	rows.truncate(limit);
 	Ok(rows)
+}
+
+/// Where line `line` (from 1) starts, in bytes.
+pub(crate) fn line_start(bytes: &[u8], line: usize) -> usize {
+	let ends = bytes.iter().enumerate().filter(|&(i, ch)| {
+		*ch == b'\n' || (*ch == b'\r' && bytes.get(i + 1) != Some(&b'\n'))
+	});
+	match line {
+		0 | 1 => 0,
+		_ => ends.map(|(i, _)| i + 1).nth(line - 2).unwrap_or(bytes.len()),
+	}
 }
 
 fn line_breaks(bytes: &[u8]) -> usize {

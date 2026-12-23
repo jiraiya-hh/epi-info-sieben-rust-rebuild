@@ -120,6 +120,16 @@ fn assert_other_command_syntax() {
 		..Default::default()
 	});
 	assert_eq!(d.command().unwrap(), "READ {/data/Sample.mdb}:Oswego");
+	let mut read = ReadD { path: "/data/march.csv".into(), ..Default::default() };
+	let mut top = epi_data::heading::Top { rows: Vec::new(), first: 1, likely: 5 };
+	read.heading.set(Some(top.clone()));
+	assert_eq!(
+		Dialog::Read(read.clone()).command().unwrap(),
+		"READ {/data/march.csv} HEADER=5"
+	);
+	top.likely = 1;
+	read.heading.set(Some(top));
+	assert_eq!(Dialog::Read(read).command().unwrap(), "READ {/data/march.csv}");
 	assert_eq!(Dialog::List(SimpleD::default()).command().unwrap(), "LIST *");
 	assert_eq!(
 		Dialog::List(SimpleD {
@@ -311,5 +321,30 @@ fn written_commands_parse() {
 	for d in all {
 		let c = d.command().unwrap();
 		epi_analysis::program::parse(&c).unwrap_or_else(|e| panic!("{c}: {e}"));
+	}
+}
+
+/// Choosing a file fills in the row of its headings; OK waits for the answer.
+#[test]
+fn the_read_dialog_finds_the_heading_row() {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("march.csv");
+	std::fs::write(&file, "Clinic A,,\n1=yes,,\nID,Age,Ill\n1,34,1\n").unwrap();
+	let path = file.display().to_string();
+	let mut d = Dialog::Read(ReadD { path: path.clone(), ..Default::default() });
+	let ctx = egui::Context::default();
+	let start = std::time::Instant::now();
+	loop {
+		let mut out = ctx.run_ui(Default::default(), |ui| d.ui(ui, &Vars::default()));
+		out.textures_delta.clear();
+		match d.command() {
+			Ok(command) => {
+				assert_eq!(command, format!("READ {{{path}}} HEADER=3"));
+				break;
+			}
+			Err(e) => assert!(e.contains("looking for the headings"), "{e}"),
+		}
+		assert!(start.elapsed().as_secs() < 20, "no answer");
+		std::thread::sleep(std::time::Duration::from_millis(5));
 	}
 }

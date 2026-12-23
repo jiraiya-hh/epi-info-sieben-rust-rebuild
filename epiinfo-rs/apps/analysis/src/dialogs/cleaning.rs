@@ -2,7 +2,7 @@ use super::{any, checklist, egui, numeric, q, tr, variable_combo, Vars};
 
 #[derive(Debug, Clone)]
 pub enum Cleaning {
-	CleanNames,
+	CleanNames { snake: bool },
 	RemoveEmpty,
 	Duplicates { all: bool, vars: Vec<String> },
 	Calculate { excel: bool, source: String, result: String, places: u32 },
@@ -11,7 +11,7 @@ pub enum Cleaning {
 impl Cleaning {
 	pub(super) fn for_command(label: &str) -> Option<Self> {
 		Some(match label {
-			"CLEANNAMES" => Self::CleanNames,
+			"CLEANNAMES" => Self::CleanNames { snake: false },
 			"REMOVE EMPTY" => Self::RemoveEmpty,
 			"DUPLICATES" => Self::Duplicates { all: true, vars: Vec::new() },
 			"EXCELDATE" | "ROUND" => Self::Calculate {
@@ -26,7 +26,7 @@ impl Cleaning {
 
 	pub(super) fn title(&self) -> &'static str {
 		super::super::tree_name(match self {
-			Self::CleanNames => "CLEANNAMES",
+			Self::CleanNames { .. } => "CLEANNAMES",
 			Self::RemoveEmpty => "REMOVE EMPTY",
 			Self::Duplicates { .. } => "DUPLICATES",
 			Self::Calculate { excel: true, .. } => "EXCELDATE",
@@ -36,7 +36,10 @@ impl Cleaning {
 
 	pub(super) fn command(&self) -> Result<String, String> {
 		match self {
-			Self::CleanNames => Ok("CLEANNAMES".into()),
+			Self::CleanNames { snake } => {
+				let style = if *snake { "SNAKE" } else { "PASCAL" };
+				Ok(format!("CLEANNAMES STYLE={style}"))
+			}
 			Self::RemoveEmpty => Ok("REMOVE EMPTY".into()),
 			Self::Duplicates { all: true, .. } => Ok("DUPLICATES *".into()),
 			Self::Duplicates { vars, .. } if vars.is_empty() => {
@@ -67,8 +70,16 @@ impl Cleaning {
 
 	pub(super) fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		match self {
-			Self::CleanNames => {
-				ui.label(tr("Standardise variable names."));
+			Self::CleanNames { snake } => {
+				ui.label(tr("Write names as"));
+				ui.vertical(|ui| {
+					ui.radio_value(snake, false, "PatientLastName")
+						.on_hover_text(tr(
+						"As Epi Info advises, and as Form Designer does",
+					));
+					ui.radio_value(snake, true, "patient_last_name")
+						.on_hover_text(tr("As is usual in R and REDCap"));
+				});
 				ui.end_row();
 			}
 			Self::RemoveEmpty => {
@@ -148,7 +159,8 @@ mod tests {
 			places: 1,
 		};
 		for (dialog, expected) in [
-			(Cleaning::CleanNames, "CLEANNAMES"),
+			(Cleaning::for_command("CLEANNAMES").unwrap(), "CLEANNAMES STYLE=PASCAL"),
+			(Cleaning::CleanNames { snake: true }, "CLEANNAMES STYLE=SNAKE"),
 			(Cleaning::RemoveEmpty, "REMOVE EMPTY"),
 			(Cleaning::for_command("DUPLICATES").unwrap(), "DUPLICATES *"),
 			(selected, "DUPLICATES [Case Number]"),

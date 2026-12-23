@@ -132,6 +132,7 @@ fn sample() -> Dashboard {
 	Dashboard {
 		source: "cases.csv".into(),
 		form: String::new(),
+		heading: None,
 		recodes: Vec::new(),
 		filter: "AGE > 10".into(),
 		cards: vec![
@@ -246,4 +247,15 @@ fn saved_as_an_analysis_program_and_read_back() {
 	let mut s = Session::new(tests_dir());
 	s.run(&parse(&p).unwrap()).unwrap();
 	assert!(Dashboard::from_program("FREQ ILL\n").is_err());
+}
+
+/// A program's HEADER= is kept when the dashboard is saved, and used.
+#[test]
+fn the_heading_row_is_kept() {
+	let dir = tempfile::tempdir().unwrap();
+	std::fs::write(dir.path().join("a.csv"), "Clinic A,\nill,age\n1,34\n0,40\n").unwrap();
+	let d = Dashboard::from_program("READ {a.csv} HEADER=2\nFREQ ill\n").unwrap();
+	assert_eq!(d.heading, Some(2));
+	assert!(d.to_program().contains("READ {a.csv} HEADER=2\n"), "{}", d.to_program());
+	assert_eq!(d.run(dir.path()).unwrap().total, 2);
 }

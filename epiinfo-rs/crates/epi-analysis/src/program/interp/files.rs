@@ -2,6 +2,22 @@
 
 use super::*;
 
+/// What to say when a row further down looks more like the headings. Only a
+/// suggestion: READ never leaves rows out unless HEADER= says so.
+fn other_heading(p: &Path, what: Option<&str>) -> Option<String> {
+	let top = epi_data::heading::top(p, what).ok()??;
+	if top.likely == top.first {
+		return None;
+	}
+	let names = top.names(top.likely);
+	let more = if names.len() > 5 { ", …" } else { "" };
+	Some(format!(
+		"Row {0} looks like the headings ({1}{more}). To start there, add HEADER={0} to the READ line.",
+		top.likely,
+		names[..names.len().min(5)].join(", "),
+	))
+}
+
 impl Session {
 	/// The file the data were last READ from, if any.
 	pub fn source_file(&self) -> Option<&Path> {
@@ -35,9 +51,33 @@ impl Session {
 		}
 	}
 
-	/// How dates written 05/02/2026 were read, under the READ line.
-	pub(super) fn say_date_notes(&mut self, d: &Dataset) {
-		for note in d.date_notes() {
+	/// Open one file for READ. An error says so when another row looks like
+	/// the headings.
+	pub(super) fn open_read(
+		&self,
+		p: &Path,
+		what: Option<&str>,
+		heading: Option<usize>,
+	) -> Result<Dataset, String> {
+		match heading {
+			Some(row) => epi_data::heading::open_from(p, what, row)
+				.map_err(|e| e.to_string()),
+			None => {
+				epi_data::open_scoped(p, what, self.settings.process).map_err(|e| {
+					let hint = other_heading(p, what);
+					format!(
+						"{e}{}",
+						hint.map_or_else(String::new, |h| format!(". {h}"))
+					)
+				})
+			}
+		}
+	}
+
+	/// Repeated headings, and how dates written 05/02/2026 were read, under
+	/// the READ line.
+	pub(super) fn say_read_notes(&mut self, d: &Dataset) {
+		for note in d.read_notes() {
 			self.say(format!("  {note}\n"));
 		}
 	}
@@ -48,17 +88,17 @@ impl Session {
 		line: usize,
 		path: &str,
 		what: &Option<String>,
+		heading: Option<usize>,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let p = self.read_path(path);
 		let preview = self.read_preview.take().filter(|r| {
 			self.settings.process == epi_data::sqlite::Scope::Undeleted
-				&& r.matches(&p, what, self.display_date_order)
+				&& r.matches(&p, what, heading, self.display_date_order)
 		});
 		let d = match preview {
 			Some(r) => r.data,
-			None => epi_data::open_scoped(&p, what.as_deref(), self.settings.process)
-				.map_err(|e| fail(e.to_string()))?,
+			None => self.open_read(&p, what.as_deref(), heading).map_err(fail)?,
 		};
 		let shown = epi_data::postgres_security::saved_address(path);
 		self.say(format!(
@@ -67,8 +107,20 @@ impl Session {
 			d.rows(),
 			d.columns.len()
 		));
-		self.say_date_notes(&d);
-		self.last_read = Some((path.to_string(), what.clone()));
+		if let Some(row) = heading {
+			self.say(format!(
+				"  Headings from row {row}; the rows above it are left out.\n"
+			));
+		}
+		// most columns without a heading: the table may start lower down
+		let unnamed = d.columns.iter().filter(|c| c.name.starts_with("Column")).count();
+		if heading.is_none() && unnamed * 2 >= d.columns.len() {
+			if let Some(hint) = other_heading(&p, what.as_deref()) {
+				self.say(format!("  {hint}\n"));
+			}
+		}
+		self.say_read_notes(&d);
+		self.last_read = Some((path.to_string(), what.clone(), heading));
 		self.new_data(d);
 		let shown = Path::new(&shown);
 		let file = shown.file_name().unwrap_or(shown.as_os_str()).to_string_lossy();
@@ -546,7 +598,11 @@ impl Session {
 		Ok(())
 	}
 
-	pub(super) fn cmd_clean_names(&mut self, line: usize) -> Result<(), RunError> {
+	pub(super) fn cmd_clean_names(
+		&mut self,
+		line: usize,
+		style: NameStyle,
+	) -> Result<(), RunError> {
 		let data = self.data(line)?;
 		let reserved = self
 			.globals
@@ -554,7 +610,7 @@ impl Session {
 			.map(|(name, _)| name.as_str())
 			.chain(self.global_kinds.iter().map(|(name, _)| name.as_str()))
 			.chain(self.groups.keys().map(String::as_str));
-		let names = super::super::clean::names(data, reserved);
+		let names = super::super::clean::names(data, reserved, style);
 		let old = data.columns.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
 		let mapping: std::collections::HashMap<_, _> =
 			old.iter().zip(&names).map(|(a, b)| (a.to_ascii_lowercase(), b)).collect();

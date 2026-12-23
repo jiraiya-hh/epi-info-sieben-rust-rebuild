@@ -69,6 +69,7 @@ pub(super) fn read_rows(ui: &mut egui::Ui, d: &mut ReadD) {
 		combo(ui, "read-part", &mut d.part, &d.parts, true);
 		ui.end_row();
 	}
+	d.heading.rows(ui, d.path.trim(), &d.part);
 	if !d.note.is_empty() {
 		ui.label("");
 		ui.label(egui::RichText::new(&d.note).weak());

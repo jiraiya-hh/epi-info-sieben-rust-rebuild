@@ -147,10 +147,11 @@ impl Dashboard {
 		let f = self.form.trim();
 		let plain = f.chars().all(|c| c.is_alphanumeric() || c == '_')
 			&& !f.starts_with(|c: char| c.is_ascii_digit());
+		let heading = self.heading.map_or_else(String::new, |n| format!(" HEADER={n}"));
 		match (f.is_empty(), plain) {
-			(true, _) => format!("READ {{{}}}", source),
-			(false, true) => format!("READ {{{}}}:{f}", source),
-			(false, false) => format!("READ {{{}}}:[{f}]", source),
+			(true, _) => format!("READ {{{source}}}{heading}"),
+			(false, true) => format!("READ {{{source}}}:{f}{heading}"),
+			(false, false) => format!("READ {{{source}}}:[{f}]{heading}"),
 		}
 	}
 
@@ -304,7 +305,8 @@ impl Dashboard {
 			};
 			let card_filter = pending.take();
 			match &s.stmt {
-				Stmt::Read { path, what, .. } => {
+				Stmt::Read { path, what, heading, .. } => {
+					d.heading = *heading;
 					d.source = path.clone();
 					d.form = what.clone().unwrap_or_default();
 				}
@@ -360,11 +362,11 @@ impl Dashboard {
 		let read = parse(&self.read_line(self.source.trim())).map_err(|e| e.to_string())?;
 		let path = epi_data::resolve(base, self.source.trim());
 		let table = (!self.form.trim().is_empty()).then(|| self.form.trim().to_string());
-		s.read_preview = ReadPreview::for_refresh(cache, path, table, order)
+		s.read_preview = ReadPreview::for_refresh(cache, path, table, self.heading, order)
 			.map_err(|e| e.to_string())?;
 		s.run(&read).map_err(|e| e.message)?;
 		let total = s.data.as_ref().map_or(0, |d| d.rows());
-		let date_notes = s.data.as_ref().map(|d| d.date_notes()).unwrap_or_default();
+		let date_notes = s.data.as_ref().map(|d| d.read_notes()).unwrap_or_default();
 		let recode_errors = apply_recodes(&mut s, &self.recodes);
 		let (vars, date_vars) = variable_names(&s);
 		let canvas = self.filter.trim();

@@ -355,6 +355,7 @@ pub fn merge(
 				labels: c.labels.clone(),
 				prompt: c.prompt.clone(),
 				dates: None,
+				repeats: None,
 			});
 		}
 	}

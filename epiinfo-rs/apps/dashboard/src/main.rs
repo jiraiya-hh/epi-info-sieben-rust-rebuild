@@ -232,6 +232,7 @@ impl App {
 		match tag.as_str() {
 			"data" => {
 				self.dash.source = f.display().to_string();
+				self.dash.heading = None;
 				self.dash.form.clear();
 				self.open_data();
 			}
@@ -612,6 +613,9 @@ impl App {
 			}
 			self.recent_menu(ui);
 			let r = epi_ui::files::project_path(ui, &mut self.dash.source, 220.0);
+			if r.changed() {
+				self.dash.heading = None; // it was the other file's
+			}
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_data();
 			}
@@ -623,6 +627,7 @@ impl App {
 						choose_text(ui, &mut self.dash.form, &self.parts)
 					});
 				if self.dash.form != before {
+					self.dash.heading = None;
 					self.time_index.clear();
 					self.playing = None;
 					self.dirty = true;
@@ -1067,6 +1072,7 @@ impl App {
 				if ui.button(name).on_hover_text(p.display().to_string()).clicked()
 				{
 					self.dash.source = p.display().to_string();
+					self.dash.heading = None;
 					self.open_data();
 					ui.close();
 				}

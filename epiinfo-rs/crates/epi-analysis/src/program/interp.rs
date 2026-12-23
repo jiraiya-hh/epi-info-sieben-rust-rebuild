@@ -26,6 +26,7 @@ use stats::*;
 use variables::*;
 use vb_format::*;
 
+use super::parser::NameStyle;
 use super::parser::{
 	BinOp, ClustersSpec, CoxPhSpec, DefineScope, DisplayFilter, Expr, KmSurvivalSpec, Located,
 	LogisticSpec, MapAreasSpec, MapPointsSpec, NearestSpec, RecodeFrom, RunPgm, Source, Stmt,
@@ -114,6 +115,8 @@ enum WriteTarget {
 pub struct ReadPreview {
 	path: PathBuf,
 	table: Option<String>,
+	/// The row with the headings, when it was chosen.
+	heading: Option<usize>,
 	modified: Option<std::time::SystemTime>,
 	/// The date order it was read with.
 	order: DateOrder,
@@ -140,12 +143,16 @@ impl ReadPreview {
 	pub fn open(
 		path: PathBuf,
 		table: Option<String>,
+		heading: Option<usize>,
 		order: DateOrder,
 	) -> Result<Self, epi_data::DataError> {
 		epi_data::date::set_typing(order);
 		let modified = Self::modified(&path);
-		let data = epi_data::open(&path, table.as_deref())?;
-		Ok(Self { path, table, modified, order, data })
+		let data = match heading {
+			Some(row) => epi_data::heading::open_from(&path, table.as_deref(), row)?,
+			None => epi_data::open(&path, table.as_deref())?,
+		};
+		Ok(Self { path, table, heading, modified, order, data })
 	}
 
 	/// Keep the raw data for Dashboard refresh. Each run may recode its own copy.
@@ -153,19 +160,27 @@ impl ReadPreview {
 		cache: &mut Option<Self>,
 		path: PathBuf,
 		table: Option<String>,
+		heading: Option<usize>,
 		order: DateOrder,
 	) -> Result<Option<Self>, epi_data::DataError> {
-		if !cache.as_ref().is_some_and(|r| r.matches(&path, &table, order)) {
+		if !cache.as_ref().is_some_and(|r| r.matches(&path, &table, heading, order)) {
 			*cache = None;
 			if Self::modified(&path).is_some() {
-				*cache = Some(Self::open(path, table, order)?);
+				*cache = Some(Self::open(path, table, heading, order)?);
 			}
 		}
 		Ok(cache.clone())
 	}
 
-	fn matches(&self, path: &Path, table: &Option<String>, order: DateOrder) -> bool {
+	fn matches(
+		&self,
+		path: &Path,
+		table: &Option<String>,
+		heading: Option<usize>,
+		order: DateOrder,
+	) -> bool {
 		self.path == path
+			&& self.heading == heading
 			&& self.order == order
 			&& self.table == *table
 			&& self.modified.is_some()
@@ -231,7 +246,7 @@ pub struct Session {
 	pub settings: Settings,
 	pub display_date_order: epi_data::DateOrder,
 	/// The last READ (path, form), to read again when SET PROCESS changes.
-	last_read: Option<(String, Option<String>)>,
+	last_read: Option<(String, Option<String>, Option<usize>)>,
 	/// The files (or patterns) the last combining READ named.
 	stack_patterns: Vec<PathBuf>,
 	/// The files this program writes, with their lines.
@@ -743,7 +758,9 @@ impl Session {
 		let line = s.line;
 		let fail = |message: String| RunError { line, message };
 		match &s.stmt {
-			Read { path, what, .. } => self.cmd_read(line, path, what)?,
+			Read { path, what, heading, .. } => {
+				self.cmd_read(line, path, what, *heading)?
+			}
 			ReadStack(spec) => self.cmd_read_stack(line, spec)?,
 			Select(None) => self.cancel_select(),
 			Select(Some(e)) => self.cmd_select(line, e)?,
@@ -772,7 +789,7 @@ impl Session {
 			Tables(spec) => self.cmd_tables(line, mask, spec)?,
 			ReadTable(_)
 			| SelectColumns { .. }
-			| CleanNames
+			| CleanNames(_)
 			| CleanAge { .. }
 			| RemoveEmpty
 			| CsFreq { .. }
@@ -861,7 +878,7 @@ impl Session {
 			}
 			Duplicates(vars) => self.cmd_duplicates(line, vars)?,
 			RemoveEmpty => self.cmd_remove_empty(line)?,
-			CleanNames => self.cmd_clean_names(line)?,
+			CleanNames(style) => self.cmd_clean_names(line, *style)?,
 			CleanAge { from, to, months } => {
 				self.cmd_clean_age(line, from, to, *months)?
 			}
@@ -1009,7 +1026,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::SelectColumns { keep: false, .. } => "DROP",
 		Stmt::Duplicates(_) => "DUPLICATES",
 		Stmt::RemoveEmpty => "REMOVE EMPTY",
-		Stmt::CleanNames => "CLEANNAMES",
+		Stmt::CleanNames(_) => "CLEANNAMES",
 		Stmt::CleanAge { .. } => "CLEANAGE",
 		Stmt::RenameColumn { .. } => "RENAME",
 		Stmt::MapAreas(MapAreasSpec { .. }) => "MAP",

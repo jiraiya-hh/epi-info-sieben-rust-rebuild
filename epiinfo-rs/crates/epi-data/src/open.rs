@@ -7,6 +7,7 @@
 //! exactly one Epi Info form opens that form; a spreadsheet opens its first
 //! sheet; otherwise the error lists what there is to choose from.
 
+use crate::heading::name_repeats;
 use crate::mdb::MdbProject;
 use crate::{csv_reader, excel, sqlite, DataError, Dataset};
 use std::path::Path;
@@ -63,8 +64,10 @@ pub fn open_scoped(
 	}
 	let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
 	match ext.as_str() {
-		"csv" | "txt" => csv_reader::read_csv_path(path),
-		"xlsx" | "xls" | "xlsb" | "xlsm" | "ods" => excel::read_sheet(path, what),
+		"csv" | "txt" => csv_reader::read_csv_path(path).map(name_repeats),
+		"xlsx" | "xls" | "xlsb" | "xlsm" | "ods" => {
+			excel::read_sheet(path, what).map(name_repeats)
+		}
 		"db" | "sqlite" | "sqlite3" => {
 			let forms = sqlite::list_forms(path)?;
 			let tables = sqlite::list_tables(path)?;

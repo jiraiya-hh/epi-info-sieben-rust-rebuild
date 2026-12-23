@@ -24,9 +24,32 @@ pub fn sheet_names(path: &Path) -> Result<Vec<String>, DataError> {
 
 /// Read one sheet (the first if `sheet` is `None`).
 pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Dataset, DataError> {
+	read_sheet_from(path, sheet, None)
+}
+
+/// As [`read_sheet`], with the column names in row `heading` (as Excel
+/// numbers them) and the rows above left out.
+pub(crate) fn read_sheet_from(
+	path: &Path,
+	sheet: Option<&str>,
+	heading: Option<usize>,
+) -> Result<Dataset, DataError> {
 	let (range, _) = sheet_range(path, sheet)?;
 	let mut rows = range.rows();
-	let Some(header) = rows.next() else { return Ok(Dataset::default()) };
+	let header = match heading {
+		Some(row) => {
+			// the range starts at the sheet's first cell with anything in it
+			let above = range.start().map_or(0, |(r, _)| r as usize);
+			let cells = row.checked_sub(above + 1).and_then(|i| rows.nth(i));
+			crate::heading::usable(cells, row, |cells| {
+				cells.iter().any(|c| cell_text(c).is_some())
+			})?
+		}
+		None => match rows.next() {
+			Some(header) => header,
+			None => return Ok(Dataset::default()),
+		},
+	};
 
 	// Keep the workbook's cells in place. Convert one column at a time.
 	let rows: Vec<_> =
@@ -73,6 +96,7 @@ fn sheet_range(
 pub(crate) fn stack_rows(
 	path: &Path,
 	sheet: Option<&str>,
+	limit: usize,
 ) -> Result<(crate::stack_input::Rows, Vec<String>), DataError> {
 	let (range, others) = sheet_range(path, sheet)?;
 	let start = range.start().map_or(0, |(row, _)| row as usize);
@@ -86,6 +110,7 @@ pub(crate) fn stack_rows(
 				.collect();
 			(start + i + 1, cells)
 		}))
+		.take(limit)
 		.collect();
 	Ok((rows, others))
 }

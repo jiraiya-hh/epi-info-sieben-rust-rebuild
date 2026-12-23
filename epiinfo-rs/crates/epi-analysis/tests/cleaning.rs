@@ -24,6 +24,43 @@ fn clean_names_are_ascii_unique_and_usable() {
 	assert!(parse("CLEANNAMES Extra").is_err());
 }
 
+/// The Epi Info 7 User Guide's way, asked for by name.
+#[test]
+fn clean_names_can_follow_epi_info() {
+	for (old, new) in [
+		("patient last name", "PatientLastName"),
+		("patient_last_name", "PatientLastName"),
+		("PatientLastName", "PatientLastName"),
+		("PATIENT NAME", "PatientName"),
+		("ILL", "ILL"),
+		("HIV Status", "HIVStatus"),
+		("Âge (Years)", "AgeYears"),
+		("2nd visit", "N2ndVisit"),
+		("Dose 1 2", "Dose1_2"),
+		("年", "Field"),
+	] {
+		let mut session = Session::new(std::env::temp_dir());
+		session.data = Some(Dataset {
+			columns: vec![Column::new(old, ColumnData::Number(vec![Some(7.0)]))],
+		});
+		run(&mut session, "CLEANNAMES STYLE=PASCAL");
+		assert_eq!(session.data.as_ref().unwrap().names(), [new], "{old}");
+	}
+	let mut session = Session::new(std::env::temp_dir());
+	session.data = Some(Dataset {
+		columns: ["age years", "Age.Years", "AGEYEARS"]
+			.map(|name| Column::new(name, ColumnData::Number(vec![Some(7.0)])))
+			.into(),
+	});
+	run(&mut session, "CLEANNAMES STYLE=PASCAL");
+	assert_eq!(
+		session.data.as_ref().unwrap().names(),
+		["AgeYears", "AgeYears_2", "AGEYEARS_3"]
+	);
+	assert_eq!(parse("CLEANNAMES").unwrap(), parse("CLEANNAMES STYLE=SNAKE").unwrap());
+	assert!(parse("CLEANNAMES STYLE=Kebab").is_err());
+}
+
 #[test]
 fn remove_empty_preserves_selection_and_sort() {
 	let mut session = Session::new(std::env::temp_dir());

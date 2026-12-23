@@ -6,12 +6,13 @@ impl App {
 	pub(super) fn preview_read(&mut self, ctx: &egui::Context, r: &dialogs::ReadD) {
 		let path = epi_data::resolve(&self.base_dir(), &r.path);
 		let part = r.part.clone();
+		let heading = r.heading.chosen();
 		let (tx, rx) = channel();
 		let wake = ctx.clone();
 		let order = epi_ui::fonts::date_order(ctx);
 		std::thread::spawn(move || {
 			let what = (!part.is_empty()).then_some(part);
-			let preview = ReadPreview::open(path.clone(), what, order)
+			let preview = ReadPreview::open(path.clone(), what, heading, order)
 				.map(|preview| {
 					let data = &preview.data;
 					let status = format!(

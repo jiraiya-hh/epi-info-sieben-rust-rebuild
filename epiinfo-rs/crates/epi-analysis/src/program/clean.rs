@@ -1,16 +1,24 @@
+use super::parser::NameStyle;
 use epi_data::Dataset;
 use std::collections::HashSet;
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
-pub(super) fn names<'a>(data: &Dataset, reserved: impl Iterator<Item = &'a str>) -> Vec<String> {
+pub(super) fn names<'a>(
+	data: &Dataset,
+	reserved: impl Iterator<Item = &'a str>,
+	style: NameStyle,
+) -> Vec<String> {
 	let mut used: HashSet<String> = reserved.map(str::to_ascii_lowercase).collect();
 	data.columns
 		.iter()
 		.map(|column| {
-			let base = snake_case(&column.name);
+			let base = match style {
+				NameStyle::Snake => snake_case(&column.name),
+				NameStyle::Pascal => pascal_case(&column.name),
+			};
 			let mut name = base.clone();
 			for suffix in 2.. {
-				if used.insert(name.clone()) {
+				if used.insert(name.to_ascii_lowercase()) {
 					break;
 				}
 				name = format!("{base}_{suffix}");
@@ -18,6 +26,36 @@ pub(super) fn names<'a>(data: &Dataset, reserved: impl Iterator<Item = &'a str>)
 			name
 		})
 		.collect()
+}
+
+/// PatientLastName. Capitals inside a word stay (HIVStatus), unless the whole
+/// name is in capitals (PATIENT NAME → PatientName); a single word such as ILL
+/// is left as it is. Like the Form Designer: N before a digit.
+fn pascal_case(name: &str) -> String {
+	let plain: String = name.nfkd().filter(|&c| !is_combining_mark(c)).collect();
+	let words: Vec<_> = plain
+		.split(|c: char| !c.is_ascii_alphanumeric())
+		.filter(|w| !w.is_empty())
+		.collect();
+	let lettered = words.iter().filter(|w| w.contains(|c: char| c.is_alphabetic())).count();
+	let shouted = lettered > 1 && !plain.contains(|c: char| c.is_ascii_lowercase());
+	let mut base = String::new();
+	for word in words {
+		let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+		if digit(base.chars().last()) && digit(word.chars().next()) {
+			base.push('_'); // Dose 1 2 is not Dose 12
+		}
+		let (first, rest) = word.split_at(1);
+		base.push_str(&first.to_ascii_uppercase());
+		base.push_str(&if shouted { rest.to_ascii_lowercase() } else { rest.into() });
+	}
+	if base.is_empty() {
+		return "Field".into();
+	}
+	if base.starts_with(|c: char| c.is_ascii_digit()) {
+		base.insert(0, 'N');
+	}
+	base
 }
 
 fn snake_case(name: &str) -> String {

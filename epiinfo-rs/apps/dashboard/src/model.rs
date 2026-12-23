@@ -201,6 +201,8 @@ pub struct Dashboard {
 	pub source: String,
 	/// Form, table or sheet.
 	pub form: String,
+	/// The row with the headings, when a program says so (HEADER=).
+	pub heading: Option<usize>,
 	/// New variables made from others (Epi Info's Defined Variables).
 	pub recodes: Vec<Recode>,
 	/// A SELECT condition, e.g. AGE > 15 AND ILL = (+).

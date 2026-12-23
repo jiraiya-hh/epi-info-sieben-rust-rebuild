@@ -10,7 +10,8 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `RELATE … UNIQUE` | `dplyr::left_join(relationship = "many-to-one")` | Stop if any lookup key repeats, even a key that has no match. |
 | `MERGE` | `dplyr::rows_upsert()` / `rows_update()` / `rows_insert()` | Update or add records by key. `APPEND` skips keys already present. |
 | **Clean and reshape data** | | |
-| `CLEANNAMES` | `janitor::clean_names()` | Standardises the variable names and lists the changes. |
+| `CLEANNAMES` | `janitor::clean_names()` | Standardises the variable names and lists the changes. `STYLE=PASCAL` writes PatientLastName. |
+| `READ {f.xlsx} HEADER=5` | `readxl::read_excel("f.xlsx", skip = 4)` | Headings in row 5; the rows above are left out. |
 | `REMOVE EMPTY` | `janitor::remove_empty()` | Drops entirely missing records and variables. |
 | `DUPLICATES` | `janitor::get_dupes()` | Lists groups of repeated records and their sizes. |
 | `EXCELDATE(number)` | `janitor::excel_numeric_to_date()` | Converts a 1900-system Excel serial to a date. |

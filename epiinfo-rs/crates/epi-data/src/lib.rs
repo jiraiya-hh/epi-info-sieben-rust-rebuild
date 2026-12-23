@@ -11,6 +11,7 @@ pub mod db;
 pub mod edp7;
 pub mod excel;
 pub mod files;
+pub mod heading;
 pub mod mdb;
 pub mod open;
 pub mod postgres_security;
@@ -181,6 +182,9 @@ pub struct Column {
 	pub labels: Option<ValueLabels>,
 	/// How dates written 05/02/2026 were read, when the person should know.
 	pub dates: Option<DateNote>,
+	/// The file's own heading, when an earlier column had it too and this
+	/// one was given a number (Type_2).
+	pub repeats: Option<String>,
 }
 
 impl Column {
@@ -201,12 +205,20 @@ impl Column {
 			labels: self.labels.clone(),
 			prompt: self.prompt.clone(),
 			dates: None,
+			repeats: None,
 			data,
 		}
 	}
 
 	pub fn new(name: impl Into<String>, data: ColumnData) -> Column {
-		Column { name: name.into(), data, labels: None, prompt: None, dates: None }
+		Column {
+			name: name.into(),
+			data,
+			labels: None,
+			prompt: None,
+			dates: None,
+			repeats: None,
+		}
 	}
 
 	/// The value to show: its label if it has one, else as stored; `None`
@@ -235,6 +247,13 @@ impl Dataset {
 	/// What to tell the person about dates written 05/02/2026.
 	pub fn date_notes(&self) -> Vec<String> {
 		self.columns.iter().filter_map(|c| Some(c.dates.as_ref()?.text(&c.name))).collect()
+	}
+
+	/// What to tell the person after reading: repeated headings, then dates.
+	pub fn read_notes(&self) -> Vec<String> {
+		let mut notes = heading::repeat_notes(&self.columns);
+		notes.extend(self.date_notes());
+		notes
 	}
 
 	/// Add a column, replacing one with the same name (ignoring case).
@@ -287,6 +306,7 @@ impl Dataset {
 					labels: c.labels.clone(),
 					prompt: c.prompt.clone(),
 					dates: None,
+					repeats: None,
 					data: match &c.data {
 						ColumnData::Number(v) => {
 							ColumnData::Number(pick(v, rows))

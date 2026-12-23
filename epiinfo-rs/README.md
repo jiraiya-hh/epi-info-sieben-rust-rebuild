@@ -30,6 +30,14 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - A wide result (LIST of many columns) slides to the right without jumping
   back, and can be dragged with the mouse.
 - The offline manual has the new Oswego lesson.
+- Fixed: when a CSV or Excel file used the same heading twice, every column
+  with that heading showed the first one's values. Each now has its own name
+  (Type, Type_2), and the output says so.
+- Read data finds the heading row when a title or a legend is above the
+  table, and you can change it. The command is `READ {file} HEADER=5`. READ
+  alone never leaves rows out; it only suggests the row.
+- Clean names can write PatientLastName, as the Epi Info 7 guide advises, or
+  patient_last_name, as in R and REDCap. `CLEANNAMES` alone works as before.
 
 ## Release notes for 0.2.4
 

@@ -129,12 +129,25 @@ pub enum DisplayFilter {
 	List(Vec<String>),
 }
 
+/// How CLEANNAMES writes a name of several words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NameStyle {
+	/// patient_last_name, as R and REDCap users write it. What CLEANNAMES
+	/// alone has meant since it was added, so saved programs keep working.
+	#[default]
+	Snake,
+	/// PatientLastName, as the Epi Info 7 User Guide advises.
+	Pascal,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
 	/// READ {file}:form   (`what` = form, table or sheet)
 	Read {
 		path: String,
 		what: Option<String>,
+		/// HEADER=n: the row with the headings (CSV and Excel)
+		heading: Option<usize>,
 		line: usize,
 	},
 	ReadStack(crate::stack::StackSpec),
@@ -310,7 +323,8 @@ pub enum Stmt {
 		patterns: Vec<String>,
 		keep: bool,
 	},
-	CleanNames,
+	/// CLEANNAMES [STYLE=PASCAL|SNAKE]
+	CleanNames(NameStyle),
 	/// CLEANAGE source TO target [MONTHS]: ages written as text, as years.
 	CleanAge {
 		from: String,
