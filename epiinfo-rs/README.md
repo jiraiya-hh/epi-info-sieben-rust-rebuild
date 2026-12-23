@@ -20,6 +20,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## For the next version (draft)
+
+- Credits name Gemini, Google's AI, with which the egret icon and the
+  one-line egret were drawn.
+
 ## Release notes for 0.2.3
 
 A small version: fixes, and a clean-up of the code inside. Files, projects

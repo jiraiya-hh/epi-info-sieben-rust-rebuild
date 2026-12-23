@@ -83,6 +83,10 @@ const CREDITS: &[(&str, &str)] = &[
 		"Sieben is an independent rebuild of Epi Info 7 Community Edition by the U.S. Centers for Disease Control and Prevention (Apache License 2.0). Its behaviour and sample projects come from CDC's source. CDC did not make, endorse or support Sieben. Epi Info™ is a CDC trademark; its logo and artwork are not used.",
 	),
 	(
+		"The egrets",
+		"The egret icon and the one-line egret that writes \"epi\" were drawn by Sieben's owner with Gemini, Google's AI.",
+	),
+	(
 		"Icons",
 		"The icons on this page are from Lucide (lucide.dev), ISC License; the code icon from Feather, MIT License.",
 	),
@@ -269,11 +273,16 @@ impl App {
 	/// Who made what Sieben is built on: CDC's Epi Info 7, the fonts.
 	fn credits_window(&mut self, ctx: &egui::Context) {
 		let mut open = self.credits;
+		// the start window is small: scroll what Larger text pushes out
+		let room = ctx.content_rect().height() - 48.0;
 		egui::Window::new("Credits")
 			.open(&mut open)
 			.collapsible(false)
 			.resizable(false)
-			.default_width(460.0)
+			.default_width(660.0)
+			.default_height(room)
+			.max_height(room)
+			.vscroll(true)
 			.show(ctx, |ui| {
 				for (head, body) in CREDITS {
 					ui.label(egui::RichText::new(*head).strong());

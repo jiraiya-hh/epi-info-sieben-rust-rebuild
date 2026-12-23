@@ -84,6 +84,8 @@ offline tool.
   used; the Epi Info logo is a CDC trademark.
 - **Icons.** The start window's icons are from [Lucide](https://lucide.dev)
   (ISC License; the code icon from Feather, MIT License).
+- **The egrets.** The app icon and the one-line egret that writes "epi" were
+  drawn by the owner with Gemini, Google's AI.
 - **Fonts.** Selawik by Microsoft; Noto Sans and Noto Sans Myanmar by Google.
   All under the SIL Open Font License 1.1.
 - **Growth references.** WHO Child Growth Standards and CDC 2000 growth

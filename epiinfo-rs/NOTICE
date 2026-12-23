@@ -32,6 +32,8 @@ OTHER MATERIAL
   Feather project, MIT License, Copyright (c) 2013-present Cole Bemis. Only
   their stroke colour is changed to match the theme. Full notices:
   crates/epi-ui/assets/icons/LICENSE-Lucide.txt.
+- The egret icon and the one-line egret that writes "epi" were drawn by the
+  project's owner with Gemini, Google's AI.
 - No CDC artwork is used: not the Epi Info logo (a CDC trademark), not its icons.
 - Selawik, Noto Sans and Noto Sans Myanmar fonts: SIL Open Font License 1.1
   (OFL-Selawik.txt, OFL-Noto.txt).

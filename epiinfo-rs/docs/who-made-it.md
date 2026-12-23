@@ -63,6 +63,10 @@ reviewed its commits. It built:
 
 When its usage ran out part-way through a job, Claude finished it.
 
+**Gemini** (Google's AI) drew the pictures with the owner: the little egret
+that is the app icon, and the one-line egret that writes "epi". It wrote no
+code.
+
 **[Paseo](https://paseo.sh)** connected the agents (Claude, Codex, Kimi and
 DeepSeek). It is a local tool that runs coding agents side by side ([documentation](https://paseo.sh/docs)).
 Through it:
