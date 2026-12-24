@@ -408,12 +408,13 @@ impl Shape {
 		{
 			return None;
 		}
-		Some(edits(&self.letters, &other.letters)).filter(|n| *n <= most)
+		edits(&self.letters, &other.letters, most)
 	}
 }
 
-/// Letters to add, remove or replace to turn `a` into `b` (Levenshtein).
-fn edits(a: &[char], b: &[char]) -> usize {
+/// Letters to add, remove or replace to turn `a` into `b` (Levenshtein);
+/// `None` when more than `most`, said as soon as that is sure.
+fn edits(a: &[char], b: &[char], most: usize) -> Option<usize> {
 	let mut row: Vec<usize> = (0..=b.len()).collect();
 	for (i, x) in a.iter().enumerate() {
 		let mut corner = row[0];
@@ -423,8 +424,12 @@ fn edits(a: &[char], b: &[char]) -> usize {
 			corner = row[j + 1];
 			row[j + 1] = change.min(corner + 1).min(row[j] + 1);
 		}
+		// the smallest number of a row never goes down
+		if row.iter().all(|n| *n > most) {
+			return None;
+		}
 	}
-	row[b.len()]
+	Some(row[b.len()]).filter(|n| *n <= most)
 }
 
 #[cfg(test)]
