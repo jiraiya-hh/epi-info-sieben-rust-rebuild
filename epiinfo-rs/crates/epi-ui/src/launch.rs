@@ -41,6 +41,9 @@ pub fn to_front(child: &mut std::process::Child) -> bool {
 	child.stdin.as_mut().is_some_and(|pipe| pipe.write_all(b"front\n").is_ok())
 }
 
+/// Start another of our programs: the one beside this program, on a Mac also
+/// the app beside this app, or else one on the PATH. The password goes through
+/// a pipe, never on the command line where others could see it.
 fn launch_with_password(
 	exe: &str,
 	mac_app: &str,

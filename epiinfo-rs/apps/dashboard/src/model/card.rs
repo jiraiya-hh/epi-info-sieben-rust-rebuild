@@ -3,6 +3,7 @@
 use super::*;
 
 impl Card {
+	/// An empty card of this kind, with the settings a new one starts with.
 	pub fn new(kind: Kind) -> Card {
 		let chart = match kind {
 			Kind::Chart => "Column",
@@ -53,6 +54,7 @@ impl Card {
 		base
 	}
 
+	/// The title made from the card's variables, used when the person gave none.
 	pub(super) fn base_title(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {

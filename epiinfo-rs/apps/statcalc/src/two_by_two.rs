@@ -99,6 +99,7 @@ impl TwoByTwoPanel {
 		});
 	}
 
+	/// The confidence level, the examples, and the table of each stratum.
 	fn inputs(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal_wrapped(|ui| {
 			ui.label(tr("Confidence level:"));
@@ -360,6 +361,8 @@ fn total(v: Option<f64>) -> String {
 	v.map(|x| format!("{x:.0}")).unwrap_or_default()
 }
 
+/// The results of one table: measures of association with their limits, the
+/// tests, and a warning when an expected count is small.
 fn results(ui: &mut egui::Ui, r: &TwoByTwoResults) {
 	let pct = (r.confidence * 100.0).round();
 

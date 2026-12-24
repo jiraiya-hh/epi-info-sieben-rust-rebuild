@@ -455,6 +455,8 @@ fn editor_id() -> egui::Id {
 }
 
 impl App {
+	/// Start with the program or data file given, or else with the program left
+	/// unsaved last time.
 	fn new(file: Option<PathBuf>, shot: Option<PathBuf>) -> App {
 		let mut app = App {
 			program: String::new(),
@@ -643,6 +645,8 @@ impl eframe::App for App {
 		epi_ui::lifecycle::close_shortcuts(ctx);
 	}
 
+	/// One frame of the window. Work finished in the background (a chosen file, a
+	/// preview, a run) is taken in first, then the panels are drawn.
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), true);
 		let mut view = false;

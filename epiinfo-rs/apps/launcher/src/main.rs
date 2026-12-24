@@ -429,6 +429,8 @@ impl App {
 		});
 	}
 
+	/// The programs' tiles in `columns` columns, with the Analyze Data ones on a
+	/// coloured band. Starts the one clicked.
 	fn tool_grid(&mut self, ui: &mut egui::Ui, width: f32, columns: usize, look: Look) {
 		let gap = match look {
 			Look::Tiles => TILE_GAP,

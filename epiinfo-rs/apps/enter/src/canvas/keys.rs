@@ -98,6 +98,7 @@ pub(crate) fn route_text_clipboard(ctx: &egui::Context, input: &mut egui::RawInp
 	});
 }
 
+/// Ctrl/Cmd with C, V and D: copy, paste and duplicate the selected questions.
 pub(super) fn clipboard_input(
 	ui: &Ui,
 	e: &mut Entry,
@@ -188,6 +189,8 @@ pub(crate) fn duplicate(
 	paste_fields(e, d, page_id, None, Some(&defs))
 }
 
+/// The arrow keys move the selected questions by one point, with Shift by one
+/// step of the grid. Holding a key down is one step for Undo.
 pub(super) fn nudge_input(
 	ui: &Ui,
 	e: &mut Entry,

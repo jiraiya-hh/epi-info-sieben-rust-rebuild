@@ -95,6 +95,9 @@ pub fn app_bar(
 	app_bar_with_tools(ui, name, left, |_| {});
 }
 
+/// The top bar of a program: its name, what it puts on the `left`, and the
+/// shared menus on the right. When they do not fit, the menus go on a row of
+/// their own.
 pub fn app_bar_with_tools(
 	ui: &mut eframe::egui::Ui,
 	name: impl Into<eframe::egui::RichText>,

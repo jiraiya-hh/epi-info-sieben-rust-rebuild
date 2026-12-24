@@ -103,6 +103,7 @@ impl Recode {
 		self.range_problem()
 	}
 
+	/// What still has to be filled in before the ranges can be used.
 	pub(super) fn range_problem(&self) -> Option<String> {
 		if parse_expr_name(self.source.trim()).is_err() {
 			return Some("choose the variable to recode".into());
@@ -273,6 +274,8 @@ impl Recode {
 		mark.to_string()
 	}
 
+	/// Read a defined variable from the line saved in the dashboard file. Settings
+	/// missing in an older file are left empty.
 	pub(super) fn from_json(t: &str) -> Option<Recode> {
 		let v: serde_json::Value = serde_json::from_str(t).ok()?;
 		let rows = v["rows"]

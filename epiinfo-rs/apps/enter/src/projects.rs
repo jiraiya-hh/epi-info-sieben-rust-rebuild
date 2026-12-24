@@ -3,6 +3,9 @@
 use super::*;
 
 impl App {
+	/// Open the project in the path box at the given form, or its first. An Epi
+	/// Info 7 project is imported and the copy opened. The record being typed is
+	/// saved first; when it cannot be, the open project stays.
 	pub(super) fn open_project(&mut self, form: Option<&str>) {
 		// an Epi Info 7 project: import a copy, then open that
 		let ext = Path::new(self.path.trim()).extension().and_then(|e| e.to_str());
@@ -402,6 +405,8 @@ impl App {
 		}
 	}
 
+	/// Make a new project with one empty form, or with the clinic register, and
+	/// open it in the designer.
 	pub(super) fn create_project(&mut self, path: &str, form: &str) {
 		let url = epi_data::db::is_url(path);
 		let mut p = epi_data::resolve(&std::env::current_dir().unwrap_or_default(), path);
@@ -566,6 +571,7 @@ impl App {
 		};
 	}
 
+	/// Use the file chosen in the file window. The tag says what it was for.
 	pub(super) fn file_chosen(&mut self, tag: String, p: PathBuf) {
 		let path = p.display().to_string();
 		match tag.as_str() {

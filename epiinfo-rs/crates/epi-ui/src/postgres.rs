@@ -11,6 +11,9 @@ pub fn edit(ui: &mut egui::Ui, address: &mut String) {
 	}
 }
 
+/// How the connection to a server is protected, with a warning when it is not.
+/// Returns the new address after a change; nothing for an address that is not a
+/// server's.
 pub fn controls(ui: &mut egui::Ui, address: &str) -> Option<String> {
 	let mut options = security(address).ok()?;
 	let previous = (options.mode, options.certificate.clone());

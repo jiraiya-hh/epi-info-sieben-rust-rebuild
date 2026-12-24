@@ -142,6 +142,8 @@ impl Panel {
 		rows
 	}
 
+	/// The indicators the chosen reference has for this age and position, each with
+	/// its score or why it has none.
 	fn results(&self) -> Vec<Row> {
 		use Indicator::*;
 		let v = self.visit();
@@ -246,6 +248,8 @@ impl Panel {
 		}
 	}
 
+	/// The calculator: the reference, the child's measurements, and a row for each
+	/// indicator.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.heading(tr("Nutritional anthropometry"));
 		ui.horizontal_wrapped(|ui| {

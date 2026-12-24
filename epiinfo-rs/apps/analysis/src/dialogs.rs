@@ -732,6 +732,8 @@ impl Dialog {
 		self.model_extras(ui, vars);
 	}
 
+	/// What only some models ask for: the curves' group, the predictors, and the
+	/// matched sets of a logistic regression.
 	fn model_extras(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		match self {
 			Dialog::Km(d) => {
@@ -761,15 +763,21 @@ impl Dialog {
 			_ => {}
 		}
 		if let Dialog::Logistic(d) = self {
-			{
-				ui.add_space(4.0);
-				ui.horizontal(|ui| {
-					ui.label(tr("Matched sets (MATCHVAR)"));
-					variable_combo(ui, "lr-match", &mut d.match_var, &vars.names(any), true);
-				})
-				.response
-				.on_hover_text(tr("For matched case-control data: conditional logistic regression"));
-			}
+			ui.add_space(4.0);
+			ui.horizontal(|ui| {
+				ui.label(tr("Matched sets (MATCHVAR)"));
+				variable_combo(
+					ui,
+					"lr-match",
+					&mut d.match_var,
+					&vars.names(any),
+					true,
+				);
+			})
+			.response
+			.on_hover_text(tr(
+				"For matched case-control data: conditional logistic regression",
+			));
 		}
 	}
 }

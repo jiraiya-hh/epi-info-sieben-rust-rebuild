@@ -47,6 +47,9 @@ fn wgs84(prj: &str) -> bool {
 }
 
 impl Picker {
+	/// Read the boundaries to place a pin on. Only a file known to be in WGS84
+	/// longitude and latitude is taken: any other would put the pin in the wrong
+	/// place.
 	pub fn open(
 		path: &Path,
 		pair: (usize, usize),
@@ -133,6 +136,8 @@ impl Picker {
 		self
 	}
 
+	/// The map: click to place the pin, drag to move the map, − and + to zoom. The
+	/// street map under it is optional, as it needs the internet.
 	pub fn map(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal(|ui| {
 			ui.label(&self.label);

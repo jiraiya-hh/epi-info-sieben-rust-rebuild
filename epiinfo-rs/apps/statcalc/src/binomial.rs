@@ -45,6 +45,8 @@ impl BinomialPanel {
 		Ok((x, n, pct / 100.0))
 	}
 
+	/// The calculator: the counts and the expected percentage, then the
+	/// probabilities and the exact interval.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading("Binomial (proportion vs. standard)");

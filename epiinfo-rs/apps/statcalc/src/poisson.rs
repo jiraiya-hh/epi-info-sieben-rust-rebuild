@@ -33,6 +33,7 @@ impl PoissonPanel {
 		Ok((observed, expected))
 	}
 
+	/// The calculator: events observed and expected, then the probabilities.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading("Poisson (rare event vs. standard)");

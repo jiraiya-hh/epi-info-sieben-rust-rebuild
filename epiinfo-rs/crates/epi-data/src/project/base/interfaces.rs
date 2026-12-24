@@ -52,6 +52,8 @@ fn interface_addresses() -> Vec<IpAddr> {
 	addresses
 }
 
+/// The addresses of this computer's network connections that are up, asked of
+/// Windows. Empty when Windows does not answer.
 #[cfg(windows)]
 fn interface_addresses() -> Vec<IpAddr> {
 	use windows_sys::Win32::NetworkManagement::{IpHelper::*, Ndis::IfOperStatusUp};

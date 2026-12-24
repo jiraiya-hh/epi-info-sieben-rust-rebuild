@@ -64,6 +64,8 @@ pub(super) fn epi_curve_card(c: &mut Card, date: Option<String>) {
 	}
 }
 
+/// A card's title, its filter, and the Edit and Remove buttons. Returns the
+/// button clicked, and the title when the card can be dragged by it.
 pub(super) fn card_header(
 	ui: &mut egui::Ui,
 	card: &Card,

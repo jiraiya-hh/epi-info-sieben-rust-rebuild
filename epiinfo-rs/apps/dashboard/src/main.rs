@@ -10,11 +10,13 @@ mod cards;
 mod edit;
 mod recodes;
 mod report;
+mod saving;
 
 use cards::*;
 use edit::*;
 use recodes::*;
 use report::*;
+use saving::*;
 
 mod cvs7;
 mod map7;
@@ -87,10 +89,16 @@ fn resize_grip(ui: &egui::Ui, rect: egui::Rect) -> egui::Response {
 struct App {
 	dash: Dashboard,
 	date_order: epi_data::DateOrder,
-	#[cfg(target_os = "macos")]
+	/// The dashboard as last opened or saved.
 	saved_dash: Dashboard,
-	#[cfg(target_os = "macos")]
-	ask_close: bool,
+	/// `file` is one the person opened or chose, so Save may write to it.
+	named: bool,
+	/// Waiting for an answer to "Save changes to the dashboard?".
+	leaving: Option<Leaving>,
+	/// What to do once the file chosen in the Save window is written.
+	after_save: Option<Leaving>,
+	/// The question is answered: let the window close.
+	may_close: bool,
 	/// Files opened lately in any Sieben tool (Recent ▾), read at start,
 	/// after opening data and when the window comes to the front.
 	recent: Vec<PathBuf>,
@@ -137,6 +145,8 @@ const DASHBOARDS: (&str, &[&str]) =
 	("Dashboard (.pgm, Epi Info 7 .cvs7, .map7)", &["pgm", "cvs7", "map7"]);
 
 impl App {
+	/// Start with the file given: a saved dashboard is opened, anything else is
+	/// taken as the data.
 	fn new(file: Option<String>, shot: Option<PathBuf>) -> App {
 		// a project or data file (from the start window) is the data, not
 		// a saved dashboard
@@ -148,10 +158,11 @@ impl App {
 		let mut app = App {
 			dash: Dashboard::default(),
 			date_order: epi_data::DateOrder::default(),
-			#[cfg(target_os = "macos")]
 			saved_dash: Dashboard::default(),
-			#[cfg(target_os = "macos")]
-			ask_close: false,
+			named: false,
+			leaving: None,
+			after_save: None,
+			may_close: false,
 			read_cache: None,
 			file: file.clone().unwrap_or_else(|| DEFAULT_FILE.into()),
 			results: None,
@@ -187,13 +198,13 @@ impl App {
 			app.dash.source = d;
 			app.open_data();
 		}
-		#[cfg(target_os = "macos")]
 		app.saved_dash.clone_from(&app.dash);
 		app
 	}
 
 	fn choose(&mut self, ctx: &egui::Context, what: &'static str) {
 		use epi_ui::files::{start_dir, DATA, PROGRAM};
+		self.after_save = None;
 		let data = epi_data::resolve(&self.base(), self.dash.source.trim())
 			.display()
 			.to_string();
@@ -229,7 +240,10 @@ impl App {
 		}
 	}
 
-	fn take_picked(&mut self) {
+	/// Use the file chosen in the file window. The tag says what it was for: the
+	/// data, a dashboard to open, a map file of a card or variable, or where to
+	/// save.
+	fn take_picked(&mut self, ctx: &egui::Context) {
 		let Some((tag, f)) = self.files.take() else { return };
 		match tag.as_str() {
 			"data" => {
@@ -276,10 +290,7 @@ impl App {
 					self.dirty = true;
 				}
 			}
-			_ => {
-				self.file = f.with_extension("pgm").display().to_string();
-				self.save_file();
-			}
+			_ => self.save_to(ctx, &f),
 		}
 	}
 
@@ -343,6 +354,7 @@ impl App {
 		d
 	}
 
+	/// The slider and play button under a map of points that has a time variable.
 	fn time_controls(&mut self, ui: &mut egui::Ui, i: usize) {
 		if self.dash.cards.get(i).is_none_or(|c| {
 			c.kind != Kind::Map || c.chart != "Points" || c.time_field.trim().is_empty()
@@ -470,6 +482,8 @@ impl App {
 		}
 	}
 
+	/// Open a saved dashboard, or an Epi Info 7 canvas or map. Those two are only
+	/// read: Save writes a new file beside them.
 	fn open_file(&mut self) {
 		let p = epi_data::resolve(
 			&std::env::current_dir().unwrap_or_default(),
@@ -510,7 +524,7 @@ impl App {
 					));
 				}
 				self.open_data();
-				#[cfg(target_os = "macos")]
+				self.named = !ei7;
 				self.saved_dash.clone_from(&self.dash);
 			}
 			Err(e) => {
@@ -519,62 +533,6 @@ impl App {
 					program.then(|| (p.clone(), StatusFile::Program));
 				self.status = format!("Could not open {}: {e}", p.display());
 			}
-		}
-	}
-
-	fn save_file(&mut self) {
-		let p = epi_data::resolve(
-			&std::env::current_dir().unwrap_or_default(),
-			self.file.trim(),
-		);
-		self.status = match self.dash.save(&p) {
-			Ok(()) => {
-				#[cfg(target_os = "macos")]
-				self.saved_dash.clone_from(&self.dash);
-				self.status_file = Some((p.clone(), StatusFile::Saved));
-				format!("Saved to {} (it also runs in Analysis)", p.display())
-			}
-			Err(e) => {
-				self.status_file = None;
-				format!("Could not save {}: {e}", p.display())
-			}
-		};
-	}
-
-	#[cfg(target_os = "macos")]
-	fn closing(&mut self, ctx: &egui::Context) {
-		if self.shot.is_none()
-			&& ctx.input(|i| i.viewport().close_requested())
-			&& self.dash != self.saved_dash
-		{
-			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-			self.ask_close = true;
-		}
-		if !self.ask_close {
-			return;
-		}
-		let response = egui::Modal::new(egui::Id::new("dashboard-close")).show(ctx, |ui| {
-			ui.heading(tr("Save changes"));
-			ui.horizontal(|ui| {
-				if ui.button(tr("Save")).clicked() {
-					self.save_file();
-					self.ask_close = false;
-					if self.dash == self.saved_dash {
-						ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-					}
-				}
-				if ui.button(tr("Don't save")).clicked() {
-					self.saved_dash.clone_from(&self.dash);
-					self.ask_close = false;
-					ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-				}
-				if ui.button(tr("Cancel")).clicked() {
-					self.ask_close = false;
-				}
-			});
-		});
-		if response.should_close() {
-			self.ask_close = false;
 		}
 	}
 
@@ -612,6 +570,9 @@ impl App {
 		});
 	}
 
+	/// The first row of the toolbar: the data file, its form or sheet, the filter,
+	/// Refresh and the number of records. A server adds how the connection is
+	/// protected.
 	fn data_tools(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal_wrapped(|ui| {
 			ui.label(tr("Data"));
@@ -690,6 +651,7 @@ impl App {
 		}
 	}
 
+	/// The second row of the toolbar: add a card, define variables, open and save.
 	fn card_tools(&mut self, ui: &mut egui::Ui) {
 		// wraps on a narrow window rather than running off the edge
 		ui.horizontal_wrapped(|ui| {
@@ -707,10 +669,16 @@ impl App {
 			ui.separator();
 			if ui.button(tr("Open dashboard…")).on_hover_text(tr("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)")).clicked() {
 				let ctx = ui.ctx().clone();
-				self.choose(&ctx, "open");
+				self.leave(&ctx, Leaving::Open);
 			}
-			if ui.button(tr("Save")).on_hover_text(format!("Save to {} (it also runs in Analysis)", self.file)).clicked() {
-				self.save_file();
+			let hint = if self.named {
+				format!("Save to {} (it also runs in Analysis)", self.file)
+			} else {
+				tr("Choose where to save it (it also runs in Analysis)").to_string()
+			};
+			if ui.button(tr("Save")).on_hover_text(hint).clicked() {
+				let ctx = ui.ctx().clone();
+				self.save(&ctx);
 			}
 			ui.menu_button(tr("More"), |ui| {
 				if ui.button(tr("Auto-arrange")).clicked() {
@@ -840,6 +808,8 @@ impl App {
 		.inner
 	}
 
+	/// A card's settings while it is edited, and its result. Returns what was asked
+	/// of the card.
 	fn card_body(
 		&mut self,
 		ui: &mut egui::Ui,
@@ -1121,6 +1091,8 @@ impl App {
 		}
 	}
 
+	/// The page of cards on its grid, where they can be dragged and resized. On a
+	/// narrow window they stand in one column and stay in place.
 	fn cards(&mut self, ui: &mut egui::Ui) {
 		if let Some(e) = &self.error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
@@ -1226,15 +1198,16 @@ impl eframe::App for App {
 		epi_ui::lifecycle::close_shortcuts(ctx);
 	}
 
+	/// One frame of the window: the toolbar, the side panels and the cards. The
+	/// cards are run again after the frame when something changed.
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), true);
 		epi_ui::report::bar(ui, "dashboard");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
 		self.screenshot_step(&ctx);
-		#[cfg(target_os = "macos")]
 		self.closing(&ctx);
-		self.take_picked();
+		self.take_picked(&ctx);
 		if !cfg!(test)
 			&& ctx.input(|i| {
 				i.events.iter()
@@ -1394,7 +1367,8 @@ impl Args {
 		o
 	}
 
-	/// The window as these options ask for it.
+	/// The window as these options ask for it. Cards made here are not the
+	/// person's work, so closing does not ask about them.
 	fn app(self) -> App {
 		let mut app = App::new(self.file, self.screenshot);
 		app.recoding = self.recoding;
@@ -1412,6 +1386,7 @@ impl Args {
 		if self.map {
 			add_first_map(&mut app, self.points);
 		}
+		app.saved_dash.clone_from(&app.dash);
 		app
 	}
 }

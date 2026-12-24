@@ -91,6 +91,9 @@ impl CohortPanel {
 		Ok(s)
 	}
 
+	/// The calculator: the study's settings, then the sample size by each method.
+	/// Risk ratio, odds ratio and % in the exposed say the same, so changing one
+	/// fills the others.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading(tr("Cohort or cross-sectional"));

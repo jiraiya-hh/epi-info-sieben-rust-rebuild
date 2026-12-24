@@ -71,6 +71,8 @@ impl App {
 		}
 	}
 
+	/// For a project on a server: the button to take a local copy. For a local
+	/// copy: how many records wait to be sent, and the button to send them.
 	pub(super) fn offline_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(entry) = &self.entry else { return };
 		if entry.project.is_shared() {
@@ -128,6 +130,7 @@ impl App {
 		}
 	}
 
+	/// The open window about working offline, and what follows from its answer.
 	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
 		let Some(mut dialog) = self.offline.dialog.take() else { return };
 		if let Dialog::Conflicts(reports) = &mut dialog {

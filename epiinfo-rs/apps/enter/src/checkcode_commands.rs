@@ -244,6 +244,7 @@ fn auto_search_text(draft: &CommandDraft) -> String {
 	out
 }
 
+/// What still has to be filled in before the command can be added.
 fn validate(draft: &CommandDraft) -> Result<(), &'static str> {
 	use CommandKind as K;
 	match draft.kind {

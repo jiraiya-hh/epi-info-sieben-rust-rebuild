@@ -151,6 +151,8 @@ impl Change {
 		})
 	}
 
+	/// The dialog: name one record by its ID, choose a column, see the value now
+	/// and type the new one.
 	pub fn ui(&mut self, ui: &mut egui::Ui, session: Option<&Session>) {
 		let Some((session, data)) = session.and_then(|s| Some((s, s.data.as_ref()?)))
 		else {

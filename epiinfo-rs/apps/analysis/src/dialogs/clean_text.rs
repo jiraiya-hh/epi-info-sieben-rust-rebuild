@@ -168,6 +168,8 @@ impl CleanText {
 		}
 	}
 
+	/// The words as written, with the number of records and a box for the
+	/// correction. A long list gets a Find box.
 	fn word_list(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		if self.united > 0 {

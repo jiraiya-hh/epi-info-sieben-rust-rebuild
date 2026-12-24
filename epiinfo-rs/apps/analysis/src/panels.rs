@@ -159,6 +159,8 @@ impl App {
 		}
 	}
 
+	/// Open the file window a command dialog asked for. The chosen file comes back
+	/// through `take_file_choice`.
 	pub(super) fn dialog_picker(&mut self, ctx: &egui::Context, d: &mut Dialog) {
 		if let Dialog::Vars(v) = d {
 			if let Some((title, kinds)) = v.0.take_browse() {

@@ -321,6 +321,7 @@ fn goto_relative_page(pages: usize, current: usize, t: &str) -> Option<usize> {
 }
 
 impl App {
+	/// Start with the project and form given, or with nothing open.
 	fn new(file: Option<String>, form: Option<String>, shot: Option<PathBuf>) -> App {
 		let mut app = App {
 			open_path: String::new(),
@@ -398,6 +399,8 @@ impl App {
 		}
 	}
 
+	/// The designer: the outline on the left, and the page, the field editor or the
+	/// preview beside it.
 	fn design_view(&mut self, ui: &mut egui::Ui) {
 		if let Some(w) = self.designer.want_file.take() {
 			self.design_file_dialog(ui, w);

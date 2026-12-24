@@ -65,6 +65,8 @@ pub enum VarDialog {
 }
 
 impl VarDialog {
+	/// The empty dialog of a command that works on variables, or `None` when the
+	/// command has no dialog of this kind.
 	pub(super) fn for_command(label: &str) -> Option<Self> {
 		Some(match label {
 			"KEEP" => pick("KEEP"),

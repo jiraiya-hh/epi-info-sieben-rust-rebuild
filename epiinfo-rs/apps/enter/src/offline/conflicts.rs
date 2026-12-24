@@ -22,6 +22,8 @@ pub(super) enum Decision {
 }
 
 impl App {
+	/// For the person in charge of the base: sending hours, and how many records
+	/// from clinics need checking. The server is asked every 5 seconds.
 	pub(super) fn base_offline_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(entry) = &self.entry else { return };
 		let interval = Duration::from_secs(5);
@@ -100,6 +102,8 @@ impl App {
 	}
 }
 
+/// The records changed both at a clinic and at the base: the list, or one
+/// record with both versions side by side to choose from.
 pub(super) fn show(ui: &mut egui::Ui, reports: &mut Reports, message: &str) -> Decision {
 	ui.heading(tr("Checking records from clinics"));
 	if !message.is_empty() {

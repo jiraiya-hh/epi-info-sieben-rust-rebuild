@@ -120,6 +120,8 @@ impl TrendPanel {
 		}
 	}
 
+	/// The calculator: a row for each exposure level with its odds ratio, then the
+	/// chi square for trend.
 	pub fn ui(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
 		self.files.set_parent(frame);
 		self.receive(ui);

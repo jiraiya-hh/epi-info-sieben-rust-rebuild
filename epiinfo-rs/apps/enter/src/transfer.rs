@@ -248,6 +248,8 @@ impl App {
 			Some(record_import::RecordImport::package(path, &entry.form.name));
 	}
 
+	/// The window to import records from a file. The project is backed up before
+	/// anything is written, and the notice tells where.
 	pub(super) fn record_import_window(&mut self, ctx: &egui::Context) {
 		let Some(mut import) = self.record_import.take() else { return };
 		let Some(entry) = &self.entry else { return };

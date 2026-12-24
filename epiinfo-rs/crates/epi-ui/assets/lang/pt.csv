@@ -1287,3 +1287,6 @@ Records that change,Registos que mudam,check
 View data,Ver os dados,check
 "Look around in your browser: sort, filter, search. Nothing is changed.","Veja os dados no seu navegador: ordenar, filtrar, procurar. Nada é alterado.",check
 "For a birth date, untick this.","Para uma data de nascimento, desmarque esta caixa.",check
+Save changes to the dashboard?,Salvar as alterações do painel?,review
+"If you don't save, the cards you made or changed are gone.","Se não salvar, os cartões criados ou alterados se perdem.",review
+Choose where to save it (it also runs in Analysis),Escolha onde salvá-lo (também é executado no Analysis),review

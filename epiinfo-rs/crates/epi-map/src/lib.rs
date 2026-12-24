@@ -157,6 +157,7 @@ fn kml(text: &str) -> Result<Vec<Feature>, String> {
 	Ok(out)
 }
 
+/// Read GeoJSON: the attributes and shape of each feature.
 fn geojson(text: &str) -> Result<Vec<Feature>, String> {
 	use serde_json::Value;
 	let v: Value = serde_json::from_str(text)
@@ -268,6 +269,8 @@ pub fn countries() -> Result<Vec<Feature>, String> {
 	Ok(features)
 }
 
+/// Read a shapefile: the attributes of each record and its areas or points.
+/// Lines are not drawn, so they are left out.
 fn read_shapes<T: std::io::Read + std::io::Seek, D: std::io::Read + std::io::Seek>(
 	mut reader: shapefile::Reader<T, D>,
 ) -> Result<Vec<Feature>, String> {

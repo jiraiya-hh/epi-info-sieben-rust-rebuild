@@ -94,6 +94,7 @@ fn main() -> ExitCode {
 	}
 }
 
+/// `epi tables`: a 2×2 table from four counts, or from two variables of a file.
 fn tables(args: &[String]) -> ExitCode {
 	// A file name first: cross-tabulate two variables from data.
 	if let Some(first) = args.first() {
@@ -333,6 +334,8 @@ fn tables_strata(
 	ExitCode::SUCCESS
 }
 
+/// `epi means`: means of a variable, by group. With `--hours` it is the time
+/// between two date-times.
 fn means_cmd(args: &[String]) -> ExitCode {
 	let mut it = args.iter();
 	let Some(path) = it.next() else {
@@ -397,6 +400,8 @@ fn means_cmd(args: &[String]) -> ExitCode {
 	ExitCode::SUCCESS
 }
 
+/// `epi regress` when `linear`, else `epi logistic`; with `--match` the
+/// logistic regression is conditional.
 fn model_cmd(args: &[String], linear: bool) -> ExitCode {
 	let mut it = args.iter();
 	let Some(path) = it.next() else {
@@ -480,6 +485,7 @@ fn model_cmd(args: &[String], linear: bool) -> ExitCode {
 	}
 }
 
+/// `epi kmsurvival`: Kaplan-Meier survival, by group with `--by`.
 fn km_cmd(args: &[String]) -> ExitCode {
 	let mut it = args.iter();
 	let Some(path) = it.next() else {
@@ -522,6 +528,7 @@ fn km_cmd(args: &[String]) -> ExitCode {
 	}
 }
 
+/// `epi coxph`: Cox proportional hazards, with optional strata and weight.
 fn cox_cmd(args: &[String]) -> ExitCode {
 	let mut it = args.iter();
 	let Some(path) = it.next() else {
@@ -583,6 +590,7 @@ fn cox_cmd(args: &[String]) -> ExitCode {
 	}
 }
 
+/// `epi graph`: draw a graph and write it to a file.
 fn graph_cmd(args: &[String]) -> ExitCode {
 	use epi_analysis::graph;
 	let mut it = args.iter();
@@ -672,6 +680,8 @@ fn graph_cmd(args: &[String]) -> ExitCode {
 	ExitCode::SUCCESS
 }
 
+/// `epi write`: copy a file's records, or some of its variables, to another
+/// file.
 fn write_cmd(args: &[String]) -> ExitCode {
 	use epi_data::write::{write_csv, write_sqlite, WriteMode};
 	let mut it = args.iter();
@@ -737,6 +747,8 @@ fn write_cmd(args: &[String]) -> ExitCode {
 	}
 }
 
+/// `epi run`: run an Analysis program. File names in it are taken from the
+/// program's own folder.
 fn run_cmd(args: &[String]) -> ExitCode {
 	let timing = args.first().is_some_and(|arg| arg == "--timing");
 	let [path] = &args[usize::from(timing)..] else {

@@ -66,6 +66,7 @@ pub(super) fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Design
 	}
 }
 
+/// The Format menu: alignment, page setup, grid, background and default fonts.
 pub(super) fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	let mut align = None;
 	let current =

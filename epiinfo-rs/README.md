@@ -27,6 +27,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   from two others (visits of a household and visits of its members), the
   records of the second link were counted in the question but stayed behind.
 - Analysis says so when it cannot keep a recovery copy of your program.
+- Dashboard asks before unsaved cards are lost, on Windows and Linux as on a
+  Mac: when you close it, and when you open another dashboard in its place.
+- The first **Save** of a new dashboard asks where to keep it. Before, it wrote
+  over `dashboard.pgm` in `Documents/EpiInfo` without asking.
 
 ## Release notes for 0.4.0
 

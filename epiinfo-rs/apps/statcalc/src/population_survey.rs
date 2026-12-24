@@ -71,6 +71,8 @@ impl PopulationSurveyPanel {
 		field(ui, "Number of clusters", &mut self.clusters, "");
 	}
 
+	/// The calculator: the population and the precision wanted, then the sample
+	/// size at each confidence level.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading(tr("Population survey"));

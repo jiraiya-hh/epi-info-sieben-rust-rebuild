@@ -144,6 +144,8 @@ impl StackDialog {
 		Ok(command)
 	}
 
+	/// The files to combine, in order, with buttons to remove one or move it up or
+	/// down.
 	fn list(&mut self, ui: &mut egui::Ui) {
 		egui::ScrollArea::vertical().max_height(125.0).id_salt("combine-list").show(
 			ui,

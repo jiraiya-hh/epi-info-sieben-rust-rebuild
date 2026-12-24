@@ -277,6 +277,7 @@ fn project_file_name(name: &str) -> Result<String, &'static str> {
 }
 
 impl Default for Designer {
+	/// A designer showing the page, with the grid as the person last set it.
 	fn default() -> Self {
 		let grid = super::canvas::GridSettings::load();
 		Designer {

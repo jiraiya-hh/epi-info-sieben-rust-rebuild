@@ -748,6 +748,8 @@ pub(super) fn page_click(
 	}
 }
 
+/// Carry out what the mouse did on the page in this frame: select, open
+/// Properties, move, resize, arrange or set the tab order.
 pub(super) fn handle_gestures(
 	e: &mut Entry,
 	d: &mut Designer,

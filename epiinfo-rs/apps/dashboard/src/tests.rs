@@ -188,3 +188,76 @@ fn cards_draw_without_crashing() {
 		out.textures_delta.clear();
 	}
 }
+
+/// Run `closing` once as if the person pressed the window's ✕; true when the
+/// window is held open.
+fn press_close(app: &mut App, ctx: &egui::Context) -> bool {
+	let mut input = egui::RawInput::default();
+	let root = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+	root.events.push(egui::ViewportEvent::Close);
+	let mut out = ctx.run_ui(input, |ui| app.closing(ui.ctx()));
+	out.textures_delta.clear();
+	out.viewport_output[&egui::ViewportId::ROOT]
+		.commands
+		.contains(&egui::ViewportCommand::CancelClose)
+}
+
+#[test]
+fn closing_asks_only_when_work_would_be_lost() {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("weekly.pgm");
+	std::fs::write(&file, "READ {cases.csv}\nFREQ ILL\nFREQ AGE\n").unwrap();
+	std::fs::write(dir.path().join("cases.csv"), "ILL,AGE\n1,5\n0,7\n").unwrap();
+	let ctx = egui::Context::default();
+
+	// data looked at, no cards
+	let mut app = App::new(Some(dir.path().join("cases.csv").display().to_string()), None);
+	app.refresh();
+	assert!(!press_close(&mut app, &ctx));
+
+	// a saved dashboard opened and run: cards get places, nothing is lost
+	let mut app = App::new(Some(file.display().to_string()), None);
+	app.refresh();
+	assert!(app.dash.cards.iter().all(|c| c.place.is_some()));
+	assert!(!press_close(&mut app, &ctx));
+
+	// a card added: ask, and Cancel keeps it
+	app.dash.cards.push(Card { a: "ILL".into(), ..Card::new(Kind::Frequency) });
+	assert!(press_close(&mut app, &ctx));
+	app.answer(&ctx, Leaving::Close, Answer::Cancel);
+	assert!(app.leaving.is_none() && !app.may_close && app.unsaved());
+
+	// Save writes the file and lets the window close
+	app.answer(&ctx, Leaving::Close, Answer::Save);
+	assert!(app.may_close && !app.unsaved());
+	assert_eq!(std::fs::read_to_string(&file).unwrap().matches("FREQ").count(), 3);
+	assert!(!press_close(&mut app, &ctx));
+
+	// Don't save lets it close too
+	let mut app = App::new(Some(file.display().to_string()), None);
+	app.dash.cards.clear();
+	app.dash.cards.push(Card::new(Kind::Means));
+	assert!(press_close(&mut app, &ctx));
+	app.answer(&ctx, Leaving::Close, Answer::DontSave);
+	assert!(!press_close(&mut app, &ctx));
+	assert_eq!(std::fs::read_to_string(&file).unwrap().matches("FREQ").count(), 3);
+}
+
+#[test]
+fn a_failed_save_keeps_the_dashboard_open() {
+	let dir = tempfile::tempdir().unwrap();
+	let ctx = egui::Context::default();
+	let mut app = App::new(None, None);
+	app.dash.source = "cases.csv".into();
+	app.dash.cards.push(Card { a: "ILL".into(), ..Card::new(Kind::Frequency) });
+	app.after_save = Some(Leaving::Close);
+	// a file stands where the folder should be
+	std::fs::write(dir.path().join("in-the-way"), "").unwrap();
+	app.save_to(&ctx, &dir.path().join("in-the-way").join("weekly.pgm"));
+	assert!(app.status.starts_with("Could not save"), "{}", app.status);
+	assert!(app.unsaved() && !app.may_close && !app.named);
+
+	app.after_save = Some(Leaving::Close);
+	app.save_to(&ctx, &dir.path().join("weekly.pgm"));
+	assert!(!app.unsaved() && app.may_close && app.named);
+}

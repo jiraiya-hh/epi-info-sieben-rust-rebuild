@@ -690,6 +690,8 @@ fn map_points(o: &mut String, p: &Palette, m: &MapPlot, view: &MapView, font: &s
 	}
 }
 
+/// A map: the street background, areas shaded by class, rings, points and
+/// facilities, then the legend and notes.
 fn draw_map(
 	o: &mut String,
 	c: &Chart,
@@ -850,6 +852,8 @@ pub fn bar_at(c: &Chart, size: (f64, f64), point: (f64, f64)) -> Option<String> 
 	Some(text)
 }
 
+/// An epidemic curve: a column for each period, with the groups on top of each
+/// other.
 fn draw_epi_curve(
 	o: &mut String,
 	c: &Chart,
@@ -898,6 +902,7 @@ fn draw_epi_curve(
 	}
 }
 
+/// Upright columns, with the series side by side or `stacked`.
 fn draw_columns(
 	o: &mut String,
 	c: &Chart,
@@ -984,6 +989,8 @@ fn draw_columns(
 	x_labels(o, &f, p, categories, slot);
 }
 
+/// Step curves, such as survival; `marks` are the small strokes on them. A top
+/// of 1 is shown as 100%.
 fn draw_steps(
 	o: &mut String,
 	c: &Chart,
@@ -1043,6 +1050,7 @@ fn draw_steps(
 	}
 }
 
+/// Bars lying down, the categories' names on the left.
 fn draw_bars(
 	o: &mut String,
 	c: &Chart,
@@ -1130,6 +1138,8 @@ fn draw_bars(
 	}
 }
 
+/// Lines with a point for each category. With `area` the space below is filled,
+/// and several series are stacked.
 fn draw_lines(
 	o: &mut String,
 	c: &Chart,
@@ -1223,6 +1233,7 @@ fn draw_lines(
 	x_labels(o, &f, p, categories, slot);
 }
 
+/// A ring of shares, with a list beside it of names, values and percentages.
 fn draw_pie(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), slices: &[(String, f64)]) {
 	let (width, height) = size;
 	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
@@ -1265,6 +1276,8 @@ fn draw_pie(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), slices: &[
 	}
 }
 
+/// Box plots: the box from the first to the third quartile, the median, the
+/// whiskers, and outliers as points.
 fn draw_box_plot(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), groups: &[BoxGroup]) {
 	let (width, height) = size;
 	let values = groups.iter().flat_map(|g| g.five.iter().chain(&g.outliers)).copied();
@@ -1310,6 +1323,8 @@ fn draw_box_plot(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), group
 	x_labels(o, &f, p, &groups.iter().map(|g| g.name.clone()).collect::<Vec<_>>(), slot);
 }
 
+/// Points of two numbers with their fitted line, or a child's visits on the
+/// percentile curves of a growth chart.
 fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points: &[(f64, f64)]) {
 	let (width, height) = size;
 	let curves = match &c.kind {

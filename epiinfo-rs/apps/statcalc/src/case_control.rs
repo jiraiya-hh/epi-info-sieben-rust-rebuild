@@ -72,6 +72,9 @@ impl CaseControlPanel {
 		Ok(s)
 	}
 
+	/// The calculator: the study's settings, then the sample size by each method.
+	/// The odds ratio and the % of cases exposed say the same, so changing one
+	/// fills the other.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading(tr("Unmatched case-control"));

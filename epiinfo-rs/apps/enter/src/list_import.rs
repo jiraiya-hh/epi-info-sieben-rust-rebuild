@@ -50,6 +50,8 @@ impl Import {
 		self.columns.iter().map(|&i| row.get(i).cloned().unwrap_or_default()).collect()
 	}
 
+	/// The field's choices with the file's added below. A choice already there is
+	/// kept as it is. Fails, naming the row, when a row cannot be a choice.
 	fn merge(
 		&self,
 		draft: &Draft,
@@ -132,6 +134,8 @@ impl Import {
 		Ok(lines.join("\n"))
 	}
 
+	/// The window: which column is which, a preview, and Add to choices. Returns
+	/// true when it is finished with.
 	pub fn show(
 		&mut self,
 		ui: &mut egui::Ui,

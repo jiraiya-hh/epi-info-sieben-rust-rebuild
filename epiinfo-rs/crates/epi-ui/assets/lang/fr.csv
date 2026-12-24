@@ -1287,3 +1287,6 @@ Records that change,Enregistrements modifiés,check
 View data,Voir les données,check
 "Look around in your browser: sort, filter, search. Nothing is changed.","Parcourez les données dans votre navigateur : trier, filtrer, chercher. Rien n'est modifié.",check
 "For a birth date, untick this.","Pour une date de naissance, décochez cette case.",check
+Save changes to the dashboard?,Enregistrer les modifications du tableau de bord ?,review
+"If you don't save, the cards you made or changed are gone.","Si vous n'enregistrez pas, les cartes créées ou modifiées sont perdues.",review
+Choose where to save it (it also runs in Analysis),Choisir où l'enregistrer (il s'exécute aussi dans Analysis),review

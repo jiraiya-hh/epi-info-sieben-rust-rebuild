@@ -62,6 +62,8 @@ impl CommandForm for CleanDate {
 		Ok(command)
 	}
 
+	/// The rows of the dialog: the variable as written, the new variable, and how
+	/// to read years with two digits and swapped days and months.
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		ui.label(tr("Date as written"));
 		variable_combo(ui, "date-source", &mut self.source, &vars.names(any), false);

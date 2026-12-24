@@ -84,6 +84,8 @@ fn guide(page: &str) -> String {
 	}
 }
 
+/// The "In R:" line of a command: the R function that does the same work, or
+/// nothing.
 fn r_line(label: &str) -> String {
 	let name = label.split(',').next().unwrap();
 	let equivalent = match name {
@@ -144,6 +146,8 @@ fn row(html: &mut String, label: &str, guide: &str, description: &str, example: 
 	writeln!(html, "<tr><th scope=\"row\">{}</th><td>{guide}</td><td>{}<pre>{example}</pre>{}{r}</td></tr>", escape(label), escape(description), escape(note)).unwrap();
 }
 
+/// For the commands Epi Info 7 lacks or does differently: how to write it, what
+/// it does, and how it differs from Epi Info 7.
 fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
 	Some(match label {
 		"REMOVE EMPTY" => (
@@ -264,6 +268,8 @@ fn function_example(name: &str) -> String {
 	format!("{name}({args})")
 }
 
+/// The table of functions and operators, made from the feature list in
+/// docs/chapter-14.md so the two cannot disagree.
 fn functions(html: &mut String) {
 	table(html, "Functions and operators", "Function or operator");
 	for line in include_str!("../../../docs/chapter-14.md").lines() {
@@ -322,6 +328,8 @@ fn functions(html: &mut String) {
 	html.push_str("</tbody></table>\n");
 }
 
+/// The whole command reference as one web page, in the look of the user guide.
+/// It fails when a command has no page in docs/chapter-13.md.
 fn reference() -> String {
 	let style = GUIDE.split_once("<style>").unwrap().1.split_once("</style>").unwrap().0;
 	let mut html = format!("<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Classic Analysis reference · Epi Info Sieben</title><style>{style}pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }} td, th {{ vertical-align: top; }}\n</style><h1>Classic Analysis reference</h1>\n<p>Commands and functions work as they do in Epi Info 7. The page number opens the same command in CDC's Epi Info 7 user guide. Where Sieben differs, the last column says how.</p>\n");

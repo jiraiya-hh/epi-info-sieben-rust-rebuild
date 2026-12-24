@@ -43,6 +43,8 @@ impl History {
 		self.redo.clear();
 	}
 
+	/// Undo the last step, or redo it. Refused when the fields have been changed
+	/// since by other means.
 	pub(super) fn step(
 		&mut self,
 		e: &mut Entry,

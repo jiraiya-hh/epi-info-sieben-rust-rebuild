@@ -40,6 +40,9 @@ pub fn install_for_forms(ctx: &egui::Context) {
 	install_with(ctx, true);
 }
 
+/// Set up what every program shares: fonts (Burmese too), text sizes, spacing,
+/// and the person's saved contrast and text size. `forms` adds the fonts a
+/// form's page can use.
 fn install_with(ctx: &egui::Context, forms: bool) {
 	let mut defs = FontDefinitions::default();
 	for (name, bytes) in [
@@ -131,6 +134,7 @@ pub fn scroll_style() -> egui::style::ScrollStyle {
 	}
 }
 
+/// Set the colours of the light and dark themes, plain or in high contrast.
 fn apply_contrast(ctx: &egui::Context, high: bool) {
 	ctx.data_mut(|d| d.insert_temp(egui::Id::unique("high-contrast"), high));
 	ctx.all_styles_mut(|style| {
@@ -394,6 +398,8 @@ pub fn display_menu(ui: &mut egui::Ui) {
 	ui.menu_button(crate::lang::tr("Display"), display_controls);
 }
 
+/// The Display menu's choices: theme, high contrast and text size. Each is
+/// remembered for all the programs.
 pub(crate) fn display_controls(ui: &mut egui::Ui) {
 	use crate::lang::tr;
 	ui.label(tr("Theme"));

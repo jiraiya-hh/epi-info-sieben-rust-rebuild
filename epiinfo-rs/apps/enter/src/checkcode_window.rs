@@ -74,6 +74,7 @@ fn field_tree(
 		.flatten()
 }
 
+/// The form, its pages and fields with their events. Returns the event clicked.
 fn tree(
 	ui: &mut egui::Ui,
 	form: &Form,
@@ -129,6 +130,7 @@ fn tree_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form) {
 	}
 }
 
+/// The code of the chosen event, what is wrong with it, and Save and Cancel.
 fn centre_ui(ui: &mut egui::Ui, editor: &mut Editor, form: &Form, action: &mut Action) {
 	let (scope, when) = editor.selected();
 	let scope = scope_text(scope);
@@ -214,6 +216,7 @@ fn close_prompt(ctx: &egui::Context, e: &mut Entry, editor: &mut Editor) -> bool
 	discard || (save_now && save(e, editor))
 }
 
+/// The Check Code window. Closing it with unsaved changes asks first.
 pub fn show(ctx: &egui::Context, e: &mut Entry, d: &mut Designer) {
 	if d.check_code.as_ref().is_some_and(|editor| editor.view_id != e.form.view_id) {
 		d.check_code = None;

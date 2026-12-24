@@ -32,6 +32,8 @@ impl MatchedPairPanel {
 		Ok(out)
 	}
 
+	/// The calculator: the four counts of pairs, then the odds ratio and the tests,
+	/// and which of them fit this many pairs.
 	pub fn ui(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(8.0);
 		ui.heading(tr("Matched pair case-control"));

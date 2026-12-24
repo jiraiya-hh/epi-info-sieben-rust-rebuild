@@ -203,6 +203,9 @@ fn filled_question(form: &Form, rules: &[Rule], i: usize, vals: Option<&Vec<Stri
 	question(&form.fields[i].def, rules, v)
 }
 
+/// The web page to print: the blank form, or the records filled in. A blank
+/// form starts each page of the form on new paper; records start each record on
+/// new paper.
 fn page(project: &str, form: &Form, rules: &[Rule], records: &[(String, Vec<String>)]) -> String {
 	let blank = [(String::new(), Vec::new())];
 	let list: &[(String, Vec<String>)] = if records.is_empty() { &blank } else { records };

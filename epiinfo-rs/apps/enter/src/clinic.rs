@@ -119,6 +119,8 @@ fn set_rules(project: &mut Project, other: &str) -> Result<(), DataError> {
 	Ok(())
 }
 
+/// Make the forms of the clinic register: Patients, and their Visits, with the
+/// lists and rules.
 pub fn install(project: &mut Project) -> Result<(), DataError> {
 	let patients = project.add_form("Patients")?;
 	let visits = project.add_form("Visits")?;

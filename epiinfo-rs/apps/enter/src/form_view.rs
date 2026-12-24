@@ -58,6 +58,7 @@ impl App {
 		}
 	}
 
+	/// The page of the form being filled in, at the chosen zoom.
 	pub(super) fn form_page(&mut self, ui: &mut egui::Ui) {
 		if self.entry.is_none() {
 			ui.add_space(40.0);
@@ -518,6 +519,8 @@ pub(super) fn command_button(ui: &mut egui::Ui, d: &epi_data::project::FieldDef)
 	ui.add_sized(size, egui::Button::new(d.prompt.as_str())).clicked()
 }
 
+/// The box, list or button for one field, with its notes and error. Returns
+/// true when a choice was made or a button pressed.
 pub(super) fn cell_input(
 	ui: &mut egui::Ui,
 	key: (&str, usize),
@@ -546,9 +549,9 @@ pub(super) fn cell_input(
 	let error = extra.errors.iter().find(|(k, _)| *k == i).map(|(_, m)| m.clone());
 	// a longitude: its latitude, for the map link
 	let lat_text = gps.iter().find(|(_, l)| *l == i).and_then(|(la, _)| buf.get(*la).cloned());
-	// a field added this very frame has no value slot yet: it shows next frame
 	// a list narrowed by another field's choice (a state's counties)
 	let only = if d.kind == FieldType::Codes { model::narrowed(form, buf, i) } else { None };
+	// a field added this very frame has no value slot yet: it shows next frame
 	let Some(text) = buf.get_mut(i) else {
 		ui.label("");
 		return false;

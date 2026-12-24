@@ -106,6 +106,7 @@ impl JoinDialog {
 		}
 	}
 
+	/// The RELATE or MERGE line for what was chosen, or what is still missing.
 	pub fn command(&self) -> Result<String, String> {
 		if self.path.is_empty() || self.path.contains(['{', '}', '\r', '\n']) {
 			return Err(tr("Choose the other file").into());
@@ -147,6 +148,8 @@ impl JoinDialog {
 		Ok(command)
 	}
 
+	/// The dialog: the other file and its sheet, the pairs of keys, which records
+	/// to keep, and an optional variable that tells which were found.
 	pub fn ui(&mut self, ui: &mut egui::Ui, base: &Path, vars: &Vars) {
 		ui.horizontal(|ui| {
 			ui.label(tr("Other file"));

@@ -3,6 +3,8 @@
 use super::*;
 
 impl App {
+	/// The bar at the top: open a project by window or by path, and go between
+	/// entering records and designing the form.
 	pub(super) fn top_bar(&mut self, ui: &mut egui::Ui) {
 		epi_ui::app_bar(ui, "Enter", |ui| {
 			if ui.button(tr("Open…"))
@@ -157,6 +159,8 @@ impl App {
 		ui.menu_button(tr("More"), |ui| self.more_menu(ui));
 	}
 
+	/// The More menu: growth chart, backup, bringing records in and out, and
+	/// printing.
 	pub(super) fn more_menu(&mut self, ui: &mut egui::Ui) {
 		let local = !epi_data::db::is_url(&self.path);
 		if ui.button(tr("Growth chart for this child"))
@@ -265,6 +269,8 @@ impl App {
 		}
 	}
 
+	/// The first, previous, next and last buttons round the record's position
+	/// `pos`; `n` is the number of records.
 	pub(super) fn record_navigation(&mut self, ui: &mut egui::Ui, pos: &str, n: usize) {
 		if ui.add(egui::Button::new(icons::image(
 			ui,
@@ -309,6 +315,8 @@ impl App {
 		}
 	}
 
+	/// The bar above the form: which record is shown, whether it is deleted, and
+	/// what can be done with it.
 	pub(super) fn record_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(e) = &self.entry else { return };
 		let (pos, deleted, changed, n, name) = (

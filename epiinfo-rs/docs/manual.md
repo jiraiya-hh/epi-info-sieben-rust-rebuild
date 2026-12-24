@@ -550,7 +550,8 @@ A dashboard shows many results at once and follows the data as it grows.
 3. Drag a card by its title to move it, by its corner to resize it.
 4. To look at one district only, use the filter at the top. It applies to
    every card.
-5. Click **Save** to keep the dashboard, or **Save as web page** to share it.
+5. Click **Save** to keep the dashboard (the first time it asks where), or
+   **Save as web page** to share it.
 
 Tick **every 30 s** and it follows data entry live.
 

@@ -139,6 +139,8 @@ impl eframe::App for StatCalcApp {
 		epi_ui::lifecycle::close_shortcuts(ctx);
 	}
 
+	/// One frame of the window: the list of calculators and the chosen one, or the
+	/// nutrition calculator alone when started as that.
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), false);
 		epi_ui::report::bar(ui, "statcalc");

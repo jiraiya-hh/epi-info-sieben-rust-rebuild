@@ -506,6 +506,8 @@ struct Guides {
 	gaps: Vec<[Pos2; 2]>,
 }
 
+/// The form designer: its toolbar, and the page where questions are placed with
+/// the mouse and the keyboard.
 pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	let Some(page_id) = e.form.pages.get(d.page).map(|p| p.page_id) else { return };
 	if d.tabs.page != Some(page_id) {
@@ -693,6 +695,7 @@ fn quick_card(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page: Rect, page_id:
 	}
 }
 
+/// The Arrange menu, shown when several questions or a group are selected.
 fn toolbar_arrange(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	let _z = unzoomed();
 	let page = Rect::from_min_size(Pos2::ZERO, page_size(&e.form));
@@ -757,6 +760,8 @@ fn free_spot(form: &Form, page_id: i64) -> Pos2 {
 	Pos2::new(x, (bottom + 16.0).min(page.bottom() - 40.0))
 }
 
+/// The designer's toolbar: add a field, format, page size, tab order, zoom,
+/// preview, undo and redo, and a hint about the selection.
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	ui.horizontal_wrapped(|ui| {
 		ui.heading(&e.form.pages[d.page].name);

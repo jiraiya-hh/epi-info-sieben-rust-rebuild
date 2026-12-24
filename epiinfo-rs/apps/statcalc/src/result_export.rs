@@ -24,6 +24,8 @@ pub struct ResultExport {
 }
 
 impl ResultExport {
+	/// Once a frame: when the picture of the result is ready, print it or ask where
+	/// to save it, and write it when a file was chosen.
 	pub fn poll(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
 		self.files.set_parent(frame);
 		if let Some((path, png)) = self
@@ -89,6 +91,9 @@ impl ResultExport {
 		});
 	}
 
+	/// The result's right-click menu, Print and Save as picture. A choice made in
+	/// the frame before takes the picture of `rect` now, when the menu is gone.
+	/// `example` shows the menu open, for the user guide's picture.
 	pub fn menu(&mut self, response: &egui::Response, rect: egui::Rect, example: bool) {
 		let ctx = &response.ctx;
 		// The selected menu item closed the popup on the previous frame.

@@ -351,6 +351,9 @@ impl Dashboard {
 		self.run_cached(base, &mut None, epi_data::DateOrder::default())
 	}
 
+	/// Read the data, apply the filter and run every card. `cache` keeps the file
+	/// as read, for the next refresh. A card that fails shows its own error and the
+	/// others still run.
 	pub fn run_cached(
 		&self,
 		base: &Path,

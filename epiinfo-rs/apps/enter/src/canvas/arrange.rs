@@ -85,6 +85,8 @@ pub(super) fn default_prompt(place: Placement, beside: bool, page: Rect) -> Pos2
 	p.max(page.min)
 }
 
+/// Carry out a choice from a question's right-click menu. A field that holds
+/// data cannot be cut, and deleting it is asked about first.
 pub(super) fn apply_field_action(
 	e: &mut Entry,
 	d: &mut Designer,
@@ -180,6 +182,9 @@ pub(super) fn paste(
 
 pub(super) const COPY_STATUS: &str = "Records and check code references are not copied.";
 
+/// Copy questions onto the page: at `pos`, or else where there is room. With
+/// `defs` they are those (Duplicate), without it the clipboard. Names are made
+/// free, and a copied group holds the copies.
 pub(super) fn paste_fields(
 	e: &mut Entry,
 	d: &mut Designer,
@@ -671,6 +676,8 @@ pub(super) fn resize_selection(
 	.collect()
 }
 
+/// Why these moves cannot be made: a question would leave the page or cover
+/// more of another than it does now.
 pub(super) fn arrangement_problem(
 	form: &Form,
 	page: Rect,

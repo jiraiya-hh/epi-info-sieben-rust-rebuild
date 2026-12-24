@@ -107,6 +107,8 @@ impl Trim {
 			.collect();
 	}
 
+	/// The dialog: what to do with capitals, then the text variables to tick, each
+	/// with the number of records that would change.
 	pub fn ui(&mut self, ui: &mut egui::Ui, session: Option<&Session>) {
 		let Some((session, data)) = session.and_then(|s| Some((s, s.data.as_ref()?)))
 		else {
