@@ -223,17 +223,6 @@ impl App {
 					Some(&name),
 				);
 			}
-			Dialog::RouteOut { path, browse, .. } if *browse => {
-				*browse = false;
-				self.files.show(
-					ctx,
-					"route-out",
-					tr("Save output to a file"),
-					epi_ui::files::start_dir(path),
-					(tr("Web page"), &["html"]),
-					Some(&epi_ui::files::file_name(path, "report.html")),
-				);
-			}
 			Dialog::RunPgm { path, browse } if *browse => {
 				*browse = false;
 				self.files.show(
@@ -370,11 +359,8 @@ impl App {
 				}
 			}
 			"report" => self.report_file_chosen(path),
-			"route-out" | "run-program" => {
-				if let Some(
-					Dialog::RouteOut { path: chosen, .. }
-					| Dialog::RunPgm { path: chosen, .. },
-				) = &mut self.dialog
+			"run-program" => {
+				if let Some(Dialog::RunPgm { path: chosen, .. }) = &mut self.dialog
 				{
 					*chosen = path;
 				}
@@ -778,15 +764,19 @@ pub(super) fn tree_name(label: &str) -> &str {
 		"COXPH" => "Cox Proportional Hazards",
 		"HEADER" => "Heading",
 		"TYPEOUT" => "Note",
-		"ROUTEOUT" => "Save output to a file",
-		"CLOSEOUT" => "Stop saving to the file",
 		"RUNPGM" => "Run another program",
 		"DIALOG" => "Ask a question",
-		"QUIT" => "Stop the program",
 		"SET" => "Settings",
 		// "GRAPH Epi Curve" → "Epi Curve"
 		other => other.strip_prefix("GRAPH ").unwrap_or(other),
 	}
+}
+
+/// Is the command in the menus? These still work in a program and are in the
+/// command reference, but there is an easier way in the window: Save report
+/// above Output, and Run selection.
+pub(super) fn in_menu(label: &str) -> bool {
+	!matches!(label, "ROUTEOUT" | "CLOSEOUT" | "QUIT")
 }
 
 /// One command menu: a click opens the command's dialog, or inserts its
@@ -799,7 +789,7 @@ pub(super) fn command_group(
 	insert: &mut Option<(String, bool)>,
 ) {
 	ui.set_min_width(240.0);
-	for (label, help, example, template) in cmds {
+	for (label, help, example, template) in cmds.iter().filter(|c| in_menu(c.0)) {
 		let name = tree_name(label);
 		let note = NOT_IN_EPI_INFO_7.iter().find(|(n, _)| *n == name).map(|(_, h)| *h);
 		let added = note.is_some_and(|h| h.starts_with(ADDED_IN_SIEBEN));
@@ -833,13 +823,11 @@ fn purpose(label: &str) -> &'static str {
 		"MERGE" => tr("add or update records"),
 		"HEADER" => tr("title of a part"),
 		"TYPEOUT" => tr("your own text"),
-		"ROUTEOUT" => tr("from this line on"),
 		"HIDE" => tr("leave out of lists"),
 		"UNHIDE" => tr("show in lists again"),
 		"UNDEFINE" => tr("remove a variable you made"),
 		"RUNPGM" => tr("inside this one"),
 		"DIALOG" => tr("and use the answer"),
-		"QUIT" => tr("skip the lines after it"),
 		"SET" => tr("percents, missing, statistics"),
 		_ => "",
 	}

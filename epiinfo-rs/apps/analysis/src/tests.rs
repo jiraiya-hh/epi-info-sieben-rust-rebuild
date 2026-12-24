@@ -101,7 +101,7 @@ fn undo_clear_restores_program_and_path() {
 #[test]
 fn tree_uses_epi_info_7_names_and_graph_opens_its_dialog() {
 	for (group, commands) in COMMANDS.iter().filter(|(g, _)| *g != "Graphs") {
-		for (label, ..) in *commands {
+		for (label, ..) in commands.iter().filter(|c| in_menu(c.0)) {
 			let name = tree_name(label);
 			assert!(
 				name != *label || !label.chars().all(|c| !c.is_lowercase()),
@@ -653,4 +653,20 @@ fn a_wide_list_is_high_enough_wherever_it_starts() {
 	assert!(height(600, 450.0) > 350.0, "{}", height(600, 450.0));
 	assert!(height(600, 0.0) <= 500.0, "the whole box fits the pane");
 	assert!(height(3, 450.0) < 150.0, "a short one stays short");
+}
+
+#[test]
+fn commands_left_out_of_the_menus_still_run() {
+	let dir = tempfile::tempdir().unwrap();
+	let page = dir.path().join("old.html");
+	let mut app = App::new(None, None);
+	app.run_history_example(&format!(
+		"ROUTEOUT {{{}}} REPLACE\nTYPEOUT \"In the file\"\nCLOSEOUT\nTYPEOUT \"Shown\"\nQUIT\nTYPEOUT \"Not run\"",
+		page.display()
+	));
+	let shown = output_html("t", &app.output, &[], "");
+	assert!(shown.contains("Shown") && !shown.contains("Not run"));
+	let saved = std::fs::read_to_string(&page).unwrap();
+	assert!(saved.contains("In the file") && !saved.contains("Shown"));
+	assert!(!in_menu("QUIT") && in_menu("DIALOG"));
 }

@@ -195,7 +195,7 @@ pub(super) fn write_command(d: &WriteD) -> Result<String, String> {
 	Ok(format!("WRITE {mode}\"{format}\" {target} {vars}"))
 }
 
-/// HEADER, TYPEOUT, ROUTEOUT, RUNPGM, DIALOG and SET: the command text.
+/// HEADER, TYPEOUT, RUNPGM, DIALOG and SET: the command text.
 pub(super) fn output_command(d: &Dialog) -> Result<String, String> {
 	match d {
 		Dialog::Header { level, text } => {
@@ -210,11 +210,6 @@ pub(super) fn output_command(d: &Dialog) -> Result<String, String> {
 				.map(|p| format!("TYPEOUT \"{}\"", quoted(p)))
 				.collect::<Vec<_>>()
 				.join("\n"))
-		}
-		Dialog::RouteOut { path, append, .. } => {
-			need(path, "the file")?;
-			let how = if *append { "APPEND" } else { "REPLACE" };
-			Ok(format!("ROUTEOUT {{{}}} {how}", path.trim()))
 		}
 		Dialog::RunPgm { path, .. } => {
 			need(path, "the program file")?;

@@ -295,7 +295,6 @@ fn other_dialogs() -> Vec<Dialog> {
 		}),
 		Dialog::Header { level: 2, text: "Say \"hi\"".into() },
 		Dialog::Typeout("Cleaned\n\nby Ann".into()),
-		Dialog::RouteOut { path: "~/r.html".into(), append: true, browse: false },
 		Dialog::RunPgm { path: "~/clean.pgm7".into(), browse: false },
 		Dialog::Ask(AskD {
 			question: "Age?".into(),

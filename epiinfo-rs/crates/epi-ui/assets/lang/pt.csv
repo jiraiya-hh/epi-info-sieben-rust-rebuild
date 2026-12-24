@@ -815,7 +815,6 @@ automatic,automático,review
 Recent data sources,Fontes de dados recentes,review
 Recent,Recentes,review
 Data files opened lately,Arquivos de dados abertos recentemente,review
-Add to it,Adicionar ao arquivo,review
 All,Todos,review
 Answer is,A resposta é,review
 Count missing values in tables,Contar valores ausentes nas tabelas,review
@@ -840,11 +839,8 @@ a new name; empty = message only,um nome novo; vazio = só mensagem,review
 e.g. Data cleaned on 3 May,ex.: Dados limpos em 3 de maio,review
 e.g. Oldest age to include?,ex.: Idade máxima a incluir?,review
 none yet: tick one or more,nenhum ainda: marque um ou mais,review
-Save output to a file,Salvar resultados em um arquivo,review
-Stop saving to the file,Parar de salvar no arquivo,review
 Run another program,Executar outro programa,review
 Ask a question,Fazer uma pergunta,review
-Stop the program,Parar o programa,review
 Settings,Configurações,review
 Normal Q-Q,Q-Q normal,review
 Save changes to the program?,Salvar as alterações do programa?,review
@@ -1296,14 +1292,11 @@ Markdown (.md),Markdown (.md),review
 Subtitle,Subtítulo,review
 Author,Autor,review
 Note,Nota,review
-Without graphs. For these use Save report above the output.,Sem gráficos. Para eles use Salvar relatório acima da saída.,review
 title of a part,título de uma parte,review
 your own text,seu próprio texto,review
-from this line on,a partir desta linha,review
 leave out of lists,deixar fora das listas,review
 show in lists again,mostrar de novo nas listas,review
 remove a variable you made,remover uma variável que você criou,review
 inside this one,dentro deste,review
 and use the answer,e usar a resposta,review
-skip the lines after it,pular as linhas seguintes,review
 "percents, missing, statistics","percentuais, ausentes, estatísticas",review

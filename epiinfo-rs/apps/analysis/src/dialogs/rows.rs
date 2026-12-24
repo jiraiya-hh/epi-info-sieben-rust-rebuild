@@ -329,27 +329,6 @@ fn file_row(ui: &mut egui::Ui, path: &mut String, example: &str) -> bool {
 	.inner
 }
 
-/// ROUTEOUT: the file, what to do when it exists, and what goes into it.
-fn route_out_rows(ui: &mut egui::Ui, path: &mut String, append: &mut bool, browse: &mut bool) {
-	ui.label(tr("Web page"));
-	*browse |= file_row(ui, path, "");
-	ui.end_row();
-	ui.label(tr("If it exists"));
-	ui.horizontal(|ui| {
-		ui.radio_value(append, false, tr("Replace"));
-		ui.radio_value(append, true, tr("Add to it"));
-	});
-	ui.end_row();
-	for note in [
-		tr("Results after this line also go to the file, until CLOSEOUT."),
-		tr("Without graphs. For these use Save report above the output."),
-	] {
-		ui.label("");
-		ui.label(egui::RichText::new(note).small().weak());
-		ui.end_row();
-	}
-}
-
 /// Output, program and option windows: their rows.
 pub(super) fn output_rows(ui: &mut egui::Ui, d: &mut Dialog) {
 	match d {
@@ -372,9 +351,6 @@ pub(super) fn output_rows(ui: &mut egui::Ui, d: &mut Dialog) {
 				.desired_rows(4)
 				.desired_width(420.0));
 			ui.end_row();
-		}
-		Dialog::RouteOut { path, append, browse } => {
-			route_out_rows(ui, path, append, browse)
 		}
 		Dialog::RunPgm { path, browse } => {
 			ui.label(tr("Program file"));
