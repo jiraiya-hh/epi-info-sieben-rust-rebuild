@@ -20,9 +20,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## For the next version (draft)
+## Release notes for 0.3.1
 
-Not released yet.
+Simpler menus and small fixes. Files, projects and programs from 0.3.0 work
+as they are, and no calculation has changed.
 
 **Simpler menus in Analysis**
 - A **Common** menu comes first, with the twelve commands most work needs, in
