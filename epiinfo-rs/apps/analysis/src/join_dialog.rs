@@ -22,6 +22,9 @@ pub struct JoinDialog {
 	pub browse: bool,
 	parts: Vec<String>,
 	part: String,
+	heading: epi_ui::heading::HeadingRow,
+	/// The heading row `other_fields` were read with.
+	read_from: Option<usize>,
 	other_fields: Vec<Variable>,
 	keys: Vec<(String, String)>,
 	mode: Mode,
@@ -39,6 +42,8 @@ impl JoinDialog {
 			browse: false,
 			parts: Vec::new(),
 			part: String::new(),
+			heading: Default::default(),
+			read_from: None,
 			other_fields: Vec::new(),
 			keys: vec![(String::new(), String::new())],
 			mode: if merge { Mode::Both } else { Mode::All },
@@ -78,7 +83,12 @@ impl JoinDialog {
 	fn fields(&mut self, base: &Path) {
 		let path = epi_data::resolve(base, &self.path);
 		let what = (!self.part.is_empty()).then_some(self.part.as_str());
-		match epi_data::open(&path, what) {
+		self.read_from = self.heading.chosen();
+		let data = match self.read_from {
+			Some(row) => epi_data::heading::open_from(&path, what, row),
+			None => epi_data::open(&path, what),
+		};
+		match data {
 			Ok(data) => {
 				self.note.clear();
 				self.other_fields =
@@ -108,6 +118,7 @@ impl JoinDialog {
 		if !self.part.is_empty() {
 			command += &format!(":{}", q(&self.part));
 		}
+		command += &self.heading.option()?;
 		for (i, (current, other)) in self.keys.iter().enumerate() {
 			if current.is_empty() || !self.other_fields.iter().any(|v| v.name == *other)
 			{
@@ -151,6 +162,17 @@ impl JoinDialog {
 				combo(ui, "join-part", &mut self.part, &self.parts, false);
 			});
 			if old != self.part {
+				self.fields(base);
+			}
+		}
+		if !self.path.is_empty() {
+			let file = epi_data::resolve(base, &self.path).display().to_string();
+			egui::Grid::new("join-heading").show(ui, |ui| {
+				self.heading.rows(ui, &file, &self.part);
+			});
+			// read again once the row is settled, not at each step of a drag
+			let settled = !ui.input(|i| i.pointer.any_down());
+			if settled && self.heading.chosen() != self.read_from {
 				self.fields(base);
 			}
 		}
@@ -228,6 +250,25 @@ impl JoinDialog {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// A title above the lookup table: its names come from the row chosen.
+	#[test]
+	fn the_heading_row_gives_the_other_fields() {
+		let dir = tempfile::tempdir().unwrap();
+		std::fs::write(dir.path().join("v.csv"), "Villages,\nCode,Covered\n1,Yes\n")
+			.unwrap();
+		let mut d = JoinDialog { path: "v.csv".into(), ..JoinDialog::new(false) };
+		d.heading.set(Some(epi_data::heading::Top {
+			rows: Vec::new(),
+			first: 1,
+			likely: 2,
+		}));
+		d.look(dir.path());
+		d.keys = vec![("Village".into(), "Code".into())];
+		let command = d.command().unwrap();
+		assert_eq!(command, "RELATE {v.csv} HEADER=2 Village::Code ONCE");
+		epi_analysis::program::parse(&command).unwrap();
+	}
 
 	#[test]
 	fn dialogs_write_keys_and_mode() {

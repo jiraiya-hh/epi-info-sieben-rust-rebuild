@@ -3,8 +3,8 @@
 use super::*;
 
 /// What to say when a row further down looks more like the headings. Only a
-/// suggestion: READ never leaves rows out unless HEADER= says so.
-fn other_heading(p: &Path, what: Option<&str>) -> Option<String> {
+/// suggestion: `command` never leaves rows out unless HEADER= says so.
+fn other_heading(command: &str, p: &Path, what: Option<&str>) -> Option<String> {
 	let top = epi_data::heading::top(p, what).ok()??;
 	if top.likely == top.first {
 		return None;
@@ -12,7 +12,7 @@ fn other_heading(p: &Path, what: Option<&str>) -> Option<String> {
 	let names = top.names(top.likely);
 	let more = if names.len() > 5 { ", …" } else { "" };
 	Some(format!(
-		"Row {0} looks like the headings ({1}{more}). To start there, add HEADER={0} to the READ line.",
+		"Row {0} looks like the headings ({1}{more}). To start there, add HEADER={0} to the {command} line.",
 		top.likely,
 		names[..names.len().min(5)].join(", "),
 	))
@@ -67,7 +67,13 @@ impl Session {
 	pub(super) fn source(&self, src: &super::super::parser::Source) -> Result<Dataset, String> {
 		if src.file {
 			let p = epi_data::resolve(&self.base_dir, &src.path);
-			epi_data::open(&p, src.what.as_deref()).map_err(|e| e.to_string())
+			match src.heading {
+				Some(row) => {
+					epi_data::heading::open_from(&p, src.what.as_deref(), row)
+				}
+				None => epi_data::open(&p, src.what.as_deref()),
+			}
+			.map_err(|e| e.to_string())
 		} else if let Some((_, d)) =
 			self.tables.iter().find(|(n, _)| n.eq_ignore_ascii_case(&src.path))
 		{
@@ -90,6 +96,19 @@ impl Session {
 		}
 	}
 
+	/// `message`, and which row of the other file looks like the headings
+	/// when that is not the one MERGE or RELATE used.
+	fn with_heading_hint(&self, command: &str, src: &Source, message: String) -> String {
+		if !src.file || src.heading.is_some() {
+			return message;
+		}
+		let p = epi_data::resolve(&self.base_dir, &src.path);
+		match other_heading(command, &p, src.what.as_deref()) {
+			Some(hint) => format!("{message}. {hint}"),
+			None => message,
+		}
+	}
+
 	/// Open one file for READ. An error says so when another row looks like
 	/// the headings.
 	pub(super) fn open_read(
@@ -103,7 +122,7 @@ impl Session {
 				.map_err(|e| e.to_string()),
 			None => {
 				epi_data::open_scoped(p, what, self.settings.process).map_err(|e| {
-					let hint = other_heading(p, what);
+					let hint = other_heading("READ", p, what);
 					format!(
 						"{e}{}",
 						hint.map_or_else(String::new, |h| format!(". {h}"))
@@ -118,6 +137,15 @@ impl Session {
 	pub(super) fn say_read_notes(&mut self, d: &Dataset) {
 		for note in d.read_notes() {
 			self.say(format!("  {note}\n"));
+		}
+	}
+
+	/// The row HEADER= asked for.
+	fn say_heading_row(&mut self, heading: Option<usize>) {
+		if let Some(row) = heading {
+			self.say(format!(
+				"  Headings from row {row}; the rows above it are left out.\n"
+			));
 		}
 	}
 
@@ -146,15 +174,11 @@ impl Session {
 			d.rows(),
 			d.columns.len()
 		));
-		if let Some(row) = heading {
-			self.say(format!(
-				"  Headings from row {row}; the rows above it are left out.\n"
-			));
-		}
+		self.say_heading_row(heading);
 		// a column without a heading: the table may start lower down
 		let unnamed = d.columns.iter().filter(|c| c.name.starts_with("Column")).count();
 		if heading.is_none() && unnamed > 0 {
-			if let Some(hint) = other_heading(&p, what.as_deref()) {
+			if let Some(hint) = other_heading("READ", &p, what.as_deref()) {
 				self.say(format!("  {hint}\n"));
 			}
 		}
@@ -331,9 +355,10 @@ impl Session {
 		mode: &crate::combine::MergeMode,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let other = self.source(source).map_err(&fail)?;
+		let hinted = |message| fail(self.with_heading_hint("MERGE", source, message));
+		let other = self.source(source).map_err(hinted)?;
 		let cur = self.data(line)?.clone();
-		let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(fail)?;
+		let (d, r) = crate::combine::merge(&cur, &other, keys, *mode).map_err(hinted)?;
 		let (selected, deleted) = self.masks_after_merge(line, &d)?;
 		let in_use = (0..d.rows()).filter(|&i| {
 			selected.as_ref().is_none_or(|rows| rows[i])
@@ -361,6 +386,7 @@ impl Session {
 			note += &format!("  {} record(s) skipped: their {fields} is already in the data ({values})\n", r.skipped);
 		}
 		self.say(note);
+		self.say_heading_row(source.heading);
 		let keep = self.read_names.clone();
 		let conditions = std::mem::take(&mut self.conditions);
 		self.new_data(d);
@@ -404,7 +430,8 @@ impl Session {
 		how: &crate::combine::RelateHow,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let other = self.source(source).map_err(&fail)?;
+		let hinted = |message| fail(self.with_heading_hint("RELATE", source, message));
+		let other = self.source(source).map_err(hinted)?;
 		let prefix = std::path::Path::new(&source.path)
 			.file_stem()
 			.map(|s| s.to_string_lossy().to_string())
@@ -413,7 +440,7 @@ impl Session {
 		let cur = self.data(line)?.clone();
 		let now = self.selection();
 		let (d, r) = crate::combine::relate_checked(&cur, &other, keys, &prefix, how, &now)
-			.map_err(|message| fail(format!("{}: {message}", source.path)))?;
+			.map_err(|message| hinted(format!("{}: {message}", source.path)))?;
 		self.say(format!(
 			"\n  RELATE: {} record(s) matched, {} without a match{}; now {} records, {} variables\n",
 			r.matched,
@@ -428,6 +455,7 @@ impl Session {
 			.file_name()
 			.unwrap_or(source.path.as_ref())
 			.to_string_lossy();
+		self.say_heading_row(source.heading);
 		self.relate_keys_to_check(&r, &file);
 		let without_repeats = r.matched + if how.matching { 0 } else { r.unmatched };
 		let once = how.repeats == crate::combine::Repeats::Once;

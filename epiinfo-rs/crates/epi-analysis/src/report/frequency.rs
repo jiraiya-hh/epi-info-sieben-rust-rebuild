@@ -160,12 +160,12 @@ impl FrequencyOutput {
 			let tie = if d.mode_tied { " (multiple)" } else { "" };
 			rows.push(vec![
 				label.clone(),
-				format!("{}", d.min),
-				format!("{}", d.p25),
-				format!("{}", d.median),
-				format!("{}", d.p75),
-				format!("{}", d.max),
-				format!("{}{tie}", d.mode),
+				short(d.min),
+				short(d.p25),
+				short(d.median),
+				short(d.p75),
+				short(d.max),
+				format!("{}{tie}", short(d.mode)),
 			]);
 		}
 		header_rows.push(rows.len());

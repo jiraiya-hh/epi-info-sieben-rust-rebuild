@@ -103,6 +103,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("MERGE", "Combine records that share a key.", "MERGE {other.csv} ID::ID APPEND", "MERGE {other.csv} <key>::<key>"),
 			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
 			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
+			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
 			(stack_dialog::LABEL, "Stack records from CSV or Excel files in order.", "READ {clinic_*.csv} SOURCE=Clinic FILL PROBLEMS=OUT", "READ {clinic_*.csv}"),
 		],
 	),
@@ -116,15 +117,12 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("Change a value", "Correct one value of one record.", "IF ID = 3 THEN\n  Age = 40\nEND", "IF <ID> = 3 THEN\n  <variable> = 40\nEND"),
 			("DUPLICATES", "List records that share the same variable values.", "DUPLICATES PatientID VisitDate", "DUPLICATES variable [variable ...] | DUPLICATES *"),
 			("REMOVE EMPTY", "Remove entirely missing records and variables.", "REMOVE EMPTY", "REMOVE EMPTY"),
-			("ROUND", "Round a number to a chosen number of decimal places.", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)", "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND(Weight, 1)"),
-			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
 		],
 	),
 	(
 		"Variables",
 		&[
 			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
-			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
 			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
 			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
@@ -132,9 +130,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("KEEP", "Keep only the specified variables.", "KEEP Age Sex ILL\nKEEP Temp_*", "KEEP <variables>"),
 			("DROP", "Remove the specified variables.", "DROP Email HomePhone\nDROP *_D0", "DROP <variables>"),
 			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
-			(dialogs::variables::CHANGE_TYPE, "Read a text column as dates or numbers (e.g. Excel's 18-Dec-17).", "DEFINE OnsetDate DATEFORMAT\nASSIGN OnsetDate = TXTTODATE(OnsetText)", "DEFINE <new_variable> DATEFORMAT\nASSIGN <new_variable> = TXTTODATE(<variable>)"),
-			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
-			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
+			(dialogs::variables::CHANGE_TYPE, "Read a text column as numbers.", "DEFINE WeightKg NUMERIC\nASSIGN WeightKg = TXTTONUM(WeightText)", "DEFINE <new_variable> NUMERIC\nASSIGN <new_variable> = TXTTONUM(<variable>)"),
 		],
 	),
 	(
@@ -176,6 +172,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
 			("MEANS", "Compare group averages.", "MEANS Age Sex", "MEANS <variable> GROUP"),
 			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
+			("TABLE1", "Summarise selected variables in a Table 1.", "TABLE1 Age Sex Occupation FeverTemp BY ILL\nTABLE1 Age Sex BY ILL STATISTIC=MEDIAN PVALUE", "TABLE1 <variable> BY <group>"),
 			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
 			("TTEST", "Compare two measurements on the same records.", "TTEST Before After", "TTEST <first> <second>"),
 		],
@@ -197,7 +194,14 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("TYPEOUT", "Add a note to the output.", "TYPEOUT \"Note\"", "TYPEOUT \"Note\""),
 			("ROUTEOUT", "Send output to a report file.", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE", "ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE"),
 			("CLOSEOUT", "Close the report file.", "CLOSEOUT", "CLOSEOUT"),
-			("TABLE1", "Summarise selected variables in a Table 1.", "TABLE1 Age Sex Occupation FeverTemp BY ILL\nTABLE1 Age Sex BY ILL STATISTIC=MEDIAN PVALUE", "TABLE1 <variable> BY <group>"),
+		],
+	),
+	(
+		"Hide or Undefine",
+		&[
+			("HIDE", "Hide a variable from the output.", "HIDE Age", "HIDE <variable>"),
+			("UNHIDE", "Show hidden variables again.", "UNHIDE *", "UNHIDE *"),
+			("UNDEFINE", "Remove a defined variable.", "UNDEFINE Adult", "UNDEFINE <new_variable>"),
 		],
 	),
 	(
@@ -857,8 +861,34 @@ fn ask_body(
 }
 
 /// Groups shown together under one "More" menu, each under its own
-/// Epi Info 7 heading: they hold only one or two commands each.
-const MORE_GROUPS: &[&str] = &["User-Defined Commands", "User Interaction", "Options"];
+/// Epi Info 7 heading: they hold a few commands each, not needed every day.
+const MORE_GROUPS: &[&str] =
+	&["Output", "Hide or Undefine", "User-Defined Commands", "User Interaction", "Options"];
+
+/// The "Common" menu: what a first look at an outbreak needs, in the order
+/// of the work, after Read data. Each is also in its own menu.
+const COMMON: [&str; 12] = [
+	"CLEANTEXT",
+	"CLEANDATE",
+	"DEFINE",
+	"ASSIGN",
+	"RECODE",
+	"SELECT",
+	"LIST",
+	"FREQ",
+	"TABLES",
+	"MEANS",
+	"GRAPH Epi Curve",
+	"WRITE",
+];
+
+/// The commands of the "Common" menu.
+fn common_commands() -> Vec<Command<'static>> {
+	let find = |label: &&str| {
+		COMMANDS.iter().flat_map(|(_, commands)| *commands).find(|c| c.0 == *label).copied()
+	};
+	COMMON.iter().filter_map(find).collect()
+}
 
 /// The DIALOG box's Yes and No; returns the one clicked.
 fn yes_no_buttons(ui: &mut egui::Ui) -> Option<String> {

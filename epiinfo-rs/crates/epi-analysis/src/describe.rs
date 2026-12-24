@@ -166,20 +166,10 @@ fn numbers(values: &[f64]) -> Vec<String> {
 		empty.push(String::new());
 		return empty;
 	};
-	let mut row = vec![trimmed_four(d.mean), format!("{:.4}", d.std_dev)];
-	row.extend([d.min, d.p25, d.median, d.p75, d.max].map(trimmed_four));
+	let mut row = vec![crate::report::short(d.mean), format!("{:.4}", d.std_dev)];
+	row.extend([d.min, d.p25, d.median, d.p75, d.max].map(crate::report::short));
 	row.push(histogram(values, &d));
 	row
-}
-
-fn trimmed_four(value: f64) -> String {
-	let shown = format!("{value:.4}");
-	let shown = shown.trim_end_matches('0').trim_end_matches('.');
-	if shown == "-0" {
-		"0".to_owned()
-	} else {
-		shown.to_owned()
-	}
 }
 
 fn histogram(values: &[f64], d: &Descriptives) -> String {
@@ -363,7 +353,8 @@ mod tests {
 		assert_eq!(&rows[0][..5], ["Age", "(missing)", "0", "100.0%", "8"]);
 		for ((label, d), row) in means.groups.iter().zip(&rows[1..]) {
 			assert_eq!(row[1], label);
-			let mut expected = vec![trimmed_four(d.mean), format!("{:.4}", d.std_dev)];
+			let mut expected =
+				vec![crate::report::short(d.mean), format!("{:.4}", d.std_dev)];
 			expected.extend(
 				[d.min, d.p25, d.median, d.p75, d.max].map(|v| v.to_string())
 			);

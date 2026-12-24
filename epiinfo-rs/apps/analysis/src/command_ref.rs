@@ -195,13 +195,13 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Sieben reports Cramér's V and adds EXACT=ON to request the exact adjusted limits even when the work limit is exceeded.",
 		),
 		"MERGE" => (
-			"MERGE {file}[:table] current_key::other_key [AND current_key::other_key ...] [APPEND|UPDATE]",
-			"Use READ to open the main data. Give the key in each file, with the current key first. Use AND between key pairs when all pairs must match. APPEND adds records whose keys are absent from the current data and reports skipped keys. UPDATE copies non-missing values into matching records. Omit both options to update matches and add new records. Output reports how many records were updated and added. Use WRITE to save the result.",
+			"MERGE {file}[:table] [HEADER=row] current_key::other_key [AND current_key::other_key ...] [APPEND|UPDATE]",
+			"Use READ to open the main data. Give the key in each file, with the current key first. Use AND between key pairs when all pairs must match. APPEND adds records whose keys are absent from the current data and reports skipped keys. UPDATE copies non-missing values into matching records. HEADER=5 takes the other file's headings from row 5 (CSV or Excel). Omit both options to update matches and add new records. Output reports how many records were updated and added. Use WRITE to save the result.",
 			"Sieben lists the keys of records skipped by APPEND and can merge CSV, Excel and SQLite data.",
 		),
 		"RELATE" => (
-			"RELATE {file}[:table] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [ONCE|UNIQUE] [FOUND=new_variable]",
-			"Use READ to open the main data. Key names may differ between files. Use AND between key pairs when all pairs must match. By default or with ALL, unmatched current records stay and their lookup values are missing. MATCHING leaves them out. A repeated lookup key repeats each matching record. ONCE links each record once and leaves out the fields that differ between the rows of one key. UNIQUE stops if a lookup key repeats. FOUND adds a Yes/No variable: Yes where the key was found. Lookup key columns are omitted. If a lookup field name is already in use, Sieben adds the table or sheet name (or filename without the extension) and a dot, as in villages.Site. Run another RELATE to add fields from another table. Use WRITE to save the combined data.",
+			"RELATE {file}[:table] [HEADER=row] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [ONCE|UNIQUE] [FOUND=new_variable]",
+			"Use READ to open the main data. Key names may differ between files. Use AND between key pairs when all pairs must match. By default or with ALL, unmatched current records stay and their lookup values are missing. MATCHING leaves them out. A repeated lookup key repeats each matching record. ONCE links each record once and leaves out the fields that differ between the rows of one key. UNIQUE stops if a lookup key repeats. HEADER=5 takes the other file's headings from row 5 (CSV or Excel). FOUND adds a Yes/No variable: Yes where the key was found. Lookup key columns are omitted. If a lookup field name is already in use, Sieben adds the table or sheet name (or filename without the extension) and a dot, as in villages.Site. Run another RELATE to add fields from another table. Use WRITE to save the combined data.",
 			"Sieben accepts CSV, Excel and SQLite sources, warns about repeated lookup keys, lists unmatched keys, and adds ONCE, UNIQUE and FOUND. Sieben keeps unmatched current records by default. Epi Info 7 Classic Analysis relates Epi Info 7 projects, needs ALL to keep unmatched current records and uses sequence numbers for duplicate field names.",
 		),
 		_ => return None,
@@ -325,7 +325,7 @@ fn reference() -> String {
 	for (group, commands) in COMMANDS {
 		table(&mut html, group, "Command");
 		for &(label, description, example, _) in *commands {
-			if matches!(label, "EXCELDATE" | "ROUND" | "Change type") {
+			if matches!(label, "EXCELDATE" | "Change type") {
 				continue; // Documented under functions.
 			}
 			let page = pages.get(guide_name(label, group)).copied();

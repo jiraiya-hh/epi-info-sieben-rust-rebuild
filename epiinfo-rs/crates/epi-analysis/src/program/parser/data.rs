@@ -256,15 +256,15 @@ impl Parser {
 		Ok(true)
 	}
 
-	/// MERGE {file}[:table] ID::ID [AND K::K] [APPEND|UPDATE];
-	/// RELATE {file}[:table] ID::CASEID [ALL|MATCHING] [UNIQUE|ONCE] [FOUND=x]
+	/// MERGE {file}[:table] [HEADER=n] ID::ID [AND K::K] [APPEND|UPDATE];
+	/// RELATE {file}[:table] [HEADER=n] ID::CASEID [ALL|MATCHING] [UNIQUE|ONCE] [FOUND=x]
 	pub(super) fn merge_relate(
 		&mut self,
 		line: usize,
 		merge: bool,
 	) -> Result<Stmt, ParseError> {
 		let cmd = if merge { "MERGE" } else { "RELATE" };
-		let source = match self.next() {
+		let mut source = match self.next() {
 			Some(Tok::Brace(p)) | Some(Tok::Str(p)) => {
 				let what = if self.is_op(":")
 					&& !matches!(
@@ -276,9 +276,11 @@ impl Parser {
 				} else {
 					None
 				};
-				Source { path: p, what, file: true }
+				Source { path: p, what, heading: None, file: true }
 			}
-			Some(Tok::Ident(t)) => Source { path: t, what: None, file: false },
+			Some(Tok::Ident(t)) => {
+				Source { path: t, what: None, heading: None, file: false }
+			}
 			_ => {
 				return Err(self.err_at(
 					line,
@@ -294,6 +296,20 @@ impl Parser {
 		while !self.at_eol() {
 			if self.is_kw("AND") {
 				self.pos += 1;
+				continue;
+			}
+			// a key called Header is followed by ::
+			if self.is_kw("HEADER")
+				&& matches!(
+					self.toks.get(self.pos + 1),
+					Some(Token { tok: Tok::Op("="), .. })
+				) {
+				if !source.file {
+					return Err(self.err(
+						"HEADER= is for a file in braces, e.g. {lab.csv}",
+					));
+				}
+				source.heading = Some(self.heading_row()?);
 				continue;
 			}
 			if merge && (self.is_kw("APPEND") || self.is_kw("UPDATE")) {

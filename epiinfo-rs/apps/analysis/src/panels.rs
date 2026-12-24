@@ -635,8 +635,8 @@ impl App {
 	}
 }
 
-/// The command bar: Read first (every analysis starts with it), then one
-/// menu per Epi Info 7 command folder, named in words (Frequencies, Linear
+/// The command bar: Read first (every analysis starts with it), then the
+/// commands most people need (Common), then one menu per Epi Info 7 command folder, named in words (Frequencies, Linear
 /// Regression…). Graphs has a menu of its own, one entry per chart type;
 /// Clean and Maps gather commands Sieben adds. The commands themselves stay
 /// in capitals, in the dialogs and the program.
@@ -653,6 +653,9 @@ pub(super) fn command_menus(
 		*dialog = Dialog::for_command("READ");
 	}
 	ui.add_space(epi_ui::fonts::SPACE_S);
+	ui.menu_button(tr("Common"), |ui| {
+		command_group(ui, &common_commands(), dialog, insert);
+	});
 	for (group, cmds) in COMMANDS.iter().filter(|(g, _)| !MORE_GROUPS.contains(g)) {
 		ui.menu_button(tr(group), |ui| command_group(ui, cmds, dialog, insert));
 	}
@@ -698,7 +701,6 @@ pub(super) fn tree_name(label: &str) -> &str {
 		"TTEST" => "T-Test",
 		"REMOVE EMPTY" => "Remove empty records and variables",
 		"DUPLICATES" => "Find duplicates",
-		"ROUND" => "Round numbers",
 		"CLEANNAMES" => "Clean names",
 		"CLEANAGE" => "Clean ages",
 		"CLEANDATE" => "Clean dates",
@@ -746,7 +748,10 @@ pub(super) fn command_group(
 		let note = NOT_IN_EPI_INFO_7.iter().find(|(n, _)| *n == name).map(|(_, h)| *h);
 		let added = note.is_some_and(|h| h.starts_with(ADDED_IN_SIEBEN));
 		let row = ui
-			.add(egui::Button::selectable(false, menu_label(ui, tr(name), added)))
+			.add(egui::Button::selectable(
+				false,
+				menu_label(ui, tr(name), purpose(label), added),
+			))
 			.on_hover_ui(|ui| {
 				ui.label(tr(help));
 				ui.monospace(*example);
@@ -764,11 +769,32 @@ pub(super) fn command_group(
 	}
 }
 
-/// A menu row's text, with a small NEW mark after commands Sieben adds.
-pub(super) fn menu_label(ui: &egui::Ui, name: &str, added: bool) -> egui::text::LayoutJob {
+/// What sets the three commands apart that bring in another file: their
+/// Epi Info 7 names do not say.
+fn purpose(label: &str) -> &'static str {
+	match label {
+		"RELATE" => tr("add columns"),
+		"MERGE" => tr("add or update records"),
+		super::stack_dialog::LABEL => tr("stack files"),
+		_ => "",
+	}
+}
+
+/// A menu row's text: the name, what it is for in grey, and a small NEW mark
+/// after commands Sieben adds.
+pub(super) fn menu_label(
+	ui: &egui::Ui,
+	name: &str,
+	purpose: &str,
+	added: bool,
+) -> egui::text::LayoutJob {
 	let mut job = egui::text::LayoutJob::default();
 	let body = egui::TextStyle::Body.resolve(ui.style());
 	job.append(name, 0.0, egui::TextFormat::simple(body.clone(), ui.visuals().text_color()));
+	if !purpose.is_empty() {
+		let grey = egui::TextFormat::simple(body.clone(), ui.visuals().weak_text_color());
+		job.append(purpose, epi_ui::fonts::SPACE_S, grey);
+	}
 	if added {
 		let mut font = body;
 		font.size *= 0.75;

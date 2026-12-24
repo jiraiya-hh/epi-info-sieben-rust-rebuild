@@ -1256,3 +1256,14 @@ Find,Procurar,check
 Stop and show the key,Parar e mostrar a chave,check
 Choose a file first.,"Escolha primeiro um arquivo.",check
 "To check the date beside a later one, such as the visit, clean that date first.","Para comparar a data com outra posterior, como a visita, limpe primeiro essa data.",check
+Common,O essencial,review
+add columns,adicionar colunas,review
+add or update records,adicionar ou atualizar registros,review
+stack files,empilhar arquivos,review
+Hide or Undefine,Ocultar ou remover variáveis,review
+Round the result,Arredondar o resultado,review
+Text to read as numbers,Texto a ler como números,review
+"For dates, use Clean → Clean dates.","Para datas, use Limpeza → Limpar datas.",review
+"A calculation: + - * / ( ), or functions such as YEARS(DOB, VisitDate).","Um cálculo: + - * / ( ), ou funções como YEARS(DOB, VisitDate).",review
+Read a text column as numbers.,Ler uma coluna de texto como números.,review
+Use row {n},Usar a linha {n},review

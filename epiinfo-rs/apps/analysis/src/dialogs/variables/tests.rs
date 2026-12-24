@@ -62,21 +62,27 @@ fn dialogs_write_the_commands_users_type() {
 		cmd(VarDialog::Assign(Assign {
 			target: "Months".into(),
 			kind: 0,
-			expression: "Age * 12".into()
+			expression: "Age * 12".into(),
+			round: Some(1),
 		})),
-		Ok("DEFINE Months NUMERIC\nASSIGN Months = Age * 12".into())
+		Ok("DEFINE Months NUMERIC\nASSIGN Months = ROUND(Age * 12, 1)".into())
 	);
 	assert_eq!(
 		cmd(VarDialog::Assign(Assign {
 			target: "Age".into(),
 			kind: 0,
-			expression: "Age + 1".into()
+			expression: "Age + 1".into(),
+			round: None,
 		})),
 		Ok("ASSIGN Age = Age + 1".into())
 	);
 	assert_eq!(
-		cmd(VarDialog::ChangeType(ChangeType { source: "Onset Date".into(), to_number: false, result: String::new(), replace: true, serials: false })),
-		Ok("DEFINE [Onset Date_new] DATEFORMAT\nASSIGN [Onset Date_new] = TXTTODATE([Onset Date])\nDROP [Onset Date]\nRENAME [Onset Date_new] TO [Onset Date]".into())
+		cmd(VarDialog::ChangeType(ChangeType {
+			source: "Weight kg".into(),
+			result: String::new(),
+			replace: true
+		})),
+		Ok("DEFINE [Weight kg_new] NUMERIC\nASSIGN [Weight kg_new] = TXTTONUM([Weight kg])\nDROP [Weight kg]\nRENAME [Weight kg_new] TO [Weight kg]".into())
 	);
 	assert_eq!(
 		cmd(VarDialog::Recode(Recode {

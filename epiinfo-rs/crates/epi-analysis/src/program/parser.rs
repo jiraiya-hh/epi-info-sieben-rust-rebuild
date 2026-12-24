@@ -381,13 +381,13 @@ pub enum Stmt {
 		strata: Vec<String>,
 		weight: Option<String>,
 	},
-	/// MERGE source KEY::KEY [AND ...] [APPEND|UPDATE]
+	/// MERGE source [HEADER=n] KEY::KEY [AND ...] [APPEND|UPDATE]
 	Merge {
 		source: Source,
 		keys: Vec<(String, String)>,
 		mode: crate::combine::MergeMode,
 	},
-	/// RELATE source KEY::KEY [AND ...] [ALL|MATCHING] [UNIQUE|ONCE] [FOUND=x]
+	/// RELATE source [HEADER=n] KEY::KEY [AND ...] [ALL|MATCHING] [UNIQUE|ONCE] [FOUND=x]
 	Relate {
 		source: Source,
 		keys: Vec<(String, String)>,
@@ -442,6 +442,8 @@ pub enum RunPgm {
 pub struct Source {
 	pub path: String,
 	pub what: Option<String>,
+	/// HEADER=n: the row with the headings (CSV and Excel)
+	pub heading: Option<usize>,
 	/// false: `path` names a session table
 	pub file: bool,
 }

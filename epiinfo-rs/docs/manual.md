@@ -402,7 +402,8 @@ which records appear twice.
 | "Record 9 looks like a total" | **Data → Delete Records**, so it is not counted as a person |
 | One wrong value in one record | **Clean → Change a value** |
 | Column names with spaces and signs | **Clean → Clean names** |
-| A title or a legend above the table | **Read data**: set **Headings are in row** |
+| A title or a legend above the table | **Read data**: set **Headings are in row** (Relate, Merge and the Dashboard have the same box) |
+| Numbers that count as text | **Variables → Change type** |
 | Empty rows and columns | **Clean → Remove empty records and variables** |
 
 **Check your dates.** 05/02/2026 is 5 February to some and 2 May to others.
@@ -501,7 +502,7 @@ Ask in this order. Each answer shapes the next question.
 | Is the average different? | `MEANS AGE ILL` | Statistics → Means |
 | Does it hold in men and in women? | `TABLES VANILLA ILL STRATAVAR=SEX` | Statistics → Tables, **Stratify by** |
 | Which cause remains when I allow for the others? | `LOGISTIC ILL = VANILLA CHOCOLATE` | Advanced Statistics → Logistic Regression |
-| What goes in the report? | `TABLE1 AGE SEX BY ILL` | Output → Table 1 |
+| What goes in the report? | `TABLE1 AGE SEX BY ILL` | Statistics → Table 1 |
 
 **To look at some records only,** use `SELECT`. It stays on until you
 cancel it, and forgetting that is the commonest mistake in Analysis.

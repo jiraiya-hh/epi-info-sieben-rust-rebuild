@@ -98,3 +98,38 @@ fn plain_read_warns_of_a_total() {
 	assert_eq!(s.output.matches("looks like a total").count(), 3);
 	assert!(s.output.contains("2 more records look like totals."), "{}", s.output);
 }
+
+const VILLAGES: &str = "Village list,\nCode,Covered\nA,Yes\nB,No\n";
+
+fn with_villages(command: &str) -> Result<Session, String> {
+	let (dir, mut s) = session("ID,Village\n1,A\n2,B\n3,A\n");
+	std::fs::write(dir.path().join("v.csv"), VILLAGES).unwrap();
+	s.run(&parse(&format!("READ {{r.csv}}\n{command}")).map_err(|e| e.message)?)
+		.map_err(|e| e.message)?;
+	Ok(s)
+}
+
+#[test]
+fn relate_and_merge_take_the_heading_row() {
+	for command in [
+		"RELATE {v.csv} HEADER=2 Village::Code",
+		"RELATE {v.csv} Village::Code ONCE HEADER=2",
+	] {
+		let s = with_villages(command).unwrap();
+		assert!(s.output.contains("RELATE: 3 record(s) matched"), "{}", s.output);
+		assert!(s.output.contains("Headings from row 2"), "{}", s.output);
+		assert_eq!(s.data.as_ref().unwrap().names().last().unwrap(), &"Covered");
+	}
+	let s = with_villages("MERGE {v.csv} HEADER=2 Village::Code UPDATE").unwrap();
+	assert!(s.output.contains("Headings from row 2"), "{}", s.output);
+}
+
+#[test]
+fn relate_without_it_names_the_likely_row() {
+	let error = with_villages("RELATE {v.csv} Village::Code").err().unwrap();
+	assert!(error.contains("add HEADER=2 to the RELATE line"), "{error}");
+	let error = with_villages("RELATE Villages HEADER=2 Village::Code").err().unwrap();
+	assert!(error.contains("file in braces"), "{error}");
+	// a key called Header is still a key
+	assert!(parse("RELATE {v.csv} Header::Header").is_ok());
+}

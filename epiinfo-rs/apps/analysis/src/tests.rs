@@ -119,6 +119,16 @@ fn tree_uses_epi_info_7_names_and_graph_opens_its_dialog() {
 	assert_eq!(tree_name("GRAPH Box Plot"), "Box Plot");
 }
 
+/// A label that is not a command would silently leave the Common menu.
+#[test]
+fn every_common_command_has_a_dialog() {
+	let commands = common_commands();
+	assert_eq!(commands.len(), COMMON.len());
+	for (label, ..) in commands {
+		assert!(Dialog::for_command(label).is_some(), "{label}");
+	}
+}
+
 #[test]
 fn help_examples_parse() {
 	for (_, commands) in COMMANDS {

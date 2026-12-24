@@ -106,6 +106,7 @@ struct App {
 	status_file: Option<(PathBuf, StatusFile)>,
 	/// Forms/tables/sheets of the data file.
 	parts: Vec<String>,
+	heading: epi_ui::heading::HeadingRow,
 	/// Card being edited.
 	editing: Option<usize>,
 	auto: bool,
@@ -160,6 +161,7 @@ impl App {
 				"Press Open… to choose the data (CSV, Excel, Epi Info project); then add cards."
 					.into(),
 			parts: Vec::new(),
+			heading: Default::default(),
 			editing: None,
 			auto: false,
 			time_index: Default::default(),
@@ -232,7 +234,7 @@ impl App {
 		match tag.as_str() {
 			"data" => {
 				self.dash.source = f.display().to_string();
-				self.dash.heading = None;
+				self.dash.heading = None; // it was the other one's
 				self.dash.form.clear();
 				self.open_data();
 			}
@@ -458,6 +460,16 @@ impl App {
 		self.dirty = true;
 	}
 
+	/// Which row holds the headings, for CSV and Excel.
+	fn heading_row(&mut self, ui: &mut egui::Ui) {
+		let file = self.data_path().display().to_string();
+		if self.heading.bar(ui, (&file, &self.dash.form), &mut self.dash.heading) {
+			self.time_index.clear();
+			self.playing = None;
+			self.dirty = true;
+		}
+	}
+
 	fn open_file(&mut self) {
 		let p = epi_data::resolve(
 			&std::env::current_dir().unwrap_or_default(),
@@ -614,7 +626,7 @@ impl App {
 			self.recent_menu(ui);
 			let r = epi_ui::files::project_path(ui, &mut self.dash.source, 220.0);
 			if r.changed() {
-				self.dash.heading = None; // it was the other file's
+				self.dash.heading = None; // it was the other one's
 			}
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_data();
@@ -627,12 +639,13 @@ impl App {
 						choose_text(ui, &mut self.dash.form, &self.parts)
 					});
 				if self.dash.form != before {
-					self.dash.heading = None;
+					self.dash.heading = None; // it was the other one's
 					self.time_index.clear();
 					self.playing = None;
 					self.dirty = true;
 				}
 			}
+			self.heading_row(ui);
 			ui.separator();
 			let filter_label = if self.dash.filter.trim().is_empty() {
 				"Filters"
@@ -1072,7 +1085,7 @@ impl App {
 				if ui.button(name).on_hover_text(p.display().to_string()).clicked()
 				{
 					self.dash.source = p.display().to_string();
-					self.dash.heading = None;
+					self.dash.heading = None; // it was the other one's
 					self.open_data();
 					ui.close();
 				}

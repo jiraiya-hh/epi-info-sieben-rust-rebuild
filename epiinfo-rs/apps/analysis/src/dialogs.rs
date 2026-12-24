@@ -14,7 +14,6 @@ use rows::*;
 pub mod change;
 mod clean_text;
 mod cleaning;
-pub mod heading;
 pub mod variables;
 
 use eframe::egui;
@@ -169,7 +168,7 @@ pub struct ReadD {
 	pub parts: Vec<String>,
 	pub note: String,
 	/// Which row holds the headings (CSV and Excel).
-	pub heading: heading::HeadingRow,
+	pub heading: epi_ui::heading::HeadingRow,
 	/// Choose… was pressed: the window shows the system's file window.
 	pub browse: bool,
 	/// Files opened lately in any Sieben tool, newest first (EI7's

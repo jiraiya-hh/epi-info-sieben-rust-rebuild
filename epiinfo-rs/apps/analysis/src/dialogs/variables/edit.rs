@@ -130,6 +130,8 @@ pub struct Assign {
 	pub(super) target: String,
 	pub(super) kind: usize,
 	pub(super) expression: String,
+	/// Round the result to this many decimals.
+	pub(super) round: Option<u32>,
 }
 
 impl CommandForm for Assign {
@@ -138,9 +140,13 @@ impl CommandForm for Assign {
 	}
 
 	fn command(&self, known: &[String]) -> Result<String, String> {
-		let Self { target, kind, expression } = self;
+		let Self { target, kind, expression, round } = self;
 		let target = need(target, "Choose or type the variable to set")?;
 		let expression = need(expression, "Type the calculation")?;
+		let expression = match round {
+			Some(places) => format!("ROUND({expression}, {places})"),
+			None => expression,
+		};
 		let assign = format!("ASSIGN {} = {expression}", q(&target));
 		Ok(if is_new(known, &target) {
 			format!("DEFINE {} {}\n{assign}", q(&target), KINDS[*kind].1)
@@ -150,7 +156,7 @@ impl CommandForm for Assign {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { target, kind, expression } = self;
+		let Self { target, kind, expression, round } = self;
 		ui.label(tr("Set"));
 		variable_combo(ui, "assign-target", target, &vars.names(any), false);
 		ui.end_row();
@@ -168,7 +174,8 @@ impl CommandForm for Assign {
 		ui.label("");
 		insert_variable(ui, expression, vars);
 		ui.end_row();
-		hint(ui, "A calculation: + - * / ( ), or functions such as ROUND(Weight, 1), YEARS(DOB, VisitDate).");
+		round_row(ui, round);
+		hint(ui, "A calculation: + - * / ( ), or functions such as YEARS(DOB, VisitDate).");
 	}
 }
 
@@ -225,15 +232,13 @@ impl CommandForm for Delete {
 	}
 }
 
-/// Read a text column as dates or numbers, into a new variable or
-/// in place of the old one.
+/// Read a text column as numbers, into a new variable or in place of the
+/// old one. Dates have their own dialog, Clean dates.
 #[derive(Debug, Clone, Default)]
 pub struct ChangeType {
 	pub(super) source: String,
-	pub(super) to_number: bool,
 	pub(super) result: String,
 	pub(super) replace: bool,
-	pub(super) serials: bool,
 }
 
 impl CommandForm for ChangeType {
@@ -242,13 +247,8 @@ impl CommandForm for ChangeType {
 	}
 
 	fn command(&self, known: &[String]) -> Result<String, String> {
-		let Self { source, to_number, result, replace, serials } = self;
+		let Self { source, result, replace } = self;
 		let source = need(source, "Choose the variable to change")?;
-		let (kind, function) = if *to_number {
-			("NUMERIC", "TXTTONUM")
-		} else {
-			("DATEFORMAT", "TXTTODATE")
-		};
 		let new = if *replace {
 			format!("{}_new", source.trim())
 		} else {
@@ -256,40 +256,18 @@ impl CommandForm for ChangeType {
 			exists(known, &r)?;
 			r
 		};
-		let mut c = format!(
-			"DEFINE {new} {kind}\nASSIGN {new} = {function}({src})",
-			new = q(&new),
-			src = q(&source)
-		);
-		if *serials && !*to_number {
-			// Excel day numbers (45514) mixed in with typed dates
-			c.push_str(&format!(
-				"\nIF {new} = (.) THEN\n  ASSIGN {new} = EXCELDATE(TXTTONUM({src}))\nEND",
-				new = q(&new),
-				src = q(&source)
-			));
-		}
+		let (new, src) = (q(&new), q(&source));
+		let mut c = format!("DEFINE {new} NUMERIC\nASSIGN {new} = TXTTONUM({src})");
 		if *replace {
-			c.push_str(&format!(
-				"\nDROP {src}\nRENAME {new} TO {src}",
-				src = q(&source),
-				new = q(&new)
-			));
+			c.push_str(&format!("\nDROP {src}\nRENAME {new} TO {src}"));
 		}
 		Ok(c)
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { source, to_number, result, replace, serials } = self;
-		*serials = has_serials(vars, source);
-		ui.label(tr("Variable"));
+		let Self { source, result, replace } = self;
+		ui.label(tr("Text to read as numbers"));
 		variable_combo(ui, "change-source", source, &vars.names(any), false);
-		ui.end_row();
-		ui.label(tr("Read it as"));
-		ui.horizontal(|ui| {
-			ui.radio_value(to_number, false, tr("Date"));
-			ui.radio_value(to_number, true, tr("Number"));
-		});
 		ui.end_row();
 		ui.label("");
 		ui.checkbox(replace, tr("Replace the old variable (same name)"));
@@ -299,8 +277,9 @@ impl CommandForm for ChangeType {
 			ui.text_edit_singleline(result);
 			ui.end_row();
 		}
-		preview_change(ui, vars, source, *to_number);
+		preview_change(ui, vars, source);
 		hint(ui, "Values that cannot be read (such as - or Not done) become missing.");
+		hint(ui, "For dates, use Clean → Clean dates.");
 	}
 }
 
@@ -542,6 +521,22 @@ fn kind_row(ui: &mut egui::Ui, kind: &mut usize) {
 	ui.end_row();
 }
 
+/// "Round the result", off until ticked, then the decimal places.
+fn round_row(ui: &mut egui::Ui, round: &mut Option<u32>) {
+	ui.label("");
+	ui.horizontal(|ui| {
+		let mut on = round.is_some();
+		if ui.checkbox(&mut on, tr("Round the result")).changed() {
+			*round = on.then_some(1);
+		}
+		if let Some(places) = round {
+			ui.label(tr("Decimal places"));
+			ui.add(egui::DragValue::new(places).range(0..=15));
+		}
+	});
+	ui.end_row();
+}
+
 fn add_word(text: &mut String, word: &str) {
 	if !text.is_empty() && !text.ends_with(' ') {
 		text.push(' ');
@@ -563,16 +558,9 @@ fn insert_variable(ui: &mut egui::Ui, text: &mut String, vars: &Vars) {
 	});
 }
 
-/// Whether the shown values include Excel day numbers (45514 is 2024-08-11).
-fn has_serials(vars: &Vars, source: &str) -> bool {
-	vars.values_of(source.trim())
-		.iter()
-		.any(|v| v.trim().parse::<f64>().is_ok_and(|n| (10_000.0..80_000.0).contains(&n)))
-}
-
-/// How the first values would read: "18-Dec-17 → 2017-12-18", and which
-/// would become missing.
-fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str, to_number: bool) {
+/// How the first values would read ("12.5 → 12.5"), and which would become
+/// missing.
+fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str) {
 	let values = vars.values_of(source.trim());
 	if values.is_empty() {
 		return;
@@ -580,27 +568,13 @@ fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str, to_number: bool)
 	ui.label(tr("First values"));
 	ui.vertical(|ui| {
 		for v in values.iter().take(6) {
-			let number = v.trim().parse::<f64>().ok();
-			let read = if to_number {
-				number.map(|n| n.to_string())
-			} else {
-				epi_data::DateOrder::DayMonthYear
-					.read(v.split(' ').next().unwrap_or_default())
-					.or_else(|| epi_data::DateTime::parse(v).map(|t| t.date()))
-					.or_else(|| {
-						number.filter(|n| (10_000.0..80_000.0).contains(n))
-							.map(|n| epi_data::Date {
-								days: (n.floor() - 25_569.0) as i32,
-							})
-					})
-					// written as Display shows dates elsewhere
-					.map(|d| epi_ui::fonts::date_order(ui.ctx()).write(d))
+			let read = match v.trim().parse::<f64>() {
+				Ok(number) => number.to_string(),
+				Err(_) => tr("missing").to_string(),
 			};
-			let text = match read {
-				Some(r) => format!("{v}  →  {r}"),
-				None => format!("{v}  →  {}", tr("missing")),
-			};
-			ui.label(egui::RichText::new(text).monospace().small());
+			ui.label(egui::RichText::new(format!("{v}  →  {read}"))
+				.monospace()
+				.small());
 		}
 	});
 	ui.end_row();

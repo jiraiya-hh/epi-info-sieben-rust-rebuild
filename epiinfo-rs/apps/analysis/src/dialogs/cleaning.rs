@@ -1,11 +1,10 @@
-use super::{any, checklist, egui, numeric, q, tr, variable_combo, Vars};
+use super::{any, checklist, egui, q, tr, Vars};
 
 #[derive(Debug, Clone)]
 pub enum Cleaning {
 	CleanNames { snake: bool },
 	RemoveEmpty,
 	Duplicates { all: bool, vars: Vec<String> },
-	Round { source: String, result: String, places: u32 },
 }
 
 impl Cleaning {
@@ -14,11 +13,6 @@ impl Cleaning {
 			"CLEANNAMES" => Self::CleanNames { snake: false },
 			"REMOVE EMPTY" => Self::RemoveEmpty,
 			"DUPLICATES" => Self::Duplicates { all: true, vars: Vec::new() },
-			"ROUND" => Self::Round {
-				source: String::new(),
-				result: String::new(),
-				places: 0,
-			},
 			_ => return None,
 		})
 	}
@@ -28,7 +22,6 @@ impl Cleaning {
 			Self::CleanNames { .. } => "CLEANNAMES",
 			Self::RemoveEmpty => "REMOVE EMPTY",
 			Self::Duplicates { .. } => "DUPLICATES",
-			Self::Round { .. } => "ROUND",
 		})
 	}
 
@@ -46,19 +39,6 @@ impl Cleaning {
 			Self::Duplicates { vars, .. } => {
 				let names = vars.iter().map(|name| q(name)).collect::<Vec<_>>();
 				Ok(format!("DUPLICATES {}", names.join(" ")))
-			}
-			Self::Round { source, result, places } => {
-				if source.trim().is_empty() || result.trim().is_empty() {
-					return Err(tr(
-						"Choose a source and enter a new variable name",
-					)
-					.into());
-				}
-				let source = q(source.trim());
-				let result = q(result.trim());
-				Ok(format!(
-					"DEFINE {result} NUMERIC\nASSIGN {result} = ROUND({source}, {places})"
-				))
 			}
 		}
 	}
@@ -95,23 +75,6 @@ impl Cleaning {
 					ui.end_row();
 				}
 			}
-			Self::Round { source, result, places } => {
-				ui.label(tr("Source variable"));
-				variable_combo(
-					ui,
-					"cleaning-source",
-					source,
-					&vars.names(numeric),
-					false,
-				);
-				ui.end_row();
-				ui.label(tr("New variable name"));
-				ui.text_edit_singleline(result);
-				ui.end_row();
-				ui.label(tr("Decimal places"));
-				ui.add(egui::DragValue::new(places).range(0..=15));
-				ui.end_row();
-			}
 		}
 	}
 }
@@ -124,14 +87,11 @@ mod tests {
 	#[test]
 	fn cleaning_commands_have_dialogs_in_clean() {
 		let (_, commands) = COMMANDS.iter().find(|(group, _)| *group == "Clean").unwrap();
-		for label in ["CLEANNAMES", "REMOVE EMPTY", "DUPLICATES", "ROUND"] {
+		for label in ["CLEANNAMES", "REMOVE EMPTY", "DUPLICATES"] {
 			assert!(commands.iter().any(|(key, ..)| *key == label), "{label}");
 			let dialog = Dialog::for_command(label).unwrap();
 			assert_eq!(dialog.title(), crate::tree_name(label));
-			assert_eq!(
-				NOT_IN_EPI_INFO_7.iter().any(|(tag, _)| *tag == dialog.title()),
-				label != "ROUND"
-			);
+			assert!(NOT_IN_EPI_INFO_7.iter().any(|(tag, _)| *tag == dialog.title()));
 		}
 	}
 
@@ -139,18 +99,12 @@ mod tests {
 	fn cleaning_dialogs_generate_classic_analysis_programs() {
 		let selected =
 			Cleaning::Duplicates { all: false, vars: vec!["Case Number".into()] };
-		let round = Cleaning::Round {
-			source: "Birth Weight".into(),
-			result: "RoundedWeight".into(),
-			places: 1,
-		};
 		for (dialog, expected) in [
 			(Cleaning::for_command("CLEANNAMES").unwrap(), "CLEANNAMES STYLE=PASCAL"),
 			(Cleaning::CleanNames { snake: true }, "CLEANNAMES STYLE=SNAKE"),
 			(Cleaning::RemoveEmpty, "REMOVE EMPTY"),
 			(Cleaning::for_command("DUPLICATES").unwrap(), "DUPLICATES *"),
 			(selected, "DUPLICATES [Case Number]"),
-			(round, "DEFINE RoundedWeight NUMERIC\nASSIGN RoundedWeight = ROUND([Birth Weight], 1)"),
 		] {
 			let source = dialog.command().unwrap();
 			assert_eq!(source, expected);

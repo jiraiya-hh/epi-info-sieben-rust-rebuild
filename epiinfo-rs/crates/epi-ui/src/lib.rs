@@ -5,6 +5,7 @@ pub mod crash;
 pub mod files;
 pub mod fonts;
 pub mod form_fonts;
+pub mod heading;
 pub mod icons;
 pub mod lang;
 pub mod launch;

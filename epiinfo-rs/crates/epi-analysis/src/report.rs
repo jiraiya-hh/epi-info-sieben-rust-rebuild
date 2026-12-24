@@ -84,7 +84,48 @@ pub fn num(v: f64) -> String {
 	}
 }
 
+/// A value from the data, or between two of them: at most 4 decimals and no
+/// zeros at the end, so 34 stays 34 and 0.4166666666666667 is 0.4167. A value
+/// too small for that keeps 4 digits rather than showing as 0.
+pub fn short(v: f64) -> String {
+	if !v.is_finite() {
+		return num(v);
+	}
+	if v != 0.0 && v.abs() < 0.001 {
+		return format!("{v:.3e}")
+			.parse::<f64>()
+			.map_or_else(|_| num(v), |v| format!("{v}"));
+	}
+	let shown = format!("{v:.4}");
+	let shown = shown.trim_end_matches('0').trim_end_matches('.');
+	if shown == "-0" {
+		"0".into()
+	} else {
+		shown.into()
+	}
+}
+
 /// A p-value with 10 decimals (scientific below 1e-10); Undefined for NaN.
 pub fn p(v: f64) -> String {
 	epi_stats::format_p(v)
+}
+
+#[cfg(test)]
+mod short_tests {
+	use super::short;
+
+	#[test]
+	fn values_are_short_but_never_lost() {
+		for (value, shown) in [
+			(5.0 / 12.0, "0.4167"),
+			(34.0, "34"),
+			(100.0, "100"),
+			(2.5, "2.5"),
+			(-0.0, "0"),
+			(0.000034567, "0.00003457"),
+			(12345.678901, "12345.6789"),
+		] {
+			assert_eq!(short(value), shown);
+		}
+	}
 }

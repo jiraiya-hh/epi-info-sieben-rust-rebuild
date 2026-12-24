@@ -20,6 +20,34 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## For the next version (draft)
+
+Not released yet.
+
+**Simpler menus in Analysis**
+- A **Common** menu comes first, with the twelve commands most work needs, in
+  the order of the work: Clean text, Clean dates, Define, Assign, Recode,
+  Select, List, Frequencies, Tables, Means, Epi Curve and Write.
+- Relate, Merge and Combine files say what they do: add columns, add or
+  update records, stack files.
+- Table 1 is now under Statistics and Reshape under Data. The Output
+  commands (Heading, Note, Save output to a file), Hide, Unhide and Undefine
+  are under More.
+- Round is now a box in Assign. Change type reads text as numbers; for dates
+  there is Clean dates. Every command works as before when typed, so old
+  programs run unchanged.
+
+**Files with a title above the table**
+- Relate and Merge take `HEADER=5` too, and their dialogs have the box
+  **Headings are in row**. Without it, an error names the likely row.
+- The Dashboard shows the same box, but only when a CSV or Excel file seems to
+  have a title above the table. It offers the row; you decide.
+
+**Output**
+- MEANS shows the minimum, quartiles, maximum and mode with at most 4
+  decimals (0.4167, not 0.4166666666666667). The values are not changed, and
+  OUTTABLE keeps every digit. Very small values keep 4 digits, in DESCRIBE too.
+
 ## Release notes for 0.3.0
 
 A line list as it comes from the field can now be cleaned from the menus,

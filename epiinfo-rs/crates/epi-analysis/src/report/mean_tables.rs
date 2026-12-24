@@ -271,7 +271,13 @@ pub fn means(m: &MeansResult) -> String {
 		writeln!(
 			o,
 			"  {:<w$} {:>9} {:>9} {:>9} {:>9} {:>9} {:>9}{tie}",
-			l, d.min, d.p25, d.median, d.p75, d.max, d.mode
+			l,
+			short(d.min),
+			short(d.p25),
+			short(d.median),
+			short(d.p75),
+			short(d.max),
+			short(d.mode)
 		)
 		.unwrap();
 	}

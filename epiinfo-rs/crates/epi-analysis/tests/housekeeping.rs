@@ -271,7 +271,6 @@ fn routeout_header_typeout_runpgm_quit() {
 #[cfg(unix)]
 #[test]
 fn printout_opens_current_output_and_named_files_in_browser() {
-	use std::os::unix::fs::PermissionsExt;
 	// A child test process gets a fake xdg-open. No browser runs.
 	if let Some(dir) = std::env::var_os("EPI_TEST_PRINT_DIR") {
 		let dir = PathBuf::from(dir);
@@ -283,12 +282,10 @@ fn printout_opens_current_output_and_named_files_in_browser() {
 	let dir = temp.path();
 	std::fs::write(dir.join("sample.txt"), "Named report").unwrap();
 	let opener = dir.join("xdg-open");
-	std::fs::write(
+	write_script(
 		&opener,
 		"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_PRINT_DIR/opened\"\n",
-	)
-	.unwrap();
-	std::fs::set_permissions(&opener, std::fs::Permissions::from_mode(0o755)).unwrap();
+	);
 	let result = std::process::Command::new(std::env::current_exe().unwrap())
 		.args(["--exact", "printout_opens_current_output_and_named_files_in_browser"])
 		.env("PATH", dir)
@@ -325,16 +322,29 @@ fn printout_opens_current_output_and_named_files_in_browser() {
 	assert!(lines.contains(&dir.join("sample.txt").to_str().unwrap()), "{opened}");
 }
 
+/// A script this test process never holds open for writing: a program that
+/// another test starts at that moment would inherit the open file, and the
+/// system then refuses to run the script ("text file busy").
+#[cfg(unix)]
+fn write_script(path: &std::path::Path, text: &str) {
+	let source = path.with_extension("source");
+	std::fs::write(&source, text).unwrap();
+	let status = std::process::Command::new("install")
+		.args(["-m", "755"])
+		.args([source.as_path(), path])
+		.status()
+		.unwrap();
+	assert!(status.success());
+}
+
 #[cfg(unix)]
 #[test]
 fn execute_runs_only_the_approved_target() {
 	use epi_analysis::program::Asker;
-	use std::os::unix::fs::PermissionsExt;
 	let temp = tmp();
 	let dir = temp.path();
 	let p = dir.join("test helper");
-	std::fs::write(&p, "#!/bin/sh\nprintf '%s' \"$1\" > \"$2\"\n").unwrap();
-	std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+	write_script(&p, "#!/bin/sh\nprintf '%s' \"$1\" > \"$2\"\n");
 	let mut s = epi_analysis::program::Session::new(dir);
 	let command = "EXECUTE WAITFOREXIT {test helper} \"two words\" {sent}";
 	assert!(run(&mut s, command).is_err());
@@ -347,7 +357,6 @@ fn execute_runs_only_the_approved_target() {
 #[test]
 fn execute_opens_urls_with_the_desktop_opener() {
 	use epi_analysis::program::Asker;
-	use std::os::unix::fs::PermissionsExt;
 	// A child test process gets a fake xdg-open. No browser or mail client runs.
 	if let Some(dir) = std::env::var_os("EPI_TEST_OPENER_DIR") {
 		let dir = PathBuf::from(dir);
@@ -359,12 +368,10 @@ fn execute_opens_urls_with_the_desktop_opener() {
 	let temp = tmp();
 	let dir = temp.path();
 	let opener = dir.join("xdg-open");
-	std::fs::write(
+	write_script(
 		&opener,
 		"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_OPENER_DIR/opened\"\n",
-	)
-	.unwrap();
-	std::fs::set_permissions(&opener, std::fs::Permissions::from_mode(0o755)).unwrap();
+	);
 	let result = std::process::Command::new(std::env::current_exe().unwrap())
 		.args(["--exact", "execute_opens_urls_with_the_desktop_opener"])
 		.env("PATH", dir)

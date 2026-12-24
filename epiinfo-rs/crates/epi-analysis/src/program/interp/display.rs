@@ -26,6 +26,7 @@ impl Session {
 				let d = self.source(&Source {
 					path: table.clone(),
 					what: None,
+					heading: None,
 					file: false,
 				})?;
 				let c = d.column(variable).ok_or_else(|| {
