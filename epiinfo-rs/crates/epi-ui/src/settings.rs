@@ -31,6 +31,8 @@ pub struct Defaults {
 	pub language: String,
 	/// Enter form scale. Unset means 100% (the designed size).
 	pub enter_zoom: Option<f32>,
+	/// Who signed the last report saved from Analysis.
+	pub author: String,
 }
 
 impl Default for Defaults {
@@ -47,6 +49,7 @@ impl Default for Defaults {
 			records: "Undeleted".into(),
 			language: String::new(),
 			enter_zoom: None,
+			author: String::new(),
 		}
 	}
 }

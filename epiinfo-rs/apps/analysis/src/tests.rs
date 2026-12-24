@@ -195,13 +195,19 @@ fn blank_line_runs_nothing() {
 #[test]
 fn output_file_names() {
 	let base = std::path::Path::new("/work");
-	assert_eq!(output_file(base, "report"), PathBuf::from("/work/report.html"));
-	assert_eq!(output_file(base, "out/Oswego.HTML"), PathBuf::from("/work/out/Oswego.HTML"));
+	let file = |path: &str| {
+		let format = super::report::Format::WebPage;
+		let report = super::report::SaveReport {
+			format,
+			path: path.into(),
+			..Default::default()
+		};
+		report.file(base)
+	};
+	assert_eq!(file("report"), PathBuf::from("/work/report.html"));
+	assert_eq!(file("out/Oswego.HTML"), PathBuf::from("/work/out/Oswego.HTML"));
 	let home = PathBuf::from(std::env::var_os("HOME").unwrap());
-	assert_eq!(
-		output_file(base, "~/Documents/EpiInfo/a"),
-		home.join("Documents/EpiInfo/a.html")
-	);
+	assert_eq!(file("~/Documents/EpiInfo/a"), home.join("Documents/EpiInfo/a.html"));
 }
 
 #[test]

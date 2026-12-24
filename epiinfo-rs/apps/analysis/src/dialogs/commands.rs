@@ -204,14 +204,19 @@ pub(super) fn output_command(d: &Dialog) -> Result<String, String> {
 		}
 		Dialog::Typeout(text) => {
 			need(text, "the text")?;
-			Ok(format!("TYPEOUT \"{}\"", quoted(text)))
+			// one command for each paragraph
+			let paragraphs = text.lines().filter(|l| !l.trim().is_empty());
+			Ok(paragraphs
+				.map(|p| format!("TYPEOUT \"{}\"", quoted(p)))
+				.collect::<Vec<_>>()
+				.join("\n"))
 		}
-		Dialog::RouteOut { path, append } => {
+		Dialog::RouteOut { path, append, .. } => {
 			need(path, "the file")?;
 			let how = if *append { "APPEND" } else { "REPLACE" };
 			Ok(format!("ROUTEOUT {{{}}} {how}", path.trim()))
 		}
-		Dialog::RunPgm(path) => {
+		Dialog::RunPgm { path, .. } => {
 			need(path, "the program file")?;
 			Ok(format!("RUNPGM {{{}}}", path.trim()))
 		}

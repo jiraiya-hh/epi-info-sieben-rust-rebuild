@@ -143,8 +143,9 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       result stays smooth.
 - [ ] A syntax error stops the run before anything runs and names the
       line.
-- [ ] Save as web page writes the output; it prints to PDF from the
-      browser.
+- [ ] Save report…: Word opens the .docx with title, author, tables and
+      graphs; the web page prints to PDF from the browser; Choose… sets the
+      folder and name.
 
 ## 7. Dashboard
 

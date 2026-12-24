@@ -319,6 +319,37 @@ pub(super) fn summarize_rows(
 	ui.end_row();
 }
 
+/// Choose… and the file's path beside it. Returns whether Choose… was pressed.
+fn file_row(ui: &mut egui::Ui, path: &mut String, example: &str) -> bool {
+	ui.horizontal(|ui| {
+		let pressed = ui.button(tr("Choose…")).clicked();
+		ui.add(egui::TextEdit::singleline(path).hint_text(example).desired_width(300.0));
+		pressed
+	})
+	.inner
+}
+
+/// ROUTEOUT: the file, what to do when it exists, and what goes into it.
+fn route_out_rows(ui: &mut egui::Ui, path: &mut String, append: &mut bool, browse: &mut bool) {
+	ui.label(tr("Web page"));
+	*browse |= file_row(ui, path, "");
+	ui.end_row();
+	ui.label(tr("If it exists"));
+	ui.horizontal(|ui| {
+		ui.radio_value(append, false, tr("Replace"));
+		ui.radio_value(append, true, tr("Add to it"));
+	});
+	ui.end_row();
+	for note in [
+		tr("Results after this line also go to the file, until CLOSEOUT."),
+		tr("Without graphs. For these use Save report above the output."),
+	] {
+		ui.label("");
+		ui.label(egui::RichText::new(note).small().weak());
+		ui.end_row();
+	}
+}
+
 /// Output, program and option windows: their rows.
 pub(super) fn output_rows(ui: &mut egui::Ui, d: &mut Dialog) {
 	match d {
@@ -336,34 +367,18 @@ pub(super) fn output_rows(ui: &mut egui::Ui, d: &mut Dialog) {
 		}
 		Dialog::Typeout(text) => {
 			ui.label(tr("Text"));
-			ui.add(egui::TextEdit::singleline(text)
+			ui.add(egui::TextEdit::multiline(text)
 				.hint_text(tr("e.g. Data cleaned on 3 May"))
-				.desired_width(300.0));
+				.desired_rows(4)
+				.desired_width(420.0));
 			ui.end_row();
 		}
-		Dialog::RouteOut { path, append } => {
-			ui.label(tr("Web page"));
-			ui.add(egui::TextEdit::singleline(path).desired_width(300.0));
-			ui.end_row();
-			ui.label(tr("If it exists"));
-			ui.horizontal(|ui| {
-				ui.radio_value(append, false, tr("Replace"));
-				ui.radio_value(append, true, tr("Add to it"));
-			});
-			ui.end_row();
-			ui.label("");
-			ui.label(egui::RichText::new(tr(
-				"Results after this line also go to the file, until CLOSEOUT.",
-			))
-			.small()
-			.weak());
-			ui.end_row();
+		Dialog::RouteOut { path, append, browse } => {
+			route_out_rows(ui, path, append, browse)
 		}
-		Dialog::RunPgm(path) => {
+		Dialog::RunPgm { path, browse } => {
 			ui.label(tr("Program file"));
-			ui.add(egui::TextEdit::singleline(path)
-				.hint_text("~/Documents/EpiInfo/clean.pgm7")
-				.desired_width(300.0));
+			*browse |= file_row(ui, path, "~/Documents/EpiInfo/clean.pgm7");
 			ui.end_row();
 		}
 		Dialog::Ask(a) => {

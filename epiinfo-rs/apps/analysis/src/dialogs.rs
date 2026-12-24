@@ -442,15 +442,21 @@ pub enum Dialog {
 		level: u32,
 		text: String,
 	},
-	/// TYPEOUT: a line of text in the output.
+	/// TYPEOUT: the person's own text in the output.
 	Typeout(String),
-	/// ROUTEOUT: also save the output to a web page.
+	/// ROUTEOUT: also write the results to a web page.
 	RouteOut {
 		path: String,
 		append: bool,
+		/// Choose… was pressed: the window shows the system's save window.
+		browse: bool,
 	},
 	/// RUNPGM: run another saved program.
-	RunPgm(String),
+	RunPgm {
+		path: String,
+		/// Choose… was pressed: the window shows the system's file window.
+		browse: bool,
+	},
 	Ask(AskD),
 	Set(SetD),
 }
@@ -464,7 +470,7 @@ impl Dialog {
 				| Dialog::Change(_) | Dialog::CleanText(_)
 				| Dialog::Trim(_) | Dialog::Stack(_)
 				| Dialog::Header { .. } | Dialog::Typeout(_)
-				| Dialog::RouteOut { .. } | Dialog::RunPgm(_)
+				| Dialog::RouteOut { .. } | Dialog::RunPgm { .. }
 				| Dialog::Ask(_) | Dialog::Set(_)
 		)
 	}
@@ -512,8 +518,9 @@ impl Dialog {
 			"ROUTEOUT" => Dialog::RouteOut {
 				path: "~/Documents/EpiInfo/report.html".into(),
 				append: false,
+				browse: false,
 			},
-			"RUNPGM" => Dialog::RunPgm(String::new()),
+			"RUNPGM" => Dialog::RunPgm { path: String::new(), browse: false },
 			"DIALOG" => Dialog::Ask(AskD { kind: "NUMERIC", ..Default::default() }),
 			"SET" => Dialog::Set(SetD::default()),
 			"WRITE" => Dialog::Write(WriteD {
@@ -562,9 +569,9 @@ impl Dialog {
 			Dialog::List(_) => "LIST records",
 			Dialog::Write(_) => "WRITE: save the data",
 			Dialog::Header { .. } => "HEADER: a heading in the output",
-			Dialog::Typeout(_) => "TYPEOUT: a note in the output",
+			Dialog::Typeout(_) => "TYPEOUT: your own text",
 			Dialog::RouteOut { .. } => "ROUTEOUT: save output",
-			Dialog::RunPgm(_) => "RUNPGM: run another program",
+			Dialog::RunPgm { .. } => "RUNPGM: run another program",
 			Dialog::Ask(_) => "DIALOG: ask a question",
 			Dialog::Set(_) => "SET: options",
 		}

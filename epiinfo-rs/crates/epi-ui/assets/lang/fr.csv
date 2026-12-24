@@ -549,7 +549,6 @@ Empty the program (Undo brings it back),Vider le programme (Annuler le rétablit
 Extended terms (a term times a function of time),Termes étendus (un terme multiplié par une fonction du temps),review
 Failure value,Valeur d'échec,review
 Fields ({n}),Champs ({n}),review
-"File name (results, graphs and the program in one .html):","Nom du fichier (résultats, graphiques et programme dans un seul .html) :",review
 For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable.,Pour des risques qui varient dans le temps : le terme est multiplié par la fonction à chaque temps d'échec. La fonction ne peut utiliser que la variable de temps.,review
 For matched case-control data: conditional logistic regression,Pour des données cas-témoins appariées : régression logistique conditionnelle,review
 Form / table,Formulaire / table,review
@@ -567,8 +566,6 @@ No runs yet.,Aucune exécution pour l'instant.,review
 One graph per,Un graphique par,review
 Open a program (.pgm),Ouvrir un programme (.pgm),review
 Open folder,Ouvrir le dossier,review
-Open it in the web browser,L'ouvrir dans le navigateur,review
-Open page,Ouvrir la page,review
 Open the file window,Ouvrir la fenêtre des fichiers,review
 Outcome,Résultat,review
 Output table,Table de sortie,review
@@ -577,7 +574,6 @@ PSU (cluster),UPE (grappe),review
 Pick where to write,Choisir où écrire,review
 Print the current editor text in your browser,Imprimer le texte de l'éditeur depuis le navigateur,review
 Program cleared.,Programme vidé.,review
-"Results and graphs as an .html file, next to the program","Résultats et graphiques en fichier .html, à côté du programme",review
 "Results and graphs, printed from your browser","Résultats et graphiques, imprimés depuis le navigateur",review
 Results appear here when the program runs.,Les résultats apparaissent ici quand le programme s'exécute.,review
 Run all,Tout exécuter,review
@@ -844,7 +840,6 @@ a new name; empty = message only,un nouveau nom ; vide = message seulement,revie
 e.g. Data cleaned on 3 May,p. ex. Données nettoyées le 3 mai,review
 e.g. Oldest age to include?,p. ex. Âge maximal à inclure ?,review
 none yet: tick one or more,aucun pour l'instant : cochez-en un ou plusieurs,review
-Note (text line),Note (ligne de texte),review
 Save output to a file,Enregistrer les résultats dans un fichier,review
 Stop saving to the file,Arrêter l'enregistrement dans le fichier,review
 Run another program,Exécuter un autre programme,review
@@ -1290,3 +1285,25 @@ View data,Voir les données,check
 Save changes to the dashboard?,Enregistrer les modifications du tableau de bord ?,review
 "If you don't save, the cards you made or changed are gone.","Si vous n'enregistrez pas, les cartes créées ou modifiées sont perdues.",review
 Choose where to save it (it also runs in Analysis),Choisir où l'enregistrer (il s'exécute aussi dans Analysis),review
+Save report…,Enregistrer le rapport…,review
+Save report,Enregistrer le rapport,review
+"Results and graphs with a title and author: Word, web page or Markdown","Résultats et graphiques avec titre et auteur : Word, page web ou Markdown",review
+"Open it in Word, the browser or an editor","L'ouvrir dans Word, le navigateur ou un éditeur",review
+"Your own text: use Output > Note in the program, or add it in Word.","Votre propre texte : utilisez Sortie > Note dans le programme, ou ajoutez-le dans Word.",review
+Word (.docx),Word (.docx),review
+Web page (.html),Page web (.html),review
+Markdown (.md),Markdown (.md),review
+Subtitle,Sous-titre,review
+Author,Auteur,review
+Note,Note,review
+Without graphs. For these use Save report above the output.,"Sans graphiques. Pour ceux-ci, utilisez Enregistrer le rapport au-dessus de la sortie.",review
+title of a part,titre d'une partie,review
+your own text,votre propre texte,review
+from this line on,à partir de cette ligne,review
+leave out of lists,laisser hors des listes,review
+show in lists again,montrer à nouveau dans les listes,review
+remove a variable you made,supprimer une variable que vous avez créée,review
+inside this one,dans celui-ci,review
+and use the answer,et utiliser la réponse,review
+skip the lines after it,ignorer les lignes suivantes,review
+"percents, missing, statistics","pourcentages, manquants, statistiques",review

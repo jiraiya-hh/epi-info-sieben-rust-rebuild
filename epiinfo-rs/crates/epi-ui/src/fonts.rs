@@ -40,25 +40,23 @@ pub fn install_for_forms(ctx: &egui::Context) {
 	install_with(ctx, true);
 }
 
+/// Noto Sans, for text and graphs in most scripts, Burmese among them.
+pub static NOTO: [(&str, &[u8]); 4] = [
+	("NotoSans-Regular", include_bytes!("../assets/fonts/NotoSans-Regular.ttf")),
+	("NotoSans-Bold", include_bytes!("../assets/fonts/NotoSans-Bold.ttf")),
+	("NotoSansMyanmar-Regular", include_bytes!("../assets/fonts/NotoSansMyanmar-Regular.ttf")),
+	("NotoSansMyanmar-Bold", include_bytes!("../assets/fonts/NotoSansMyanmar-Bold.ttf")),
+];
+
 /// Set up what every program shares: fonts (Burmese too), text sizes, spacing,
 /// and the person's saved contrast and text size. `forms` adds the fonts a
 /// form's page can use.
 fn install_with(ctx: &egui::Context, forms: bool) {
 	let mut defs = FontDefinitions::default();
-	for (name, bytes) in [
-		("NotoSans-Regular", &include_bytes!("../assets/fonts/NotoSans-Regular.ttf")[..]),
-		("NotoSans-Bold", &include_bytes!("../assets/fonts/NotoSans-Bold.ttf")[..]),
-		(
-			"NotoSansMyanmar-Regular",
-			&include_bytes!("../assets/fonts/NotoSansMyanmar-Regular.ttf")[..],
-		),
-		(
-			"NotoSansMyanmar-Bold",
-			&include_bytes!("../assets/fonts/NotoSansMyanmar-Bold.ttf")[..],
-		),
+	for (name, bytes) in NOTO.into_iter().chain([
 		("Selawik-Regular", crate::form_fonts::SELAWIK),
 		("Selawik-Bold", crate::form_fonts::SELAWIK_BOLD),
-	] {
+	]) {
 		defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
 	}
 	// Keep egui's symbols after the text fonts.

@@ -223,6 +223,28 @@ impl App {
 					Some(&name),
 				);
 			}
+			Dialog::RouteOut { path, browse, .. } if *browse => {
+				*browse = false;
+				self.files.show(
+					ctx,
+					"route-out",
+					tr("Save output to a file"),
+					epi_ui::files::start_dir(path),
+					(tr("Web page"), &["html"]),
+					Some(&epi_ui::files::file_name(path, "report.html")),
+				);
+			}
+			Dialog::RunPgm { path, browse } if *browse => {
+				*browse = false;
+				self.files.show(
+					ctx,
+					"run-program",
+					tr("Run another program"),
+					epi_ui::files::start_dir(path),
+					("Analysis program (.pgm, .pgm7)", &["pgm", "pgm7"]),
+					None,
+				);
+			}
 			_ => {}
 		}
 	}
@@ -345,6 +367,16 @@ impl App {
 				if let Some(Dialog::Write(w)) = &mut self.dialog {
 					w.path = path;
 					w.follow_ending();
+				}
+			}
+			"report" => self.report_file_chosen(path),
+			"route-out" | "run-program" => {
+				if let Some(
+					Dialog::RouteOut { path: chosen, .. }
+					| Dialog::RunPgm { path: chosen, .. },
+				) = &mut self.dialog
+				{
+					*chosen = path;
 				}
 			}
 			"vars-file" => {
@@ -745,7 +777,7 @@ pub(super) fn tree_name(label: &str) -> &str {
 		"KMSURVIVAL" => "Kaplan-Meier Survival",
 		"COXPH" => "Cox Proportional Hazards",
 		"HEADER" => "Heading",
-		"TYPEOUT" => "Note (text line)",
+		"TYPEOUT" => "Note",
 		"ROUTEOUT" => "Save output to a file",
 		"CLOSEOUT" => "Stop saving to the file",
 		"RUNPGM" => "Run another program",
@@ -793,11 +825,22 @@ pub(super) fn command_group(
 	}
 }
 
-/// What sets Relate and Merge apart: their Epi Info 7 names do not say.
+/// A few words after a command's name in its menu, where the name does not say
+/// what it does.
 fn purpose(label: &str) -> &'static str {
 	match label {
 		"RELATE" => tr("add columns"),
 		"MERGE" => tr("add or update records"),
+		"HEADER" => tr("title of a part"),
+		"TYPEOUT" => tr("your own text"),
+		"ROUTEOUT" => tr("from this line on"),
+		"HIDE" => tr("leave out of lists"),
+		"UNHIDE" => tr("show in lists again"),
+		"UNDEFINE" => tr("remove a variable you made"),
+		"RUNPGM" => tr("inside this one"),
+		"DIALOG" => tr("and use the answer"),
+		"QUIT" => tr("skip the lines after it"),
+		"SET" => tr("percents, missing, statistics"),
 		_ => "",
 	}
 }

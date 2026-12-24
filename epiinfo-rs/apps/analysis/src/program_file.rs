@@ -198,63 +198,6 @@ impl App {
 		ctx.send_viewport_cmd(egui::ViewportCommand::Close);
 	}
 
-	/// The "Save as web page" box: an editable file name, Save / Cancel.
-	pub(super) fn save_window(&mut self, ctx: &egui::Context) {
-		let Some(mut written) = self.save_as.take() else { return };
-		let (mut keep, mut save) = (true, false);
-		egui::Window::new(tr("Save as web page"))
-			.collapsible(false)
-			.resizable(false)
-			.min_width(520.0)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				ui.label(tr(
-					"File name (results, graphs and the program in one .html):",
-				));
-				let r = ui.add(egui::TextEdit::singleline(&mut written)
-					.desired_width(500.0));
-				if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-					save = true;
-				}
-				let file = output_file(&self.base_dir(), &written);
-				ui.label(egui::RichText::new(format!(
-					"Saves to {}",
-					file.display()
-				))
-				.small()
-				.weak());
-				if file.exists() {
-					ui.label(
-						egui::RichText::new(tr("A file with this name exists and will be replaced."))
-							.small()
-							.color(ui.visuals().warn_fg_color),
-					);
-				}
-				ui.add_space(6.0);
-				ui.horizontal(|ui| {
-					if ui.add_enabled(
-						!written.trim().is_empty(),
-						egui::Button::new("Save"),
-					)
-					.clicked()
-					{
-						save = true;
-					}
-					if ui.button(tr("Cancel")).clicked()
-						|| ui.input(|i| i.key_pressed(egui::Key::Escape))
-					{
-						keep = false;
-					}
-				});
-			});
-		if save && !written.trim().is_empty() {
-			keep = !self.save_output_to(&written); // stay open if it failed
-		}
-		if keep {
-			self.save_as = Some(written);
-		}
-	}
-
 	/// Insert text at the editor's cursor (or at the end); a command on a
 	/// line of its own after the cursor's line. Returns the line it is on.
 	pub(super) fn insert(&mut self, ctx: &egui::Context, text: &str, own_line: bool) -> usize {

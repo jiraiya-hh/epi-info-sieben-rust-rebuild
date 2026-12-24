@@ -1,5 +1,6 @@
 //! The results: history, graphs, tables and saving them.
 
+use super::report::{Format, Front, SaveReport};
 use super::*;
 
 impl App {
@@ -23,18 +24,21 @@ impl App {
 			})
 	}
 
-	/// Save the output (results and graphs) as a web page that opens in any
-	/// browser and prints: next to the program, or in the working folder.
+	/// The program's file name without its ending, or "analysis" when it has none.
+	pub(super) fn program_name(&self) -> String {
+		PathBuf::from(self.path.trim())
+			.file_stem()
+			.map(|s| s.to_string_lossy().to_string())
+			.filter(|s| !s.is_empty())
+			.unwrap_or_else(|| "analysis".into())
+	}
+
 	/// Where saved output goes by default, always the same folder so it is
 	/// easy to find: ~/Documents/EpiInfo/<program>-output.html.
 	pub(super) fn suggested_output_path(&self) -> String {
-		let stem = PathBuf::from(self.path.trim())
-			.file_stem()
-			.map(|s| s.to_string_lossy().to_string())
-			.filter(|s| !s.is_empty());
 		epi_ui::settings::Defaults::load()
 			.working_folder()
-			.join(format!("{}-output.html", stem.as_deref().unwrap_or("analysis")))
+			.join(format!("{}-output.html", self.program_name()))
 			.to_string_lossy()
 			.into_owned()
 	}
@@ -69,38 +73,16 @@ impl App {
 		}
 	}
 
-	/// Save the output as a web page at `written` (as typed: ~ allowed,
-	/// ".html" added when missing, folders created).
+	/// Save the output as a web page at `written`, titled by its file name
+	/// (`--save-output`).
 	pub(super) fn save_output_to(&mut self, written: &str) -> bool {
-		if self.viewed_output().0.is_empty() {
-			self.status = "Nothing to save yet: run something first.".into();
-			return false;
-		}
-		let file = output_file(&self.base_dir(), written);
-		if let Some(dir) = file.parent() {
-			if let Err(e) = std::fs::create_dir_all(dir) {
-				self.status =
-					format!("Could not make the folder {}: {e}", dir.display());
-				return false;
-			}
-		}
-		let title = file
-			.file_stem()
-			.map(|s| s.to_string_lossy().trim_end_matches("-output").to_string())
-			.unwrap_or_else(|| "Analysis output".into());
-		let (blocks, graphs, run) = self.viewed_output();
-		let html = output_html(&title, blocks, graphs, run.map_or("", |run| &run.source));
-		match std::fs::write(&file, html) {
-			Ok(()) => {
-				self.status = format!("Output saved to {}", file.display());
-				self.last_saved = Some(file);
-				true
-			}
-			Err(e) => {
-				self.status = format!("Could not save the output: {e}");
-				false
-			}
-		}
+		let mut report = SaveReport {
+			format: Format::WebPage,
+			path: written.to_string(),
+			..Default::default()
+		};
+		report.front.title = self.program_name();
+		self.save_report(&report)
 	}
 
 	pub(super) fn graph_image(
@@ -151,18 +133,6 @@ pub(super) fn graph_size_menu(ui: &mut egui::Ui) {
 	.on_hover_text(tr("How wide graphs and maps are drawn in Output"));
 }
 
-/// The output file for a typed name: ~ expanded, relative to `base`, and
-/// ".html" added unless it already ends in .html/.htm.
-pub(super) fn output_file(base: &std::path::Path, written: &str) -> PathBuf {
-	let p = epi_data::resolve(base, written);
-	let ext = p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-	if matches!(ext.as_deref(), Some("html") | Some("htm")) {
-		p
-	} else {
-		PathBuf::from(format!("{}.html", p.display()))
-	}
-}
-
 pub(super) fn esc(t: &str) -> String {
 	t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
@@ -192,10 +162,21 @@ pre {{ white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4 }}</style>
 /// hidden plain-text copies and the program are left off.
 pub(super) const PRINT_CSS: &str = "@media print {\n  body { background:#fff; max-width:none; margin:0; padding:0; }\n  pre { overflow:visible; white-space:pre-wrap; }\n  pre, table, figure, .out, tr { break-inside:avoid; page-break-inside:avoid; }\n  h1, h2, h3, h4, .note { break-after:avoid; page-break-after:avoid; }\n  figure svg { max-height:23cm; }\n  details { display:none; }\n}\n";
 
-/// The output as a standalone web page: results, graphs (light theme) and
-/// the program at the end.
+/// The output as a web page with only a title.
 pub(super) fn output_html(
 	title: &str,
+	blocks: &[Block],
+	graphs: &[epi_graph::Chart],
+	program: &str,
+) -> String {
+	let front = Front { title: title.into(), ..Default::default() };
+	output_page(&front, blocks, graphs, program)
+}
+
+/// The output as a standalone web page: results, graphs (light theme) and
+/// the program at the end.
+pub(super) fn output_page(
+	front: &Front,
 	blocks: &[Block],
 	graphs: &[epi_graph::Chart],
 	program: &str,
@@ -247,9 +228,15 @@ pub(super) fn output_html(
 			}
 		}
 	}
-	let (title, program) = (esc(title), esc(program.trim_end()));
+	let (title, program) = (esc(front.title.trim()), esc(program.trim_end()));
+	let mut top = String::new();
+	for (class, line) in [("subtitle", front.subtitle.trim()), ("byline", &front.byline())] {
+		if !line.is_empty() {
+			top += &format!("<p class=\"{class}\">{}</p>\n", esc(line));
+		}
+	}
 	format!(
-		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\nfigure {{ margin: 12px 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.note {{ color:#66645e; font-size: 12px; border-top: 1px solid #e1e0d9; padding-top: 6px; }}\n.timing {{ color:#66645e; }}\n.error {{ color:#c0392b; }}\ndetails {{ color:#52514e; margin-top: 24px; }}\n{PRINT_CSS}</style></head><body>\n<h1>{title}</h1>\n{body}<details><summary>Program</summary><pre>{program}</pre></details>\n</body></html>\n"
+		"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n<style>\nbody {{ background:#fcfcfb; color:#0b0b0b; font-family: 'Noto Sans', sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; }}\nh1 {{ font-family: 'Noto Sans', sans-serif; font-weight:600; font-size: 22px; }}\npre {{ font-size: 13px; line-height: 1.35; overflow-x: auto; }}\nfigure {{ margin: 12px 0; }} figure svg {{ max-width: 100%; height: auto; }}\n.subtitle {{ font-size: 17px; }} .byline {{ color:#66645e; }}\n.note {{ color:#66645e; font-size: 12px; border-top: 1px solid #e1e0d9; padding-top: 6px; }}\n.timing {{ color:#66645e; }}\n.error {{ color:#c0392b; }}\ndetails {{ color:#52514e; margin-top: 24px; }}\n{PRINT_CSS}</style></head><body>\n<h1>{title}</h1>\n{top}{body}<details><summary>Program</summary><pre>{program}</pre></details>\n</body></html>\n"
 	)
 }
 
@@ -271,10 +258,14 @@ impl App {
 				ui.label(egui::RichText::new(t.trim_end()).monospace().weak());
 			}
 			Block::Typeout { html: _, plain } => {
-				ui.add(egui::Label::new(
-					egui::RichText::new(plain.trim_end()).monospace(),
-				)
-				.extend());
+				// a paragraph of a report is longer than the pane is wide
+				let width = ui.clip_rect().width() - 24.0;
+				ui.scope(|ui| {
+					ui.set_max_width(width.max(240.0));
+					let text =
+						egui::RichText::new(plain.trim_end()).monospace();
+					ui.add(egui::Label::new(text).wrap());
+				});
 			}
 			Block::Frequency(t, plain) => {
 				ui.push_id(t.range.start, |ui| {
@@ -319,8 +310,8 @@ impl App {
 		}
 	}
 
-	/// "Output", then Save as web page and Clear, then links to the last
-	/// saved page and its folder.
+	/// "Output", then Save report and Clear, then links to the last saved
+	/// report and its folder.
 	pub(super) fn output_header(&mut self, ui: &mut egui::Ui) {
 		epi_ui::section(ui, tr("Output"));
 		let latest = self.history.len();
@@ -399,13 +390,13 @@ impl App {
 		{
 			self.print_output();
 		}
-		if ui.button(tr("Save as web page"))
+		if ui.button(tr("Save report…"))
 			.on_hover_text(tr(
-				"Results and graphs as an .html file, next to the program",
+				"Results and graphs with a title and author: Word, web page or Markdown",
 			))
 			.clicked()
 		{
-			self.save_as = Some(self.suggested_output_path());
+			self.save_as = Some(self.new_report());
 		}
 		if ui.add_enabled(self.running.is_none(), egui::Button::new(tr("Clear"))).clicked()
 		{
@@ -413,7 +404,7 @@ impl App {
 		}
 	}
 
-	/// The web page saved last, with ways to open it.
+	/// The report saved last, with ways to open it.
 	pub(super) fn saved_page(&mut self, ui: &mut egui::Ui) {
 		if let Some(f) = self.last_saved.clone() {
 			ui.separator();
@@ -423,8 +414,8 @@ impl App {
 				.unwrap_or_default();
 			ui.label(egui::RichText::new(format!("Saved: {name}")).small().weak())
 				.on_hover_text(f.display().to_string());
-			if ui.small_button(tr("Open page"))
-				.on_hover_text(tr("Open it in the web browser"))
+			if ui.small_button(tr("Open"))
+				.on_hover_text(tr("Open it in Word, the browser or an editor"))
 				.clicked()
 			{
 				self.status = open_with_desktop(&f);
@@ -498,7 +489,7 @@ impl App {
 	/// Centre: the output.
 	pub(super) fn output_panel(&mut self, ui: &mut egui::Ui) {
 		egui::CentralPanel::default().show(ui, |ui| {
-			ui.horizontal(|ui| self.output_header(ui));
+			ui.horizontal_wrapped(|ui| self.output_header(ui));
 			ui.separator();
 			ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
 			let jump = self.jump_to.take();

@@ -176,8 +176,10 @@ dependencies = [
  "epi-graph",
  "epi-ui",
  "image",
+ "resvg",
  "tempfile",
  "winresource",
+ "zip",
 ]
 
 [[package]]

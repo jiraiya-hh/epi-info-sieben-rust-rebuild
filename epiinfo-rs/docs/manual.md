@@ -218,8 +218,14 @@ the report. Gordis lists the usual steps of an investigation in Box 2.2
 
 10. Click **Save as…** beside the program. Next week, open it with **Open
     program…** and click **Run all**. New data, same steps.
-11. Click **Save as web page** above Output. That one file holds the
-    tables and the graph. Send it, or print it.
+11. Click **Save report…** above Output. Give it a title and your name, and
+    choose where to keep it. **Word** makes a document with the tables and the
+    graph: finish it there, or copy from it into your own report. **Web page**
+    is one file to send or print.
+
+To have your own words in the report every week, put them in the program:
+**More → Heading** for the title of a part, **More → Note** for a paragraph.
+The first heading becomes the report's title.
 
 You have done an outbreak analysis. The rest of this manual does the same
 with your own data.

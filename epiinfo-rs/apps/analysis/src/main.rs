@@ -12,11 +12,12 @@
 //! (`epi_analysis::program`). Run with Ctrl+Enter.
 //!
 //!   epi-analysis [program.pgm] [--run] [--theme light|dark] [--screenshot out.png]
-//!                [--dialog COMMAND]   (open a command's dialog at start, e.g. LOGISTIC; SAVE: the save box)
+//!                [--dialog COMMAND]   (open a command's dialog at start, e.g. LOGISTIC; SAVE: Save report)
 //!                [--save-output]      (with --run: also save the output as a web page)
 
 mod panels;
 mod program_file;
+mod report;
 mod results;
 mod running;
 mod view;
@@ -326,8 +327,8 @@ struct App {
 	session: Option<Session>,
 	/// Filter for the variables list.
 	var_filter: String,
-	/// The "Save as web page" box, open with this file name.
-	save_as: Option<String>,
+	/// The "Save report" window, while it is open.
+	save_as: Option<report::SaveReport>,
 	/// The page saved last, for Open page / Open folder.
 	last_saved: Option<PathBuf>,
 	/// Keep print pages available to the browser until Analysis closes.
@@ -717,7 +718,7 @@ impl eframe::App for App {
 		self.editor_panel(ui, &ctx);
 
 		self.dialog_window(&ctx);
-		self.save_window(&ctx);
+		self.report_window(&ctx);
 
 		self.output_panel(ui);
 	}
@@ -805,7 +806,7 @@ fn main() -> eframe::Result {
 			}
 			app.dialog = dialog.as_deref().and_then(Dialog::for_command);
 			if dialog.as_deref() == Some("SAVE") {
-				app.save_as = Some(app.suggested_output_path());
+				app.save_as = Some(app.new_report());
 			}
 			if save_output {
 				let p = app.suggested_output_path();

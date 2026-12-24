@@ -69,7 +69,7 @@ pub fn print_report(file: Option<&std::path::Path>, text: &str) -> io::Result<()
 }
 
 /// The current output wrapped as a standalone page, like the Analysis window's
-/// "Save as web page".
+/// web page report.
 fn output_page(text: &str) -> String {
 	let esc = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
 	format!(

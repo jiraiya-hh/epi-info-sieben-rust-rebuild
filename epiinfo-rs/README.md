@@ -22,6 +22,16 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## For the next version (draft)
 
+**New**
+- Analysis: **Save report…** above Output replaces Save as web page. Give a
+  title, subtitle, author and date, and save as Word, a web page or Markdown.
+  The Word document has frequency tables and Table 1 as tables, graphs as
+  pictures, and other results lined up as on screen. Finish it in Word.
+- **Note** takes whole paragraphs, so your own text can stay in the program and
+  come back in next week's report.
+- **Choose…** for the file in Save output to a file and Run another program.
+- A few words in the menu say what Hide, Undefine and others do.
+
 **Fixed**
 - Deleting a record together with its related records: when one form is linked
   from two others (visits of a household and visits of its members), the

@@ -549,7 +549,6 @@ Empty the program (Undo brings it back),Esvaziar o programa (Desfazer o recupera
 Extended terms (a term times a function of time),Termos estendidos (um termo vezes uma função do tempo),review
 Failure value,Valor de falha,review
 Fields ({n}),Campos ({n}),review
-"File name (results, graphs and the program in one .html):","Nome do arquivo (resultados, gráficos e o programa em um .html):",review
 For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable.,Para riscos que mudam com o tempo: o termo é multiplicado pela função em cada tempo de falha. A função só pode usar a variável de tempo.,review
 For matched case-control data: conditional logistic regression,Para dados de caso-controle pareados: regressão logística condicional,review
 Form / table,Formulário / tabela,review
@@ -567,8 +566,6 @@ No runs yet.,Nenhuma execução ainda.,review
 One graph per,Um gráfico por,review
 Open a program (.pgm),Abrir um programa (.pgm),review
 Open folder,Abrir pasta,review
-Open it in the web browser,Abrir no navegador,review
-Open page,Abrir página,review
 Open the file window,Abrir a janela de arquivos,review
 Outcome,Desfecho,review
 Output table,Tabela de saída,review
@@ -577,7 +574,6 @@ PSU (cluster),UPA (conglomerado),review
 Pick where to write,Escolha onde gravar,review
 Print the current editor text in your browser,Imprimir o texto do editor pelo navegador,review
 Program cleared.,Programa esvaziado.,review
-"Results and graphs as an .html file, next to the program","Resultados e gráficos como arquivo .html, ao lado do programa",review
 "Results and graphs, printed from your browser","Resultados e gráficos, impressos pelo navegador",review
 Results appear here when the program runs.,Os resultados aparecem aqui quando o programa é executado.,review
 Run all,Executar tudo,review
@@ -844,7 +840,6 @@ a new name; empty = message only,um nome novo; vazio = só mensagem,review
 e.g. Data cleaned on 3 May,ex.: Dados limpos em 3 de maio,review
 e.g. Oldest age to include?,ex.: Idade máxima a incluir?,review
 none yet: tick one or more,nenhum ainda: marque um ou mais,review
-Note (text line),Nota (linha de texto),review
 Save output to a file,Salvar resultados em um arquivo,review
 Stop saving to the file,Parar de salvar no arquivo,review
 Run another program,Executar outro programa,review
@@ -1290,3 +1285,25 @@ View data,Ver os dados,check
 Save changes to the dashboard?,Salvar as alterações do painel?,review
 "If you don't save, the cards you made or changed are gone.","Se não salvar, os cartões criados ou alterados se perdem.",review
 Choose where to save it (it also runs in Analysis),Escolha onde salvá-lo (também é executado no Analysis),review
+Save report…,Salvar relatório…,review
+Save report,Salvar relatório,review
+"Results and graphs with a title and author: Word, web page or Markdown","Resultados e gráficos com título e autor: Word, página web ou Markdown",review
+"Open it in Word, the browser or an editor","Abrir no Word, no navegador ou em um editor",review
+"Your own text: use Output > Note in the program, or add it in Word.","Seu próprio texto: use Saída > Nota no programa, ou acrescente no Word.",review
+Word (.docx),Word (.docx),review
+Web page (.html),Página web (.html),review
+Markdown (.md),Markdown (.md),review
+Subtitle,Subtítulo,review
+Author,Autor,review
+Note,Nota,review
+Without graphs. For these use Save report above the output.,Sem gráficos. Para eles use Salvar relatório acima da saída.,review
+title of a part,título de uma parte,review
+your own text,seu próprio texto,review
+from this line on,a partir desta linha,review
+leave out of lists,deixar fora das listas,review
+show in lists again,mostrar de novo nas listas,review
+remove a variable you made,remover uma variável que você criou,review
+inside this one,dentro deste,review
+and use the answer,e usar a resposta,review
+skip the lines after it,pular as linhas seguintes,review
+"percents, missing, statistics","percentuais, ausentes, estatísticas",review
