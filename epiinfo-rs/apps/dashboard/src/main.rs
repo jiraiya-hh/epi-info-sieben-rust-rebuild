@@ -947,7 +947,7 @@ impl App {
 						)
 					};
 					let response = ui.add(img.max_width(width));
-					epi_ui::map::facility_hover(response, chart);
+					epi_ui::map::chart_hover(response, chart);
 				}
 				if (o.graphs.is_empty()
 					|| self.dash

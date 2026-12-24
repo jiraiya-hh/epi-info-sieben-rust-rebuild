@@ -1,6 +1,6 @@
 //! The SVG drawing: structure, legend rule, empty bins, escaping, themes.
 
-use epi_graph::{nice_axis, svg, Chart, Kind, Series, StepSeries, Theme};
+use epi_graph::{bar_at, nice_axis, svg, Chart, Kind, Series, StepSeries, Theme};
 
 fn curve(series: Vec<Series>) -> Chart {
 	Chart {
@@ -138,4 +138,44 @@ fn bars_lines_area_scatter() {
 fn nice_ranges() {
 	assert_eq!(epi_graph::nice_range(-2.0, 3.0, 5), (-2.0, 1.0, 3.0));
 	assert_eq!(epi_graph::nice_range(21.0, 89.0, 6), (20.0, 20.0, 100.0));
+}
+
+/// `n` months from December 2017, one more case each month.
+fn months(n: usize) -> Chart {
+	let bins = (11..11 + n).map(|m| format!("{}-{:02}", 2017 + m / 12, m % 12 + 1)).collect();
+	let values = (1..=n).map(|v| v as f64).collect();
+	let mut chart = curve(vec![]);
+	chart.kind = Kind::EpiCurve { bins, series: vec![Series { name: "n".into(), values }] };
+	chart
+}
+
+#[test]
+fn every_month_of_a_long_curve_is_named() {
+	let s = svg(&months(69), Theme::Light, 900.0, 480.0);
+	assert_eq!(s.matches(">D</text>").count(), 6, "December 2017 to 2022");
+	assert_eq!(s.matches(">F</text>").count(), 6, "February 2018 to 2023");
+	for year in 2018..=2023 {
+		assert_eq!(s.matches(&format!(">{year}</text>")).count(), 1, "{year}");
+	}
+	// a short curve has room for whole labels, a very long one for quarters
+	assert!(svg(&months(8), Theme::Light, 900.0, 480.0).contains(">2018-03</text>"));
+	let s = svg(&months(130), Theme::Light, 900.0, 480.0);
+	assert!(s.contains(">O</text>") && !s.contains(">D</text>"));
+	assert!(svg(&months(24), Theme::Light, 900.0, 480.0).contains(">Feb</text>"));
+}
+
+#[test]
+fn pointing_at_a_bar_names_it() {
+	let c = months(69);
+	let size = (900.0, 480.0);
+	let texts: Vec<String> =
+		(0..900).filter_map(|x| bar_at(&c, size, (f64::from(x), 300.0))).collect();
+	assert_eq!(texts.first().unwrap(), "2017-12: 1");
+	assert_eq!(texts.last().unwrap(), "2023-08: 69");
+	assert_eq!(bar_at(&c, size, (5.0, 300.0)), None);
+	// the place agrees with the drawing: the middle of the axis letter
+	let s = svg(&c, Theme::Light, 900.0, 480.0);
+	let first = s.split(">D</text>").next().unwrap().rsplit("<text x=\"").next().unwrap();
+	let x: f64 = first.split('"').next().unwrap().parse().unwrap();
+	assert_eq!(bar_at(&c, size, (x, 300.0)).unwrap(), "2017-12: 1");
 }

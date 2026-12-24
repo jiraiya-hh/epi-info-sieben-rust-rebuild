@@ -20,6 +20,16 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## For the next version (draft)
+
+Not released yet.
+
+- An epidemic curve by month names every bar: Jan, Feb, or J F M where the bars
+  are thin, with the year once below. Before, only every fifth month or so had
+  a label.
+- Point at a bar in Analysis or the Dashboard to see its date and count, as the
+  saved web page already did.
+
 ## Release notes for 0.3.1
 
 Simpler menus and small fixes. Files, projects and programs from 0.3.0 work

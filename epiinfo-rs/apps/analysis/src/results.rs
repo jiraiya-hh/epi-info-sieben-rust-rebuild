@@ -313,7 +313,7 @@ impl App {
 						w,
 						w * 480.0 / 900.0,
 					)));
-					epi_ui::map::facility_hover(response, chart);
+					epi_ui::map::chart_hover(response, chart);
 				}
 			}
 		}
