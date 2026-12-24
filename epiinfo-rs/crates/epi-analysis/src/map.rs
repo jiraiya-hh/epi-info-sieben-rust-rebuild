@@ -93,7 +93,7 @@ fn label(v: f64) -> String {
 /// Up to 5 classes from the values' quantiles: (class of each value, labels).
 pub fn classes(values: &[f64]) -> (Vec<usize>, Vec<String>) {
 	let mut s: Vec<f64> = values.to_vec();
-	s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+	s.sort_by(f64::total_cmp);
 	s.dedup();
 	let k = s.len().min(5);
 	if k == 0 {
@@ -366,6 +366,9 @@ impl PopulationRate<'_> {
 	}
 }
 
+/// Shade each area by a value worked out from its records, and say which record
+/// keys matched no area. `denominator` divides by a sum over the records;
+/// `rate` divides by a population in the map file.
 pub(crate) fn area_map_with_rate(
 	data: &Dataset,
 	agg: Agg,
@@ -455,7 +458,7 @@ pub(crate) fn area_map_with_rate(
 		vals = population_values(&mut areas, &populations, rate);
 	}
 	summary.values = vals.iter().map(|&(i, value)| (areas[i].name.clone(), value)).collect();
-	summary.values.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+	summary.values.sort_by(|a, b| b.1.total_cmp(&a.1));
 	let title = title.map(str::to_string).unwrap_or_else(|| {
 		rate.map(PopulationRate::title)
 			.unwrap_or_else(|| area_title(agg, var, denominator, key))

@@ -1342,52 +1342,108 @@ const GADGETS: &[(&str, &[Kind])] = &[
 	("Maps", &[Kind::Map]),
 ];
 
-fn main() -> eframe::Result {
-	// portable (portable.txt beside the program): everything in Data/
-	let portable = epi_ui::portable::setup();
-	// a stop on a bug is written to logs/dashboard.log in the settings folder
-	epi_ui::crash::install("dashboard");
-	let mut args = std::env::args().skip(1);
-	let (mut file, mut shot, mut theme, mut map) = (None, None, None, false);
-	let (mut form, mut list, mut points): (Option<String>, bool, Option<(String, String)>) =
-		(None, false, None);
-	let mut recoding = false;
-	let mut loading_example = false;
-	while let Some(a) = args.next() {
-		match a.as_str() {
-			// the start window's Create maps: open with a map card ready
-			"--map" => map = true,
-			// open the Recode panel (for screenshots)
-			"--recoding" => recoding = true,
-			// hold the loading spinner (for screenshots)
-			"--loading-example" => loading_example = true,
-			// from Enter's toolbar: which form, a line list, GPS fields
-			"--form" => form = args.next(),
-			"--list" => list = true,
-			"--points" => {
-				points = args.next().and_then(|p| {
-					p.split_once(',').map(|(a, b)| {
-						(a.trim().to_string(), b.trim().to_string())
+/// What Dashboard was started with.
+#[derive(Default)]
+struct Args {
+	file: Option<String>,
+	form: Option<String>,
+	theme: Option<egui::ThemePreference>,
+	/// Save a picture of the window here, then stop.
+	screenshot: Option<PathBuf>,
+	/// The start window's Create maps: open with a map card ready.
+	map: bool,
+	/// From Enter's toolbar: a line list of the records.
+	list: bool,
+	/// From Enter's toolbar: the form's GPS fields, for a map of the records.
+	points: Option<(String, String)>,
+	/// Open the Recode panel (for screenshots).
+	recoding: bool,
+	/// Hold the loading spinner (for screenshots).
+	loading_example: bool,
+}
+
+impl Args {
+	/// Read the command line; anything that is not an option is the file.
+	fn read() -> Self {
+		let mut o = Self::default();
+		let mut args = std::env::args().skip(1);
+		while let Some(a) = args.next() {
+			match a.as_str() {
+				"--map" => o.map = true,
+				"--recoding" => o.recoding = true,
+				"--loading-example" => o.loading_example = true,
+				"--form" => o.form = args.next(),
+				"--list" => o.list = true,
+				"--points" => {
+					o.points = args.next().and_then(|p| {
+						let (lat, lon) = p.split_once(',')?;
+						Some((
+							lat.trim().to_string(),
+							lon.trim().to_string(),
+						))
 					})
-				})
-			}
-			"--screenshot" => shot = args.next().map(PathBuf::from),
-			"--theme" => {
-				theme = match args.next().as_deref() {
-					Some("light") => Some(egui::ThemePreference::Light),
-					Some("dark") => Some(egui::ThemePreference::Dark),
-					_ => None,
 				}
+				"--screenshot" => o.screenshot = args.next().map(PathBuf::from),
+				"--theme" => {
+					o.theme =
+						epi_ui::fonts::theme_option(args.next().as_deref())
+				}
+				_ => o.file = Some(a),
 			}
-			f => file = Some(f.to_string()),
 		}
+		o
 	}
+
+	/// The window as these options ask for it.
+	fn app(self) -> App {
+		let mut app = App::new(self.file, self.screenshot);
+		app.recoding = self.recoding;
+		app.loading_example = self.loading_example;
+		if let Some(f) =
+			self.form.filter(|f| app.parts.iter().any(|p| p.eq_ignore_ascii_case(f)))
+		{
+			app.dash.form = f;
+			app.refresh();
+		}
+		if self.list {
+			app.dash.cards.push(Card { a: "*".into(), ..Card::new(Kind::List) });
+			app.dirty = true;
+		}
+		if self.map {
+			add_first_map(&mut app, self.points);
+		}
+		app
+	}
+}
+
+/// Add a map card: of the records when their GPS fields are known, else open
+/// for editing.
+fn add_first_map(app: &mut App, points: Option<(String, String)>) {
+	let Some((lat, lon)) = points else {
+		app.dash.cards.push(Card::new(Kind::Map));
+		app.editing = Some(app.dash.cards.len() - 1);
+		return;
+	};
+	app.dash.cards.push(Card {
+		a: lat,
+		b: lon,
+		chart: "Points".into(),
+		background: false,
+		..Card::new(Kind::Map)
+	});
+	app.dirty = true;
+}
+
+fn main() -> eframe::Result {
+	let portable = epi_ui::portable::setup();
+	epi_ui::crash::install("dashboard");
+	let args = Args::read();
 	let options = eframe::NativeOptions {
 		viewport: epi_ui::viewport()
 			.with_title("Dashboard — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),
-		persist_window: shot.is_none(),
+		persist_window: args.screenshot.is_none(),
 		persistence_path: epi_ui::portable::settings(&portable, "dashboard"),
 		..epi_ui::lifecycle::native_options()
 	};
@@ -1398,44 +1454,10 @@ fn main() -> eframe::Result {
 			epi_ui::fonts::install(&cc.egui_ctx);
 			epi_ui::lifecycle::started(&cc.egui_ctx);
 			egui_extras::install_image_loaders(&cc.egui_ctx);
-			if let Some(t) = theme {
+			if let Some(t) = args.theme {
 				cc.egui_ctx.set_theme(t);
 			}
-			let mut app = App::new(file, shot);
-			app.recoding = recoding;
-			app.loading_example = loading_example;
-			if let Some(f) =
-				form.filter(|f| app.parts.iter().any(|p| p.eq_ignore_ascii_case(f)))
-			{
-				app.dash.form = f;
-				app.refresh();
-			}
-			if list {
-				app.dash.cards
-					.push(Card { a: "*".into(), ..Card::new(Kind::List) });
-				app.dirty = true;
-			}
-			if map {
-				let card = match &points {
-					// the form's GPS fields: a map of the records
-					Some((lat, lon)) => Card {
-						a: lat.clone(),
-						b: lon.clone(),
-						chart: "Points".into(),
-						background: false,
-						..Card::new(Kind::Map)
-					},
-					None => Card::new(Kind::Map),
-				};
-				let ready = points.is_some();
-				app.dash.cards.push(card);
-				if ready {
-					app.dirty = true;
-				} else {
-					app.editing = Some(app.dash.cards.len() - 1);
-				}
-			}
-			Ok(Box::new(app))
+			Ok(Box::new(args.app()))
 		}),
 	)?;
 	epi_ui::report::clean_exit("dashboard");

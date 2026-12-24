@@ -223,6 +223,7 @@ impl Project {
 		Ok(())
 	}
 
+	/// Write one grid row of a data package: replace the row with its ID, else add it.
 	fn put_grid_row(
 		&self,
 		table: &str,
@@ -404,6 +405,7 @@ impl Project {
 		})
 	}
 
+	/// A grid's columns and rows for a data package, without the ones left out.
 	fn package_grid(
 		&self,
 		form: &Form,

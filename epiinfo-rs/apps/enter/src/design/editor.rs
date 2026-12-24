@@ -4,8 +4,7 @@ use super::*;
 
 /// Properties' Font buttons, as Epi Info 7's field dialogs: the question's
 /// font (Prompt Font) and the box's (Field Font). A label's text and a
-/// group's title use the second.
-/// True when a font changed.
+/// group's title use the second. True when a font changed.
 pub(super) fn fonts_ui(ui: &mut egui::Ui, draft: &mut Draft) -> bool {
 	let mut changed = false;
 	let single = matches!(draft.kind, FieldType::Label | FieldType::Group | FieldType::Related);

@@ -14,6 +14,9 @@ impl Session {
 		self.say_with_html(text.as_ref(), None);
 	}
 
+	/// Add to the output, and to the ROUTEOUT file when there is one; an HTML file
+	/// gets `html_fragment` if given. When the file cannot be written, the program
+	/// goes on without it and the error is kept to be shown.
 	pub(super) fn say_with_html(&mut self, text: &str, html_fragment: Option<&str>) {
 		self.output.push_str(text);
 		if let Some(p) = &self.route {

@@ -269,6 +269,7 @@ pub fn crosstab(t: &CrossTab) -> String {
 	crosstab_with(t, Show::default())
 }
 
+/// TABLES as text: the counts, then the statistics for a 2 x 2 or larger table.
 pub fn crosstab_with(t: &CrossTab, show: Show) -> String {
 	let mut o = String::new();
 	o.push_str(&cells_with(
@@ -346,6 +347,8 @@ pub fn strata_with(st: &StratifiedTables, show: Show) -> String {
 	strata_with_exact(st, show, false)
 }
 
+/// TABLES with STRATAVAR as text: each stratum, then the summary over them.
+/// `force_exact` works out exact limits for large tables too, which is slow.
 pub(crate) fn strata_with_exact(st: &StratifiedTables, show: Show, force_exact: bool) -> String {
 	let mut o = String::new();
 	for (label, t) in &st.strata {

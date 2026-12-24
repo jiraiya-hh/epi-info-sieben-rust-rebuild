@@ -113,6 +113,7 @@ fn categorical_tests(
 	Ok(tests)
 }
 
+/// Linear regression of a number (or yes/no) on terms, with its residual plots.
 fn fit(
 	data: &epi_data::Dataset,
 	outcome: &str,

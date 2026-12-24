@@ -201,11 +201,11 @@ pub fn parse_time(t: &str) -> Option<String> {
 	(h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
 }
 
+/// What was typed as a value of this kind, or what is wrong with it. An empty
+/// checkbox is No, as Epi Info 7 stores it; any other empty field is missing.
 pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 	let t = text.trim();
 	if t.is_empty() {
-		// a checkbox not ticked is No, as Epi Info 7 stores it (0, never
-		// empty); every other kind left empty is missing
 		if kind == FieldType::Checkbox {
 			return Ok(FieldValue::Bool(false));
 		}

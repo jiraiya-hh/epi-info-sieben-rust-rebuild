@@ -915,63 +915,133 @@ fn enter_window_options(
 	}
 }
 
-fn main() -> eframe::Result {
-	// portable (portable.txt beside the program): everything in Data/
-	let portable = epi_ui::portable::setup();
-	// a stop on a bug is written to logs/enter.log in the settings folder
-	epi_ui::crash::install("enter");
-	let mut args = std::env::args().skip(1);
-	let (mut file, mut form, mut shot, mut theme, mut design, mut page) =
-		(None, None, None, None, false, 1usize);
-	let mut find_q: Option<String> = None;
-	let mut pin_at: Option<String> = None;
-	let (mut tab_order, mut field_picker, mut check_code) = (false, false, false);
-	let mut demo = false;
-	let mut import: Option<String> = None;
-	let mut select: Option<String> = None;
-	let mut format: Option<String> = None;
-	let mut preview_to: Option<String> = None;
-	let mut preview_import: Option<String> = None;
-	while let Some(a) = args.next() {
-		match a.as_str() {
-			"--form" => form = args.next(),
-			"--design" => design = true,
-			"--tab-order" => tab_order = true,
-			"--field-picker" => field_picker = true,
-			"--check-code" => check_code = true,
-			// --select A,B: those fields selected on the canvas (for screenshots)
-			"--select" => select = args.next(),
-			// the start window's "Try the sample project"
-			"--demo" => demo = true,
-			// --format grid|page|background|font: that Format dialog open (for screenshots)
-			"--format" => format = args.next(),
-			// --preview-to OUT.html: write the page's browser preview and stop (for checks)
-			"--preview-to" => preview_to = args.next(),
-			"--preview-import" => preview_import = args.next(),
-			// --find NAME=VALUE: open Find with this search (for screenshots)
-			"--find" => find_q = args.next(),
-			// --pin LAT,LON: the pin picker there with the street map (for screenshots)
-			"--pin" => pin_at = args.next(),
-			// --import old.mdb: bring an Epi Info 7 project in, as Import does
-			"--import" => import = args.next(),
-			"--page" => page = args.next().and_then(|p| p.parse().ok()).unwrap_or(1),
-			"--screenshot" => shot = args.next().map(PathBuf::from),
-			"--theme" => {
-				theme = match args.next().as_deref() {
-					Some("light") => Some(egui::ThemePreference::Light),
-					Some("dark") => Some(egui::ThemePreference::Dark),
-					_ => None,
+/// What Enter was started with. Most options put it in a given state for a
+/// screenshot or a check.
+#[derive(Default)]
+struct Args {
+	file: Option<String>,
+	form: Option<String>,
+	/// `--page N`: counted from 1.
+	page: Option<usize>,
+	theme: Option<egui::ThemePreference>,
+	/// Save a picture of the window here, then stop.
+	screenshot: Option<PathBuf>,
+	design: bool,
+	tab_order: bool,
+	field_picker: bool,
+	check_code: bool,
+	/// The start window's "Try the sample project".
+	demo: bool,
+	/// `--import old.mdb`: bring an Epi Info 7 project in, as Import does.
+	import: Option<String>,
+	/// `--select A,B`: those fields selected on the canvas.
+	select: Option<String>,
+	/// `--format grid|page|background|font`: that Format dialog open.
+	format: Option<String>,
+	/// `--preview-to OUT.html`: write the page's browser preview and stop.
+	preview_to: Option<String>,
+	preview_import: Option<String>,
+	/// `--find NAME=VALUE`: Find open with this search.
+	find: Option<String>,
+	/// `--pin LAT,LON`: the pin picker there with the street map.
+	pin: Option<String>,
+}
+
+impl Args {
+	/// Read the command line; anything that is not an option is the file.
+	fn read() -> Self {
+		let mut o = Self::default();
+		let mut args = std::env::args().skip(1);
+		while let Some(a) = args.next() {
+			match a.as_str() {
+				"--form" => o.form = args.next(),
+				"--design" => o.design = true,
+				"--tab-order" => o.tab_order = true,
+				"--field-picker" => o.field_picker = true,
+				"--check-code" => o.check_code = true,
+				"--select" => o.select = args.next(),
+				"--demo" => o.demo = true,
+				"--format" => o.format = args.next(),
+				"--preview-to" => o.preview_to = args.next(),
+				"--preview-import" => o.preview_import = args.next(),
+				"--find" => o.find = args.next(),
+				"--pin" => o.pin = args.next(),
+				"--import" => o.import = args.next(),
+				"--page" => o.page = args.next().and_then(|p| p.parse().ok()),
+				"--screenshot" => o.screenshot = args.next().map(PathBuf::from),
+				"--theme" => {
+					o.theme =
+						epi_ui::fonts::theme_option(args.next().as_deref())
 				}
+				_ => o.file = Some(a),
 			}
-			f => file = Some(f.to_string()),
 		}
+		o
 	}
-	if let (Some(out), Some(f)) = (&preview_to, &file) {
-		return write_preview(f, form.as_deref(), page, out)
+
+	/// The window as these options ask for it. A record left unsaved last
+	/// time is offered in screenshots too (their settings folder is their
+	/// own), but copies are only kept when someone is typing.
+	fn app(self) -> App {
+		let shooting = self.screenshot.is_some();
+		let mut app = App::new(self.file, self.form.clone(), self.screenshot);
+		app.offer = recovery::waiting();
+		app.recover_on = !shooting;
+		if let Some(m) = self.import {
+			app.import_from = m;
+			app.import_project();
+			if let (Some(f), Some(_)) = (&self.form, &app.entry) {
+				app.open_project(Some(f));
+			}
+		}
+		if self.demo {
+			app.open_demo();
+		}
+		start_page(
+			&mut app,
+			self.page.unwrap_or(1),
+			self.design || self.check_code,
+			self.tab_order,
+			self.field_picker,
+		);
+		open_check_code(&mut app, self.check_code);
+		screenshot_state(
+			&mut app,
+			self.select.as_deref(),
+			self.format.as_deref(),
+			self.preview_import.as_deref().map(Path::new),
+		);
+		screenshot_find(&mut app, self.find.as_deref());
+		if let Some(at) = self.pin {
+			screenshot_pin(&mut app, &at);
+		}
+		app
+	}
+}
+
+/// The pin picker open at "LAT,LON", with the street map.
+fn screenshot_pin(app: &mut App, at: &str) {
+	let place = at
+		.split_once(',')
+		.and_then(|(a, b)| a.trim().parse().ok().zip(b.trim().parse().ok()));
+	if let Some(place) = place {
+		let countries = std::path::Path::new(epi_map::COUNTRIES);
+		app.pin = pin::Picker::open(countries, (0, 0), Some(place))
+			.ok()
+			.map(pin::Picker::with_street);
+	}
+}
+
+fn main() -> eframe::Result {
+	let portable = epi_ui::portable::setup();
+	epi_ui::crash::install("enter");
+	let args = Args::read();
+	if let (Some(out), Some(f)) = (&args.preview_to, &args.file) {
+		return write_preview(f, args.form.as_deref(), args.page.unwrap_or(1), out)
 			.map_err(|e| eframe::Error::AppCreation(e.into()));
 	}
 	let options = enter_window_options(
-		shot.is_none(),
+		args.screenshot.is_none(),
 		epi_ui::portable::settings(&portable, "enter"),
 	);
 	eframe::run_native(
@@ -981,44 +1051,10 @@ fn main() -> eframe::Result {
 			epi_ui::fonts::install_for_forms(&cc.egui_ctx);
 			epi_ui::lifecycle::started(&cc.egui_ctx);
 			icons::install(&cc.egui_ctx);
-			if let Some(t) = theme {
+			if let Some(t) = args.theme {
 				cc.egui_ctx.set_theme(t);
 			}
-			let shooting = shot.is_some();
-			let mut app = App::new(file, form.clone(), shot);
-			// the offer is shown in screenshots too (their settings folder
-			// is their own); copies are only kept when someone is typing
-			app.offer = recovery::waiting();
-			app.recover_on = !shooting;
-			if let Some(m) = import {
-				app.import_from = m;
-				app.import_project();
-				if let (Some(f), Some(_)) = (&form, &app.entry) {
-					app.open_project(Some(f));
-				}
-			}
-			if demo {
-				app.open_demo();
-			}
-			start_page(&mut app, page, design || check_code, tab_order, field_picker);
-			open_check_code(&mut app, check_code);
-			screenshot_state(
-				&mut app,
-				select.as_deref(),
-				format.as_deref(),
-				preview_import.as_deref().map(Path::new),
-			);
-			screenshot_find(&mut app, find_q.as_deref());
-			let at = pin_at.as_deref().and_then(|p| p.split_once(','));
-			if let Some((lat, lon)) = at
-				.and_then(|(a, b)| a.trim().parse().ok().zip(b.trim().parse().ok()))
-			{
-				let countries = std::path::Path::new(epi_map::COUNTRIES);
-				app.pin = pin::Picker::open(countries, (0, 0), Some((lat, lon)))
-					.ok()
-					.map(pin::Picker::with_street);
-			}
-			Ok(Box::new(app))
+			Ok(Box::new(args.app()))
 		}),
 	)?;
 	epi_ui::report::clean_exit("enter");

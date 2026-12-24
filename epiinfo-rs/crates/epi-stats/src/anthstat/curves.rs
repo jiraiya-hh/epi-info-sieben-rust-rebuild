@@ -46,6 +46,8 @@ pub fn size_axis(indicator: &str) -> Option<&'static str> {
 	}
 }
 
+/// The curves of a growth chart: age (or length) with the 5th, 50th and 95th
+/// percentile.
 pub fn percentiles(reference: &str, indicator: &str, sex: Sex) -> Result<Vec<[f64; 4]>, Missing> {
 	use cdc::CdcSeries::*;
 	if !indicators(reference).contains(&indicator) {

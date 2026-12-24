@@ -109,6 +109,9 @@ pub(super) fn remove_empty(data: &Dataset) -> (Dataset, Vec<usize>, HashSet<Stri
 	(Dataset { columns }, rows, removed)
 }
 
+/// DUPLICATES: the records that share their values of `vars` (`*`: every
+/// variable) with another record, next to each other, and DupeCount with how
+/// many share them. A DupeCount already in the data gets another name.
 pub(super) fn duplicates(
 	data: &Dataset,
 	vars: &[String],
@@ -129,6 +132,7 @@ pub(super) fn duplicates(
 		.map(|i| {
 			let keys: Vec<_> = columns
 				.iter()
+				// -0 and 0 are one value
 				.map(|c| match crate::values::key(&c.data, i) {
 					crate::values::Key::Num(0.0) => {
 						crate::values::Key::Num(0.0)

@@ -56,6 +56,8 @@ impl Row {
 	}
 }
 
+/// TABLE1: every variable summarized for all records and for each value of `by`.
+/// A record with `by` missing is left out.
 pub fn summarize(
 	data: &Dataset,
 	vars: &[String],
@@ -145,6 +147,8 @@ fn numeric_row(
 	row
 }
 
+/// Add a variable's rows for text and yes/no: n (%) of each value, with the
+/// percentage among those not missing.
 fn categorical(
 	rows: &mut Vec<Row>,
 	col: &Column,

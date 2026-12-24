@@ -144,6 +144,7 @@ impl Parser {
 		Ok(())
 	}
 
+	/// Check that the options go with a map of points, and put them in its spec.
 	pub(super) fn map_point_options(
 		&self,
 		line: usize,
@@ -197,6 +198,7 @@ impl Parser {
 		Ok(Stmt::MapPoints(m))
 	}
 
+	/// CLUSTERS id = lat lon date KM=k DAYS=d [MINCASES=n].
 	pub(super) fn parse_clusters(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let output = self.ident("the cluster ID variable")?;
 		self.expect_op("=")?;
@@ -251,6 +253,7 @@ impl Parser {
 		}))
 	}
 
+	/// NEAREST distance [name] = lat lon :: {file} and its name field.
 	pub(super) fn parse_nearest(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let distance = self.ident("the distance variable")?;
 		let name = if self.is_op("=") {

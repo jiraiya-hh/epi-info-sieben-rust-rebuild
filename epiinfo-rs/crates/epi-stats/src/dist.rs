@@ -199,6 +199,7 @@ pub fn beta_inc(a: f64, b: f64, x: f64) -> f64 {
 	}
 }
 
+/// The continued fraction of the incomplete beta function (Lentz's method).
 fn beta_cf(a: f64, b: f64, x: f64) -> f64 {
 	let tiny = 1e-300;
 	let (qab, qap, qam) = (a + b, a + 1.0, a - 1.0);

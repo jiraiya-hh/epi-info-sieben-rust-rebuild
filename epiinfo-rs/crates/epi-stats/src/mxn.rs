@@ -63,122 +63,171 @@ pub fn fisher_exact(table: &[Vec<u64>]) -> Option<f64> {
 const MAX_STORED: usize = 3_000_000;
 
 /// As [`fisher_exact`], with an explicit cap on the number of expansions.
-/// Memory is capped separately by `MAX_STORED`.
+/// Memory is capped separately by `MAX_STORED`. The shorter side of the table
+/// is split within each column, largest column first: that keeps the network
+/// small.
 pub fn fisher_exact_limited(table: &[Vec<u64>], max_work: usize) -> Option<f64> {
-	// Enumerate over the shorter dimension within each column.
 	let t: Vec<Vec<u64>> =
 		if table.len() > table[0].len() { transpose(table) } else { table.to_vec() };
-	let r = t.len();
 	let c = t[0].len();
-	let rows: Vec<u64> = t.iter().map(|row| row.iter().sum()).collect();
+	let mut rows: Vec<u64> = t.iter().map(|row| row.iter().sum()).collect();
 	let mut cols: Vec<u64> = (0..c).map(|j| t.iter().map(|row| row[j]).sum()).collect();
 	let n: u64 = rows.iter().sum();
 	let lf = LnFact::build(n as usize)?;
-
-	// ln P(table) = K − Σ ln x_ij!, with K = Σ ln r_i! + Σ ln c_j! − ln n!.
 	let k = rows.iter().map(|&x| lf.get(x)).sum::<f64>()
 		+ cols.iter().map(|&x| lf.get(x)).sum::<f64>()
 		- lf.get(n);
 	let obs = k - t.iter().flatten().map(|&x| lf.get(x)).sum::<f64>();
-	let cut = obs + (1.0 + 1e-7f64).ln();
-
-	// Largest columns first keeps the network small.
 	cols.sort_unstable_by(|a, b| b.cmp(a));
+	rows.sort_unstable();
 
-	let mut start = rows.clone();
-	start.sort_unstable();
-	// stage: remaining row totals → list of (past ln weight, ln total mass of paths)
-	// Ordered maps: the sums run in the same order every time, so the
-	// p-value is the same to the last bit on every run.
-	let mut stage: BTreeMap<Vec<u64>, Vec<(f64, f64)>> = BTreeMap::new();
-	stage.insert(start, vec![(0.0, 0.0)]);
-	let mut p_total = f64::NEG_INFINITY;
-	let mut work = 0usize;
-	let mut bounds = Bounds { limit: max_work, ..Bounds::default() };
-
+	let mut net = Network {
+		lf,
+		cols,
+		k,
+		cut: obs + (1.0 + 1e-7f64).ln(),
+		p_total: f64::NEG_INFINITY,
+		max_work,
+		work: 0,
+		bounds: Bounds { limit: max_work, ..Bounds::default() },
+	};
+	let mut stage = Stage::from([(rows, vec![(0.0, 0.0)])]);
 	for j in 0..c {
-		let rest_cols = &cols[j..];
-		// Paths into each next node, merged on arrival: equal past weights
-		// (to 1e-9) share one bucket, so memory grows with distinct weights,
-		// not with the number of partial tables.
-		let mut next: BTreeMap<Vec<u64>, BTreeMap<i64, (f64, f64)>> = BTreeMap::new();
-		let mut stored = 0usize;
+		stage = net.add_column(j, stage)?;
+	}
+	net.count_complete(stage)?;
+	Some(net.p_total.exp().min(1.0))
+}
+
+/// Partial tables with one probability so far: its ln weight (Σ −ln x! of the
+/// cells filled in), and the ln of their total mass.
+type Path = (f64, f64);
+
+/// The partial tables after some columns, by the row totals still to fill.
+/// Ordered maps: the sums run in the same order every time, so the p-value is
+/// the same to the last bit on every run.
+type Stage = BTreeMap<Vec<u64>, Vec<Path>>;
+
+/// A stage being filled. Equal past weights (to 1e-9) share one bucket, so
+/// memory grows with distinct weights, not with the number of partial tables.
+type NextStage = BTreeMap<Vec<u64>, BTreeMap<i64, Path>>;
+
+/// Fisher's exact test under way. Its steps return `None` when the work or
+/// memory limit is reached, or the person pressed Stop.
+struct Network {
+	lf: LnFact,
+	/// Column totals, largest first.
+	cols: Vec<u64>,
+	/// ln P(table) = k − Σ ln x_ij!, with k = Σ ln r_i! + Σ ln c_j! − ln n!.
+	k: f64,
+	/// ln P of the observed table, with R's tolerance: a table no more
+	/// probable than this counts.
+	cut: f64,
+	/// ln of the probability counted so far.
+	p_total: f64,
+	max_work: usize,
+	work: usize,
+	bounds: Bounds,
+}
+
+impl Network {
+	/// Fill column `j` in every partial table that is still undecided.
+	fn add_column(&mut self, j: usize, stage: Stage) -> Option<Stage> {
+		let mut next = NextStage::new();
+		let mut stored = 0;
 		for (remaining, paths) in stage {
-			// Exact most / least probable ways to finish from this node.
-			let (hi, lo) = bounds.get(j, &remaining, &cols, &lf, &mut work);
-			if work > max_work
-				|| bounds.map.len() > MAX_STORED
-				|| crate::cancel::requested()
-			{
-				return None;
-			}
-			// Σ over all completions of Π 1/x! = m! / (Π R_i! Π C_j!).
-			let m: u64 = remaining.iter().sum();
-			let mass = lf.get(m)
-				- remaining.iter().map(|&x| lf.get(x)).sum::<f64>()
-				- rest_cols.iter().map(|&x| lf.get(x)).sum::<f64>();
-			let mut expand = Vec::new();
-			for (i, (past, w)) in paths.into_iter().enumerate() {
-				if crate::cancel::checkpoint(i) {
-					return None;
-				}
-				if k + past + hi <= cut {
-					p_total = log_add(p_total, w + k + mass);
-				} else if k + past + lo > cut {
-					// no completion is as extreme as the observed table
-				} else {
-					expand.push((past, w));
-				}
-			}
-			if expand.is_empty() {
-				continue;
-			}
-			// Expand one column: every way to split cols[j] across the rows.
-			let mut x = vec![0u64; r];
-			split(&remaining, cols[j], 0, &mut x, &mut |alloc: &[u64]| {
-				work += expand.len();
-				let step: f64 = -alloc.iter().map(|&v| lf.get(v)).sum::<f64>();
-				let mut key: Vec<u64> =
-					remaining.iter().zip(alloc).map(|(a, b)| a - b).collect();
-				key.sort_unstable();
-				let bucket = next.entry(key).or_default();
-				for (_, &(past, w)) in expand
-					.iter()
-					.enumerate()
-					.take_while(|(i, _)| !crate::cancel::checkpoint(*i))
-				{
-					stored += usize::from(add_to_bucket(
-						bucket,
-						past + step,
-						w + step,
-					));
-				}
-				// stop listing splits once over budget, not after
-				work <= max_work && stored <= MAX_STORED
-			});
-			if work > max_work || stored > MAX_STORED || crate::cancel::requested() {
-				return None;
+			let undecided = self.decide(j, &remaining, paths)?;
+			if !undecided.is_empty() {
+				self.split_column(
+					j,
+					&remaining,
+					&undecided,
+					&mut next,
+					&mut stored,
+				)?;
 			}
 		}
-		stage = next.into_iter().map(|(key, b)| (key, b.into_values().collect())).collect();
+		Some(next.into_iter().map(|(key, b)| (key, b.into_values().collect())).collect())
 	}
-	// After the last column every surviving path is one complete table.
-	for (_, paths) in stage {
+
+	/// Settle the paths whose finishes all count (added to the total) or
+	/// none of which count (dropped), and return the others. Over all
+	/// finishes, Σ Π 1/x! = m! / (Π R_i! Π C_j!), so those that all count
+	/// need no listing.
+	fn decide(&mut self, j: usize, remaining: &[u64], paths: Vec<Path>) -> Option<Vec<Path>> {
+		let (hi, lo) = self.bounds.get(j, remaining, &self.cols, &self.lf, &mut self.work);
+		if self.work > self.max_work
+			|| self.bounds.map.len() > MAX_STORED
+			|| crate::cancel::requested()
+		{
+			return None;
+		}
+		let m: u64 = remaining.iter().sum();
+		let mass = self.lf.get(m)
+			- remaining.iter().map(|&x| self.lf.get(x)).sum::<f64>()
+			- self.cols[j..].iter().map(|&x| self.lf.get(x)).sum::<f64>();
+		let mut undecided = Vec::new();
 		for (i, (past, w)) in paths.into_iter().enumerate() {
 			if crate::cancel::checkpoint(i) {
 				return None;
 			}
-			if k + past <= cut {
-				p_total = log_add(p_total, w + k);
+			let all_count = self.k + past + hi <= self.cut;
+			let none_count = self.k + past + lo > self.cut;
+			if all_count {
+				self.p_total = log_add(self.p_total, w + self.k + mass);
+			} else if !none_count {
+				undecided.push((past, w));
 			}
 		}
+		Some(undecided)
 	}
-	Some(p_total.exp().min(1.0))
+
+	/// Every way to split column `j` across the rows, for each undecided
+	/// path. The listing itself stops once over the limit, not after it.
+	fn split_column(
+		&mut self,
+		j: usize,
+		remaining: &[u64],
+		undecided: &[Path],
+		next: &mut NextStage,
+		stored: &mut usize,
+	) -> Option<()> {
+		let mut x = vec![0u64; remaining.len()];
+		split(remaining, self.cols[j], 0, &mut x, &mut |alloc: &[u64]| {
+			self.work += undecided.len();
+			let (step, key) = self.lf.after(remaining, alloc);
+			let bucket = next.entry(key).or_default();
+			for (_, &(past, w)) in undecided
+				.iter()
+				.enumerate()
+				.take_while(|(i, _)| !crate::cancel::checkpoint(*i))
+			{
+				*stored +=
+					usize::from(add_to_bucket(bucket, past + step, w + step));
+			}
+			self.work <= self.max_work && *stored <= MAX_STORED
+		});
+		let over = self.work > self.max_work || *stored > MAX_STORED;
+		(!over && !crate::cancel::requested()).then_some(())
+	}
+
+	/// After the last column every path left is one complete table: count
+	/// those no more probable than the observed one.
+	fn count_complete(&mut self, stage: Stage) -> Option<()> {
+		for (_, paths) in stage {
+			for (i, (past, w)) in paths.into_iter().enumerate() {
+				if crate::cancel::checkpoint(i) {
+					return None;
+				}
+				if self.k + past <= self.cut {
+					self.p_total = log_add(self.p_total, w + self.k);
+				}
+			}
+		}
+		Some(())
+	}
 }
 
-/// Exact longest / shortest remaining path through the network, cached per
-/// node (column index, sorted remaining row totals): the largest and smallest
-/// Σ −ln x! over every way to fill the remaining columns.
 /// Cached most / least probable finishes per node, and the work budget:
 /// once spent, `get` stops early and the caller gives up (simulated p).
 #[derive(Default)]
@@ -188,6 +237,10 @@ struct Bounds {
 }
 
 impl Bounds {
+	/// Exact longest / shortest remaining path through the network, cached
+	/// per node (column index, sorted remaining row totals): the largest and
+	/// smallest Σ −ln x! over every way to fill the remaining columns. The
+	/// last column is forced: it takes whatever is left in each row.
 	fn get(
 		&mut self,
 		j: usize,
@@ -202,7 +255,6 @@ impl Bounds {
 		if let Some(&b) = self.map.get(&(j, rows.to_vec())) {
 			return b;
 		}
-		// The last column is forced: it takes whatever is left in each row.
 		if j == cols.len() - 1 {
 			let v = -rows.iter().map(|&x| lf.get(x)).sum::<f64>();
 			self.map.insert((j, rows.to_vec()), (v, v));
@@ -215,11 +267,7 @@ impl Bounds {
 		// fill memory before the budget check: count while listing
 		let room = self.limit.saturating_sub(*work);
 		let listed = split(rows, cols[j], 0, &mut x, &mut |alloc: &[u64]| {
-			let step: f64 = -alloc.iter().map(|&v| lf.get(v)).sum::<f64>();
-			let mut key: Vec<u64> =
-				rows.iter().zip(alloc).map(|(a, b)| a - b).collect();
-			key.sort_unstable();
-			children.push((step, key));
+			children.push(lf.after(rows, alloc));
 			children.len() <= room
 		});
 		*work += children.len();
@@ -402,6 +450,7 @@ fn log_add(x: f64, y: f64) -> f64 {
 struct LnFact(Vec<f64>);
 
 impl LnFact {
+	/// `None` when the person pressed Stop.
 	fn build(n: usize) -> Option<Self> {
 		let mut v = Vec::with_capacity(n + 1);
 		v.push(0.0);
@@ -415,6 +464,15 @@ impl LnFact {
 	}
 	fn get(&self, k: u64) -> f64 {
 		self.0[k as usize]
+	}
+
+	/// Split one column as `alloc` over rows with these totals left: the ln
+	/// weight it adds (−Σ ln x!), and the totals then left, sorted.
+	fn after(&self, remaining: &[u64], alloc: &[u64]) -> (f64, Vec<u64>) {
+		let step = -alloc.iter().map(|&v| self.get(v)).sum::<f64>();
+		let mut key: Vec<u64> = remaining.iter().zip(alloc).map(|(a, b)| a - b).collect();
+		key.sort_unstable();
+		(step, key)
 	}
 }
 

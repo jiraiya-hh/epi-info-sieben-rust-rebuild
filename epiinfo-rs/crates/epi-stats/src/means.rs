@@ -208,6 +208,8 @@ pub struct GroupTests {
 	pub tukey_hsd: Option<Vec<TukeyHsd>>,
 }
 
+/// Tukey's pairwise differences; `None` when the spread within groups is zero
+/// or cannot be estimated.
 fn tukey_hsd(d: &[Descriptives], anova: Anova) -> Option<Vec<TukeyHsd>> {
 	if anova.df_within < 2.0 || anova.ms_within <= 0.0 || !anova.ms_within.is_finite() {
 		return None;
@@ -244,53 +246,72 @@ pub fn compare_without_post_hoc(groups: &[Vec<f64>]) -> Option<GroupTests> {
 	compare_groups(groups, false)
 }
 
+/// The tests of [`compare`] over the groups that have values; `post_hoc` adds
+/// the Tukey pairs, which take longest.
 fn compare_groups(groups: &[Vec<f64>], post_hoc: bool) -> Option<GroupTests> {
 	let groups: Vec<&Vec<f64>> = groups.iter().filter(|g| !g.is_empty()).collect();
-	let k = groups.len();
-	if k < 2 {
+	if groups.len() < 2 {
 		return None;
 	}
 	let d: Vec<Descriptives> = groups.iter().map(|g| describe(g).expect("non-empty")).collect();
+	let anova = one_way_anova(&d);
+	Some(GroupTests {
+		anova,
+		bartlett: bartlett(&d, &anova),
+		kruskal_wallis: kruskal_wallis(&groups, &d),
+		t_tests: (d.len() == 2).then(|| (pooled_t(&d[0], &d[1]), welch_t(&d[0], &d[1]))),
+		tukey_hsd: post_hoc.then(|| tukey_hsd(&d, anova)).flatten(),
+	})
+}
+
+/// One-way analysis of variance from each group's count, mean and variance.
+fn one_way_anova(d: &[Descriptives]) -> Anova {
 	let n_total: f64 = d.iter().map(|x| x.obs).sum();
 	let grand = d.iter().map(|x| x.total).sum::<f64>() / n_total;
-
 	let ss_between: f64 = d.iter().map(|x| x.obs * (x.mean - grand).powi(2)).sum();
 	let ss_within: f64 =
 		d.iter().map(|x| if x.obs > 1.0 { (x.obs - 1.0) * x.variance } else { 0.0 }).sum();
-	let (df_b, df_w) = (k as f64 - 1.0, n_total - k as f64);
-	let (ms_b, ms_w) = (ss_between / df_b, ss_within / df_w);
-	let f = ms_b / ms_w;
-	let anova = Anova {
+	let (df_between, df_within) = (d.len() as f64 - 1.0, n_total - d.len() as f64);
+	let (ms_between, ms_within) = (ss_between / df_between, ss_within / df_within);
+	let f = ms_between / ms_within;
+	Anova {
 		ss_between,
-		df_between: df_b,
-		ms_between: ms_b,
+		df_between,
+		ms_between,
 		ss_within,
-		df_within: df_w,
-		ms_within: ms_w,
+		df_within,
+		ms_within,
 		f,
-		p: f_upper(f, df_b, df_w),
+		p: f_upper(f, df_between, df_within),
 		eta_squared: ss_between / (ss_between + ss_within),
-	};
+	}
+}
 
-	// Bartlett
-	let bartlett_stat = if d.iter().any(|x| x.obs < 2.0) {
+/// Bartlett's test for equal variances ([`GroupTests::bartlett`] says when it
+/// is NaN or infinite).
+fn bartlett(d: &[Descriptives], anova: &Anova) -> Test {
+	let (df_b, df_w) = (anova.df_between, anova.df_within);
+	let statistic = if d.iter().any(|x| x.obs < 2.0) {
 		f64::NAN
 	} else {
 		let sum_inv: f64 = d.iter().map(|x| 1.0 / (x.obs - 1.0)).sum();
 		let sum_log: f64 = d.iter().map(|x| (x.obs - 1.0) * x.variance.ln()).sum();
 		let c = 1.0 + (sum_inv - 1.0 / df_w) / (3.0 * df_b);
-		(df_w * ms_w.ln() - sum_log) / c
+		(df_w * anova.ms_within.ln() - sum_log) / c
 	};
-	let bartlett = Test { statistic: bartlett_stat, df: df_b, p: chi2_sf(bartlett_stat, df_b) };
+	Test { statistic, df: df_b, p: chi2_sf(statistic, df_b) }
+}
 
-	// Kruskal–Wallis with midranks and the tie correction.
+/// Kruskal–Wallis test. Equal values share the middle of their ranks, and the
+/// statistic is corrected for those ties.
+fn kruskal_wallis(groups: &[&Vec<f64>], d: &[Descriptives]) -> Test {
 	let mut all: Vec<(f64, usize)> = groups
 		.iter()
 		.enumerate()
 		.flat_map(|(gi, g)| g.iter().map(move |&x| (x, gi)))
 		.collect();
 	all.sort_by(|a, b| a.0.total_cmp(&b.0));
-	let mut rank_sum = vec![0.0; k];
+	let mut rank_sum = vec![0.0; groups.len()];
 	let mut ties = 0.0;
 	let mut i = 0;
 	while i < all.len() {
@@ -303,44 +324,34 @@ fn compare_groups(groups: &[Vec<f64>], post_hoc: bool) -> Option<GroupTests> {
 		ties += t * t * t - t;
 		i += j;
 	}
-	let h0: f64 = rank_sum.iter().zip(&d).map(|(r, x)| r * r / x.obs).sum::<f64>() * 12.0
-		/ (n_total * (n_total + 1.0))
-		- 3.0 * (n_total + 1.0);
-	let h = h0 / (1.0 - ties / (n_total.powi(3) - n_total));
-	let kruskal_wallis = Test { statistic: h, df: df_b, p: chi2_sf(h, df_b) };
+	let n: f64 = d.iter().map(|x| x.obs).sum();
+	let h0: f64 = rank_sum.iter().zip(d).map(|(r, x)| r * r / x.obs).sum::<f64>() * 12.0
+		/ (n * (n + 1.0))
+		- 3.0 * (n + 1.0);
+	let h = h0 / (1.0 - ties / (n.powi(3) - n));
+	let df = groups.len() as f64 - 1.0;
+	Test { statistic: h, df, p: chi2_sf(h, df) }
+}
 
-	let t_tests = (k == 2).then(|| {
-		let (a, b) = (&d[0], &d[1]);
-		let diff = a.mean - b.mean;
-		// pooled
-		let df = a.obs + b.obs - 2.0;
-		let sp = (((a.obs - 1.0) * a.variance + (b.obs - 1.0) * b.variance) / df).sqrt();
-		let se = sp * (1.0 / a.obs + 1.0 / b.obs).sqrt();
-		let tq = t_quantile_upper(0.025, df);
-		let pooled = TTest {
-			diff,
-			lower: diff - tq * se,
-			upper: diff + tq * se,
-			t: diff / se,
-			df,
-			p: t_two_sided(diff / se, df),
-		};
-		// Welch–Satterthwaite
-		let (va, vb) = (a.variance / a.obs, b.variance / b.obs);
-		let se_u = (va + vb).sqrt();
-		let df_u = (va + vb).powi(2) / (va * va / (a.obs - 1.0) + vb * vb / (b.obs - 1.0));
-		let tq_u = t_quantile_upper(0.025, df_u);
-		let welch = TTest {
-			diff,
-			lower: diff - tq_u * se_u,
-			upper: diff + tq_u * se_u,
-			t: diff / se_u,
-			df: df_u,
-			p: t_two_sided(diff / se_u, df_u),
-		};
-		(pooled, welch)
-	});
+/// Student's t-test of two groups, taking their variances as equal.
+fn pooled_t(a: &Descriptives, b: &Descriptives) -> TTest {
+	let df = a.obs + b.obs - 2.0;
+	let sp = (((a.obs - 1.0) * a.variance + (b.obs - 1.0) * b.variance) / df).sqrt();
+	let se = sp * (1.0 / a.obs + 1.0 / b.obs).sqrt();
+	t_test(a.mean - b.mean, se, df)
+}
 
-	let tukey_hsd = post_hoc.then(|| tukey_hsd(&d, anova)).flatten();
-	Some(GroupTests { anova, bartlett, kruskal_wallis, t_tests, tukey_hsd })
+/// Welch's t-test of two groups: unequal variances, with the
+/// Satterthwaite degrees of freedom.
+fn welch_t(a: &Descriptives, b: &Descriptives) -> TTest {
+	let (va, vb) = (a.variance / a.obs, b.variance / b.obs);
+	let df = (va + vb).powi(2) / (va * va / (a.obs - 1.0) + vb * vb / (b.obs - 1.0));
+	t_test(a.mean - b.mean, (va + vb).sqrt(), df)
+}
+
+/// A difference of means with its 95% limits and two-sided p-value.
+fn t_test(diff: f64, se: f64, df: f64) -> TTest {
+	let tq = t_quantile_upper(0.025, df);
+	let t = diff / se;
+	TTest { diff, lower: diff - tq * se, upper: diff + tq * se, t, df, p: t_two_sided(t, df) }
 }

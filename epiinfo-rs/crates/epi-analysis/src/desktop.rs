@@ -174,6 +174,9 @@ impl Launch {
 			.join(" or ")
 	}
 
+	/// Start the first target that is found: a web or mail address and a document
+	/// open in the computer's own program for them, a program runs with its
+	/// arguments. The next target is tried only when one does not exist.
 	pub fn spawn(&self, base: &std::path::Path) -> io::Result<std::process::Child> {
 		let mut missing = None;
 		for words in &self.targets {

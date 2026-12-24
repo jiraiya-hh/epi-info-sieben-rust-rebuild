@@ -70,6 +70,7 @@ pub fn freq(data: &Dataset, variable: &str, opts: &FreqOptions) -> Result<FreqTa
 	freq_rows(data, variable, opts, 0..data.rows())
 }
 
+/// [`freq`] over some of the records.
 pub(crate) fn freq_rows(
 	data: &Dataset,
 	variable: &str,
@@ -81,7 +82,6 @@ pub(crate) fn freq_rows(
 		data.column(variable).ok_or_else(|| FreqError::NoSuchVariable(variable.into()))?;
 	let key_of = |i: usize| key(&col.data, i);
 
-	// Count distinct values.
 	let mut groups: Vec<(Key, String, u64)> = Vec::new();
 	let mut missing = 0u64;
 	for i in rows {

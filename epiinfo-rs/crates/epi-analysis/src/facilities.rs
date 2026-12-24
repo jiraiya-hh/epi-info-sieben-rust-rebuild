@@ -14,6 +14,8 @@ pub fn read_sites(path: &Path, name_field: Option<&str>) -> Result<Vec<Site>, St
 	read_sites_with_skipped(path, name_field).map(|(sites, _)| sites)
 }
 
+/// The facilities in a CSV file (by its latitude and longitude columns) or in a
+/// map file of points, and how many were left out for an impossible place.
 pub fn read_sites_with_skipped(
 	path: &Path,
 	name_field: Option<&str>,

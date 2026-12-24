@@ -382,6 +382,7 @@ impl Parser {
 		Ok(Stmt::KmSurvival(KmSurvivalSpec { time, group, status, failure, weight, out }))
 	}
 
+	/// TABLE1 variables [BY group] [STATISTIC=MEDIAN] [PVALUE].
 	pub(super) fn parse_table1(&mut self) -> Result<Stmt, ParseError> {
 		let line = self.line();
 		let mut vars = Vec::new();

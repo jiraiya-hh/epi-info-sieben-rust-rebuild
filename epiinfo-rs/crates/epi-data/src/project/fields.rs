@@ -99,6 +99,9 @@ impl Project {
 		Ok((f, related_id))
 	}
 
+	/// Add a field to a page, with its data column and its lists. A new field without
+	/// a position goes below the page's last one; `restore` puts a deleted field
+	/// back with its old tab order and links.
 	pub(super) fn create_field(
 		&self,
 		form: &str,
@@ -291,17 +294,13 @@ impl Project {
 		let table = grid_table(&form, f.page_id, &def.name);
 		let tx = self.db.begin()?;
 		self.db.exec("DELETE FROM metaGridColumns WHERE FieldId = ?1", &vals![field_id])?;
-		for (pos, (n, t)) in [
+		for (n, t) in [
 			("UniqueRowId", 28i64),
 			("RECSTATUS", 22),
 			("FKEY", 24),
 			("GlobalRecordId", 26),
-		]
-		.iter()
-		.enumerate()
-		{
-			self.db.exec("INSERT INTO metaGridColumns (Name, Position, IsReadOnly, FieldId, FieldTypeId, IsUniqueField) VALUES (?1, ?2, 1, ?3, ?4, ?5)", &vals![*n, if *n == "RECSTATUS" { 1i64 } else { 0 }, field_id, *t, *n == "GlobalRecordId"])?;
-			let _ = pos;
+		] {
+			self.db.exec("INSERT INTO metaGridColumns (Name, Position, IsReadOnly, FieldId, FieldTypeId, IsUniqueField) VALUES (?1, ?2, 1, ?3, ?4, ?5)", &vals![n, if n == "RECSTATUS" { 1i64 } else { 0 }, field_id, t, n == "GlobalRecordId"])?;
 		}
 		for (k, c) in def.grid.iter().enumerate() {
 			let (src, col) = if c.kind == FieldType::LegalValues {

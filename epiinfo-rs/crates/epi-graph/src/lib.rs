@@ -494,7 +494,6 @@ fn x_labels(o: &mut String, f: &Frame, p: &Palette, labels: &[String], slot: f64
 	}
 }
 
-/// Draw the chart as a standalone SVG document.
 /// Uniform map scale and translation in screen pixels. Y increases downward.
 pub struct MapView {
 	scale: f64,
@@ -783,6 +782,7 @@ fn draw_map(
 	}
 }
 
+/// Draw the chart as a standalone SVG document.
 pub fn svg(c: &Chart, theme: Theme, width: f64, height: f64) -> String {
 	let p = if theme == Theme::Dark { &DARK } else { &LIGHT };
 	let mut o = String::new();

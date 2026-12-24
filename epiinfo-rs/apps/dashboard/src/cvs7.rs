@@ -492,16 +492,7 @@ fn elapsed(rule: Node) -> Option<Recode> {
 /// .NET ticks (100 ns since 1 Jan 0001) as YYYY-MM-DD.
 fn ticks_date(t: &str) -> Option<String> {
 	let days = t.parse::<i64>().ok()? / 864_000_000_000 - 719_162;
-	// days since 1970-01-01 to a civil date (Howard Hinnant's method)
-	let z = days + 719_468;
-	let era = z.div_euclid(146_097);
-	let doe = z - era * 146_097;
-	let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-	let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-	let mp = (5 * doy + 2) / 153;
-	let d = doy - (153 * mp + 2) / 5 + 1;
-	let m = if mp < 10 { mp + 3 } else { mp - 9 };
-	let y = yoe + era * 400 + i64::from(m <= 2);
+	let (y, m, d) = epi_data::date::Date { days: days.try_into().ok()? }.ymd();
 	Some(format!("{y:04}-{m:02}-{d:02}"))
 }
 

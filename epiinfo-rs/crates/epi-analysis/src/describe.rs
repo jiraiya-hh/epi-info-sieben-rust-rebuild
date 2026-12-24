@@ -11,6 +11,9 @@ const TABLES: &[(&str, &[&str])] = &[
 	("Dates", &["Earliest", "Latest", "Median", "Unique"]),
 ];
 
+/// DESCRIBE: one small table for each kind of variable (numbers, text, yes/no,
+/// dates), each variable once or once for every value of `by`. No variables, or
+/// `*`, means all of them.
 pub fn describe(
 	data: &Dataset,
 	vars: &[String],

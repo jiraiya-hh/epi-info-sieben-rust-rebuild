@@ -416,6 +416,7 @@ impl Project {
 		Ok(())
 	}
 
+	/// Copy another project's pages, fields and rules into a new, empty form.
 	fn copy_design(&self, other: &Project, from: &Form, to: &Form) -> Result<(), DataError> {
 		self.copy_properties(
 			other,
@@ -532,6 +533,11 @@ impl Project {
 		Ok(())
 	}
 
+	/// Bring another copy's records into a form. Fields and grids that do not match
+	/// are left out and named, and a record whose unique value is already used here
+	/// is listed as a clash, not written. `rules` says what to do with new and
+	/// matching records; without rules (`update`), a newer copy of a record here
+	/// replaces it.
 	fn merge_form(
 		&self,
 		to: &Form,

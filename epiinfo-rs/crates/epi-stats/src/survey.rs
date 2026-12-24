@@ -229,6 +229,8 @@ pub struct TwoByTwoSurvey {
 	pub risk_difference: Option<Estimate>,
 }
 
+/// Weighted 2 x 2 table with design-based limits. The ratios are left out when a
+/// cell they need is zero.
 pub fn two_by_two(
 	exposed: &[Option<bool>],
 	ill: &[Option<bool>],

@@ -48,19 +48,26 @@ impl Val {
 	}
 }
 
-macro_rules! from {
-	($t:ty, $e:expr) => {
-		impl From<$t> for Val {
-			fn from(v: $t) -> Val {
-				$e(v)
-			}
-		}
-	};
+impl From<i64> for Val {
+	fn from(v: i64) -> Val {
+		Val::Int(v)
+	}
 }
-from!(i64, Val::Int);
-from!(f64, Val::Real);
-from!(String, Val::Text);
-from!(Vec<u8>, Val::Blob);
+impl From<f64> for Val {
+	fn from(v: f64) -> Val {
+		Val::Real(v)
+	}
+}
+impl From<String> for Val {
+	fn from(v: String) -> Val {
+		Val::Text(v)
+	}
+}
+impl From<Vec<u8>> for Val {
+	fn from(v: Vec<u8>) -> Val {
+		Val::Blob(v)
+	}
+}
 impl From<&str> for Val {
 	fn from(v: &str) -> Val {
 		Val::Text(v.to_string())

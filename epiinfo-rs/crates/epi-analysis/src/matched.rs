@@ -104,6 +104,8 @@ fn mantel_haenszel(sets: &[MatchSet]) -> Option<(f64, Option<(f64, f64)>)> {
 /// Why a matched odds ratio has no value.
 pub(crate) const ONE_WAY: &str = "cannot be calculated (the matched sets all point one way)";
 
+/// MATCH: matched case-control analysis. Records are put into sets by the
+/// `match_vars`; one with any variable missing is left out and counted.
 pub fn match_analysis(
 	data: &Dataset,
 	exposure: &str,

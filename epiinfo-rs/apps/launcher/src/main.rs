@@ -740,9 +740,7 @@ fn footer_frame(ctx: &egui::Context) -> egui::Frame {
 }
 
 fn main() -> eframe::Result {
-	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
-	// a stop on a bug is written to logs/launcher.log in the settings folder
 	epi_ui::crash::install("launcher");
 	let mut args = std::env::args().skip(1);
 	let (mut shot, mut theme, mut credits) = (None, None, false);
@@ -754,13 +752,7 @@ fn main() -> eframe::Result {
 			"--credits" => credits = true,
 			"--about" => about = true,
 			"--options" => prefs = true,
-			"--theme" => {
-				theme = match args.next().as_deref() {
-					Some("light") => Some(egui::ThemePreference::Light),
-					Some("dark") => Some(egui::ThemePreference::Dark),
-					_ => None,
-				}
-			}
+			"--theme" => theme = epi_ui::fonts::theme_option(args.next().as_deref()),
 			_ => {}
 		}
 	}

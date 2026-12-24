@@ -219,22 +219,28 @@ impl Project {
 		Ok(total)
 	}
 
+	/// Add to the plan everything that goes with these records: their grid rows, the
+	/// records of related forms, children first as Epi Info does, then their own
+	/// rows. `visited` holds the (form, record) pairs done, so forms that link in a
+	/// circle end, and a form linked from two others is followed from both.
 	pub(super) fn cascade_collect(
 		&self,
 		form: &Form,
 		parent_ids: &[String],
 		plan: &mut CascadePlan,
-		visited: &mut std::collections::HashSet<String>,
+		visited: &mut std::collections::HashSet<(String, String)>,
 	) -> Result<(), DataError> {
+		let name = form.name.to_ascii_lowercase();
+		let parent_ids: Vec<String> = parent_ids
+			.iter()
+			.filter(|id| visited.insert((name.clone(), id.to_string())))
+			.cloned()
+			.collect();
 		if parent_ids.is_empty() {
-			return Ok(());
-		}
-		if !visited.insert(form.name.to_ascii_lowercase()) {
 			return Ok(());
 		}
 		let text: Vec<Val> = parent_ids.iter().map(|s| Val::Text(s.clone())).collect();
 
-		// grid rows belong to this form (FKEY), and go with its records
 		for g in form.fields.iter().filter(|f| f.def.kind == FieldType::Grid) {
 			let table = grid_table(form, g.page_id, &g.def.name);
 			if let Some(actual) = self.db.table(&table)? {
@@ -248,7 +254,6 @@ impl Project {
 			}
 		}
 
-		// related forms, children first, as Epi Info's cascade does
 		for f in form.fields.iter().filter(|f| f.def.kind == FieldType::Related) {
 			let Some(child_name) =
 				f.def.related.as_deref().filter(|n| !n.trim().is_empty())
@@ -266,7 +271,6 @@ impl Project {
 			self.cascade_collect(&child, &child_ids, plan, visited)?;
 		}
 
-		// this form's page tables and base table (GlobalRecordId)
 		for page in &form.pages {
 			let table = form.page_table(page.page_id);
 			if let Some(actual) = self.db.table(&table)? {

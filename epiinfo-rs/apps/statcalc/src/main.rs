@@ -229,9 +229,7 @@ fn calculator_list(ui: &mut egui::Ui, current: &mut Calculator) {
 }
 
 fn main() -> eframe::Result {
-	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
-	// a stop on a bug is written to logs/statcalc.log in the settings folder
 	epi_ui::crash::install("statcalc");
 	let mut args = std::env::args().skip(1);
 	let mut shot = None;
@@ -250,13 +248,7 @@ fn main() -> eframe::Result {
 			"--font-sample" => font_sample = true,
 			"--result-menu-example" => result_menu_example = true,
 			// --theme light|dark: force a theme (for screenshots).
-			"--theme" => {
-				theme = match args.next().as_deref() {
-					Some("light") => Some(egui::ThemePreference::Light),
-					Some("dark") => Some(egui::ThemePreference::Dark),
-					_ => None,
-				}
-			}
+			"--theme" => theme = epi_ui::fonts::theme_option(args.next().as_deref()),
 			// --open <n>: start on the n-th calculator in the menu (1-8).
 			"--open" => {
 				start = args.next().and_then(|n| n.parse::<usize>().ok()).and_then(

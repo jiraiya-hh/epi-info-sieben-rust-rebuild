@@ -391,6 +391,47 @@ fn related_forms() {
 	assert_eq!(fk, vec![Some(a.clone()), Some(a), Some(b)]);
 }
 
+/// Visits can be reached from a household and from its members: deleting the
+/// household takes the visits of both, and those of other households stay.
+#[test]
+fn delete_follows_a_form_linked_from_two_others() {
+	let path = tmp("two_links.db");
+	let mut p = Project::create(&path, "Survey").unwrap();
+	for name in ["Household", "Members", "Visits"] {
+		let f = p.add_form(name).unwrap();
+		p.add_field(name, f.pages[0].page_id, &field("Note", FieldType::Text)).unwrap();
+	}
+	for (from, to) in [("Household", "Members"), ("Household", "Visits"), ("Members", "Visits")]
+	{
+		let page = p.form(from).unwrap().pages[0].page_id;
+		let mut link = field(&format!("To{to}"), FieldType::Related);
+		link.related = Some(to.into());
+		p.add_field(from, page, &link).unwrap();
+	}
+	let mut add = |form: &str, parent: Option<&str>| {
+		let f = p.form(form).unwrap();
+		let id = p.save(&f, None, &[v("Note", FieldValue::Text("x".into()))]).unwrap();
+		if let Some(parent) = parent {
+			p.set_parent(&f, &id, parent).unwrap();
+		}
+		id
+	};
+	let home = add("Household", None);
+	let member = add("Members", Some(&home));
+	add("Visits", Some(&home));
+	add("Visits", Some(&member));
+	let other = add("Household", None);
+	add("Visits", Some(&other));
+
+	let household = p.form("Household").unwrap();
+	let plan = p.cascade_plan(&household, &[1]).unwrap();
+	assert_eq!((plan.records, plan.related), (1, 3));
+	p.cascade_execute(&plan).unwrap();
+	assert_eq!(p.children("Visits", &home).unwrap(), 0);
+	assert_eq!(p.children("Visits", &member).unwrap(), 0);
+	assert_eq!(p.children("Visits", &other).unwrap(), 1);
+}
+
 /// Several people entering at once (PostgreSQL only): every record is kept
 /// and gets its own number.
 #[test]

@@ -231,6 +231,7 @@ impl Project {
 		Ok(form)
 	}
 
+	/// Read a form's design: its paper, pages and fields.
 	pub(super) fn load_form(&self, name: &str) -> Result<Form, DataError> {
 		let view_id = self.view_id(name)?;
 		let setup = self.db.rows(

@@ -752,9 +752,7 @@ fn detects_read_file_extensions() {
 }
 
 fn main() -> eframe::Result {
-	// portable (portable.txt beside the program): everything in Data/
 	let portable = epi_ui::portable::setup();
-	// a stop on a bug is written to logs/analysis.log in the settings folder
 	epi_ui::crash::install("analysis");
 	let mut args = std::env::args().skip(1);
 	let mut history_example = false;
@@ -767,13 +765,7 @@ fn main() -> eframe::Result {
 			"--dialog" => dialog = args.next(),
 			"--save-output" => save_output = true,
 			"--screenshot" => shot = args.next().map(PathBuf::from),
-			"--theme" => {
-				theme = match args.next().as_deref() {
-					Some("light") => Some(egui::ThemePreference::Light),
-					Some("dark") => Some(egui::ThemePreference::Dark),
-					_ => None,
-				}
-			}
+			"--theme" => theme = epi_ui::fonts::theme_option(args.next().as_deref()),
 			f => file = Some(PathBuf::from(f)),
 		}
 	}

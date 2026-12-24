@@ -772,6 +772,8 @@ pub fn table(g: &Graph) -> String {
 
 pub use epi_stats::anthstat::curves::{indicators, size_axis, REFERENCES};
 
+/// One child's visits over the percentile curves of a growth reference, and a
+/// note with how many visits were plotted and how many could not be.
 pub fn growth_chart(
 	data: &Dataset,
 	spec: &crate::program::parser::GraphSpec,

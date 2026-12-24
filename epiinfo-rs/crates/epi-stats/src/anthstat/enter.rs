@@ -12,6 +12,8 @@ pub fn percentile(z: f64) -> Option<f64> {
 	})
 }
 
+/// A z-score as Enter's check code asks for it, with Epi Info's names for the
+/// references and measures. `None` for a name or an age that is not in them.
 pub fn score(
 	reference: &str,
 	metric: &str,

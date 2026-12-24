@@ -76,6 +76,8 @@ fn csv_line(cells: &[String]) -> String {
 		.join(",")
 }
 
+/// The files DELETE FILE names. A wildcard needs a fixed extension, and nothing is
+/// chosen when any match is a folder or the open data source.
 pub(super) fn files(
 	base: &Path,
 	pattern: &str,

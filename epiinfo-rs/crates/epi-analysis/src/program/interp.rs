@@ -495,6 +495,9 @@ impl Session {
 		}
 	}
 
+	/// Run a program's statements in order until QUIT, an error or Stop. The
+	/// outermost run also tells the window how far it is and which part of the
+	/// output belongs to which command.
 	fn run_statements(&mut self, program: &[Located]) -> Result<(), RunError> {
 		let top_level = self.depth == 0;
 		if top_level {
@@ -767,6 +770,7 @@ impl Session {
 		result
 	}
 
+	/// Run one command. `mask` says which records an ASSIGN inside IF may change.
 	fn exec_statement(&mut self, s: &Located, mask: &[bool]) -> Result<(), RunError> {
 		use Stmt::*;
 		let line = s.line;
@@ -870,6 +874,7 @@ impl Session {
 		Ok(())
 	}
 
+	/// The commands of [`Self::exec_statement`] that work on the whole dataset.
 	fn exec_dataset_statement(&mut self, s: &Located) -> Result<(), RunError> {
 		use Stmt::*;
 		let line = s.line;

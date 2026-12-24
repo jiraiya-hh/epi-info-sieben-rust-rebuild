@@ -24,6 +24,10 @@ impl Project {
 		server_outcome(self.send_with_commit(preview, password, backup, |tx| tx.commit()))
 	}
 
+	/// Send what the person saw in the preview, in one server transaction, after a
+	/// backup. If either side changed since the preview, nothing is sent. What will
+	/// be written is recorded here first, so a lost connection can be sorted out
+	/// later ([`prepare`]). Tests pass their own `commit` to make it fail.
 	pub(super) fn send_with_commit(
 		&self,
 		preview: &SendPreview,
@@ -143,6 +147,9 @@ fn prepare(
 	Ok(attempted)
 }
 
+/// After the server has committed: record the version both sides now agree on. A
+/// conflict keeps its old one and is marked to be checked; a conflict settled at
+/// the base is taken over here, unless the record has changed since.
 fn confirm(
 	project: &Project,
 	form: &Form,

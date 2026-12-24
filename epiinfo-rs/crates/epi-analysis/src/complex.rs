@@ -67,6 +67,8 @@ fn index_of(keys: &mut Vec<Key>, k: Key) -> usize {
 	})
 }
 
+/// The records that take part, with their weights, strata and clusters numbered
+/// from 0. A record with any of these missing is left out and counted.
 fn build(data: &Dataset, spec: &SurveySpec) -> Result<Built, SurveyError> {
 	let col = |n: &str| data.column(n).ok_or_else(|| SurveyError::NoSuchVariable(n.into()));
 	let pc = col(&spec.psu)?;
@@ -204,6 +206,8 @@ pub struct CsTables {
 	pub design: DesignInfo,
 }
 
+/// CSTABLES: weighted row and column percentages with design-based limits, and
+/// the risk measures when the table is 2 x 2.
 pub fn cs_tables(
 	data: &Dataset,
 	exposure: &str,
@@ -276,6 +280,8 @@ pub struct CsMeans {
 	pub design: DesignInfo,
 }
 
+/// CSMEANS: the weighted mean with design-based limits, for all records and for
+/// each value of `by`, and the difference when there are two.
 pub fn cs_means(
 	data: &Dataset,
 	var: &str,

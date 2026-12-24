@@ -145,8 +145,6 @@ pub fn grid_problem(def: &epi_data::project::FieldDef, text: &str) -> Option<Str
 	None
 }
 
-/// Turn the buffer into values, checking each field. Errors are per field
-/// (index into `form.fields`, message).
 /// Turn the buffer into values, checking each field (errors per field:
 /// index into `form.fields`, message). Hidden fields are saved empty and
 /// not checked.

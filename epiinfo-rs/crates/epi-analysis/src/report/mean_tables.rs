@@ -242,6 +242,7 @@ pub fn paired_ttest(paired: &PairedMeans) -> String {
 	o
 }
 
+/// MEANS as text: the summary, the quartiles and the tests between groups.
 pub fn means(m: &MeansResult) -> String {
 	let mut o = String::new();
 	let w =

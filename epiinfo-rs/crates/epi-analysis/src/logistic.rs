@@ -64,6 +64,8 @@ pub fn logistic_matched(
 	fit(data, outcome, terms, Some(match_var), None, confidence, true)
 }
 
+/// Logistic regression of an outcome on terms; conditional on matched sets when
+/// `match_var` is given.
 fn fit(
 	data: &epi_data::Dataset,
 	outcome: &str,

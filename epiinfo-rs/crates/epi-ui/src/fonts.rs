@@ -369,6 +369,16 @@ const THEMES: [(&str, egui::ThemePreference); 3] = [
 	("auto", egui::ThemePreference::System),
 ];
 
+/// The value of a program's `--theme` option: light or dark; anything else
+/// leaves the person's own choice.
+pub fn theme_option(value: Option<&str>) -> Option<egui::ThemePreference> {
+	match value {
+		Some("light") => Some(egui::ThemePreference::Light),
+		Some("dark") => Some(egui::ThemePreference::Dark),
+		_ => None,
+	}
+}
+
 /// Apply the shared Display choice unless this launch specifies a theme.
 pub fn load_theme(ctx: &egui::Context, override_theme: Option<egui::ThemePreference>) {
 	let theme = override_theme.or_else(|| {

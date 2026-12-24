@@ -156,6 +156,9 @@ pub fn is_empty_row(mut missing: impl Iterator<Item = bool>) -> bool {
 	missing.all(std::convert::identity)
 }
 
+/// The data rows of a sheet under its heading row (`expected` are the headings
+/// of the files before it). Empty rows, titles, repeated headings and totals are
+/// left out and counted or named; cells under no heading are kept as `extra`.
 pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 	let empty_rows = rows
 		.iter()

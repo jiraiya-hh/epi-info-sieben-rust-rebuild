@@ -183,6 +183,8 @@ pub struct StratifiedTables {
 	pub strata_missing: u64,
 }
 
+/// TABLES with STRATAVAR: one table for each stratum, all with the same rows and
+/// columns so that they can be combined.
 pub fn crosstab_strata(
 	data: &Dataset,
 	exposure: &str,

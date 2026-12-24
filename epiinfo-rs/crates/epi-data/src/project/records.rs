@@ -64,6 +64,8 @@ impl Project {
 		tx.commit()
 	}
 
+	/// Replace a record's rows of a grid. All are checked first: one wrong cell
+	/// changes nothing. Empty rows are not kept.
 	pub(super) fn write_grid(
 		&self,
 		form: &Form,
@@ -205,6 +207,8 @@ impl Project {
 		Ok((gid, records))
 	}
 
+	/// Save a record, new when `global_id` is `None`, and return its ID. Values are
+	/// checked first, and a unique value must not be in another record.
 	pub(super) fn write_record(
 		&self,
 		form: &Form,

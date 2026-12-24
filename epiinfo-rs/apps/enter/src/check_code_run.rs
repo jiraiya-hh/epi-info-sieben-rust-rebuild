@@ -5,32 +5,27 @@ use super::*;
 impl App {
 	/// Epi Info's check code: run the blocks for what happened since the
 	/// last frame (a form, record or page opened; the cursor left a field;
-	/// a box or list was chosen), then do what they asked.
+	/// a box or list was chosen), then do what they asked. A message is
+	/// modal: nothing runs until OK, and then the GOTO that came with it.
+	/// What happened is remembered before the blocks' wishes are carried
+	/// out, because those may pause for a match or an external program.
 	pub(super) fn cc_events(&mut self, ctx: &egui::Context) {
-		// Find, a confirmation or the designer only cover the record for a
-		// while: coming back is not a new record, so nothing re-runs
-		let entering = self.mode == Mode::Enter
-			&& self.find.is_none()
-			&& self.confirm.is_none()
-			&& self.duplicates.is_empty();
+		let entering = self.cc_entering();
 		let Some(e) = self.entry.as_mut().filter(|e| entering && !e.cc.blocks.is_empty())
 		else {
 			self.cc_focus = None;
 			return;
 		};
-		// a message is open: it is modal, nothing else runs until OK
 		if !self.cc_dialogs.is_empty() {
 			return;
 		}
-		// after OK: the GOTO that came with the message
 		if let Some(t) = self.cc_goto.take() {
 			e.cc_out.goto = Some(t);
 		}
 		let prev = self.cc_key;
-		// a form opened since: its Form Before runs (each Entry starts with
-		// a fresh number, so any change of form or project shows here)
-		let opened = self.cc_form_seen != Some(e.opened);
-		let form_changed = opened;
+		// `opened` is a fresh number for each Entry, so a change of form or
+		// project shows here
+		let form_changed = self.cc_form_seen != Some(e.opened);
 		let record_changed = prev.is_none_or(|k| k.0 != e.shown);
 		let n = e.form.fields.len();
 		let focused = ctx.memory(|m| m.focused());
@@ -47,19 +42,31 @@ impl App {
 			let entered = now.filter(|&b| Some(b) != self.cc_focus);
 			cc_moved(e, prev.map(|k| k.1), left, chosen, entered);
 		}
-		// after a GOTO, the field counts only once the cursor is really in it
-		match self.cc_wait {
-			Some(w) if now == Some(w) => {
-				self.cc_wait = None;
-				self.cc_focus = now;
-			}
-			Some(_) => self.cc_focus = None,
-			None => self.cc_focus = now,
-		}
-		// Remember the event before pausing for a match or external program.
 		self.cc_key = Some((e.shown, e.page));
 		self.cc_form_seen = Some(e.opened);
+		self.cc_follow_cursor(now);
 		self.cc_apply(ctx);
+	}
+
+	/// Is a record being entered? Find, a confirmation or the list of
+	/// duplicates only cover the record for a while: coming back is not a new
+	/// record, so nothing runs again.
+	fn cc_entering(&self) -> bool {
+		self.mode == Mode::Enter
+			&& self.find.is_none()
+			&& self.confirm.is_none()
+			&& self.duplicates.is_empty()
+	}
+
+	/// Remember which field has the cursor. After a GOTO, the field counts
+	/// only once the cursor is really in it.
+	fn cc_follow_cursor(&mut self, now: Option<usize>) {
+		if self.cc_wait.is_some() && self.cc_wait != now {
+			self.cc_focus = None;
+			return;
+		}
+		self.cc_wait = None;
+		self.cc_focus = now;
 	}
 
 	/// Do what the check code asked for: messages, sounds, searches,

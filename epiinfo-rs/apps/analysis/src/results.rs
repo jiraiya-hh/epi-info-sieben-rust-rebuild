@@ -187,13 +187,13 @@ pre {{ white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4 }}</style>
 	Ok(page.into_temp_path())
 }
 
-/// The output as a standalone web page: results, graphs (light theme) and
-/// the program at the end.
 /// On paper: a table, a listing or a graph is kept whole on one page when it
 /// fits; a heading or a "Ran lines" note stays with what follows it; the
 /// hidden plain-text copies and the program are left off.
 pub(super) const PRINT_CSS: &str = "@media print {\n  body { background:#fff; max-width:none; margin:0; padding:0; }\n  pre { overflow:visible; white-space:pre-wrap; }\n  pre, table, figure, .out, tr { break-inside:avoid; page-break-inside:avoid; }\n  h1, h2, h3, h4, .note { break-after:avoid; page-break-after:avoid; }\n  figure svg { max-height:23cm; }\n  details { display:none; }\n}\n";
 
+/// The output as a standalone web page: results, graphs (light theme) and
+/// the program at the end.
 pub(super) fn output_html(
 	title: &str,
 	blocks: &[Block],

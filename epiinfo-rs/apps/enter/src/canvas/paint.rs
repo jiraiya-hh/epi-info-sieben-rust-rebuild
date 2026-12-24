@@ -178,8 +178,6 @@ pub(super) fn picture_ink(page: Rect, background: Option<&Background>) -> Vec<Re
 	ink
 }
 
-/// A group box: a frame with its title on the top edge, as Windows draws
-/// Epi Info 7's GroupBox.
 /// An ARGB colour as Epi Info 7 writes it for a group ("ff228b22", as its
 /// check code assigns, or a .NET ARGB number).
 pub(crate) fn argb(text: &str) -> Option<u32> {
@@ -192,6 +190,8 @@ pub(super) fn fill_of(c: u32) -> Color32 {
 	Color32::from_rgba_unmultiplied(r, g, b, a)
 }
 
+/// A group box: a frame with its title on the top edge, as Windows draws
+/// Epi Info 7's GroupBox.
 pub(super) fn paint_group(ui: &Ui, rect: Rect, def: &FieldDef, selected: bool, fill: Option<u32>) {
 	let font = title_font(def);
 	let title = &def.prompt;

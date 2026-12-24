@@ -97,6 +97,8 @@ fn within_exact_budget(strata: &[TwoByTwo]) -> bool {
 	true
 }
 
+/// Mantel-Haenszel summary over the strata. The exact statistics are slow, so
+/// each kind is worked out only when asked for.
 fn analyze_with(
 	strata: &[TwoByTwo],
 	confidence: f64,

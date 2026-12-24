@@ -45,26 +45,66 @@ pub(super) fn long(
 	Ok(out)
 }
 
+/// The columns' values in one column: for each record, one value of every
+/// column in turn. Columns of different kinds are refused.
 fn interleave(columns: &[&Column], rows: usize) -> Result<ColumnData, String> {
-	macro_rules! gather {
-		($kind:ident) => {{
-			let mut values = Vec::with_capacity(columns.len());
-			for col in columns {
-				let ColumnData::$kind(v) = &col.data else {
-					return Err(format!("RESHAPE LONG variables have mixed types: {} and {}", columns[0].name, col.name));
-				};
-				values.push(v);
-			}
-			ColumnData::$kind((0..rows).flat_map(|row| values.iter().map(move |v| v[row].as_ref().cloned())).collect())
-		}};
-	}
+	use ColumnData::{Date, DateTime, Number, Text, YesNo};
 	Ok(match columns[0].data {
-		ColumnData::Text(_) => gather!(Text),
-		ColumnData::Number(_) => gather!(Number),
-		ColumnData::YesNo(_) => gather!(YesNo),
-		ColumnData::Date(_) => gather!(Date),
-		ColumnData::DateTime(_) => gather!(DateTime),
+		Text(_) => {
+			Text(gather(
+				columns,
+				rows,
+				|d| if let Text(v) = d { Some(v) } else { None },
+			)?)
+		}
+		Number(_) => Number(gather(columns, rows, |d| {
+			if let Number(v) = d {
+				Some(v)
+			} else {
+				None
+			}
+		})?),
+		YesNo(_) => {
+			YesNo(gather(
+				columns,
+				rows,
+				|d| if let YesNo(v) = d { Some(v) } else { None },
+			)?)
+		}
+		Date(_) => {
+			Date(gather(
+				columns,
+				rows,
+				|d| if let Date(v) = d { Some(v) } else { None },
+			)?)
+		}
+		DateTime(_) => DateTime(gather(columns, rows, |d| {
+			if let DateTime(v) = d {
+				Some(v)
+			} else {
+				None
+			}
+		})?),
 	})
+}
+
+/// [`interleave`] for one kind of value. `values_of` gives a column's values,
+/// or `None` when the column is of another kind.
+fn gather<T: Clone>(
+	columns: &[&Column],
+	rows: usize,
+	values_of: fn(&ColumnData) -> Option<&Vec<Option<T>>>,
+) -> Result<Vec<Option<T>>, String> {
+	let mut values = Vec::with_capacity(columns.len());
+	for col in columns {
+		values.push(values_of(&col.data).ok_or_else(|| {
+			format!(
+				"RESHAPE LONG variables have mixed types: {} and {}",
+				columns[0].name, col.name
+			)
+		})?);
+	}
+	Ok((0..rows).flat_map(|row| values.iter().map(move |v| v[row].clone())).collect())
 }
 
 fn key(col: &Column, row: usize) -> Option<String> {
@@ -96,6 +136,9 @@ fn wide_name(value: &str, level: &str) -> String {
 		.collect()
 }
 
+/// RESHAPE WIDE: one record for each `id`, with a column of `value` for each
+/// value of `by`. Two records for the same id and `by` are an error, since one
+/// would be lost.
 pub(super) fn wide(data: &Dataset, value: &str, by: &str, id: &str) -> Result<Dataset, String> {
 	let (value, by, id) = (field(data, value)?, field(data, by)?, field(data, id)?);
 	if value.name == by.name || value.name == id.name || by.name == id.name {

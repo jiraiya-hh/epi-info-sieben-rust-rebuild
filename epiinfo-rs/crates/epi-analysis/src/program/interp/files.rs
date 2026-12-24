@@ -201,6 +201,9 @@ impl Session {
 		Ok(())
 	}
 
+	/// READ of several files as one table. A result this program wrote earlier is
+	/// never read as one more input, and a file it will write later into the same
+	/// folder stops it: those records would be counted twice.
 	pub(super) fn cmd_read_stack(
 		&mut self,
 		line: usize,
@@ -602,6 +605,8 @@ impl Session {
 		Ok(())
 	}
 
+	/// KEEP and DROP: `patterns` are names or wildcards (`Symptom*`). Groups lose
+	/// the members that are gone.
 	pub(super) fn cmd_select_columns(
 		&mut self,
 		line: usize,
@@ -772,6 +777,8 @@ impl Session {
 		Ok(())
 	}
 
+	/// CLEANNAMES: rename every variable in one style, also in the groups
+	/// and the hidden list, and show the old and new names.
 	pub(super) fn cmd_clean_names(
 		&mut self,
 		line: usize,

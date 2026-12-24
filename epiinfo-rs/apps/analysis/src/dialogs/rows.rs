@@ -184,7 +184,6 @@ pub(super) fn survival_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	weight_row(ui, "s-weight", &mut d.weight, vars);
 }
 
-/// Graph dialog: its rows.
 /// Which weekday weekly bars start on, so that they are epi weeks.
 fn week_start_row(ui: &mut egui::Ui, start: &mut &'static str) {
 	const STARTS: [(&str, &str); 3] = [
@@ -202,6 +201,7 @@ fn week_start_row(ui: &mut egui::Ui, start: &mut &'static str) {
 	ui.end_row();
 }
 
+/// Graph dialog: its rows.
 pub(super) fn graph_rows(ui: &mut egui::Ui, d: &mut GraphD, vars: &Vars) {
 	ui.label(tr("Type"));
 	egui::ComboBox::from_id_salt("g-type").selected_text(d.kind).show_ui(ui, |ui| {

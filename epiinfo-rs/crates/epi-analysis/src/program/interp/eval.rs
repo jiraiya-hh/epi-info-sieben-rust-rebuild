@@ -310,6 +310,8 @@ pub fn eval_with_notes(
 	})
 }
 
+/// One operator on two values. A comparison with a missing value is false;
+/// arithmetic with one is missing. Dates subtract to days.
 pub(super) fn binary(op: BinOp, a: Val, b: Val) -> Result<Val, String> {
 	use BinOp::*;
 	Ok(match op {

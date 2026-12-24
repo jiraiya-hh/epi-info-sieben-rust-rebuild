@@ -92,8 +92,6 @@ impl App {
 		});
 	}
 
-	/// Bring in another copy's records: a backup first, then the merge,
-	/// then what happened, form by form.
 	/// Bring in records from another copy: first show what would happen.
 	pub(super) fn merge_from(&mut self, from: &Path) {
 		if !self.save_current() {

@@ -315,6 +315,8 @@ pub(super) fn floor_date(date: Date, unit: &str, first: f64) -> Option<Date> {
 	}
 }
 
+/// The date functions Epi Info 7 lacks: DMY, MDY and YMD, FLOORDATE, ADDMONTHS,
+/// WEEKDAY and QUARTER. `None` when the function is none of these.
 pub(super) fn call_calendar(c: &Call) -> Result<Option<Val>, String> {
 	let (f, a) = (c.f, c.a);
 	if let Some(order) = DateOrder::from_name(&f.to_ascii_lowercase()) {

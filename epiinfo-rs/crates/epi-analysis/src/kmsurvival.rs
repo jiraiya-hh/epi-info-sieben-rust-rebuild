@@ -73,6 +73,9 @@ pub(crate) fn is_failure(c: &epi_data::Column, row: usize, failure: &str) -> boo
 	}
 }
 
+/// Kaplan-Meier survival for each group, and the tests between groups. A record
+/// with the time, status or group missing is left out and counted; `failure` is
+/// the status value of the event, and every other value is censored.
 pub fn kmsurvival(
 	data: &Dataset,
 	time: &str,

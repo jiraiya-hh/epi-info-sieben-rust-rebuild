@@ -17,6 +17,9 @@ impl Project {
 		server_outcome(self.update_form_from_server(password, backup))
 	}
 
+	/// Give the local copy the server's form design and keep the answers, after a
+	/// backup. False when the design has not changed; nothing is changed when an
+	/// answer would not fit the new design.
 	fn update_form_from_server(
 		&self,
 		password: Option<&str>,

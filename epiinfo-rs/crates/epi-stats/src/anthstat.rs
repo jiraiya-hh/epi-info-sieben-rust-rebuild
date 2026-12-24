@@ -199,6 +199,8 @@ impl Missing {
 	}
 }
 
+/// WHO 2007 reference, from 61 completed months. `flagged` marks a z-score beyond
+/// the limits WHO gives for an implausible value.
 pub fn who2007(
 	sex: Sex,
 	months: f64,

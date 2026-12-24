@@ -67,8 +67,9 @@ enum Tok {
 	Slash,
 }
 
+/// The numbers, words and slashes of an age. Myanmar digits are read as 0-9, and
+/// a zero typed between letters is an O (M0NTH).
 fn tokens(s: &str) -> Vec<Tok> {
-	// Myanmar digits as 0-9; a zero typed between letters is an O (M0NTH)
 	let chars: Vec<char> = s
 		.trim()
 		.to_lowercase()
@@ -121,74 +122,84 @@ fn tokens(s: &str) -> Vec<Tok> {
 	out
 }
 
-/// An age in years and how it was written; `None` when unclear.
+/// An age in years and how it was written; `None` when unclear, such as
+/// "adult" (no number), "1/3" (a third of what?) or "6 months 2" (2 of what?).
+/// Slashes between parts are separators ("1Y/3/12"), and a unit may come
+/// before its number ("Miezi 8").
 pub fn years(s: &str) -> Option<(f64, Form)> {
 	let toks = tokens(s);
 	let (mut total, mut units, mut twelfths) = (0.0, Vec::new(), false);
-	let mut waiting: Option<Unit> = None; // "Miezi 8": the unit comes first
+	let mut waiting: Option<Unit> = None;
 	let mut i = 0;
 	while i < toks.len() {
 		match &toks[i] {
+			Tok::Num(a) if !a.is_finite() => return None,
 			Tok::Num(a) => {
-				let a = *a;
-				if !a.is_finite() {
-					return None;
-				}
-				// a fraction: 18/12 months, 3/52 weeks, 10/365 days
-				if let (Some(Tok::Slash), Some(Tok::Num(b))) =
-					(toks.get(i + 1), toks.get(i + 2))
-				{
-					let u = match *b as i64 {
-						12 => Unit::Month,
-						52 => Unit::Week,
-						365 => Unit::Day,
-						_ => return None, // 1/3: a third of what?
-					};
-					// "1/12 MONTH": a fraction and a unit word: unclear
-					if matches!(toks.get(i + 3), Some(Tok::Word(w)) if unit(w).is_some())
-					{
-						return None;
+				let (u, used) = match &toks[i + 1..] {
+					[Tok::Slash, Tok::Num(below), rest @ ..] => {
+						twelfths = true;
+						(fraction_unit(*below, rest)?, 3)
 					}
-					total += u.years(a);
-					units.push(u);
-					twelfths = true;
-					i += 3;
-					continue;
-				}
-				let u = match toks.get(i + 1) {
-					Some(Tok::Word(w)) if unit(w).is_some() => {
-						i += 1;
-						unit(w)
-					}
-					_ => waiting.take().or(Some(Unit::Year)),
-				}?;
-				// a bare number after a month or week part ("6 months 2"): unclear
-				if u == Unit::Year && units.iter().any(|&x| x != Unit::Year) {
-					return None;
-				}
-				total += u.years(a);
+					_ => number_unit(&toks[i..], &mut waiting, &units)?,
+				};
+				total += u.years(*a);
 				units.push(u);
-				i += 1;
+				i += used;
 			}
 			Tok::Word(w) => {
 				match unit(w) {
 					Some(u) if matches!(toks.get(i + 1), Some(Tok::Num(_))) => {
 						waiting = Some(u)
 					}
-					// a unit with no number, or a word that is not a unit ("adult")
 					_ if matches!(w.as_str(), "and" | "na" | "") => {}
 					_ => return None,
 				}
 				i += 1;
 			}
-			Tok::Slash => i += 1, // "1Y/3/12": a separator after a unit
+			Tok::Slash => i += 1,
 		}
 	}
 	if units.is_empty() || !(0.0..=OLDEST).contains(&total) {
 		return None;
 	}
+	Some((total, form(&units, twelfths)))
+}
+
+/// The unit of a fraction with this number `below` the line: 18/12 is months,
+/// 3/52 weeks, 10/365 days. `None` when unclear: another number, or a unit
+/// word after it as well ("1/12 MONTH").
+fn fraction_unit(below: f64, rest: &[Tok]) -> Option<Unit> {
+	if matches!(rest.first(), Some(Tok::Word(w)) if unit(w).is_some()) {
+		return None;
+	}
+	match below as i64 {
+		12 => Some(Unit::Month),
+		52 => Some(Unit::Week),
+		365 => Some(Unit::Day),
+		_ => None,
+	}
+}
+
+/// The unit of the number at the start of `toks`, and how many tokens the two
+/// take: the word after it, else the word that was `waiting` before it, else
+/// years. `None` for years after a smaller unit ("6 months 2"): unclear.
+fn number_unit(toks: &[Tok], waiting: &mut Option<Unit>, before: &[Unit]) -> Option<(Unit, usize)> {
+	let after = match toks.get(1) {
+		Some(Tok::Word(w)) => unit(w),
+		_ => None,
+	};
+	let (u, used) = match after {
+		Some(u) => (u, 2),
+		None => (waiting.take().unwrap_or(Unit::Year), 1),
+	};
+	let unclear = u == Unit::Year && before.iter().any(|&x| x != Unit::Year);
+	(!unclear).then_some((u, used))
+}
+
+/// How an age with these units was written.
+fn form(units: &[Unit], twelfths: bool) -> Form {
 	let has = |u: Unit| units.contains(&u);
-	let form = if twelfths && has(Unit::Month) {
+	if twelfths && has(Unit::Month) {
 		Form::Twelfths
 	} else if has(Unit::Week) || has(Unit::Day) {
 		Form::WeeksDays
@@ -198,8 +209,7 @@ pub fn years(s: &str) -> Option<(f64, Form)> {
 		Form::Months
 	} else {
 		Form::Years
-	};
-	Some((total, form))
+	}
 }
 
 #[cfg(test)]

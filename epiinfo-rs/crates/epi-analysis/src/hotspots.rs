@@ -99,7 +99,10 @@ pub(crate) fn shade(plot: &mut epi_graph::MapPlot, values: &[(usize, f64)]) -> S
 	plot.diverging = true;
 	plot.classes = CLASSES.map(str::to_owned).to_vec();
 	let mut order: Vec<_> = (0..x.len()).collect();
-	order.sort_by(|&i, &j| scores[j].partial_cmp(&scores[i]).unwrap());
+	order.sort_by(|&i, &j| {
+		let key = |k: usize| scores[k].unwrap_or(f64::NEG_INFINITY);
+		key(j).total_cmp(&key(i))
+	});
 	let width = plot.areas.iter().map(|a| a.name.chars().count()).max().unwrap_or(0).max(4);
 	let mut text = format!("  {:<width$} | Value | Gi* z | Class\n", "Area");
 	for i in order {

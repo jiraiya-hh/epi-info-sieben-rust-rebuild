@@ -138,9 +138,20 @@ As the kernel does for its own Rust, `rustfmt` handles the layout
   `let … else` and guard `if`s.
 - **Many settings travel as one struct** (`TablesSpec`, `GraphSpec`), not
   as a long list of arguments.
-- **Comments say what and why**, above the function.
+- **Comments say what and why**, above the function, never how. A comment
+  inside a function is for a reason, a warning or a source ("as R", "CDC
+  Rule_Round"). If a part needs a label to be followed, make it a function
+  with that name. After moving or splitting code, check that each comment is
+  still above its own function.
+- **Few local variables**: about 10. More means the function does several
+  things (the fitting code in `epi-stats`, which follows a formula, has more).
 - **Names**: descriptive for public items, short for locals (`i`, `n`,
-  `row`). No clever macros.
+  `row`).
+- **No macros where a function will do**: none that return from the caller
+  or use its variables without naming them. `vals!` (a list of SQL values) is
+  the only one.
+- **No panic on what a file or a person can cause.** `expect("why")` is for
+  what the lines above have made sure of.
 - **No error is dropped.** No `let _ =` on a result, and no
   `unwrap_or_default()` that turns a failed read into "nothing there".
   What touches records or results is said in the window, and the work stops

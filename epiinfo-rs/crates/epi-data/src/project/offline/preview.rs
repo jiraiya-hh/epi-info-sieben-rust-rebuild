@@ -111,6 +111,8 @@ impl Project {
 		server_outcome(self.read_send_preview(password))
 	}
 
+	/// What sending would do now: each record waiting here beside the server's own
+	/// version of it. Nothing is changed on the server.
 	fn read_send_preview(
 		&self,
 		password: Option<&str>,

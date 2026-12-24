@@ -36,6 +36,7 @@ impl Parser {
 		Ok(Stmt::SelectColumns { patterns, keep })
 	}
 
+	/// The commands that reshape, rename or clean variables.
 	pub(super) fn columns(&mut self, command: &str) -> Result<Stmt, ParseError> {
 		let command = command.to_ascii_uppercase();
 		match command.as_str() {
@@ -111,6 +112,7 @@ impl Parser {
 		Ok((from, self.ident("a new variable name")?))
 	}
 
+	/// CLEANDATE source TO new [FIRSTYEAR=y] [BEFORE=later [DAYS=n] [SWAP]].
 	fn parse_clean_date(&mut self) -> Result<Stmt, ParseError> {
 		let (from, to) = self.source_and_target("CLEANDATE")?;
 		let (mut before, mut days, mut swap) = (None, None, false);

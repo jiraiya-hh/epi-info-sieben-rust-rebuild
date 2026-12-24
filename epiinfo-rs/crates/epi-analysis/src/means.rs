@@ -87,6 +87,8 @@ pub fn paired_means(data: &Dataset, first: &str, second: &str) -> Result<PairedM
 	})
 }
 
+/// MEANS of a number, for all records or for each value of `by` with the tests
+/// between groups. Records with either missing are left out and counted.
 pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansResult, MeansError> {
 	let col =
 		data.column(variable).ok_or_else(|| MeansError::NoSuchVariable(variable.into()))?;

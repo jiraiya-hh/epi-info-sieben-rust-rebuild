@@ -601,6 +601,8 @@ pub(super) fn val_kind(v: &Val) -> epi_data::Kind {
 	}
 }
 
+/// A column of this kind from calculated values; an error names a value that
+/// does not fit.
 pub(super) fn build(kind: epi_data::Kind, vals: &[Val]) -> Result<ColumnData, String> {
 	use epi_data::Kind;
 	let bad = |v: &Val| format!("cannot store {} in a {kind:?} variable", show(v));

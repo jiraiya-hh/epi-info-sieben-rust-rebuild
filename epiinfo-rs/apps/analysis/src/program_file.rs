@@ -95,12 +95,22 @@ impl App {
 		let Some(file) = Self::recovery_file() else { return };
 		if self.keeps_recovery() {
 			if let Some(dir) = file.parent() {
-				let _ = std::fs::create_dir_all(dir);
+				let made = std::fs::create_dir_all(dir);
+				epi_data::files::report(
+					"make the folder for the recovery copy",
+					made,
+				);
 			}
-			self.owns_recovery =
-				std::fs::write(&file, program_for_storage(&self.program)).is_ok();
+			let written = std::fs::write(&file, program_for_storage(&self.program));
+			self.owns_recovery = written.is_ok();
+			if let Err(e) = written {
+				self.status = format!("Could not keep a recovery copy: {e}. Save the program yourself.");
+			}
 		} else if std::mem::take(&mut self.owns_recovery) {
-			let _ = std::fs::remove_file(&file);
+			epi_data::files::report(
+				"remove the recovery copy",
+				std::fs::remove_file(&file),
+			);
 		}
 	}
 

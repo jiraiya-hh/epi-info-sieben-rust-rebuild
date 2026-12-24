@@ -57,7 +57,6 @@ pub enum RecodeFrom {
 	Else,
 }
 
-/// A statement with the source line it starts on.
 /// What a DIALOG asks for.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DialogKind {
@@ -88,6 +87,7 @@ pub enum DialogKind {
 	},
 }
 
+/// A statement with the source line it starts on.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Located {
 	pub line: usize,
@@ -823,6 +823,8 @@ impl Parser {
 		Ok(out)
 	}
 
+	/// One command, by its first word. Commands this program does not run are read
+	/// to the end of the line and reported when they are reached.
 	fn statement(&mut self) -> Result<Stmt, ParseError> {
 		let line = self.line();
 		let cmd = self.ident("a command")?;

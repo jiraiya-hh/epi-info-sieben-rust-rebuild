@@ -121,10 +121,6 @@ impl Project {
 		Ok(stored)
 	}
 
-	/// Epi Info check code for the rules: defaults before a new record;
-	/// after each field others depend on, show/hide and calculate them;
-	/// checks after their own field. `foreign`: Epi Info's own code, kept
-	/// first.
 	/// Save hand-written Check Code and regenerate the Rules below their mark.
 	pub fn write_foreign_check_code(
 		&self,
@@ -134,10 +130,11 @@ impl Project {
 		self.write_check_code(form, foreign)
 	}
 
+	/// Save the form's check code: `foreign` (Epi Info's own code) first, then
+	/// the code for our rules, always under the mark, so that it is never taken
+	/// for Epi Info's own and never run twice.
 	pub(super) fn write_check_code(&self, form: &Form, foreign: &str) -> Result<(), DataError> {
 		let ours = self.generated_check_code(form)?;
-		// our part always under the mark, so it is never taken for Epi
-		// Info's own code (and never run twice)
 		let code = match (foreign.trim().is_empty(), ours.is_empty()) {
 			(_, true) => foreign.to_string(),
 			(true, false) => format!("{RULES_MARK}\n{ours}"),
@@ -150,6 +147,9 @@ impl Project {
 		Ok(())
 	}
 
+	/// Epi Info check code for the rules: defaults before a new record; after each
+	/// field others depend on, show/hide and calculate them; checks after their own
+	/// field.
 	pub(super) fn generated_check_code(&self, form: &Form) -> Result<String, DataError> {
 		let rules = self.rules(form)?;
 		let mut code = String::new();

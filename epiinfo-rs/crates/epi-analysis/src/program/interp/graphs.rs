@@ -397,6 +397,8 @@ impl Session {
 			.map_err(|message| RunError { line, message })
 	}
 
+	/// NEAREST: write each selected record's distance in km (two decimals) to the
+	/// nearest facility, and its name. Records not selected keep what they had.
 	pub(super) fn cmd_nearest(
 		&mut self,
 		line: usize,
@@ -447,6 +449,8 @@ impl Session {
 		Ok(())
 	}
 
+	/// CLUSTERS: number the groups of cases close in place and time, and write each
+	/// case's number. Records not selected keep what they had.
 	pub(super) fn cmd_clusters(
 		&mut self,
 		line: usize,

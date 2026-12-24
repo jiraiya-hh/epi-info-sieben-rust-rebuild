@@ -130,6 +130,8 @@ impl Parser {
 		Ok(args)
 	}
 
+	/// The smallest part of an expression: a value, a variable, a function call or
+	/// something in parentheses.
 	pub(super) fn atom(&mut self) -> Result<Expr, ParseError> {
 		self.check_placeholder()?;
 		match self.next() {

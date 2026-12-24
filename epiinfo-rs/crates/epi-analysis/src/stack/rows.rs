@@ -24,6 +24,7 @@ impl Collector {
 		}
 	}
 
+	/// Add one file's rows to the combined table, and note what was skipped in it.
 	pub(super) fn add(
 		&mut self,
 		input: Input,

@@ -20,6 +20,14 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## For the next version (draft)
+
+**Fixed**
+- Deleting a record together with its related records: when one form is linked
+  from two others (visits of a household and visits of its members), the
+  records of the second link were counted in the question but stayed behind.
+- Analysis says so when it cannot keep a recovery copy of your program.
+
 ## Release notes for 0.4.0
 
 Look around in your data, and clean the messiest files with less typing.

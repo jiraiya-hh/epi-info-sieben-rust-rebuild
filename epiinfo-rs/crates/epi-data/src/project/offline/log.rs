@@ -37,6 +37,8 @@ pub(super) fn read_selected(
 	Ok(records)
 }
 
+/// Records by ID with their answers from every page. `lock` keeps others from
+/// changing them on the server until the transaction ends.
 fn read_batch(
 	db: &Db,
 	form: &Form,

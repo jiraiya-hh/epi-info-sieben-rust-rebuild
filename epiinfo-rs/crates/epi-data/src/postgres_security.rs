@@ -116,6 +116,9 @@ fn sql(message: impl Into<String>) -> DataError {
 	DataError::Sql(message.into())
 }
 
+/// Read an address into the driver's settings and the security to use. Without
+/// `sslmode` that is no encryption on this computer or over Tailscale, and
+/// encryption for any other server. `resolve` looks up host names.
 fn parse_with(
 	address: &str,
 	resolve: impl FnMut(&str) -> Vec<IpAddr>,
@@ -286,6 +289,7 @@ pub(crate) fn connect(address: &str) -> Result<postgres::Client, DataError> {
 	result.map_err(|error| connection_error(&cfg, &error))
 }
 
+/// What went wrong with a connection, in words that say what to change.
 fn connection_error(cfg: &postgres::Config, error: &postgres::Error) -> DataError {
 	if let Some(problem) = error.as_db_error() {
 		// pg_hba "hostnossl ... reject" also answers 28000; its message ends "no encryption".

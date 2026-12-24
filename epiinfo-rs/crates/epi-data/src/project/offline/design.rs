@@ -113,6 +113,8 @@ fn read_table(project: &Project, name: &str, sql: &str) -> Result<Table, DataErr
 	Ok(Table { name: name.to_owned(), columns, rows })
 }
 
+/// Refuse a form that a local copy cannot hold: images, grids, attachments, or a
+/// link to or from another form.
 pub(super) fn check_supported(project: &Project, form: &Form) -> Result<(), DataError> {
 	let blocker = |feature: &str| {
 		DataError::Format(format!(

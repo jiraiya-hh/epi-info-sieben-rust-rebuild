@@ -45,26 +45,24 @@ fn alternatives(typed: &str) -> Vec<String> {
 	out.into_iter().filter(|a| !a.is_empty()).collect()
 }
 
+/// Does the value match one alternative? Tried in this order: missing, yes or
+/// no, a comparison (`<10`), a text with `*`, the same value.
 fn one(def: &FieldDef, v: &FieldValue, alt: &str) -> bool {
 	let low = alt.to_lowercase();
-	// missing
 	if low == "(.)" || low == "." {
 		return matches!(v, FieldValue::Missing)
 			|| matches!(v, FieldValue::Text(t) if t.trim().is_empty());
 	}
-	// yes / no
 	let yes = matches!(low.as_str(), "(+)" | "+" | "yes" | "y" | "true" | "1");
 	let no = matches!(low.as_str(), "(-)" | "-" | "no" | "n" | "false" | "0");
 	if matches!(def.kind, FieldType::YesNo | FieldType::Checkbox) && (yes || no) {
 		return matches!(v, FieldValue::Bool(b) if *b == yes);
 	}
-	// comparisons
 	for op in ["<=", ">=", "<>", "<", ">"] {
 		if let Some(rest) = alt.strip_prefix(op) {
 			return compare(v, rest.trim(), op);
 		}
 	}
-	// wildcards
 	if alt.contains('*') {
 		return glob(&low, &shown(def, v).to_lowercase());
 	}

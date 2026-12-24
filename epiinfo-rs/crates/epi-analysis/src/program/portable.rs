@@ -15,6 +15,8 @@ impl Objects {
 		Ok(())
 	}
 
+	/// Replace the methods of Epi Info's Windows add-ins in an expression
+	/// (`alias!Method`) with our own functions; an unknown one is an error.
 	pub fn bind(&self, expr: &mut Expr) -> Result<(), String> {
 		match expr {
 			Expr::Call(name, args) => {

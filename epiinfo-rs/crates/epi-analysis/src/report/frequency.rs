@@ -19,6 +19,7 @@ pub struct FrequencyOutput {
 }
 
 impl FrequencyOutput {
+	/// A FREQ table for the window and the web page.
 	pub fn new(range: std::ops::Range<usize>, table: &FreqTable, limits: bool) -> Self {
 		let mut header = vec![
 			table.variable.clone(),
@@ -121,6 +122,7 @@ impl FrequencyOutput {
 		html
 	}
 
+	/// A MEANS table for the window and the web page, with the tests below it.
 	pub fn means(range: std::ops::Range<usize>, m: &MeansResult) -> Self {
 		// one variable alone: its name stands beside the column names
 		let mut rows: Vec<Vec<String>> =
