@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>View data</title>
+<style>
+:root { color-scheme: light dark; --ink: #1B2330; --bg: #fff; --tint: #F4F7FB; --line: #d9dfe8; --blue: #1F4F9A; --weak: #66707f; }
+@media (prefers-color-scheme: dark) { :root { --ink: #E6EAF0; --bg: #111318; --tint: #1C1F26; --line: #333a46; --blue: #A8D6FF; --weak: #9aa4b2; } }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; color: var(--ink); background: var(--bg); font: 14px/1.4 "Segoe UI", "Noto Sans", "Noto Sans Myanmar", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 16px; margin: 0; }
+input, button { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+#find { width: 260px; }
+.weak { color: var(--weak); }
+#box { flex: 1; overflow: auto; }
+#box:focus { outline: none; }
+table { border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+th, td { height: 28px; padding: 0 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+thead { position: sticky; top: 0; z-index: 2; }
+thead th { background: var(--tint); }
+thead button { all: unset; cursor: pointer; font-weight: 600; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+thead button:focus-visible { outline: 2px solid var(--blue); }
+thead input { width: 100%; padding: 1px 6px; font-weight: 400; }
+.n { text-align: right; font-variant-numeric: tabular-nums; }
+.row { position: sticky; left: 0; background: var(--tint); color: var(--weak); z-index: 1; }
+tbody tr:hover td { background: var(--tint); }
+.gap td { padding: 0; border: 0; height: 0; }
+</style></head><body>
+<header><h1 id="name"></h1><input id="find" type="search" placeholder="Find in all columns" aria-label="Find in all columns">
+<span id="count" role="status"></span><button id="clear">Clear</button>
+<span class="weak">Click a heading to sort. Only for looking: nothing here changes your data.</span></header>
+<div id="box" tabindex="0"><table><colgroup id="cols"></colgroup><thead><tr id="heads"></tr><tr id="filters"></tr></thead><tbody id="body"></tbody></table></div>
+<script>
+"use strict";
+const D = /*DATA*/null;
+const H = 28, $ = id => document.getElementById(id), make = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+const total = D.rows.length;
+let shown = [], by = -1, down = false, first = -1;
+const low = D.cols.map(c => c.values.map(v => v === null ? "" : v.toLowerCase()));
+const filters = D.cols.map(() => "");
+document.title = $("name").textContent = D.name;
+
+let wide = 0;
+const width = (chars) => { wide += chars; const c = make("col"); c.style.width = `calc(${chars}ch + 24px)`; $("cols").append(c); };
+width(Math.max(4, String(Math.max(0, ...D.rows.slice(-1), total)).length + 1));
+$("heads").append(Object.assign(make("th", "row n"), { textContent: "#", title: "The record's place in the data" }));
+$("filters").append(make("th", "row"));
+D.cols.forEach((c, j) => {
+  let w = c.name.length + 2;
+  for (let i = 0; i < Math.min(total, 1000); i++) w = Math.max(w, (c.values[i] || "").length);
+  width(Math.min(40, Math.max(9, w)));
+  const th = make("th"), b = make("button");
+  b.title = c.name; b.onclick = () => { if (by !== j) { by = j; down = false; } else if (!down) down = true; else by = -1; update(); };
+  th.append(b); $("heads").append(th);
+  const f = make("th"), input = make("input");
+  input.placeholder = "Filter"; input.setAttribute("aria-label", "Filter " + c.name);
+  input.oninput = () => { filters[j] = input.value.trim().toLowerCase(); update(); };
+  f.append(input); $("filters").append(f);
+});
+
+// a width of its own, so the columns stay in place while filtering
+document.querySelector("table").style.width = `calc(${wide}ch + ${24 * (D.cols.length + 1)}px)`;
+
+function update() {
+  const find = $("find").value.trim().toLowerCase();
+  const on = filters.map((f, j) => [f, j]).filter(([f]) => f);
+  shown = [];
+  for (let i = 0; i < total; i++)
+    if (on.every(([f, j]) => (f === "." ? low[j][i] === "" : low[j][i].includes(f))) && (!find || low.some(c => c[i].includes(find)))) shown.push(i);
+  if (by >= 0) {
+    const c = D.cols[by], v = c.keys || c.values, sign = down ? -1 : 1;
+    const words = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    // records without a value come last, either way
+    shown.sort((a, b) => v[a] === null || v[b] === null ? (v[a] === null) - (v[b] === null) || a - b
+      : sign * (c.keys ? v[a] - v[b] : words.compare(v[a], v[b])) || a - b);
+  }
+  [...$("heads").children].slice(1).forEach((th, j) => {
+    th.firstChild.textContent = D.cols[j].name + (j === by ? (down ? " ▼" : " ▲") : "");
+    th.setAttribute("aria-sort", j === by ? (down ? "descending" : "ascending") : "none");
+  });
+  $("count").textContent = (shown.length === total ? "" : shown.length.toLocaleString() + " of ") + total.toLocaleString() + " records" + (D.left_out ? ` (the first ones; ${D.left_out.toLocaleString()} more are not shown)` : "");
+  $("clear").disabled = !(find || on.length || by >= 0);
+  $("box").scrollTop = 0; first = -1; draw();
+}
+
+// only the rows on the screen are made, so a long file stays quick
+function draw() {
+  const from = Math.max(0, Math.floor($("box").scrollTop / H) - 10) & ~1;
+  if (from === first) return;
+  first = from;
+  const to = Math.min(shown.length, from + Math.ceil($("box").clientHeight / H) + 24);
+  const gap = (rows) => { const tr = make("tr", "gap"), td = make("td"); td.colSpan = D.cols.length + 1; td.style.height = rows * H + "px"; tr.append(td); return tr; };
+  const out = [gap(from)];
+  for (const i of shown.slice(from, to)) {
+    const tr = make("tr"); tr.append(Object.assign(make("td", "row n"), { textContent: D.rows[i] }));
+    for (const c of D.cols) {
+      const v = c.values[i], td = make("td", v === null ? "weak" : c.number ? "n" : "");
+      td.textContent = v === null ? "(.)" : v; if (v !== null && v.length > 12) td.title = v;
+      tr.append(td);
+    }
+    out.push(tr);
+  }
+  out.push(gap(shown.length - to));
+  $("body").replaceChildren(...out);
+}
+$("find").oninput = update;
+$("clear").onclick = () => { $("find").value = ""; filters.fill(""); for (const i of $("filters").querySelectorAll("input")) i.value = ""; by = -1; update(); };
+$("box").onscroll = draw; window.onresize = () => { first = -1; draw(); };
+update();
+</script></body></html>

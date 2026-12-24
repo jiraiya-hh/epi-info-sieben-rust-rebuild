@@ -567,7 +567,7 @@ fn a_wide_result_follows_shift_and_wheel() {
 #[test]
 fn a_wide_result_follows_its_scroll_bar() {
 	use egui::Event::PointerMoved;
-	let moves = (330..420).step_by(4).any(|y| {
+	let moves = (330..800).step_by(4).any(|y| {
 		let (ctx, mut app, mut clock) = (egui::Context::default(), wide_app(60), 0.0);
 		wide_positions(&ctx, &mut app, &mut clock, &vec![vec![]; 5]);
 		let from = egui::pos2(80.0, y as f32);
@@ -614,4 +614,37 @@ fn change_a_value_can_number_the_records() {
 	assert!(matches!(app.dialog, Some(Dialog::Change(_))));
 	let data = app.session.as_ref().unwrap().data.as_ref().unwrap();
 	assert_eq!(data.names(), ["Village", "Age", "RecordNo"]);
+}
+
+/// A wide LIST that starts near the bottom of the pane was two rows high.
+#[test]
+fn a_wide_list_is_high_enough_wherever_it_starts() {
+	let ctx = egui::Context::default();
+	let line = "a value ".repeat(60);
+	let height = |rows: usize, above: f32| {
+		let text = vec![line.as_str(); rows].join("\n");
+		let mut height = 0.0;
+		for _ in 0..3 {
+			let screen = egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(900.0, 500.0),
+			);
+			let input =
+				egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+			let mut out = ctx.run_ui(input, |ui| {
+				egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+					ui.add_space(above);
+					let top = ui.cursor().min.y;
+					results::wide_or_plain_text(ui, &text);
+					height = ui.cursor().min.y - top;
+				});
+			});
+			out.textures_delta.clear();
+		}
+		height
+	};
+	assert!(height(600, 0.0) > 350.0);
+	assert!(height(600, 450.0) > 350.0, "{}", height(600, 450.0));
+	assert!(height(600, 0.0) <= 500.0, "the whole box fits the pane");
+	assert!(height(3, 450.0) < 150.0, "a short one stays short");
 }

@@ -26,6 +26,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `RESHAPE LONG` / `RESHAPE WIDE` | `tidyr::pivot_longer()` / `tidyr::pivot_wider()` | Move repeat measurements between rows and columns. |
 | `ROUND()` | `janitor::round_half_up()` | Round numbers to a chosen number of decimal places. |
 | **Work with text** | | |
+| **View data** (a button, not a command) | `View()` | Opens the records in the browser to sort, filter and search. |
 | `REPLACE(x, "a", "b")` | `stringr::str_replace_all(x, fixed("a"), "b")` | Changes every "a" in the text. |
 | `TRIM()` | `stringr::str_squish()` | Remove spaces at both ends and repeated spaces inside. |
 | **Work with dates** | | |

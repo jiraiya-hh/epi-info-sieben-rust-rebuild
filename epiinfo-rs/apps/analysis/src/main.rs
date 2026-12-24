@@ -19,6 +19,7 @@ mod panels;
 mod program_file;
 mod results;
 mod running;
+mod view;
 
 use panels::*;
 use program_file::*;
@@ -644,6 +645,7 @@ impl eframe::App for App {
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), true);
+		let mut view = false;
 		epi_ui::report::bar(ui, "analysis");
 		self.files.set_parent(frame);
 		let ctx = ui.ctx().clone();
@@ -692,12 +694,19 @@ impl eframe::App for App {
 				|ui| {
 					if let Some((source, _)) = &self.dataset {
 						ui.label(source);
+						view = ui
+							.button(tr("View data"))
+							.on_hover_text(tr("Look around in your browser: sort, filter, search. Nothing is changed."))
+							.clicked();
 					}
 				},
 				|ui| timing_option(ui, &mut self.status),
 			);
 			ui.add_space(4.0);
 		});
+		if view {
+			self.view_data();
+		}
 		self.command_bar(ui, &ctx);
 		self.variables_panel(ui, &ctx);
 

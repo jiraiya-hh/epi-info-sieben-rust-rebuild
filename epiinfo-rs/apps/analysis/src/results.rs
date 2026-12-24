@@ -545,11 +545,14 @@ pub(super) fn wide_or_plain_text(ui: &mut egui::Ui, t: &str) {
 	))
 	.small()
 	.weak());
-	let height = (ui.ctx().content_rect().height() * 0.6).max(200.0);
+	// as high as the output pane, less the command and the hint above the box
+	let height = (ui.clip_rect().height() - 110.0).max(200.0);
 	egui::Frame::group(ui.style()).show(ui, |ui| {
 		egui::ScrollArea::both()
 			.id_salt(("wide-result", t.as_ptr() as usize))
 			.max_height(height)
+			// not only what is left of the pane under the earlier results
+			.min_scrolled_height(height)
 			.auto_shrink([false, true])
 			// by default only a touch screen drags the contents
 			.scroll_source(egui::containers::scroll_area::ScrollSource::ALL)

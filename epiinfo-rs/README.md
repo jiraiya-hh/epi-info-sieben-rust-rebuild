@@ -46,6 +46,12 @@ Not released yet.
   one way (NORTH HILL, north hill or North Hill), in several variables at once.
   It shows how many records will change in each before you choose. New function
   `PROPERCASE()`.
+- **View data**, beside the name of the open file: the records in your browser,
+  to sort, filter and search, like `View()` in R. It shows the records and
+  variables in use now, changes nothing, needs no internet, and the page is
+  deleted when Analysis closes.
+- A wide `LIST` that started near the bottom of Output was only two rows high;
+  its box is now as high as the Output pane.
 - New function `REPLACE(text, "old", "new")`, for slips that repeat in many
   records, such as `REPLACE(Email, ",", ".")`.
 - **Clean text** has an optional **Standard list**: a CSV or Excel file with the

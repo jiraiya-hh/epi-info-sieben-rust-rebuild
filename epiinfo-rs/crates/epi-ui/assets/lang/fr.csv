@@ -1284,3 +1284,5 @@ Leave capitals as they are,Laisser les majuscules telles quelles,check
 There is no text variable.,Il n'y a pas de variable de texte.,check
 Records that change,Enregistrements modifiés,check
 "The values are changed in the program, not in your file.","Les valeurs changent dans le programme, pas dans votre fichier.",check
+View data,Voir les données,check
+"Look around in your browser: sort, filter, search. Nothing is changed.","Parcourez les données dans votre navigateur : trier, filtrer, chercher. Rien n'est modifié.",check

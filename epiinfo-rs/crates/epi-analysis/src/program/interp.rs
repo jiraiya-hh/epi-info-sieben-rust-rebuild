@@ -658,6 +658,15 @@ impl Session {
 		}
 	}
 
+	/// What LIST * shows: the variables that are not hidden, and the records
+	/// in use in SORT order.
+	pub fn shown(&self) -> Option<(Vec<&Column>, Vec<usize>)> {
+		let data = self.data.as_ref()?;
+		let names = self.star_names(data);
+		let columns = names.iter().filter_map(|name| data.column(name)).collect();
+		Some((columns, self.current_rows().collect()))
+	}
+
 	/// Names for `*` (all variables except hidden ones).
 	fn star_names(&self, d: &Dataset) -> Vec<String> {
 		d.names()
