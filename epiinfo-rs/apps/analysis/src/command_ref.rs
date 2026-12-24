@@ -24,6 +24,8 @@ fn difference(name: &str) -> &str {
 		"KMSURVIVAL" => "OUTTABLE saves the life table.",
 		"MEANS" => "OUTTABLE saves group summaries. ANOVA output includes eta-squared.",
 		"TTEST" => "Reports the paired mean difference with its 95% CI and Cohen's dz.",
+		"ROUTEOUT" => "To keep results by hand, click Save report… above Output. ROUTEOUT is for a saved program that writes its results to the same file each time, such as a weekly report. A new READ does not end it, as it does in Epi Info 7: use CLOSEOUT.",
+		"CLOSEOUT" => "Ends ROUTEOUT. A new READ does not.",
 		"QUIT" => "The Analysis window stays open.",
 		"READ" => "Dates written 05/02/2026 in CSV files and Excel text cells follow Display > Typing dates, unless a date in the column (25/12/2026) works only one way. Output says how they were read when it matters. Use a CSV export for REDCap. SQL Server, MySQL, MongoDB and Web Survey are unavailable.",
 		"RUNPGM" => "Reads programs saved in Epi Info 7 projects. Sieben saves new programs as files.",

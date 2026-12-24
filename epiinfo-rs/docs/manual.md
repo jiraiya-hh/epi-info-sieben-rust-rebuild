@@ -227,6 +227,11 @@ To have your own words in the report every week, put them in the program:
 **More → Heading** for the title of a part, **More → Note** for a paragraph.
 The first heading becomes the report's title.
 
+> **If you know Epi Info 7:** RouteOut, in its Output list, sent results to a
+> file you named. **Save report…** now does this, so RouteOut is not in the
+> menu. The ROUTEOUT command still works in programs: use it when a saved
+> program should write the same file each week without a click.
+
 You have done an outbreak analysis. The rest of this manual does the same
 with your own data.
 

@@ -183,8 +183,8 @@ patient), so each patient is not copied once per visit.
 | **WRITE** | Saves the records you have now, with your new variables, to CSV, Excel, SQLite or PostgreSQL. `REPLACE` overwrites; `APPEND` adds. | `WRITE REPLACE "Text" {oswego-clean.csv} NAME AGE SEX ILL AgeGroup` | `write_csv()` |
 | **SUMMARIZE** | Collapses the records into one row per group, with counts, means or sums, and stores it as a new table. | `SUMMARIZE Cases::COUNT() AvgAge::AVG(AGE) TO BySex STRATAVAR=SEX` | `group_by() \|> summarise()` |
 | **TYPEOUT** | Writes your own text into the output, such as a heading or a note. | `TYPEOUT "Oswego church supper, April 1940"` | `cat()` |
-| **ROUTEOUT** | Sends the output to a web page as well as the window. | `ROUTEOUT {report.html} REPLACE` | `sink()` |
-| **CLOSEOUT** | Finishes that web page. | `CLOSEOUT` | `sink()` |
+| **ROUTEOUT** | Also writes the results that follow to a web page you name. Use it in a program you run again and again; otherwise click **Save report…**. | `ROUTEOUT {report.html} REPLACE` | `sink()` |
+| **CLOSEOUT** | Stops writing to that web page. | `CLOSEOUT` | `sink()` |
 | **HEADER** | Sets the heading for the next piece of output. | `HEADER 1 "Oswego outbreak"` | |
 
 SUMMARIZE turns a line list into a summary table: cases per district per
