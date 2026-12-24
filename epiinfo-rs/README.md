@@ -28,8 +28,8 @@ Not released yet.
 - A **Common** menu comes first, with the twelve commands most work needs, in
   the order of the work: Clean text, Clean dates, Define, Assign, Recode,
   Select, List, Frequencies, Tables, Means, Epi Curve and Write.
-- Relate, Merge and Combine files say what they do: add columns, add or
-  update records, stack files.
+- Relate and Merge keep their Epi Info 7 names, with a short hint beside them:
+  add columns, add or update records.
 - Table 1 is now under Statistics and Reshape under Data. The Output
   commands (Heading, Note, Save output to a file), Hide, Unhide and Undefine
   are under More.

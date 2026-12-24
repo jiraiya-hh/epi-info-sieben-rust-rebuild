@@ -104,7 +104,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("DELETE", "Mark matching records as deleted.", "DELETE Age < 0", "DELETE <variable> < 0"),
 			("UNDELETE", "Restore deleted records.", "UNDELETE *", "UNDELETE *"),
 			("RESHAPE", "Move repeated measurements between columns and rows.", "RESHAPE LONG Temp_D0 Temp_D3 Temp_D7 TO Day Temp ID=PatientID\nRESHAPE WIDE Temp BY Day ID=PatientID", "RESHAPE LONG <variables> TO <name> <value> ID=<id>"),
-			(stack_dialog::LABEL, "Stack records from CSV or Excel files in order.", "READ {clinic_*.csv} SOURCE=Clinic FILL PROBLEMS=OUT", "READ {clinic_*.csv}"),
+			(stack_dialog::LABEL, "Put the records of several files with the same columns into one table.", "READ {clinic_*.csv} SOURCE=Clinic FILL PROBLEMS=OUT", "READ {clinic_*.csv}"),
 		],
 	),
 	(

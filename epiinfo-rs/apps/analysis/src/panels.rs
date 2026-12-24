@@ -769,13 +769,11 @@ pub(super) fn command_group(
 	}
 }
 
-/// What sets the three commands apart that bring in another file: their
-/// Epi Info 7 names do not say.
+/// What sets Relate and Merge apart: their Epi Info 7 names do not say.
 fn purpose(label: &str) -> &'static str {
 	match label {
 		"RELATE" => tr("add columns"),
 		"MERGE" => tr("add or update records"),
-		super::stack_dialog::LABEL => tr("stack files"),
 		_ => "",
 	}
 }

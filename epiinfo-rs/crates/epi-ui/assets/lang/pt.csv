@@ -968,7 +968,6 @@ Add another key,Adicionar outra chave,review
 "In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=.","No Epi Info 7, com novidades: padrões e listas de arquivos, SOURCE=, FILL e PROBLEMS=.",review
 "In Epi Info 7, with new: UNIQUE, repeated-key warnings and a list of unmatched keys.","No Epi Info 7, com novidades: UNIQUE, avisos de chaves repetidas e lista de chaves sem correspondência.",review
 "In Epi Info 7, with new: APPEND lists keys it skipped.","No Epi Info 7, com uma novidade: APPEND lista as chaves ignoradas.",review
-Stack records from CSV or Excel files in order.,Empilhe em ordem os registros de arquivos CSV ou Excel.,review
 Force exact adjusted odds-ratio limits,Forçar os limites exatos da razão de chances ajustada,review
 Clean names,Padronizar nomes,review
 Remove empty records and variables,Remover registros e variáveis vazios,review
@@ -1259,7 +1258,6 @@ Choose a file first.,"Escolha primeiro um arquivo.",check
 Common,O essencial,review
 add columns,adicionar colunas,review
 add or update records,adicionar ou atualizar registros,review
-stack files,empilhar arquivos,review
 Hide or Undefine,Ocultar ou remover variáveis,review
 Round the result,Arredondar o resultado,review
 Text to read as numbers,Texto a ler como números,review
@@ -1267,3 +1265,4 @@ Text to read as numbers,Texto a ler como números,review
 "A calculation: + - * / ( ), or functions such as YEARS(DOB, VisitDate).","Um cálculo: + - * / ( ), ou funções como YEARS(DOB, VisitDate).",review
 Read a text column as numbers.,Ler uma coluna de texto como números.,review
 Use row {n},Usar a linha {n},review
+Put the records of several files with the same columns into one table.,Reunir em uma só tabela os registros de vários arquivos com as mesmas colunas.,review
