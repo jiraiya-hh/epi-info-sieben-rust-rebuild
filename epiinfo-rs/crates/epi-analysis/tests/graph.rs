@@ -106,6 +106,9 @@ fn weekly_bars_can_start_on_the_epi_week() {
 	assert_eq!(bars(None).0, ["2024-08-07"]);
 	assert_eq!(bars(Some("Monday")), (labels("2024-08-05", "2024-08-12"), vec![2.0, 1.0]));
 	assert_eq!(bars(Some("sunday")), (labels("2024-08-04", "2024-08-11"), vec![1.0, 2.0]));
+	let title = |start| curve(start).unwrap().chart.x_title;
+	assert_eq!(title(Some("Monday")), "Seen (per week, from Monday)");
+	assert_eq!(title(None), "Seen (per week, from Wednesday)");
 	assert!(curve(Some("Mondy")).unwrap_err().to_string().contains("weekday such as Monday"));
 }
 

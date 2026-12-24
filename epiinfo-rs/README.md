@@ -30,7 +30,8 @@ Not released yet.
 - A long weekly curve shows epi week numbers (1, 5, 10 or every week, as there
   is room) with the year below, when its weeks start on Monday (WHO) or Sunday
   (CDC). Weeks that start on another day have no epi week number, so they keep
-  their dates.
+  their dates. The axis title says which day the weeks start on, because the
+  two systems can give one date different week numbers.
 - Point at a bar in Analysis or the Dashboard to see its date and count, as the
   saved web page already did. A week shows its number, first and last day.
 

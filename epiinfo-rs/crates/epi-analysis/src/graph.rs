@@ -308,7 +308,11 @@ fn start_value(text: &str, lo: f64, is_time: bool) -> Result<f64, GraphError> {
 
 /// The weekday that the weekly bars of `graph` start on.
 pub fn week_start(graph: &Graph) -> Option<&'static str> {
-	let first = epi_data::Date::parse(graph.labels.first()?)?;
+	first_weekday(&graph.labels)
+}
+
+fn first_weekday(labels: &[String]) -> Option<&'static str> {
+	let first = epi_data::Date::parse(labels.first()?)?;
 	Some(WEEKDAYS[weekday(first.days.into()) as usize])
 }
 
@@ -373,10 +377,15 @@ pub fn epi_curve(
 		Unit::Years => "years",
 	};
 	let x_title = if is_time {
+		// week numbers differ between weeks from Monday (WHO) and Sunday
+		// (CDC), so a chart copied into a report says which it has
+		let from = first_weekday(&labels)
+			.filter(|_| interval.unit == Unit::Weeks)
+			.map_or_else(String::new, |day| format!(", from {day}"));
 		if interval.count == 1 {
-			format!("{} (per {})", c.name, unit.trim_end_matches('s'))
+			format!("{} (per {}{from})", c.name, unit.trim_end_matches('s'))
 		} else {
-			format!("{} ({} {unit})", c.name, interval.count)
+			format!("{} ({} {unit}{from})", c.name, interval.count)
 		}
 	} else {
 		c.name.clone()
