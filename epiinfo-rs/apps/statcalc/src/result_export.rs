@@ -161,8 +161,10 @@ fn result_png(image: &egui::ColorImage, rect: egui::Rect, scale: f32) -> Result<
 
 fn print_page(png: &[u8]) -> std::io::Result<tempfile::TempPath> {
 	let encoded = base64::engine::general_purpose::STANDARD.encode(png);
-	let mut page =
-		tempfile::Builder::new().prefix("statcalc-print-").suffix(".html").tempfile()?;
+	let mut page = tempfile::Builder::new()
+		.prefix("statcalc-print-")
+		.suffix(".html")
+		.tempfile_in(epi_data::pages::folder())?;
 	write!(
 		page,
 		r#"<!doctype html>

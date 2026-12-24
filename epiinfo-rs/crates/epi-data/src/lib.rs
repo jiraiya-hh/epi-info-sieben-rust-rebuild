@@ -14,6 +14,7 @@ pub mod files;
 pub mod heading;
 pub mod mdb;
 pub mod open;
+pub mod pages;
 pub mod postgres_security;
 pub use open::{field_groups, home, open, open_scoped, parts, programs, resolve, temp_dir};
 pub mod project;

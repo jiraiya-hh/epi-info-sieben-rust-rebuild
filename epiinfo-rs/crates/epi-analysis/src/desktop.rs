@@ -53,7 +53,7 @@ pub fn print_report(file: Option<&std::path::Path>, text: &str) -> io::Result<()
 			path.to_path_buf()
 		}
 		None => {
-			let dir = epi_data::temp_dir();
+			let dir = epi_data::pages::folder();
 			std::fs::create_dir_all(&dir)?;
 			let page = dir.join("epiinfo-output.html");
 			std::fs::write(&page, output_page(text))?;

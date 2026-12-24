@@ -84,7 +84,7 @@ impl App {
 		let page = tempfile::Builder::new()
 			.prefix("sieben-view-")
 			.suffix(".html")
-			.tempfile_in(epi_data::temp_dir())
+			.tempfile_in(epi_data::pages::folder())
 			.and_then(|mut f| {
 				f.write_all(html.as_bytes()).map(|()| f.into_temp_path())
 			});

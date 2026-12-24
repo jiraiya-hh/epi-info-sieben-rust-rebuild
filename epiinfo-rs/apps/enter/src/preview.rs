@@ -286,7 +286,7 @@ pub(super) fn html(form: &Form, page_id: i64) -> String {
 pub(super) fn open(e: &Entry, page_id: i64) -> String {
 	let safe: String =
 		e.form.name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
-	let out = std::env::temp_dir().join(format!("sieben-preview-{safe}-{page_id}.html"));
+	let out = epi_data::pages::folder().join(format!("sieben-preview-{safe}-{page_id}.html"));
 	match std::fs::write(&out, html(&e.form, page_id)) {
 		Ok(()) => epi_ui::files::open_with_desktop(&out),
 		Err(err) => format!("Could not write the preview: {err}"),

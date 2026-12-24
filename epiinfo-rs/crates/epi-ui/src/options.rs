@@ -80,10 +80,14 @@ fn write_guides(dir: &std::path::Path) -> std::io::Result<()> {
 	PRACTICE.iter().try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
 }
 
-/// Write the help pages in the settings folder, then open `page` in the
+/// Write the help pages in the settings folder (or where a snap browser can
+/// read them), then open `page` in the
 /// browser.
 pub fn open_guide(page: &str) -> String {
-	let dir = settings::dir().unwrap_or_else(std::env::temp_dir);
+	let dir = epi_data::pages::snap_folder()
+		.map(|folder| folder.join("sieben-help"))
+		.or_else(settings::dir)
+		.unwrap_or_else(std::env::temp_dir);
 	match write_guides(&dir) {
 		Ok(()) => crate::files::open_with_desktop(&dir.join(page)),
 		Err(e) => format!("Could not write the guide: {e}"),

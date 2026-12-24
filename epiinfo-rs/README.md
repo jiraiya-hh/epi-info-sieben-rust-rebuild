@@ -50,6 +50,9 @@ Not released yet.
   to sort, filter and search, like `View()` in R. It shows the records and
   variables in use now, changes nothing, needs no internet, and the page is
   deleted when Analysis closes.
+- On Ubuntu with its own Firefox or Chromium (a snap), **Print**, the Help
+  pages, the form preview and View data opened a "File not found" page. They
+  now go where that browser can read them.
 - A wide `LIST` that started near the bottom of Output was only two rows high;
   its box is now as high as the Output pane.
 - New function `REPLACE(text, "old", "new")`, for slips that repeat in many

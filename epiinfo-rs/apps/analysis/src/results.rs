@@ -53,7 +53,7 @@ impl App {
 		let page = tempfile::Builder::new()
 			.prefix("sieben-output-")
 			.suffix(".html")
-			.tempfile_in(epi_data::temp_dir())
+			.tempfile_in(epi_data::pages::folder())
 			.and_then(|mut f| {
 				f.write_all(html.as_bytes()).map(|()| f.into_temp_path())
 			});
@@ -173,7 +173,7 @@ pub(super) fn program_print_page(program: &str, path: &str) -> std::io::Result<t
 	let mut page = tempfile::Builder::new()
 		.prefix("sieben-program-")
 		.suffix(".html")
-		.tempfile_in(epi_data::temp_dir())?;
+		.tempfile_in(epi_data::pages::folder())?;
 	write!(
 		page,
 		r#"<!doctype html>
