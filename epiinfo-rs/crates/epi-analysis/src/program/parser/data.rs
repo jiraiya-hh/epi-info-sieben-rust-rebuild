@@ -114,6 +114,7 @@ impl Parser {
 	fn parse_clean_date(&mut self) -> Result<Stmt, ParseError> {
 		let (from, to) = self.source_and_target("CLEANDATE")?;
 		let (mut before, mut days, mut swap) = (None, None, false);
+		let mut first_year = None;
 		while !self.at_eol() {
 			if self.is_kw("SWAP") {
 				self.pos += 1;
@@ -122,6 +123,18 @@ impl Parser {
 				self.pos += 1;
 				self.expect_op("=")?;
 				before = Some(self.ident("the date that comes later")?);
+			} else if self.is_kw("FIRSTYEAR") {
+				self.pos += 1;
+				self.expect_op("=")?;
+				first_year = match self.next() {
+					Some(Tok::Num(n))
+						if (1800.0..=2100.0).contains(&n) && n.fract() == 0.0 =>
+					{
+						Some(n as i32)
+					}
+					_ => return Err(self
+						.err("FIRSTYEAR needs a year, such as 1927: then 93 is 1993 and 26 is 2026")),
+				};
 			} else if self.is_kw("DAYS") {
 				self.pos += 1;
 				self.expect_op("=")?;
@@ -132,7 +145,7 @@ impl Parser {
 					_ => return Err(self.err("DAYS needs a whole number")),
 				};
 			} else {
-				return Err(self.err("use CLEANDATE Onset TO OnsetDate BEFORE=Visit DAYS=14 SWAP"));
+				return Err(self.err("use CLEANDATE Onset TO OnsetDate FIRSTYEAR=1927 BEFORE=Visit DAYS=14 SWAP"));
 			}
 		}
 		if before.is_none() && (swap || days.is_some()) {
@@ -141,7 +154,7 @@ impl Parser {
 		}
 		self.end_line()?;
 		let limit = before.map(|before| DateLimit { before, days, swap });
-		Ok(Stmt::CleanDate { from, to, limit })
+		Ok(Stmt::CleanDate { from, to, first_year, limit })
 	}
 
 	/// The corrections are lines of `"old" = "new"` with END; without any,

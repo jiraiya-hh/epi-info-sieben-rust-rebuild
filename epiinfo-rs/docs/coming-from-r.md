@@ -15,7 +15,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `REMOVE EMPTY` | `janitor::remove_empty()` | Drops entirely missing records and variables. |
 | `DUPLICATES` | `janitor::get_dupes()` | Lists groups of repeated records and their sizes. |
 | `EXCELDATE(number)` | `janitor::excel_numeric_to_date()` | Converts a 1900-system Excel serial to a date. |
-| `CLEANDATE x TO y` | `janitor::convert_to_date()` | Reads typed dates and Excel day numbers mixed in one column. `BEFORE=` checks them beside a later date. |
+| `CLEANDATE x TO y` | `janitor::convert_to_date()` | Reads typed dates and Excel day numbers mixed in one column. `FIRSTYEAR=1927` reads 93 as 1993 and 26 as 2026. `BEFORE=` checks them beside a later date. |
 | `CLEANTEXT x TO y` | `stringr::str_squish()` with `dplyr::recode()` | Gives each word one spelling and applies your corrections. |
 | `DEFINE` + `ASSIGN` | `dplyr::mutate()` | Define a variable and fill it with a calculation. |
 | `RECODE` | `dplyr::case_when()` / `cut()` | Assign new values using rules or ranges. |
@@ -26,6 +26,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `RESHAPE LONG` / `RESHAPE WIDE` | `tidyr::pivot_longer()` / `tidyr::pivot_wider()` | Move repeat measurements between rows and columns. |
 | `ROUND()` | `janitor::round_half_up()` | Round numbers to a chosen number of decimal places. |
 | **Work with text** | | |
+| `REPLACE(x, "a", "b")` | `stringr::str_replace_all(x, fixed("a"), "b")` | Changes every "a" in the text. |
 | `TRIM()` | `stringr::str_squish()` | Remove spaces at both ends and repeated spaces inside. |
 | **Work with dates** | | |
 | `DMY()` / `MDY()` / `YMD()` | `lubridate::dmy()` / `mdy()` / `ymd()` | Read dates in a fixed order regardless of the display setting. |

@@ -1235,8 +1235,11 @@ At most,No máximo,check
 days before,dias antes,check
 Swap day and month where only that fits,Trocar dia e mês onde só isso faz sentido,check
 Choose the date as written,Escolha a data como está escrita,check
-"Reads 25/12/2024, 2024-12-25, 18-Dec-17 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.","Lê 25/12/2024, 2024-12-25, 18-Dec-17 e números de dia do Excel como 45545, mesmo misturados. O que não consegue ler fica sem valor e é listado.",check
-"Optional. For an onset date, choose the visit date: each record is then marked OK or with what is wrong.","Opcional. Para uma data de início, escolha a data da visita: cada registo é marcado OK ou com o que está errado.",check
+"Reads 25/12/2024, 2024-12-25, 18-Dec-17, December 25, 2024 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.","Lê 25/12/2024, 2024-12-25, 18-Dec-17, December 25, 2024 e números de dia do Excel como 45545, mesmo misturados. O que não consegue ler fica sem valor e é listado.",check
+Read years with two digits (09-28-93),Ler anos com dois dígitos (09-28-93),check
+Years from,Anos de,check
+Two digits can mean two years: 26 is 1926 or 2026. Look at the oldest and newest dates afterwards.,Dois dígitos podem ser dois anos: 26 é 1926 ou 2026. Veja depois as datas mais antigas e mais recentes.,check
+"Optional. For an onset date, choose the visit date; for a birth date, the registration: each record is then marked OK or with what is wrong.","Opcional. Para uma data de início, escolha a data da visita; para uma data de nascimento, a do registo: cada registo é marcado OK ou com o que está errado.",check
 Text as written,Texto como está escrito,check
 Choose the text to clean,Escolha o texto a limpar,check
 {n} records differ only in capitals or spaces: they are fixed for you.,{n} registos diferem apenas em maiúsculas ou espaços: são corrigidos automaticamente.,check

@@ -34,6 +34,18 @@ Not released yet.
   two systems can give one date different week numbers.
 - Point at a bar in Analysis or the Dashboard to see its date and count, as the
   saved web page already did. A week shows its number, first and last day.
+- **Clean dates** also reads months written as words (October 06, 1989 or
+  6 October 1989). Dates with a two-digit year (09-28-93) are read when you tick
+  the box and check the years they can mean: with 1927 to 2026, 93 is 1993 and
+  26 is 2026 (`FIRSTYEAR=1927`). Without the box they stay missing, and Output
+  says how many there are.
+- A birth date can be checked beside a registration date: the limit of days is
+  now optional in the Clean dates window. Records whose dates disagree are
+  listed before those with a date missing.
+- New function `REPLACE(text, "old", "new")`, for slips that repeat in many
+  records, such as `REPLACE(Email, ",", ".")`.
+- **Clean text** no longer suggests North Hill for South Hill, and when two
+  spellings are equally frequent it takes New John, not NEW JOHN.
 
 ## Release notes for 0.3.1
 

@@ -121,6 +121,7 @@ fn r_line(label: &str) -> String {
 		"ADDMONTHS" => "lubridate’s %m+% with months().",
 		"WEEKDAY" => "lubridate::wday().",
 		"TRIM" => "stringr::str_squish().",
+		"REPLACE" => "stringr::str_replace_all() with fixed().",
 		"QUARTER" => "lubridate::quarter().",
 		"YEAR" => "lubridate::year().",
 		"MONTH" => "lubridate::month().",
@@ -170,8 +171,8 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 			"Epi Info 7 has the IF command but not this window.",
 		),
 		"CLEANDATE" => (
-			"CLEANDATE variable TO new_variable [BEFORE=later_date [DAYS=n] [SWAP]]",
-			"Reads typed dates (25/12/2024, 25-12-2024, 2024-12-25, 18-Dec-17) and Excel day numbers (45545), also mixed in one column, as dates. 0 and text that is not a date become missing, and Output lists the text. BEFORE names a date that comes on the same day or later, such as the visit after an onset. It adds a second variable, new_variable + Check, with OK, No date, After ..., Over n days before, or Day and month swapped? when the date fits only the other way round. SWAP makes that swap. The old variable stays as it is.",
+			"CLEANDATE variable TO new_variable [FIRSTYEAR=year] [BEFORE=later_date [DAYS=n] [SWAP]]",
+			"Reads typed dates (25/12/2024, 25-12-2024, 2024-12-25, 18-Dec-17, December 25, 2024) and Excel day numbers (45545), also mixed in one column, as dates. 0 and text that is not a date become missing, and Output lists the text. A date with a two-digit year, such as 09-28-93, is read only with FIRSTYEAR, the first of the hundred years it can mean: with FIRSTYEAR=1927, 93 is 1993, 26 is 2026 and 27 is 1927. Output says so; without FIRSTYEAR, 18-Dec-17 is read as Excel does, 1930 to 2029. BEFORE names a date that comes on the same day or later, such as the visit after an onset. It adds a second variable, new_variable + Check, with OK, No date, After ..., Over n days before (only with DAYS), or Day and month swapped? when the date fits only the other way round. SWAP makes that swap. The old variable stays as it is.",
 			"Epi Info 7 has no CLEANDATE command.",
 		),
 		"CLEANTEXT" => (
@@ -295,6 +296,7 @@ fn functions(html: &mut String) {
 	}
 	for (name, example, note) in [
 		("TRIM", "TRIM(Village)", "Removes spaces at both ends and makes repeated spaces inside one. Use it with UPPERCASE to make a key for RELATE."),
+		("REPLACE", "REPLACE(Phone, \"-\", \"\")", "Changes every \"-\" in the text; \"\" takes it out. Capitals count. If nothing is left, the value is missing."),
 		("FLOORDATE", r#"FLOORDATE(Onset, "week", 2)"#, "First day of a week, month, quarter or year. Weeks start Sunday by default. For weeks, give 1 (Sunday) through 7 (Saturday) to choose a different start."),
 		("ADDMONTHS", "ADDMONTHS(Onset, 1)", "Move by a whole number of months. If the day is too large, use the last day of the destination month."),
 		("WEEKDAY", "WEEKDAY(Onset)", "Day of the week from 1 (Sunday) through 7 (Saturday)."),

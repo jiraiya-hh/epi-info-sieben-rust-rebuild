@@ -889,8 +889,8 @@ impl Session {
 			CleanAge { from, to, months } => {
 				self.cmd_clean_age(line, from, to, *months)?
 			}
-			CleanDate { from, to, limit } => {
-				self.cmd_clean_date(line, from, to, limit.as_ref())?
+			CleanDate { from, to, first_year, limit } => {
+				self.cmd_clean_date(line, from, to, *first_year, limit.as_ref())?
 			}
 			CleanText { from, to, fixes } => {
 				self.cmd_clean_text(line, from, to, fixes)?

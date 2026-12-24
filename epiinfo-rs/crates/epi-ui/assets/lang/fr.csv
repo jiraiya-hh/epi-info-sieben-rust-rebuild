@@ -1235,8 +1235,11 @@ At most,Au plus,check
 days before,jours avant,check
 Swap day and month where only that fits,Inverser le jour et le mois là où seul cela convient,check
 Choose the date as written,Choisissez la date telle qu'elle est écrite,check
-"Reads 25/12/2024, 2024-12-25, 18-Dec-17 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.","Lit 25/12/2024, 2024-12-25, 18-Dec-17 et les numéros de jour Excel comme 45545, même mélangés. Ce qui ne peut pas être lu devient manquant et est listé.",check
-"Optional. For an onset date, choose the visit date: each record is then marked OK or with what is wrong.","Facultatif. Pour une date de début, choisissez la date de visite : chaque enregistrement est marqué OK ou avec ce qui ne va pas.",check
+"Reads 25/12/2024, 2024-12-25, 18-Dec-17, December 25, 2024 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.","Lit 25/12/2024, 2024-12-25, 18-Dec-17, December 25, 2024 et les numéros de jour Excel comme 45545, même mélangés. Ce qui ne peut pas être lu devient manquant et est listé.",check
+Read years with two digits (09-28-93),Lire les années à deux chiffres (09-28-93),check
+Years from,Années de,check
+Two digits can mean two years: 26 is 1926 or 2026. Look at the oldest and newest dates afterwards.,Deux chiffres peuvent désigner deux années : 26 est 1926 ou 2026. Regardez ensuite les dates les plus anciennes et les plus récentes.,check
+"Optional. For an onset date, choose the visit date; for a birth date, the registration: each record is then marked OK or with what is wrong.","Facultatif. Pour une date de début, choisissez la date de visite ; pour une date de naissance, l'enregistrement : chaque enregistrement est alors marqué OK ou avec ce qui ne va pas.",check
 Text as written,Texte tel qu'il est écrit,check
 Choose the text to clean,Choisissez le texte à nettoyer,check
 {n} records differ only in capitals or spaces: they are fixed for you.,{n} enregistrements ne diffèrent que par les majuscules ou les espaces : ils sont corrigés pour vous.,check

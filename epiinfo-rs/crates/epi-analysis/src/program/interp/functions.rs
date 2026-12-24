@@ -244,6 +244,21 @@ pub(super) fn call_text(c: &Call) -> Result<Option<Val>, String> {
 				Val::Text(t)
 			}
 		}
+		"REPLACE" => {
+			// not in Epi Info 7; as SUBSTITUTE in Excel, capitals count
+			c.argc(3)?;
+			let (text, old) = (show(&a[0]), show(&a[1]));
+			let t = if old.is_empty() {
+				text
+			} else {
+				text.replace(&old, &show(&a[2]))
+			};
+			if t.is_empty() {
+				Val::Missing
+			} else {
+				Val::Text(t)
+			}
+		}
 		"LOWERCASE" => {
 			c.argc(1)?;
 			Val::Text(show(&a[0]).to_lowercase())

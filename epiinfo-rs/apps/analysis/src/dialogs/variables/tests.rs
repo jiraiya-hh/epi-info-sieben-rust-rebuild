@@ -161,10 +161,17 @@ fn generated_commands_parse() {
 				(*source, *result) = ("Onset Date".into(), "AgeYears".into())
 			}
 			VarDialog::CleanDate(CleanDate {
-				source, result, before, swap, ..
+				source,
+				result,
+				before,
+				swap,
+				short_years,
+				at_most,
+				..
 			}) => {
 				(*source, *result) = ("Onset Date".into(), "OnsetClean".into());
 				(*before, *swap) = ("Visit Date".into(), true);
+				(*short_years, *at_most) = (true, true);
 			}
 			VarDialog::If(If { condition, target, then, otherwise }) => {
 				(*condition, *target, *then, *otherwise) = (

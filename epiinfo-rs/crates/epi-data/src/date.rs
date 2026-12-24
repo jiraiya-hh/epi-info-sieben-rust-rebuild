@@ -191,7 +191,7 @@ impl DateNote {
 				"{column}: kept as text ({example}). To use it as dates: DMY({column}) if the day comes first, MDY({column}) if the month does."
 			),
 			DateNote::ShortYear { example } => format!(
-				"{column}: kept as text, because {example} has a two-digit year. Write the year with four digits to use it as dates."
+				"{column}: kept as text, because {example} has a two-digit year. In Analysis: Clean > Clean dates."
 			),
 			DateNote::Unknown { example } => format!(
 				"{column}: kept as text, because {example} could be day first or month first. Choose the order in Display > Typing dates and open the data again."

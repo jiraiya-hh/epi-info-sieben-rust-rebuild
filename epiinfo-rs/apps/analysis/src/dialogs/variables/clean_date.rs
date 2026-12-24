@@ -2,6 +2,7 @@
 //! check it with.
 
 use super::*;
+use epi_data::DateTime;
 
 #[derive(Debug, Clone)]
 pub struct CleanDate {
@@ -10,6 +11,10 @@ pub struct CleanDate {
 	/// The name proposed for `result`, replaced while nobody has typed one.
 	proposed: String,
 	pub(super) before: String,
+	/// Read years of two digits, as one of the hundred from `first_year`.
+	pub(super) short_years: bool,
+	pub(super) first_year: i32,
+	pub(super) at_most: bool,
 	pub(super) days: u32,
 	pub(super) swap: bool,
 }
@@ -21,6 +26,10 @@ impl Default for CleanDate {
 			result: String::new(),
 			proposed: String::new(),
 			before: String::new(),
+			short_years: false,
+			// up to this year: 26 is 2026 in 2026, and 27 is 1927
+			first_year: DateTime::local_now().date().ymd().0 - 99,
+			at_most: false,
 			days: 14,
 			swap: false,
 		}
@@ -37,8 +46,14 @@ impl CommandForm for CleanDate {
 		let result = need(&self.result, "Type a name for the new variable")?;
 		exists(known, &result)?;
 		let mut command = format!("CLEANDATE {} TO {}", q(&source), q(&result));
+		if self.short_years {
+			command += &format!(" FIRSTYEAR={}", self.first_year);
+		}
 		if !self.before.is_empty() {
-			command += &format!(" BEFORE={} DAYS={}", q(&self.before), self.days);
+			command += &format!(" BEFORE={}", q(&self.before));
+			if self.at_most {
+				command += &format!(" DAYS={}", self.days);
+			}
 			if self.swap {
 				command += " SWAP";
 			}
@@ -54,7 +69,23 @@ impl CommandForm for CleanDate {
 		ui.label(tr("New variable"));
 		ui.text_edit_singleline(&mut self.result);
 		ui.end_row();
-		hint(ui, "Reads 25/12/2024, 2024-12-25, 18-Dec-17 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.");
+		hint(ui, "Reads 25/12/2024, 2024-12-25, 18-Dec-17, December 25, 2024 and Excel day numbers such as 45545, also when they are mixed. What it cannot read becomes missing and is listed.");
+		ui.label("");
+		ui.checkbox(&mut self.short_years, tr("Read years with two digits (09-28-93)"));
+		ui.end_row();
+		if self.short_years {
+			ui.label(tr("Years from"));
+			ui.horizontal(|ui| {
+				let first = egui::DragValue::new(&mut self.first_year);
+				// a year, not 1,927
+				ui.add(first
+					.range(1800..=2100)
+					.custom_formatter(|n, _| format!("{n:.0}")));
+				ui.label(format!("{} {}", tr("to"), self.first_year + 99));
+			});
+			ui.end_row();
+			hint(ui, "Two digits can mean two years: 26 is 1926 or 2026. Look at the oldest and newest dates afterwards.");
+		}
 		ui.label(tr("Must not be after"));
 		let is_date = |kind: &str| kind.starts_with("date");
 		variable_combo(ui, "date-before", &mut self.before, &vars.names(is_date), true);
@@ -64,13 +95,15 @@ impl CommandForm for CleanDate {
 			return;
 		}
 		if self.before.is_empty() {
-			hint(ui, "Optional. For an onset date, choose the visit date: each record is then marked OK or with what is wrong.");
+			hint(ui, "Optional. For an onset date, choose the visit date; for a birth date, the registration: each record is then marked OK or with what is wrong.");
 			return;
 		}
-		ui.label(tr("At most"));
-		ui.horizontal(|ui| {
-			ui.add(egui::DragValue::new(&mut self.days).range(0..=3650));
-			ui.label(tr("days before"));
+		ui.checkbox(&mut self.at_most, tr("At most"));
+		ui.add_enabled_ui(self.at_most, |ui| {
+			ui.horizontal(|ui| {
+				ui.add(egui::DragValue::new(&mut self.days).range(0..=3650));
+				ui.label(tr("days before"));
+			})
 		});
 		ui.end_row();
 		ui.label("");

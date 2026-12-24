@@ -11,6 +11,8 @@ pub enum Written {
 	Date,
 	Excel,
 	Typed,
+	/// Typed, with a two-digit year: 09-28-93.
+	ShortYear,
 	Zero,
 }
 
@@ -20,6 +22,7 @@ impl Written {
 			Written::Date => "Already a date",
 			Written::Excel => "Excel day number",
 			Written::Typed => "Typed date",
+			Written::ShortYear => "With a two-digit year",
 			Written::Zero => "0 (an empty Excel cell)",
 		}
 	}
@@ -29,8 +32,62 @@ impl Written {
 /// likely a year (2024) or an age than a day.
 const EXCEL_DAYS: std::ops::RangeInclusive<f64> = 3000.0..=73_050.0;
 
-/// 25-12-2024 and 25.12.2024 as 25/12/2024; other text as it is.
-fn with_slashes(text: &str) -> String {
+/// Without FIRSTYEAR=, 18-Dec-17 is read as Excel does: 1930 to 2029.
+pub const EXCEL_FIRST_YEAR: i32 = 1930;
+
+/// The year from `first` to `first` + 99 that ends in these two digits.
+fn full_year(two_digits: i32, first: i32) -> i32 {
+	first + (two_digits - first).rem_euclid(100)
+}
+
+/// A date with the month as a word: October 06, 1989, 6 Oct 1989 or
+/// 18-Dec-17; and whether its year has two digits.
+fn month_word_date(text: &str, first_year: Option<i32>) -> Option<(Date, bool)> {
+	const MONTHS: [&str; 12] = [
+		"january",
+		"february",
+		"march",
+		"april",
+		"may",
+		"june",
+		"july",
+		"august",
+		"september",
+		"october",
+		"november",
+		"december",
+	];
+	let text = text.to_lowercase();
+	let mut parts = text
+		.split(|c: char| c.is_whitespace() || matches!(c, ',' | '-' | '/' | '.'))
+		.filter(|part| !part.is_empty());
+	let (a, b, year) = (parts.next()?, parts.next()?, parts.next()?);
+	// only a time may follow
+	if parts.next().is_some_and(|rest| !rest.contains(':')) {
+		return None;
+	}
+	let month = |word: &str| {
+		let found = MONTHS.iter().position(|m| word.len() > 2 && m.starts_with(word));
+		found.or((word == "sept").then_some(8)).map(|m| m as u32 + 1)
+	};
+	let (month, day) = month(a).map(|m| (m, b)).or(month(b).map(|m| (m, a)))?;
+	let day = ["st", "nd", "rd", "th"]
+		.iter()
+		.find_map(|end| day.strip_suffix(end))
+		.unwrap_or(day);
+	let number: i32 = year.parse().ok()?;
+	let short = year.len() == 2;
+	let year = match year.len() {
+		2 => full_year(number, first_year.unwrap_or(EXCEL_FIRST_YEAR)),
+		4 => number,
+		_ => return None,
+	};
+	Some((Date::from_ymd(year, month, day.parse().ok()?)?, short))
+}
+
+/// 25-12-2024 and 25.12.2024 as 25/12/2024, and 25-12-24 too when the first
+/// year is given; other text as it is. Also whether the year was completed.
+fn with_slashes(text: &str, first_year: Option<i32>) -> (String, bool) {
 	let text = text.trim();
 	let day = text.split([' ', 'T']).next().unwrap_or_default();
 	let parts: Vec<&str> = day.split(['/', '.', '-']).collect();
@@ -39,22 +96,40 @@ fn with_slashes(text: &str) -> String {
 	};
 	match parts.as_slice() {
 		[a, b, y] if digits(a, 2) && digits(b, 2) && digits(y, 4) && y.len() == 4 => {
-			format!("{a}/{b}/{y}")
+			(format!("{a}/{b}/{y}"), false)
 		}
-		_ => text.to_string(),
+		[a, b, y] if digits(a, 2) && digits(b, 2) && digits(y, 2) && y.len() == 2 => {
+			match (first_year, y.parse()) {
+				(Some(first), Ok(y)) => {
+					(format!("{a}/{b}/{}", full_year(y, first)), true)
+				}
+				_ => (text.to_string(), false),
+			}
+		}
+		_ => (text.to_string(), false),
 	}
 }
 
 /// How to read the dates of one column; `None`: day first and month first
 /// are both there, or cannot be told apart.
-pub fn date_order(texts: &[Option<String>], typing: DateOrder) -> Option<DateOrder> {
-	let slashed: Vec<String> = texts.iter().flatten().map(|t| with_slashes(t)).collect();
+pub fn date_order(
+	texts: &[Option<String>],
+	typing: DateOrder,
+	first_year: Option<i32>,
+) -> Option<DateOrder> {
+	let slashed: Vec<String> =
+		texts.iter().flatten().map(|t| with_slashes(t, first_year).0).collect();
 	epi_data::written_order(slashed.iter().map(String::as_str), typing).0
 }
 
 /// One value as a date and how it was written; an Excel 0 has no date.
-/// `None`: it could not be read.
-pub fn date(text: &str, order: Option<DateOrder>) -> Option<(Option<Date>, Written)> {
+/// `None`: it could not be read. `first_year` is the first of the hundred
+/// years that two digits can mean; without it 09-28-93 is not read.
+pub fn date(
+	text: &str,
+	order: Option<DateOrder>,
+	first_year: Option<i32>,
+) -> Option<(Option<Date>, Written)> {
 	if let Ok(number) = text.trim().parse::<f64>() {
 		return if number == 0.0 {
 			Some((None, Written::Zero))
@@ -65,7 +140,11 @@ pub fn date(text: &str, order: Option<DateOrder>) -> Option<(Option<Date>, Writt
 			None
 		};
 	}
-	let text = with_slashes(text);
+	let written = |short| if short { Written::ShortYear } else { Written::Typed };
+	if let Some((date, short)) = month_word_date(text, first_year) {
+		return Some((Some(date), written(short)));
+	}
+	let (text, short) = with_slashes(text, first_year);
 	let read = match order {
 		Some(order) => order.parse(&text),
 		// only a date that works one way: 25/12/2024, not 5/2/2024
@@ -78,7 +157,7 @@ pub fn date(text: &str, order: Option<DateOrder>) -> Option<(Option<Date>, Writt
 			}
 		}
 	};
-	read.map(|d| (Some(d), Written::Typed))
+	read.map(|d| (Some(d), written(short)))
 }
 
 /// The date with day and month the other way round, if there is one.
@@ -165,16 +244,22 @@ pub fn in_use(values: &[Option<String>], now: &[bool]) -> Vec<Option<String>> {
 	values.iter().zip(now).filter(|(_, now)| **now).map(|(v, _)| v.clone()).collect()
 }
 
-/// For each word, its most frequent spelling (the first one in a tie).
+/// For each word, its most frequent spelling. In a tie: New John rather than
+/// NEW JOHN or new john, otherwise the first one.
 fn usual_spelling(values: &[Option<String>]) -> HashMap<String, String> {
 	let mut best: HashMap<String, (usize, String)> = HashMap::new();
 	for (text, n) in counted(values) {
 		let entry = best.entry(same_word(&text)).or_default();
-		if n > entry.0 {
+		if n > entry.0 || (n == entry.0 && mixed(&text) && !mixed(&entry.1)) {
 			*entry = (n, text);
 		}
 	}
 	best.into_iter().map(|(word, (_, text))| (word, text)).collect()
+}
+
+/// Written with both capitals and small letters.
+fn mixed(text: &str) -> bool {
+	text.chars().any(char::is_uppercase) && text.chars().any(char::is_lowercase)
 }
 
 /// Each value and its records, in the order of the data.
@@ -227,6 +312,8 @@ struct Shape {
 	/// Numbers and codes of one or two letters: Ward 1 and Ward 2, or North
 	/// DC and North TC, are not a misspelling.
 	marks: Vec<String>,
+	/// North Hill and South Hill are two places.
+	sides: Vec<String>,
 }
 
 impl Shape {
@@ -240,7 +327,13 @@ impl Shape {
 			})
 			.map(String::from)
 			.collect();
-		Shape { letters: text.chars().filter(|c| c.is_alphanumeric()).collect(), marks }
+		let sides = text
+			.split(|c: char| !c.is_alphanumeric())
+			.filter(|w| matches!(*w, "north" | "south" | "east" | "west"))
+			.map(String::from)
+			.collect();
+		let letters = text.chars().filter(|c| c.is_alphanumeric()).collect();
+		Shape { letters, marks, sides }
 	}
 
 	/// How many letters differ, when few enough for a misspelling.
@@ -253,7 +346,9 @@ impl Shape {
 		};
 		if self.letters.len().abs_diff(other.letters.len()) > most
 			|| self.marks != other.marks
-			|| shorter == 0
+			|| shorter == 0 || (!self.sides.is_empty()
+			&& !other.sides.is_empty()
+			&& self.sides != other.sides)
 		{
 			return None;
 		}
@@ -285,7 +380,7 @@ mod tests {
 	}
 
 	fn read(text: &str, order: Option<DateOrder>) -> Option<String> {
-		date(text, order)?.0.map(|d| d.to_string())
+		date(text, order, None)?.0.map(|d| d.to_string())
 	}
 
 	#[test]
@@ -302,18 +397,76 @@ mod tests {
 		] {
 			assert_eq!(read(text, day_first).as_deref(), Some(expected), "{text}");
 		}
-		assert_eq!(date("0", day_first), Some((None, Written::Zero)));
+		assert_eq!(date("0", day_first, None), Some((None, Written::Zero)));
 		// a year, a date that does not exist, words
 		for text in ["2024", "31/02/2024", "Not documented", "-3"] {
-			assert!(date(text, day_first).is_none(), "{text}");
+			assert!(date(text, day_first, None).is_none(), "{text}");
 		}
 		assert_eq!(read("5/2/2024", Some(DateOrder::MonthDayYear)).unwrap(), "2024-05-02");
 	}
 
 	#[test]
+	fn months_as_words() {
+		for (text, expected) in [
+			("October 06, 1989", "1989-10-06"),
+			("6 October 1989", "1989-10-06"),
+			("Oct 6 1989", "1989-10-06"),
+			("6th Sept. 1989", "1989-09-06"),
+			("May 1, 2020 10:30", "2020-05-01"),
+			("18-Dec-17", "2017-12-18"),
+			("18-Dec-45", "1945-12-18"),
+		] {
+			assert_eq!(read(text, None).as_deref(), Some(expected), "{text}");
+		}
+		for text in
+			["October 1989", "31 June 2020", "Mayor 6 1989", "6 Ma 1989", "May 6 989"]
+		{
+			assert_eq!(read(text, None), None, "{text}");
+		}
+	}
+
+	#[test]
+	fn two_digit_years_need_the_first_year() {
+		let month_first = Some(DateOrder::MonthDayYear);
+		assert_eq!(date("09-28-93", month_first, None), None);
+		for (text, first, expected) in [
+			("09-28-93", 1927, "1993-09-28"),
+			("7/16/26", 1927, "2026-07-16"),
+			("07-16-27", 1927, "1927-07-16"),
+			("07-16-27", 1930, "2027-07-16"),
+			("16-Jul-28", 1927, "1928-07-16"),
+			("01.02.00", 1901, "2000-01-02"),
+		] {
+			let (day, how) = date(text, month_first, Some(first)).unwrap();
+			assert_eq!(day.unwrap().to_string(), expected, "{text} from {first}");
+			assert_eq!(how, Written::ShortYear);
+		}
+		// 29 February only in a leap year; a four-digit year is not touched
+		assert_eq!(date("02-29-93", month_first, Some(1927)), None);
+		assert_eq!(date("02-28-1893", month_first, Some(1927)).unwrap().1, Written::Typed);
+		// they also show which way round the column is
+		let v = column(&["05-02-93", "09-28-93"]);
+		assert_eq!(date_order(&v, DateOrder::DayMonthYear, Some(1927)), month_first);
+	}
+
+	#[test]
+	fn a_tie_takes_the_spelling_with_capitals_and_small_letters() {
+		let v = column(&[
+			"NEW JOHN", "New John", "crystal", "Crystal", "LAB", "lab", "LAB",
+		]);
+		let t = tidy(&v, &[], &vec![true; v.len()]);
+		assert_eq!(
+			t.values,
+			column(&[
+				"New John", "New John", "Crystal", "Crystal", "LAB", "LAB", "LAB"
+			])
+		);
+	}
+
+	#[test]
 	fn a_column_with_both_orders_gives_only_the_sure_dates() {
 		let both = column(&["25/12/2024", "12-25-2024", "5/2/2024", "6/6/2024"]);
-		let order = date_order(&both, DateOrder::DayMonthYear);
+		let order = date_order(&both, DateOrder::DayMonthYear, None);
 		assert_eq!(order, None);
 		let dates: Vec<_> =
 			both.iter().map(|t| read(t.as_deref().unwrap(), order)).collect();
@@ -359,6 +512,9 @@ mod tests {
 			"No",
 			"No",
 			"Na",
+			"South Dakota",
+			"South Dakota",
+			"North Dakota",
 			"Ng'ombe",
 			"Ng'ombe",
 			"Ngombe",

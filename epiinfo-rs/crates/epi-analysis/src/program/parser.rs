@@ -342,11 +342,14 @@ pub enum Stmt {
 		to: String,
 		months: bool,
 	},
-	/// CLEANDATE source TO target [BEFORE=later [DAYS=n] [SWAP]]: typed dates
+	/// CLEANDATE source TO target [FIRSTYEAR=1927] [BEFORE=later [DAYS=n]
+	/// [SWAP]]: typed dates
 	/// and Excel day numbers as dates, checked beside a later date.
 	CleanDate {
 		from: String,
 		to: String,
+		/// The first of the hundred years a two-digit year can mean.
+		first_year: Option<i32>,
 		limit: Option<DateLimit>,
 	},
 	/// CLEANTEXT source TO target, then "old" = "new" lines and END.

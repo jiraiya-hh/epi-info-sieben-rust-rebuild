@@ -156,8 +156,32 @@ fn cleandate_lists_the_records_to_check() {
 	let list = s.output.split_once("Records to check").unwrap().1;
 	let ids: Vec<_> = list.lines().filter_map(|l| l.split_whitespace().next()).collect();
 	assert_eq!(ids[0], "ID", "{list}");
-	assert_eq!(ids[ids.len() - 6..], ["8", "7", "6", "5", "4", "3"], "{list}");
+	assert_eq!(ids[ids.len() - 6..], ["7", "6", "5", "8", "4", "3"], "{list}");
 	assert!(list.contains("09/12/2024"), "as written: {list}");
 	let fine = ok("SELECT ID = 1\nCLEANDATE Onset TO D BEFORE=Seen DAYS=14");
 	assert!(!fine.output.contains("Records to check"), "{}", fine.output);
+}
+
+#[test]
+fn cleandate_reads_two_digit_years_only_when_told_the_first_year() {
+	let read = |options: &str| {
+		let dir = tempfile::tempdir().unwrap();
+		let rows = "ID,Born\n1,09-28-93\n2,\"October 06, 1989\"\n3,07/16/1926\n4,03-05-26\n5,\n";
+		std::fs::write(dir.path().join("b.csv"), rows).unwrap();
+		let mut s = Session::new(dir.path());
+		let program = format!("READ {{b.csv}}\nCLEANDATE Born TO DOB {options}");
+		s.run(&parse(&program).unwrap()).unwrap();
+		s
+	};
+	let s = read("");
+	assert_eq!(column(&s, "DOB"), ["-", "1989-10-06", "1926-07-16", "-", "-"]);
+	assert!(s.output.contains("2 of these have a two-digit year"), "{}", s.output);
+	let s = read("FIRSTYEAR=1927");
+	assert_eq!(
+		column(&s, "DOB"),
+		["1993-09-28", "1989-10-06", "1926-07-16", "2026-03-05", "-"]
+	);
+	assert!(s.output.contains("read as 1927 to 2026"), "{}", s.output);
+	assert!(!s.output.contains("of these have"), "{}", s.output);
+	assert!(parse("CLEANDATE Born TO DOB FIRSTYEAR=27").is_err());
 }

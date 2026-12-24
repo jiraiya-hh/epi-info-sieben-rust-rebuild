@@ -78,12 +78,13 @@ impl Session {
 		Ok(source.clone())
 	}
 
-	/// CLEANDATE source TO target [BEFORE=later [DAYS=n] [SWAP]]
+	/// CLEANDATE source TO target [FIRSTYEAR=year] [BEFORE=later [DAYS=n] [SWAP]]
 	pub(super) fn cmd_clean_date(
 		&mut self,
 		line: usize,
 		from: &str,
 		to: &str,
+		first_year: Option<i32>,
 		limit: Option<&DateLimit>,
 	) -> Result<(), RunError> {
 		let check_name = format!("{to}Check");
@@ -93,7 +94,7 @@ impl Session {
 		let later = limit.map(|l| self.later_dates(line, &l.before)).transpose()?;
 		// the new column covers every record; the report counts the ones in use
 		let now = self.selection();
-		let (dates, mut report) = self.read_dates(&source, to, &now);
+		let (dates, mut report) = self.read_dates(&source, to, first_year, &now);
 		let Some((limit, later)) = limit.zip(later) else {
 			self.say(report);
 			self.set_record_output(to, ColumnData::Date(dates), "DATEFORMAT");
@@ -111,7 +112,10 @@ impl Session {
 			report += &line_of(text, *n);
 		}
 		self.say(report);
-		let odd: Vec<usize> = self.current_rows().filter(|&i| checks[i] != "OK").collect();
+		let mut odd: Vec<usize> =
+			self.current_rows().filter(|&i| checks[i] != "OK").collect();
+		// two dates that disagree first, then the ones with a date missing
+		odd.sort_by_key(|&i| dates[i].is_none() || later[i].is_none());
 		self.set_record_output(to, ColumnData::Date(dates), "DATEFORMAT");
 		let checks = checks.into_iter().map(Some).collect();
 		self.set_record_output(&check_name, ColumnData::Text(checks), "TEXTINPUT");
@@ -176,12 +180,13 @@ impl Session {
 		&self,
 		source: &epi_data::Column,
 		to: &str,
+		first_year: Option<i32>,
 		now: &[bool],
 	) -> (Vec<Option<Date>>, String) {
 		let texts: Vec<Option<String>> =
 			(0..source.data.len()).map(|i| source.data.display(i)).collect();
 		let is_date = matches!(source.data.kind(), Kind::Date | Kind::DateTime);
-		let order = tidy::date_order(&texts, self.display_date_order);
+		let order = tidy::date_order(&texts, self.display_date_order, first_year);
 		let mut forms = std::collections::BTreeMap::new();
 		let (mut unread, mut missing) = (Vec::new(), 0);
 		let dates = texts
@@ -193,7 +198,7 @@ impl Session {
 					missing += usize::from(now);
 					return None;
 				};
-				let Some((date, form)) = tidy::date(text, order) else {
+				let Some((date, form)) = tidy::date(text, order, first_year) else {
 					if now {
 						count(&mut unread, text.trim());
 					}
@@ -215,12 +220,34 @@ impl Session {
 		}
 		let bad: usize = unread.iter().map(|(_, n)| n).sum();
 		report += &line_of("Could not read (missing)", bad);
-		if forms.contains_key(&Written::Typed) {
+		if forms.contains_key(&Written::Typed) || forms.contains_key(&Written::ShortYear) {
 			report += &format!("\n  {}\n", match order {
 				Some(DateOrder::MonthDayYear) => "Typed dates were read month first (12/25/2024).",
 				Some(_) => "Typed dates were read day first (25/12/2024).",
 				None => "Day first and month first are both used: only dates that work one way were read.",
 			});
+		}
+		if forms.contains_key(&Written::ShortYear) {
+			let first = first_year.unwrap_or(tidy::EXCEL_FIRST_YEAR);
+			report += &format!(
+				"\n  Two-digit years were read as {first} to {}.\n",
+				first + 99
+			);
+		}
+		let first = Date::ymd(epi_data::DateTime::local_now().date()).0 - 99;
+		let short: usize = unread
+			.iter()
+			.filter(|(text, _)| {
+				first_year.is_none()
+					&& tidy::date(text, order, Some(first)).is_some()
+			})
+			.map(|(_, n)| n)
+			.sum();
+		if short > 0 {
+			report += &format!(
+				"\n  {short} of these have a two-digit year. FIRSTYEAR={first} reads them as {first} to {}.\n",
+				first + 99
+			);
 		}
 		if bad > 0 {
 			report += &format!("\n  Not read: {}\n", listed(unread));

@@ -83,6 +83,12 @@ fn text_functions() {
 	assert_eq!(text("LINEBREAK()", 0), "\n");
 	assert_eq!(text("TRIM(\"  North   Hill\u{a0} \")", 0), "North Hill");
 	assert_eq!(at("TRIM(\"   \")", 0), Val::Missing);
+	assert_eq!(text("REPLACE(\"a@mail,com\", \",\", \".\")", 0), "a@mail.com");
+	assert_eq!(text("REPLACE(\"12-34-56\", \"-\", \"\")", 0), "123456");
+	assert_eq!(text("REPLACE(\"Ward a\", \"A\", \"b\")", 0), "Ward a"); // capitals count
+	assert_eq!(text("REPLACE(\"Ward\", \"\", \"b\")", 0), "Ward");
+	assert_eq!(at("REPLACE(\"--\", \"-\", \"\")", 0), Val::Missing);
+	assert_eq!(at("REPLACE((.), \"-\", \"\")", 0), Val::Missing);
 }
 
 #[test]
