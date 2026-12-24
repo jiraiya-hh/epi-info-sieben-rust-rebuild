@@ -94,8 +94,8 @@ END</pre><b>Comments</b><p>The window under Clean writes this for you. Choose th
 <h2>Output</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">HEADER</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=405">p. 9-60</a></td><td>Set the report heading.<pre>HEADER 1 "Report title"</pre></td></tr>
 <tr><th scope="row">TYPEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=595">p. 13-85</a></td><td>Add a note to the output.<pre>TYPEOUT "Note"</pre>Text styles appear in saved HTML. The window shows plain text.</td></tr>
-<tr><th scope="row">ROUTEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=585">p. 13-75</a></td><td>Send output to a report file.<pre>ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE</pre>Same as Epi Info 7</td></tr>
-<tr><th scope="row">CLOSEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=542">p. 13-32</a></td><td>Close the report file.<pre>CLOSEOUT</pre>Same as Epi Info 7</td></tr>
+<tr><th scope="row">ROUTEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=585">p. 13-75</a></td><td>Send output to a report file.<pre>ROUTEOUT {~/Documents/EpiInfo/report.html} REPLACE</pre>To keep results by hand, click Save report… above Output. ROUTEOUT is for a saved program that writes its results to the same file each time, such as a weekly report. A new READ does not end it, as it does in Epi Info 7: use CLOSEOUT.</td></tr>
+<tr><th scope="row">CLOSEOUT</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=542">p. 13-32</a></td><td>Close the report file.<pre>CLOSEOUT</pre>Ends ROUTEOUT. A new READ does not.</td></tr>
 </tbody></table>
 <h2>Hide or Undefine</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">HIDE</th><td>Added in Sieben</td><td>Hide a variable from the output.<pre>HIDE Age</pre></td></tr>
