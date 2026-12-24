@@ -164,6 +164,8 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] Open copies of Salmonellosis/TrainingCanvas.cvs7 and the Rates sample
       .cvs7: combined-frequency and rates cards appear with their fields,
       groups and filters, and refresh with the data; Save makes a .pgm.
+- [ ] Create Maps with EColi FoodHistory: the cases show at once; drag, wheel, + and −, Whole map; circles split; pointing names a place; Street map; Save picture… keeps the view with legend and scale.
+- [ ] Big map on a dashboard card fills the window; All cards goes back.
 - [ ] Open both sample .map7 files: points and shaded areas appear; Save
 - [ ] Dashboard map: Dot density with One dot = 5 shows dots inside the areas and "One dot = 5 records".
 - [ ] Points map with Rings 5 km and group Facility: rings round facilities only; "k of N records within 5 km".

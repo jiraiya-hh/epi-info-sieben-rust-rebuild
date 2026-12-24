@@ -16,6 +16,8 @@ eframe.workspace = true
 image.workspace = true
 egui_extras = { workspace = true, features = ["svg"] }
 rfd.workspace = true
+# drawings as pictures; the version egui_extras uses
+resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"] }
 epi-data.workspace = true
 epi-graph.workspace = true
 raw-window-handle = "0.6"

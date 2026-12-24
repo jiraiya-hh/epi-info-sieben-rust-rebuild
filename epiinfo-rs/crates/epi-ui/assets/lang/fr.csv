@@ -729,7 +729,6 @@ every 30 s,toutes les 30 s,review
 holds numbers,contient des nombres,review
 names; (GROUP) for categories,noms ; (GROUPE) pour des catégories,review
 records,enregistrements,review
-records close together as one circle with their number,enregistrements proches en un cercle avec leur nombre,review
 "this card only, e.g. ILL = (+)","cette carte seulement, p. ex. ILL = (+)",review
 Add card,Ajouter une carte,review
 Chi square for trend,Chi carré de tendance,EI7
@@ -1300,3 +1299,16 @@ remove a variable you made,supprimer une variable que vous avez créée,review
 inside this one,dans celui-ci,review
 and use the answer,et utiliser la réponse,review
 "percents, missing, statistics","pourcentages, manquants, statistiques",review
+Map settings,Réglages de la carte,review
+All cards,Toutes les cartes du tableau,review
+Whole map,Carte entière,review
+Street map,Plan des rues,review
+Save picture…,Enregistrer l’image…,review
+"The map as you see it now, for a report","La carte telle que vous la voyez, pour un rapport",review
+See more (or turn the wheel),Voir plus large (ou tournez la molette),review
+Closer (or turn the wheel),Plus près (ou tournez la molette),review
+Streets from OpenStreetMap. Needs the internet the first time; kept for 30 days. The map site sees which area you look at.,Rues d’OpenStreetMap. Internet est nécessaire la première fois ; gardées 30 jours. Le site de la carte voit quelle zone vous regardez.,review
+Big map,Grande carte,review
+"Fill the window: move, zoom and point at places","Remplir la fenêtre : déplacer, zoomer et pointer des lieux",review
+Group records close together,Regrouper les enregistrements proches,review
+Put your cases on a map,Placez vos cas sur une carte,review

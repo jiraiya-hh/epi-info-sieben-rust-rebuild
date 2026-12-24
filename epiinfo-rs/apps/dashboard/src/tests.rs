@@ -261,3 +261,75 @@ fn a_failed_save_keeps_the_dashboard_open() {
 	app.save_to(&ctx, &dir.path().join("weekly.pgm"));
 	assert!(!app.unsaved() && app.may_close && app.named);
 }
+
+/// Create Maps on this data, after the first run.
+fn big_map(csv: &str) -> (tempfile::TempDir, App) {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("cases.csv");
+	std::fs::write(&file, csv).unwrap();
+	let args = Args { file: Some(file.display().to_string()), map: true, ..Default::default() };
+	let mut app = args.app();
+	app.refresh();
+	(dir, app)
+}
+
+/// Draw the window a few times, long enough for the picture to be ready.
+fn frames(app: &mut App) {
+	let ctx = egui::Context::default();
+	for _ in 0..200 {
+		let input = egui::RawInput {
+			screen_rect: Some(egui::Rect::from_min_size(
+				egui::Pos2::ZERO,
+				egui::vec2(1000.0, 700.0),
+			)),
+			..Default::default()
+		};
+		let mut drawn = ctx.run_ui(input, |ui| {
+			app.live_settings(ui);
+			egui::CentralPanel::default().show(ui, |ui| app.live_map(ui));
+		});
+		drawn.textures_delta.clear(); // there is no screen to give them to
+		if app.dirty {
+			app.refresh();
+		}
+		std::thread::sleep(Duration::from_millis(10));
+	}
+}
+
+#[test]
+fn create_maps_finds_the_coordinates_and_saves_a_picture() {
+	let (dir, mut app) = big_map("ID,Lat,Long\n1,16.8,96.1\n2,16.9,96.2\n3,,\n");
+	frames(&mut app);
+	let card = &app.dash.cards[0];
+	assert_eq!((card.a.as_str(), card.b.as_str()), ("Lat", "Long"));
+	assert_eq!((card.chart.as_str(), card.cluster), ("Points", true));
+	assert!(!app.unsaved(), "what the program filled in is not the person's work");
+	app.save_picture(&dir.path().join("map"));
+	assert!(app.status.starts_with("Saved the picture"), "{}", app.status);
+	let png = image::open(dir.path().join("map.png")).unwrap();
+	assert!(png.width() > 800, "twice the size on the screen: {}", png.width());
+}
+
+#[test]
+fn a_map_without_coordinates_waits_for_its_settings() {
+	let (_dir, mut app) = big_map("ID,Village\n1,North\n2,South\n");
+	frames(&mut app);
+	assert!(app.dash.cards[0].a.is_empty());
+	assert!(app.live.is_some());
+	app.save_picture(&PathBuf::from("/nowhere/map"));
+	assert!(app.status.starts_with("Could not save"), "{}", app.status);
+}
+
+#[test]
+fn a_saved_map_opens_big_and_other_dashboards_do_not() {
+	let dir = tempfile::tempdir().unwrap();
+	std::fs::write(dir.path().join("cases.csv"), "LAT,LON\n16,97\n").unwrap();
+	let open = |text: &str| {
+		let file = dir.path().join("saved.pgm");
+		std::fs::write(&file, text).unwrap();
+		App::new(Some(file.display().to_string()), None).live.is_some()
+	};
+	assert!(open("READ {cases.csv}\nMAP POINTS LAT LON\n"));
+	assert!(!open("READ {cases.csv}\nMAP POINTS LAT LON\nFREQ LAT\n"));
+	assert!(!open("READ {cases.csv}\nFREQ LAT\n"));
+}

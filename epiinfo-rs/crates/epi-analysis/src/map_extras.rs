@@ -1,6 +1,6 @@
 //! Dot-density maps and distance rings for MAP commands.
 
-use crate::map::{area_map, clusters, point_map, Agg, AreaJoin, MapLook, MapSummary};
+use crate::map::{area_map, group_points, point_map, Agg, AreaJoin, MapLook, MapSummary};
 use epi_data::Dataset;
 use epi_graph::{Chart, Kind, MapPoint};
 use std::path::Path;
@@ -73,7 +73,7 @@ pub fn radius_map(
 			options.km
 		));
 		if options.cluster {
-			plot.points = clusters(std::mem::take(&mut plot.points));
+			group_points(plot);
 		}
 		return Ok((chart, summary));
 	};
@@ -89,7 +89,7 @@ pub fn radius_map(
 		.count();
 	plot.rings = centres.iter().map(|&centre| radius_ring(centre, options.km)).collect();
 	if options.cluster {
-		plot.points = clusters(std::mem::take(&mut plot.points));
+		group_points(plot);
 	}
 	plot.note.push_str(&format!(
 		"{within} of {} records within {} km of a {name} point",

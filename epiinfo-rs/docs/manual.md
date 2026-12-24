@@ -566,10 +566,25 @@ A dashboard shows many results at once and follows the data as it grows.
 
 Tick **every 30 s** and it follows data entry live.
 
-**To map cases,** click **Create Maps**. If your records have latitude and
-longitude, choose **Points**. To shade districts, choose **Shaded areas**
-and give a boundary file (`.shp`, `.geojson` or `.kml`) and the variable
-that names each area.
+**To map cases,** click **Create Maps**, then **Open data…**. If your records
+have latitude and longitude, the cases are on the map at once. To shade
+districts, choose **Shaded areas** and give a boundary file (`.shp`,
+`.geojson` or `.kml`) and the variable that names each area.
+
+- **Move and zoom:** drag the map, and turn the mouse wheel. A circle with a
+  number is that many cases; it splits as you go closer. **Whole map** goes
+  back.
+- **Read it:** point at an area or a case.
+- **Street map** puts streets under the cases. It needs the internet the
+  first time.
+- **See it grow:** under **Map settings**, choose a **Time field** such as the
+  date of onset, then press ▶ under the map.
+- **Save picture…** keeps the map as you see it, with its legend and scale,
+  for a report. **Save** keeps the map itself, to open again with new data.
+
+A map on a dashboard has a **Big map** button that does the same. For work
+that needs a full GIS, use QGIS or RustGIS (both free), and bring the areas
+back as a `.geojson` file.
 
 Counts follow population: the biggest town has the most cases of
 everything. To compare places, choose **Rate per population**.

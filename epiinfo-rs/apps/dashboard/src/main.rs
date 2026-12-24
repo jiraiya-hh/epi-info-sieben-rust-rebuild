@@ -8,12 +8,14 @@
 
 mod cards;
 mod edit;
+mod livemap;
 mod recodes;
 mod report;
 mod saving;
 
 use cards::*;
 use edit::*;
+use livemap::LiveMap;
 use recodes::*;
 use report::*;
 use saving::*;
@@ -117,6 +119,8 @@ struct App {
 	heading: epi_ui::heading::HeadingRow,
 	/// Card being edited.
 	editing: Option<usize>,
+	/// The map filling the window, instead of the page of cards.
+	live: Option<LiveMap>,
 	auto: bool,
 	time_index: std::collections::HashMap<usize, usize>,
 	playing: Option<usize>,
@@ -174,6 +178,7 @@ impl App {
 			parts: Vec::new(),
 			heading: Default::default(),
 			editing: None,
+			live: None,
 			auto: false,
 			time_index: Default::default(),
 			playing: None,
@@ -290,6 +295,7 @@ impl App {
 					self.dirty = true;
 				}
 			}
+			"picture" => self.save_picture(&f),
 			_ => self.save_to(ctx, &f),
 		}
 	}
@@ -342,6 +348,10 @@ impl App {
 
 	fn playback_dashboard(&self) -> Dashboard {
 		let mut d = self.dash.clone();
+		// the big map fetches streets itself, for the part shown
+		if let Some(card) = self.live.as_ref().and_then(|l| d.cards.get_mut(l.card)) {
+			card.background = false;
+		}
 		for (i, c) in d.cards.iter_mut().enumerate() {
 			let Some(&position) = self.time_index.get(&i) else { continue };
 			if let Some(&start) = self.card_periods(i).get(position) {
@@ -377,6 +387,10 @@ impl App {
 		let was_playing = self.playing == Some(i);
 		let mut toggle = false;
 		ui.horizontal(|ui| {
+			if self.live.is_some() {
+				ui.spacing_mut().slider_width =
+					(ui.available_width() - 200.0).max(100.0);
+			}
 			if ui.add(egui::Slider::new(&mut position, 0..=last).show_value(false))
 				.changed()
 			{
@@ -467,6 +481,10 @@ impl App {
 		}
 		self.time_index.clear();
 		self.playing = None;
+		if let Some(live) = &mut self.live {
+			live.offered = false;
+			live.whole();
+		}
 		self.status =
 			format!("Reading {}…", epi_ui::files::file_name(&self.dash.source, "data"));
 		self.dirty = true;
@@ -523,6 +541,7 @@ impl App {
 						left_out.join(" ")
 					));
 				}
+				self.live_if_only_map();
 				self.open_data();
 				self.named = !ei7;
 				self.saved_dash.clone_from(&self.dash);
@@ -556,7 +575,8 @@ impl App {
 	fn top(&mut self, ui: &mut egui::Ui) {
 		egui::Panel::top("app-bar").show(ui, |ui| {
 			ui.add_space(6.0);
-			epi_ui::app_bar_with_tools(ui, "Dashboard", |_| {}, |_| {});
+			let name = if self.live.is_some() { "Maps" } else { "Dashboard" };
+			epi_ui::app_bar_with_tools(ui, name, |_| {}, |_| {});
 			ui.add_space(4.0);
 		});
 		egui::Panel::top("top").show(ui, |ui| {
@@ -656,11 +676,13 @@ impl App {
 		// wraps on a narrow window rather than running off the edge
 		ui.horizontal_wrapped(|ui| {
 			// one menu instead of a row of eight buttons; right-click adds too
+			if self.live.is_none() {
 			ui.menu_button((icons::image(ui, Icon::Plus, icons::Size::Small), tr("Add card")), |ui| {
 				self.add_card_menu(ui);
 			})
 			.response
 			.on_hover_text(tr("Add a card (or right-click the page)"));
+			}
 			let n = self.dash.recodes.len();
 			let label = if n == 0 { "Defined variables".to_string() } else { format!("Defined variables ({n})") };
 			if ui.selectable_label(self.recoding, label).on_hover_text(tr("New variables made from others, such as age groups (Epi Info's Defined Variables)")).clicked() {
@@ -780,8 +802,6 @@ impl App {
 		ui: &mut egui::Ui,
 		i: usize,
 		movable: bool,
-		vars: &[String],
-		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
 	) -> (Option<CardAction>, Option<egui::Response>) {
 		use epi_ui::fonts::SPACE;
 
@@ -801,7 +821,7 @@ impl App {
 				.min_scrolled_height(0.0)
 				.min_scrolled_width(0.0)
 				.auto_shrink(false)
-				.show(ui, |ui| self.card_body(ui, i, vars, map_attrs))
+				.show(ui, |ui| self.card_body(ui, i))
 				.inner;
 			(action.or(body), title)
 		})
@@ -810,17 +830,7 @@ impl App {
 
 	/// A card's settings while it is edited, and its result. Returns what was asked
 	/// of the card.
-	fn card_body(
-		&mut self,
-		ui: &mut egui::Ui,
-		i: usize,
-		vars: &[String],
-		map_attrs: &std::collections::HashMap<usize, Result<Vec<String>, String>>,
-	) -> Option<CardAction> {
-		let mut action = None;
-		let facilities = self.dash.cards[i].facilities.clone();
-		let site_attrs = (self.editing == Some(i) && !facilities.is_empty())
-			.then(|| self.attrs(&facilities));
+	fn card_body(&mut self, ui: &mut egui::Ui, i: usize) -> Option<CardAction> {
 		let card = &mut self.dash.cards[i];
 		if card.kind == Kind::Map
 			&& ui.checkbox(
@@ -834,51 +844,7 @@ impl App {
 		{
 			self.dirty = true;
 		}
-		if self.editing == Some(i) {
-			let attrs = if card.kind == Kind::Map
-				&& card.chart != "Points" && !card.file.trim().is_empty()
-			{
-				Some(map_attrs.get(&i).cloned().unwrap_or(Ok(Vec::new())))
-			} else {
-				None
-			};
-			let out = self.results.as_ref().and_then(|r| r.cards.get(i));
-			let children = out.map_or(&[][..], |o| o.children.as_slice());
-			let groups = out.map_or(&[][..], |o| o.groups.as_slice());
-			let dates =
-				self.results.as_ref().map_or(&[][..], |r| r.date_vars.as_slice());
-			let (changed, browse) = edit_card(
-				ui,
-				i,
-				card,
-				vars,
-				(children, groups, dates),
-				attrs.as_ref(),
-			);
-			if changed {
-				self.time_index.remove(&i);
-				if self.playing == Some(i) {
-					self.playing = None;
-				}
-				self.dirty = true;
-			}
-			if card.kind == Kind::Map {
-				let (changed, pick_file) = facility_settings(
-					ui,
-					i,
-					&mut card.facilities,
-					&mut card.facility_name,
-					site_attrs.as_ref(),
-				);
-				self.dirty |= changed;
-				if pick_file {
-					action = Some((i, "facility-file"));
-				}
-			}
-			if browse {
-				action = Some((i, "map-file"));
-			}
-		}
+		let action = (self.editing == Some(i)).then(|| self.card_settings(ui, i)).flatten();
 		self.card_output(ui, i);
 		self.time_controls(ui, i);
 		action
@@ -955,6 +921,7 @@ impl App {
 				self.dash.cards.remove(i);
 				self.editing = None;
 			}
+			"big-map" => self.open_live(i),
 			"facility-file" => {
 				let file = self.dash.cards[i].facilities.clone();
 				self.pick_facilities(ui, &format!("facility:{i}"), &file);
@@ -980,7 +947,7 @@ impl App {
 			}
 			_ => self.editing = if self.editing == Some(i) { None } else { Some(i) },
 		}
-		if !matches!(what, "edit" | "map-file" | "facility-file") {
+		if !matches!(what, "edit" | "map-file" | "facility-file" | "big-map") {
 			self.time_index.clear();
 			self.playing = None;
 			self.dirty = true;
@@ -988,6 +955,7 @@ impl App {
 	}
 
 	fn add_card(&mut self, kind: Kind) {
+		self.live = None;
 		self.dash.cards.push(Card::new(kind));
 		self.editing = self.dash.place_cards();
 		self.time_index.clear();
@@ -1073,7 +1041,12 @@ impl App {
 		ui.add_space(30.0);
 		let open = ui
 			.vertical_centered(|ui| {
-				ui.label(egui::RichText::new(tr("No cards yet")).heading());
+				let title = if self.live.is_some() {
+					tr("Put your cases on a map")
+				} else {
+					tr("No cards yet")
+				};
+				ui.label(egui::RichText::new(title).heading());
 				if loaded {
 					ui.label(tr("Use Add card above, or right-click here."));
 					return false;
@@ -1101,21 +1074,7 @@ impl App {
 			self.empty_page(ui);
 			return;
 		}
-		let vars = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
 		self.dash.place_cards();
-		// attributes of the map files of the card being edited
-		let mut map_attrs = std::collections::HashMap::new();
-		if let Some(i) = self.editing {
-			if let Some(f) = self
-				.dash
-				.cards
-				.get(i)
-				.filter(|c| c.kind == Kind::Map && !c.file.trim().is_empty())
-				.map(|c| c.file.clone())
-			{
-				map_attrs.insert(i, self.attrs(&f));
-			}
-		}
 		let width = ui.available_width();
 		let movable = width >= 700.0;
 		let step = (width + GRID_GAP) / 12.0;
@@ -1132,7 +1091,7 @@ impl App {
 			let mut child =
 				ui.new_child(egui::UiBuilder::new().id_salt(i).max_rect(rect));
 			child.set_clip_rect(ui.clip_rect().intersect(rect));
-			let (clicked, title) = self.card(&mut child, i, movable, &vars, &map_attrs);
+			let (clicked, title) = self.card(&mut child, i, movable);
 			action = clicked.or(action);
 			if let Some(title) = title {
 				let grip = resize_grip(&child, rect);
@@ -1266,8 +1225,12 @@ impl eframe::App for App {
 					}
 				});
 		}
+		self.live_settings(ui);
 		egui::CentralPanel::default().show(ui, |ui| {
-			if self.dirty && !self.dash.source.trim().is_empty() {
+			// a map already drawn stays on the screen while it is run again
+			if self.live.is_some() && (self.results.is_some() || !self.dirty) {
+				self.live_map(ui);
+			} else if self.dirty && !self.dash.source.trim().is_empty() {
 				let name = epi_ui::files::file_name(&self.dash.source, "data");
 				loading(ui, &name);
 			} else {
@@ -1391,12 +1354,15 @@ impl Args {
 	}
 }
 
-/// Add a map card: of the records when their GPS fields are known, else open
-/// for editing.
+/// The big map: of the records when their GPS fields are known, else with its
+/// settings open.
 fn add_first_map(app: &mut App, points: Option<(String, String)>) {
 	let Some((lat, lon)) = points else {
 		app.dash.cards.push(Card::new(Kind::Map));
-		app.editing = Some(app.dash.cards.len() - 1);
+		app.live = Some(LiveMap::new(app.dash.cards.len() - 1, true));
+		if app.dash.source.is_empty() {
+			app.status.clear(); // it speaks of cards
+		}
 		return;
 	};
 	app.dash.cards.push(Card {
@@ -1404,8 +1370,11 @@ fn add_first_map(app: &mut App, points: Option<(String, String)>) {
 		b: lon,
 		chart: "Points".into(),
 		background: false,
+		cluster: true,
+		file: epi_map::COUNTRIES.into(),
 		..Card::new(Kind::Map)
 	});
+	app.live = Some(LiveMap::new(app.dash.cards.len() - 1, false));
 	app.dirty = true;
 }
 

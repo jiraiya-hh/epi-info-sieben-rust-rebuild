@@ -2,11 +2,8 @@
 //! Accept is pressed. A street map underneath is the user's choice: it
 //! downloads OpenStreetMap tiles (cached for 30 days, then works offline).
 use eframe::egui;
-use epi_map::tiles::Tile;
+use epi_map::tiles::{Loader, Tile};
 use std::path::Path;
-use std::sync::mpsc;
-
-type TileResult = Result<Vec<Tile>, String>;
 
 pub struct Picker {
 	pub pair: (usize, usize),
@@ -24,8 +21,7 @@ pub struct Picker {
 struct Street {
 	on: bool,
 	tiles: Vec<([f64; 4], egui::TextureHandle)>,
-	asked: Option<[f64; 4]>,
-	loading: Option<mpsc::Receiver<TileResult>>,
+	loader: Loader,
 	note: String,
 }
 
@@ -127,7 +123,7 @@ impl Picker {
 
 	/// Street tiles are still being fetched.
 	pub fn loading(&self) -> bool {
-		self.street.on && (self.street.loading.is_some() || self.street.asked.is_none())
+		self.street.on && (self.street.loader.waiting() || self.street.loader.unused())
 	}
 
 	/// The same picker with the street map already on.
@@ -181,7 +177,7 @@ impl Picker {
 			let (x0, y0) = view.projected(frame[0], frame[3]);
 			let (x1, y1) = view.projected(frame[2], frame[1]);
 			if !response.dragged() {
-				self.street.ask([x0, y0, x1, y1], frame[2] - frame[0]);
+				self.street.loader.ask([x0, y0, x1, y1], frame[2] - frame[0]);
 			}
 			self.street.receive(ui.ctx());
 			let uv = egui::Rect::from_min_max(egui::pos2(0., 0.), egui::pos2(1., 1.));
@@ -226,34 +222,12 @@ impl Picker {
 }
 
 impl Street {
-	/// Fetch tiles for the area shown, once per area, off the UI thread.
-	fn ask(&mut self, area: [f64; 4], width_px: f64) {
-		if self.loading.is_some() || self.asked == Some(area) {
-			return;
-		}
-		self.asked = Some(area);
-		let (tx, rx) = mpsc::channel();
-		std::thread::spawn(move || {
-			let [x0, y0, x1, y1] = area;
-			let tiles = epi_map::tiles::background((x0, y0, x1, y1), width_px);
-			// fails only when the map was closed meanwhile: nobody is waiting
-			tx.send(tiles).ok();
-		});
-		self.loading = Some(rx);
-	}
-
 	/// Take finished tiles, if any, as textures.
 	fn receive(&mut self, ctx: &egui::Context) {
-		let Some(rx) = &self.loading else { return };
-		let result = match rx.try_recv() {
-			Ok(r) => r,
-			Err(mpsc::TryRecvError::Empty) => {
-				ctx.request_repaint_after(std::time::Duration::from_millis(100));
-				return;
-			}
-			Err(mpsc::TryRecvError::Disconnected) => Err("the download stopped".into()),
-		};
-		self.loading = None;
+		if self.loader.waiting() {
+			ctx.request_repaint_after(std::time::Duration::from_millis(100));
+		}
+		let Some(result) = self.loader.receive() else { return };
 		match result {
 			Ok(tiles) => {
 				self.note.clear();

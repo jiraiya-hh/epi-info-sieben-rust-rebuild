@@ -146,6 +146,54 @@ pub fn background(bounds: (f64, f64, f64, f64), width_px: f64) -> Result<Vec<Til
 	Ok(tiles)
 }
 
+/// Fetches the tiles for the area shown without holding up the window.
+#[derive(Default)]
+pub struct Loader {
+	asked: Option<[f64; 4]>,
+	loading: Option<std::sync::mpsc::Receiver<Result<Vec<Tile>, String>>>,
+}
+
+impl Loader {
+	/// Fetch the tiles for `area` (x0, y0, x1, y1), once per area and one
+	/// area at a time.
+	pub fn ask(&mut self, area: [f64; 4], width_px: f64) {
+		if self.loading.is_some() || self.asked == Some(area) {
+			return;
+		}
+		self.asked = Some(area);
+		let (tx, rx) = std::sync::mpsc::channel();
+		std::thread::spawn(move || {
+			let [x0, y0, x1, y1] = area;
+			let tiles = background((x0, y0, x1, y1), width_px);
+			// fails only when the map was closed meanwhile: nobody is waiting
+			tx.send(tiles).ok();
+		});
+		self.loading = Some(rx);
+	}
+
+	/// The tiles, once they have come.
+	pub fn receive(&mut self) -> Option<Result<Vec<Tile>, String>> {
+		use std::sync::mpsc::TryRecvError;
+		let result = match self.loading.as_ref()?.try_recv() {
+			Ok(r) => r,
+			Err(TryRecvError::Empty) => return None,
+			Err(TryRecvError::Disconnected) => Err("the download stopped".into()),
+		};
+		self.loading = None;
+		Some(result)
+	}
+
+	/// Tiles are on their way.
+	pub fn waiting(&self) -> bool {
+		self.loading.is_some()
+	}
+
+	/// Nothing was asked for yet.
+	pub fn unused(&self) -> bool {
+		self.asked.is_none()
+	}
+}
+
 /// Bounds (Web Mercator) of longitude/latitude points.
 pub fn bounds_of(lonlat: impl Iterator<Item = (f64, f64)>) -> Option<(f64, f64, f64, f64)> {
 	let mut b: Option<(f64, f64, f64, f64)> = None;

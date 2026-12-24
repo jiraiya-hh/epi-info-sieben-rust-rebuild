@@ -106,12 +106,7 @@ pub(super) fn map_point_rows(
 		.changed();
 	ui.end_row();
 	ui.label(tr("Clusters"));
-	changed |= ui
-		.checkbox(
-			&mut c.cluster,
-			tr("records close together as one circle with their number"),
-		)
-		.changed();
+	changed |= ui.checkbox(&mut c.cluster, tr("Group records close together")).changed();
 	ui.end_row();
 	ui.label(tr("Rings (km)"));
 	changed |= ui
@@ -267,7 +262,8 @@ pub(super) fn map_file_row(ui: &mut egui::Ui, c: &mut Card, points: bool) -> (bo
 			.button(tr("Choose…"))
 			.on_hover_text(tr("A .kml, .geojson or .shp file of the areas"))
 			.clicked();
-		if ui.button(tr("Built-in countries")).clicked() {
+		let countries = c.file == epi_map::COUNTRIES;
+		if ui.add(egui::Button::selectable(countries, tr("Built-in countries"))).clicked() {
 			c.file = epi_map::COUNTRIES.into();
 			c.population.clear();
 			if !points {
@@ -279,7 +275,9 @@ pub(super) fn map_file_row(ui: &mut egui::Ui, c: &mut Card, points: bool) -> (bo
 			.file_name()
 			.map(|n| n.to_string_lossy().to_string())
 			.unwrap_or_default();
-		ui.label(if name.is_empty() { "none".to_string() } else { name });
+		if !countries {
+			ui.label(if name.is_empty() { "none".to_string() } else { name });
+		}
 		if points && !c.file.is_empty() && ui.add(icons::icon_button(ui, Icon::X)).clicked()
 		{
 			c.file.clear();

@@ -313,10 +313,13 @@ fn facilities_on_points_and_shaded_areas() {
 		};
 		let center = (coord(" x=\"") + 4.5, coord(" y=\"") + 4.5);
 		assert_eq!(
-			epi_graph::facility_at(&s.graphs[i], (900.0, 480.0), center),
+			epi_graph::at_point(&s.graphs[i], (900.0, 480.0), center, None).as_deref(),
 			Some("West site")
 		);
-		assert_eq!(epi_graph::facility_at(&s.graphs[i], (900.0, 480.0), (0.0, 0.0)), None);
+		assert_eq!(
+			epi_graph::at_point(&s.graphs[i], (900.0, 480.0), (0.0, 0.0), None),
+			None
+		);
 		assert!(svg.contains("Facilities (2)"));
 		assert_eq!(svg.contains("width=\"9\" height=\"9\" fill=\"#fff\""), fill);
 	}

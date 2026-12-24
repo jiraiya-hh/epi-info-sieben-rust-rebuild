@@ -942,12 +942,29 @@ to every card.</li>
 asks where), or <strong>Save as web page</strong> to share it.</li>
 </ol>
 <p>Tick <strong>every 30 s</strong> and it follows data entry live.</p>
-<p><strong>To map cases,</strong> click <strong>Create Maps</strong>. If
-your records have latitude and longitude, choose
-<strong>Points</strong>. To shade districts, choose <strong>Shaded
-areas</strong> and give a boundary file (<code>.shp</code>,
-<code>.geojson</code> or <code>.kml</code>) and the variable that names
-each area.</p>
+<p><strong>To map cases,</strong> click <strong>Create Maps</strong>,
+then <strong>Open data…</strong>. If your records have latitude and
+longitude, the cases are on the map at once. To shade districts, choose
+<strong>Shaded areas</strong> and give a boundary file
+(<code>.shp</code>, <code>.geojson</code> or <code>.kml</code>) and the
+variable that names each area.</p>
+<ul>
+<li><strong>Move and zoom:</strong> drag the map, and turn the mouse
+wheel. A circle with a number is that many cases; it splits as you go
+closer. <strong>Whole map</strong> goes back.</li>
+<li><strong>Read it:</strong> point at an area or a case.</li>
+<li><strong>Street map</strong> puts streets under the cases. It needs
+the internet the first time.</li>
+<li><strong>See it grow:</strong> under <strong>Map settings</strong>,
+choose a <strong>Time field</strong> such as the date of onset, then
+press ▶ under the map.</li>
+<li><strong>Save picture…</strong> keeps the map as you see it, with its
+legend and scale, for a report. <strong>Save</strong> keeps the map
+itself, to open again with new data.</li>
+</ul>
+<p>A map on a dashboard has a <strong>Big map</strong> button that does
+the same. For work that needs a full GIS, use QGIS or RustGIS (both
+free), and bring the areas back as a <code>.geojson</code> file.</p>
 <p>Counts follow population: the biggest town has the most cases of
 everything. To compare places, choose <strong>Rate per
 population</strong>.</p>

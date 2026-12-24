@@ -104,7 +104,63 @@ pub(super) fn card_header(
 			{
 				action = Some((i, "edit"));
 			}
+			if card.kind == Kind::Map
+				&& ui.small_button(tr("Big map"))
+					.on_hover_text(tr(
+						"Fill the window: move, zoom and point at places",
+					))
+					.clicked()
+			{
+				action = Some((i, "big-map"));
+			}
 		});
 	});
 	(action, handle)
+}
+
+impl App {
+	/// A card's settings; changes are run at once. Returns a file asked for.
+	pub(super) fn card_settings(&mut self, ui: &mut egui::Ui, i: usize) -> Option<CardAction> {
+		let mut action = None;
+		let vars = self.results.as_ref().map(|r| r.vars.clone()).unwrap_or_default();
+		let (facilities, file) = {
+			let c = &self.dash.cards[i];
+			(c.facilities.clone(), c.file.clone())
+		};
+		let site_attrs = (!facilities.is_empty()).then(|| self.attrs(&facilities));
+		let map_attrs = (!file.trim().is_empty()).then(|| self.attrs(&file));
+		let card = &mut self.dash.cards[i];
+		let areas = card.kind == Kind::Map && card.chart != "Points";
+		let attrs = map_attrs.filter(|_| areas);
+		let out = self.results.as_ref().and_then(|r| r.cards.get(i));
+		let children = out.map_or(&[][..], |o| o.children.as_slice());
+		let groups = out.map_or(&[][..], |o| o.groups.as_slice());
+		let dates = self.results.as_ref().map_or(&[][..], |r| r.date_vars.as_slice());
+		let (changed, browse) =
+			edit_card(ui, i, card, &vars, (children, groups, dates), attrs.as_ref());
+		if changed {
+			self.time_index.remove(&i);
+			if self.playing == Some(i) {
+				self.playing = None;
+			}
+			self.dirty = true;
+		}
+		if card.kind == Kind::Map {
+			let (changed, pick_file) = facility_settings(
+				ui,
+				i,
+				&mut card.facilities,
+				&mut card.facility_name,
+				site_attrs.as_ref(),
+			);
+			self.dirty |= changed;
+			if pick_file {
+				action = Some((i, "facility-file"));
+			}
+		}
+		if browse {
+			action = Some((i, "map-file"));
+		}
+		action
+	}
 }

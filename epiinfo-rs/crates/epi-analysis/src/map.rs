@@ -571,6 +571,8 @@ fn shaded_plot(
 		areas,
 		rings: Vec::new(),
 		points: Vec::new(),
+		singles: Vec::new(),
+		geo,
 		classes: labels,
 		groups: Vec::new(),
 		note,
@@ -639,9 +641,6 @@ pub fn point_map(
 		));
 	}
 	let n = points.len();
-	if cluster {
-		points = clusters(points);
-	}
 	let areas = features
 		.iter()
 		.map(|f| MapArea {
@@ -652,25 +651,31 @@ pub fn point_map(
 		})
 		.collect();
 	let mut note = if missing > 0 {
-		format!("{missing} records without a location left out")
+		let records = if missing == 1 { "record" } else { "records" };
+		format!("{missing} {records} without a location left out")
 	} else {
 		String::new()
 	};
 	let title = title.map(str::to_string).unwrap_or_else(|| format!("{n} records by location"));
 	let (bg, credit) =
 		street_map(background, true, points.iter().map(|q| (q.x, q.y)), &mut note);
-	let plot = MapPlot {
+	let mut plot = MapPlot {
 		sites: Vec::new(),
 		diverging: false,
+		geo: true,
 		areas,
 		rings: Vec::new(),
 		points,
+		singles: Vec::new(),
 		classes: Vec::new(),
 		groups,
 		note,
 		background: bg,
 		credit,
 	};
+	if cluster {
+		group_points(&mut plot);
+	}
 	Ok((
 		map_chart(title, plot),
 		MapSummary { areas: features.len(), missing, ..Default::default() },
@@ -687,7 +692,17 @@ pub fn clusters(points: Vec<MapPoint>) -> Vec<MapPoint> {
 	for q in &points {
 		(x0, y0, x1, y1) = (x0.min(q.x), y0.min(q.y), x1.max(q.x), y1.max(q.y));
 	}
-	let reach = ((x1 - x0).max(y1 - y0) * 0.03).max(1.0);
+	clusters_within(points, ((x1 - x0).max(y1 - y0) * 0.03).max(1.0))
+}
+
+/// Group a map's points into circles, and keep the single records beside them.
+pub(crate) fn group_points(plot: &mut MapPlot) {
+	plot.singles.clone_from(&plot.points);
+	plot.points = clusters(std::mem::take(&mut plot.points));
+}
+
+/// As [`clusters`], for records at most `reach` map units apart.
+pub fn clusters_within(points: Vec<MapPoint>, reach: f64) -> Vec<MapPoint> {
 	// (sum x, sum y, count, group, first label)
 	let mut out: Vec<(f64, f64, usize, usize, String)> = Vec::new();
 	for q in points {
@@ -750,6 +765,7 @@ pub fn add_points(base: &mut Chart, top: Chart) {
 	if let (Kind::Map(b), Kind::Map(t)) = (&mut base.kind, top.kind) {
 		b.rings = t.rings;
 		b.points = t.points;
+		b.singles = t.singles;
 		b.groups = t.groups;
 		if !t.note.is_empty() {
 			b.note = if b.note.is_empty() {
