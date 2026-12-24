@@ -17,6 +17,9 @@
 
 use std::fmt::Write;
 
+mod curve_axis;
+pub use curve_axis::epi_week;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
 	Light,
@@ -471,67 +474,6 @@ fn label_step(labels: &[String], slot: f64) -> usize {
 	((widest / slot).ceil() as usize).max(1)
 }
 
-/// The (year, month) of each label, when all are months such as 2022-12.
-fn year_months(labels: &[String]) -> Option<Vec<(i32, u32)>> {
-	let read = |label: &String| {
-		let (year, month) = label.split_once('-')?;
-		let month =
-			month.parse().ok().filter(|m| month.len() == 2 && (1..=12).contains(m))?;
-		Some((year.parse().ok()?, month))
-	};
-	labels.iter().map(read).collect()
-}
-
-/// Many months: the month under its bar (Jan, or J where bars are thin) and
-/// the year once below, so that each bar can be read without counting. Where
-/// even a letter has no room, only January, April, July and October have one.
-fn month_axis(o: &mut String, f: &Frame, p: &Palette, months: &[(i32, u32)], slot: f64) {
-	let font = r#"font-family="'Noto Sans', 'Noto Sans Myanmar', sans-serif""#;
-	let name = |month: u32| {
-		let at = (month as usize - 1) * 3;
-		let letters = if slot >= text_w("May", 11.0) + 4.0 { 3 } else { 1 };
-		&"JanFebMarAprMayJunJulAugSepOctNovDec"[at..at + letters]
-	};
-	let room = 9.0;
-	for (i, (_, month)) in months.iter().enumerate() {
-		if slot < room && (slot * 3.0 < room || month % 3 != 1) {
-			continue;
-		}
-		let (x, y) = (f.left + slot * (i as f64 + 0.5), f.bottom + 14.0);
-		writeln!(
-			o,
-			r#"<text x="{x:.2}" y="{y:.2}" text-anchor="middle" {font} font-size="11" fill="{}">{}</text>"#,
-			p.ink2,
-			name(*month)
-		)
-		.unwrap();
-	}
-	let (mut start, mut free_from) = (0, 0.0);
-	for year in months.chunk_by(|a, b| a.0 == b.0) {
-		let end = start + year.len();
-		if start > 0 {
-			let x = f.left + slot * start as f64;
-			writeln!(
-				o,
-				r#"<line x1="{x:.2}" x2="{x:.2}" y1="{:.2}" y2="{:.2}" stroke="{}" stroke-width="1"/>"#,
-				f.bottom,
-				f.bottom + 32.0,
-				p.axis
-			)
-			.unwrap();
-		}
-		let label = year[0].0.to_string();
-		let half = text_w(&label, 13.0) / 2.0;
-		let x = f.left + slot * (start + end) as f64 / 2.0;
-		// a year with only a month or two may have no room for its name
-		if x - half >= free_from && 2.0 * half <= slot * year.len() as f64 {
-			writeln!(o, r#"<text x="{x:.2}" y="{:.2}" text-anchor="middle" {font} font-size="13" fill="{}">{label}</text>"#, f.bottom + 30.0, p.ink2).unwrap();
-			free_from = x + half + 4.0;
-		}
-		start = end;
-	}
-}
-
 /// Category labels under the plot; thinned to every k-th so they never
 /// overlap.
 fn x_labels(o: &mut String, f: &Frame, p: &Palette, labels: &[String], slot: f64) {
@@ -889,7 +831,8 @@ fn curve_frame(
 	(chrome(o, c, p, width, height, y, &names), top)
 }
 
-/// What the bar at a point of an epidemic curve stands for: "2022-12: 425".
+/// What the bar at a point of an epidemic curve stands for: "2022-12: 425",
+/// or for weeks "Week 45 of 2022, 2022-11-07 to 2022-11-13: 31".
 /// Anywhere above or below the bar counts, so a short bar is easy to find.
 pub fn bar_at(c: &Chart, size: (f64, f64), point: (f64, f64)) -> Option<String> {
 	let Kind::EpiCurve { bins, series } = &c.kind else { return None };
@@ -898,7 +841,7 @@ pub fn bar_at(c: &Chart, size: (f64, f64), point: (f64, f64)) -> Option<String> 
 		return None;
 	}
 	let i = ((point.0 - f.left) / f.w() * bins.len() as f64) as usize;
-	let bin = bins.get(i)?;
+	let bin = curve_axis::names(bins).into_iter().nth(i)?;
 	let total: f64 = series.iter().map(|s| s.values[i]).sum();
 	let mut text = format!("{bin}: {}", fmt_tick(total));
 	for s in series.iter().filter(|s| series.len() > 1 && s.values[i] > 0.0) {
@@ -918,7 +861,7 @@ fn draw_epi_curve(
 	let (f, top) = curve_frame(o, c, p, size, bins, series);
 	let slot = f.w() / bins.len().max(1) as f64;
 	let gap = if slot > 6.0 { 2.0 } else { 0.0 };
-	for (i, bin) in bins.iter().enumerate() {
+	for (i, bin) in curve_axis::names(bins).iter().enumerate() {
 		let x = f.left + slot * i as f64 + gap / 2.0;
 		let mut y = f.bottom;
 		let last = series.iter().rposition(|s| s.values[i] > 0.0);
@@ -950,9 +893,8 @@ fn draw_epi_curve(
 			y -= h;
 		}
 	}
-	match year_months(bins) {
-		Some(months) if label_step(bins, slot) > 1 => month_axis(o, &f, p, &months, slot),
-		_ => x_labels(o, &f, p, bins, slot),
+	if label_step(bins, slot) == 1 || !curve_axis::draw(o, &f, p, bins, slot) {
+		x_labels(o, &f, p, bins, slot);
 	}
 }
 

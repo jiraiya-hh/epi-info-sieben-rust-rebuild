@@ -179,3 +179,40 @@ fn pointing_at_a_bar_names_it() {
 	let x: f64 = first.split('"').next().unwrap().parse().unwrap();
 	assert_eq!(bar_at(&c, size, (x, 300.0)).unwrap(), "2017-12: 1");
 }
+
+#[test]
+fn a_long_weekly_curve_shows_epi_weeks_only_when_they_are() {
+	let mut chart = months(1);
+	let mut weekly = |first: u32| {
+		// 26 weeks from November 2022
+		let day = |i: u32| {
+			let mut d = first + 7 * i;
+			for (year, month, days) in [
+				(2022, 11, 30),
+				(2022, 12, 31),
+				(2023, 1, 31),
+				(2023, 2, 28),
+				(2023, 3, 31),
+				(2023, 4, 30),
+			] {
+				if d <= days {
+					return format!("{year}-{month:02}-{d:02}");
+				}
+				d -= days;
+			}
+			unreachable!()
+		};
+		let series = vec![Series { name: "n".into(), values: vec![1.0; 25] }];
+		chart.kind = Kind::EpiCurve { bins: (0..25).map(day).collect(), series };
+		svg(&chart, Theme::Light, 900.0, 480.0)
+	};
+	// Monday 7 November 2022 starts week 45
+	let s = weekly(7);
+	assert!(s.contains(">Week</text>")
+		&& s.contains(">45</text>")
+		&& s.contains(">2023</text>"));
+	assert!(s.contains("<title>Week 45 of 2022, 2022-11-07 to 2022-11-13: 1</title>"));
+	// from a Wednesday: dates, as before
+	let s = weekly(2);
+	assert!(!s.contains(">Week</text>") && s.contains(">2022-11-02</text>"));
+}

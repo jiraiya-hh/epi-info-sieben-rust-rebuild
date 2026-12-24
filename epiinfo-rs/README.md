@@ -27,8 +27,12 @@ Not released yet.
 - An epidemic curve by month names every bar: Jan, Feb, or J F M where the bars
   are thin, with the year once below. Before, only every fifth month or so had
   a label.
+- A long weekly curve shows epi week numbers (1, 5, 10 or every week, as there
+  is room) with the year below, when its weeks start on Monday (WHO) or Sunday
+  (CDC). Weeks that start on another day have no epi week number, so they keep
+  their dates.
 - Point at a bar in Analysis or the Dashboard to see its date and count, as the
-  saved web page already did.
+  saved web page already did. A week shows its number, first and last day.
 
 ## Release notes for 0.3.1
 

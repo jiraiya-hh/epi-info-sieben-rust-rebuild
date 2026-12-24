@@ -108,3 +108,27 @@ fn weekly_bars_can_start_on_the_epi_week() {
 	assert_eq!(bars(Some("sunday")), (labels("2024-08-04", "2024-08-11"), vec![1.0, 2.0]));
 	assert!(curve(Some("Mondy")).unwrap_err().to_string().contains("weekday such as Monday"));
 }
+
+/// The week numbers on the axis are those of EPIWEEK(), 1990 to 2040.
+#[test]
+fn axis_weeks_agree_with_epiweek() {
+	use epi_analysis::program::{parse, Session};
+	let first = epi_data::Date::parse("1990-01-01").unwrap().days; // a Monday
+	let mut csv = String::from("Mon,Sun\n");
+	for week in 0..2660 {
+		let day = |shift| epi_data::Date { days: first + 7 * week + shift };
+		csv += &format!("{},{}\n", day(0), day(-1));
+	}
+	let dir = tempfile::tempdir().unwrap();
+	std::fs::write(dir.path().join("w.csv"), csv).unwrap();
+	let mut s = Session::new(dir.path());
+	s.run(&parse("READ {w.csv}\nDEFINE A TEXTINPUT\nDEFINE B TEXTINPUT\nASSIGN A = EPIYEARWEEK(Mon, 2)\nASSIGN B = EPIYEARWEEK(Sun, 1)").unwrap()).unwrap();
+	let d = s.data.as_ref().unwrap();
+	let text = |name: &str, i| d.column(name).unwrap().data.display(i).unwrap();
+	for i in 0..d.rows() {
+		for (day, week) in [("Mon", "A"), ("Sun", "B")] {
+			let (y, w) = epi_graph::epi_week(&text(day, i)).unwrap();
+			assert_eq!(format!("{y}:{w:02}"), text(week, i), "{}", text(day, i));
+		}
+	}
+}
