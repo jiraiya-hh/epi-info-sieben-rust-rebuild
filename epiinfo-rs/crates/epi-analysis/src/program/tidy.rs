@@ -171,6 +171,22 @@ pub fn squish(text: &str) -> String {
 	text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// north HILL-east as North Hill-East: a capital after a space or a sign,
+/// but not after an apostrophe (Ng'ombe).
+pub fn proper_case(text: &str) -> String {
+	let mut inside = false;
+	let mut out = String::with_capacity(text.len());
+	for c in text.chars() {
+		if inside {
+			out.extend(c.to_lowercase());
+		} else {
+			out.extend(c.to_uppercase());
+		}
+		inside = c.is_alphanumeric() || (inside && matches!(c, '\'' | '’'));
+	}
+	out
+}
+
 /// The same word written with other capitals or spaces.
 fn same_word(text: &str) -> String {
 	squish(text).to_lowercase()
@@ -306,7 +322,47 @@ pub fn words(values: &[Option<String>]) -> Vec<Word> {
 		.collect()
 }
 
+/// A list of right names, such as the villages of a district.
+#[derive(Debug, Clone, Default)]
+pub struct NameList {
+	names: Vec<(String, Shape)>,
+	/// Each name in small letters, and its place in `names`.
+	at: HashMap<String, usize>,
+}
+
+impl NameList {
+	pub fn new(values: &[Option<String>]) -> Self {
+		let mut list = Self::default();
+		for name in values.iter().flatten().map(|v| squish(v)).filter(|v| !v.is_empty()) {
+			let next = list.names.len();
+			if *list.at.entry(same_word(&name)).or_insert(next) == next {
+				let shape = Shape::of(&name);
+				list.names.push((name, shape));
+			}
+		}
+		list
+	}
+
+	/// The name as the list writes it; capitals and spaces do not count.
+	pub fn find(&self, text: &str) -> Option<&str> {
+		self.at.get(&same_word(text)).map(|&i| self.names[i].0.as_str())
+	}
+
+	/// The names that look almost the same, the closest first.
+	pub fn like(&self, text: &str, most: usize) -> Vec<String> {
+		let shape = Shape::of(text);
+		let mut near: Vec<(usize, &str)> = self
+			.names
+			.iter()
+			.filter_map(|(name, other)| Some((shape.distance(other)?, name.as_str())))
+			.collect();
+		near.sort_unstable();
+		near.into_iter().take(most).map(|(_, name)| name.to_string()).collect()
+	}
+}
+
 /// A word reduced to what is compared.
+#[derive(Debug, Clone)]
 struct Shape {
 	letters: Vec<char>,
 	/// Numbers and codes of one or two letters: Ward 1 and Ward 2, or North
@@ -447,6 +503,27 @@ mod tests {
 		// they also show which way round the column is
 		let v = column(&["05-02-93", "09-28-93"]);
 		assert_eq!(date_order(&v, DateOrder::DayMonthYear, Some(1927)), month_first);
+	}
+
+	#[test]
+	fn a_list_of_names_finds_and_suggests() {
+		let list = NameList::new(&column(&[
+			"Riverside",
+			"Hill  Top",
+			"",
+			"riverside",
+			"Marina",
+			"Marino",
+			"Ward 1",
+		]));
+		assert_eq!(list.find(" RIVERSIDE "), Some("Riverside"), "the first spelling");
+		assert_eq!(list.find("Riversde"), None);
+		assert_eq!(list.like("Riversde", 3), ["Riverside"]);
+		assert_eq!(list.like("Hilltop", 3), ["Hill Top"]);
+		// two are as close: both are shown, the person knows which
+		assert_eq!(list.like("Marine", 3), ["Marina", "Marino"]);
+		assert_eq!(list.like("Marine", 1).len(), 1);
+		assert!(list.like("Ward 2", 3).is_empty(), "another number is another place");
 	}
 
 	#[test]

@@ -61,6 +61,7 @@ const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Clean ages", ADDED_IN_SIEBEN),
 	("Clean dates", ADDED_IN_SIEBEN),
 	("Clean text", ADDED_IN_SIEBEN),
+	("Trim and capitals", ADDED_IN_SIEBEN),
 	("Read", "In Epi Info 7, with new: file patterns, file lists, SOURCE=, FILL and PROBLEMS=."),
 	("Relate", "In Epi Info 7, with new: ONCE, UNIQUE, FOUND=, repeated-key warnings and the names that did not match."),
 	("Merge", "In Epi Info 7, with new: APPEND lists keys it skipped."),
@@ -111,6 +112,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		"Clean",
 		&[
 			("CLEANNAMES", "Standardise variable names.", "CLEANNAMES", "CLEANNAMES"),
+			("Trim and capitals", "Take away extra spaces, and write capitals one way, in several variables at once.", "ASSIGN Village = PROPERCASE(TRIM(Village))", "ASSIGN <variable> = TRIM(<variable>)"),
 			("CLEANTEXT", "Give each word one spelling: capitals, spaces and your own corrections.", "CLEANTEXT Sex TO SexClean\n  \"Female\" = \"F\"\n  \"Male\" = \"M\"\n  \"9\" = (.)\nEND", "CLEANTEXT <variable> TO <new_variable>"),
 			("CLEANDATE", "Read typed dates and Excel day numbers as dates, and check them beside a later date.", "CLEANDATE Onset TO OnsetDate BEFORE=VisitDate DAYS=14", "CLEANDATE <variable> TO <new_variable>"),
 			("CLEANAGE", "Read ages written as text (8 MONTH, 1yr 3months, 18/12, Miezi 8) as years.", "CLEANAGE AgeText TO AgeYears\nCLEANAGE AgeText TO AgeMonths MONTHS", "CLEANAGE <variable> TO <new_variable>"),

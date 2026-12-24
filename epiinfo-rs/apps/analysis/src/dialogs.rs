@@ -14,6 +14,7 @@ use rows::*;
 pub mod change;
 mod clean_text;
 mod cleaning;
+pub mod trim;
 pub mod variables;
 
 use eframe::egui;
@@ -408,6 +409,7 @@ pub enum Dialog {
 	/// Correct one value of one record.
 	Change(Box<change::Change>),
 	CleanText(Box<clean_text::CleanText>),
+	Trim(trim::Trim),
 	/// A Variables/Data/Output dialog and the variable names it last saw.
 	Vars(Box<(variables::VarDialog, Vec<String>)>),
 	Read(ReadD),
@@ -460,10 +462,10 @@ impl Dialog {
 			self,
 			Dialog::Read(_)
 				| Dialog::Change(_) | Dialog::CleanText(_)
-				| Dialog::Stack(_) | Dialog::Header { .. }
-				| Dialog::Typeout(_) | Dialog::RouteOut { .. }
-				| Dialog::RunPgm(_) | Dialog::Ask(_)
-				| Dialog::Set(_)
+				| Dialog::Trim(_) | Dialog::Stack(_)
+				| Dialog::Header { .. } | Dialog::Typeout(_)
+				| Dialog::RouteOut { .. } | Dialog::RunPgm(_)
+				| Dialog::Ask(_) | Dialog::Set(_)
 		)
 	}
 
@@ -476,6 +478,7 @@ impl Dialog {
 			super::stack_dialog::LABEL => Dialog::Stack(Box::default()),
 			"Change a value" => Dialog::Change(Box::default()),
 			"CLEANTEXT" => Dialog::CleanText(Box::default()),
+			trim::LABEL => Dialog::Trim(trim::Trim::default()),
 			"READ" => Dialog::Read(ReadD {
 				recent: if cfg!(test) {
 					Vec::new()
@@ -542,6 +545,7 @@ impl Dialog {
 			Dialog::Cleaning(d) => d.title(),
 			Dialog::Change(_) => "Change a value",
 			Dialog::CleanText(_) => "Clean text",
+			Dialog::Trim(_) => trim::LABEL,
 			Dialog::Vars(d) => d.0.title(),
 			Dialog::Summarize { .. } => "SUMMARIZE: count records",
 			Dialog::Freq(_) => "FREQ: frequencies",
@@ -573,6 +577,7 @@ impl Dialog {
 			Dialog::Cleaning(d) => d.command(),
 			Dialog::Change(d) => d.command(),
 			Dialog::CleanText(d) => d.command(),
+			Dialog::Trim(d) => d.command(),
 			Dialog::Vars(d) => d.0.command(&d.1),
 			Dialog::Join(d) => d.command(),
 			Dialog::Read(d) => {
@@ -657,7 +662,8 @@ impl Dialog {
 				Dialog::Stack(_)
 				| Dialog::Join(_)
 				| Dialog::Change(_)
-				| Dialog::CleanText(_) => {}
+				| Dialog::CleanText(_)
+				| Dialog::Trim(_) => {}
 				Dialog::Cleaning(d) => d.ui(ui, vars),
 				Dialog::Vars(d) => {
 					d.1 = variables::names_of(vars);

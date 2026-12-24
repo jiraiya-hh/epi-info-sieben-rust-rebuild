@@ -1269,3 +1269,18 @@ Text to read as numbers,Texte à lire comme des nombres,review
 Read a text column as numbers.,Lire une colonne de texte comme des nombres.,review
 Use row {n},Utiliser la ligne {n},review
 Put the records of several files with the same columns into one table.,Réunir dans un seul tableau les enregistrements de plusieurs fichiers ayant les mêmes colonnes.,review
+Standard list,Liste de référence,check
+Choose the standard list,Choisissez la liste de référence,check
+Column with the names,Colonne avec les noms,check
+"Optional. A CSV or Excel file with the right names, such as all villages. Names that are not in it come first.","Facultatif. Un fichier CSV ou Excel avec les noms corrects, par exemple tous les villages. Les noms qui n'y sont pas viennent en premier.",check
+"In the standard list: {n} of {all}. Not in it: {m} ({r} records), shown first.","Dans la liste de référence : {n} sur {all}. Absents : {m} ({r} enregistrements), affichés en premier.",check
+Use the list's capitals for {n} names,Utiliser les majuscules de la liste pour {n} noms,check
+not in the list,pas dans la liste,check
+Trim and capitals,Espaces et majuscules,check
+"Take away extra spaces, and write capitals one way, in several variables at once.",Enlève les espaces en trop et uniformise les majuscules dans plusieurs variables à la fois.,check
+"Spaces before and after are taken away, and repeated spaces inside become one.","Les espaces au début et à la fin sont enlevés, et les espaces répétés au milieu n'en font plus qu'un.",check
+Leave capitals as they are,Laisser les majuscules telles quelles,check
+"Look at names and codes afterwards: McDonald becomes Mcdonald, and DC becomes Dc.","Vérifiez ensuite les noms et les codes : McDonald devient Mcdonald, et DC devient Dc.",check
+There is no text variable.,Il n'y a pas de variable de texte.,check
+Records that change,Enregistrements modifiés,check
+"The values are changed in the program, not in your file.","Les valeurs changent dans le programme, pas dans votre fichier.",check

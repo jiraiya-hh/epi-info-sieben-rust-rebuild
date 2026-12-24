@@ -3,10 +3,13 @@
 
 use super::{combo, egui, q, tr};
 use epi_analysis::program::{
-	tidy::{in_use, tidy, words, Word},
+	tidy::{in_use, tidy, words, NameList, Word},
 	Session,
 };
 use epi_data::{ColumnData, Dataset};
+use std::path::Path;
+
+mod standard;
 
 /// More rows than this are not shown at once.
 const SHOWN: usize = 300;
@@ -24,12 +27,24 @@ pub struct CleanText {
 	/// Records whose capitals or spaces will change without a correction.
 	united: usize,
 	find: String,
+	standard: standard::Standard,
 }
 
 #[derive(Debug, Clone)]
 struct Row {
 	word: Word,
 	new: String,
+	/// Whether the standard list has the word, and how it writes it.
+	listed: Option<String>,
+	/// Names of the standard list to click, found when the row is first shown.
+	near: Option<Vec<String>>,
+}
+
+impl Row {
+	/// In the list, but with other capitals.
+	fn list_spelling(&self) -> Option<&String> {
+		self.listed.as_ref().filter(|name| **name != self.word.text)
+	}
 }
 
 impl CleanText {
@@ -86,9 +101,44 @@ impl CleanText {
 			found.sort_by_key(|w| w.like.is_none());
 			self.rows = found
 				.into_iter()
-				.map(|word| Row { word, new: String::new() })
+				.map(|word| Row {
+					word,
+					new: String::new(),
+					listed: None,
+					near: None,
+				})
 				.collect();
+			self.compare();
 		}
+	}
+
+	/// Look the words up in the standard list; the ones it lacks come first.
+	fn compare(&mut self) {
+		let names = self.standard.names();
+		for row in &mut self.rows {
+			row.near = None;
+			row.listed = names.and_then(|n| n.find(&row.word.text)).map(String::from);
+		}
+		if names.is_some() {
+			self.rows.sort_by_key(|row| {
+				(row.listed.is_some(), std::cmp::Reverse(row.word.records))
+			});
+		} else {
+			self.rows.sort_by_key(|row| {
+				(row.word.like.is_none(), std::cmp::Reverse(row.word.records))
+			});
+		}
+	}
+
+	/// The window's Choose… was pressed.
+	pub fn take_browse(&mut self) -> bool {
+		std::mem::take(&mut self.standard.browse)
+	}
+
+	pub fn set_list(&mut self, path: &Path) {
+		let rows = &self.rows;
+		self.standard.open(path, &|names| found(rows, names));
+		self.compare();
 	}
 
 	pub fn ui(&mut self, ui: &mut egui::Ui, session: Option<&Session>) {
@@ -107,6 +157,11 @@ impl CleanText {
 			ui.label(tr("New variable"));
 			ui.text_edit_singleline(&mut self.result);
 			ui.end_row();
+			if !self.rows.is_empty()
+				&& self.standard.rows(ui, &|names| found(&self.rows, names))
+			{
+				self.compare();
+			}
 		});
 		if !self.rows.is_empty() {
 			self.word_list(ui);
@@ -120,6 +175,9 @@ impl CleanText {
 				.replace("{n}", &self.united.to_string()));
 		}
 		ui.weak(tr("Type a correction only where a word is wrong. A dot means missing."));
+		if self.standard.names().is_some() {
+			self.list_summary(ui);
+		}
 		if self.rows.len() > 12 {
 			ui.horizontal(|ui| {
 				ui.label(tr("Find"));
@@ -133,10 +191,13 @@ impl CleanText {
 			.iter_mut()
 			.filter(|row| row.word.text.to_lowercase().contains(&find))
 			.collect();
+		let names = self.standard.names();
 		let more = shown.len().saturating_sub(SHOWN);
+		// the command and the buttons under the list stay on the screen
+		let room = ui.ctx().content_rect().height() - ui.min_rect().height() - 280.0;
 		egui::ScrollArea::vertical()
 			.id_salt("clean-words")
-			.max_height(280.0)
+			.max_height(room.clamp(120.0, 280.0))
 			.auto_shrink([false, true])
 			.show(ui, |ui| {
 				egui::Grid::new("clean-word-grid")
@@ -148,7 +209,7 @@ impl CleanText {
 						ui.strong(tr("Correct to"));
 						ui.end_row();
 						for row in shown.iter_mut().take(SHOWN) {
-							word_row(ui, row);
+							word_row(ui, row, names);
 						}
 					});
 			});
@@ -156,9 +217,39 @@ impl CleanText {
 			ui.weak(tr("{n} more words: use Find").replace("{n}", &more.to_string()));
 		}
 	}
+
+	/// How many names the list has, and its spelling for them in one click.
+	fn list_summary(&mut self, ui: &mut egui::Ui) {
+		let missing: Vec<_> = self.rows.iter().filter(|r| r.listed.is_none()).collect();
+		let records: usize = missing.iter().map(|r| r.word.records).sum();
+		ui.label(tr("In the standard list: {n} of {all}. Not in it: {m} ({r} records), shown first.")
+			.replace("{n}", &(self.rows.len() - missing.len()).to_string())
+			.replace("{all}", &self.rows.len().to_string())
+			.replace("{m}", &missing.len().to_string())
+			.replace("{r}", &records.to_string()));
+		let waiting = |r: &Row| r.list_spelling().is_some() && r.new.is_empty();
+		let other = self.rows.iter().filter(|r| waiting(r)).count();
+		if other > 0
+			&& ui.button(tr("Use the list's capitals for {n} names")
+				.replace("{n}", &other.to_string()))
+				.clicked()
+		{
+			for row in self.rows.iter_mut().filter(|r| waiting(r)) {
+				row.new = row.listed.clone().unwrap_or_default();
+			}
+		}
+	}
 }
 
-fn word_row(ui: &mut egui::Ui, row: &mut Row) {
+/// How many of the words the list has.
+fn found(rows: &[Row], names: &NameList) -> usize {
+	rows.iter().filter(|row| names.find(&row.word.text).is_some()).count()
+}
+
+/// The most names of the list offered for one word.
+const OFFERED: usize = 3;
+
+fn word_row(ui: &mut egui::Ui, row: &mut Row, names: Option<&NameList>) {
 	// a grid gives new cells little room, so the widths are set here
 	ui.add(egui::Label::new(&row.word.text).extend());
 	ui.label(row.word.records.to_string());
@@ -166,14 +257,29 @@ fn word_row(ui: &mut egui::Ui, row: &mut Row) {
 		.id_salt(&row.word.text)
 		.hint_text(tr("(unchanged)"));
 	ui.add_sized([150.0, ui.spacing().interact_size.y], edit);
-	if let Some(like) = &row.word.like {
-		if ui.button(format!("{like}?"))
-			.on_hover_text(tr("Looks almost the same. Click to use it."))
-			.clicked()
-		{
-			row.new.clone_from(like);
+	let near = match names {
+		None => row.word.like.clone().into_iter().collect(),
+		Some(_) if row.listed.is_some() => {
+			row.list_spelling().cloned().into_iter().collect()
 		}
-	}
+		Some(names) => {
+			row.near.get_or_insert_with(|| names.like(&row.word.text, OFFERED)).clone()
+		}
+	};
+	ui.horizontal(|ui| {
+		for name in near {
+			if ui.button(format!("{name}?"))
+				.on_hover_text(tr("Looks almost the same. Click to use it."))
+				.clicked()
+			{
+				row.new = name;
+			}
+		}
+		let new = row.new.trim();
+		if names.is_some_and(|n| !matches!(new, "" | ".") && n.find(new).is_none()) {
+			ui.weak(tr("not in the list"));
+		}
+	});
 	ui.end_row();
 }
 
@@ -230,6 +336,42 @@ mod tests {
 		let values: Vec<_> = (0..6).map(|i| village.data.display(i)).collect();
 		assert_eq!(values.iter().flatten().filter(|v| *v == "Riverside").count(), 4);
 		assert_eq!(values[4], None);
+		// a standard list: what it lacks comes first, and it only suggests
+		let list = _dir.path().join("list.csv");
+		std::fs::write(&list, "Code,Name\n1,Hilltop\n2,Hills\n").unwrap();
+		let mut d = CleanText { source: "Home village".into(), ..Default::default() };
+		draw(&mut d, Some(&s));
+		let plain = d.command().unwrap();
+		d.set_list(&list);
+		assert!(
+			d.standard.names().is_none(),
+			"no column has the words: the person chooses"
+		);
+		std::fs::write(&list, "Code,Name\n1,RIVERSIDE\n2,Hills\n").unwrap();
+		d.set_list(&list);
+		draw(&mut d, Some(&s));
+		let seen: Vec<_> = d
+			.rows
+			.iter()
+			.map(|r| (r.word.text.as_str(), r.listed.as_deref(), r.near.clone()))
+			.collect();
+		let near = |names: &[&str]| Some(names.iter().map(|n| n.to_string()).collect());
+		assert_eq!(
+			seen,
+			[
+				("Riversde", None, near(&["RIVERSIDE"])),
+				("??", None, near(&[])),
+				("Hill", None, near(&["Hills"])),
+				("Riverside", Some("RIVERSIDE"), None),
+			]
+		);
+		assert_eq!(d.command().unwrap(), plain, "the list alone changes nothing");
+		d.set_list(&_dir.path().join("none.csv"));
+		draw(&mut d, Some(&s));
+		assert!(d.standard.names().is_none());
+		assert_eq!(d.command().unwrap(), plain);
+		let mut d = CleanText { source: "Home village".into(), ..Default::default() };
+		draw(&mut d, Some(&s));
 		d.result = "id".into();
 		assert!(d.command().unwrap_err().contains("already exists"));
 	}

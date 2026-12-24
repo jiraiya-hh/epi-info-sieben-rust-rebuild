@@ -244,6 +244,11 @@ pub(super) fn call_text(c: &Call) -> Result<Option<Val>, String> {
 				Val::Text(t)
 			}
 		}
+		"PROPERCASE" => {
+			// not in Epi Info 7; as PROPER in Excel, but Ng'ombe stays Ng'ombe
+			c.argc(1)?;
+			Val::Text(crate::program::tidy::proper_case(&show(&a[0])))
+		}
 		"REPLACE" => {
 			// not in Epi Info 7; as SUBSTITUTE in Excel, capitals count
 			c.argc(3)?;

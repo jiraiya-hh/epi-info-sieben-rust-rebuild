@@ -1269,3 +1269,18 @@ Text to read as numbers,Texto a ler como números,review
 Read a text column as numbers.,Ler uma coluna de texto como números.,review
 Use row {n},Usar a linha {n},review
 Put the records of several files with the same columns into one table.,Reunir em uma só tabela os registros de vários arquivos com as mesmas colunas.,review
+Standard list,Lista padrão,check
+Choose the standard list,Escolha a lista padrão,check
+Column with the names,Coluna com os nomes,check
+"Optional. A CSV or Excel file with the right names, such as all villages. Names that are not in it come first.","Opcional. Um ficheiro CSV ou Excel com os nomes corretos, por exemplo todas as aldeias. Os nomes que não estão nele aparecem primeiro.",check
+"In the standard list: {n} of {all}. Not in it: {m} ({r} records), shown first.","Na lista padrão: {n} de {all}. Não estão: {m} ({r} registos), aparecem primeiro.",check
+Use the list's capitals for {n} names,Usar as maiúsculas da lista em {n} nomes,check
+not in the list,não está na lista,check
+Trim and capitals,Espaços e maiúsculas,check
+"Take away extra spaces, and write capitals one way, in several variables at once.",Retira os espaços a mais e uniformiza as maiúsculas em várias variáveis de uma vez.,check
+"Spaces before and after are taken away, and repeated spaces inside become one.","Os espaços no início e no fim são retirados, e os repetidos no meio passam a um só.",check
+Leave capitals as they are,Deixar as maiúsculas como estão,check
+"Look at names and codes afterwards: McDonald becomes Mcdonald, and DC becomes Dc.","Veja depois os nomes e os códigos: McDonald passa a Mcdonald, e DC a Dc.",check
+There is no text variable.,Não há nenhuma variável de texto.,check
+Records that change,Registos que mudam,check
+"The values are changed in the program, not in your file.","Os valores mudam no programa, não no seu ficheiro.",check

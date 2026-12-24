@@ -397,6 +397,7 @@ which records appear twice.
 |---|---|
 | Dates that count as text, or came out as `45514` | **Clean → Clean dates** |
 | An onset after the visit | **Clean → Clean dates**, with **Must not be after** |
+| Extra spaces from Excel, or capitals written every way, in many columns | **Clean → Trim and capitals** |
 | `M`, `m` and `Male`, or a village spelled two ways | **Clean → Clean text** |
 | Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
 | "Record 9 looks like a total" | **Data → Delete Records**, so it is not counted as a person |
@@ -430,7 +431,9 @@ minutes.
 4. **Clean → Clean text**, choose `HomeVillage` and call the new variable
    `Village`. `riverside` and `RIVERSIDE` are already made the same. Click
    the three suggestions (`Riverside?`, `Hilltop?`, `Lakeview?`), and type a
-   dot beside `??`: nobody knows that village.
+   dot beside `??`: nobody knows that village. If you have a list of the right
+   names, choose it under **Standard list** (here `villages.csv`, column
+   `Village`): the names it does not have come first.
 5. **Clean → Clean text** again for `Sex`: write `F` beside `Female` and `M`
    beside `male`.
 6. **Clean → Clean ages** for `Age`. "8 months" becomes 0.67 years. "unknown"

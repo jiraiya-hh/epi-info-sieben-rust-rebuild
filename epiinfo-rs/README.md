@@ -42,8 +42,18 @@ Not released yet.
 - A birth date can be checked beside a registration date: the limit of days is
   now optional in the Clean dates window. Records whose dates disagree are
   listed before those with a date missing.
+- **Clean → Trim and capitals**: takes away extra spaces, and writes capitals
+  one way (NORTH HILL, north hill or North Hill), in several variables at once.
+  It shows how many records will change in each before you choose. New function
+  `PROPERCASE()`.
 - New function `REPLACE(text, "old", "new")`, for slips that repeat in many
   records, such as `REPLACE(Email, ",", ".")`.
+- **Clean text** has an optional **Standard list**: a CSV or Excel file with the
+  right names, such as all villages. Names that are not in it come first, with
+  up to three close names to click. Nothing changes without a click, and the
+  program keeps your corrections, so it runs without the list. For codes, such
+  as ZIP or laboratory codes, it shows what is not in the list but suggests
+  nothing: another number is another code.
 - **Clean text** no longer suggests North Hill for South Hill, and when two
   spellings are equally frequent it takes New John, not NEW JOHN.
 

@@ -82,6 +82,7 @@ impl App {
 					Dialog::CleanText(text) => {
 						text.ui(ui, self.session.as_ref())
 					}
+					Dialog::Trim(trim) => trim.ui(ui, self.session.as_ref()),
 					Dialog::Join(join) => join.ui(ui, &base, &self.vars),
 					Dialog::Stack(stack) => {
 						// OK stays on screen however long the lists are
@@ -99,7 +100,11 @@ impl App {
 				ui.add_space(8.0);
 				ui.separator();
 				let cmd = d.command();
-				written_command(ui, &cmd, matches!(d, Dialog::CleanText(_)));
+				written_command(
+					ui,
+					&cmd,
+					matches!(d, Dialog::CleanText(_) | Dialog::Trim(_)),
+				);
 				ui.horizontal(|ui| {
 					let ok = cmd.is_ok();
 					let stack = matches!(d, Dialog::Stack(_));
@@ -191,6 +196,18 @@ impl App {
 					epi_ui::files::DATA,
 					None,
 				);
+			}
+			Dialog::CleanText(text) => {
+				if text.take_browse() {
+					self.files.show(
+						ctx,
+						"standard-list",
+						tr("Choose the standard list"),
+						self.base_dir(),
+						epi_ui::files::DATA,
+						None,
+					);
+				}
 			}
 			Dialog::Write(w) if w.browse => {
 				w.browse = false;
@@ -308,6 +325,11 @@ impl App {
 				if let Some(Dialog::Read(r)) = &mut self.dialog {
 					r.path = path;
 					r.look();
+				}
+			}
+			"standard-list" => {
+				if let Some(Dialog::CleanText(text)) = &mut self.dialog {
+					text.set_list(std::path::Path::new(&path));
 				}
 			}
 			"join" => {

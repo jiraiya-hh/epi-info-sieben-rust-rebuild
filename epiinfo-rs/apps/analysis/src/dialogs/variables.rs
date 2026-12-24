@@ -224,7 +224,7 @@ fn is_new(known: &[String], name: &str) -> bool {
 }
 
 /// A grey line of help under the fields (only when there is one).
-fn hint(ui: &mut egui::Ui, text: &str) {
+pub(super) fn hint(ui: &mut egui::Ui, text: &str) {
 	if text.is_empty() {
 		return;
 	}
