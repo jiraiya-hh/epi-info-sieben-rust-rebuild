@@ -20,51 +20,63 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## For the next version (draft)
+## Release notes for 0.4.0
 
-Not released yet.
+Look around in your data, and clean the messiest files with less typing.
+Files, projects and programs from 0.3.1 work as they are, but read the next
+lines.
 
-- An epidemic curve by month names every bar: Jan, Feb, or J F M where the bars
-  are thin, with the year once below. Before, only every fifth month or so had
-  a label.
-- A long weekly curve shows epi week numbers (1, 5, 10 or every week, as there
-  is room) with the year below, when its weeks start on Monday (WHO) or Sunday
-  (CDC). Weeks that start on another day have no epi week number, so they keep
-  their dates. The axis title says which day the weeks start on, because the
-  two systems can give one date different week numbers.
-- Point at a bar in Analysis or the Dashboard to see its date and count, as the
-  saved web page already did. A week shows its number, first and last day.
-- **Clean dates** also reads months written as words (October 06, 1989 or
-  6 October 1989). Dates with a two-digit year (09-28-93) are read when you tick
-  the box and check the years they can mean: with 1927 to 2026, 93 is 1993 and
-  26 is 2026 (`FIRSTYEAR=1927`). Without the box they stay missing, and Output
-  says how many there are.
-- A birth date can be checked beside a registration date: the limit of days is
-  now optional in the Clean dates window. Records whose dates disagree are
-  listed before those with a date missing.
-- **Clean → Trim and capitals**: takes away extra spaces, and writes capitals
-  one way (NORTH HILL, north hill or North Hill), in several variables at once.
-  It shows how many records will change in each before you choose. New function
-  `PROPERCASE()`.
+**Can change results**
+- `CLEANDATE` reads dates it left missing before: October 06, 1989 and
+  6 October 1989. If a program of yours cleans such dates, it now has more of
+  them; compare the counts once.
+- `CLEANTEXT`: when two spellings are equally frequent, it takes New John, not
+  NEW JOHN or new john. Before, it took the first one.
+
+**Look at the data**
 - **View data**, beside the name of the open file: the records in your browser,
   to sort, filter and search, like `View()` in R. It shows the records and
   variables in use now, changes nothing, needs no internet, and the page is
   deleted when Analysis closes.
-- On Ubuntu with its own Firefox or Chromium (a snap), **Print**, the Help
-  pages, the form preview and View data opened a "File not found" page. They
-  now go where that browser can read them.
 - A wide `LIST` that started near the bottom of Output was only two rows high;
   its box is now as high as the Output pane.
-- New function `REPLACE(text, "old", "new")`, for slips that repeat in many
-  records, such as `REPLACE(Email, ",", ".")`.
-- **Clean text** has an optional **Standard list**: a CSV or Excel file with the
-  right names, such as all villages. Names that are not in it come first, with
-  up to three close names to click. Nothing changes without a click, and the
-  program keeps your corrections, so it runs without the list. For codes, such
-  as ZIP or laboratory codes, it shows what is not in the list but suggests
-  nothing: another number is another code.
-- **Clean text** no longer suggests North Hill for South Hill, and when two
-  spellings are equally frequent it takes New John, not NEW JOHN.
+
+**Clean dates**
+- Dates with a two-digit year (09-28-93) are read when you tick the box and
+  check the years they can mean: with 1927 to 2026, 93 is 1993 and 26 is 2026
+  (`FIRSTYEAR=1927`). Without the box they stay missing, and Output says how
+  many there are.
+- A birth date can be checked beside a registration date: untick **At most**.
+- Records whose dates disagree are listed before those with a date missing.
+
+**Clean text**
+- An optional **Standard list**: a CSV or Excel file with the right names, such
+  as all villages. Names that are not in it come first, with up to three close
+  names to click. Nothing changes without a click, and the program keeps your
+  corrections, so it runs without the list. For codes, such as ZIP or
+  laboratory codes, it shows what is not in the list but suggests nothing:
+  another number is another code.
+- It no longer suggests North Hill for South Hill.
+
+**Trim and capitals**, new under Clean
+- Takes away extra spaces, and writes capitals one way (NORTH HILL, north hill
+  or North Hill), in several variables at once. It shows how many records will
+  change in each before you choose.
+- Two new functions: `PROPERCASE(Village)`, and `REPLACE(text, "old", "new")`
+  for a slip that repeats in many records, such as `REPLACE(Email, ",", ".")`.
+
+**Epidemic curves**
+- A curve by month names every bar: Jan, Feb, or J F M where the bars are thin,
+  with the year once below.
+- A long weekly curve shows epi week numbers with the year below, when its weeks
+  start on Monday (WHO) or Sunday (CDC). Other weeks have no epi week number, so
+  they keep their dates. The axis title says which day the weeks start on,
+  because the two systems can give one date different week numbers.
+- Point at a bar in Analysis or the Dashboard to see its date and count.
+
+**Fixed on Ubuntu**
+- With Ubuntu's own Firefox or Chromium, Print, the Help pages and the form
+  preview could not be opened. They now go where that browser can read them.
 
 ## Release notes for 0.3.1
 

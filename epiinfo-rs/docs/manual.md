@@ -391,11 +391,14 @@ DUPLICATES PatientID VisitDate
 ```
 
 These show the type of each variable, how many values are missing, and
-which records appear twice.
+which records appear twice. To look around yourself, click **View data** at the
+top: the records open in your browser, where you can sort, filter and search
+them. Nothing you do there changes the data.
 
 | You see | Do this |
 |---|---|
 | Dates that count as text, or came out as `45514` | **Clean → Clean dates** |
+| Years with two digits, such as 09-28-93 | **Clean → Clean dates**, tick **Read years with two digits** and check the years |
 | An onset after the visit | **Clean → Clean dates**, with **Must not be after** |
 | Extra spaces from Excel, or capitals written every way, in many columns | **Clean → Trim and capitals** |
 | `M`, `m` and `Male`, or a village spelled two ways | **Clean → Clean text** |
@@ -440,7 +443,8 @@ minutes.
    becomes missing.
 7. **Clean → Clean dates**, choose `DateOfOnset` and call the new variable
    `Onset`. Under **Must not be after** choose `DateOfVisit`, because nobody
-   visits a clinic before falling ill. Tick **Swap day and month where only
+   visits a clinic before falling ill. Leave **At most** at 14 days, so that a
+   wrong year is seen. Tick **Swap day and month where only
    that fits**.
 
 Output ends with the records to check:

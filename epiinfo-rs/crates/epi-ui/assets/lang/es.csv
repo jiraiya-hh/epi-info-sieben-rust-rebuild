@@ -1286,3 +1286,4 @@ Records that change,Registros que cambian,check
 "The values are changed in the program, not in your file.","Los valores cambian en el programa, no en su archivo.",check
 View data,Ver los datos,check
 "Look around in your browser: sort, filter, search. Nothing is changed.","Mire los datos en su navegador: ordenar, filtrar, buscar. No se cambia nada.",check
+"For a birth date, untick this.","Para una fecha de nacimiento, desmarque esta casilla.",check

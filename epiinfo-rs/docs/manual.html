@@ -648,7 +648,10 @@ you can show what you did, and do it again.</p>
 DESCRIBE *
 DUPLICATES PatientID VisitDate</code></pre>
 <p>These show the type of each variable, how many values are missing,
-and which records appear twice.</p>
+and which records appear twice. To look around yourself, click
+<strong>View data</strong> at the top: the records open in your browser,
+where you can sort, filter and search them. Nothing you do there changes
+the data.</p>
 <table>
 <thead>
 <tr>
@@ -662,9 +665,19 @@ and which records appear twice.</p>
 <td><strong>Clean → Clean dates</strong></td>
 </tr>
 <tr>
+<td>Years with two digits, such as 09-28-93</td>
+<td><strong>Clean → Clean dates</strong>, tick <strong>Read years with
+two digits</strong> and check the years</td>
+</tr>
+<tr>
 <td>An onset after the visit</td>
 <td><strong>Clean → Clean dates</strong>, with <strong>Must not be
 after</strong></td>
+</tr>
+<tr>
+<td>Extra spaces from Excel, or capitals written every way, in many
+columns</td>
+<td><strong>Clean → Trim and capitals</strong></td>
 </tr>
 <tr>
 <td><code>M</code>, <code>m</code> and <code>Male</code>, or a village
@@ -730,7 +743,10 @@ and call the new variable <code>Village</code>. <code>riverside</code>
 and <code>RIVERSIDE</code> are already made the same. Click the three
 suggestions (<code>Riverside?</code>, <code>Hilltop?</code>,
 <code>Lakeview?</code>), and type a dot beside <code>??</code>: nobody
-knows that village.</li>
+knows that village. If you have a list of the right names, choose it
+under <strong>Standard list</strong> (here <code>villages.csv</code>,
+column <code>Village</code>): the names it does not have come
+first.</li>
 <li><strong>Clean → Clean text</strong> again for <code>Sex</code>:
 write <code>F</code> beside <code>Female</code> and <code>M</code>
 beside <code>male</code>.</li>
@@ -740,7 +756,9 @@ becomes 0.67 years. &quot;unknown&quot; becomes missing.</li>
 <code>DateOfOnset</code> and call the new variable <code>Onset</code>.
 Under <strong>Must not be after</strong> choose
 <code>DateOfVisit</code>, because nobody visits a clinic before falling
-ill. Tick <strong>Swap day and month where only that fits</strong>.</li>
+ill. Leave <strong>At most</strong> at 14 days, so that a wrong year is
+seen. Tick <strong>Swap day and month where only that
+fits</strong>.</li>
 </ol>
 <p>Output ends with the records to check:</p>
 <table>

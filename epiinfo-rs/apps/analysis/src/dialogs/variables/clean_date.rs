@@ -29,7 +29,8 @@ impl Default for CleanDate {
 			short_years: false,
 			// up to this year: 26 is 2026 in 2026, and 27 is 1927
 			first_year: DateTime::local_now().date().ymd().0 - 99,
-			at_most: false,
+			// on: an onset a year too early must not pass unseen
+			at_most: true,
 			days: 14,
 			swap: false,
 		}
@@ -106,6 +107,9 @@ impl CommandForm for CleanDate {
 			})
 		});
 		ui.end_row();
+		if self.at_most {
+			hint(ui, "For a birth date, untick this.");
+		}
 		ui.label("");
 		ui.checkbox(&mut self.swap, tr("Swap day and month where only that fits"));
 		ui.end_row();
