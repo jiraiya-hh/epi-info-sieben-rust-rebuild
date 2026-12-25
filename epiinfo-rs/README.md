@@ -20,6 +20,18 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.7.0 (draft)
+
+**Collect with phones**
+- Enter → More → Collect with phones… sends your form to Android phones with
+  the free app ODK Collect. They work without a network, and send their records
+  straight into the open project, a file or a shared PostgreSQL project.
+- Skips, limits, checks, calculated fields, photos and GPS go with the form. The
+  window says what a phone cannot do.
+- A record sent twice is saved once. An ID used twice, or an age out of range, is
+  saved and shown to you.
+- The records are not encrypted on the way: use your own Wi-Fi with a password.
+
 ## Release notes for 0.6.2 (draft)
 
 **Dashboards from Epi Info 7 (.cvs7)**
@@ -437,8 +449,8 @@ recodes such as age groups; growth charts.
 **Nutritional anthropometry** (`epi-statcalc --anthstat`) shows z-scores and
 percentiles by WHO 2006, WHO 2007, CDC 2000 or NCHS.
 
-Left out on purpose, since this is a local, offline tool: web surveys and
-the Android app; server databases other than PostgreSQL (read REDCap's CSV
+Left out on purpose, since this is a local, offline tool: web surveys;
+an Android app of our own (Enter works with ODK Collect); server databases other than PostgreSQL (read REDCap's CSV
 export); writing Access files (they are read; new data goes to SQLite,
 CSV or Excel); Windows DLL calls.
 

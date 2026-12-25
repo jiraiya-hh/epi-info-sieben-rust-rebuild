@@ -48,6 +48,8 @@ mod list_import;
 mod model;
 mod offline;
 mod package_export;
+mod phone;
+mod phone_window;
 mod pin;
 mod preview;
 mod printform;
@@ -164,6 +166,8 @@ struct App {
 	merge_ask: Option<MergeAsk>,
 	/// Package for transport: its window, also while the save window is open.
 	package_export: Option<package_export::PackageExport>,
+	/// Collect with phones: its window, and the server while it runs.
+	phones: Option<phone_window::Phones>,
 	shot: Option<epi_ui::shot::Shot>,
 	/// The system's Open / Save window.
 	files: epi_ui::files::FileWindow,
@@ -370,6 +374,7 @@ impl App {
 			offline: offline::Offline::default(),
 			merge_ask: None,
 			package_export: None,
+			phones: None,
 			shot: shot.map(epi_ui::shot::Shot::new),
 			trail: Vec::new(),
 			files: Default::default(),
@@ -796,6 +801,7 @@ impl App {
 		self.offline_window(&ctx);
 		self.base_setup_window(&ctx);
 		self.package_export_window(&ctx);
+		self.phones_window(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
 				.resizable(true)
@@ -935,6 +941,8 @@ struct Args {
 	check_code: bool,
 	/// The start window's "Try the sample project".
 	demo: bool,
+	/// `--phones`: Collect with phones open.
+	phones: bool,
 	/// `--import old.mdb`: bring an Epi Info 7 project in, as Import does.
 	import: Option<String>,
 	/// `--select A,B`: those fields selected on the canvas.
@@ -964,6 +972,7 @@ impl Args {
 				"--check-code" => o.check_code = true,
 				"--select" => o.select = args.next(),
 				"--demo" => o.demo = true,
+				"--phones" => o.phones = true,
 				"--format" => o.format = args.next(),
 				"--preview-to" => o.preview_to = args.next(),
 				"--preview-import" => o.preview_import = args.next(),
@@ -1008,6 +1017,9 @@ impl Args {
 			self.field_picker,
 		);
 		open_check_code(&mut app, self.check_code);
+		if self.phones {
+			app.open_phones();
+		}
 		screenshot_state(
 			&mut app,
 			self.select.as_deref(),

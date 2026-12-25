@@ -350,6 +350,22 @@ end of the day, open one and choose **More → Bring in records…**. Records
 come in once, however often you repeat it. If both laptops changed the same
 record, the one saved last wins.
 
+**Collecting away from the laptop?** Android phones can fill in your form
+with the free app ODK Collect, without a network:
+
+1. In the morning, open the form in Enter. Choose **More → Collect with
+   phones…**, then **Start receiving**.
+2. Put each phone on the same Wi-Fi. In ODK Collect, add a project and scan
+   the code on the screen. Download the form.
+3. Go to the field. The phone keeps every record.
+4. In the evening, on the same Wi-Fi, choose **Start receiving** again and
+   send from the phones. The records come straight into the project.
+
+Fill in one made-up record on a phone and send it before the real work. Look
+at the records the window marks: an age out of range, or an ID used twice. Use
+your own Wi-Fi with a password, because the records are not encrypted on the
+way. If the window says the address is new, scan the code again.
+
 **Several people at once, or clinics with poor internet?** The guide has
 the steps, under *Several people at once* and *Working without steady
 internet*. You need someone who can look after a PostgreSQL server.
@@ -646,8 +662,8 @@ as one that was weighted.
 After an import, compare the number of records with Epi Info 7. Keep the
 old program until you have done one full round of work in the new one.
 
-Web surveys and the Android app are left out. Sieben is a tool for one
-computer, or a few on one network.
+Web surveys are left out. Sieben is a tool for one computer, or a few on one
+network. In place of the old Android app, use ODK Collect (section 5).
 
 ## 12. When something goes wrong
 

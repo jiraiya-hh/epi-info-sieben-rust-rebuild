@@ -100,6 +100,22 @@ impl Entry {
 		Ok(())
 	}
 
+	/// Take in records others added; the one on screen and what is typed in
+	/// it stay.
+	pub fn refresh_records(&mut self) -> Result<(), DataError> {
+		let shown = self.current_id();
+		let records = fetch(&self.project, &self.form, self.parent.as_deref())?;
+		self.at = match shown.and_then(|id| records.iter().position(|r| r.global_id == id))
+		{
+			Some(i) => Position::Record(i),
+			None if self.at == Position::New => Position::New,
+			// removed by someone else: what is typed here must not be lost
+			None => return Ok(()),
+		};
+		self.records = records;
+		Ok(())
+	}
+
 	pub fn changed(&self) -> bool {
 		self.buf != self.saved
 	}

@@ -1,0 +1,576 @@
+//! The phone's form and the records it sends. The rules themselves are
+//! compared with ODK's own form engine by oracle/phone (EPI_PHONE_OUT).
+
+use super::receive::Target;
+use super::xform::{phone_form, PhoneForm};
+use crate::model::{record_dataset, to_text, val_text};
+use epi_analysis::program::{eval, parse_expr};
+use epi_data::project::{FieldDef, FieldType::*, FieldValue, Form, Project, RuleKind};
+use std::path::{Path, PathBuf};
+
+/// A place for a test's project, gone afterwards: a folder, or with EPI_PG
+/// (postgresql:///) a database on that server.
+struct Place {
+	dir: tempfile::TempDir,
+	server: std::option::Option<(String, String)>,
+}
+
+impl Place {
+	fn new() -> Place {
+		let server = std::env::var("EPI_PG").ok().map(|server| {
+			let id = epi_data::project::new_guid().replace('-', "");
+			(server, format!("epitest_phone_{id}"))
+		});
+		Place { dir: tempfile::tempdir().unwrap(), server }
+	}
+
+	fn on_server(&self, what: &str) {
+		let Some((server, name)) = &self.server else { return };
+		let admin = epi_data::db::Db::postgres(&format!("{server}postgres")).unwrap();
+		admin.batch(&what.replace("NAME", name)).unwrap();
+	}
+}
+
+impl Drop for Place {
+	fn drop(&mut self) {
+		self.on_server("DROP DATABASE IF EXISTS NAME WITH (FORCE)");
+	}
+}
+
+fn project(place: &Place) -> (Project, PathBuf) {
+	place.on_server("CREATE DATABASE NAME");
+	let path = match &place.server {
+		Some((server, name)) => PathBuf::from(format!("{server}{name}")),
+		None => place.dir.path().join("p.db"),
+	};
+	(Project::create(&path, "P").unwrap(), path)
+}
+
+fn field(p: &mut Project, name: &str, kind: epi_data::project::FieldType) {
+	add(p, name, kind, |_| {});
+}
+
+fn add(
+	p: &mut Project,
+	name: &str,
+	kind: epi_data::project::FieldType,
+	set: impl Fn(&mut FieldDef),
+) {
+	let page = p.form("Visit").unwrap().pages.last().unwrap().page_id;
+	let mut def = FieldDef::new(name, &format!("{name}?"), kind);
+	set(&mut def);
+	p.add_field("Visit", page, &def).unwrap();
+}
+
+fn rule(p: &mut Project, name: &str, kind: RuleKind, expression: &str) {
+	let form = p.form("Visit").unwrap();
+	p.set_rule(&form, name, kind, Some((expression, "not right"))).unwrap();
+}
+
+/// One question of each kind, for the rules to use.
+fn questions(p: &mut Project) {
+	p.add_form("Visit").unwrap();
+	for name in ["A", "B"] {
+		field(p, name, Number);
+	}
+	for name in ["D", "E"] {
+		field(p, name, Date);
+	}
+	field(p, "When", DateTime);
+	field(p, "T", Text);
+	field(p, "Y", YesNo);
+	field(p, "C", Checkbox);
+	add(p, "O", Option, |d| d.choices = vec!["Low".into(), "Mid one".into(), "High".into()]);
+	add(p, "L", CommentLegal, |d| d.choices = vec!["1- Male".into(), "2- Female".into()]);
+}
+
+/// Conditions and values, each worked out by Sieben and by the phone.
+const CONDITIONS: &[&str] = &[
+	"A > 5",
+	"A >= B",
+	"A = B",
+	"A <> B",
+	"A <> 3",
+	"A = (.)",
+	"NOT A = (.)",
+	"NOT (A > 5)",
+	"Y = (+)",
+	"Y = (-)",
+	"Y <> (+)",
+	"NOT Y",
+	"Y",
+	"C",
+	"NOT C",
+	"C = (-)",
+	"Y = C",
+	"Y = 1",
+	"Y = (.)",
+	"C = (.)",
+	"T = \"loikaw\"",
+	"T <> \"Loikaw\"",
+	"T = \"O'Brien\"",
+	"T = \"ÉCOLE\"",
+	"T = (.)",
+	"O = 1",
+	"O > 0",
+	"O = (.)",
+	"L = \"2\"",
+	"L <> \"2\"",
+	"D < E",
+	"D <= E",
+	"D = E",
+	"D <> E",
+	"D > \"01/31/2026\"",
+	"D = \"2026-02-28\"",
+	"When > D",
+	"When = E",
+	"A > 1 AND B > 1",
+	"A > 1 OR Y = (+)",
+	"(A > 1) XOR (B > 1)",
+	"A",
+	"A - B",
+	"A > 1 AND (T = \"x\" OR Y = (+))",
+	"YEARS(D, E) >= 1",
+	"D < SYSTEMDATE",
+	"IIF(Y = (+), A, B) > 2",
+	"IIF(Y = (+), A, (.)) = (.)",
+];
+
+const NUMBERS: &[&str] = &[
+	"A + B",
+	"A - B",
+	"A * B",
+	"A / B",
+	"A MOD B",
+	"-A",
+	"(A + 1) / 3",
+	"ABS(A)",
+	"ROUND(A)",
+	"ROUND(A / 2)",
+	"TRUNC(A / 3)",
+	"TRUNC(A)",
+	"YEARS(D, E)",
+	"MONTHS(D, E)",
+	"DAYS(D, E)",
+	"DAYS(E, D)",
+	"E - D",
+	"YEAR(D)",
+	"MONTH(D)",
+	"DAY(D)",
+	"IIF(A = (.), B, A)",
+	"IIF(Y = (+), 1, 0)",
+	"IIF(A > 5, IIF(B > 5, 2, 1), (.))",
+	"O",
+	"O + 1",
+	"YEARS(\"02/29/2000\", D)",
+	"A / 1000000",
+	"DAYS(D, When)",
+	"When - E",
+];
+
+const DATES: &[&str] = &["D", "D + 10", "D - A", "IIF(D = (.), E, D)", "E + 0.5"];
+
+/// Answers to try: A, B, D, E, When, T, Y, C, O, L.
+const ANSWERS: &[&str] = &[
+	"|||||||||",
+	"3|3|2026-01-31|2026-02-28|2026-02-28 00:00:00|Loikaw|Yes|Yes|0|1",
+	"10|2.5|2024-02-29|2025-02-28|2024-02-29 08:30:00|LOIKAW|No|No|1|2",
+	"-7|0|2025-12-31|2026-01-01|2026-01-01 23:59:59|O'Brien|Yes||2|2",
+	"2.5||2026-03-29||2026-03-29 12:00:00|école||Yes||",
+	"|6||2026-03-29||x|No||1|",
+	"-2.5|-2.5|2000-02-29|2026-02-28|1999-12-31 01:02:03|other|||0|1",
+	"0|0|1965-06-15|1965-06-15|1965-06-15 00:00:00|Demoso|No|Yes|2|1",
+	"12345.891|3|1931-10-05|2027-10-04||É||No||2",
+	"6|6|2026-10-25|2026-10-26|2026-10-25 02:30:00|loikaw |Yes|No|1|1",
+];
+
+fn rules_form(p: &mut Project) -> Vec<(String, epi_data::project::FieldType, &'static str)> {
+	questions(p);
+	let mut worked = Vec::new();
+	for (k, e) in CONDITIONS.iter().enumerate() {
+		worked.push((format!("Cond{k}"), YesNo, *e));
+	}
+	worked.extend(NUMBERS.iter().enumerate().map(|(k, e)| (format!("Num{k}"), Number, *e)));
+	worked.extend(DATES.iter().enumerate().map(|(k, e)| (format!("Day{k}"), Date, *e)));
+	for (name, kind, _) in &worked {
+		field(p, name, *kind);
+	}
+	for (name, kind, e) in &worked {
+		// a condition as an answer: Yes when it holds
+		let e = if *kind == YesNo { format!("IIF({e}, (+), (-))") } else { e.to_string() };
+		rule(p, name, RuleKind::Calculate, &e);
+	}
+	worked
+}
+
+fn as_phone(p: &Project) -> (Form, PhoneForm) {
+	let form = p.form("Visit").unwrap();
+	let rules = p.rules(&form).unwrap();
+	let phone = phone_form("test", &form, &rules, false);
+	(form, phone)
+}
+
+/// Every rule above can be said on the phone. With EPI_PHONE_OUT, the form
+/// and what Sieben works out for each set of answers are written there, for
+/// ODK's engine to be compared with.
+#[test]
+fn every_common_rule_goes_to_the_phone() {
+	let dir = Place::new();
+	let (mut p, _) = project(&dir);
+	let worked = rules_form(&mut p);
+	let (form, phone) = as_phone(&p);
+	assert_eq!(phone.left_out, Vec::<String>::new());
+	roxmltree::Document::parse(&phone.xml).unwrap();
+	let Ok(out) = std::env::var("EPI_PHONE_OUT") else { return };
+	let mut cases = String::new();
+	for answers in ANSWERS {
+		let mut buf = crate::model::blank(&form);
+		for (i, a) in answers.split('|').enumerate() {
+			buf[i] = a.to_string();
+		}
+		for (name, kind, e) in &worked {
+			let i = form.fields.iter().position(|f| f.def.name == *name).unwrap();
+			let e = if *kind == YesNo {
+				format!("IIF({e}, (+), (-))")
+			} else {
+				e.to_string()
+			};
+			let v = eval(&parse_expr(&e).unwrap(), &record_dataset(&form, &buf), 0);
+			buf[i] = val_text(*kind, &v.unwrap());
+		}
+		cases.push_str(&buf.join("|"));
+		cases.push('\n');
+	}
+	std::fs::write(Path::new(&out).join("rules.xml"), &phone.xml).unwrap();
+	std::fs::write(Path::new(&out).join("rules.txt"), cases).unwrap();
+	std::fs::write(
+		Path::new(&out).join("rules-said.txt"),
+		worked.iter().map(|(n, _, e)| format!("{n}|{e}\n")).collect::<String>(),
+	)
+	.unwrap();
+}
+
+/// A small survey as people make them.
+fn survey(p: &mut Project) {
+	p.add_form("Visit").unwrap();
+	add(p, "CaseID", Uppercase, |d| {
+		d.required = true;
+		d.unique = true;
+		d.max_length = Some(6);
+	});
+	add(p, "Age", Number, |d| (d.lower, d.upper) = (Some("0".into()), Some("120".into())));
+	add(p, "Sex", CommentLegal, |d| d.choices = vec!["1- Male".into(), "2- Female".into()]);
+	field(p, "Ill", YesNo);
+	add(p, "Fever", Option, |d| d.choices = vec!["None".into(), "A little".into()]);
+	field(p, "Onset", DateTime);
+	field(p, "At", Time);
+	field(p, "Pregnant", YesNo);
+	field(p, "Child", YesNo);
+	field(p, "HomeLat", Number);
+	field(p, "HomeLong", Number);
+	field(p, "Photo", Image);
+	field(p, "Key", AutoId);
+	field(p, "VillageID", Text);
+	add(p, "Village", Codes, |d| {
+		d.code_table = [["Village", "VillageID"], ["Pine", "V001"], ["River", "V002"]]
+			.map(|r| r.map(String::from).to_vec())
+			.to_vec();
+	});
+	rule(p, "Pregnant", RuleKind::ShowIf, "Sex = \"2\"");
+	rule(p, "Child", RuleKind::Calculate, "IIF(Age < 15, (+), (-))");
+}
+
+fn sent(p: &Project, id: &str, answers: &str) -> String {
+	let (_, form) = as_phone(p);
+	let view = form.id.rsplit('_').next().unwrap().to_string();
+	let own = super::receive::plain(&p.identity().unwrap().0);
+	format!(
+		"<data id=\"sieben_{own}_{view}\" version=\"1\" xmlns:orx=\"http://openrosa.org/xforms\">{answers}<orx:meta><orx:instanceID>uuid:{id}</orx:instanceID></orx:meta></data>"
+	)
+}
+
+/// A field's value as Enter shows it.
+fn shown(p: &Project, id: &str, name: &str) -> String {
+	let form = p.form("Visit").unwrap();
+	let values = p.load(&form, id).unwrap();
+	let value = &values.iter().find(|(n, _)| n == name).unwrap().1;
+	to_text(&form.field(name).unwrap().def, value)
+}
+
+const FIRST: &str = "11111111-aaaa-4aaa-8aaa-111111111111";
+const SECOND: &str = "22222222-aaaa-4aaa-8aaa-222222222222";
+const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, b'J', b'F', b'I', b'F', 0, 1];
+
+const ANSWERED: &str = "<CaseID>a1</CaseID><Age>7.0</Age><Sex>2</Sex><Ill>Yes</Ill><Fever>A little</Fever><Onset>2026-12-24T08:30:00.000+06:30</Onset><At>14:05:00.000+06:30</At><Pregnant/><Child>No</Child><HomeLat_place>16.8 97.6 0.0 4.9</HomeLat_place><Photo>1.jpg</Photo><Village>River</Village>";
+
+#[test]
+fn every_answer_goes_to_its_field() {
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let target = Target { project: path, form: "Visit".into() };
+	let photo = [("1.jpg".to_string(), JPEG.to_vec())];
+	let got = target.receive(&sent(&p, FIRST, ANSWERED), &photo, false).unwrap();
+	assert!(got.new && got.problems.is_empty(), "{got:?}");
+	assert_eq!(got.title, "A1");
+	for (name, value) in [
+		("CaseID", "A1"),
+		("Age", "7"),
+		("Sex", "2- Female"),
+		("Ill", "Yes"),
+		("Fever", "1"),
+		("Onset", "2026-12-24 08:30"),
+		("At", "14:05"),
+		("Pregnant", ""),
+		// worked out here, whatever the phone said
+		("Child", "Yes"),
+		("HomeLat", "16.8"),
+		("HomeLong", "97.6"),
+		("VillageID", "V002"),
+		("Village", "River"),
+	] {
+		assert_eq!(shown(&p, FIRST, name), value, "{name}");
+	}
+	assert!(!shown(&p, FIRST, "Key").is_empty());
+	let form = p.form("Visit").unwrap();
+	let values = p.load(&form, FIRST).unwrap();
+	assert!(values.contains(&("Photo".into(), FieldValue::Image(JPEG.to_vec()))));
+	// the phone sends again: still one record
+	assert!(!target.receive(&sent(&p, FIRST, ANSWERED), &photo, false).unwrap().new);
+	assert_eq!(p.records(&form).unwrap().len(), 1);
+}
+
+#[test]
+fn wrong_answers_are_kept_and_named() {
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let target = Target { project: path, form: "Visit".into() };
+	let send = |id: &str, answers: &str, incomplete| {
+		target.receive(&sent(&p, id, answers), &[], incomplete)
+	};
+	send(FIRST, "<CaseID>A1</CaseID>", false).unwrap();
+	let got = send(SECOND, "<CaseID>A1</CaseID><Age>150</Age><Sex>1</Sex><Pregnant>Yes</Pregnant><Photo>x.jpg</Photo>", false).unwrap();
+	let said = got.problems.join("\n");
+	for part in [
+		"saved as \"A1-2\"",
+		"between 0 and 120",
+		"hides this question",
+		"photo did not arrive",
+	] {
+		assert!(said.contains(part), "{part} in {said}");
+	}
+	assert_eq!(shown(&p, SECOND, "Age"), "150");
+	assert_eq!(shown(&p, SECOND, "Pregnant"), "Yes");
+	// a photo in a later piece of the same record is no problem
+	let third = "33333333-aaaa-4aaa-8aaa-333333333333";
+	let answers = "<CaseID>A3</CaseID><Photo>x.jpg</Photo>";
+	assert_eq!(send(third, answers, true).unwrap().problems, Vec::<String>::new());
+	let photo = [("x.jpg".to_string(), JPEG.to_vec())];
+	let last = target.receive(&sent(&p, third, answers), &photo, false).unwrap();
+	assert_eq!((last.new, last.problems.len()), (false, 0));
+	assert!(shown(&p, third, "Photo").contains("photo"));
+}
+
+#[test]
+fn what_the_form_cannot_hold_stays_on_the_phone() {
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let target = Target { project: path, form: "Visit".into() };
+	for (answers, why) in [
+		("<Gone>x</Gone>", "no longer in the form"),
+		("<Fever>High</Fever>", "no longer one of its options"),
+		("<Age>seven</Age>", "not a number"),
+	] {
+		let refused = target.receive(&sent(&p, FIRST, answers), &[], false).unwrap_err();
+		assert!(refused.contains(why), "{refused}");
+	}
+	let other = sent(&p, FIRST, "").replace("sieben_", "other_");
+	assert!(target.receive(&other, &[], false).unwrap_err().contains("another form"));
+	assert!(target.receive("<data", &[], false).is_err());
+	assert_eq!(p.records(&p.form("Visit").unwrap()).unwrap().len(), 0);
+}
+
+#[test]
+fn rules_that_go_in_a_circle_are_refused_not_sent() {
+	let dir = Place::new();
+	let (mut p, _) = project(&dir);
+	p.add_form("Visit").unwrap();
+	for name in ["A", "B", "Up", "Good"] {
+		field(&mut p, name, Number);
+	}
+	rule(&mut p, "A", RuleKind::Calculate, "B + 1");
+	rule(&mut p, "B", RuleKind::Calculate, "A + 1");
+	rule(&mut p, "Up", RuleKind::Calculate, "Up + 1");
+	rule(&mut p, "Good", RuleKind::Calculate, "2 * 3");
+	let (_, phone) = as_phone(&p);
+	assert!(phone.xml.contains("/data/Good"));
+	for name in ["/data/A", "/data/B", "/data/Up"] {
+		assert!(!phone.xml.contains(name), "{name}");
+	}
+	assert!(phone.left_out.iter().any(|l| l.contains("depends on itself")), "{phone:?}");
+}
+
+/// EPI_PHONE_OUT: a form with every kind of field, for ODK Validate.
+#[test]
+fn a_form_with_everything_is_whole() {
+	let dir = Place::new();
+	let (mut p, _) = project(&dir);
+	survey(&mut p);
+	p.add_page("Visit", "Page <2> & \"more\"").unwrap();
+	field(&mut p, "Head", Label);
+	add(&mut p, "Again", Mirror, |d| d.mirror_of = Some("CaseID".into()));
+	add(&mut p, "Team", LegalValues, |d| {
+		d.repeat_last = true;
+		d.choices = (1..=30).map(|k| format!("Team {k}")).collect();
+	});
+	field(&mut p, "Phone", Phone);
+	field(&mut p, "Notes", Multiline);
+	field(&mut p, "ရွာ", Text);
+	field(&mut p, "Seen", Date);
+	rule(&mut p, "Seen", RuleKind::Default, "SYSTEMDATE");
+	rule(&mut p, "Seen", RuleKind::Check, "Seen <= SYSTEMDATE AND Seen >= Onset");
+	add(&mut p, "Medicines", Grid, |d| {
+		d.grid = vec![epi_data::project::GridColumn {
+			name: "Drug".into(),
+			text: "Drug".into(),
+			kind: Text,
+			choices: vec![],
+		}];
+	});
+	let (_, phone) = as_phone(&p);
+	roxmltree::Document::parse(&phone.xml).unwrap();
+	let said = phone.left_out.join("\n");
+	assert!(said.contains("Medicines") && said.contains("CaseID") && said.contains("HomeLat"));
+	assert!(!phone.xml.contains("VillageID") && !phone.xml.contains("Medicines"));
+	if let Ok(out) = std::env::var("EPI_PHONE_OUT") {
+		std::fs::write(Path::new(&out).join("everything.xml"), &phone.xml).unwrap();
+	}
+}
+
+/// A server on this computer only, for a project with the survey in it.
+fn serve(path: PathBuf) -> super::server::Server {
+	let target = Target { project: path, form: "Visit".into() };
+	let login = super::server::Login { user: "field".into(), password: "pw".into() };
+	let here = std::net::IpAddr::from([127, 0, 0, 1]);
+	super::server::Server::start(target, login, here, 0, Box::new(|| {})).unwrap()
+}
+
+/// Send bytes as they are; the whole answer.
+fn raw(url: &str, bytes: &[u8]) -> String {
+	use std::io::{Read, Write};
+	let mut s = std::net::TcpStream::connect(url.trim_start_matches("http://")).unwrap();
+	s.write_all(bytes).unwrap();
+	let mut out = String::new();
+	s.read_to_string(&mut out).unwrap();
+	out
+}
+
+/// The sign-in line for a request, from the server's own question.
+fn sign(url: &str, method: &str, at: &str, password: &str) -> String {
+	use super::xform::md5_hex;
+	let ask = raw(url, format!("GET {at} HTTP/1.1\r\n\r\n").as_bytes());
+	assert!(ask.starts_with("HTTP/1.1 401"), "{ask}");
+	let nonce = ask.split("nonce=\"").nth(1).unwrap().split('"').next().unwrap();
+	let secret = md5_hex(format!("field:Epi Info Sieben:{password}").as_bytes());
+	let what = md5_hex(format!("{method}:{at}").as_bytes());
+	let response = md5_hex(format!("{secret}:{nonce}:00000001:abc:auth:{what}").as_bytes());
+	format!("Authorization: Digest username=\"field\", realm=\"Epi Info Sieben\", nonce=\"{nonce}\", uri=\"{at}\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"{response}\"\r\n")
+}
+
+#[test]
+fn a_phone_signs_in_takes_the_form_and_sends() {
+	use super::server::Event;
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let server = serve(path);
+	let url = server.url();
+	let get = |at: &str, password: &str| {
+		let sign = sign(&url, "GET", at, password);
+		raw(&url, format!("GET {at} HTTP/1.1\r\n{sign}\r\n").as_bytes())
+	};
+	assert!(get("/formList", "wrong").starts_with("HTTP/1.1 401"));
+	assert_eq!(server.events(), [Event::WrongPassword]);
+	let list = get("/formList", "pw");
+	assert!(list.contains("<name>Visit</name>") && list.contains("/form.xml"), "{list}");
+	assert!(get("/form.xml", "pw").contains("<h:title>Visit</h:title>"));
+	assert_eq!(server.events(), [Event::FormTaken]);
+
+	let xml = sent(&p, FIRST, ANSWERED);
+	let mut body = format!("--b\r\nContent-Disposition: form-data; name=\"xml_submission_file\"; filename=\"a.xml\"\r\nContent-Type: text/xml\r\n\r\n{xml}\r\n--b\r\nContent-Disposition: form-data; name=\"1.jpg\"; filename=\"1.jpg\"\r\n\r\n").into_bytes();
+	body.extend_from_slice(JPEG);
+	body.extend_from_slice(b"\r\n--b--\r\n");
+	let post = |extra: &str, body: &[u8]| {
+		let sign = sign(&url, "POST", "/submission", "pw");
+		let mut all = format!("POST /submission HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=b\r\n{sign}{extra}\r\n").into_bytes();
+		all.extend_from_slice(body);
+		raw(&url, &all)
+	};
+	// cut short: refused, nothing saved
+	let length = format!("Content-Length: {}\r\n", body.len() - 9);
+	assert!(post(&length, &body[..body.len() - 9]).starts_with("HTTP/1.1 400"));
+	assert!(matches!(server.events()[..], [Event::Refused(_)]));
+	assert!(!p.has_records(&p.form("Visit").unwrap()).unwrap());
+	// in pieces, as Collect sends it
+	let mut pieces = Vec::new();
+	for piece in body.chunks(100) {
+		pieces.extend_from_slice(format!("{:x}\r\n", piece.len()).as_bytes());
+		pieces.extend_from_slice(piece);
+		pieces.extend_from_slice(b"\r\n");
+	}
+	pieces.extend_from_slice(b"0\r\n\r\n");
+	let answer = post("Transfer-Encoding: chunked\r\n", &pieces);
+	assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
+	assert!(matches!(&server.events()[..], [Event::Arrived(a)] if a.new));
+	assert!(shown(&p, FIRST, "Photo").contains("photo"));
+	let large = post("Content-Length: 99999999999\r\n", b"");
+	assert!(large.starts_with("HTTP/1.1 413"), "{large}");
+	drop(server);
+	assert!(std::net::TcpStream::connect(url.trim_start_matches("http://")).is_err());
+}
+
+/// The clinic register: lists that narrow each other, ages worked out.
+#[test]
+fn the_clinic_register_goes_to_the_phone() {
+	let dir = Place::new();
+	let (mut p, _) = project(&dir);
+	crate::clinic::install(&mut p).unwrap();
+	let form = p.form("Patients").unwrap();
+	let phone = phone_form("test", &form, &p.rules(&form).unwrap(), false);
+	for part in [
+		"instance('list_SubVillage')/root/item[of = /data/HeadVillage]",
+		"instance('list_Village')/root/item[of = /data/SubVillage]",
+		"calculate=\"if(",
+	] {
+		assert!(phone.xml.contains(part), "{part}");
+	}
+	assert!(!phone.xml.contains("<VillageID/>"), "a choice fills it when it arrives");
+	if let Ok(out) = std::env::var("EPI_PHONE_OUT") {
+		std::fs::write(Path::new(&out).join("clinic.xml"), &phone.xml).unwrap();
+	}
+}
+
+/// Records come in while someone types: their typing stays.
+#[test]
+fn typing_goes_on_while_records_come_in() {
+	use crate::model::{Entry, Position};
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let target = Target { project: path.clone(), form: "Visit".into() };
+	let mut entry = Entry::open(Project::open(&path).unwrap(), "Visit").unwrap();
+	entry.buf[0] = "HALF".into();
+	target.receive(&sent(&p, FIRST, "<CaseID>A1</CaseID>"), &[], false).unwrap();
+	entry.refresh_records().unwrap();
+	assert_eq!((entry.at, entry.records.len()), (Position::New, 1));
+	assert!(entry.save().unwrap());
+	target.receive(&sent(&p, SECOND, "<CaseID>A2</CaseID>"), &[], false).unwrap();
+	entry.buf[0] = "HALFWAY".into();
+	entry.refresh_records().unwrap();
+	assert_eq!((entry.at, entry.records.len()), (Position::Record(1), 3));
+	// six letters at most: the typing is still there to be put right
+	assert!(!entry.save().unwrap());
+	assert_eq!(entry.buf[0], "HALFWAY");
+}

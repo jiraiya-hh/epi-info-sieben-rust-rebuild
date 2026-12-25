@@ -1,0 +1,15 @@
+//! Collect with phones: this computer as the server ODK Collect gets a form
+//! from and sends its records to, over the same Wi-Fi. Every record is saved
+//! straight into the project that is open, a file or a PostgreSQL server;
+//! the phone never talks to the database itself. What phones do and do not
+//! do: docs/phones.md.
+
+mod expr;
+mod http;
+pub mod receive;
+mod rules;
+pub mod server;
+pub mod xform;
+
+#[cfg(test)]
+mod tests;

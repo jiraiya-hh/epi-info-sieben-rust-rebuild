@@ -200,6 +200,7 @@ impl App {
 			);
 			ui.close();
 		}
+		self.phone_item(ui);
 		self.package_items(ui, local);
 		if ui.add_enabled(self.entry.is_some(), egui::Button::new(tr("Export to Excel…")))
 			.on_hover_text(

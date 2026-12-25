@@ -1319,3 +1319,43 @@ Tell you when a new version is out?,Avisar quando sair uma nova versão?,review
 "It asks GitHub once a day, where Sieben is published. Like any website, GitHub sees your internet address. You can change this in Options.","Uma vez por dia, pergunta ao GitHub, onde o Sieben é publicado. Como qualquer site, o GitHub vê seu endereço de internet. Você pode mudar isso em Opções.",review
 Sends nothing about you or your data.,Não envia nada sobre você nem seus dados.,review
 Tell me when a new version is out,Avisar-me quando sair uma nova versão,review
+1. Put the phone on the same Wi-Fi.,1. Ligue o telefone à mesma rede Wi-Fi.,review
+"2. In ODK Collect, add a project and scan this code (once for each phone).","2. No ODK Collect, adicione um projeto e leia este código (uma vez por telefone).",review
+3. Download the form. After that it works without a network.,3. Baixe o formulário. Depois ele funciona sem rede.,review
+"4. Back here, start receiving again and send the records.","4. De volta aqui, comece a receber de novo e envie os registros.",review
+A phone has an old password: scan the code again on it,Um telefone tem uma senha antiga: leia o código de novo nele,review
+A phone took the form,Um telefone baixou o formulário,review
+Address,Endereço,review
+Collect with phones,Coletar com telefones,review
+Collect with phones…,Coletar com telefones…,review
+Fill in this form on Android phones and receive the records over Wi-Fi,Preencher este formulário em telefones Android e receber os registros por Wi-Fi,review
+If a phone cannot connect,Se um telefone não conseguir se conectar,review
+Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: use this computer's hotspot.,Ele está na mesma rede Wi-Fi? Algumas redes de visitantes separam telefones e computadores: use o ponto de acesso deste computador.,review
+"No network was found. Connect to the Wi-Fi, or turn on this computer's hotspot, and open this window again.","Nenhuma rede foi encontrada. Conecte-se ao Wi-Fi, ou ligue o ponto de acesso deste computador, e abra esta janela de novo.",review
+"Phones fill in this form with the free app ODK Collect, also without a network. They send the records to this computer over the same Wi-Fi.","Os telefones preenchem este formulário com o aplicativo gratuito ODK Collect, também sem rede. Eles enviam os registros a este computador pela mesma rede Wi-Fi.",review
+Records received: {n},Registros recebidos: {n},review
+Refused; the record is still on the phone,Recusado; o registro continua no telefone,review
+Start receiving,Começar a receber,review
+Stop receiving,Parar de receber,review
+Stopped. {n} records received into {form}.,Parado. {n} registros recebidos em {form}.,review
+The address is new since last time ({old}): scan the code again on each phone before sending.,O endereço mudou desde a última vez ({old}): leia o código de novo em cada telefone antes de enviar.,review
+The code to scan,O código para ler,review
+The form's own check code does not run on the phone,O código de verificação próprio do formulário não é executado no telefone,review
+"The records are not encrypted on the way. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.","Os registros não são criptografados no caminho. Use a sua própria rede Wi-Fi com senha, ou o ponto de acesso deste computador; nunca uma rede pública.",review
+This computer's address,Endereço deste computador,review
+"Type this computer's address on the Wi-Fi, like 192.168.1.5","Digite o endereço deste computador na rede Wi-Fi, como 192.168.1.5",review
+What is different on the phone,O que é diferente no telefone,review
+Windows asks once if Enter may use the network: allow private networks.,O Windows pergunta uma vez se o Enter pode usar a rede: permita as redes privadas.,review
+to look at,para verificar,review
+"{fields}: asked as one place, from the phone's GPS","{fields}: pedido como um só lugar, com o GPS do telefone",review
+{field}: a grid is not on the phone; fill it in here later,{field}: a grade não está no telefone; preencha-a aqui depois,review
+{field}: always shown on the phone ({why}),{field}: sempre mostrado no telefone ({why}),review
+{field}: linked records are not on the phone; add them here later,{field}: os registros ligados não estão no telefone; adicione-os aqui depois,review
+{field}: not checked on the phone ({why}),{field}: não verificado no telefone ({why}),review
+{field}: starts empty on the phone ({why}),{field}: começa vazio no telefone ({why}),review
+{field}: the phone cannot see if another record has the same value; here a second A1 is saved as A1-2,{field}: o telefone não vê se outro registro tem o mesmo valor; aqui um segundo A1 é salvo como A1-2,review
+"{field}: worked out when the record arrives, not on the phone ({why})","{field}: calculado quando o registro chega, não no telefone ({why})",review
+Other networks here:,Outras redes aqui:,review
+Records came in from a phone,Chegaram registros de um telefone,review
+"Tailscale: phones that are in your Tailscale network can send from anywhere with internet, encrypted. Keep this computer on and this window receiving.","Tailscale: os telefones da sua rede Tailscale podem enviar de qualquer lugar com internet, com criptografia. Deixe este computador ligado e esta janela recebendo.",review
+1. Turn on Tailscale on the phone.,1. Ligue o Tailscale no telefone.,review

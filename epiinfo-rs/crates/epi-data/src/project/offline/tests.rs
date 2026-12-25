@@ -454,3 +454,23 @@ fn base_sending_hours_are_copied_refreshed_and_cleared() {
 	assert_eq!(copy.offline_source().unwrap().unwrap().sending_hours, None);
 	assert!(copy.set_sending_hours("Any time").is_err());
 }
+
+/// Phone → the clinic's laptop, without internet → the base, later.
+#[test]
+fn a_phone_record_goes_on_to_the_base() {
+	let Some(test) = Fixture::new() else { return };
+	let (server, form) = cases(&test);
+	let mut copy = server
+		.take_local_copy("Cases", &test.dir.join("clinic.db"), LocalCopy::FormOnly)
+		.unwrap();
+	let local = copy.form("Cases").unwrap();
+	copy.receive_record(&local, "from-a-phone", "phone", &answer("Yes")).unwrap();
+	assert_eq!(copy.offline_status(&local).unwrap().pending, 1);
+	let preview = ready(copy.preview_send(None));
+	ready(copy.send_offline(&preview, None, &test.dir.join("backup.db")));
+	assert_eq!(server.load(&form, "from-a-phone").unwrap(), answer("Yes"));
+	// the phone sends again, to the base this time: still one record
+	let mut server = server;
+	assert!(!server.receive_record(&form, "from-a-phone", "phone", &[]).unwrap().new);
+	assert_eq!(server.records(&form).unwrap().len(), 1);
+}

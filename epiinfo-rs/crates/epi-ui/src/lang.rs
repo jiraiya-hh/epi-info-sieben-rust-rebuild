@@ -166,6 +166,7 @@ mod tests {
 			"crates/epi-ui/src",
 			"apps/launcher/src",
 			"apps/enter/src",
+			"apps/enter/src/phone",
 			"apps/analysis/src",
 			"apps/dashboard/src",
 			"apps/statcalc/src",

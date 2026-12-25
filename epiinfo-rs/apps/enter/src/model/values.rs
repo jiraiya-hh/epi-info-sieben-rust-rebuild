@@ -217,7 +217,7 @@ pub(super) fn code_child_value(
 	}
 }
 
-pub(super) fn matching(table: &[Vec<String>], chosen: &str, k: usize) -> Vec<String> {
+pub fn matching(table: &[Vec<String>], chosen: &str, k: usize) -> Vec<String> {
 	let mut out: Vec<String> = Vec::new();
 	for r in table.iter().skip(1).filter(|r| r.first().is_some_and(|c| c.trim() == chosen)) {
 		if let Some(v) = r.get(k).map(|v| v.trim()).filter(|v| !v.is_empty()) {

@@ -643,8 +643,10 @@ pub mod base;
 mod keep;
 pub mod offline;
 mod package;
+mod receive;
 pub use keep::{FormMerge, ImportRules, MergeReport};
 pub use package::PackageChoice;
+pub use receive::Received;
 
 pub struct Project {
 	/// The file, or the postgresql:// address.

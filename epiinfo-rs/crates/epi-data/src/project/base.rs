@@ -29,6 +29,12 @@ pub struct BaseAddress {
 	pub has_network_address: bool,
 }
 
+/// This computer's IPv4 addresses that others can reach, the one it uses
+/// to reach other networks first.
+pub fn local_addresses() -> Vec<IpAddr> {
+	interfaces::reachable_ipv4()
+}
+
 pub fn is_local_host(host: &str) -> bool {
 	let host = host.trim().trim_matches(['[', ']']);
 	host.is_empty()

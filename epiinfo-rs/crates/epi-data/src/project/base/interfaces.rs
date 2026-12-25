@@ -13,6 +13,28 @@ pub(super) fn network_address() -> Option<IpAddr> {
 		.min_by_key(|&ip| (!is_tailscale_ip(ip), ip.is_ipv6()))
 }
 
+/// See [`super::local_addresses`].
+pub(super) fn reachable_ipv4() -> Vec<IpAddr> {
+	let mut found: Vec<IpAddr> = interface_addresses()
+		.into_iter()
+		.filter(
+			|ip| matches!(ip, IpAddr::V4(v4) if !v4.is_loopback() && !v4.is_link_local()),
+		)
+		.collect();
+	let main = main_address();
+	found.sort_by_key(|ip| (Some(*ip) != main, is_tailscale_ip(*ip)));
+	found.dedup();
+	found
+}
+
+/// The address used towards other networks. Nothing is sent: connecting a
+/// UDP socket only chooses the network card (192.0.2.1 is kept for examples).
+fn main_address() -> Option<IpAddr> {
+	let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+	socket.connect("192.0.2.1:9").ok()?;
+	Some(socket.local_addr().ok()?.ip())
+}
+
 #[cfg(unix)]
 fn interface_addresses() -> Vec<IpAddr> {
 	let mut addresses = Vec::new();
