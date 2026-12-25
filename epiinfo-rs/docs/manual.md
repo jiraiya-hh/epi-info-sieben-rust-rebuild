@@ -639,6 +639,10 @@ Your files come with you, and the originals are never changed.
 | A form template (`.xml`) | **Templates** in Create Forms |
 | A data package (`.edp7`) | **More → Receive a data package (.edp7)…** in Enter |
 
+After opening a dashboard, read the message at the top. It names each gadget
+that has no card, and each card that counts differently from the gadget, such
+as one that was weighted.
+
 After an import, compare the number of records with Epi Info 7. Keep the
 old program until you have done one full round of work in the new one.
 

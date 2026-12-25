@@ -20,6 +20,18 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.6.2 (draft)
+
+**Dashboards from Epi Info 7 (.cvs7)**
+- Logistic regression, linear regression, aberration detection, area and scatter
+  gadgets now come over as cards.
+- When a card cannot do what the gadget did, the message after opening says so:
+  a weight, a split (strata), a second axis, other confidence limits, or another
+  number of standard deviations. Before, these were dropped without a word, so a
+  weighted frequency could show other numbers than Epi Info 7.
+- A regression that is weighted, matched, without intercept or log-binomial is
+  left out with the reason, because the card would fit another model.
+
 ## Release notes for 0.6.1
 
 A small version: the Dashboard and maps now take headings as real files have

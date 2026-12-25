@@ -7,6 +7,7 @@
 //! whoever owns the report can see what still needs rebuilding.
 
 use crate::model::{names_text, Card, Dashboard, How, Kind, Place, Recode};
+use epi_analysis::program::name_ref;
 use roxmltree::Node;
 use std::path::Path;
 
@@ -52,7 +53,12 @@ pub fn read(xml: &str, file: &Path) -> Result<Read, String> {
 	};
 	for g in gadgets {
 		let mut cards = cards(g, &groups);
-		if cards.is_empty() {
+		if let Some(why) = regression_problem(g) {
+			cards.clear();
+			left_out.push(format!("{} was not brought over: {why}.", gadget_name(g)));
+		} else if !cards.is_empty() {
+			left_out.extend(differences(g));
+		} else {
 			left_out.push(format!(
 				"{} at {:.0}, {:.0} (left, top) has no Sieben card yet.",
 				gadget_name(g),
@@ -166,6 +172,12 @@ fn kind_of(g: Node) -> &'static str {
 		"PieChartGadget",
 		"LineChartGadget",
 		"HistogramChartGadget",
+		"AreaChartGadget",
+		"ScatterChartGadget",
+		"AberrationControl",
+		"AberrationChartGadget",
+		"LogisticRegressionControl",
+		"LinearRegressionControl",
 	]
 	.into_iter()
 	.find(|k| k.eq_ignore_ascii_case(t))
@@ -182,6 +194,9 @@ fn gadget_name(g: Node) -> String {
 		"StandardImage" => "Picture",
 		"CombinedFrequency" => "Combined frequency",
 		"Rates" => "Rates",
+		"LogisticRegression" => "Logistic regression",
+		"LinearRegression" => "Linear regression",
+		"Aberration" | "AberrationChart" => "Aberration detection",
 		other => other,
 	};
 	let heading = text(g, "customHeading");
@@ -226,6 +241,139 @@ fn rate_card(g: Node) -> Card {
 	c.surveillance.group = text(g, "groupVariable");
 	c.surveillance.multiplier = text(g, "rateMultiplierString").parse().unwrap_or(100.0);
 	c
+}
+
+/// A setting of a gadget ("" when absent or Epi Info 7's "(none)").
+fn setting(g: Node, names: &[&str]) -> String {
+	names.iter()
+		.map(|name| text(g, name))
+		.find(|value| !value.is_empty() && value != "(none)")
+		.unwrap_or_default()
+}
+
+/// The exposures of a regression as typed: AGE (GROUP) VANILLA*SEX.
+fn regression_terms(g: Node) -> String {
+	let term = |c: Node| {
+		let name = c.text().map(str::trim).filter(|name| !name.is_empty())?;
+		match c.tag_name().name() {
+			"covariate" => Some(name_ref(name)),
+			"dummy" => Some(format!("({})", name_ref(name))),
+			"interactionTerm" => {
+				let parts = name.split('*').map(|part| name_ref(part.trim()));
+				Some(parts.collect::<Vec<_>>().join("*"))
+			}
+			_ => None,
+		}
+	};
+	child(g, "covariates")
+		.into_iter()
+		.flat_map(|terms| terms.children())
+		.filter_map(term)
+		.collect::<Vec<_>>()
+		.join(" ")
+}
+
+/// Why a regression cannot become a card: the card has no such setting, and
+/// without it the model would be another one.
+fn regression_problem(g: Node) -> Option<String> {
+	if !matches!(kind_of(g), "LogisticRegressionControl" | "LinearRegressionControl") {
+		return None;
+	}
+	let weight = setting(g, &["weightVariable"]);
+	let matched = setting(g, &["matchVariable"]);
+	if !weight.is_empty() {
+		Some(format!("it is weighted by {weight}; use the command in Analysis"))
+	} else if !matched.is_empty() {
+		Some(format!("it is matched on {matched}; use LOGISTIC in Analysis"))
+	} else if text(g, "intercept").eq_ignore_ascii_case("false") {
+		Some("it has no intercept; use NOINTERCEPT in Analysis".into())
+	} else if text(g, "linkFunction").eq_ignore_ascii_case("log") {
+		Some("it is a log-binomial model, which Sieben does not have".into())
+	} else {
+		None
+	}
+}
+
+fn aberration_card(g: Node) -> Card {
+	let mut c = Card::new(Kind::Aberration);
+	c.filter = filter(g);
+	c.surveillance.date_field = text(g, "mainVariable");
+	c.surveillance.count_field = setting(g, &["weightVar", "weightVariable"]);
+	// Epi Info 7's lag time is the days averaged, right before the day judged
+	c.surveillance.lag = 0;
+	c.surveillance.baseline = text(g, "lagtime").parse().unwrap_or(7);
+	c
+}
+
+/// What a card does otherwise than its gadget did, so that nobody takes the
+/// new numbers for the old ones.
+fn differences(g: Node) -> Vec<String> {
+	let kind = kind_of(g);
+	let name = gadget_name(g);
+	let mut found = Vec::new();
+	let weight = setting(g, &["weightVariable", "weightVar"]);
+	if !weight.is_empty() && !kind.starts_with("Aberration") {
+		found.push(format!(
+			"{name} was weighted by {weight}; the card counts records, so its numbers differ."
+		));
+	}
+	let many = child(g, "strataVariables")
+		.map(|s| setting(s, &["strataVariable"]))
+		.unwrap_or_default();
+	let strata =
+		Some(setting(g, &["strataVariable"])).filter(|s| !s.is_empty()).unwrap_or(many);
+	let splits = matches!(
+		kind,
+		"ChartControl"
+			| "ColumnChartGadget" | "LineChartGadget"
+			| "HistogramChartGadget"
+			| "AreaChartGadget"
+	);
+	if !strata.is_empty() && !splits {
+		found.push(format!(
+			"{name} was split by {strata}; the card shows all records together."
+		));
+	}
+	let second = setting(g, &["secondYVar"]);
+	if !second.is_empty() {
+		found.push(format!("{name}: the second axis ({second}) was not brought over."));
+	}
+	if kind.starts_with("Aberration") {
+		let deviations = Some(text(g, "deviations")).filter(|d| !d.is_empty());
+		let deviations = deviations.unwrap_or_else(|| "3".into());
+		if deviations.parse() != Ok(2.0) {
+			found.push(format!(
+				"{name} marked days above {deviations} standard deviations; the card marks days above 2."
+			));
+		}
+	}
+	let limits = text(g, "pvalue");
+	if kind.ends_with("RegressionControl") && !limits.is_empty() && limits != "95" {
+		found.push(format!("{name} had {limits}% limits; the card gives 95%."));
+	}
+	found
+}
+
+/// The one chart gadget of older Epi Info 7 canvases, which names its type.
+fn old_chart_card(g: Node) -> Card {
+	let chart = match text(g, "chartType").as_str() {
+		"Pie" => "Pie",
+		"Bar" => "Bar",
+		"Line" => "Line",
+		"EpiCurve" => "Epi Curve",
+		_ => "Column",
+	};
+	let var = [text(g, "singleVariable"), text(g, "dateVariable"), text(g, "xAxisVariable")]
+		.into_iter()
+		.find(|v| !v.is_empty())
+		.unwrap_or_default();
+	Card {
+		a: var,
+		b: text(g, "strataVariable"),
+		chart: chart.into(),
+		filter: filter(g),
+		..Card::new(Kind::Chart)
+	}
 }
 
 /// The Sieben cards for one gadget (none when it has no equivalent).
@@ -296,24 +444,7 @@ fn cards(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Ve
 				.collect();
 			vec![card(Kind::List, &names_text(&vars), "", "")]
 		}
-		"ChartControl" => {
-			let chart = match text(g, "chartType").as_str() {
-				"Pie" => "Pie",
-				"Bar" => "Bar",
-				"Line" => "Line",
-				"EpiCurve" => "Epi Curve",
-				_ => "Column",
-			};
-			let var = [
-				text(g, "singleVariable"),
-				text(g, "dateVariable"),
-				text(g, "xAxisVariable"),
-			]
-			.into_iter()
-			.find(|v| !v.is_empty())
-			.unwrap_or_default();
-			vec![card(Kind::Chart, &var, &text(g, "strataVariable"), chart)]
-		}
+		"ChartControl" => vec![old_chart_card(g)],
 		"ColumnChartGadget" => {
 			vec![card(Kind::Chart, &main, &text(g, "strataVariable"), "Column")]
 		}
@@ -323,6 +454,19 @@ fn cards(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Ve
 		}
 		"HistogramChartGadget" => {
 			vec![card(Kind::Chart, &main, &text(g, "strataVariable"), "Epi Curve")]
+		}
+		"AreaChartGadget" => {
+			vec![card(Kind::Chart, &main, &text(g, "strataVariable"), "Area")]
+		}
+		"ScatterChartGadget" => {
+			vec![card(Kind::Chart, &main, &text(g, "outcomeVariable"), "Scatter")]
+		}
+		"AberrationControl" | "AberrationChartGadget" => vec![aberration_card(g)],
+		"LogisticRegressionControl" => {
+			vec![card(Kind::Logistic, &main, &regression_terms(g), "")]
+		}
+		"LinearRegressionControl" => {
+			vec![card(Kind::Linear, &main, &regression_terms(g), "")]
 		}
 		_ => Vec::new(),
 	}
@@ -699,6 +843,79 @@ mod tests {
 		let results = reopened.run(dir.path()).unwrap();
 		assert!(results.cards[0].error.is_none(), "{:?}", results.cards[0].error);
 		assert!(results.cards[0].text.lines().count() > 1);
+	}
+
+	fn gadgets(xml: &str) -> Read {
+		let xml = format!("<DashboardCanvas><Gadgets>{xml}</Gadgets></DashboardCanvas>");
+		read(&xml, Path::new("x.cvs7")).unwrap()
+	}
+
+	#[test]
+	fn regressions_keep_their_terms() {
+		// a logistic gadget is saved under the linear one's name
+		let r = gadgets(
+			r#"<linearRegressionGadget top="0" left="0" gadgetType="EpiDashboard.LogisticRegressionControl"><mainVariable>ILL</mainVariable><weightVariable></weightVariable><matchVariable></matchVariable><linkFunction>Logit</linkFunction><pvalue>95</pvalue><intercept>True</intercept><covariates><covariate>AGE</covariate><covariate>First Meal</covariate><dummy>SEX</dummy><interactionTerm>AGE*First Meal</interactionTerm></covariates></linearRegressionGadget>
+<linearRegressionGadget top="900" left="0" gadgetType="EpiDashboard.LinearRegressionControl"><mainVariable>Temp</mainVariable><pvalue>90</pvalue><intercept>True</intercept><covariates><covariate>AGE</covariate></covariates></linearRegressionGadget>"#,
+		);
+		let commands: Vec<_> = r.dash.cards.iter().map(Card::command).collect();
+		assert_eq!(
+			commands,
+			[
+				"LOGISTIC ILL = AGE [First Meal] (SEX) AGE*[First Meal]",
+				"REGRESS Temp = AGE"
+			]
+		);
+		assert_eq!(r.left_out, ["Linear regression had 90% limits; the card gives 95%."]);
+		let dash = Dashboard { source: "x.csv".into(), ..r.dash };
+		assert_eq!(Dashboard::from_program(&dash.to_program()).unwrap(), dash);
+	}
+
+	#[test]
+	fn a_regression_the_card_cannot_fit_is_left_out_with_the_reason() {
+		for (setting, reason) in [
+			("<weightVariable>W</weightVariable>", "weighted by W"),
+			("<matchVariable>PairID</matchVariable>", "matched on PairID"),
+			("<intercept>False</intercept>", "no intercept"),
+			("<linkFunction>Log</linkFunction>", "log-binomial"),
+		] {
+			let r = gadgets(&format!(
+				r#"<g gadgetType="EpiDashboard.LogisticRegressionControl"><mainVariable>ILL</mainVariable>{setting}<covariates><covariate>AGE</covariate></covariates></g>"#
+			));
+			assert!(r.dash.cards.is_empty(), "{setting}");
+			assert_eq!(r.left_out.len(), 1);
+			assert!(r.left_out[0].contains(reason), "{}", r.left_out[0]);
+		}
+	}
+
+	#[test]
+	fn area_scatter_and_aberration_become_cards() {
+		let r = gadgets(
+			r#"<a top="0" left="0" gadgetType="EpiDashboard.Gadgets.Charting.AreaChartGadget"><mainVariable>Onset</mainVariable><strataVariable>Sex</strataVariable></a>
+<b top="900" left="0" gadgetType="EpiDashboard.Gadgets.Charting.ScatterChartGadget"><mainVariable>Height</mainVariable><outcomeVariable>Weight</outcomeVariable></b>
+<c top="1800" left="0" gadgetType="EpiDashboard.AberrationControl"><mainVariable>Onset</mainVariable><weightVar>Cases</weightVar><lagtime>14</lagtime><deviations>3</deviations></c>"#,
+		);
+		let cards = &r.dash.cards;
+		let charts: Vec<_> = cards[..2]
+			.iter()
+			.map(|c| (c.chart.as_str(), c.a.as_str(), c.b.as_str()))
+			.collect();
+		assert_eq!(charts, [("Area", "Onset", "Sex"), ("Scatter", "Height", "Weight")]);
+		let s = &cards[2].surveillance;
+		assert_eq!((s.date_field.as_str(), s.count_field.as_str()), ("Onset", "Cases"));
+		assert_eq!((s.lag, s.baseline), (0, 14));
+		assert_eq!(r.left_out.len(), 1, "{:?}", r.left_out);
+		assert!(r.left_out[0].contains("above 3 standard deviations"));
+	}
+
+	#[test]
+	fn lost_weights_and_strata_are_said() {
+		let r = gadgets(
+			r#"<f gadgetType="EpiDashboard.FrequencyControl"><mainVariable>ILL</mainVariable><weightVariable>Cases</weightVariable><strataVariables><strataVariable>Sex</strataVariable></strataVariables></f>"#,
+		);
+		assert_eq!(r.dash.cards.len(), 1);
+		assert_eq!(r.left_out.len(), 2, "{:?}", r.left_out);
+		assert!(r.left_out[0].contains("weighted by Cases"));
+		assert!(r.left_out[1].contains("split by Sex"));
 	}
 
 	#[test]
