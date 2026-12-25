@@ -4,6 +4,9 @@ Enter can be the server for **ODK Collect**, the free Android app. The laptop
 and the phones share a Wi-Fi for a few minutes in the morning and the evening.
 In between, the phones need no network.
 
+Only the steps, without the details:
+[Sending records to the base](sending-records.md).
+
     Sieben form ──► phone form ──► ODK Collect ──► record ──► the open project
                                                               (file or PostgreSQL)
 

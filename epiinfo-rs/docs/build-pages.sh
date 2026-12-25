@@ -36,6 +36,7 @@ CSS
 sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
     -e "s|(\.\./README\.md|($blob/README.md|" \
     -e "s|(analysis-explained\.md)|($blob/docs/analysis-explained.md)|" \
+    -e "s|(sending-records\.md)|($blob/docs/sending-records.md)|" \
     -e "s|(coming-from-r\.md)|($blob/docs/coming-from-r.md)|" \
     -e 's|(manual/\([a-z]*\.csv\))|(\1)|' manual.md |
 	pandoc -f gfm -t html5 -s --embed-resources --no-highlight \

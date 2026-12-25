@@ -628,10 +628,29 @@ same project. At the end of the day, open one and choose <strong>More →
 Bring in records…</strong>. Records come in once, however often you
 repeat it. If both laptops changed the same record, the one saved last
 wins.</p>
-<p><strong>Several people at once, or clinics with poor
-internet?</strong> The guide has the steps, under <em>Several people at
-once</em> and <em>Working without steady internet</em>. You need someone
-who can look after a PostgreSQL server.</p>
+<p><strong>Collecting away from the laptop?</strong> Android phones can
+fill in your form with the free app ODK Collect, without a network:</p>
+<ol type="1">
+<li>In the morning, open the form in Enter. Choose <strong>More →
+Collect with phones…</strong>, then <strong>Start
+receiving</strong>.</li>
+<li>Put each phone on the same Wi-Fi. In ODK Collect, add a project and
+scan the code on the screen. Download the form.</li>
+<li>Go to the field. The phone keeps every record.</li>
+<li>In the evening, on the same Wi-Fi, choose <strong>Start
+receiving</strong> again and send from the phones. The records come
+straight into the project.</li>
+</ol>
+<p>Fill in one made-up record on a phone and send it before the real
+work. Look at the records the window marks: an age out of range, or an
+ID used twice. Use your own Wi-Fi with a password, because the records
+are not encrypted on the way. Between morning and evening you can close
+Enter and turn off the laptop. Do not remove questions from the form
+while phones are out. If the window says the address is new, do on each
+phone what it says: adding a second project there would leave the
+finished records in the first one.</p>
+<p><strong>Several clinics, or phones far away?</strong> Read <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/docs/sending-records.md">Sending
+records to the base</a>. It has the steps for each way.</p>
 <h2 id="6-put-several-files-together">6. Put several files together</h2>
 <p>Two jobs look alike but are not.</p>
 <p><strong>Same questions, different places.</strong> Each clinic sends
@@ -1041,11 +1060,15 @@ Enter</td>
 </tr>
 </tbody>
 </table>
+<p>After opening a dashboard, read the message at the top. It names each
+gadget that has no card, and each card that counts differently from the
+gadget, such as one that was weighted.</p>
 <p>After an import, compare the number of records with Epi Info 7. Keep
 the old program until you have done one full round of work in the new
 one.</p>
-<p>Web surveys and the Android app are left out. Sieben is a tool for
-one computer, or a few on one network.</p>
+<p>Web surveys are left out. Sieben is a tool for one computer, or a few
+on one network. In place of the old Android app, use ODK Collect
+(section 5).</p>
 <h2 id="12-when-something-goes-wrong">12. When something goes wrong</h2>
 <table>
 <thead>

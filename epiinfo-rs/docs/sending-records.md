@@ -1,0 +1,207 @@
+# Sending records to the base
+
+You collect records in many places. You want them in one. This manual shows
+how: first from clinic computers, then from phones.
+
+The **base** is the computer that keeps all the records. A **clinic** is any
+other computer that sends to it.
+
+Try each way with made-up records before you use real ones.
+
+## Choose your way
+
+| You have | Use |
+|---|---|
+| Clinic computers, and files you can carry or email | [1. Send a file](#1-send-a-file) |
+| Clinic computers, a network, and someone who can look after a server | [2. Send over a network](#2-send-over-a-network) |
+| Android phones that come back to the office | [3. Phones on the same Wi-Fi](#3-phones-on-the-same-wi-fi) |
+| Android phones that stay far away | [4. Phones from anywhere](#4-phones-from-anywhere-on-trial) (on trial) |
+
+If you are not sure, start with the first. It needs no server.
+
+## 1. Send a file
+
+**At the base, once**
+
+1. Make the form in Create Forms.
+2. Before you enter any records, copy the project file (it ends in `.db`) for
+   each clinic. All must start from this same file.
+
+**At the clinic**
+
+1. Open the project in Enter. Enter records. No internet is needed.
+2. When it is time to send, choose **More → Package for transport (.edp7)…**.
+3. Tick what the base does not need, such as names and phone numbers.
+4. Type a password twice. Click **Save package…**.
+5. Send the file by email or carry it on a USB stick. Tell the base the
+   password another way, by phone for example.
+
+**At the base, each time**
+
+1. Open the project in Enter. Choose **More → Receive a data package
+   (.edp7)…** and pick the file.
+2. Type the password. Click **Open**, then **Preview**.
+3. Read the counts. If they look right, click **Back up and import**.
+
+A clinic can send all its records every time. The base knows each record, so
+none comes in twice. If an answer has changed, the clinic's answer replaces
+the one at the base. If the clinic has emptied an answer, the base keeps the
+old one: tell the base.
+
+Do not change the form at one place only. If a question must change, change it
+at the base after every clinic has sent, and give out new copies.
+
+## 2. Send over a network
+
+The base runs PostgreSQL, a free database server. The clinics enter records
+without a network and send when they have one.
+
+Setting up the base takes someone who knows servers. Using it does not.
+
+### Set up the base, once
+
+1. Install PostgreSQL. Keep its administrator name and password.
+2. Join the base and the clinic computers to one network. For clinics in other
+   towns, install Tailscale on every computer and sign them in to the same
+   Tailscale network. It also encrypts the records on the way.
+3. Open Create Forms and name the first form. Open **Make a shared project on
+   a server (PostgreSQL)**. Type `localhost` as the server and a name for the
+   new database.
+4. Click **Set up this computer as the base**. Type the administrator's name
+   and password. Then make up a clinic login and a clinic password.
+5. Click **Set up base**. If the window says PostgreSQL needs a change, make it
+   now, or the clinics cannot connect.
+6. Under **Address to give clinics**, click **Copy**. Then close the window.
+7. Type the base's own user name and password, click **Open project**, and
+   design the form.
+
+Give each clinic the address. Give the password separately.
+
+### Set up a clinic, once
+
+Do this while the clinic can reach the base.
+
+1. In Enter, open **Open a shared project on a server (PostgreSQL)**.
+2. Paste the address into **Project address**. Type the clinic password. Click
+   **Open project** and choose the form.
+3. Click **Take a local copy**. Keep **Form only**, unless the clinic needs to
+   see the records already at the base.
+4. Click **Choose where to save…**.
+
+The clinic now has the form on its own computer.
+
+### Every day at the clinic
+
+1. Open the local copy, not the shared project.
+2. Enter records. Enter tells you how many are not sent yet.
+3. When you have a network, click **Send to the server**.
+4. Read the counts. Click **Back up and send**.
+
+If the base is off, nothing is lost. The records wait on your computer. Send
+them later.
+
+If Enter says the form changed on the server, click **Update the local form**,
+then **Back up and update**. Your records stay.
+
+### At the base
+
+- Keep the computer on when clinics send. If you cannot keep it on all day, set
+  the times: open the shared project and click **Edit sending hours**.
+- Sometimes the base and a clinic change the same record. Enter does not
+  guess. It keeps the base's version and says how many records need checking.
+  Click that line, compare the two, and choose **Keep the base's version** or
+  **Use the clinic's version**.
+- Back up the database. All the clinics now depend on it.
+
+### What a local copy cannot do
+
+It does not work for forms with pictures, grids or related forms, and a
+clinic cannot delete records in it. If the clinic has steady internet, it can
+skip the local copy and enter straight into the shared project.
+
+## 3. Phones on the same Wi-Fi
+
+The phone takes the form in the morning, collects all day without a network,
+and sends in the evening. It needs one free app: **ODK Collect**.
+
+**Morning, at the computer**
+
+1. Open the form in Enter. Choose **More → Collect with phones…**.
+2. Choose **Phones come back to this Wi-Fi**. Click **Start receiving**. A
+   code appears.
+
+**Morning, on each phone**
+
+1. Join the same Wi-Fi as the computer.
+2. In ODK Collect, add a project and scan the code. You do this once.
+3. Download the form.
+
+**In the field**
+
+Fill in the form and save it. The phone keeps every record. You can close
+Enter and turn off the computer.
+
+**Evening**
+
+1. At the computer, open the form and click **Start receiving** again.
+2. Join the same Wi-Fi with the phone. Send from ODK Collect.
+3. Look at the records Enter has marked. An age may be out of range, or an ID
+   used twice.
+
+The records are not encrypted on this Wi-Fi. Use your own, with a password,
+never a public one.
+
+## 4. Phones from anywhere (on trial)
+
+The phone can be in another town. It needs two apps: **ODK Collect**, which
+collects, and **Sieben Link**, which finds your computer. There is no account
+to make, and the records are encrypted on the way.
+
+This way is new. It has worked on one phone, with a small form. We have not
+yet tried it with photos. Test it with your own form first.
+
+**At the computer**
+
+1. Open the form in Enter. Choose **More → Collect with phones…**.
+2. Choose **Phones send from anywhere, with the helper app Sieben Link (on
+   trial)**. Click **Start receiving**.
+3. Let the phone scan the code. If the phone is far away, click **Save the code
+   as a picture…** and send the picture privately. Whoever has the code can
+   send you records.
+
+**On the phone, once**
+
+1. Open Sieben Link. Tap **Photograph the code**, or **Choose a picture of the
+   code**.
+2. Wait until it says **Receiving**.
+3. In ODK Collect, add a project with the same code. Download the form.
+
+Both apps need the code. It is the same one.
+
+**To send**
+
+1. Ask the base to click **Start receiving**.
+2. Turn on the phone's internet. Open Sieben Link and wait for **Receiving**.
+3. Send from ODK Collect. Then turn Sieben Link off.
+
+You do not scan again, even if the computer moves to another network.
+
+## When something goes wrong
+
+| You see | Do this |
+|---|---|
+| The phone cannot connect on the Wi-Fi | Check that both are on the same Wi-Fi. If they are, turn on the computer's hotspot and join that. |
+| Windows asks if Enter may use the network | Allow private networks. |
+| Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
+| Sieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
+| Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
+| The clinic cannot reach the server | Keep entering records. Send later. |
+| A change to the form could alter saved answers | Stop. Call the base before you send. |
+
+## Five habits
+
+1. Test with made-up records first.
+2. Do not remove a question while records are still out.
+3. Count. The number sent should equal the number received.
+4. Do not clear a phone until you have seen its records at the base.
+5. Back up the base every day.

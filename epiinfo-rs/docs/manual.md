@@ -369,9 +369,9 @@ laptop. Do not remove questions from the form while phones are out. If the
 window says the address is new, do on each phone what it says: adding a second
 project there would leave the finished records in the first one.
 
-**Several people at once, or clinics with poor internet?** The guide has
-the steps, under *Several people at once* and *Working without steady
-internet*. You need someone who can look after a PostgreSQL server.
+**Several clinics, or phones far away?** Read
+[Sending records to the base](sending-records.md). It has the steps for
+each way.
 
 ## 6. Put several files together
 
