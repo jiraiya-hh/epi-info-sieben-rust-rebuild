@@ -20,6 +20,34 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.6.0
+
+A real map: it fills the window, and you can move it, zoom it and point at
+places. Files, projects and programs from 0.5.0 work as they are.
+
+**New in Create Maps**
+- The map fills the window. Drag to move it, turn the wheel to zoom. A circle
+  with a number is that many cases, and it splits as you go closer.
+- Open your data and the cases are there: latitude and longitude are found by
+  their usual names. You see them in **Map settings** and can change them.
+- Point at a case or an area to read it.
+- **Street map** follows the part you look at. It needs the internet the first
+  time; the map site then sees which area you look at.
+- **Save picture…** keeps the map as you see it, with its legend and a scale
+  bar, for a report.
+- With a **Time field**, ▶ plays the cases by date and the map stays in place.
+- A saved map, or an Epi Info 7 `.map7`, opens this way. Each map card on a
+  dashboard has a **Big map** button.
+
+**Changed**
+- Pointing at a shaded area shows its name and value in Dashboard and Analysis
+  too.
+- When cases cover only a small part of the areas under them, such as one
+  district on the world map, the map shows the cases' own part.
+
+**Help**
+- The manual tells how to move, zoom and save a map.
+
 ## Release notes for 0.5.0
 
 Save your results as a report to finish in Word, and lose no work in Dashboard.

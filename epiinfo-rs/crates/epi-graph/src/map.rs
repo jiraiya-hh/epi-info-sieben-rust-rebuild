@@ -148,7 +148,7 @@ fn map_bounds(m: &MapPlot) -> Option<(Bounds, bool)> {
 	/// With this many times the cases' width, the areas are only background.
 	const FAR_LARGER: f64 = 8.0;
 	/// Cases all at one place still show about this much round them (metres).
-	const LEAST: f64 = 1000.0;
+	const LEAST: f64 = 300.0;
 	let areas = m.areas.iter().flat_map(|a| a.rings.iter().flatten().copied());
 	let cases = || {
 		let rings = m.rings.iter().flat_map(|r| r.iter().copied());
@@ -577,7 +577,7 @@ mod tests {
 		assert!(cut && span(bounds) == 2000.0);
 		// cases at one house still show their surroundings
 		plot.points.truncate(1);
-		assert_eq!(span(map_bounds(&plot).unwrap().0), 1000.0);
+		assert_eq!(span(map_bounds(&plot).unwrap().0), 300.0);
 		// a map shaded by country stays whole
 		plot.classes = vec!["1".into()];
 		assert!(!map_bounds(&plot).unwrap().1);
