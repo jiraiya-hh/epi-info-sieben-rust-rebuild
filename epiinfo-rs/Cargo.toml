@@ -1,4 +1,5 @@
 [workspace]
+exclude = ["phone-helper"]
 resolver = "2"
 members = ["crates/epi-stats", "crates/epi-data", "crates/epi-analysis", "crates/epi-graph", "crates/epi-ui", "apps/epi-cli", "apps/statcalc", "apps/analysis", "apps/enter", "apps/dashboard", "crates/epi-map", "apps/launcher"]
 

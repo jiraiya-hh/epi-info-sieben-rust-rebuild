@@ -29,6 +29,9 @@ md-5 = "0.11"
 getrandom = "0.3"
 flate2 = "1.1"
 base64 = "0.22"
+# ... and from other networks: the line to the helper app on the phone
+iroh = { version = "1.7", default-features = false, features = ["tls-ring"] }
+tokio = { version = "1.44", features = ["rt-multi-thread", "net", "time", "io-util", "macros"] }
 
 [dev-dependencies]
 zip = { version = "4.6.1", default-features = false, features = ["deflate"] }

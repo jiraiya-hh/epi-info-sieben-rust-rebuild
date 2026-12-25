@@ -1332,7 +1332,19 @@ Fill in this form on Android phones and receive the records over Wi-Fi,Preencher
 If a phone cannot connect,Se um telefone não conseguir se conectar,review
 Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: use this computer's hotspot.,Ele está na mesma rede Wi-Fi? Algumas redes de visitantes separam telefones e computadores: use o ponto de acesso deste computador.,review
 "No network was found. Connect to the Wi-Fi, or turn on this computer's hotspot, and open this window again.","Nenhuma rede foi encontrada. Conecte-se ao Wi-Fi, ou ligue o ponto de acesso deste computador, e abra esta janela de novo.",review
-"Phones fill in this form with the free app ODK Collect, also without a network. They send the records to this computer over the same Wi-Fi.","Os telefones preenchem este formulário com o aplicativo gratuito ODK Collect, também sem rede. Eles enviam os registros a este computador pela mesma rede Wi-Fi.",review
+"Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer.","Os telefones preenchem este formulário com o aplicativo gratuito ODK Collect, também sem rede. Depois enviam os registros para este computador.",review
+Phones come back to this Wi-Fi,Os telefones voltam para esta rede Wi-Fi,review
+"Phones send from anywhere, with the helper app Sieben Link (on trial)","Os telefones enviam de qualquer lugar, com o aplicativo auxiliar Sieben Link (em teste)",review
+"Each phone needs two apps: ODK Collect and Sieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving.","Cada telefone precisa de dois aplicativos: ODK Collect e Sieben Link. Os registros vão criptografados. Enquanto um telefone baixa o formulário ou envia, ele e este computador precisam de internet, e esta janela deve estar recebendo.",review
+"If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Se não houver um caminho direto, eles passam, ainda criptografados, por um retransmissor público do projeto iroh.",review
+"1. Send this code to the phones, or let them scan it. Whoever has it can send records here: share it privately.","1. Envie este código aos telefones, ou deixe que o escaneiem. Quem o tiver pode enviar registros para cá: compartilhe em particular.",review
+"2. On the phone, open Sieben Link and add the code.","2. No telefone, abra o Sieben Link e adicione o código.",review
+"3. In ODK Collect, add a project with the same code and download the form.","3. No ODK Collect, adicione um projeto com o mesmo código e baixe o formulário.",review
+"4. Collect without a network. Later, turn on the internet and Sieben Link, ask that this window is receiving, and send.","4. Colete sem rede. Depois, ligue a internet e o Sieben Link, pergunte se esta janela está recebendo, e envie.",review
+Ready for phones on any network. Connected now: {n},Pronto para telefones em qualquer rede. Conectados agora: {n},review
+Looking for the internet: only phones on this Wi-Fi can send now,Procurando a internet: por enquanto só os telefones nesta rede Wi-Fi podem enviar,review
+Save the code as a picture…,Salvar o código como imagem…,review
+Saved. Whoever has this picture can send records here: share it privately.,Salvo. Quem tiver esta imagem pode enviar registros para cá: compartilhe em particular.,review
 Records received: {n},Registros recebidos: {n},review
 Refused; the record is still on the phone,Recusado; o registro continua no telefone,review
 Start receiving,Começar a receber,review

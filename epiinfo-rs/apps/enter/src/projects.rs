@@ -584,6 +584,7 @@ impl App {
 				self.import_project();
 			}
 			"backup" => self.backup_to(&p),
+			crate::phone_window::CODE => self.save_phone_code(&p),
 			"merge" => self.merge_from(&p),
 			"record-import" => self.open_record_import(&p, false),
 			"offline-copy" => self.save_local_copy(&p),

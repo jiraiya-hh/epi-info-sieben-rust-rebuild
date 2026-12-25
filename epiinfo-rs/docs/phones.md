@@ -46,6 +46,32 @@ The window lists what applies to the form at hand.
 | A clinic with poor internet | Its laptop has a local copy (More → Take a local copy). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
 | Phones with internet, no laptop near | Tailscale on the phone and on the base computer. Choose the Tailscale address when starting. Encrypted on the way; the base computer must be on and receiving |
 
+## From anywhere, with Sieben Link (on trial)
+
+A second way for phones with internet and no laptop near, without accounts.
+The small helper app **Sieben Link** runs on the phone beside ODK Collect.
+
+    ODK Collect ──► Sieben Link ══ encrypted (iroh) ══► Enter ──► the open project
+        on the phone                                   on the base computer
+
+1. In Enter, choose **Phones send from anywhere**, then **Start receiving**.
+   Send the code to the phones with **Save the code as a picture…**, privately:
+   whoever has it can send records.
+2. On the phone, add the code in Sieben Link, then add a project with the same
+   code in ODK Collect. Download the form.
+3. Collect without a network.
+4. Later: internet on, Sieben Link on, Enter receiving. Send from ODK Collect.
+
+- The code names the computer by its key, so it goes on working when the
+  computer changes networks. One phone can keep the codes of several computers.
+- A record that reaches another project is refused, and stays on the phone.
+  A copy of a project counts as the same project: receive in one of them only.
+- When there is no direct way, everything passes, still encrypted, through a
+  public relay of the iroh project. It is slow: a photo of 2.5 MB took a minute
+  in our test, a record without photos about a second. iroh's public servers
+  see the computer's key and network addresses, not the records.
+- The helper is not in an app store, and has no Burmese yet.
+
 ## When a record arrives
 
 - It keeps the ID the phone gave it. Sent twice, it is saved once, and a
@@ -62,7 +88,8 @@ The window lists what applies to the form at hand.
 
 `apps/enter/src/phone/`: `rules.rs` and `expr.rs` (rules as XPath), `xform.rs`
 (the form), `http.rs` and `server.rs`, `receive.rs`. `Project::receive_record`
-in `epi-data` saves. `phone_window.rs` is the window.
+in `epi-data` saves. `phone_window.rs` is the window. `far.rs` is the line for phones on
+other networks; the app at its other end is in [`phone-helper/`](../phone-helper/README.md).
 
 The rules are compared with ODK's own engine by `oracle/phone/CompareRules.java`
 (82 rules, 10 sets of answers). Run it after any change to `expr.rs`: ODK's form

@@ -5,6 +5,7 @@
 //! do: docs/phones.md.
 
 mod expr;
+pub mod far;
 mod http;
 pub mod receive;
 mod rules;

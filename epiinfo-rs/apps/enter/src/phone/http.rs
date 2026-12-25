@@ -11,6 +11,10 @@ const HEAD_LIMIT: usize = 16 * 1024;
 /// How long a phone may be silent, and how long one request may take.
 const SILENCE: Duration = Duration::from_secs(30);
 const LONGEST: Duration = Duration::from_secs(300);
+/// Phones on other networks come through the line, sometimes at less than
+/// 50 KB a second: they get longer, and are asked to split sooner.
+const LONGEST_FAR: Duration = Duration::from_secs(1200);
+const LIMIT_FAR: usize = 5 * 1024 * 1024;
 
 pub struct Request {
 	pub method: String,
@@ -40,6 +44,8 @@ pub type Bad = (u16, &'static str);
 pub struct Connection {
 	stream: TcpStream,
 	until: Instant,
+	/// Through the line (phone/far.rs), so from this computer itself.
+	far: bool,
 }
 
 impl Connection {
@@ -47,7 +53,9 @@ impl Connection {
 		stream.set_nonblocking(false)?;
 		stream.set_read_timeout(Some(SILENCE))?;
 		stream.set_write_timeout(Some(SILENCE))?;
-		Ok(Connection { stream, until: Instant::now() + LONGEST })
+		let far = stream.peer_addr()?.ip().is_loopback();
+		let longest = if far { LONGEST_FAR } else { LONGEST };
+		Ok(Connection { stream, until: Instant::now() + longest, far })
 	}
 
 	fn more(&mut self, into: &mut Vec<u8>) -> Result<usize, Bad> {
@@ -177,8 +185,9 @@ impl Connection {
 			} else {
 				format!("Content-Type: text/xml; charset=utf-8\r\nContent-Length: {}\r\n", body.len())
 			};
+		let split = if self.far { LIMIT_FAR } else { LIMIT };
 		let mut out = format!(
-			"HTTP/1.1 {status} {words}\r\nX-OpenRosa-Version: 1.0\r\nX-OpenRosa-Accept-Content-Length: {LIMIT}\r\n{length}{more}Connection: close\r\n\r\n"
+			"HTTP/1.1 {status} {words}\r\nX-OpenRosa-Version: 1.0\r\nX-OpenRosa-Accept-Content-Length: {split}\r\n{length}{more}Connection: close\r\n\r\n"
 		);
 		if request.is_none_or(|r| r.method != "HEAD") {
 			out.push_str(body);

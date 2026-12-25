@@ -2,14 +2,17 @@
 //! and what has arrived.
 
 use super::*;
+use crate::phone::far::{Far, Key, Reach};
 use crate::phone::receive::{Arrival, Target};
 use crate::phone::server::{random_hex, Event, Login, Server as PhoneServer};
 use epi_data::postgres_security::is_tailscale_ip;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 
 const PORT: u16 = 8085;
 /// Arrivals listed; older ones are only counted.
 const LISTED: usize = 200;
+/// The file window that saves the code.
+pub(super) const CODE: &str = "phone-code";
 
 pub struct Phones {
 	target: Target,
@@ -22,7 +25,11 @@ pub struct Phones {
 	/// Start at once, without the button (`--receive`).
 	pub start_now: bool,
 	server: Option<PhoneServer>,
+	/// The line for phones on other networks.
+	far: Option<Far>,
 	code: Option<egui::TextureHandle>,
+	/// What the code says, to save it as a picture.
+	code_text: String,
 	error: Option<String>,
 	/// Phones know another address from last time.
 	moved_from: Option<String>,
@@ -40,6 +47,9 @@ struct Settings {
 	login: Login,
 	port: u16,
 	address: Option<String>,
+	/// Phones come from other networks, with the helper app.
+	far: bool,
+	key: Key,
 }
 
 impl Settings {
@@ -63,6 +73,8 @@ impl Settings {
 			login: Login { user: "field".into(), password },
 			port: port.and_then(|p| u16::try_from(p).ok()).unwrap_or(PORT),
 			address: text("address"),
+			far: saved.as_ref().and_then(|s| s.get("far")?.as_bool()).unwrap_or(false),
+			key: text("key").and_then(|k| Key::read(&k)).unwrap_or_else(Key::new),
 		})
 	}
 
@@ -72,6 +84,8 @@ impl Settings {
 			"password": self.login.password,
 			"port": self.port,
 			"address": self.address,
+			"far": self.far,
+			"key": self.key.secret(),
 		});
 		epi_data::files::write_file(file, "")?;
 		#[cfg(unix)]
@@ -83,15 +97,24 @@ impl Settings {
 	}
 }
 
-/// What the code holds: Collect's own settings format.
-fn code_text(url: &str, login: &Login, name: &str) -> Result<String, String> {
+/// What the code holds: Collect's own settings format. For phones on other
+/// networks `line` is added, which Collect passes over and the helper reads.
+fn code_text(
+	url: &str,
+	login: &Login,
+	name: &str,
+	line: Option<serde_json::Value>,
+) -> Result<String, String> {
 	use base64::Engine;
 	use std::io::Write;
-	let settings = serde_json::json!({
+	let mut settings = serde_json::json!({
 		"general": {"server_url": url, "username": login.user, "password": login.password},
 		"admin": {},
 		"project": {"name": name, "icon": "S", "color": "#2F6F8F"},
 	});
+	if let Some(line) = line {
+		settings["sieben"] = line;
+	}
 	let mut zip = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
 	let packed = zip.write_all(settings.to_string().as_bytes()).and_then(|()| zip.finish());
 	let packed = packed.map_err(|e| e.to_string())?;
@@ -113,6 +136,19 @@ fn code_picture(text: &str) -> Result<egui::ColorImage, String> {
 		}
 	}
 	Ok(picture)
+}
+
+/// The code large enough to print or send as a picture.
+fn save_code(text: &str, file: &Path) -> Result<(), String> {
+	const LARGER: u32 = 8;
+	let small = code_picture(text)?;
+	let width = small.size[0];
+	let side = width as u32 * LARGER;
+	let large = image::GrayImage::from_fn(side, side, |x, y| {
+		let at = (y / LARGER) as usize * width + (x / LARGER) as usize;
+		image::Luma([small.pixels[at].r()])
+	});
+	large.save_with_format(file, image::ImageFormat::Png).map_err(|e| e.to_string())
 }
 
 /// About 250 points, with every square the same number of pixels, so that
@@ -138,7 +174,9 @@ impl Phones {
 			settings,
 			start_now: false,
 			server: None,
+			far: None,
 			code: None,
+			code_text: String::new(),
 			error: None,
 			moved_from: None,
 			received: 0,
@@ -149,25 +187,38 @@ impl Phones {
 	}
 
 	fn start(&mut self, ctx: &egui::Context) -> Result<(), String> {
-		let ip: IpAddr = self.address.trim().parse().map_err(|_| {
-			tr("Type this computer's address on the Wi-Fi, like 192.168.1.5")
-				.to_string()
-		})?;
+		let far = self.settings.far;
+		// for the line, only this computer itself may reach the server
+		let (ip, port) = if far {
+			(IpAddr::V4(Ipv4Addr::LOCALHOST), self.settings.key.port())
+		} else {
+			let ip = self.address.trim().parse().map_err(|_| {
+				tr("Type this computer's address on the Wi-Fi, like 192.168.1.5")
+					.to_string()
+			})?;
+			(ip, self.settings.port)
+		};
 		let wake = ctx.clone();
 		let server = PhoneServer::start(
 			self.target.clone(),
 			self.settings.login.clone(),
 			ip,
-			self.settings.port,
+			port,
 			Box::new(move || wake.request_repaint()),
 		)?;
 		let url = server.url();
-		let text = code_text(&url, &self.settings.login, &self.project)?;
+		let line = far.then(|| self.line_in_code());
+		let text = code_text(&url, &self.settings.login, &self.project, line)?;
+		if far {
+			let to = (ip, port).into();
+			self.far = Some(Far::start(&self.settings.key, to, Reach::Internet)?);
+		}
 		self.code = Some(ctx.load_texture(
 			"phone-code",
 			code_picture(&text)?,
 			egui::TextureOptions::NEAREST,
 		));
+		self.code_text = text;
 		self.moved_from = self.settings.address.replace(url.clone()).filter(|a| *a != url);
 		self.settings
 			.save(&Settings::file()?)
@@ -176,7 +227,22 @@ impl Phones {
 		Ok(())
 	}
 
+	/// What the helper needs: the key, and where this computer is now, so
+	/// that a phone on the same Wi-Fi finds it also without the internet.
+	fn line_in_code(&self) -> serde_json::Value {
+		let port = self.settings.key.port();
+		let here: Vec<String> = self
+			.addresses
+			.iter()
+			.filter(|ip| ip.is_ipv4() && !is_tailscale_ip(**ip))
+			.take(2)
+			.map(|ip| format!("{ip}:{port}"))
+			.collect();
+		serde_json::json!({"key": self.settings.key.public(), "at": here})
+	}
+
 	fn stop(&mut self) {
+		self.far = None;
 		self.server = None;
 		self.code = None;
 	}
@@ -232,8 +298,27 @@ impl Phones {
 
 	/// Before starting: what this does, and the address.
 	fn ready_ui(&mut self, ui: &mut egui::Ui) {
-		ui.label(tr("Phones fill in this form with the free app ODK Collect, also without a network. They send the records to this computer over the same Wi-Fi."));
+		ui.label(tr("Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer."));
 		ui.add_space(8.0);
+		ui.radio_value(&mut self.settings.far, false, tr("Phones come back to this Wi-Fi"));
+		ui.radio_value(
+			&mut self.settings.far,
+			true,
+			tr("Phones send from anywhere, with the helper app Sieben Link (on trial)"),
+		);
+		ui.add_space(8.0);
+		if self.settings.far {
+			ui.label(tr("Each phone needs two apps: ODK Collect and Sieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving."));
+			ui.add_space(4.0);
+			ui.weak(tr("If there is no direct way, they pass, still encrypted, through a public relay of the iroh project."));
+		} else {
+			self.wifi_ui(ui);
+		}
+		self.left_out_ui(ui, true);
+	}
+
+	/// The address phones on this Wi-Fi send to.
+	fn wifi_ui(&mut self, ui: &mut egui::Ui) {
 		ui.horizontal(|ui| {
 			ui.label(tr("This computer's address"));
 			ui.add(egui::TextEdit::singleline(&mut self.address).desired_width(140.0));
@@ -248,7 +333,6 @@ impl Phones {
 		} else {
 			tr("The records are not encrypted on the way. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.")
 		});
-		self.left_out_ui(ui, true);
 	}
 
 	/// A cable, a second Wi-Fi, Tailscale: the first address is nearly
@@ -309,6 +393,11 @@ impl Phones {
 			ui.vertical(|ui| self.steps_ui(ui));
 		});
 		self.left_out_ui(ui, false);
+		if let Some(far) = &self.far {
+			line_state(ui, far);
+			ui.separator();
+			return self.arrivals_ui(ui);
+		}
 		ui.collapsing(tr("If a phone cannot connect"), |ui| {
 			ui.label(tr("Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: use this computer's hotspot."));
 			ui.label(tr("Windows asks once if Enter may use the network: allow private networks."));
@@ -323,6 +412,9 @@ impl Phones {
 				.replace("{old}", old);
 			ui.label(egui::RichText::new(text).color(ui.visuals().warn_fg_color));
 			ui.add_space(4.0);
+		}
+		if self.far.is_some() {
+			return far_steps(ui);
 		}
 		for step in [
 			if self.tailscale() {
@@ -384,6 +476,34 @@ impl Phones {
 	}
 }
 
+/// How to go on with phones on other networks.
+fn far_steps(ui: &mut egui::Ui) {
+	for step in [
+		tr("1. Send this code to the phones, or let them scan it. Whoever has it can send records here: share it privately."),
+		tr("2. On the phone, open Sieben Link and add the code."),
+		tr("3. In ODK Collect, add a project with the same code and download the form."),
+		tr("4. Collect without a network. Later, turn on the internet and Sieben Link, ask that this window is receiving, and send."),
+	] {
+		ui.label(step);
+		ui.add_space(4.0);
+	}
+}
+
+/// Whether phones on other networks can come in, and how many are here.
+fn line_state(ui: &mut egui::Ui, far: &Far) {
+	// nothing else wakes the window when this changes
+	ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
+	ui.add_space(4.0);
+	if far.online() {
+		let phones = far.phones().to_string();
+		ui.label(tr("Ready for phones on any network. Connected now: {n}")
+			.replace("{n}", &phones));
+	} else {
+		let text = tr("Looking for the internet: only phones on this Wi-Fi can send now");
+		ui.label(egui::RichText::new(text).color(ui.visuals().warn_fg_color));
+	}
+}
+
 fn record_name(a: &Arrival) -> String {
 	if a.title.is_empty() {
 		a.id.chars().take(8).collect()
@@ -427,7 +547,7 @@ impl App {
 		let came = phones.take_events();
 		let running = phones.server.is_some();
 		let mut start = std::mem::take(&mut phones.start_now);
-		let mut close = false;
+		let (mut close, mut save) = (false, false);
 		let title = format!("{}: {}", tr("Collect with phones"), phones.target.form);
 		egui::Window::new(title)
 			.id(egui::Id::unique("collect-with-phones"))
@@ -450,6 +570,9 @@ impl App {
 				ui.horizontal(|ui| {
 					if running {
 						close = ui.button(tr("Stop receiving")).clicked();
+						save = ui
+							.button(tr("Save the code as a picture…"))
+							.clicked();
 					} else {
 						start |= ui.button(tr("Start receiving")).clicked();
 						close = ui.button(tr("Cancel")).clicked();
@@ -458,6 +581,15 @@ impl App {
 			});
 		if start {
 			phones.error = phones.start(ctx).err();
+			if phones.error.is_some() {
+				phones.stop();
+			}
+		}
+		if save {
+			let start = epi_ui::files::start_dir(&self.path);
+			let (title, png) =
+				(tr("Save the code as a picture…"), ("PNG", &["png"][..]));
+			self.files.show(ctx, CODE, title, start, png, Some("phone-code.png"));
 		}
 		if close {
 			phones.stop();
@@ -472,6 +604,14 @@ impl App {
 		if came {
 			self.show_new_records();
 		}
+	}
+
+	pub(super) fn save_phone_code(&mut self, file: &Path) {
+		let Some(phones) = &self.phones else { return };
+		self.status = match save_code(&phones.code_text, file) {
+			Ok(()) => tr("Saved. Whoever has this picture can send records here: share it privately.").into(),
+			Err(e) => e,
+		};
 	}
 
 	/// Count the records that came in, keeping the one on screen as it is.
@@ -501,6 +641,7 @@ mod tests {
 		let mut first = Settings::load(&file).unwrap();
 		assert_eq!((first.port, first.login.password.len()), (PORT, 12));
 		first.address = Some("http://10.0.0.2:8085".into());
+		first.far = true;
 		first.save(&file).unwrap();
 		assert_eq!(Settings::load(&file).unwrap(), first);
 	}
@@ -510,7 +651,7 @@ mod tests {
 		use base64::Engine;
 		use std::io::Read;
 		let login = Login { user: "field".into(), password: "abc".into() };
-		let text = code_text("http://10.0.0.2:8085", &login, "Survey").unwrap();
+		let text = code_text("http://10.0.0.2:8085", &login, "Survey", None).unwrap();
 		let packed = base64::engine::general_purpose::STANDARD.decode(&text).unwrap();
 		let mut open = String::new();
 		flate2::read::ZlibDecoder::new(&packed[..]).read_to_string(&mut open).unwrap();
@@ -520,5 +661,13 @@ mod tests {
 		let picture = code_picture(&text).unwrap();
 		assert_eq!(picture.pixels[0], egui::Color32::WHITE);
 		assert_eq!(picture.pixels[4 * picture.size[0] + 4], egui::Color32::BLACK);
+
+		// saved to send in a message: the same squares, larger
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("code.png");
+		save_code(&text, &file).unwrap();
+		let saved = image::open(&file).unwrap().to_luma8();
+		assert_eq!(saved.width() as usize, picture.size[0] * 8);
+		assert_eq!((saved.get_pixel(31, 31).0, saved.get_pixel(32, 32).0), ([255], [0]));
 	}
 }
