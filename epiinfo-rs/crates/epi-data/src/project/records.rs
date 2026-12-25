@@ -315,6 +315,20 @@ impl Project {
 		Ok(())
 	}
 
+	/// Who saved a record first: a user name, "phone" and its ID, or a
+	/// clinic's name and its user.
+	pub fn first_saved_by(
+		&self,
+		form: &Form,
+		global_id: &str,
+	) -> Result<Option<String>, DataError> {
+		let sql = format!(
+			"SELECT FirstSaveLogonName FROM {} WHERE GlobalRecordId = ?1",
+			q(&form.name)
+		);
+		Ok(self.db.value(&sql, &vals![global_id])?.text().filter(|who| !who.is_empty()))
+	}
+
 	/// A record's values, field by field (fields with data only).
 	pub fn load(
 		&self,

@@ -1,7 +1,7 @@
 use super::log::{self, Record};
 use super::{encode, send};
 use crate::db::{Db, Val};
-use crate::project::{now_text, Form, Project};
+use crate::project::{logon, now_text, Form, Project};
 use crate::{vals, DataError};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -131,6 +131,7 @@ impl Project {
 			if !send::write_record(
 				self,
 				&current_form,
+				&format!("{}: {}", conflict.clinic, logon()),
 				&conflict.id,
 				current.as_ref(),
 				&attempt,
@@ -189,6 +190,6 @@ pub(super) fn apply_resolution(
 	chosen: Option<&Record>,
 ) -> Result<(), DataError> {
 	let deleted = Record { status: 0, ..local.clone() };
-	send::write_record(project, form, id, Some(local), chosen.unwrap_or(&deleted))?;
+	send::write_record(project, form, &logon(), id, Some(local), chosen.unwrap_or(&deleted))?;
 	Ok(())
 }

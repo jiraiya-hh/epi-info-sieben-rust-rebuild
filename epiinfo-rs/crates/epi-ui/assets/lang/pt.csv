@@ -126,7 +126,6 @@ Choose and import…,Escolher e importar…,review
 Import,Importar,EI7
 "Make a project, then design its first form.",Crie um projeto e depois o seu primeiro formulário.,review
 Open project,Abrir projeto,EI7
-Make a new project there,Criar um novo projeto ali,review
 Server,Servidor,review
 port,porta,review
 Database,Banco de dados,review
@@ -1039,7 +1038,6 @@ Leave blank to hide the sending hours.,Deixe o campo vazio para ocultar o horár
 Open the shared project to edit sending hours.,Abra o projeto compartilhado para editar o horário de envio.,review
 ✓ Encrypted by Tailscale,✓ Criptografado pelo Tailscale,review
 Tailscale encrypts the connection between these computers.,O Tailscale criptografa a conexão entre estes computadores.,review
-Set up this computer as the base,Configurar este computador como base,review
 PostgreSQL administrator,Administrador do PostgreSQL,review
 Administrator password,Senha do administrador,review
 Clinic login,Usuário da clínica,review
@@ -1049,7 +1047,6 @@ This base is already set up.,Esta base já está configurada.,review
 The base project was created.,O projeto da base foi criado.,review
 Address to give clinics,Endereço para compartilhar com as clínicas,review
 Project address,Endereço do projeto,review
-Connect this computer to the clinics’ network and run setup again to get its address.,Conecte este computador à rede das clínicas e execute a configuração de novo para obter o endereço.,review
 "In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect.","No postgresql.conf, adicione o endereço de rede da base a listen_addresses e reinicie o PostgreSQL para que as clínicas possam se conectar.",review
 "In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in.","No pg_hba.conf, permita o usuário e o banco de dados a partir da rede das clínicas com scram-sha-256 e recarregue o PostgreSQL para permitir o acesso.",review
 "For a LAN address, enable SSL in PostgreSQL or use Tailscale.","Para um endereço de rede local, ative o SSL no PostgreSQL ou use o Tailscale.",review
@@ -1372,7 +1369,29 @@ Other networks here:,Outras redes aqui:,review
 Records came in from a phone,Chegaram registros de um telefone,review
 "Tailscale: phones that are in your Tailscale network can send from anywhere with internet, encrypted. Keep this computer on and this window receiving.","Tailscale: os telefones da sua rede Tailscale podem enviar de qualquer lugar com internet, com criptografia. Deixe este computador ligado e esta janela recebendo.",review
 1. Turn on Tailscale on the phone.,1. Ligue o Tailscale no telefone.,review
-1. Paste the address and type the password the base gave you.,1. Cole o endereço e digite a senha que a base lhe deu.,review
-2. Click Open project and choose your form.,2. Clique em Abrir projeto e escolha o seu formulário.,review
-3. No steady internet? Click Take a local copy. The form is then on this computer.,3. Sem internet estável? Clique em Fazer uma cópia local. O formulário fica então neste computador.,review
 No address? Type the server yourself,Sem endereço? Digite o servidor você mesmo,review
+Share with clinics…,Compartilhar com as clínicas…,review
+Share with clinics,Compartilhar com as clínicas,review
+Make this computer the base that clinics send their records to,Fazer deste computador a base para onde as clínicas enviam os registros,review
+This copies the project to the PostgreSQL server on this computer. Clinics then send their records here.,Isto copia o projeto para o servidor PostgreSQL deste computador. Depois as clínicas enviam os registros para cá.,review
+Port,Porta,review
+New database,Nova base de dados,review
+The administrator was named when PostgreSQL was installed. You choose the clinic login and its password now.,O administrador foi definido na instalação do PostgreSQL. O usuário das clínicas e a senha você escolhe agora.,review
+This base was set up before. Nothing was copied to it now.,Esta base já estava configurada. Nada foi copiado agora.,review
+"Done. The shared project is open. From now on work in it, not in the old file, which stays as it was.","Pronto. O projeto compartilhado está aberto. A partir de agora trabalhe nele, não no arquivo antigo, que fica como estava.",review
+Save a file for clinics…,Salvar um arquivo para as clínicas…,review
+Save a file for clinics,Salvar um arquivo para as clínicas,review
+Connect this computer to the clinics’ network and open this window again to get its address.,Conecte este computador à rede das clínicas e abra esta janela de novo para obter o endereço.,review
+This shared project was not set up as a base for clinics.,Este projeto compartilhado não foi configurado como base para clínicas.,review
+Saved: {file}. Send a copy of it to every clinic. They open it in Enter.,Salvo: {file}. Envie uma cópia a cada clínica. Elas o abrem no Enter.,review
+"One file for all clinics. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server.","Um arquivo para todas as clínicas. Contém este formulário e o caminho para esta base. Elas o abrem no Enter, digitam os registros e clicam em Enviar ao servidor.",review
+"With the password in the file, clinics never type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each clinic types it when sending.","Com a senha no arquivo, as clínicas nunca a digitam. Mas quem tiver o arquivo pode ler esta base: envie-o em privado. Deixe vazio, e cada clínica a digita ao enviar.",review
+Which clinic is this?,Que clínica é esta?,review
+The base sees this name on the records you send. You type it once.,A base vê este nome nos registros que você envia. Você o digita uma só vez.,review
+Type a name for this clinic.,Digite um nome para esta clínica.,review
+"Share the base's own project file, not a clinic's copy.","Compartilhe o arquivo de projeto da base, não a cópia de uma clínica.",review
+Make a form first.,Primeiro crie um formulário.,review
+From {who},De {who},review
+"With steady internet, enter records straight into the base's project. Paste the address and type the password the base gave you.","Com internet estável, digite os registros direto no projeto da base. Cole o endereço e digite a senha que a base lhe deu.",review
+No steady internet?,Sem internet estável?,review
+"Ask the base for a clinic file. Open it with Open… above, like any project, and send your records later.","Peça à base um arquivo para clínicas. Abra-o com Abrir… acima, como qualquer projeto, e envie os registros depois.",review

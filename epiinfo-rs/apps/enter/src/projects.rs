@@ -4,7 +4,8 @@ use super::*;
 
 /// From this width on, the start page has two columns.
 const WIDE_START: f32 = 1000.0;
-const SHARED_WIDTH: f32 = 440.0;
+const SHARED_WIDTH: f32 = 520.0;
+const SHARED_MARGIN: egui::Margin = egui::Margin { left: 32, right: 32, top: 30, bottom: 24 };
 const SHARED_TITLE: &str = "Open a shared project on a server (PostgreSQL)";
 
 /// One column of the start page; it scrolls when the window is low.
@@ -132,7 +133,9 @@ impl App {
 					format!("{}: {} records", e.form.name, e.records.len());
 				self.entry = Some(e);
 				self.offline = offline::Offline::default();
+				self.sender = None;
 				self.refresh_offline();
+				self.ask_clinic_name();
 			}
 			Err(e) => self.status = e.to_string(),
 		}
@@ -308,11 +311,7 @@ impl App {
 				.resizable(false)
 				.exact_size(SHARED_WIDTH)
 				.show(ui, |ui| {
-					scroll(ui, "shared-scroll", |ui| {
-						ui.add_space(30.0);
-						epi_ui::section(ui, SHARED_TITLE);
-						self.server_panel(ui, false);
-					});
+					scroll(ui, "shared-scroll", |ui| self.shared_column(ui));
 				});
 		}
 		egui::CentralPanel::default().show(ui, |ui| {
@@ -322,9 +321,17 @@ impl App {
 					ui.add_space(18.0);
 					egui::CollapsingHeader::new(SHARED_TITLE)
 						.default_open(false)
-						.show(ui, |ui| self.server_panel(ui, false));
+						.show(ui, |ui| self.server_panel(ui));
 				}
 			});
+		});
+	}
+
+	fn shared_column(&mut self, ui: &mut egui::Ui) {
+		egui::Frame::new().inner_margin(SHARED_MARGIN).show(ui, |ui| {
+			epi_ui::section(ui, SHARED_TITLE);
+			ui.add_space(8.0);
+			self.server_panel(ui);
 		});
 	}
 
@@ -397,7 +404,7 @@ impl App {
 		}
 	}
 
-	/// Create Forms starts here: new local and shared projects make forms here too.
+	/// Create Forms starts here. Sharing with clinics comes later, in Enter.
 	pub(super) fn design_start(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(30.0);
 		ui.label(egui::RichText::new("Create Forms").heading());
@@ -406,10 +413,6 @@ impl App {
 		ui.add_space(18.0);
 		let action = design::new_project_panel(ui, &mut self.designer);
 		self.project_action(ui, action);
-		ui.add_space(18.0);
-		egui::CollapsingHeader::new("Make a shared project on a server (PostgreSQL)")
-			.default_open(false)
-			.show(ui, |ui| self.server_panel(ui, true));
 	}
 
 	/// Import the .mdb/.accdb/.prj named in the box into ~/Documents/EpiInfo/<name>.db
@@ -633,6 +636,7 @@ impl App {
 			"merge" => self.merge_from(&p),
 			"record-import" => self.open_record_import(&p, false),
 			"offline-copy" => self.save_local_copy(&p),
+			"clinic-file" => self.save_clinic_file(&p),
 			"package-receive" => self.open_package(&p),
 			"package-save" => self.save_package(&p),
 			"excel" => self.export_excel(&p),

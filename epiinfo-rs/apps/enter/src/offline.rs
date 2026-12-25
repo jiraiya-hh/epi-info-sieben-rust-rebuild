@@ -1,3 +1,4 @@
+mod clinic_file;
 mod conflicts;
 
 use super::{record_import, tr, App};
@@ -15,6 +16,7 @@ pub struct Offline {
 	review: conflicts::Review,
 	dialog: Option<Dialog>,
 	choice: Option<LocalCopy>,
+	clinic_file: Option<clinic_file::ClinicFile>,
 	password: String,
 	unreachable: bool,
 	message: String,
@@ -27,6 +29,8 @@ enum Dialog {
 	Preview(SendPreview),
 	Conflicts(conflicts::Reports),
 	Hours(String),
+	ClinicFile(clinic_file::ClinicFile),
+	Name(String),
 }
 
 impl Offline {
@@ -62,6 +66,14 @@ impl App {
 		match entry.project.offline_source() {
 			Ok(source) => self.offline.source = source,
 			Err(error) => self.offline.message = error.to_string(),
+		}
+		if self.offline.source.is_some() && self.offline.password.is_empty() {
+			match entry.project.offline_password() {
+				Ok(password) => {
+					self.offline.password = password.unwrap_or_default()
+				}
+				Err(error) => self.offline.message = error.to_string(),
+			}
 		}
 		if self.offline.source.as_ref().is_some_and(|s| s.form == entry.form.name) {
 			match entry.project.offline_status(&entry.form) {
@@ -154,21 +166,44 @@ impl App {
 		let modal = egui::Modal::new(egui::Id::unique("offline-copy-and-send")).show(
 			ctx,
 			|ui| {
-				ui.set_width(440.0);
-				match &mut dialog {
-					Dialog::Copy(choice) => copy_dialog(ui, choice),
-					Dialog::Password { update } => password_dialog(
-						ui,
-						&mut self.offline.password,
-						*update,
-					),
-					Dialog::Update => update_dialog(ui),
-					Dialog::Hours(hours) => {
-						hours_dialog(ui, hours, &self.offline.message)
-					}
-					Dialog::Preview(preview) => send_dialog(ui, preview),
-					Dialog::Conflicts(_) => unreachable!(),
-				}
+				egui::Frame::new()
+					.inner_margin(16)
+					.show(ui, |ui| {
+						ui.set_width(440.0);
+						match &mut dialog {
+							Dialog::Copy(choice) => {
+								copy_dialog(ui, choice)
+							}
+							Dialog::Password { update } => {
+								password_dialog(
+									ui,
+									&mut self.offline.password,
+									*update,
+								)
+							}
+							Dialog::Update => update_dialog(ui),
+							Dialog::Hours(hours) => hours_dialog(
+								ui,
+								hours,
+								&self.offline.message,
+							),
+							Dialog::Preview(preview) => {
+								send_dialog(ui, preview)
+							}
+							Dialog::ClinicFile(file) => {
+								clinic_file::file_dialog(
+									ui,
+									file,
+									&self.offline.message,
+								)
+							}
+							Dialog::Name(name) => {
+								clinic_file::name_dialog(ui, name)
+							}
+							Dialog::Conflicts(_) => unreachable!(),
+						}
+					})
+					.inner
 			},
 		);
 		if modal.should_close() {
@@ -184,6 +219,8 @@ impl App {
 					self.update_offline_form()
 				}
 				Dialog::Preview(preview) => self.apply_offline_send(&preview),
+				Dialog::ClinicFile(file) => self.choose_clinic_file(ctx, file),
+				Dialog::Name(name) => self.name_clinic(name),
 				Dialog::Hours(hours) => {
 					let Some(entry) = &self.entry else { return };
 					match entry.project.set_sending_hours(&hours) {
@@ -235,7 +272,7 @@ impl App {
 	}
 
 	fn preview_offline_send(&mut self) {
-		if !self.save_current() {
+		if self.ask_clinic_name() || !self.save_current() {
 			return;
 		}
 		let Some(entry) = &self.entry else { return };
@@ -244,6 +281,17 @@ impl App {
 		if let Some(preview) = self.offline.receive(result, false) {
 			self.offline.dialog = Some(Dialog::Preview(preview));
 		}
+	}
+
+	/// Preview and send, as the two buttons do.
+	#[cfg(test)]
+	pub(super) fn send_for_test(&mut self) {
+		self.preview_offline_send();
+		let Some(Dialog::Preview(preview)) = self.offline.dialog.take() else {
+			panic!("no preview: {}", self.offline.message)
+		};
+		assert_eq!(preview.counts().new, 1);
+		self.apply_offline_send(&preview);
 	}
 
 	fn update_offline_form(&mut self) {

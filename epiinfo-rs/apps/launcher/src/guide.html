@@ -119,14 +119,14 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <ol>
 <li>Ask the database manager to set <code>ssl = on</code> in <code>postgresql.conf</code>, set <code>ssl_cert_file</code> and <code>ssl_key_file</code> to the server certificate and its private key, and reload PostgreSQL. Ask for the server name, port, database name and your sign-in.</li>
 <li>For clinics across town, put the server and the clinic computers on the same Tailscale network. Use the server’s Tailscale address or MagicDNS name. To check the PostgreSQL certificate, use the name on the certificate.</li>
-<li>In <b>Create Forms</b>, expand <b>Make a shared project on a server (PostgreSQL)</b>. Enter the server, port, database, user name and password. Choose <b>Security</b>:
+<li>Put the project on the server as described under <b>Setting up the base computer</b>. Then open it in <b>Enter</b>, under <b>Open a shared project on a server (PostgreSQL)</b>: paste the project address, or open <b>No address? Type the server yourself</b> and enter the server, port, database, user name and password. Choose <b>Security</b>:
 <ul>
 <li><b>✓ Encrypted by Tailscale</b> uses the Tailscale connection. Sieben selects it for a Tailscale IP address or a name that resolves only to Tailscale IP addresses. If the name cannot be checked, Sieben requires PostgreSQL encryption.</li>
 <li><b>Encrypted (recommended)</b> encrypts the connection. It accepts a server with a self-signed certificate and does not check the server's identity.</li>
 <li><b>Encrypted, check the server's certificate</b> encrypts the connection and checks the certificate and server name. If the manager gives you a private CA certificate, select it with <b>Certificate file…</b>. Otherwise, leave the file empty to use the built-in trusted roots.</li>
 <li><b>Not encrypted (only on a trusted local network)</b> sends data without encryption. Choose it only when the database manager confirms that the network is trusted. For a server on this computer, the choice shows <b>Not needed on this computer</b>.</li>
 </ul></li>
-<li>Click <b>Make a new project there</b> and add your forms. Other staff can use <b>Open a shared project on a server (PostgreSQL)</b> in Enter, enter the same server details and their own password, and click <b>Open project</b>.</li>
+<li>Click <b>Open project</b>. To change the form, choose <b>Design form</b> with a sign-in that may change the design.</li>
 <li>To use the records in Analysis or Dashboard, type the address in the <b>READ</b> dialog's <b>File</b> box or the Dashboard <b>Data</b> box. For example, enter <code>postgresql://staff@clinic.example/survey</code>. Set <b>Security</b>, then click <b>Look inside</b> in Analysis or press Enter in Dashboard to list the forms. For a password-protected database, ask the manager about setting <code>PGPASSWORD</code> before starting the program.</li>
 </ol>
 <p>Saved and recent addresses keep the Security choice and any certificate file path. Enter keeps the password for the current connection in memory. If a server refuses an encrypted connection, the program shows an error and stops the connection.</p>
@@ -137,17 +137,17 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <ol>
 <li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
 <li>Install Tailscale on the base and clinic computers and join them to the same network. For a local network without Tailscale, set up PostgreSQL encryption as described under <b>Several people at once</b>.</li>
-<li>Open <b>Create Forms</b> on the base and name the first form. Expand <b>Make a shared project on a server (PostgreSQL)</b>. Enter <code>localhost</code>, the PostgreSQL port and a new database name.</li>
-<li>Click <b>Set up this computer as the base</b>. Enter the administrator’s sign-in and choose a new clinic login and password. Click <b>Set up base</b>. The setup uses the administrator password for this step.</li>
+<li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>More → Share with clinics…</b>.</li>
+<li>Enter the administrator’s sign-in and choose a new clinic login and password. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
 <li>If PostgreSQL listens only on the base computer, add its network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and clinic login from the clinics’ network using <code>scram-sha-256</code>, then reload PostgreSQL.</li>
-<li>Click <b>Copy</b> to keep the project address, then close the setup window. Open the shared project using the base’s sign-in and design the form. In Enter, use <b>Edit sending hours</b> if clinics should send at certain times. Give the clinics the project address and share the clinic password separately.</li>
+<li>Click <b>Save a file for clinics…</b> and send a copy of the file to every clinic. It holds one form and the address of the base. If you type the clinic password there, clinics never type it, but whoever has the file can read the base: send it privately. Clinics that enter straight into the shared project need the address (<b>Copy</b>) and the password instead. In Enter, use <b>Edit sending hours</b> if clinics should send at certain times.</li>
 </ol>
 
 <h3 id="offline-entry">Working without steady internet</h3>
-<p>Take a local copy while connected. Enter saves each day’s work to that copy until you send it to the base.</p>
+<p>Enter records on your own computer and send them to the base when you can.</p>
 <ol>
-<li>In Enter, expand <b>Open a shared project on a server (PostgreSQL)</b>. Paste the address the base gave you into <b>Project address</b>, enter the clinic password, and click <b>Open project</b>. Select the form.</li>
-<li>Click <b>Take a local copy</b>. Select <b>Form only</b> to start with a blank form or <b>Form and records</b> to include existing active records. Click <b>Choose where to save…</b> and save the local project.</li>
+<li>Save the clinic file from the base on your computer. In Enter, click <b>Open…</b> and choose it. Type the name of your clinic once; the base sees it on the records you send.</li>
+<li>No clinic file? Open the shared project once while connected, select the form, and click <b>Take a local copy</b>. Select <b>Form only</b> to start with a blank form or <b>Form and records</b> to include existing active records. Click <b>Choose where to save…</b>.</li>
 <li>Open the local project for daily entry. Save records as usual. Enter shows how many records are waiting to send.</li>
 <li>When the base is reachable, click <b>Send to the server</b>. Review the new, changed and conflicting records, then click <b>Back up and send</b>. If the base is offline, keep entering records and try again during the sending hours.</li>
 <li>If the form changed at the base, click <b>Update the local form</b> and <b>Back up and update</b>. Compatible changes keep your records and pending edits. If Enter says a saved answer could change, ask the base for help before sending.</li>

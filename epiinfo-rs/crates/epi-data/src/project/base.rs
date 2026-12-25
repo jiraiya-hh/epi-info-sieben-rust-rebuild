@@ -2,7 +2,7 @@
 
 mod interfaces;
 
-use super::{check_name, q, Project};
+use super::{q, Project};
 use crate::db::Db;
 use crate::postgres_security::{is_tailscale_ip, stored_address};
 use crate::{vals, DataError};
@@ -14,7 +14,8 @@ pub struct BaseSetup<'a> {
 	pub host: &'a str,
 	pub port: &'a str,
 	pub database: &'a str,
-	pub form: &'a str,
+	/// The project to share: its forms and records are copied to the server.
+	pub project: &'a Project,
 	pub admin: &'a str,
 	pub admin_password: &'a str,
 	pub clinic: &'a str,
@@ -95,7 +96,15 @@ impl BaseSetup<'_> {
 		if self.clinic_password.is_empty() || self.clinic_password.contains('\0') {
 			return Err(format_error("Enter a password for the clinic login."));
 		}
-		check_name(self.form).map_err(DataError::Format)
+		if self.project.is_shared() || self.project.offline_source()?.is_some() {
+			return Err(format_error(
+				"Share the base's own project file, not a clinic's copy.",
+			));
+		}
+		if self.project.form_names()?.is_empty() {
+			return Err(format_error("Make a form first."));
+		}
+		Ok(())
 	}
 
 	fn admin_address(&self, host: &str, port: u16, database: &str) -> String {
@@ -145,7 +154,8 @@ impl BaseSetup<'_> {
 			GRANT SELECT ON ALL TABLES IN SCHEMA public TO {role};
 			ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {role};
 			GRANT INSERT, UPDATE, DELETE ON SiebenConflicts TO {role};"))?;
-		project.add_form(self.form)?;
+		// the transaction is create_with's: all of the project comes, or none
+		project.merge_all(self.project, true)?;
 		Ok(())
 	}
 }
@@ -162,6 +172,44 @@ fn clinic_role(db: &Db) -> Result<Option<String>, DataError> {
 }
 
 impl Project {
+	/// The address clinics use for this shared project; None when it was not
+	/// set up as a base.
+	pub fn clinic_address(&self) -> Result<Option<BaseAddress>, DataError> {
+		let Some(clinic) = clinic_role(&self.db)? else { return Ok(None) };
+		let database = self.db.value("SELECT current_database()::text", &[])?;
+		let port = self.db.value("SHOW port", &[])?.text().and_then(|p| p.parse().ok());
+		base_address(
+			&self.db,
+			&database.text().unwrap_or_default(),
+			&clinic,
+			port.unwrap_or(5432),
+			true,
+		)
+		.map(Some)
+	}
+
+	/// Sign in as the clinics do, so a mistyped password is found at the base
+	/// and not at every clinic.
+	pub fn check_clinic_password(&self, password: &str) -> Result<(), DataError> {
+		let Some(clinic) = self.clinic_address()? else { return Ok(()) };
+		let own = config(&self.path.to_string_lossy())?;
+		let Some(postgres::config::Host::Tcp(host)) = own.get_hosts().first() else {
+			return Ok(());
+		};
+		if !is_local_host(host) {
+			return Ok(());
+		}
+		let clinic = config(&clinic.address)?;
+		let url = address(
+			host,
+			own.get_ports().first().copied().unwrap_or(5432),
+			clinic.get_user().unwrap_or_default(),
+			clinic.get_dbname().unwrap_or_default(),
+		);
+		let password = escaped(password);
+		Db::postgres(&format!("{url}?sslmode=disable&password={password}")).map(drop)
+	}
+
 	pub(super) fn grant_clinic_record_access(
 		&self,
 		table: &str,
@@ -184,6 +232,12 @@ impl Project {
 		}
 		Ok(())
 	}
+}
+
+/// The parts of a server address, without its options.
+fn config(address: &str) -> Result<postgres::Config, DataError> {
+	let plain = address.split('?').next().unwrap_or_default();
+	plain.parse().map_err(|e: postgres::Error| format_error(&e.to_string()))
 }
 
 fn escaped(value: &str) -> String {

@@ -1,8 +1,12 @@
-use super::{record_import, tr, App};
-use eframe::egui;
-use epi_data::project::base::{is_local_host, BaseAddress, BaseSetup};
+//! Share a project with clinics: copy it to the PostgreSQL server on this
+//! computer, which then is the base.
+
+use super::*;
+use epi_data::project::base::{BaseAddress, BaseSetup};
 
 pub(super) struct SetupDialog {
+	database: String,
+	port: String,
 	admin: String,
 	admin_password: String,
 	clinic: String,
@@ -11,82 +15,150 @@ pub(super) struct SetupDialog {
 	message: String,
 }
 
+enum Press {
+	Nothing,
+	Close,
+	SetUp,
+	ClinicFile,
+}
+
 impl App {
-	pub(super) fn base_setup_button(&mut self, ui: &mut egui::Ui, ready: bool) {
-		if !is_local_host(&self.server.host) {
-			return;
-		}
-		if ui.add_enabled(ready, egui::Button::new(tr("Set up this computer as the base")))
+	/// The More menu's item, for the base's own project file.
+	pub(super) fn share_item(&mut self, ui: &mut egui::Ui, local: bool) {
+		let own = local && self.entry.is_some() && self.offline.source.is_none();
+		if !ui.add_enabled(own, egui::Button::new(tr("Share with clinics…")))
+			.on_hover_text(tr(
+				"Make this computer the base that clinics send their records to",
+			))
 			.clicked()
 		{
-			self.base_setup = Some(SetupDialog {
-				admin: "postgres".into(),
-				admin_password: String::new(),
-				clinic: String::new(),
-				clinic_password: String::new(),
-				result: None,
-				message: String::new(),
-			});
+			return;
+		}
+		ui.close();
+		if self.save_current() {
+			let name = Path::new(&self.path).file_stem().unwrap_or_default();
+			self.base_setup =
+				Some(SetupDialog::new(&database_name(&name.to_string_lossy())));
 		}
 	}
 
 	pub(super) fn base_setup_window(&mut self, ctx: &egui::Context) {
 		let Some(mut setup) = self.base_setup.take() else { return };
-		let modal = egui::Modal::new(egui::Id::unique("setup-base"))
-			.show(ctx, |ui| setup.show(ui));
-		if modal.should_close() || matches!(modal.inner, record_import::Action::Cancel) {
+		let modal = egui::Modal::new(egui::Id::unique("setup-base")).show(ctx, |ui| {
+			egui::Frame::new().inner_margin(16).show(ui, |ui| setup.show(ui)).inner
+		});
+		if modal.should_close() {
 			return;
 		}
-		if matches!(modal.inner, record_import::Action::Apply) {
-			let admin_password = std::mem::take(&mut setup.admin_password);
-			match (BaseSetup {
-				host: &self.server.host,
-				port: &self.server.port,
-				database: self.server.database.trim(),
-				form: self.first_form.trim(),
-				admin: setup.admin.trim(),
-				admin_password: &admin_password,
-				clinic: setup.clinic.trim(),
-				clinic_password: &setup.clinic_password,
-			})
-			.run()
-			{
-				Ok(result) => {
-					setup.result = Some(result);
-					setup.clinic_password = String::new();
-				}
-				Err(error) => setup.message = tr(&error.to_string()).to_owned(),
+		match modal.inner {
+			Press::Close => return,
+			Press::Nothing => {}
+			Press::SetUp => self.set_up_base(&mut setup),
+			Press::ClinicFile => {
+				self.ask_clinic_file(setup.clinic_password);
+				return;
 			}
 		}
 		self.base_setup = Some(setup);
 	}
-}
 
-impl SetupDialog {
-	fn show(&mut self, ui: &mut egui::Ui) -> record_import::Action {
-		ui.set_width(480.0);
-		ui.heading(tr("Set up this computer as the base"));
-		if let Some(result) = &self.result {
-			return show_address(ui, result);
+	/// Copy the open project to the server, then open it there.
+	fn set_up_base(&mut self, setup: &mut SetupDialog) {
+		let Some(entry) = &self.entry else { return };
+		let form = entry.form.name.clone();
+		let admin_password = std::mem::take(&mut setup.admin_password);
+		let result = BaseSetup {
+			host: "localhost",
+			port: &setup.port,
+			database: setup.database.trim(),
+			project: &entry.project,
+			admin: setup.admin.trim(),
+			admin_password: &admin_password,
+			clinic: setup.clinic.trim(),
+			clinic_password: &setup.clinic_password,
 		}
-		egui::Grid::new("base-logins").num_columns(2).show(ui, |ui| {
-			credential(ui, "PostgreSQL administrator", &mut self.admin, false);
-			credential(ui, "Administrator password", &mut self.admin_password, true);
-			credential(ui, "Clinic login", &mut self.clinic, false);
-			credential(ui, "Clinic password", &mut self.clinic_password, true);
-		});
-		if !self.message.is_empty() {
-			ui.colored_label(ui.visuals().error_fg_color, &self.message);
+		.run();
+		match result {
+			Ok(address) => setup.result = Some(address),
+			Err(error) => {
+				setup.message = tr(&error.to_string()).to_owned();
+				return;
+			}
 		}
-		let ready = !self.admin.trim().is_empty()
-			&& !self.clinic.trim().is_empty()
-			&& !self.clinic_password.is_empty();
-		ui.horizontal(|ui| record_import::apply_buttons(ui, ready, tr("Set up base"))).inner
+		self.server = Server {
+			host: "localhost".into(),
+			port: setup.port.clone(),
+			database: setup.database.trim().into(),
+			user: setup.admin.trim().into(),
+			..Server::default()
+		};
+		self.path = self.server.url();
+		self.secret = Some(admin_password);
+		self.open_project(Some(&form));
 	}
 }
 
-fn credential(ui: &mut egui::Ui, title: &str, text: &mut String, password: bool) {
-	ui.label(tr(title));
+impl SetupDialog {
+	fn new(database: &str) -> Self {
+		SetupDialog {
+			database: database.into(),
+			port: "5432".into(),
+			admin: "postgres".into(),
+			admin_password: String::new(),
+			clinic: "clinic".into(),
+			clinic_password: String::new(),
+			result: None,
+			message: String::new(),
+		}
+	}
+
+	fn show(&mut self, ui: &mut egui::Ui) -> Press {
+		ui.set_width(480.0);
+		ui.heading(tr("Share with clinics"));
+		ui.add_space(8.0);
+		if let Some(result) = &self.result {
+			return show_result(ui, result);
+		}
+		ui.label(tr("This copies the project to the PostgreSQL server on this computer. Clinics then send their records here."));
+		ui.add_space(16.0);
+		egui::Grid::new("base-logins").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+			field(ui, tr("PostgreSQL administrator"), &mut self.admin, false);
+			field(ui, tr("Administrator password"), &mut self.admin_password, true);
+			field(ui, tr("Port"), &mut self.port, false);
+			field(ui, tr("New database"), &mut self.database, false);
+			field(ui, tr("Clinic login"), &mut self.clinic, false);
+			field(ui, tr("Clinic password"), &mut self.clinic_password, true);
+		});
+		ui.label(egui::RichText::new(tr("The administrator was named when PostgreSQL was installed. You choose the clinic login and its password now.")).small().weak());
+		if !self.message.is_empty() {
+			ui.add_space(8.0);
+			ui.colored_label(ui.visuals().error_fg_color, &self.message);
+		}
+		ui.add_space(16.0);
+		let ready = !self.admin.trim().is_empty()
+			&& !self.database.trim().is_empty()
+			&& !self.clinic.trim().is_empty()
+			&& !self.clinic_password.is_empty();
+		match ui.horizontal(|ui| record_import::apply_buttons(ui, ready, tr("Set up base")))
+			.inner
+		{
+			record_import::Action::Apply => Press::SetUp,
+			record_import::Action::Cancel => Press::Close,
+			record_import::Action::KeepOpen => Press::Nothing,
+		}
+	}
+}
+
+/// A database name from the project's file name: small letters, digits, "_".
+fn database_name(file: &str) -> String {
+	file.to_lowercase()
+		.chars()
+		.map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+		.collect()
+}
+
+fn field(ui: &mut egui::Ui, title: &str, text: &mut String, password: bool) {
+	ui.label(title);
 	let mut field = egui::TextEdit::singleline(text).password(password).show(ui);
 	if password {
 		field.state.clear_undoer();
@@ -95,32 +167,124 @@ fn credential(ui: &mut egui::Ui, title: &str, text: &mut String, password: bool)
 	ui.end_row();
 }
 
-fn show_address(ui: &mut egui::Ui, result: &BaseAddress) -> record_import::Action {
-	ui.label(tr(if result.already_set_up {
-		"This base is already set up."
+fn show_result(ui: &mut egui::Ui, result: &BaseAddress) -> Press {
+	ui.label(if result.already_set_up {
+		tr("This base was set up before. Nothing was copied to it now.")
 	} else {
-		"The base project was created."
-	}));
+		tr("Done. The shared project is open. From now on work in it, not in the old file, which stays as it was.")
+	});
+	ui.add_space(16.0);
+	show_address(ui, result);
+	ui.add_space(16.0);
+	ui.horizontal(|ui| {
+		if ui.button(tr("Save a file for clinics…")).clicked() {
+			Press::ClinicFile
+		} else if ui.button(tr("Close")).clicked() {
+			Press::Close
+		} else {
+			Press::Nothing
+		}
+	})
+	.inner
+}
+
+/// The address clinics use, and what still keeps them from reaching it.
+pub(super) fn show_address(ui: &mut egui::Ui, base: &BaseAddress) {
 	ui.label(tr("Address to give clinics"));
 	ui.horizontal_wrapped(|ui| {
-		ui.monospace(&result.address);
+		ui.monospace(&base.address);
 		if ui.button(tr("Copy")).clicked() {
-			ui.ctx().copy_text(result.address.clone());
+			ui.ctx().copy_text(base.address.clone());
 		}
 	});
-	if !result.has_network_address {
-		ui.label(tr("Connect this computer to the clinics’ network and run setup again to get its address."));
+	let mut hint = |needed: bool, text: &str| {
+		if needed {
+			ui.add_space(8.0);
+			ui.label(text);
+		}
+	};
+	hint(!base.has_network_address, tr("Connect this computer to the clinics’ network and open this window again to get its address."));
+	hint(base.loopback_only, tr("In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect."));
+	hint(base.loopback_only, tr("In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in."));
+	hint(base.needs_tls, tr("For a LAN address, enable SSL in PostgreSQL or use Tailscale."));
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use epi_data::db::Db;
+	use epi_data::project::{FieldDef, FieldType};
+
+	#[test]
+	fn database_names_are_plain() {
+		assert_eq!(database_name("Cholera survey-2026"), "cholera_survey_2026");
 	}
-	if result.loopback_only {
-		ui.label(tr("In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect."));
-		ui.label(tr("In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in."));
-	}
-	if result.needs_tls {
-		ui.label(tr("For a LAN address, enable SSL in PostgreSQL or use Tailscale."));
-	}
-	if ui.button(tr("Close")).clicked() {
-		record_import::Action::Cancel
-	} else {
-		record_import::Action::KeepOpen
+
+	/// The whole way in the window: share a project, save the clinic file,
+	/// open it, name the clinic, enter a record and send it. Needs a server
+	/// on this computer that EPI_PG names with its host and port.
+	#[test]
+	fn a_shared_project_reaches_a_clinic_and_its_record_comes_back() {
+		let Ok(endpoint) = std::env::var("EPI_PG") else { return };
+		let Some((user, port)) = endpoint
+			.trim_start_matches("postgresql://")
+			.trim_end_matches('/')
+			.split_once("@127.0.0.1:")
+		else {
+			return;
+		};
+		let id = std::process::id();
+		let (database, role) =
+			(format!("epitest_share_{id}"), format!("epitest_role_{id}"));
+		let dir = std::env::temp_dir().join(&database);
+		std::fs::create_dir_all(&dir).unwrap();
+		let mut project = Project::create(&dir.join("own.db"), "Own").unwrap();
+		let form = project.add_form("Cases").unwrap();
+		let age = FieldDef::new("Age", "Age", FieldType::Text);
+		project.add_field("Cases", form.pages[0].page_id, &age).unwrap();
+		drop(project);
+
+		let own = dir.join("own.db").display().to_string();
+		let mut app = App::new(Some(own), None, None);
+		let mut setup = SetupDialog::new(&database);
+		setup.port = port.into();
+		setup.admin = user.into();
+		setup.clinic.clone_from(&role);
+		setup.clinic_password = "secret".into();
+		app.set_up_base(&mut setup);
+		assert_eq!(setup.message, "");
+		let entry = app.entry.as_ref().unwrap();
+		assert!(entry.project.is_shared(), "{}", app.status);
+
+		let file = dir.join("clinic.db");
+		let address = format!("postgresql://{role}@127.0.0.1:{port}/{database}");
+		entry.project.save_clinic_file("Cases", &file, &address, "secret").unwrap();
+		let mut clinic = App::new(Some(file.display().to_string()), None, None);
+		assert!(clinic.offline.dialog_open(), "the clinic is asked for its name");
+		clinic.entry.as_ref().unwrap().project.name_copy("North").unwrap();
+		clinic.refresh_offline();
+		assert!(!clinic.ask_clinic_name());
+		let entry = clinic.entry.as_mut().unwrap();
+		entry.buf[0] = "41".into();
+		entry.save().unwrap();
+		clinic.send_for_test();
+		drop(clinic);
+
+		app.open_project(None);
+		let entry = app.entry.as_mut().unwrap();
+		assert_eq!(entry.records.len(), 1);
+		entry.go(Position::Record(0)).unwrap();
+		app.recent.clear();
+		let ctx = egui::Context::default();
+		let mut out = ctx.run_ui(Default::default(), |ui| app.record_bar(ui));
+		out.textures_delta.clear();
+		let (_, who) = app.sender.clone().unwrap();
+		assert!(who.starts_with("North: "), "{who}");
+
+		drop(app);
+		let admin = Db::postgres(&format!("{endpoint}postgres")).unwrap();
+		admin.batch(&format!("DROP DATABASE {database} WITH (FORCE)")).unwrap();
+		admin.batch(&format!("DROP ROLE {role}")).unwrap();
+		std::fs::remove_dir_all(&dir).unwrap();
 	}
 }

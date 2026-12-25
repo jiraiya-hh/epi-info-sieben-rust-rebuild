@@ -21,6 +21,9 @@ const SOURCE: &str = "CREATE TABLE SiebenOfflineSource (
 	CopyId TEXT PRIMARY KEY, CopyName TEXT NOT NULL, Form TEXT NOT NULL,
 	Address TEXT NOT NULL, Fingerprint TEXT NOT NULL, CopiedAt TEXT NOT NULL, SendingHours TEXT)";
 
+/// The clinic's password, when the base chose to put it in the clinic file.
+const KEY: &str = "CREATE TABLE SiebenOfflineKey (Password TEXT NOT NULL)";
+
 /// Settings shared by all clinic copies of a project.
 pub(super) const SETTINGS: &str =
 	"CREATE TABLE IF NOT EXISTS SiebenSettings (Name TEXT PRIMARY KEY, Value TEXT NOT NULL)";
@@ -43,13 +46,74 @@ pub enum LocalCopy {
 	FormAndRecords,
 }
 
+/// What a local copy remembers about the server and itself.
+struct CopyDetails<'a> {
+	/// Empty in a clinic file: the clinic gives the name on first opening.
+	name: &'a str,
+	address: String,
+	password: &'a str,
+}
+
 impl Project {
+	/// Make the file the base sends to its clinics: the form without records,
+	/// the clinics' address and, unless empty, their password. One file serves
+	/// all clinics; see [`Self::name_copy`].
+	pub fn save_clinic_file(
+		&self,
+		form_name: &str,
+		destination: &Path,
+		address: &str,
+		password: &str,
+	) -> Result<(), DataError> {
+		let details = CopyDetails {
+			name: "",
+			address: postgres_security::stored_address(address),
+			password,
+		};
+		self.copy_to(form_name, destination, LocalCopy::FormOnly, &details).map(drop)
+	}
+
+	/// The clinic or computer a clinic file is used at. From then on it is a
+	/// copy of its own: the base tells its records from the other clinics'.
+	pub fn name_copy(&self, name: &str) -> Result<(), DataError> {
+		let name = name.trim();
+		if name.is_empty() {
+			return Err(DataError::Format("Type a name for this clinic.".into()));
+		}
+		self.db.exec(
+			"UPDATE SiebenOfflineSource SET CopyId = ?1, CopyName = ?2 WHERE CopyName = ''",
+			&vals![new_guid(), name],
+		)?;
+		Ok(())
+	}
+
+	/// The password the base put in this clinic file, if any.
+	pub fn offline_password(&self) -> Result<Option<String>, DataError> {
+		if self.is_shared() || !self.db.has_table("SiebenOfflineKey")? {
+			return Ok(None);
+		}
+		Ok(self.db.value("SELECT Password FROM SiebenOfflineKey", &[])?.text())
+	}
+
 	/// Create a new SQLite file from one consistent server snapshot.
 	pub fn take_local_copy(
 		&self,
 		form_name: &str,
 		destination: &Path,
 		choice: LocalCopy,
+	) -> Result<Project, DataError> {
+		let name = destination.file_stem().unwrap_or_default().to_string_lossy();
+		let address = postgres_security::stored_address(&self.path.to_string_lossy());
+		let details = CopyDetails { name: &name, address, password: "" };
+		self.copy_to(form_name, destination, choice, &details)
+	}
+
+	fn copy_to(
+		&self,
+		form_name: &str,
+		destination: &Path,
+		choice: LocalCopy,
+		details: &CopyDetails,
 	) -> Result<Project, DataError> {
 		if !self.is_shared() || crate::db::is_url(&destination.to_string_lossy()) {
 			return Err(DataError::Format(
@@ -61,20 +125,26 @@ impl Project {
 		let form = self.load_form(form_name)?;
 		design::check_supported(self, &form)?;
 		let design = design::Design::read(self, &form)?;
-		let source_name = destination.file_stem().unwrap_or_default().to_string_lossy();
-		let address = postgres_security::stored_address(&self.path.to_string_lossy());
+		let project_name = destination.file_stem().unwrap_or_default().to_string_lossy();
 		let hours = sending_hours(&self.db)?;
 		let fingerprint = design.fingerprint()?;
 		let copied_at = now_text();
-		let copy = Project::create_with(destination, &source_name, |copy| {
+		let copy = Project::create_with(destination, &project_name, |copy| {
 			design.install(copy)?;
 			let local_form = copy.form(&form.name)?;
 			copy.db.batch(SOURCE)?;
 			copy.db.batch(log::SCHEMA)?;
 			copy.db.exec(
 				"INSERT INTO SiebenOfflineSource VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-				&vals![new_guid(), source_name.as_ref(), &form.name, address, fingerprint, copied_at, hours],
+				&vals![new_guid(), details.name, &form.name, &details.address, fingerprint, copied_at, hours],
 			)?;
+			if !details.password.is_empty() {
+				copy.db.batch(KEY)?;
+				copy.db.exec(
+					"INSERT INTO SiebenOfflineKey VALUES (?1)",
+					&vals![details.password],
+				)?;
+			}
 			if choice == LocalCopy::FormAndRecords {
 				copy_records(self, copy, &local_form)?;
 			}

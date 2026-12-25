@@ -31,11 +31,14 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 		database: format!("epitest_base_{id}"),
 		role: format!("epitest_clinic_{id}"),
 	};
+	let dir = std::env::temp_dir().join(format!("epi-base-{id}"));
+	std::fs::create_dir(&dir).unwrap();
+	let mine = own_project(&dir.join("own.db"));
 	let mut setup = BaseSetup {
 		host: "127.0.0.1",
 		port: &port,
 		database: &test.database,
-		form: "Cases",
+		project: &mine,
 		admin: config.get_user().unwrap_or("postgres"),
 		admin_password: "",
 		clinic: &test.role,
@@ -75,7 +78,9 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 		&FieldDef::new("Answer", "Answer", FieldType::Text),
 	)
 	.unwrap();
-	assert_eq!(server.form_names().unwrap(), ["Cases"]);
+	assert_eq!(server.form_names().unwrap(), ["Villages", "Cases"]);
+	assert_eq!(server.records(&server.form("Cases").unwrap()).unwrap().len(), 1);
+	assert_eq!(server.clinic_address().unwrap().unwrap().address, first.address);
 	server.set_sending_hours("Weekdays").unwrap();
 	let clinic_url =
 		super::address("127.0.0.1", port.parse().unwrap(), &test.role, &test.database);
@@ -87,8 +92,6 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 	assert!(clinic.db.batch("CREATE TABLE ClinicCannotCreate (Name TEXT)").is_err());
 	assert!(clinic.db.batch("DELETE FROM \"Cases\"").is_err());
 
-	let dir = std::env::temp_dir().join(format!("epi-base-{id}"));
-	std::fs::create_dir(&dir).unwrap();
 	let mut local = clinic
 		.take_local_copy("Cases", &dir.join("local.db"), LocalCopy::FormOnly)
 		.unwrap();
@@ -102,7 +105,60 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 		local.send_offline(&preview, None, &dir.join("backup.db")).unwrap(),
 		SendOutcome::Ready(_)
 	));
-	assert_eq!(server.load(&server.form("Cases").unwrap(), &gid).unwrap(), values);
+	let sent = server.load(&server.form("Cases").unwrap(), &gid).unwrap();
+	assert!(sent.contains(&values[0]), "{sent:?}");
+	server.check_clinic_password("Clinic ' password with \\ and INTEGER").unwrap();
+	send_from_two_clinics(&server, &clinic_url, &dir);
 	drop(local);
 	std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The base's project file before it is shared: two forms and one record.
+fn own_project(path: &Path) -> Project {
+	let mut project = Project::create(path, "Own").unwrap();
+	project.add_form("Villages").unwrap();
+	project.add_form("Cases").unwrap();
+	let page = project.form("Cases").unwrap().pages[0].page_id;
+	let mut result = FieldDef::new("Result", "Result", FieldType::LegalValues);
+	result.choices = vec!["Positive".into(), "Negative".into()];
+	project.add_field("Cases", page, &result).unwrap();
+	let form = project.form("Cases").unwrap();
+	let answers = [("Result".into(), FieldValue::Text("Positive".into()))];
+	project.save(&form, None, &answers).unwrap();
+	project
+}
+
+/// One clinic file serves two clinics, and the base can tell them apart.
+fn send_from_two_clinics(server: &Project, address: &str, dir: &Path) {
+	let file = dir.join("clinic.db");
+	server.save_clinic_file("Cases", &file, address, "a password").unwrap();
+	let mut ids = Vec::new();
+	for name in ["North", "South"] {
+		let own = dir.join(format!("{name}.db"));
+		std::fs::copy(&file, &own).unwrap();
+		let mut copy = Project::open(&own).unwrap();
+		assert_eq!(copy.offline_password().unwrap().as_deref(), Some("a password"));
+		assert_eq!(copy.offline_source().unwrap().unwrap().copy_name, "");
+		assert!(copy.name_copy("  ").is_err());
+		copy.name_copy(name).unwrap();
+		copy.name_copy("Later").unwrap();
+		let source = copy.offline_source().unwrap().unwrap();
+		assert_eq!(source.copy_name, name);
+		assert!(!source.address.contains("password"));
+		ids.push(source.copy_id);
+		let form = copy.form("Cases").unwrap();
+		let answers = [("Result".into(), FieldValue::Text("Negative".into()))];
+		let gid = copy.save(&form, None, &answers).unwrap();
+		let password = copy.offline_password().unwrap();
+		let SendOutcome::Ready(preview) = copy.preview_send(password.as_deref()).unwrap()
+		else {
+			panic!("Expected a send preview")
+		};
+		let backup = dir.join(format!("{name}-backup.db"));
+		copy.send_offline(&preview, password.as_deref(), &backup).unwrap();
+		let form = server.form("Cases").unwrap();
+		let who = server.first_saved_by(&form, &gid).unwrap().unwrap();
+		assert!(who.starts_with(&format!("{name}: ")), "{who}");
+	}
+	assert_ne!(ids[0], ids[1]);
 }

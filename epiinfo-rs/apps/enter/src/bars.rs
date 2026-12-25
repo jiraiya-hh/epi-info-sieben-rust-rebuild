@@ -202,6 +202,7 @@ impl App {
 		}
 		self.phone_item(ui);
 		self.package_items(ui, local);
+		self.share_item(ui, local);
 		if ui.add_enabled(self.entry.is_some(), egui::Button::new(tr("Export to Excel…")))
 			.on_hover_text(
 				"This form's records as an Excel file, with Yes/No and list labels",
@@ -405,12 +406,35 @@ impl App {
 			}
 			ui.separator();
 			self.tool_buttons(ui);
+			self.sender(ui);
 			if deleted {
 				ui.label(egui::RichText::new("DELETED")
 					.strong()
 					.color(ui.visuals().error_fg_color));
 			}
 		});
+	}
+
+	/// Where a record came from, when a phone or a clinic sent it.
+	fn sender(&mut self, ui: &mut egui::Ui) {
+		let Some(e) = &self.entry else { return };
+		let Some(id) = e.current_id() else { return };
+		if self.sender.as_ref().is_none_or(|(of, _)| *of != id) {
+			// asked once for each record, not on every frame
+			let who = match e.project.first_saved_by(&e.form, &id) {
+				Ok(who) => who.unwrap_or_default(),
+				Err(err) => {
+					self.status = err.to_string();
+					String::new()
+				}
+			};
+			self.sender = Some((id, who));
+		}
+		let Some((_, who)) = &self.sender else { return };
+		if who.starts_with("phone ") || who.contains(": ") {
+			let text = tr("From {who}").replace("{who}", who);
+			ui.label(egui::RichText::new(text).weak());
+		}
 	}
 
 	/// Open this form in the Dashboard (with `extra`: --map, --list). A

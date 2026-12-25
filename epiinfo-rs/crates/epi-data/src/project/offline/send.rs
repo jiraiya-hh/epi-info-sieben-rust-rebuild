@@ -92,6 +92,7 @@ impl Project {
 					if !write_record(
 						&server,
 						&server_form,
+						&sender(&source),
 						&row.pending.id,
 						row.baseline(),
 						attempt.as_ref().unwrap(),
@@ -193,14 +194,20 @@ fn confirm(
 	tx.commit()
 }
 
+/// Who the base sees as the one who saved a record: the clinic's name, then
+/// the user of its computer.
+fn sender(source: &OfflineSource) -> String {
+	format!("{}: {}", source.copy_name, logon())
+}
+
 pub(super) fn write_record(
 	server: &Project,
 	form: &Form,
+	who: &str,
 	id: &str,
 	base: Option<&Record>,
 	attempt: &Record,
 ) -> Result<bool, DataError> {
-	let who = logon();
 	if base.is_none() {
 		let inserted = server.insert_copy(
 			form,
@@ -208,9 +215,9 @@ pub(super) fn write_record(
 			&SaveInfo {
 				status: attempt.status,
 				fkey: None,
-				first_who: Some(who.clone()),
+				first_who: Some(who.to_string()),
 				first_time: attempt.saved_at.clone(),
-				last_who: Some(who),
+				last_who: Some(who.to_string()),
 				last_time: attempt.saved_at.clone(),
 			},
 		);

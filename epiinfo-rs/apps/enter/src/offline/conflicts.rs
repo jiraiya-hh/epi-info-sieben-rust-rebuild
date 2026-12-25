@@ -54,6 +54,10 @@ impl App {
 		if !self.offline.review.can_manage {
 			return;
 		}
+		if ui.small_button(tr("Save a file for clinics…")).clicked() {
+			self.ask_clinic_file(String::new());
+			return;
+		}
 		if ui.small_button(tr("Edit sending hours")).clicked() {
 			match entry.project.sending_hours() {
 				Ok(hours) => {

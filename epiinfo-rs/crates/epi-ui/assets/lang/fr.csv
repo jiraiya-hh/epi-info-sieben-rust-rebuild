@@ -126,7 +126,6 @@ Choose and import…,Choisir et importer…,review
 Import,Importer,EI7
 "Make a project, then design its first form.","Créez un projet, puis concevez son premier formulaire.",review
 Open project,Ouvrir le projet,EI7
-Make a new project there,Créer un nouveau projet ici,review
 Server,Serveur,review
 port,port,EI7
 Database,Base de données,review
@@ -1039,7 +1038,6 @@ Leave blank to hide the sending hours.,Laissez le champ vide pour masquer les he
 Open the shared project to edit sending hours.,Ouvrez le projet partagé pour modifier les heures d’envoi.,review
 ✓ Encrypted by Tailscale,✓ Chiffré par Tailscale,review
 Tailscale encrypts the connection between these computers.,Tailscale chiffre la connexion entre ces ordinateurs.,review
-Set up this computer as the base,Configurer cet ordinateur comme base,review
 PostgreSQL administrator,Administrateur PostgreSQL,review
 Administrator password,Mot de passe administrateur,review
 Clinic login,Identifiant de la clinique,review
@@ -1049,7 +1047,6 @@ This base is already set up.,Cette base est déjà configurée.,review
 The base project was created.,Le projet de la base a été créé.,review
 Address to give clinics,Adresse à transmettre aux cliniques,review
 Project address,Adresse du projet,review
-Connect this computer to the clinics’ network and run setup again to get its address.,Connectez cet ordinateur au réseau des cliniques et relancez la configuration pour obtenir son adresse.,review
 "In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect.","Dans postgresql.conf, ajoutez l’adresse réseau de la base à listen_addresses et redémarrez PostgreSQL pour permettre aux cliniques de se connecter.",review
 "In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in.","Dans pg_hba.conf, autorisez l’identifiant et la base de données depuis le réseau des cliniques avec scram-sha-256, puis rechargez PostgreSQL pour permettre la connexion.",review
 "For a LAN address, enable SSL in PostgreSQL or use Tailscale.","Pour une adresse de réseau local, activez SSL dans PostgreSQL ou utilisez Tailscale.",review
@@ -1372,7 +1369,29 @@ Other networks here:,Autres réseaux ici :,review
 Records came in from a phone,Des enregistrements sont arrivés d'un téléphone,review
 "Tailscale: phones that are in your Tailscale network can send from anywhere with internet, encrypted. Keep this computer on and this window receiving.","Tailscale : les téléphones de votre réseau Tailscale peuvent envoyer de partout avec internet, avec chiffrement. Laissez cet ordinateur allumé et cette fenêtre en réception.",review
 1. Turn on Tailscale on the phone.,1. Activez Tailscale sur le téléphone.,review
-1. Paste the address and type the password the base gave you.,1. Collez l'adresse et tapez le mot de passe donnés par la base.,review
-2. Click Open project and choose your form.,2. Cliquez sur Ouvrir le projet et choisissez votre formulaire.,review
-3. No steady internet? Click Take a local copy. The form is then on this computer.,3. Pas d'internet stable ? Cliquez sur Créer une copie locale. Le formulaire est alors sur cet ordinateur.,review
 No address? Type the server yourself,Pas d'adresse ? Tapez le serveur vous-même,review
+Share with clinics…,Partager avec les cliniques…,review
+Share with clinics,Partager avec les cliniques,review
+Make this computer the base that clinics send their records to,Faire de cet ordinateur la base où les cliniques envoient leurs enregistrements,review
+This copies the project to the PostgreSQL server on this computer. Clinics then send their records here.,Ceci copie le projet sur le serveur PostgreSQL de cet ordinateur. Les cliniques envoient ensuite leurs enregistrements ici.,review
+Port,Port,review
+New database,Nouvelle base de données,review
+The administrator was named when PostgreSQL was installed. You choose the clinic login and its password now.,L'administrateur a été défini à l'installation de PostgreSQL. Vous choisissez maintenant l'identifiant des cliniques et son mot de passe.,review
+This base was set up before. Nothing was copied to it now.,Cette base était déjà configurée. Rien n'y a été copié maintenant.,review
+"Done. The shared project is open. From now on work in it, not in the old file, which stays as it was.","Terminé. Le projet partagé est ouvert. Travaillez désormais dans celui-ci, pas dans l'ancien fichier, qui reste tel quel.",review
+Save a file for clinics…,Enregistrer un fichier pour les cliniques…,review
+Save a file for clinics,Enregistrer un fichier pour les cliniques,review
+Connect this computer to the clinics’ network and open this window again to get its address.,Connectez cet ordinateur au réseau des cliniques et rouvrez cette fenêtre pour obtenir son adresse.,review
+This shared project was not set up as a base for clinics.,Ce projet partagé n'a pas été configuré comme base pour des cliniques.,review
+Saved: {file}. Send a copy of it to every clinic. They open it in Enter.,Enregistré : {file}. Envoyez-en une copie à chaque clinique. Elles l'ouvrent dans Enter.,review
+"One file for all clinics. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server.","Un seul fichier pour toutes les cliniques. Il contient ce formulaire et le chemin vers cette base. Elles l'ouvrent dans Enter, saisissent les enregistrements et cliquent sur Envoyer au serveur.",review
+"With the password in the file, clinics never type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each clinic types it when sending.","Avec le mot de passe dans le fichier, les cliniques ne le tapent jamais. Mais quiconque a le fichier peut lire cette base : envoyez-le en privé. Laissez vide, et chaque clinique le tape à l'envoi.",review
+Which clinic is this?,Quelle est cette clinique ?,review
+The base sees this name on the records you send. You type it once.,La base voit ce nom sur les enregistrements que vous envoyez. Vous le tapez une seule fois.,review
+Type a name for this clinic.,Tapez un nom pour cette clinique.,review
+"Share the base's own project file, not a clinic's copy.","Partagez le fichier de projet de la base, pas la copie d'une clinique.",review
+Make a form first.,Créez d'abord un formulaire.,review
+From {who},De {who},review
+"With steady internet, enter records straight into the base's project. Paste the address and type the password the base gave you.","Avec un internet stable, saisissez directement dans le projet de la base. Collez l'adresse et tapez le mot de passe donnés par la base.",review
+No steady internet?,Pas d'internet stable ?,review
+"Ask the base for a clinic file. Open it with Open… above, like any project, and send your records later.","Demandez à la base un fichier pour cliniques. Ouvrez-le avec Ouvrir… ci-dessus, comme tout projet, et envoyez vos enregistrements plus tard.",review

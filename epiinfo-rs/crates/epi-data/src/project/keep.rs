@@ -253,7 +253,11 @@ impl Project {
 		self.merge_all(other, update)
 	}
 
-	fn merge_all(&self, other: &Project, update: bool) -> Result<MergeReport, DataError> {
+	pub(super) fn merge_all(
+		&self,
+		other: &Project,
+		update: bool,
+	) -> Result<MergeReport, DataError> {
 		let mine = self.form_names()?;
 		let names = other.form_names()?;
 		let mut report = MergeReport::default();

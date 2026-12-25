@@ -75,14 +75,14 @@ fn the_shared_project_has_its_own_column_in_a_wide_window() {
 }
 
 #[test]
-fn designer_start_makes_local_and_shared_projects() {
+fn designer_start_makes_project_files_only() {
 	let mut app = App::new(None, None, None);
 	let texts = ui_texts(|ui| app.design_view(ui));
 	for wanted in ["New project", "Blank form", "Clinic", "Create"] {
 		assert!(texts.contains(&wanted.into()), "{wanted}: {texts:?}");
 	}
-	let texts = ui_texts(|ui| app.server_panel(ui, true));
-	assert!(texts.contains(&"Make a new project there".into()), "{texts:?}");
+	let server = |t: &String| t.contains("server") || t.contains("PostgreSQL");
+	assert!(!texts.iter().any(server), "{texts:?}");
 }
 
 #[test]

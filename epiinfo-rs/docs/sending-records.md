@@ -64,35 +64,33 @@ Setting up the base takes someone who knows servers. Using it does not.
 2. Join the base and the clinic computers to one network. For clinics in other
    towns, install Tailscale on every computer and sign them in to the same
    Tailscale network. It also encrypts the records on the way.
-3. Open Create Forms and name the first form. Open **Make a shared project on
-   a server (PostgreSQL)**. Type `localhost` as the server and a name for the
-   new database.
-4. Click **Set up this computer as the base**. Type the administrator's name
-   and password. Then make up a clinic login and a clinic password.
-5. Click **Set up base**. If the window says PostgreSQL needs a change, make it
-   now, or the clinics cannot connect.
-6. Under **Address to give clinics**, click **Copy**. Then close the window.
-7. Type the base's own user name and password, click **Open project**, and
-   design the form.
+3. Make the form in Create Forms, like any other project.
+4. Open it in Enter. Choose **More → Share with clinics…**.
+5. Type the administrator's name and password. Then make up a clinic password.
+   Click **Set up base**.
+6. If the window says PostgreSQL needs a change, make it now, or the clinics
+   cannot connect.
+7. Click **Save a file for clinics…**. Send a copy of that file to every clinic.
 
-Give each clinic the address. Give the password separately.
+The form and its records are now on the server, and the shared project is open.
+Work there from now on. The old file stays as it was.
+
+One file is enough for all clinics. It holds the form and the way to the base.
+You may put the clinic password in it too. Then nobody has to type it, but
+whoever has the file can read the records at the base. Send it privately. If
+you leave the password out, tell it to each clinic another way.
 
 ### Set up a clinic, once
 
-Do this while the clinic can reach the base.
+1. Save the file from the base on the clinic's computer.
+2. In Enter, click **Open…** and choose it.
+3. Type the name of the clinic. The base sees it on every record you send.
 
-1. In Enter, open **Open a shared project on a server (PostgreSQL)**.
-2. Paste the address into **Project address**. Type the clinic password. Click
-   **Open project** and choose the form.
-3. Click **Take a local copy**. Keep **Form only**, unless the clinic needs to
-   see the records already at the base.
-4. Click **Choose where to save…**.
-
-The clinic now has the form on its own computer.
+That is all. No internet is needed until you send.
 
 ### Every day at the clinic
 
-1. Open the local copy, not the shared project.
+1. Open the clinic file.
 2. Enter records. Enter tells you how many are not sent yet.
 3. When you have a network, click **Send to the server**.
 4. Read the counts. Click **Back up and send**.
@@ -111,13 +109,17 @@ then **Back up and update**. Your records stay.
   guess. It keeps the base's version and says how many records need checking.
   Click that line, compare the two, and choose **Keep the base's version** or
   **Use the clinic's version**.
+- Open a record to see who sent it. The bar above the form says, for example,
+  "From North: maria".
 - Back up the database. All the clinics now depend on it.
 
-### What a local copy cannot do
+### What the clinic file cannot do
 
 It does not work for forms with pictures, grids or related forms, and a
-clinic cannot delete records in it. If the clinic has steady internet, it can
-skip the local copy and enter straight into the shared project.
+clinic cannot delete records in it. It holds one form; save one file for each.
+A clinic with steady internet can do without it: give it the project address
+and the password, to type under **Open a shared project on a server
+(PostgreSQL)** in Enter.
 
 ## 3. Phones on the same Wi-Fi
 

@@ -152,6 +152,8 @@ struct App {
 	/// A shared project on a PostgreSQL server: the connect form.
 	server: Server,
 	base_setup: Option<base_setup::SetupDialog>,
+	/// The shown record's ID and who saved it first.
+	sender: Option<(String, String)>,
 	/// The password for the server project open now (kept only in memory,
 	/// never shown or saved).
 	secret: Option<String>,
@@ -366,6 +368,7 @@ impl App {
 				..Default::default()
 			},
 			base_setup: None,
+			sender: None,
 			secret: None,
 			pending: None,
 			import_from: String::new(),
