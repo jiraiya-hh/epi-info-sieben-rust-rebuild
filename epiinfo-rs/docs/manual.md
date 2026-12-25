@@ -48,16 +48,16 @@ Security**, scroll down and click **Open Anyway**. You do this once.
 **Linux.** Unpack the file and run `./install.sh`. Epi Info Sieben appears
 in your applications menu.
 
-**New versions.** The start window asks once whether to tell you when a new
-version is out. If you say yes, it looks once a day when there is internet,
-and sends nothing about you or your data. It never installs anything by
-itself: you choose when. Change your answer in **Tools → Options**.
-
 On Mac and Linux your work is kept in `Documents/EpiInfo`.
 
 **To update,** close every Sieben window and replace the programs with the
 new ones. On Windows, keep your old `Data` folder: copy it into the new
 folder before you start.
+
+Sieben can tell you when a new version is out. It asks you once, in the start
+window. Say **Yes** and it looks once a day. It sends nothing about you or
+your data, and you decide when to update. To change your answer, open
+**Tools → Options**.
 
 ### The start window
 
@@ -421,7 +421,7 @@ them. Nothing you do there changes the data.
 | Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
 | "Record 9 looks like a total" | **Data → Delete Records**, so it is not counted as a person |
 | One wrong value in one record | **Clean → Change a value** |
-| Column names with spaces and signs | **Clean → Clean names** |
+| Column names that are long or awkward to type | **Clean → Clean names** |
 | A title or a legend above the table | **Read data**: set **Headings are in row** (Relate, Merge and the Dashboard have the same box) |
 | Numbers that count as text | **Variables → Change type** |
 | Empty rows and columns | **Clean → Remove empty records and variables** |
@@ -591,8 +591,11 @@ A map on a dashboard has a **Big map** button that does the same. For work
 that needs a full GIS, use QGIS or RustGIS (both free), and bring the areas
 back as a `.geojson` file.
 
-Counts follow population: the biggest town has the most cases of
-everything. To compare places, choose **Rate per population**.
+A map answers *where?* But dots show only the cases, the numerator, and the
+biggest town has the most cases of everything. To compare places you also
+need the people at risk, the denominator. Choose **Shaded areas**, and under
+**Shade by** choose **Rate per population**. The boundary file must hold the
+population of each area.
 
 A dot on a map can point to a house. Before you share a map, make sure
 nobody can be found on it.
@@ -679,6 +682,7 @@ from **Help → About**. Issues are public: never attach real patient data.
 | `(-)` | No |
 | `(.)` | missing |
 | `<>` | not equal |
+| `[GPS Lat]` | a name with a space or a sign in it |
 | `AND` `OR` `NOT` | combine conditions |
 
 **Words**
