@@ -20,7 +20,10 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Release notes for 0.6.1 (draft)
+## Release notes for 0.6.1
+
+A small version: the Dashboard and maps now take headings as real files have
+them. Files, projects and programs from 0.6.0 work as they are.
 
 **Fixed**
 - Dashboard and Create Maps stopped with an error on any heading that has a
