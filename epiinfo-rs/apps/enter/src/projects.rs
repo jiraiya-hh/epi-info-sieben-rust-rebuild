@@ -134,6 +134,7 @@ impl App {
 				self.entry = Some(e);
 				self.offline = offline::Offline::default();
 				self.sender = None;
+				self.check_receiving();
 				self.refresh_offline();
 				self.ask_clinic_name();
 			}

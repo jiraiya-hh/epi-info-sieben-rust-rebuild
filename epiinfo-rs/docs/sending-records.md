@@ -13,7 +13,7 @@ Try each way with made-up records before you use real ones.
 | You have | Use |
 |---|---|
 | Clinic computers, and files you can carry or email | [1. Send a file](#1-send-a-file) |
-| Clinic computers, a network, and someone who can look after a server | [2. Send over a network](#2-send-over-a-network) |
+| Clinic computers with internet now and then, and someone who can look after a server | [2. Send over a network](#2-send-over-a-network) |
 | Android phones that come back to the office | [3. Phones on the same Wi-Fi](#3-phones-on-the-same-wi-fi) |
 | Android phones that stay far away | [4. Phones from anywhere](#4-phones-from-anywhere-on-trial) (on trial) |
 
@@ -61,16 +61,13 @@ Setting up the base takes someone who knows servers. Using it does not.
 ### Set up the base, once
 
 1. Install PostgreSQL. Keep its administrator name and password.
-2. Join the base and the clinic computers to one network. For clinics in other
-   towns, install Tailscale on every computer and sign them in to the same
-   Tailscale network. It also encrypts the records on the way.
-3. Make the form in Create Forms, like any other project.
-4. Open it in Enter. Choose **More → Share with clinics…**.
-5. Type the administrator's name and password. Then make up a clinic password.
+2. Make the form in Create Forms, like any other project.
+3. Open it in Enter. Choose **More → Share with clinics…**.
+4. Type the administrator's name and password. Then make up a clinic password.
    Click **Set up base**.
-6. If the window says PostgreSQL needs a change, make it now, or the clinics
-   cannot connect.
-7. Click **Save a file for clinics…**. Send a copy of that file to every clinic.
+5. Click **Save a file for clinics…**. Keep **Clinics send from any network (on
+   trial)**. Click **Choose where to save…**.
+6. Send a copy of that file to every clinic.
 
 The form and its records are now on the server, and the shared project is open.
 Work there from now on. The old file stays as it was.
@@ -79,6 +76,13 @@ One file is enough for all clinics. It holds the form and the way to the base.
 You may put the clinic password in it too. Then nobody has to type it, but
 whoever has the file can read the records at the base. Send it privately. If
 you leave the password out, tell it to each clinic another way.
+
+The clinics can be in any town, on any internet. There is no account to make,
+and the records are encrypted on the way. This is new: try it with made-up
+records first. If all computers are on one network, or in one Tailscale
+network, you can choose **Clinics are on this network or in the same Tailscale
+network** instead. Then PostgreSQL must be open to that network, and the window
+says what to change.
 
 ### Set up a clinic, once
 
@@ -103,8 +107,14 @@ then **Back up and update**. Your records stay.
 
 ### At the base
 
-- Keep the computer on when clinics send. If you cannot keep it on all day, set
-  the times: open the shared project and click **Edit sending hours**.
+- When clinics send, the computer must be on, with internet, and the shared
+  project open in Enter. **Receive from clinics on any network** must be
+  ticked. Enter remembers the tick.
+- If you cannot keep it on all day, set the times: click **Edit sending
+  hours**. The clinics see them.
+- Do not reinstall the base computer without a copy of Enter's settings folder.
+  The clinic files know the base by a key kept there (`clinics.json`). If the
+  key is lost, every clinic needs a new file. Keep the copy private.
 - Sometimes the base and a clinic change the same record. Enter does not
   guess. It keeps the base's version and says how many records need checking.
   Click that line, compare the two, and choose **Keep the base's version** or
@@ -197,7 +207,8 @@ You do not scan again, even if the computer moves to another network.
 | Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | Sieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
-| The clinic cannot reach the server | Keep entering records. Send later. |
+| Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base to open the shared project and tick **Receive from clinics on any network**. Then send again. |
+| The base says PostgreSQL lets clinics in with any password | Ask the person who looks after the server to change `trust` to `scram-sha-256` in `pg_hba.conf`. |
 | A change to the form could alter saved answers | Stop. Call the base before you send. |
 
 ## Five habits

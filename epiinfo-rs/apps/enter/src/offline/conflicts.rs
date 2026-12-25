@@ -58,6 +58,8 @@ impl App {
 			self.ask_clinic_file(String::new());
 			return;
 		}
+		self.receive_bar(ui);
+		let Some(entry) = &self.entry else { return };
 		if ui.small_button(tr("Edit sending hours")).clicked() {
 			match entry.project.sending_hours() {
 				Ok(hours) => {

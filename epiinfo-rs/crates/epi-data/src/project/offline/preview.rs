@@ -1,6 +1,6 @@
 use super::{conflicts, design::Design, log, sending_hours, OfflineSource};
 use crate::db::Db;
-use crate::project::{Form, Project};
+use crate::project::{base, Form, Project};
 use crate::{vals, DataError};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use std::path::PathBuf;
@@ -121,7 +121,7 @@ impl Project {
 		let Some(local_form) = matching_form(self, &source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
-		let server = source.connect(password)?;
+		let server = source.connect(password, self.way.get())?;
 		let tx = server.db.begin()?;
 		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
 		let hours = sending_hours(&server.db)?;
@@ -168,8 +168,16 @@ impl Project {
 }
 
 impl OfflineSource {
-	pub(super) fn connect(&self, password: Option<&str>) -> Result<Project, DataError> {
-		let mut address = self.address.clone();
+	/// `way`: the port of the open line; without one the address itself.
+	pub(super) fn connect(
+		&self,
+		password: Option<&str>,
+		way: Option<u16>,
+	) -> Result<Project, DataError> {
+		let mut address = match way {
+			Some(port) => base::address_through(&self.address, port)?,
+			None => self.address.clone(),
+		};
 		if let Some(password) = password.filter(|password| !password.is_empty()) {
 			address.push(if address.contains('?') { '&' } else { '?' });
 			address.push_str("password=");
@@ -177,7 +185,8 @@ impl OfflineSource {
 				&utf8_percent_encode(password, NON_ALPHANUMERIC).to_string(),
 			);
 		}
-		Ok(Project { path: PathBuf::from(&self.address), db: Db::postgres(&address)? })
+		let db = Db::postgres(&address)?;
+		Ok(Project { path: PathBuf::from(&self.address), db, way: None.into() })
 	}
 }
 

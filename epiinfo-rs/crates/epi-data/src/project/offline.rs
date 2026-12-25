@@ -24,6 +24,10 @@ const SOURCE: &str = "CREATE TABLE SiebenOfflineSource (
 /// The clinic's password, when the base chose to put it in the clinic file.
 const KEY: &str = "CREATE TABLE SiebenOfflineKey (Password TEXT NOT NULL)";
 
+/// How to find the base from any network. The words are the program's that
+/// opens the line; here they are only kept.
+const LINE: &str = "CREATE TABLE SiebenOfflineLine (Line TEXT NOT NULL)";
+
 /// Settings shared by all clinic copies of a project.
 pub(super) const SETTINGS: &str =
 	"CREATE TABLE IF NOT EXISTS SiebenSettings (Name TEXT PRIMARY KEY, Value TEXT NOT NULL)";
@@ -46,12 +50,23 @@ pub enum LocalCopy {
 	FormAndRecords,
 }
 
+/// How clinics reach the base, for [`Project::save_clinic_file`].
+#[derive(Default)]
+pub struct WayToBase<'a> {
+	pub address: &'a str,
+	/// Empty: each clinic types it.
+	pub password: &'a str,
+	/// See [`Project::offline_line`].
+	pub line: Option<&'a str>,
+}
+
 /// What a local copy remembers about the server and itself.
 struct CopyDetails<'a> {
 	/// Empty in a clinic file: the clinic gives the name on first opening.
 	name: &'a str,
 	address: String,
 	password: &'a str,
+	line: Option<&'a str>,
 }
 
 impl Project {
@@ -62,13 +77,13 @@ impl Project {
 		&self,
 		form_name: &str,
 		destination: &Path,
-		address: &str,
-		password: &str,
+		way: &WayToBase,
 	) -> Result<(), DataError> {
 		let details = CopyDetails {
 			name: "",
-			address: postgres_security::stored_address(address),
-			password,
+			address: postgres_security::stored_address(way.address),
+			password: way.password,
+			line: way.line,
 		};
 		self.copy_to(form_name, destination, LocalCopy::FormOnly, &details).map(drop)
 	}
@@ -95,6 +110,20 @@ impl Project {
 		Ok(self.db.value("SELECT Password FROM SiebenOfflineKey", &[])?.text())
 	}
 
+	/// How to open the line to the base, if this clinic file has one.
+	pub fn offline_line(&self) -> Result<Option<String>, DataError> {
+		if self.is_shared() || !self.db.has_table("SiebenOfflineLine")? {
+			return Ok(None);
+		}
+		Ok(self.db.value("SELECT Line FROM SiebenOfflineLine", &[])?.text())
+	}
+
+	/// Send through this port of this computer from now on (the open line),
+	/// or to the base's own address again.
+	pub fn send_through(&self, port: Option<u16>) {
+		self.way.set(port);
+	}
+
 	/// Create a new SQLite file from one consistent server snapshot.
 	pub fn take_local_copy(
 		&self,
@@ -104,7 +133,7 @@ impl Project {
 	) -> Result<Project, DataError> {
 		let name = destination.file_stem().unwrap_or_default().to_string_lossy();
 		let address = postgres_security::stored_address(&self.path.to_string_lossy());
-		let details = CopyDetails { name: &name, address, password: "" };
+		let details = CopyDetails { name: &name, address, password: "", line: None };
 		self.copy_to(form_name, destination, choice, &details)
 	}
 
@@ -143,6 +172,13 @@ impl Project {
 				copy.db.exec(
 					"INSERT INTO SiebenOfflineKey VALUES (?1)",
 					&vals![details.password],
+				)?;
+			}
+			if let Some(line) = details.line {
+				copy.db.batch(LINE)?;
+				copy.db.exec(
+					"INSERT INTO SiebenOfflineLine VALUES (?1)",
+					&vals![line],
 				)?;
 			}
 			if choice == LocalCopy::FormAndRecords {

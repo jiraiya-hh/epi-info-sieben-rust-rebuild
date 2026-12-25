@@ -44,7 +44,7 @@ impl Project {
 			return Ok(SendOutcome::Ready(counts));
 		}
 		self.backup_to(backup)?;
-		let server = source.connect(password)?;
+		let server = source.connect(password, self.way.get())?;
 		let tx = server.db.begin()?;
 		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
 		self.cache_hours(&sending_hours(&server.db)?)?;

@@ -174,8 +174,6 @@ fn show_result(ui: &mut egui::Ui, result: &BaseAddress) -> Press {
 		tr("Done. The shared project is open. From now on work in it, not in the old file, which stays as it was.")
 	});
 	ui.add_space(16.0);
-	show_address(ui, result);
-	ui.add_space(16.0);
 	ui.horizontal(|ui| {
 		if ui.button(tr("Save a file for clinics…")).clicked() {
 			Press::ClinicFile
@@ -212,8 +210,12 @@ pub(super) fn show_address(ui: &mut egui::Ui, base: &BaseAddress) {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::clinic_line::{words, Gate};
+	use crate::phone::far::{Far, Key, Leads, Reach};
 	use epi_data::db::Db;
+	use epi_data::project::offline::WayToBase;
 	use epi_data::project::{FieldDef, FieldType};
+	use std::net::Ipv4Addr;
 
 	#[test]
 	fn database_names_are_plain() {
@@ -258,7 +260,20 @@ mod tests {
 
 		let file = dir.join("clinic.db");
 		let address = format!("postgresql://{role}@127.0.0.1:{port}/{database}");
-		entry.project.save_clinic_file("Cases", &file, &address, "secret").unwrap();
+		// through the line, as from another network
+		// the gate opens only where PostgreSQL asks for passwords
+		let clinics = app.gate().unwrap_or_else(|why| {
+			assert!(why.contains("trust"), "{why}");
+			let server = ([127, 0, 0, 1], port.parse().unwrap()).into();
+			Gate { server, user: role.clone(), database: database.clone() }
+		});
+		assert_eq!((&clinics.user, &clinics.database), (&role, &database));
+		let key = Key::new();
+		let far = Far::start(&key, Leads::Clinics(clinics), Reach::Here).unwrap();
+		let line = words(&key, &[Ipv4Addr::LOCALHOST.into()]);
+		let nowhere = address.replace(port, "9");
+		let way = WayToBase { address: &nowhere, password: "secret", line: Some(&line) };
+		entry.project.save_clinic_file("Cases", &file, &way).unwrap();
 		let mut clinic = App::new(Some(file.display().to_string()), None, None);
 		assert!(clinic.offline.dialog_open(), "the clinic is asked for its name");
 		clinic.entry.as_ref().unwrap().project.name_copy("North").unwrap();
@@ -267,7 +282,8 @@ mod tests {
 		let entry = clinic.entry.as_mut().unwrap();
 		entry.buf[0] = "41".into();
 		entry.save().unwrap();
-		clinic.send_for_test();
+		clinic.send_for_test(&line);
+		assert_eq!(far.guests(), 1);
 		drop(clinic);
 
 		app.open_project(None);

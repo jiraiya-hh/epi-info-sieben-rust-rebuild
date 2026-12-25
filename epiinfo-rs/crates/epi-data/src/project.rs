@@ -652,6 +652,9 @@ pub struct Project {
 	/// The file, or the postgresql:// address.
 	pub path: PathBuf,
 	db: Db,
+	/// For a clinic's copy: the port on this computer where the line to the
+	/// base comes out, while it is open.
+	way: std::cell::Cell<Option<u16>>,
 }
 
 const META: &str = "CREATE TABLE metaDbInfo (ProjectId TEXT NOT NULL, ProjectLocation TEXT NOT NULL, ProjectName TEXT NOT NULL, EpiVersion TEXT NOT NULL, Purpose INTEGER NOT NULL);

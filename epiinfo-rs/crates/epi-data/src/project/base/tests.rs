@@ -1,6 +1,7 @@
 use super::*;
 use crate::project::{
-	new_guid, offline::LocalCopy, offline::SendOutcome, FieldDef, FieldType, FieldValue,
+	new_guid, offline::LocalCopy, offline::SendOutcome, offline::WayToBase, FieldDef,
+	FieldType, FieldValue,
 };
 
 struct Fixture {
@@ -131,7 +132,8 @@ fn own_project(path: &Path) -> Project {
 /// One clinic file serves two clinics, and the base can tell them apart.
 fn send_from_two_clinics(server: &Project, address: &str, dir: &Path) {
 	let file = dir.join("clinic.db");
-	server.save_clinic_file("Cases", &file, address, "a password").unwrap();
+	let way = WayToBase { address, password: "a password", line: Some("a line") };
+	server.save_clinic_file("Cases", &file, &way).unwrap();
 	let mut ids = Vec::new();
 	for name in ["North", "South"] {
 		let own = dir.join(format!("{name}.db"));
@@ -139,6 +141,7 @@ fn send_from_two_clinics(server: &Project, address: &str, dir: &Path) {
 		let mut copy = Project::open(&own).unwrap();
 		assert_eq!(copy.offline_password().unwrap().as_deref(), Some("a password"));
 		assert_eq!(copy.offline_source().unwrap().unwrap().copy_name, "");
+		assert_eq!(copy.offline_line().unwrap().as_deref(), Some("a line"));
 		assert!(copy.name_copy("  ").is_err());
 		copy.name_copy(name).unwrap();
 		copy.name_copy("Later").unwrap();

@@ -26,7 +26,7 @@ impl Project {
 		backup: &Path,
 	) -> Result<SendOutcome<bool>, DataError> {
 		let source = self.require_offline_source()?;
-		let server = source.connect(password)?;
+		let server = source.connect(password, self.way.get())?;
 		let _snapshot = server.db.begin()?;
 		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
 		if !server.form_names()?.contains(&source.form) {

@@ -2,7 +2,7 @@
 //! and what has arrived.
 
 use super::*;
-use crate::phone::far::{Far, Key, Reach};
+use crate::phone::far::{Far, Key, Leads, Reach};
 use crate::phone::receive::{Arrival, Target};
 use crate::phone::server::{random_hex, Event, Login, Server as PhoneServer};
 use epi_data::postgres_security::is_tailscale_ip;
@@ -226,7 +226,7 @@ impl Phones {
 		let line = far.then(|| self.line_in_code());
 		let text = code_text(&url, &self.settings.login, &self.project, line)?;
 		if far {
-			let to = (ip, port).into();
+			let to = Leads::Phones((ip, port).into());
 			self.far = Some(Far::start(&self.settings.key, to, Reach::Internet)?);
 		}
 		self.code = Some(ctx.load_texture(
@@ -548,7 +548,7 @@ fn line_state(ui: &mut egui::Ui, far: &Far) {
 	ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
 	ui.add_space(4.0);
 	if far.online() {
-		let phones = far.phones().to_string();
+		let phones = far.guests().to_string();
 		ui.label(tr("Ready for phones on any network. Connected now: {n}")
 			.replace("{n}", &phones));
 	} else {

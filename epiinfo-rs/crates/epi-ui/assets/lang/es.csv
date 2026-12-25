@@ -1395,3 +1395,12 @@ From {who},De {who},review
 "With steady internet, enter records straight into the base's project. Paste the address and type the password the base gave you.","Con internet estable, ingrese registros directamente en el proyecto de la base. Pegue la dirección y escriba la contraseña que le dio la base.",review
 No steady internet?,¿Sin internet estable?,review
 "Ask the base for a clinic file. Open it with Open… above, like any project, and send your records later.","Pida a la base un archivo para clínicas. Ábralo con Abrir… arriba, como cualquier proyecto, y envíe sus registros más tarde.",review
+Receive from clinics on any network,Recibir de clínicas en cualquier red,review
+Ready. Clinics connected now: {n},Listo. Clínicas conectadas ahora: {n},review
+Looking for the internet…,Buscando internet…,review
+Looking for the base…,Buscando la base…,review
+"The base was not found. Does this computer have internet, and is the shared project open and receiving at the base? Your {count} records are safe on this computer; send them later.","No se encontró la base. ¿Tiene internet esta computadora, y está abierto y recibiendo el proyecto compartido en la base? Sus {count} registros están seguros en esta computadora; envíelos más tarde.",review
+Clinics send from any network (on trial),Las clínicas envían desde cualquier red (en prueba),review
+"Both computers need the internet while a clinic sends, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Ambas computadoras necesitan internet mientras una clínica envía, y este proyecto compartido debe estar abierto aquí y recibiendo. Los registros van cifrados. Si no hay camino directo, pasan, aún cifrados, por un relé público del proyecto iroh.",review
+Clinics are on this network or in the same Tailscale network,Las clínicas están en esta red o en la misma red Tailscale,review
+"PostgreSQL on this computer lets clinics in with any password. In pg_hba.conf, change trust to scram-sha-256 and reload PostgreSQL. Then receive from clinics.","PostgreSQL en esta computadora deja entrar a las clínicas con cualquier contraseña. En pg_hba.conf, cambie trust por scram-sha-256 y recargue PostgreSQL. Después reciba de las clínicas.",review

@@ -136,11 +136,14 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <p>Use one shared project at the base to collect records sent by the clinics.</p>
 <ol>
 <li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
-<li>Install Tailscale on the base and clinic computers and join them to the same network. For a local network without Tailscale, set up PostgreSQL encryption as described under <b>Several people at once</b>.</li>
 <li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>More → Share with clinics…</b>.</li>
 <li>Enter the administrator’s sign-in and choose a new clinic login and password. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
-<li>If PostgreSQL listens only on the base computer, add its network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and clinic login from the clinics’ network using <code>scram-sha-256</code>, then reload PostgreSQL.</li>
-<li>Click <b>Save a file for clinics…</b> and send a copy of the file to every clinic. It holds one form and the address of the base. If you type the clinic password there, clinics never type it, but whoever has the file can read the base: send it privately. Clinics that enter straight into the shared project need the address (<b>Copy</b>) and the password instead. In Enter, use <b>Edit sending hours</b> if clinics should send at certain times.</li>
+<li>Click <b>Save a file for clinics…</b> and send a copy of the file to every clinic. It holds one form and the address of the base. If you type the clinic password there, clinics never type it, but whoever has the file can read the base: send it privately.
+<ul>
+<li><b>Clinics send from any network (on trial)</b>: over an encrypted line between Enter at the clinic and Enter at the base, without accounts and without opening PostgreSQL to a network. While clinics send, keep the shared project open at the base with <b>Receive from clinics on any network</b> ticked. The base's key is in <code>clinics.json</code> in the settings folder: keep a private copy.</li>
+<li><b>Clinics are on this network or in the same Tailscale network</b>: add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and clinic login from the clinics’ network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
+</ul></li>
+<li>Clinics that enter straight into the shared project need the address (<b>Copy</b>, in the second choice above) and the password instead. In Enter, use <b>Edit sending hours</b> if clinics should send at certain times.</li>
 </ol>
 
 <h3 id="offline-entry">Working without steady internet</h3>

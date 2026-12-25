@@ -75,3 +75,10 @@ backup, the excluded cases and that the saved address contains no password.
 **Locking.** Lock only the records being sent (`SELECT ... FOR UPDATE` on
 their GlobalRecordIds) plus a short check of the form fingerprint, not whole
 tables, so people entering live on the server are not blocked.
+
+**From any network (26 December 2026, on trial).** `apps/enter/src/clinic_line.rs`
+opens an iroh line from the clinic's Enter to the base's, as Sieben Link does for
+phones. The base leads each connection to its own PostgreSQL on 127.0.0.1, but
+first reads PostgreSQL's opening message: only the clinic login and the shared
+database pass. Enter does not receive where `pg_hba.conf` says `trust`. The
+clinic file holds the base's public key (`SiebenOfflineLine`).

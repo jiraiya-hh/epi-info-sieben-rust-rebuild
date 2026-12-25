@@ -2,9 +2,11 @@
 //! an encrypted line to this computer (iroh), known by its key and not by
 //! an address. Each connection ODK Collect makes on the phone comes out here
 //! and goes to the same server as over the Wi-Fi. The other end:
-//! phone-helper/.
+//! phone-helper/. Clinics' computers come the same way, on a line of their
+//! own: clinic_line.rs.
 
 use super::server::Done;
+use crate::clinic_line::{self, Gate};
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, SecretKey, Watcher};
@@ -17,8 +19,8 @@ use tokio::net::TcpStream;
 
 /// What both ends must speak.
 pub const LINE: &[u8] = b"sieben/phones/1";
-/// Phones connected at one time.
-const PHONES: usize = 64;
+/// Phones or clinics connected at one time.
+const GUESTS: usize = 64;
 
 /// This computer's key: phones that scanned its code reach no other.
 #[derive(Clone)]
@@ -80,7 +82,7 @@ pub enum Reach {
 }
 
 impl Reach {
-	fn builder(self) -> iroh::endpoint::Builder {
+	pub fn builder(self) -> iroh::endpoint::Builder {
 		match self {
 			Reach::Internet => Endpoint::builder(presets::N0),
 			#[cfg(test)]
@@ -90,23 +92,36 @@ impl Reach {
 	}
 }
 
+/// Who may come in, and where they are led.
+#[derive(Debug, Clone)]
+pub enum Leads {
+	/// To the server ODK Collect talks to.
+	Phones(SocketAddr),
+	/// To the base's PostgreSQL.
+	Clinics(Gate),
+}
+
 /// The open line; dropping it closes it.
 pub struct Far {
 	runtime: tokio::runtime::Runtime,
 	router: Router,
-	phones: Arc<AtomicUsize>,
+	guests: Arc<AtomicUsize>,
 }
 
 impl Far {
-	/// Lead phones that know this key to `server`.
-	pub fn start(key: &Key, server: SocketAddr, reach: Reach) -> Result<Far, String> {
+	/// Lead those who know this key.
+	pub fn start(key: &Key, leads: Leads, reach: Reach) -> Result<Far, String> {
 		let runtime = tokio::runtime::Builder::new_multi_thread()
 			.worker_threads(2)
 			.enable_all()
 			.build()
 			.map_err(|e| e.to_string())?;
-		let phones = Arc::new(AtomicUsize::new(0));
-		let leads = Lead { server, phones: phones.clone() };
+		let guests = Arc::new(AtomicUsize::new(0));
+		let line = match leads {
+			Leads::Phones(_) => LINE,
+			Leads::Clinics(_) => clinic_line::LINE,
+		};
+		let lead = Lead { leads, guests: guests.clone() };
 		let router = runtime.block_on(async {
 			let endpoint = reach
 				.builder()
@@ -115,21 +130,23 @@ impl Far {
 				.map_err(|e| e.to_string())?
 				.bind()
 				.await
-				.map_err(|e| format!("Phones far away cannot be received: {e}"))?;
-			Ok::<Router, String>(Router::builder(endpoint).accept(LINE, leads).spawn())
+				.map_err(|e| {
+					format!("Nobody can come in from other networks: {e}")
+				})?;
+			Ok::<Router, String>(Router::builder(endpoint).accept(line, lead).spawn())
 		})?;
-		Ok(Far { runtime, router, phones })
+		Ok(Far { runtime, router, guests })
 	}
 
-	/// Whether phones on other networks can find this computer now.
+	/// Whether others on other networks can find this computer now.
 	pub fn online(&self) -> bool {
 		let mut status = self.router.endpoint().home_relay_status();
 		status.get().iter().any(|relay| relay.is_connected())
 	}
 
-	/// Phones connected now.
-	pub fn phones(&self) -> usize {
-		self.phones.load(Ordering::Relaxed)
+	/// Phones or clinics connected now.
+	pub fn guests(&self) -> usize {
+		self.guests.load(Ordering::Relaxed)
 	}
 }
 
@@ -140,30 +157,35 @@ impl Drop for Far {
 			tokio::time::timeout(Duration::from_secs(1), closing).await
 		});
 		if let Ok(Err(e)) = closed {
-			eprintln!("The line to phones closed with an error: {e}");
+			eprintln!("The line to others closed with an error: {e}");
 		}
 	}
 }
 
-/// Leads each stream of a phone to the server.
+/// Leads each stream of a guest to its server.
 #[derive(Debug)]
 struct Lead {
-	server: SocketAddr,
-	phones: Arc<AtomicUsize>,
+	leads: Leads,
+	guests: Arc<AtomicUsize>,
 }
 
 impl ProtocolHandler for Lead {
-	async fn accept(&self, phone: Connection) -> Result<(), AcceptError> {
-		let before = self.phones.fetch_add(1, Ordering::Relaxed);
-		let _done = Done(&self.phones);
-		if before >= PHONES {
-			eprintln!("A phone was sent away: {PHONES} are connected already");
-			phone.close(1u32.into(), b"busy");
+	async fn accept(&self, guest: Connection) -> Result<(), AcceptError> {
+		let before = self.guests.fetch_add(1, Ordering::Relaxed);
+		let _done = Done(&self.guests);
+		if before >= GUESTS {
+			eprintln!("A guest was sent away: {GUESTS} are connected already");
+			guest.close(1u32.into(), b"busy");
 			return Ok(());
 		}
-		// ends when the phone has gone
-		while let Ok((send, recv)) = phone.accept_bi().await {
-			tokio::spawn(lead(self.server, send, recv));
+		// ends when the guest has gone
+		while let Ok((send, recv)) = guest.accept_bi().await {
+			match &self.leads {
+				Leads::Phones(server) => tokio::spawn(lead(*server, send, recv)),
+				Leads::Clinics(gate) => {
+					tokio::spawn(gate.clone().admit(send, recv))
+				}
+			};
 		}
 		Ok(())
 	}
@@ -218,9 +240,9 @@ mod tests {
 	#[test]
 	fn receiving_can_stop_and_start_again_at_once() {
 		let key = Key::new();
-		let server = ([127, 0, 0, 1], 9).into();
+		let server = Leads::Phones(([127, 0, 0, 1], 9).into());
 		for _ in 0..5 {
-			let far = Far::start(&key, server, Reach::Here);
+			let far = Far::start(&key, server.clone(), Reach::Here);
 			assert!(far.is_ok(), "{:?}", far.err());
 		}
 	}
@@ -237,7 +259,7 @@ mod tests {
 			stream.write_all(&asked).unwrap();
 		});
 		let key = Key::read(KEY).unwrap();
-		let far = Far::start(&key, address, Reach::Here).unwrap();
+		let far = Far::start(&key, Leads::Phones(address), Reach::Here).unwrap();
 		let question = vec![7u8; 300_000];
 		let answer = far.runtime.block_on(async {
 			let phone = Endpoint::builder(presets::Minimal)
@@ -253,7 +275,7 @@ mod tests {
 			recv.read_to_end(1_000_000).await.unwrap()
 		});
 		assert_eq!(answer, question);
-		assert_eq!(far.phones(), 1);
+		assert_eq!(far.guests(), 1);
 		answering.join().unwrap();
 	}
 }

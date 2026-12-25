@@ -188,6 +188,13 @@ impl Project {
 		.map(Some)
 	}
 
+	/// The clinics' login and the database they use, for a base.
+	pub fn clinic_sign_in(&self) -> Result<Option<(String, String)>, DataError> {
+		let Some(clinic) = clinic_role(&self.db)? else { return Ok(None) };
+		let database = self.db.value("SELECT current_database()::text", &[])?;
+		Ok(Some((clinic, database.text().unwrap_or_default())))
+	}
+
 	/// Sign in as the clinics do, so a mistyped password is found at the base
 	/// and not at every clinic.
 	pub fn check_clinic_password(&self, password: &str) -> Result<(), DataError> {
@@ -199,6 +206,8 @@ impl Project {
 		if !is_local_host(host) {
 			return Ok(());
 		}
+		// "localhost" may mean two places with two rules; clinics come here
+		let host = if host.eq_ignore_ascii_case("localhost") { "127.0.0.1" } else { host };
 		let clinic = config(&clinic.address)?;
 		let url = address(
 			host,
@@ -247,6 +256,16 @@ fn escaped(value: &str) -> String {
 fn address(host: &str, port: u16, user: &str, database: &str) -> String {
 	let host = if host.contains(':') { format!("[{host}]") } else { host.to_owned() };
 	format!("postgresql://{}@{host}:{port}/{}", escaped(user), escaped(database))
+}
+
+/// The same sign-in and database, reached at a port of this computer. The
+/// line there is encrypted by itself.
+pub(super) fn address_through(base: &str, port: u16) -> Result<String, DataError> {
+	let base = config(base)?;
+	let (user, database) = (base.get_user(), base.get_dbname());
+	let url =
+		address("127.0.0.1", port, user.unwrap_or_default(), database.unwrap_or_default());
+	Ok(format!("{url}?sslmode=disable"))
 }
 
 fn base_address(

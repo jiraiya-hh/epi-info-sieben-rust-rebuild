@@ -2,12 +2,15 @@ mod clinic_file;
 mod conflicts;
 
 use super::{record_import, tr, App};
+use crate::clinic_line::ClinicLine;
+use crate::phone::far::Reach;
 use eframe::egui;
 use epi_data::project::offline::{
 	LocalCopy, OfflineSource, OfflineStatus, SendOutcome, SendPreview,
 };
 use epi_data::DataError;
 use std::path::Path;
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Default)]
 pub struct Offline {
@@ -20,6 +23,18 @@ pub struct Offline {
 	password: String,
 	unreachable: bool,
 	message: String,
+	/// How to find the base from any network, when the clinic file says so.
+	line_words: Option<String>,
+	line: Option<ClinicLine>,
+	/// The base is being looked for, and what follows.
+	looking: Option<(Receiver<Result<ClinicLine, String>>, Next)>,
+}
+
+/// What waits for the line to the base.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Next {
+	Preview,
+	Update,
 }
 
 enum Dialog {
@@ -67,6 +82,12 @@ impl App {
 			Ok(source) => self.offline.source = source,
 			Err(error) => self.offline.message = error.to_string(),
 		}
+		if self.offline.source.is_some() && self.offline.line_words.is_none() {
+			match entry.project.offline_line() {
+				Ok(words) => self.offline.line_words = words,
+				Err(error) => self.offline.message = error.to_string(),
+			}
+		}
 		if self.offline.source.is_some() && self.offline.password.is_empty() {
 			match entry.project.offline_password() {
 				Ok(password) => {
@@ -106,17 +127,19 @@ impl App {
 		}
 		let count = self.offline.counts.pending;
 		let changed = entry.changed();
+		let looking = self.offline.looking.is_some();
 		ui.horizontal_wrapped(|ui| {
 			ui.label(with_count("{count} records not sent yet", count));
 			if ui.add_enabled(
-				count != 0 || changed,
+				!looking && (count != 0 || changed),
 				egui::Button::new(tr("Send to the server")),
 			)
 			.clicked()
 			{
 				self.preview_offline_send();
 			}
-			if ui.small_button(tr("Update the local form")).clicked() {
+			let update = egui::Button::new(tr("Update the local form")).small();
+			if ui.add_enabled(!looking, update).clicked() {
 				self.offline.dialog = Some(Dialog::Update);
 			}
 			if let Some(hours) = self
@@ -135,7 +158,14 @@ impl App {
 				));
 			}
 		});
-		if self.offline.unreachable {
+		if looking {
+			ui.horizontal(|ui| {
+				ui.spinner();
+				ui.label(tr("Looking for the base…"));
+			});
+		} else if self.offline.unreachable && self.offline.line_words.is_some() {
+			ui.label(with_count("The base was not found. Does this computer have internet, and is the shared project open and receiving at the base? Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
+		} else if self.offline.unreachable {
 			ui.label(with_count("The server isn't reachable now. Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
 		} else if !self.offline.message.is_empty() {
 			ui.label(&self.offline.message);
@@ -144,6 +174,7 @@ impl App {
 
 	/// The open window about working offline, and what follows from its answer.
 	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
+		self.check_line(ctx);
 		let Some(mut dialog) = self.offline.dialog.take() else { return };
 		if let Dialog::Conflicts(reports) = &mut dialog {
 			let modal = egui::Modal::new(egui::Id::unique("offline-conflicts"))
@@ -271,8 +302,59 @@ impl App {
 		}
 	}
 
+	/// True when the base can be asked now: by its address, or through the
+	/// open line. Otherwise the line is opened beside, and `next` follows.
+	fn line_is_ready(&mut self, next: Next) -> bool {
+		let Some(entry) = &self.entry else { return false };
+		let Some(words) = self.offline.line_words.clone() else { return true };
+		if let Some(line) = self.offline.line.as_ref().filter(|line| line.is_open()) {
+			entry.project.send_through(Some(line.port()));
+			return true;
+		}
+		self.offline.line = None;
+		let (tell, told) = std::sync::mpsc::channel();
+		std::thread::spawn(move || {
+			// nobody listens when the project was closed meanwhile
+			tell.send(ClinicLine::open(&words, Reach::Internet)).unwrap_or_default();
+		});
+		self.offline.unreachable = false;
+		self.offline.message.clear();
+		self.offline.looking = Some((told, next));
+		false
+	}
+
+	/// Has the base been found? Then go on with what waited for it.
+	fn check_line(&mut self, ctx: &egui::Context) {
+		let Some((told, next)) = &self.offline.looking else { return };
+		let next = *next;
+		let found = match told.try_recv() {
+			Err(TryRecvError::Empty) => {
+				ctx.request_repaint_after(std::time::Duration::from_millis(200));
+				return;
+			}
+			Ok(found) => found,
+			Err(e) => Err(e.to_string()),
+		};
+		self.offline.looking = None;
+		match found {
+			Ok(line) => self.offline.line = Some(line),
+			Err(why) => {
+				eprintln!("The base was not found: {why}");
+				self.offline.unreachable = true;
+				return;
+			}
+		}
+		match next {
+			Next::Preview => self.preview_offline_send(),
+			Next::Update => self.update_offline_form(),
+		}
+	}
+
 	fn preview_offline_send(&mut self) {
 		if self.ask_clinic_name() || !self.save_current() {
+			return;
+		}
+		if !self.line_is_ready(Next::Preview) {
 			return;
 		}
 		let Some(entry) = &self.entry else { return };
@@ -285,7 +367,9 @@ impl App {
 
 	/// Preview and send, as the two buttons do.
 	#[cfg(test)]
-	pub(super) fn send_for_test(&mut self) {
+	pub(super) fn send_for_test(&mut self, words: &str) {
+		assert_eq!(self.offline.line_words.as_deref(), Some(words));
+		self.offline.line = Some(ClinicLine::open(words, Reach::Here).unwrap());
 		self.preview_offline_send();
 		let Some(Dialog::Preview(preview)) = self.offline.dialog.take() else {
 			panic!("no preview: {}", self.offline.message)
@@ -295,7 +379,7 @@ impl App {
 	}
 
 	fn update_offline_form(&mut self) {
-		if !self.save_current() {
+		if !self.save_current() || !self.line_is_ready(Next::Update) {
 			return;
 		}
 		let backup = record_import::backup_path(
