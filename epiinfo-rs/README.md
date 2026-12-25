@@ -20,6 +20,16 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.6.1 (draft)
+
+**Fixed**
+- Dashboard and Create Maps stopped with an error on any heading that has a
+  space, a sign or two lines in one cell, such as `GPS Lat` or `Weight [kg]`.
+  They work now, on every card. No earlier result was wrong: the card did not
+  run.
+- A heading on two lines in one cell becomes one line: `GPS Lat`.
+- Create Maps finds pairs such as `GPS Lat` and `GPS Long` by itself.
+
 ## Release notes for 0.6.0
 
 A real map: it fills the window, and you can move it, zoom it and point at

@@ -6,7 +6,7 @@
 //! bottom, then left to right). The rest are listed by name and place, so
 //! whoever owns the report can see what still needs rebuilding.
 
-use crate::model::{Card, Dashboard, How, Kind, Place, Recode};
+use crate::model::{names_text, Card, Dashboard, How, Kind, Place, Recode};
 use roxmltree::Node;
 use std::path::Path;
 
@@ -256,7 +256,14 @@ fn cards(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Ve
 			let vars = if many.is_empty() { vec![main] } else { many };
 			vars.iter()
 				.filter(|v| !v.is_empty())
-				.map(|v| card(Kind::Frequency, v, "", ""))
+				.map(|v| {
+					card(
+						Kind::Frequency,
+						&names_text(std::slice::from_ref(v)),
+						"",
+						"",
+					)
+				})
 				.collect()
 		}
 		"CrosstabControl" => {
@@ -287,7 +294,7 @@ fn cards(g: Node, groups: &std::collections::HashMap<String, Vec<String>>) -> Ve
 					)
 				})
 				.collect();
-			vec![card(Kind::List, &vars.join(" "), "", "")]
+			vec![card(Kind::List, &names_text(&vars), "", "")]
 		}
 		"ChartControl" => {
 			let chart = match text(g, "chartType").as_str() {

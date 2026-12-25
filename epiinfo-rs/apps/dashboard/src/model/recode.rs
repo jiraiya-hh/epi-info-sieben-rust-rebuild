@@ -105,9 +105,6 @@ impl Recode {
 
 	/// What still has to be filled in before the ranges can be used.
 	pub(super) fn range_problem(&self) -> Option<String> {
-		if parse_expr_name(self.source.trim()).is_err() {
-			return Some("choose the variable to recode".into());
-		}
 		if self.source.trim().is_empty() {
 			return Some("choose the variable to recode".into());
 		}
@@ -172,7 +169,7 @@ impl Recode {
 
 	/// The Analysis statements (with the settings line first).
 	pub fn statements(&self) -> String {
-		let (name, src) = (self.name.trim(), self.source.trim());
+		let (name, src) = (self.name.trim(), name_or_none(self.source.trim()));
 		let mut o = format!("{RECODE_MARK}{}\n", self.to_json());
 		if self.how == How::Clusters {
 			o.push_str(&self.clusters.statement(name));

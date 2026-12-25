@@ -13,7 +13,7 @@ use store::{restore_filter, select};
 
 use epi_analysis::program::interp::ReadPreview;
 use epi_analysis::program::{
-	parse, LogisticSpec, MapAreasSpec, MapPointsSpec, Session, Stmt, TablesSpec,
+	name_ref, parse, LogisticSpec, MapAreasSpec, MapPointsSpec, Session, Stmt, TablesSpec,
 };
 use epi_data::{ColumnData, Date};
 use std::path::{Path, PathBuf};
@@ -276,12 +276,55 @@ impl Dashboard {
 	}
 }
 
+/// A name as the command writes it; nothing when none was chosen.
+fn name_or_none(name: &str) -> String {
+	if name.is_empty() {
+		String::new()
+	} else {
+		name_ref(name)
+	}
+}
+
+/// Names as a command lists them. `*` and `Q*` are patterns, not names.
+pub fn names_text(names: &[String]) -> String {
+	let text = |n: &String| if n.contains('*') { n.clone() } else { name_ref(n) };
+	names.iter().map(text).collect::<Vec<_>>().join(" ")
+}
+
+/// The words of a list of names, for reading: `AGE [First Name]` gives AGE and
+/// First Name.
+pub fn names_in(text: &str) -> Vec<String> {
+	let mut words = vec![String::new()];
+	let mut open = 0;
+	for c in text.chars() {
+		match c {
+			'[' if open == 0 => open = 1,
+			']' if open == 1 => open = 0,
+			c if c.is_whitespace() && open == 0 => words.push(String::new()),
+			c => {
+				open += i32::from(c == '[') - i32::from(c == ']');
+				words.last_mut().expect("starts with one").push(c);
+			}
+		}
+	}
+	words.retain(|w| !w.is_empty());
+	words
+}
+
 /// Regression terms as typed: AGE (GROUP) VANILLA*SEX.
 fn terms_text(terms: &[epi_analysis::TermSpec]) -> String {
 	terms.iter()
 		.map(|t| {
 			t.vars.iter()
-				.map(|(v, cat)| if *cat { format!("({v})") } else { v.clone() })
+				.map(
+					|(v, cat)| {
+						if *cat {
+							format!("({})", name_ref(v))
+						} else {
+							name_ref(v)
+						}
+					},
+				)
 				.collect::<Vec<_>>()
 				.join("*")
 		})
@@ -334,8 +377,8 @@ impl Nearest {
 		}
 		o.push_str(&format!(
 			" = {} {} :: {{{}}}",
-			self.lat.trim(),
-			self.lon.trim(),
+			name_ref(self.lat.trim()),
+			name_ref(self.lon.trim()),
 			self.file.trim()
 		));
 		if !self.name_field.trim().is_empty() {
@@ -363,9 +406,9 @@ impl ClusterFields {
 	fn statement(&self, name: &str) -> String {
 		format!(
 			"CLUSTERS {name} = {} {} {} KM={} DAYS={} MINCASES={}\n",
-			self.lat.trim(),
-			self.lon.trim(),
-			self.date.trim(),
+			name_ref(self.lat.trim()),
+			name_ref(self.lon.trim()),
+			name_ref(self.date.trim()),
 			self.km,
 			self.days,
 			self.min_cases
@@ -472,15 +515,6 @@ const RESERVED: &[&str] = &[
 	"SYSTEMTIME",
 ];
 
-/// A plain variable name (no spaces, not empty).
-fn parse_expr_name(n: &str) -> Result<(), ()> {
-	if !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_') {
-		Ok(())
-	} else {
-		Err(())
-	}
-}
-
 /// The line above a card's own SELECT in a saved dashboard.
 const CARD_FILTER_MARK: &str = "* For the next card only:";
 
@@ -535,6 +569,8 @@ pub fn base_of(file: &str) -> PathBuf {
 	p.parent().map(Path::to_path_buf).unwrap_or_default()
 }
 
+#[cfg(test)]
+mod name_tests;
 #[cfg(test)]
 mod tests;
 

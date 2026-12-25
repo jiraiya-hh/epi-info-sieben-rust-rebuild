@@ -124,14 +124,10 @@ fn binary_like(k: &str) -> bool {
 
 /// A variable name as the command language needs it: `[With Spaces]`.
 pub fn q(name: &str) -> String {
-	if !name.is_empty()
-		&& name.chars().all(|c| c.is_alphanumeric() || c == '_')
-		&& !name.starts_with(|c: char| c.is_ascii_digit())
-	{
-		name.to_string()
-	} else {
-		format!("[{name}]")
+	if name.is_empty() {
+		return "[]".into();
 	}
+	epi_analysis::program::name_ref(name)
 }
 
 impl ReadD {

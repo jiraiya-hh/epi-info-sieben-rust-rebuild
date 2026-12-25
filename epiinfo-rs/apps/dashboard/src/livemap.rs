@@ -306,6 +306,12 @@ impl LiveMap {
 		}
 	}
 
+	/// Whether a picture is still being made.
+	#[cfg(test)]
+	pub fn is_drawing(&self) -> bool {
+		self.drawing.is_some()
+	}
+
 	/// The part shown as a PNG file, in light colours for paper.
 	pub fn save_picture(&self, file: &std::path::Path) -> Result<(), String> {
 		let (Some((_, chart)), Some((key, _))) = (&self.chart, &self.shown) else {
@@ -326,10 +332,32 @@ pub(super) fn coordinates(vars: &[String]) -> Option<(String, String)> {
 			.or_else(|| vars.iter().find(|v| v.to_lowercase().contains(long)))
 			.cloned()
 	};
-	Some((
-		find("latitude", &["latitude", "lat"])?,
-		find("longitude", &["longitude", "lon", "long", "lng"])?,
-	))
+	find("latitude", &["latitude", "lat"])
+		.zip(find("longitude", &["longitude", "lon", "long", "lng"]))
+		.or_else(|| coordinate_pair(vars))
+}
+
+/// Two names that differ only in the word: `GPS Lat` and `GPS Long`.
+fn coordinate_pair(vars: &[String]) -> Option<(String, String)> {
+	let words = |name: &str| -> Vec<String> {
+		name.to_lowercase()
+			.split(|c: char| !c.is_alphanumeric())
+			.map(String::from)
+			.collect()
+	};
+	vars.iter().find_map(|lat| {
+		let lat_words = words(lat);
+		let at = lat_words.iter().position(|w| w == "lat")?;
+		let lon = vars.iter().find(|v| {
+			let mut other = words(v);
+			other.get(at).is_some_and(|w| ["lon", "long", "lng"].contains(&w.as_str()))
+				&& {
+					other[at] = "lat".into();
+					other == lat_words
+				}
+		})?;
+		Some((lat.clone(), lon.clone()))
+	})
 }
 
 impl App {
@@ -556,7 +584,12 @@ mod tests {
 			found(&["GPSLatitude", "GPSLongitude"]),
 			Some(("GPSLatitude".into(), "GPSLongitude".into()))
 		);
+		assert_eq!(
+			found(&["How long ill", "GPS Lat", "gps_long"]),
+			Some(("GPS Lat".into(), "gps_long".into()))
+		);
 		// "Plate" and "LengthOfStay" are not coordinates
 		assert_eq!(found(&["Plate", "LengthOfStay", "Latency"]), None);
+		assert_eq!(found(&["GPS Lat", "How long ill"]), None);
 	}
 }

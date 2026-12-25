@@ -25,3 +25,15 @@ mod delete;
 mod reshape;
 
 pub mod tidy;
+
+/// A variable's name as a program writes it: `[With Spaces]` when it is more
+/// than letters, digits and underscores.
+pub fn name_ref(name: &str) -> String {
+	let plain = name.chars().all(|c| c.is_alphanumeric() || c == '_')
+		&& !name.starts_with(|c: char| c.is_ascii_digit());
+	if plain {
+		name.to_string()
+	} else {
+		format!("[{name}]")
+	}
+}

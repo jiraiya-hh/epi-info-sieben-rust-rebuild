@@ -133,9 +133,22 @@ pub(crate) fn usable<T>(
 	})
 }
 
-/// Give a repeated heading its own name (Type, Type_2, Type_3). Columns are
+/// A heading on one line: a line break inside the cell becomes a space, so the
+/// name can be typed and fits in a command and in a table.
+pub fn one_line(name: &str) -> String {
+	if name.contains(['\n', '\r']) {
+		name.split_whitespace().collect::<Vec<_>>().join(" ")
+	} else {
+		name.to_string()
+	}
+}
+
+/// Put each heading on one line, and give a repeated one its own name (Type, Type_2, Type_3). Columns are
 /// found by name, so without this every one would show the first one's values.
 pub(crate) fn name_repeats(mut data: Dataset) -> Dataset {
+	for column in &mut data.columns {
+		column.name = one_line(&column.name);
+	}
 	let mut used: std::collections::HashSet<String> =
 		data.columns.iter().map(|c| c.name.to_lowercase()).collect();
 	let mut seen = std::collections::HashSet::new();

@@ -478,7 +478,11 @@ pub(super) fn edit_card(
 		match c.kind {
 			Kind::Frequency => {
 				ui.label(tr("Variable"));
-				changed |= pick(ui, (i, "a"), &mut c.a, vars, false);
+				let mut name = model::names_in(&c.a).join(" ");
+				if pick(ui, (i, "a"), &mut name, vars, false) {
+					c.a = model::names_text(&[name]);
+					changed = true;
+				}
 				ui.end_row();
 			}
 			Kind::CombinedFrequency | Kind::Rates | Kind::Aberration => {
@@ -531,6 +535,7 @@ pub(super) fn edit_card(
 					changed |= r.lost_focus();
 					let mut add = String::new();
 					if pick(ui, (i, "addx"), &mut add, vars, false) {
+						let add = model::names_text(&[add]);
 						c.b = format!("{} {add}", c.b.trim())
 							.trim()
 							.to_string();
@@ -548,6 +553,7 @@ pub(super) fn edit_card(
 					changed |= r.lost_focus();
 					let mut add = String::new();
 					if pick(ui, (i, "add"), &mut add, vars, false) {
+						let add = model::names_text(&[add]);
 						c.a = format!("{} {add}", c.a.trim())
 							.trim()
 							.to_string();

@@ -140,3 +140,15 @@ fn excel_rows_are_read_from_the_chosen_row() {
 	);
 	assert!(open_from(&path, None, 9).is_err());
 }
+
+#[test]
+fn a_heading_on_two_lines_becomes_one_line() {
+	let dir = tempfile::tempdir().unwrap();
+	let file = dir.path().join("a.csv");
+	std::fs::write(&file, "\"GPS\nLat\",\"GPS\r\nLong\",Two  spaces,\"GPS\n Lat\"\n1,2,3,4\n")
+		.unwrap();
+	let data = epi_data::open::open(&file, None).unwrap();
+	let names: Vec<_> = data.columns.iter().map(|c| c.name.as_str()).collect();
+	assert_eq!(names[..3], ["GPS Lat", "GPS Long", "Two  spaces"]);
+	assert_ne!(names[3], "GPS Lat");
+}

@@ -164,3 +164,20 @@ fn parses_typeout_formatting_options() {
 		matches!(&p[5].stmt, Stmt::TypeoutFile { path, style } if path == "note.txt" && effects(style) == ["ITALIC"] && style.color.as_deref() == Some("BLUE") && style.size.as_deref() == Some("-1"))
 	);
 }
+
+#[test]
+fn a_name_in_brackets_may_have_brackets_or_a_line_break() {
+	let names = |source: &str| match &parse(source).unwrap()[0].stmt {
+		Stmt::List { vars, .. } => vars.clone(),
+		other => panic!("{other:?}"),
+	};
+	assert_eq!(
+		names("LIST [Weight [kg]] [First Name] AGE"),
+		["Weight [kg]", "First Name", "AGE"]
+	);
+	assert_eq!(names("LIST [GPS\nLat]"), ["GPS Lat"]);
+	assert_eq!(names("LIST [a[b] AGE"), ["a[b", "AGE"]);
+	for name in ["AGE", "GPS Lat", "Weight [kg]", "2nd dose", "Tested Yr."] {
+		assert_eq!(names(&format!("LIST {}", crate::program::name_ref(name))), [name]);
+	}
+}

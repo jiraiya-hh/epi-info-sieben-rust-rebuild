@@ -273,10 +273,11 @@ fn big_map(csv: &str) -> (tempfile::TempDir, App) {
 	(dir, app)
 }
 
-/// Draw the window a few times, long enough for the picture to be ready.
+/// Draw the window until its map is ready, or a few times when it has none. A
+/// busy computer may need many seconds for the first picture.
 fn frames(app: &mut App) {
 	let ctx = egui::Context::default();
-	for _ in 0..200 {
+	for frame in 0..6000 {
 		let input = egui::RawInput {
 			screen_rect: Some(egui::Rect::from_min_size(
 				egui::Pos2::ZERO,
@@ -291,6 +292,10 @@ fn frames(app: &mut App) {
 		drawn.textures_delta.clear(); // there is no screen to give them to
 		if app.dirty {
 			app.refresh();
+		}
+		let waiting = app.live.as_ref().is_some_and(LiveMap::is_drawing);
+		if frame > 20 && !waiting {
+			break;
 		}
 		std::thread::sleep(Duration::from_millis(10));
 	}

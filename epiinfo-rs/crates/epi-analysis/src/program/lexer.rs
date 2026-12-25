@@ -135,6 +135,26 @@ impl Lexer<'_> {
 		Ok(text)
 	}
 
+	/// The name in [ ], which may hold a pair of its own: [Weight [kg]]. An
+	/// older program may have a line break in it, as the file's heading had.
+	fn name_in_brackets(&mut self) -> Result<String, LexError> {
+		let mut open = 0;
+		let line = self.chars[self.i..].iter().take_while(|c| **c != '\n');
+		let pair = line.enumerate().find_map(|(at, c)| {
+			open += i32::from(*c == '[') - i32::from(*c == ']');
+			(open == 0).then_some(at)
+		});
+		if let Some(end) = pair {
+			self.i += 1;
+			let name = self.take(end - 1);
+			self.i += 1;
+			return Ok(name);
+		}
+		let name = self.enclosed(']', "a [name] is not closed")?;
+		self.line += name.matches('\n').count();
+		Ok(epi_data::heading::one_line(&name))
+	}
+
 	/// End the statement, unless it is empty.
 	fn end_statement(&mut self) {
 		if self.out.last().is_some_and(|t| t.tok != Tok::Newline) {
@@ -205,7 +225,7 @@ impl Lexer<'_> {
 			let url = self.take(len);
 			self.push(Tok::Url(url));
 		} else if c == '[' {
-			let name = self.enclosed(']', "a [name] is not closed")?;
+			let name = self.name_in_brackets()?;
 			self.push(Tok::Ident(name));
 		} else if c.is_alphabetic() || c == '_' {
 			let len = self.count(0, |c| c.is_alphanumeric() || c == '_' || c == '.');

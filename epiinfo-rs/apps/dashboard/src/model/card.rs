@@ -58,7 +58,7 @@ impl Card {
 	pub(super) fn base_title(&self) -> String {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		match self.kind {
-			Kind::Frequency => format!("Frequency of {a}"),
+			Kind::Frequency => format!("Frequency of {}", names_in(a).join(" ")),
 			Kind::CombinedFrequency => "Combined frequency".into(),
 			Kind::Rates if self.surveillance.group.is_empty() => "Rates".into(),
 			Kind::Rates => format!("Rates by {}", self.surveillance.group),
@@ -93,14 +93,12 @@ impl Card {
 			}
 			Kind::Map if self.agg == "COUNT" => format!("Records by {b}"),
 			Kind::Map => format!("{} of {a} by {b}", self.agg),
-			Kind::Logistic => format!(
-				"Logistic regression of {a} on {}",
-				b.split_whitespace().collect::<Vec<_>>().join(", ")
-			),
-			Kind::Linear => format!(
-				"Linear regression of {a} on {}",
-				b.split_whitespace().collect::<Vec<_>>().join(", ")
-			),
+			Kind::Logistic => {
+				format!("Logistic regression of {a} on {}", names_in(b).join(", "))
+			}
+			Kind::Linear => {
+				format!("Linear regression of {a} on {}", names_in(b).join(", "))
+			}
 		}
 	}
 
@@ -203,9 +201,9 @@ impl Card {
 		let (a, b) = (self.a.trim(), self.b.trim());
 		let (file, c) = (self.file.trim(), self.c.trim());
 		let mut command = if self.chart == "Points" {
-			let mut m = format!("MAP POINTS {a} {b}");
+			let mut m = format!("MAP POINTS {} {}", name_ref(a), name_ref(b));
 			if !c.is_empty() {
-				m.push_str(&format!(" * {c}"));
+				m.push_str(&format!(" * {}", name_ref(c)));
 			}
 			if !file.is_empty() {
 				m.push_str(&format!(" :: {{{file}}}"));
@@ -236,11 +234,15 @@ impl Card {
 			};
 			let layer = match (self.lat.trim(), self.lon.trim()) {
 				(la, lo) if !la.is_empty() && !lo.is_empty() => {
-					let mut layer = format!(" POINTS {la} {lo}");
+					let mut layer = format!(
+						" POINTS {} {}",
+						name_ref(la),
+						name_ref(lo)
+					);
 					if !self.point_group.trim().is_empty() {
 						layer.push_str(&format!(
 							" * {}",
-							self.point_group.trim()
+							name_ref(self.point_group.trim())
 						));
 					}
 					layer
@@ -255,7 +257,9 @@ impl Card {
 				String::new()
 			};
 			format!(
-				"MAP {agg}({a}) {b} :: {{{file}}} : {c}{layer}{}{dot}",
+				"MAP {agg}({}) {} :: {{{file}}} : {c}{layer}{}{dot}",
+				name_ref(a),
+				name_ref(b),
 				if self.background { " BACKGROUND=STREETS" } else { "" }
 			)
 		};
@@ -291,16 +295,17 @@ impl Card {
 
 	/// The Analysis command.
 	pub fn command(&self) -> String {
-		let (a, b) = (self.a.trim(), self.b.trim());
+		let (names, terms) = (self.a.trim(), self.b.trim());
+		let (a, b) = (name_or_none(names), name_or_none(terms));
 		match self.kind {
-			Kind::Frequency => format!("FREQ {a}"),
+			Kind::Frequency => format!("FREQ {names}"),
 			Kind::CombinedFrequency | Kind::Rates | Kind::Aberration => String::new(),
 			Kind::Table => format!("TABLES {a} {b}"),
 			Kind::Means if b.is_empty() => format!("MEANS {a}"),
 			Kind::Means => format!("MEANS {a} {b}"),
-			Kind::List => format!("LIST {a}"),
-			Kind::Logistic => format!("LOGISTIC {a} = {b}"),
-			Kind::Linear => format!("REGRESS {a} = {b}"),
+			Kind::List => format!("LIST {names}"),
+			Kind::Logistic => format!("LOGISTIC {a} = {terms}"),
+			Kind::Linear => format!("REGRESS {a} = {terms}"),
 			Kind::Map => self.map_command(),
 			Kind::Chart => {
 				if self.chart == "Growth chart" {
@@ -309,9 +314,9 @@ impl Card {
 					)
 					.is_some()
 					{
-						self.c.as_str()
+						name_or_none(self.c.trim())
 					} else {
-						""
+						String::new()
 					};
 					let mut command = format!(
 						"GRAPH {a} {b} {size} GRAPHTYPE=\"Growth chart\""
@@ -394,7 +399,7 @@ impl Card {
 
 	/// Add this playback step to the card's own filter, leaving the saved filter intact.
 	pub(crate) fn time_filter(&self, start: Date) -> String {
-		let field = self.time_field.trim();
+		let field = name_ref(self.time_field.trim());
 		let end = self.next_period(start);
 		let upper = format!("{field} < TXTTODATE(\"{end}\")");
 		let time = if self.time_cumulative {
@@ -457,7 +462,7 @@ impl Card {
 	pub(super) fn from_stmt(s: &Stmt) -> Option<Card> {
 		Some(match s {
 			Stmt::Freq { vars, .. } => {
-				Card { a: vars.join(" "), ..Card::new(Kind::Frequency) }
+				Card { a: names_text(vars), ..Card::new(Kind::Frequency) }
 			}
 			Stmt::Tables(TablesSpec { exposure, outcome, .. }) => Card {
 				a: exposure.clone(),
@@ -470,7 +475,7 @@ impl Card {
 				..Card::new(Kind::Means)
 			},
 			Stmt::List { vars, .. } => {
-				Card { a: vars.join(" "), ..Card::new(Kind::List) }
+				Card { a: names_text(vars), ..Card::new(Kind::List) }
 			}
 			Stmt::MapAreas(m) => Card::from_map_areas(m),
 			Stmt::MapPoints(MapPointsSpec {
