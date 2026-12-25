@@ -19,6 +19,8 @@ pub struct Phones {
 	addresses: Vec<IpAddr>,
 	address: String,
 	settings: Settings,
+	/// Start at once, without the button (`--receive`).
+	pub start_now: bool,
 	server: Option<PhoneServer>,
 	code: Option<egui::TextureHandle>,
 	error: Option<String>,
@@ -134,6 +136,7 @@ impl Phones {
 			addresses,
 			address,
 			settings,
+			start_now: false,
 			server: None,
 			code: None,
 			error: None,
@@ -423,7 +426,8 @@ impl App {
 		let Some(phones) = &mut self.phones else { return };
 		let came = phones.take_events();
 		let running = phones.server.is_some();
-		let (mut start, mut close) = (false, false);
+		let mut start = std::mem::take(&mut phones.start_now);
+		let mut close = false;
 		let title = format!("{}: {}", tr("Collect with phones"), phones.target.form);
 		egui::Window::new(title)
 			.id(egui::Id::unique("collect-with-phones"))
@@ -447,7 +451,7 @@ impl App {
 					if running {
 						close = ui.button(tr("Stop receiving")).clicked();
 					} else {
-						start = ui.button(tr("Start receiving")).clicked();
+						start |= ui.button(tr("Start receiving")).clicked();
 						close = ui.button(tr("Cancel")).clicked();
 					}
 				});

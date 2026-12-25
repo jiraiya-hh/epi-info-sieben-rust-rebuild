@@ -943,6 +943,8 @@ struct Args {
 	demo: bool,
 	/// `--phones`: Collect with phones open.
 	phones: bool,
+	/// `--receive`: and receiving at once.
+	receive: bool,
 	/// `--import old.mdb`: bring an Epi Info 7 project in, as Import does.
 	import: Option<String>,
 	/// `--select A,B`: those fields selected on the canvas.
@@ -973,6 +975,7 @@ impl Args {
 				"--select" => o.select = args.next(),
 				"--demo" => o.demo = true,
 				"--phones" => o.phones = true,
+				"--receive" => (o.phones, o.receive) = (true, true),
 				"--format" => o.format = args.next(),
 				"--preview-to" => o.preview_to = args.next(),
 				"--preview-import" => o.preview_import = args.next(),
@@ -1019,6 +1022,9 @@ impl Args {
 		open_check_code(&mut app, self.check_code);
 		if self.phones {
 			app.open_phones();
+			if let Some(phones) = &mut app.phones {
+				phones.start_now = self.receive;
+			}
 		}
 		screenshot_state(
 			&mut app,
