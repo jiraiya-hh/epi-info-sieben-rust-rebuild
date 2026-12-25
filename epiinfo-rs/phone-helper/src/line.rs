@@ -46,15 +46,30 @@ enum State {
 	Failed(String),
 }
 
+/// A computer, and what listens for Collect; nothing when its port was taken.
+type Known = (Arc<Open>, Option<JoinHandle<()>>);
+
 /// All lines while the app runs; dropping it closes them.
 pub struct Link {
 	runtime: tokio::runtime::Runtime,
 	endpoint: Endpoint,
-	open: Mutex<Vec<(Arc<Open>, JoinHandle<()>)>>,
+	open: Mutex<Vec<Known>>,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 	m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Reach {
+	fn builder(self) -> iroh::endpoint::Builder {
+		match self {
+			Reach::Internet => Endpoint::builder(presets::N0),
+			Reach::Relay => Endpoint::builder(presets::N0).clear_ip_transports(),
+			Reach::Here => {
+				Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled)
+			}
+		}
+	}
 }
 
 impl Link {
@@ -64,37 +79,37 @@ impl Link {
 			.enable_all()
 			.build()
 			.map_err(|e| e.to_string())?;
-		let builder = match reach {
-			Reach::Internet => Endpoint::builder(presets::N0),
-			Reach::Relay => Endpoint::builder(presets::N0).clear_ip_transports(),
-			Reach::Here => {
-				Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled)
-			}
-		};
 		let slowly = QuicTransportConfig::builder().send_window(WAITING.into()).build();
-		let builder = builder.transport_config(slowly);
-		let endpoint = runtime.block_on(builder.bind()).map_err(|e| e.to_string())?;
+		let binding = reach.builder().transport_config(slowly).bind();
+		let endpoint = runtime.block_on(binding).map_err(|e| e.to_string())?;
 		Ok(Link { runtime, endpoint, open: Mutex::default() })
 	}
 
 	/// Be ready for Collect to send to this computer. A newer code for a
-	/// known one takes its place.
+	/// known one takes its place. The code is kept also on an error.
 	pub fn add(&self, base: Base) -> Result<(), String> {
 		self.remove(&base.key.to_string());
 		let place = (Ipv4Addr::LOCALHOST, base.port);
 		let listener = self.runtime.block_on(async { listener(place.into()) });
-		let listener = listener.map_err(|e| {
-			format!("Another app uses the place for {}: {e}", base.name)
-		})?;
+		let listener = listener
+			.map_err(|e| format!("Another app uses the place for {}: {e}", base.name));
 		let open = Arc::new(Open {
 			base,
 			line: tokio::sync::Mutex::default(),
-			state: Mutex::new(State::Unknown),
+			state: Mutex::new(match &listener {
+				Ok(_) => State::Unknown,
+				Err(why) => State::Failed(why.clone()),
+			}),
 		});
-		let task =
-			self.runtime.spawn(listen(listener, self.endpoint.clone(), open.clone()));
+		let (task, result) = match listener {
+			Ok(listener) => {
+				let task = listen(listener, self.endpoint.clone(), open.clone());
+				(Some(self.runtime.spawn(task)), Ok(()))
+			}
+			Err(why) => (None, Err(why)),
+		};
 		held(&self.open).push((open, task));
-		Ok(())
+		result
 	}
 
 	pub fn remove(&self, key: &str) {
@@ -102,11 +117,12 @@ impl Link {
 		let Some(at) = open.iter().position(|(o, _)| o.base.key.to_string() == key) else {
 			return;
 		};
-		let (_, task) = open.remove(at);
-		task.abort();
-		// its port is free when the task has ended, here always by the abort
-		let ended = self.runtime.block_on(task);
-		debug_assert!(ended.is_err());
+		if let (_, Some(task)) = open.remove(at) {
+			task.abort();
+			// its port is free only when the task has ended
+			let ended = self.runtime.block_on(task);
+			debug_assert!(ended.is_err_and(|e| e.is_cancelled()));
+		}
 	}
 
 	/// The codes known, to keep them for the next time.
@@ -116,7 +132,7 @@ impl Link {
 
 	/// Try every line now, so that the screen can say who is receiving.
 	pub fn try_all(&self) {
-		for (open, _) in held(&self.open).iter() {
+		for (open, _) in held(&self.open).iter().filter(|(_, task)| task.is_some()) {
 			let (endpoint, open) = (self.endpoint.clone(), open.clone());
 			self.runtime.spawn(async move { open.connect(&endpoint).await.is_ok() });
 		}
@@ -166,6 +182,18 @@ impl Open {
 		})
 	}
 
+	/// A way to the computer and back for one request.
+	async fn streams(&self, endpoint: &Endpoint) -> Option<(SendStream, RecvStream)> {
+		let line = self.connect(endpoint).await.ok()?;
+		match line.open_bi().await {
+			Ok(streams) => Some(streams),
+			Err(e) => {
+				*held(&self.state) = State::Failed(e.to_string());
+				None
+			}
+		}
+	}
+
 	/// The line, opened again when it has closed.
 	async fn connect(&self, endpoint: &Endpoint) -> Result<Connection, String> {
 		let mut line = self.line.lock().await;
@@ -188,6 +216,7 @@ impl Open {
 	}
 }
 
+/// Listens inside this phone only, with little waiting room.
 fn listener(place: SocketAddr) -> std::io::Result<TcpListener> {
 	let socket = TcpSocket::new_v4()?;
 	#[cfg(unix)]
@@ -202,27 +231,28 @@ fn listener(place: SocketAddr) -> std::io::Result<TcpListener> {
 	socket.listen(64)
 }
 
+/// Take every connection Collect makes to this computer's port.
 async fn listen(listener: TcpListener, endpoint: Endpoint, open: Arc<Open>) {
 	loop {
 		match listener.accept().await {
 			Ok((collect, _)) => {
 				tokio::spawn(lead(collect, endpoint.clone(), open.clone()));
 			}
-			// too many files open, or alike: wait, do not spin
-			Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
+			Err(e) => {
+				*held(&open.state) = State::Failed(e.to_string());
+				// too many files open, or alike: wait, do not spin
+				tokio::time::sleep(Duration::from_millis(200)).await;
+			}
 		}
 	}
 }
 
 /// One connection of Collect: the request goes out, the answer comes back.
 async fn lead(mut collect: TcpStream, endpoint: Endpoint, open: Arc<Open>) {
-	let streams = match open.connect(&endpoint).await {
-		Ok(line) => line.open_bi().await.map_err(|e| e.to_string()),
-		Err(why) => Err(why),
-	};
-	let answered = match streams {
-		Ok((send, recv)) => pass(&mut collect, send, recv).await,
-		Err(_) => false,
+	// why not is in the state by then, and shown on the screen
+	let answered = match open.streams(&endpoint).await {
+		Some((send, recv)) => pass(&mut collect, send, recv).await,
+		None => false,
 	};
 	if !answered {
 		refuse(&mut collect).await;
@@ -241,12 +271,13 @@ async fn pass(collect: &mut TcpStream, mut send: SendStream, mut recv: RecvStrea
 	let mut start = [0u8; 4096];
 	let answering = async {
 		let Ok(Some(n)) = recv.read(&mut start).await else { return false };
-		let passed = match answer.write_all(&start[..n]).await {
-			Ok(()) => copy(&mut recv, &mut answer).await.is_ok(),
-			Err(_) => false,
-		};
-		// Collect shows a cut answer as an error, and keeps the record
-		let _closed = passed && answer.shutdown().await.is_ok();
+		// an answer cut short needs no word here: Collect shows it as an
+		// error itself, and keeps the record
+		if answer.write_all(&start[..n]).await.is_ok()
+			&& copy(&mut recv, &mut answer).await.is_ok()
+		{
+			answer.shutdown().await.unwrap_or_default();
+		}
 		true
 	};
 	tokio::select! {
@@ -257,7 +288,9 @@ async fn pass(collect: &mut TcpStream, mut send: SendStream, mut recv: RecvStrea
 
 /// Tell Collect why nothing was sent, in the line it shows to the person.
 async fn refuse(collect: &mut TcpStream) {
-	const ANSWER: &[u8] = b"HTTP/1.1 503 The computer is not receiving now. The record stays on this phone\r\nX-OpenRosa-Version: 1.0\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+	const ANSWER: &[u8] = b"HTTP/1.1 503 The computer is not receiving now. \
+		The record stays on this phone\r\nX-OpenRosa-Version: 1.0\r\n\
+		Content-Length: 0\r\nConnection: close\r\n\r\n";
 	if collect.write_all(ANSWER).await.is_err() || collect.shutdown().await.is_err() {
 		return; // Collect has gone already
 	}

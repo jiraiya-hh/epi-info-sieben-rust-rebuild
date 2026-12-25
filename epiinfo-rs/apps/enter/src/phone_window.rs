@@ -58,27 +58,39 @@ impl Settings {
 		Ok(dir.join("phones.json"))
 	}
 
-	/// The saved ones; new ones, with a new password, when there are none.
+	/// The saved ones; new ones, with a new password and key, when there are
+	/// none. Damaged ones are an error: with new ones made quietly, no phone
+	/// could send any more, and nobody would know why.
 	fn load(file: &Path) -> Result<Settings, String> {
-		let saved = std::fs::read_to_string(file)
-			.ok()
-			.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
-		let text = |key: &str| Some(saved.as_ref()?.get(key)?.as_str()?.to_string());
-		let port = saved.as_ref().and_then(|s| s.get("port")?.as_u64());
-		let password = match text("password").filter(|p| p.len() >= 8) {
-			Some(password) => password,
-			None => random_hex(6)?,
+		let damaged = |why: &str| {
+			format!("The phone settings are damaged ({why}). Bring back {} from a copy, or delete it; then every phone must scan a new code", file.display())
 		};
+		let saved: serde_json::Value = match std::fs::read_to_string(file) {
+			Ok(text) => {
+				serde_json::from_str(&text).map_err(|e| damaged(&e.to_string()))?
+			}
+			Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+			Err(e) => return Err(format!("The phone settings cannot be read: {e}")),
+		};
+		let text = |key: &str| saved[key].as_str().map(str::to_string);
+		let port = saved["port"].as_u64().and_then(|p| u16::try_from(p).ok());
 		Ok(Settings {
-			login: Login { user: "field".into(), password },
-			port: port.and_then(|p| u16::try_from(p).ok()).unwrap_or(PORT),
+			login: Login {
+				user: "field".into(),
+				password: text("password").map_or_else(|| random_hex(6), Ok)?,
+			},
+			port: port.unwrap_or(PORT),
 			address: text("address"),
-			far: saved.as_ref().and_then(|s| s.get("far")?.as_bool()).unwrap_or(false),
-			key: text("key").and_then(|k| Key::read(&k)).unwrap_or_else(Key::new),
+			far: saved["far"].as_bool().unwrap_or(false),
+			key: match text("key") {
+				Some(key) => Key::read(&key).ok_or_else(|| damaged("the key"))?,
+				None => Key::new(),
+			},
 		})
 	}
 
-	/// Readable by this user only: the password is in it.
+	/// Whole or not at all, and readable by this user only (as every
+	/// temporary file is): the password and the key are in it.
 	fn save(&self, file: &Path) -> std::io::Result<()> {
 		let text = serde_json::json!({
 			"password": self.login.password,
@@ -87,13 +99,12 @@ impl Settings {
 			"far": self.far,
 			"key": self.key.secret(),
 		});
-		epi_data::files::write_file(file, "")?;
-		#[cfg(unix)]
-		{
-			use std::os::unix::fs::PermissionsExt;
-			std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o600))?;
-		}
-		epi_data::files::write_file(file, text.to_string())
+		let folder = file.parent().unwrap_or(Path::new("."));
+		std::fs::create_dir_all(folder)?;
+		let new = tempfile::NamedTempFile::new_in(folder)?;
+		std::fs::write(new.path(), text.to_string())?;
+		new.persist(file)?;
+		Ok(())
 	}
 }
 
@@ -186,18 +197,23 @@ impl Phones {
 		})
 	}
 
+	/// Where phones reach the server. For the line that is this computer
+	/// itself, so nothing on the Wi-Fi can.
+	fn place(&self) -> Result<(IpAddr, u16), String> {
+		if self.settings.far {
+			return Ok((Ipv4Addr::LOCALHOST.into(), self.settings.key.port()));
+		}
+		let ip = self.address.trim().parse().map_err(|_| {
+			tr("Type this computer's address on the Wi-Fi, like 192.168.1.5")
+				.to_string()
+		})?;
+		Ok((ip, self.settings.port))
+	}
+
+	/// Start receiving, and make the code to scan.
 	fn start(&mut self, ctx: &egui::Context) -> Result<(), String> {
+		let (ip, port) = self.place()?;
 		let far = self.settings.far;
-		// for the line, only this computer itself may reach the server
-		let (ip, port) = if far {
-			(IpAddr::V4(Ipv4Addr::LOCALHOST), self.settings.key.port())
-		} else {
-			let ip = self.address.trim().parse().map_err(|_| {
-				tr("Type this computer's address on the Wi-Fi, like 192.168.1.5")
-					.to_string()
-			})?;
-			(ip, self.settings.port)
-		};
 		let wake = ctx.clone();
 		let server = PhoneServer::start(
 			self.target.clone(),
@@ -239,6 +255,14 @@ impl Phones {
 			.map(|ip| format!("{ip}:{port}"))
 			.collect();
 		serde_json::json!({"key": self.settings.key.public(), "at": here})
+	}
+
+	/// Start; what went wrong is shown, and nothing is left half open.
+	fn try_start(&mut self, ctx: &egui::Context) {
+		self.error = self.start(ctx).err();
+		if self.error.is_some() {
+			self.stop();
+		}
 	}
 
 	fn stop(&mut self) {
@@ -476,6 +500,35 @@ impl Phones {
 	}
 }
 
+/// What was pressed at the foot of the window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Press {
+	Nothing,
+	Start,
+	SaveCode,
+	Close,
+}
+
+fn foot_ui(ui: &mut egui::Ui, running: bool) -> Press {
+	let choices = if running {
+		[
+			(tr("Stop receiving"), Press::Close),
+			(tr("Save the code as a picture…"), Press::SaveCode),
+		]
+	} else {
+		[(tr("Start receiving"), Press::Start), (tr("Cancel"), Press::Close)]
+	};
+	let mut pressed = Press::Nothing;
+	ui.horizontal(|ui| {
+		for (words, press) in choices {
+			if ui.button(words).clicked() {
+				pressed = press;
+			}
+		}
+	});
+	pressed
+}
+
 /// How to go on with phones on other networks.
 fn far_steps(ui: &mut egui::Ui) {
 	for step in [
@@ -546,8 +599,7 @@ impl App {
 		let Some(phones) = &mut self.phones else { return };
 		let came = phones.take_events();
 		let running = phones.server.is_some();
-		let mut start = std::mem::take(&mut phones.start_now);
-		let (mut close, mut save) = (false, false);
+		let mut pressed = Press::Nothing;
 		let title = format!("{}: {}", tr("Collect with phones"), phones.target.form);
 		egui::Window::new(title)
 			.id(egui::Id::unique("collect-with-phones"))
@@ -567,45 +619,38 @@ impl App {
 						.color(ui.visuals().error_fg_color));
 				}
 				ui.add_space(8.0);
-				ui.horizontal(|ui| {
-					if running {
-						close = ui.button(tr("Stop receiving")).clicked();
-						save = ui
-							.button(tr("Save the code as a picture…"))
-							.clicked();
-					} else {
-						start |= ui.button(tr("Start receiving")).clicked();
-						close = ui.button(tr("Cancel")).clicked();
-					}
-				});
+				pressed = foot_ui(ui, running);
 			});
-		if start {
-			phones.error = phones.start(ctx).err();
-			if phones.error.is_some() {
-				phones.stop();
-			}
+		if std::mem::take(&mut phones.start_now) {
+			pressed = Press::Start;
 		}
-		if save {
-			let start = epi_ui::files::start_dir(&self.path);
-			let (title, png) =
-				(tr("Save the code as a picture…"), ("PNG", &["png"][..]));
-			self.files.show(ctx, CODE, title, start, png, Some("phone-code.png"));
-		}
-		if close {
-			phones.stop();
-			let (n, form) = (phones.received, phones.target.form.clone());
-			self.phones = None;
-			if running {
-				self.status = tr("Stopped. {n} records received into {form}.")
-					.replace("{n}", &n.to_string())
-					.replace("{form}", &form);
-			}
+		match pressed {
+			Press::Nothing => {}
+			Press::Start => phones.try_start(ctx),
+			Press::SaveCode => self.ask_where_to_save_code(ctx),
+			Press::Close => self.close_phones(running),
 		}
 		if came {
 			self.show_new_records();
 		}
 	}
 
+	fn close_phones(&mut self, was_running: bool) {
+		let Some(phones) = self.phones.take() else { return };
+		if was_running {
+			self.status = tr("Stopped. {n} records received into {form}.")
+				.replace("{n}", &phones.received.to_string())
+				.replace("{form}", &phones.target.form);
+		}
+	}
+
+	fn ask_where_to_save_code(&mut self, ctx: &egui::Context) {
+		let title = tr("Save the code as a picture…");
+		let start = epi_ui::files::start_dir(&self.path);
+		self.files.show(ctx, CODE, title, start, ("PNG", &["png"]), Some("phone-code.png"));
+	}
+
+	/// The place for the code's picture is chosen.
 	pub(super) fn save_phone_code(&mut self, file: &Path) {
 		let Some(phones) = &self.phones else { return };
 		self.status = match save_code(&phones.code_text, file) {
@@ -644,6 +689,30 @@ mod tests {
 		first.far = true;
 		first.save(&file).unwrap();
 		assert_eq!(Settings::load(&file).unwrap(), first);
+	}
+
+	/// New settings in the place of damaged ones would shut every phone out.
+	#[test]
+	fn damaged_settings_are_said_and_kept() {
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("phones.json");
+		for text in ["", "{\"password\": \"abc", "{\"key\": \"12\"}"] {
+			std::fs::write(&file, text).unwrap();
+			assert!(Settings::load(&file).unwrap_err().contains("damaged"), "{text}");
+			assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+		}
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn only_this_user_can_read_the_password() {
+		use std::os::unix::fs::PermissionsExt;
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("phones.json");
+		std::fs::write(&file, "{}").unwrap();
+		Settings::load(&file).unwrap().save(&file).unwrap();
+		let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+		assert_eq!(mode & 0o777, 0o600);
 	}
 
 	#[test]

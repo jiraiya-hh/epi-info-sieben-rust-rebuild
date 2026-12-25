@@ -23,6 +23,7 @@ pub struct Base {
 }
 
 impl Base {
+	/// Read the text of a code; an error says what is wrong with it.
 	pub fn read(text: &str) -> Result<Base, String> {
 		let text = text.trim();
 		let not_ours = "This is not a code from Epi Info Sieben";
@@ -35,9 +36,10 @@ impl Base {
 			.read_to_string(&mut open)
 			.map_err(|_| not_ours)?;
 		let code: serde_json::Value = serde_json::from_str(&open).map_err(|_| not_ours)?;
-		let line = code.get("sieben").ok_or(
-			"This code is for phones on the same Wi-Fi. In Enter, choose that phones send from anywhere, and use the new code",
-		)?;
+		let line = code
+			.get("sieben")
+			.ok_or("This code is for phones on the same Wi-Fi. In Enter, choose \
+			 that phones send from anywhere, and use the new code")?;
 		let key = line["key"].as_str().and_then(|k| k.parse().ok()).ok_or(not_ours)?;
 		let url = code["general"]["server_url"].as_str().unwrap_or_default();
 		let port = url
@@ -45,6 +47,7 @@ impl Base {
 			.and_then(|p| p.parse().ok())
 			.filter(|p| *p >= 1024)
 			.ok_or(not_ours)?;
+		// only a help: without any address it is still found by its key
 		let at = line["at"].as_array().into_iter().flatten();
 		Ok(Base {
 			name: code["project"]["name"].as_str().unwrap_or("Epi Info Sieben").into(),
@@ -63,7 +66,7 @@ impl Base {
 /// The text of a QR code in a grey picture.
 pub fn read_picture(grey: &[u8], width: usize) -> Option<String> {
 	if width == 0 || grey.len() < width {
-		return None;
+		return None; // no picture at all
 	}
 	let height = grey.len() / width;
 	let mut picture = rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| {

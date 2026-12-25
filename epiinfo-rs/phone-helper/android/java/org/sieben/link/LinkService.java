@@ -14,6 +14,8 @@ import android.net.Network;
 import android.os.Build;
 import android.os.IBinder;
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Keeps the lines open while ODK Collect is in front. */
 public class LinkService extends Service {
@@ -21,6 +23,8 @@ public class LinkService extends Service {
 	/** Why the lines could not be opened; empty when all is well. */
 	static volatile String trouble = "";
 	static volatile boolean running;
+	/** One after the other: turned off and on at once, off must not come last. */
+	static final ExecutorService ORDER = Executors.newSingleThreadExecutor();
 
 	private final ConnectivityManager.NetworkCallback networks =
 		new ConnectivityManager.NetworkCallback() {
@@ -49,17 +53,19 @@ public class LinkService extends Service {
 		super.onCreate();
 		running = true;
 		String file = new File(getFilesDir(), "codes.json").getPath();
-		new Thread(() -> {
+		ORDER.execute(() -> {
 			trouble = Native.start(getApplicationContext(), file);
 			Native.tryAll();
-		}, "start").start();
-		getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networks);
+		});
+		getSystemService(ConnectivityManager.class)
+			.registerDefaultNetworkCallback(networks);
 	}
 
 	@Override
 	public int onStartCommand(Intent intent, int flags, int id) {
 		if (Build.VERSION.SDK_INT >= 29) {
-			startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+			startForeground(1, notification(),
+				ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
 		} else {
 			startForeground(1, notification());
 		}
@@ -71,7 +77,7 @@ public class LinkService extends Service {
 	public void onDestroy() {
 		running = false;
 		getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
-		new Thread(Native::stop, "stop").start();
+		ORDER.execute(Native::stop);
 		super.onDestroy();
 	}
 
@@ -82,7 +88,8 @@ public class LinkService extends Service {
 		PendingIntent open = PendingIntent.getActivity(this, 0,
 			new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
 		PendingIntent stop = PendingIntent.getService(this, 1,
-			new Intent(this, LinkService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
+			new Intent(this, LinkService.class).setAction(STOP),
+			PendingIntent.FLAG_IMMUTABLE);
 		return new Notification.Builder(this, CHANNEL)
 			.setSmallIcon(R.drawable.note)
 			.setContentTitle(getString(R.string.is_on))

@@ -18,7 +18,8 @@ final class CodePicture {
 	static String read(ContentResolver files, Uri picture) throws IOException {
 		int side = side(files, picture);
 		for (int wanted : SIDES) {
-			Bitmap bitmap = load(files, picture, Math.max(1, Math.round((float) side / wanted)));
+			int smaller = Math.max(1, Math.round((float) side / wanted));
+			Bitmap bitmap = load(files, picture, smaller);
 			String text = Native.picture(grey(bitmap), bitmap.getWidth());
 			bitmap.recycle();
 			if (!text.isEmpty()) return text;
@@ -55,7 +56,8 @@ final class CodePicture {
 			int c = colours[i];
 			// a see-through background counts as white
 			if (c >>> 24 < 128) c = 0xffffff;
-			grey[i] = (byte) (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10);
+			int red = c >> 16 & 255, green = c >> 8 & 255, blue = c & 255;
+			grey[i] = (byte) ((red * 3 + green * 6 + blue) / 10);
 		}
 		return grey;
 	}

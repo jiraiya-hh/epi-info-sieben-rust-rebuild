@@ -141,7 +141,7 @@ fn accept(listener: &TcpListener, shared: &Arc<Shared>) {
 }
 
 /// Counts a connection out, however it ends.
-struct Done<'a>(&'a AtomicUsize);
+pub(super) struct Done<'a>(pub(super) &'a AtomicUsize);
 
 impl Drop for Done<'_> {
 	fn drop(&mut self) {

@@ -81,6 +81,17 @@ fn each_port_leads_to_its_own_computer() {
 	assert_eq!(send(30101, &[1; 10]), "again 10");
 }
 
+/// Its place is taken now, but the code must not be lost for tomorrow.
+#[test]
+fn a_code_is_kept_when_another_app_has_its_port() {
+	let _other = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 30104)).unwrap();
+	let link = Link::start(Reach::Here).unwrap();
+	assert!(link.add(base(4, 30104)).unwrap_err().contains("Another app"));
+	assert_eq!(link.codes(), ["code 30104"]);
+	link.try_all();
+	assert_eq!(link.state()[0]["state"], "no");
+}
+
 #[test]
 fn a_newer_code_takes_the_place_of_the_old_one() {
 	let link = Link::start(Reach::Here).unwrap();

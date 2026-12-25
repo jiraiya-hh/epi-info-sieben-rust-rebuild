@@ -6,7 +6,8 @@ use crate::{Link, Reach};
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::jint;
 use jni::JNIEnv;
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, Once};
 
 /// The lines, and the file that keeps the codes.
@@ -48,13 +49,29 @@ fn introduce(env: &JNIEnv, context: &JObject) -> Result<(), String> {
 	Ok(())
 }
 
-fn save(link: &Link, file: &PathBuf) -> Result<(), String> {
+/// The codes kept from last time. A damaged list is put aside, not written
+/// over, and said.
+fn kept(file: &Path) -> Result<Vec<String>, String> {
+	let text = match std::fs::read_to_string(file) {
+		Ok(text) => text,
+		Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+		Err(e) => return Err(format!("The list of computers cannot be read: {e}")),
+	};
+	serde_json::from_str(&text).map_err(|e| {
+		let aside = std::fs::rename(file, file.with_extension("damaged"));
+		let aside = aside.err().map(|e| format!("; {e}")).unwrap_or_default();
+		format!("The list of computers was damaged: add their codes again ({e}{aside})")
+	})
+}
+
+fn save(link: &Link, file: &Path) -> Result<(), String> {
 	let new = file.with_extension("new");
 	std::fs::write(&new, serde_json::json!(link.codes()).to_string())
 		.and_then(|()| std::fs::rename(&new, file))
 		.map_err(|e| format!("The code could not be kept: {e}"))
 }
 
+/// Open the lines to all computers known; when they are open, do nothing.
 fn start(env: &mut JNIEnv, context: &JObject, file: &JString) -> Result<(), String> {
 	let mut place = link();
 	if place.is_some() {
@@ -63,12 +80,19 @@ fn start(env: &mut JNIEnv, context: &JObject, file: &JString) -> Result<(), Stri
 	introduce(env, context)?;
 	let file = PathBuf::from(read(env, file)?);
 	let new = Link::start(Reach::Internet)?;
-	let kept = std::fs::read_to_string(&file).unwrap_or_default();
-	let codes: Vec<String> = serde_json::from_str(&kept).unwrap_or_default();
-	let added: Result<(), String> =
-		codes.iter().try_for_each(|text| new.add(Base::read(text)?));
+	let (codes, damaged) = match kept(&file) {
+		Ok(codes) => (codes, None),
+		Err(why) => (Vec::new(), Some(why)),
+	};
+	// one that fails does not keep the others from their work
+	let failed = codes.iter().filter_map(|t| Base::read(t).and_then(|b| new.add(b)).err());
+	let wrong: Vec<String> = damaged.into_iter().chain(failed).collect();
 	*place = Some((new, file));
-	added
+	if wrong.is_empty() {
+		Ok(())
+	} else {
+		Err(wrong.join("\n"))
+	}
 }
 
 #[no_mangle]
@@ -96,9 +120,9 @@ extern "system" fn Java_org_sieben_link_Native_add<'a>(
 	let result = read(&mut env, &text).and_then(|text| Base::read(&text)).and_then(|base| {
 		let place = link();
 		let (link, file) = place.as_ref().ok_or("Sieben Link is turned off")?;
-		link.add(base)?;
+		let added = link.add(base);
 		link.try_all();
-		save(link, file)
+		save(link, file).and(added)
 	});
 	told(&env, result)
 }

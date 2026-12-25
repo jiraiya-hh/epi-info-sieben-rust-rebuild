@@ -4,6 +4,7 @@
 //! and goes to the same server as over the Wi-Fi. The other end:
 //! phone-helper/.
 
+use super::server::Done;
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, SecretKey, Watcher};
@@ -78,6 +79,17 @@ pub enum Reach {
 	Here,
 }
 
+impl Reach {
+	fn builder(self) -> iroh::endpoint::Builder {
+		match self {
+			Reach::Internet => Endpoint::builder(presets::N0),
+			#[cfg(test)]
+			Reach::Here => Endpoint::builder(presets::Minimal)
+				.relay_mode(iroh::RelayMode::Disabled),
+		}
+	}
+}
+
 /// The open line; dropping it closes it.
 pub struct Far {
 	runtime: tokio::runtime::Runtime,
@@ -93,27 +105,18 @@ impl Far {
 			.enable_all()
 			.build()
 			.map_err(|e| e.to_string())?;
-		let builder = match reach {
-			Reach::Internet => Endpoint::builder(presets::N0),
-			#[cfg(test)]
-			Reach::Here => Endpoint::builder(presets::Minimal),
-		};
-		let builder = match reach {
-			Reach::Internet => builder,
-			#[cfg(test)]
-			Reach::Here => builder.relay_mode(iroh::RelayMode::Disabled),
-		};
 		let phones = Arc::new(AtomicUsize::new(0));
-		let lead = Lead { server, phones: phones.clone() };
+		let leads = Lead { server, phones: phones.clone() };
 		let router = runtime.block_on(async {
-			let endpoint = builder
+			let endpoint = reach
+				.builder()
 				.secret_key(key.0.clone())
 				.bind_addr((Ipv4Addr::UNSPECIFIED, key.port()))
 				.map_err(|e| e.to_string())?
 				.bind()
 				.await
 				.map_err(|e| format!("Phones far away cannot be received: {e}"))?;
-			Ok::<Router, String>(Router::builder(endpoint).accept(LINE, lead).spawn())
+			Ok::<Router, String>(Router::builder(endpoint).accept(LINE, leads).spawn())
 		})?;
 		Ok(Far { runtime, router, phones })
 	}
@@ -149,20 +152,12 @@ struct Lead {
 	phones: Arc<AtomicUsize>,
 }
 
-/// Counts a phone out, however it leaves.
-struct Here<'a>(&'a AtomicUsize);
-
-impl Drop for Here<'_> {
-	fn drop(&mut self) {
-		self.0.fetch_sub(1, Ordering::Relaxed);
-	}
-}
-
 impl ProtocolHandler for Lead {
 	async fn accept(&self, phone: Connection) -> Result<(), AcceptError> {
 		let before = self.phones.fetch_add(1, Ordering::Relaxed);
-		let _here = Here(&self.phones);
+		let _done = Done(&self.phones);
 		if before >= PHONES {
+			eprintln!("A phone was sent away: {PHONES} are connected already");
 			phone.close(1u32.into(), b"busy");
 			return Ok(());
 		}

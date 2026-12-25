@@ -43,7 +43,8 @@ public class MainActivity extends Activity {
 		LinkService.start(this);
 		setContentView(page());
 		if (Build.VERSION.SDK_INT >= 33) {
-			requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+			String[] notes = {Manifest.permission.POST_NOTIFICATIONS};
+			requestPermissions(notes, 1);
 		}
 		if (saved == null) openShared(getIntent());
 	}
@@ -121,7 +122,7 @@ public class MainActivity extends Activity {
 			shown = now;
 			show(state);
 		}
-		if (seconds++ % TRY_EVERY == 0) new Thread(Native::tryAll, "try").start();
+		if (seconds++ % TRY_EVERY == 0) LinkService.ORDER.execute(Native::tryAll);
 		clock.postDelayed(this::tick, 1000);
 	}
 
@@ -155,10 +156,11 @@ public class MainActivity extends Activity {
 		});
 		computers.addView(title);
 		int words, colour = Color.DKGRAY;
+		String detail = one.getString("detail");
 		switch (one.getString("state")) {
 			case "connected":
 				colour = Color.rgb(0, 110, 50);
-				words = one.getString("detail").equals("direct")
+				words = detail.equals("direct")
 					? R.string.receiving_direct : R.string.receiving_relay;
 				break;
 			case "no":
@@ -169,12 +171,14 @@ public class MainActivity extends Activity {
 				words = R.string.looking;
 		}
 		computers.addView(text(getString(words), 16, colour));
+		if (words == R.string.not_receiving) computers.addView(text(detail, 13, Color.GRAY));
 	}
 
 	private void askToForget(String name, String key) {
 		new AlertDialog.Builder(this)
 			.setMessage(getString(R.string.forget, name))
-			.setPositiveButton(R.string.remove, (d, w) -> work(() -> Native.remove(key)))
+			.setPositiveButton(
+				R.string.remove, (d, w) -> work(() -> Native.remove(key)))
 			.setNegativeButton(android.R.string.cancel, null)
 			.show();
 	}
@@ -213,7 +217,8 @@ public class MainActivity extends Activity {
 	protected void onActivityResult(int request, int result, Intent data) {
 		if (result != RESULT_OK) return;
 		if (request == PHOTO) open(Uri.fromFile(PhotoProvider.file(this)));
-		if (request == PICTURE && data != null && data.getData() != null) open(data.getData());
+		Uri picture = data == null ? null : data.getData();
+		if (request == PICTURE && picture != null) open(picture);
 	}
 
 	/** A picture of the code, shared from a messaging app. */
@@ -242,8 +247,8 @@ public class MainActivity extends Activity {
 
 	private void paste() {
 		ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
-		CharSequence words =
-			clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+		boolean empty = clip == null || clip.getItemCount() == 0;
+		CharSequence words = empty ? null : clip.getItemAt(0).getText();
 		if (words == null) {
 			say(getString(R.string.nothing_copied));
 		} else {
@@ -271,7 +276,8 @@ public class MainActivity extends Activity {
 	private void work(Work work) {
 		new Thread(() -> {
 			String wrong = work.run();
-			runOnUiThread(() -> say(wrong.isEmpty() ? getString(R.string.done) : wrong));
+			String words = wrong.isEmpty() ? getString(R.string.done) : wrong;
+			runOnUiThread(() -> say(words));
 		}, "work").start();
 	}
 
