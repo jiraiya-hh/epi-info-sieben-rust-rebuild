@@ -163,7 +163,8 @@ impl Project {
 	}
 
 	/// `GlobalRecordId`s where `key_col` matches the given parameters, in
-	/// key order; `None` when the table does not exist yet.
+	/// key order; `None` when the table does not exist yet. Epi Info's own
+	/// columns stay unquoted here: PostgreSQL keeps them in small letters.
 	pub(super) fn ids_by_column(
 		&self,
 		table: &str,
@@ -181,9 +182,9 @@ impl Project {
 			let sql = format!(
 				"SELECT GlobalRecordId FROM {} WHERE {} IN ({}) ORDER BY {}",
 				q(&actual),
-				q(key_col),
+				key_col,
 				marks.join(", "),
-				q(key_col)
+				key_col
 			);
 			out.extend(self
 				.db
@@ -211,7 +212,7 @@ impl Project {
 			let sql = format!(
 				"SELECT COUNT(*) FROM {} WHERE {} IN ({})",
 				q(table),
-				q(key_col),
+				key_col,
 				marks.join(", ")
 			);
 			total += self.db.value(&sql, chunk)?.int().unwrap_or(0) as usize;
@@ -331,7 +332,7 @@ impl Project {
 				&format!(
 					"DELETE FROM {} WHERE {} IN ({})",
 					q(&set.table),
-					q(col),
+					col,
 					marks.join(", ")
 				),
 				&params,
@@ -353,7 +354,7 @@ impl Project {
 			let sql = format!(
 				"SELECT * FROM {} WHERE {} IN ({})",
 				q(&set.table),
-				q(col),
+				col,
 				marks.join(", ")
 			);
 			out.extend(self.db.rows(&sql, &params)?);

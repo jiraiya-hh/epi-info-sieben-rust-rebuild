@@ -426,6 +426,7 @@ fn delete_follows_a_form_linked_from_two_others() {
 	let household = p.form("Household").unwrap();
 	let plan = p.cascade_plan(&household, &[1]).unwrap();
 	assert_eq!((plan.records, plan.related), (1, 3));
+	assert!(!p.cascade_backup_rows(&plan).unwrap().is_empty());
 	p.cascade_execute(&plan).unwrap();
 	assert_eq!(p.children("Visits", &home).unwrap(), 0);
 	assert_eq!(p.children("Visits", &member).unwrap(), 0);
