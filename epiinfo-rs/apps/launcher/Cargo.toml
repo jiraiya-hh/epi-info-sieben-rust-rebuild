@@ -2,6 +2,7 @@
 name = "launcher"
 description = "Epi Info's start window, rebuilt in Rust with egui: one place to open every tool"
 version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 # egui 0.37 needs Rust 1.95+
@@ -13,8 +14,15 @@ path = "src/main.rs"
 
 [dependencies]
 epi-ui.workspace = true
+epi-data.workspace = true
+serde_json.workspace = true
+# asks GitHub for the latest version, when the person agreed
+ureq.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 image.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

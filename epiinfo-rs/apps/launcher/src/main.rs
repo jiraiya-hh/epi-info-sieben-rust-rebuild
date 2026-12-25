@@ -6,6 +6,8 @@
 //! starts the program beside this one, so a tool that fails never takes the
 //! others with it, and each can still be opened on its own.
 
+mod news;
+
 use eframe::egui;
 use epi_ui::icons::{self, Icon, Size};
 use epi_ui::lang::tr;
@@ -115,6 +117,9 @@ struct App {
 	shot: Option<epi_ui::shot::Shot>,
 	/// The Credits window is open.
 	credits: bool,
+	news: news::News,
+	/// The window has been given room for the news line.
+	room_for_news: bool,
 	/// The text size (zoom) the window was last given room for.
 	sized: Option<f32>,
 	/// The text size of the last frame: the window's size is only known in
@@ -127,6 +132,8 @@ const TILE_W: f32 = 272.0;
 /// The start window: two tile rows and the Analyze Data band. Recent files
 /// are in each tool, as in Epi Info 7 (READ, Dashboard's Recent, Enter).
 const START_SIZE: egui::Vec2 = egui::vec2(720.0, 590.0);
+/// What the news line adds, so that the tiles keep their size.
+const NEWS_H: f32 = 36.0;
 const TILE_H: f32 = 96.0;
 const TILE_GAP: f32 = 16.0;
 /// Widest the title column grows: the card grid, so the title and the
@@ -153,6 +160,8 @@ impl App {
 			files: Default::default(),
 			shot: shot.map(epi_ui::shot::Shot::new),
 			credits: false,
+			news: Default::default(),
+			room_for_news: false,
 			sized: None,
 			seen: None,
 		}
@@ -297,6 +306,10 @@ impl App {
 	/// at the start and again when Display changes the text size (Larger scales
 	/// every point, so the same window would lose the descriptions).
 	fn room_for_tiles(&mut self, ctx: &egui::Context) {
+		if self.news.is_shown() && !self.room_for_news {
+			self.room_for_news = true;
+			self.sized = None;
+		}
 		let zoom = ctx.zoom_factor();
 		let changed = self.seen.replace(zoom) != Some(zoom);
 		if self.sized == Some(zoom) && !changed {
@@ -325,7 +338,8 @@ impl App {
 			return;
 		}
 		self.sized = Some(zoom);
-		let want = START_SIZE.min(monitor * 0.95);
+		let news = if self.room_for_news { NEWS_H } else { 0.0 };
+		let want = (START_SIZE + egui::vec2(0.0, news)).min(monitor * 0.95);
 		if inner.is_none_or(|r| (r.size() - want).length() > 1.0) {
 			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
 		}
@@ -710,6 +724,9 @@ impl eframe::App for App {
 			.frame(footer_frame(&ctx))
 			.show_separator_line(false)
 			.show(ui, |ui| self.status_bar(ui));
+		if let Some(problem) = self.news.bar(ui, footer_frame(&ctx)) {
+			self.status = problem;
+		}
 		self.credits_window(&ctx);
 
 		egui::CentralPanel::default().show(ui, |ui| self.home(ui));
@@ -783,6 +800,9 @@ fn main() -> eframe::Result {
 			}
 			let mut app = App::new(shot);
 			app.credits = credits;
+			if app.shot.is_none() {
+				app.news = news::News::start(&cc.egui_ctx);
+			}
 			if about {
 				epi_ui::options::open_about(&cc.egui_ctx);
 			}

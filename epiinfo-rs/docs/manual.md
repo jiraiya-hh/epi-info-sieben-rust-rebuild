@@ -48,6 +48,11 @@ Security**, scroll down and click **Open Anyway**. You do this once.
 **Linux.** Unpack the file and run `./install.sh`. Epi Info Sieben appears
 in your applications menu.
 
+**New versions.** The start window asks once whether to tell you when a new
+version is out. If you say yes, it looks once a day when there is internet,
+and sends nothing about you or your data. It never installs anything by
+itself: you choose when. Change your answer in **Tools → Options**.
+
 On Mac and Linux your work is kept in `Documents/EpiInfo`.
 
 **To update,** close every Sieben window and replace the programs with the

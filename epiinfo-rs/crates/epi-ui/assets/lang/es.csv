@@ -1312,3 +1312,10 @@ Big map,Mapa grande,review
 "Fill the window: move, zoom and point at places","Llenar la ventana: mover, acercar y señalar lugares",review
 Group records close together,Agrupar registros cercanos,review
 Put your cases on a map,Ponga sus casos en un mapa,review
+Version {new} is out. You have {this}.,Ya salió la versión {new}. Usted tiene la {this}.,review
+See what is new,Ver las novedades,review
+Later,Más tarde,review
+Tell you when a new version is out?,¿Avisarle cuando salga una versión nueva?,review
+"It asks GitHub once a day, where Sieben is published. Like any website, GitHub sees your internet address. You can change this in Options.","Una vez al día pregunta a GitHub, donde se publica Sieben. Como cualquier sitio web, GitHub ve su dirección de internet. Puede cambiarlo en Opciones.",review
+Sends nothing about you or your data.,No envía nada sobre usted ni sus datos.,review
+Tell me when a new version is out,Avisarme cuando salga una versión nueva,review

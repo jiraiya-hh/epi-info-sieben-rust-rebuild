@@ -33,6 +33,8 @@ pub struct Defaults {
 	pub enter_zoom: Option<f32>,
 	/// Who signed the last report saved from Analysis.
 	pub author: String,
+	/// The start window tells when a new version is out. None: not asked yet.
+	pub tell_new_version: Option<bool>,
 }
 
 impl Default for Defaults {
@@ -50,6 +52,7 @@ impl Default for Defaults {
 			language: String::new(),
 			enter_zoom: None,
 			author: String::new(),
+			tell_new_version: None,
 		}
 	}
 }

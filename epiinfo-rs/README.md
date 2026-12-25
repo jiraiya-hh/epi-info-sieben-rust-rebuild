@@ -30,6 +30,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - A heading on two lines in one cell becomes one line: `GPS Lat`.
 - Create Maps finds pairs such as `GPS Lat` and `GPS Long` by itself.
 
+**New**
+- The start window can tell you when a new version is out. It asks you first,
+  looks once a day, sends nothing about you or your data, and never installs
+  anything by itself. Change your answer in **Tools → Options**.
+
 ## Release notes for 0.6.0
 
 A real map: it fills the window, and you can move it, zoom it and point at

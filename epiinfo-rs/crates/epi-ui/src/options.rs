@@ -161,6 +161,13 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 				ui.text_edit_singleline(&mut defaults.folder);
 				ui.label(tr("Starting folder for file pickers and new projects, and for analysis output."));
 				ui.separator();
+				let mut tell = defaults.tell_new_version == Some(true);
+				if ui.checkbox(&mut tell, tr("Tell me when a new version is out"))
+					.changed()
+				{
+					defaults.tell_new_version = Some(tell);
+				}
+				ui.separator();
 				if analysis {
 					analysis_defaults(ui, &mut defaults);
 				}

@@ -2531,8 +2531,12 @@ name = "launcher"
 version = "0.6.0"
 dependencies = [
  "eframe",
+ "epi-data",
  "epi-ui",
  "image",
+ "serde_json",
+ "tempfile",
+ "ureq",
  "winresource",
 ]
 
