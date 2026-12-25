@@ -1338,7 +1338,7 @@ Refused; the record is still on the phone,Refusé ; l'enregistrement est toujour
 Start receiving,Commencer à recevoir,review
 Stop receiving,Arrêter de recevoir,review
 Stopped. {n} records received into {form}.,Arrêté. {n} enregistrements reçus dans {form}.,review
-The address is new since last time ({old}): scan the code again on each phone before sending.,L'adresse a changé depuis la dernière fois ({old}) : scannez à nouveau le code avec chaque téléphone avant d'envoyer.,review
+"The address is new since last time ({old}). On each phone that has the form already: in ODK Collect, open Settings, Project Management, Reconfigure with QR code, and scan this code. Do not add a second project.","L'adresse a changé depuis la dernière fois ({old}). Sur chaque téléphone qui a déjà le formulaire : dans ODK Collect, ouvrez les paramètres, la gestion du projet, et reconfigurez avec ce code QR. N'ajoutez pas un deuxième projet.",review
 The code to scan,Le code à scanner,review
 The form's own check code does not run on the phone,Le code de contrôle propre au formulaire ne s'exécute pas sur le téléphone,review
 "The records are not encrypted on the way. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.","Les enregistrements ne sont pas chiffrés pendant l'envoi. Utilisez votre propre Wi-Fi avec mot de passe, ou le point d'accès de cet ordinateur ; jamais un réseau public.",review

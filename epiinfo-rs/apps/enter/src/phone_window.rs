@@ -319,7 +319,7 @@ impl Phones {
 
 	fn steps_ui(&self, ui: &mut egui::Ui) {
 		if let Some(old) = &self.moved_from {
-			let text = tr("The address is new since last time ({old}): scan the code again on each phone before sending.")
+			let text = tr("The address is new since last time ({old}). On each phone that has the form already: in ODK Collect, open Settings, Project Management, Reconfigure with QR code, and scan this code. Do not add a second project.")
 				.replace("{old}", old);
 			ui.label(egui::RichText::new(text).color(ui.visuals().warn_fg_color));
 			ui.add_space(4.0);

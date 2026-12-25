@@ -364,7 +364,10 @@ with the free app ODK Collect, without a network:
 Fill in one made-up record on a phone and send it before the real work. Look
 at the records the window marks: an age out of range, or an ID used twice. Use
 your own Wi-Fi with a password, because the records are not encrypted on the
-way. If the window says the address is new, scan the code again.
+way. Between morning and evening you can close Enter and turn off the
+laptop. Do not remove questions from the form while phones are out. If the
+window says the address is new, do on each phone what it says: adding a second
+project there would leave the finished records in the first one.
 
 **Several people at once, or clinics with poor internet?** The guide has
 the steps, under *Several people at once* and *Working without steady
