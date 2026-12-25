@@ -74,6 +74,10 @@ The small helper app **Sieben Link** runs on the phone beside ODK Collect.
 
 ## When a record arrives
 
+- The window shows which phone sent it (the start of its ID), and the record
+  keeps the whole ID in `FirstSaveLogonName`, as `phone aB3dE6…`. Enter and Analysis do not show
+  that column yet. It is ODK Collect's own ID, made when the app is
+  installed: a new installation has a new one, and it is not a phone number.
 - It keeps the ID the phone gave it. Sent twice, it is saved once, and a
   correction made in the office stays.
 - The phone is told "sent" only after the record is saved. On anything else it

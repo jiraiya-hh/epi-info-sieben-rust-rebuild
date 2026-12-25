@@ -229,7 +229,7 @@ impl Shared {
 	fn submission(&self, request: &Request, body: &[u8]) -> (u16, String, String) {
 		let saved = {
 			let _one = held(&self.saving);
-			self.save(request.header("Content-Type"), body)
+			self.save(request, body)
 		};
 		match saved {
 			Ok(arrival) => {
@@ -243,8 +243,8 @@ impl Shared {
 		}
 	}
 
-	fn save(&self, content_type: &str, body: &[u8]) -> Result<Arrival, String> {
-		let parts = parts(body, content_type)?;
+	fn save(&self, request: &Request, body: &[u8]) -> Result<Arrival, String> {
+		let parts = parts(body, request.header("Content-Type"))?;
 		let xml = parts
 			.iter()
 			.find(|p| p.name == "xml_submission_file")
@@ -258,7 +258,7 @@ impl Shared {
 			.filter(|p| p.name != "xml_submission_file" && !p.file.is_empty())
 			.map(|p| (p.file.clone(), p.data.to_vec()))
 			.collect();
-		self.target.receive(xml, &files, incomplete)
+		self.target.receive(xml, &files, incomplete, &phone_id(&request.target))
 	}
 
 	fn ask_password(&self, connection: &mut Connection, request: &Request) {
@@ -308,6 +308,16 @@ impl Shared {
 	}
 }
 
+/// The ID Collect gives itself when it is installed and sends with each
+/// record: `/submission?deviceID=collect%3AaB3…`. Not the phone's own number.
+fn phone_id(target: &str) -> String {
+	let query = target.split_once('?').map_or("", |(_, query)| query);
+	let sent = query.split('&').find_map(|part| part.strip_prefix("deviceID="));
+	let id = sent.unwrap_or_default().replace("%3A", ":");
+	let id = id.strip_prefix("collect:").unwrap_or(&id);
+	id.chars().filter(char::is_ascii_alphanumeric).take(40).collect()
+}
+
 /// Equal, in a time that does not tell how much of it was right.
 fn same(a: &[u8], b: &[u8]) -> bool {
 	a.len() == b.len() && a.iter().zip(b).fold(0, |d, (x, y)| d | (x ^ y)) == 0
@@ -334,4 +344,19 @@ fn digest_fields(text: &str) -> Vec<(String, String)> {
 		}
 	}
 	out
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_phone_is_known_by_the_id_collect_sends() {
+		let id = |target: &str| phone_id(target);
+		assert_eq!(id("/submission?deviceID=collect%3AaB3dE6"), "aB3dE6");
+		assert_eq!(id("/submission?x=1&deviceID=collect:aB3"), "aB3");
+		assert_eq!(id("/submission?deviceID=%27%3B--%20"), "273B20");
+		assert_eq!(id("/submission?deviceID="), "");
+		assert_eq!(id("/submission"), "");
+	}
 }

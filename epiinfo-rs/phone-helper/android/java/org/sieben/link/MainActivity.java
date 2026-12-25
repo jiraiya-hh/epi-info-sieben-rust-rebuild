@@ -171,7 +171,9 @@ public class MainActivity extends Activity {
 				words = R.string.looking;
 		}
 		computers.addView(text(getString(words), 16, colour));
-		if (words == R.string.not_receiving) computers.addView(text(detail, 13, Color.GRAY));
+		if (words == R.string.not_receiving) {
+			computers.addView(text(detail, 13, Color.GRAY));
+		}
 	}
 
 	private void askToForget(String name, String key) {

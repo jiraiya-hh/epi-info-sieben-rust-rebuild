@@ -310,7 +310,8 @@ fn every_answer_goes_to_its_field() {
 	survey(&mut p);
 	let target = Target { project: path, form: "Visit".into() };
 	let photo = [("1.jpg".to_string(), JPEG.to_vec())];
-	let got = target.receive(&sent(&p, FIRST, ANSWERED), &photo, false).unwrap();
+	let got = target.receive(&sent(&p, FIRST, ANSWERED), &photo, false, "aB3").unwrap();
+	assert_eq!(got.phone, "aB3");
 	assert!(got.new && got.problems.is_empty(), "{got:?}");
 	assert_eq!(got.title, "A1");
 	for (name, value) in [
@@ -336,7 +337,7 @@ fn every_answer_goes_to_its_field() {
 	let values = p.load(&form, FIRST).unwrap();
 	assert!(values.contains(&("Photo".into(), FieldValue::Image(JPEG.to_vec()))));
 	// the phone sends again: still one record
-	assert!(!target.receive(&sent(&p, FIRST, ANSWERED), &photo, false).unwrap().new);
+	assert!(!target.receive(&sent(&p, FIRST, ANSWERED), &photo, false, "").unwrap().new);
 	assert_eq!(p.records(&form).unwrap().len(), 1);
 }
 
@@ -347,7 +348,7 @@ fn wrong_answers_are_kept_and_named() {
 	survey(&mut p);
 	let target = Target { project: path, form: "Visit".into() };
 	let send = |id: &str, answers: &str, incomplete| {
-		target.receive(&sent(&p, id, answers), &[], incomplete)
+		target.receive(&sent(&p, id, answers), &[], incomplete, "")
 	};
 	send(FIRST, "<CaseID>A1</CaseID>", false).unwrap();
 	let got = send(SECOND, "<CaseID>A1</CaseID><Age>150</Age><Sex>1</Sex><Pregnant>Yes</Pregnant><Photo>x.jpg</Photo>", false).unwrap();
@@ -367,7 +368,7 @@ fn wrong_answers_are_kept_and_named() {
 	let answers = "<CaseID>A3</CaseID><Photo>x.jpg</Photo>";
 	assert_eq!(send(third, answers, true).unwrap().problems, Vec::<String>::new());
 	let photo = [("x.jpg".to_string(), JPEG.to_vec())];
-	let last = target.receive(&sent(&p, third, answers), &photo, false).unwrap();
+	let last = target.receive(&sent(&p, third, answers), &photo, false, "").unwrap();
 	assert_eq!((last.new, last.problems.len()), (false, 0));
 	assert!(shown(&p, third, "Photo").contains("photo"));
 }
@@ -383,12 +384,13 @@ fn what_the_form_cannot_hold_stays_on_the_phone() {
 		("<Fever>High</Fever>", "no longer one of its options"),
 		("<Age>seven</Age>", "not a number"),
 	] {
-		let refused = target.receive(&sent(&p, FIRST, answers), &[], false).unwrap_err();
+		let refused =
+			target.receive(&sent(&p, FIRST, answers), &[], false, "").unwrap_err();
 		assert!(refused.contains(why), "{refused}");
 	}
 	let other = sent(&p, FIRST, "").replace("sieben_", "other_");
-	assert!(target.receive(&other, &[], false).unwrap_err().contains("another form"));
-	assert!(target.receive("<data", &[], false).is_err());
+	assert!(target.receive(&other, &[], false, "").unwrap_err().contains("another form"));
+	assert!(target.receive("<data", &[], false, "").is_err());
 	assert_eq!(p.records(&p.form("Visit").unwrap()).unwrap().len(), 0);
 }
 
@@ -485,7 +487,7 @@ fn a_phone_signs_in_takes_the_form_and_sends() {
 	let dir = Place::new();
 	let (mut p, path) = project(&dir);
 	survey(&mut p);
-	let server = serve(path);
+	let server = serve(path.clone());
 	let url = server.url();
 	let get = |at: &str, password: &str| {
 		let sign = sign(&url, "GET", at, password);
@@ -503,8 +505,9 @@ fn a_phone_signs_in_takes_the_form_and_sends() {
 	body.extend_from_slice(JPEG);
 	body.extend_from_slice(b"\r\n--b--\r\n");
 	let post = |extra: &str, body: &[u8]| {
-		let sign = sign(&url, "POST", "/submission", "pw");
-		let mut all = format!("POST /submission HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=b\r\n{sign}{extra}\r\n").into_bytes();
+		let to = "/submission?deviceID=collect%3AaB3dE6";
+		let sign = sign(&url, "POST", to, "pw");
+		let mut all = format!("POST {to} HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=b\r\n{sign}{extra}\r\n").into_bytes();
 		all.extend_from_slice(body);
 		raw(&url, &all)
 	};
@@ -523,7 +526,12 @@ fn a_phone_signs_in_takes_the_form_and_sends() {
 	pieces.extend_from_slice(b"0\r\n\r\n");
 	let answer = post("Transfer-Encoding: chunked\r\n", &pieces);
 	assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
-	assert!(matches!(&server.events()[..], [Event::Arrived(a)] if a.new));
+	assert!(
+		matches!(&server.events()[..], [Event::Arrived(a)] if a.new && a.phone == "aB3dE6")
+	);
+	let kept = epi_data::db::Db::open(&path.to_string_lossy()).unwrap();
+	let who = kept.value("SELECT FirstSaveLogonName FROM \"Visit\"", &[]).unwrap();
+	assert_eq!(who.text().as_deref(), Some("phone aB3dE6"));
 	assert!(shown(&p, FIRST, "Photo").contains("photo"));
 	let large = post("Content-Length: 99999999999\r\n", b"");
 	assert!(large.starts_with("HTTP/1.1 413"), "{large}");
@@ -562,11 +570,11 @@ fn typing_goes_on_while_records_come_in() {
 	let target = Target { project: path.clone(), form: "Visit".into() };
 	let mut entry = Entry::open(Project::open(&path).unwrap(), "Visit").unwrap();
 	entry.buf[0] = "HALF".into();
-	target.receive(&sent(&p, FIRST, "<CaseID>A1</CaseID>"), &[], false).unwrap();
+	target.receive(&sent(&p, FIRST, "<CaseID>A1</CaseID>"), &[], false, "").unwrap();
 	entry.refresh_records().unwrap();
 	assert_eq!((entry.at, entry.records.len()), (Position::New, 1));
 	assert!(entry.save().unwrap());
-	target.receive(&sent(&p, SECOND, "<CaseID>A2</CaseID>"), &[], false).unwrap();
+	target.receive(&sent(&p, SECOND, "<CaseID>A2</CaseID>"), &[], false, "").unwrap();
 	entry.buf[0] = "HALFWAY".into();
 	entry.refresh_records().unwrap();
 	assert_eq!((entry.at, entry.records.len()), (Position::Record(1), 3));

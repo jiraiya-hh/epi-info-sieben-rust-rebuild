@@ -557,12 +557,14 @@ fn line_state(ui: &mut egui::Ui, far: &Far) {
 	}
 }
 
+/// The record by its first answer, and the start of its phone's ID.
 fn record_name(a: &Arrival) -> String {
-	if a.title.is_empty() {
-		a.id.chars().take(8).collect()
-	} else {
-		a.title.clone()
+	let short = |id: &str, n: usize| id.chars().take(n).collect::<String>();
+	let name = if a.title.is_empty() { short(&a.id, 8) } else { a.title.clone() };
+	if a.phone.is_empty() {
+		return name;
 	}
+	format!("{name}  ·  {}", tr("phone {id}").replace("{id}", &short(&a.phone, 6)))
 }
 
 impl App {

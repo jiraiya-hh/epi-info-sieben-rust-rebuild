@@ -17,8 +17,10 @@ use epi_data::project::{
 };
 use std::path::Path;
 
-/// Who saved a record that came from a phone.
-const WHO: &str = "phone";
+/// Who saved a record that came from this phone, kept with the record.
+fn who(phone: &str) -> String {
+	format!("phone {phone}").trim_end().to_string()
+}
 
 /// A file sent with a record: its name and bytes.
 pub type Attachment = (String, Vec<u8>);
@@ -27,6 +29,8 @@ pub type Attachment = (String, Vec<u8>);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Arrival {
 	pub id: String,
+	/// Which phone sent it; empty when it did not say.
+	pub phone: String,
 	/// False: this record was here already.
 	pub new: bool,
 	/// The record's first answer, to recognise it by.
@@ -55,12 +59,13 @@ impl Target {
 	}
 
 	/// Save one post. `incomplete`: more of the same record follows (a post
-	/// with many photos comes in pieces).
+	/// with many photos comes in pieces). `phone`: the ID of the phone.
 	pub fn receive(
 		&self,
 		xml: &str,
 		files: &[Attachment],
 		incomplete: bool,
+		phone: &str,
 	) -> Result<Arrival, String> {
 		let project = open(&self.project)?;
 		let form = project.form(&self.form).map_err(|e| e.to_string())?;
@@ -77,7 +82,8 @@ impl Target {
 		record.work_out(&rules);
 		let mut entry = Entry::open(project, &form.name).map_err(|e| e.to_string())?;
 		record.look_over(&mut entry);
-		save(&mut entry.project, record, &sent.id, incomplete)
+		let arrival = save(&mut entry.project, record, &sent.id, &who(phone), incomplete)?;
+		Ok(Arrival { phone: phone.to_string(), ..arrival })
 	}
 }
 
@@ -375,11 +381,12 @@ fn save(
 	project: &mut Project,
 	mut record: Record,
 	id: &str,
+	who: &str,
 	incomplete: bool,
 ) -> Result<Arrival, String> {
 	let values = record.values()?;
 	let form = &record.form;
-	let done = project.receive_record(form, id, WHO, &values).map_err(|e| {
+	let done = project.receive_record(form, id, who, &values).map_err(|e| {
 		let said = e.to_string();
 		if said.to_lowercase().contains("unique") {
 			return format!("Another record has the same number in a field where each must differ. Change it there, then send this record again ({said})");
@@ -405,6 +412,7 @@ fn save(
 	}
 	Ok(Arrival {
 		id: id.to_string(),
+		phone: String::new(),
 		new: done.new,
 		title: record.title(),
 		problems: record.problems,
