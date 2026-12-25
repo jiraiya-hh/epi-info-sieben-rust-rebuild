@@ -135,8 +135,14 @@ The **incubation period** runs from infection to the first symptoms (p. 29).
 With food, count from the meal. Exposure, onset and incubation period belong
 together: know two and you can work out the third (p. 32).
 
-6. Type these lines at the end of the program. Select them and click **Run
-   selection**.
+6. Choose **Variables → Assign**. Under **Set**, type a new name:
+   `INCUBATION`. Leave **Type** at **Number**. Under **To**, type
+   `HOURS(TIMESUPPER, DATEONSET)`: the hours from the meal to the first
+   symptoms. Click **Insert & Run**.
+7. Choose **Statistics → Means**, pick `INCUBATION`, and click **Insert &
+   Run**.
+
+The two dialogs write these lines for you:
 
 ```
 DEFINE INCUBATION NUMERIC
@@ -152,7 +158,7 @@ Only 22 of the 46 cases have both times. Say so in your report.
 
 ### Which food? Compare the attack rates
 
-7. Choose **Statistics → Tables**. For **Exposures** tick `VANILLA`, for
+8. Choose **Statistics → Tables**. For **Exposures** tick `VANILLA`, for
    **Outcome** pick `ILL`. Click **Insert & Run**.
 
 | Vanilla ice cream | Ill | Not ill | Total | Attack rate |
@@ -171,7 +177,7 @@ explanation.
 
 One food proves little until you compare it with the others.
 
-8. Choose **Statistics → Tables** again. Tick `BAKEDHAM`, `SPINACH`,
+9. Choose **Statistics → Tables** again. Tick `BAKEDHAM`, `SPINACH`,
    `CAKES`, `VANILLA` and `CHOCOLATE`, pick `ILL` for **Outcome**, and click
    **Insert & Run**. The program writes this line for you:
 
@@ -189,9 +195,9 @@ Chocolate ice cream has a risk ratio of 0.72. Did chocolate protect people?
 Many ate both kinds, so look at the two together. This is
 **cross-tabulation** (pp. 39–40).
 
-9. Choose **Statistics → Tables**. For **Exposures** tick only `CHOCOLATE`,
-   for **Outcome** pick `ILL`, and for **Stratify by** pick `VANILLA`. Click
-   **Insert & Run**.
+10. Choose **Statistics → Tables**. For **Exposures** tick only `CHOCOLATE`,
+    for **Outcome** pick `ILL`, and for **Stratify by** pick `VANILLA`. Click
+    **Insert & Run**.
 
 | Attack rate | Ate vanilla | No vanilla |
 |---|---:|---:|
@@ -221,9 +227,9 @@ the report. Gordis lists the usual steps of an investigation in Box 2.2
 
 ### Keep your work
 
-10. Click **Save as…** beside the program. Next week, open it with **Open
+11. Click **Save as…** beside the program. Next week, open it with **Open
     program…** and click **Run all**. New data, same steps.
-11. Click **Save report…** above Output. Give it a title and your name, and
+12. Click **Save report…** above Output. Give it a title and your name, and
     choose where to keep it. **Word** makes a document with the tables and the
     graph: finish it there, or copy from it into your own report. **Web page**
     is one file to send or print.

@@ -345,9 +345,17 @@ first symptoms (p. 29). With food, count from the meal. Exposure, onset
 and incubation period belong together: know two and you can work out the
 third (p. 32).</p>
 <ol start="6" type="1">
-<li>Type these lines at the end of the program. Select them and click
-<strong>Run selection</strong>.</li>
+<li>Choose <strong>Variables → Assign</strong>. Under
+<strong>Set</strong>, type a new name: <code>INCUBATION</code>. Leave
+<strong>Type</strong> at <strong>Number</strong>. Under
+<strong>To</strong>, type <code>HOURS(TIMESUPPER, DATEONSET)</code>: the
+hours from the meal to the first symptoms. Click <strong>Insert &amp;
+Run</strong>.</li>
+<li>Choose <strong>Statistics → Means</strong>, pick
+<code>INCUBATION</code>, and click <strong>Insert &amp;
+Run</strong>.</li>
 </ol>
+<p>The two dialogs write these lines for you:</p>
 <pre><code>DEFINE INCUBATION NUMERIC
 ASSIGN INCUBATION = HOURS(TIMESUPPER, DATEONSET)
 MEANS INCUBATION</code></pre>
@@ -358,7 +366,7 @@ body.</p>
 <p>Only 22 of the 46 cases have both times. Say so in your report.</p>
 <h3 id="which-food-compare-the-attack-rates">Which food? Compare the
 attack rates</h3>
-<ol start="7" type="1">
+<ol start="8" type="1">
 <li>Choose <strong>Statistics → Tables</strong>. For
 <strong>Exposures</strong> tick <code>VANILLA</code>, for
 <strong>Outcome</strong> pick <code>ILL</code>. Click <strong>Insert
@@ -400,7 +408,7 @@ question: of the people who fell ill, how many ate it? Here 93.5%.</p>
 were over five times as likely to fall ill. The interval stays well
 above 1, so chance is a poor explanation.</p>
 <p>One food proves little until you compare it with the others.</p>
-<ol start="8" type="1">
+<ol start="9" type="1">
 <li>Choose <strong>Statistics → Tables</strong> again. Tick
 <code>BAKEDHAM</code>, <code>SPINACH</code>, <code>CAKES</code>,
 <code>VANILLA</code> and <code>CHOCOLATE</code>, pick <code>ILL</code>
@@ -417,7 +425,7 @@ Cross-tabulate</h3>
 <p>Chocolate ice cream has a risk ratio of 0.72. Did chocolate protect
 people? Many ate both kinds, so look at the two together. This is
 <strong>cross-tabulation</strong> (pp. 39–40).</p>
-<ol start="9" type="1">
+<ol start="10" type="1">
 <li>Choose <strong>Statistics → Tables</strong>. For
 <strong>Exposures</strong> tick only <code>CHOCOLATE</code>, for
 <strong>Outcome</strong> pick <code>ILL</code>, and for <strong>Stratify
@@ -463,7 +471,7 @@ cream, would test the idea.</p>
 write the report. Gordis lists the usual steps of an investigation in
 Box 2.2 (p. 39).</p>
 <h3 id="keep-your-work">Keep your work</h3>
-<ol start="10" type="1">
+<ol start="11" type="1">
 <li>Click <strong>Save as…</strong> beside the program. Next week, open
 it with <strong>Open program…</strong> and click <strong>Run
 all</strong>. New data, same steps.</li>
