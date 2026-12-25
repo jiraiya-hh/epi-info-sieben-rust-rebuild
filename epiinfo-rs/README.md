@@ -545,8 +545,8 @@ REGRESS (compare two models instead). Use R for these.
 
 Our Rust code is available under **either** the MIT licence
 ([LICENSE-MIT](LICENSE-MIT)) **or** Apache-2.0 ([LICENSE](LICENSE)), at your
-choice — the usual practice for Rust projects. Copyright: the Epi Info Sieben
-contributors. Parts that come from CDC's Epi Info 7 stay under Apache-2.0:
+choice — the usual practice for Rust projects. Copyright:
+[Hein Htet Linn Nyan](https://www.linkedin.com/in/hein-htet-linn-nyan) and the Epi Info Sieben contributors. Parts that come from CDC's Epi Info 7 stay under Apache-2.0:
 CDC's original code in `cdc-epi-info-7/` and the NCHS 1977/78 tables taken
 from its source. [NOTICE](NOTICE) says where the work comes from and that it
 is independent of CDC.

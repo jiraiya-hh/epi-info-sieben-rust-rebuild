@@ -135,5 +135,5 @@ local tool. The plan for 0.1.5 to 0.1.10 is kept in
 - Every document says the project is independent of CDC. Never contact
   CDC about it, and never open issues or pull requests on CDC's
   repository.
-- Copyright lines say "the Epi Info Sieben contributors", with no personal
-  names.
+- Copyright lines name Hein Htet Linn Nyan, then "the Epi Info Sieben
+  contributors".
