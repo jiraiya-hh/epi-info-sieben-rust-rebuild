@@ -2,6 +2,24 @@
 
 use super::*;
 
+/// From this width on, the start page has two columns.
+const WIDE_START: f32 = 1000.0;
+const SHARED_WIDTH: f32 = 440.0;
+const SHARED_TITLE: &str = "Open a shared project on a server (PostgreSQL)";
+
+/// One column of the start page; it scrolls when the window is low.
+fn scroll(ui: &mut egui::Ui, id: &str, draw: impl FnOnce(&mut egui::Ui)) {
+	egui::ScrollArea::vertical().id_salt(id).auto_shrink(false).show(ui, draw);
+}
+
+/// Can Enter open this recent file: a project on a server, or a project file?
+fn is_project(path: &Path) -> bool {
+	epi_data::db::is_url(&path.to_string_lossy())
+		|| path.extension().is_some_and(|e| {
+			epi_ui::files::PROJECT.1.iter().any(|known| e.eq_ignore_ascii_case(known))
+		})
+}
+
 impl App {
 	/// Open the project in the path box at the given form, or its first. An Epi
 	/// Info 7 project is imported and the copy opened. The record being typed is
@@ -281,8 +299,37 @@ impl App {
 		};
 	}
 
-	/// Nothing open in Enter: open or import an existing project.
+	/// Nothing open in Enter: the projects on this computer on the left, the
+	/// base's shared project on the right, or below it in a narrow window.
 	pub(super) fn welcome(&mut self, ui: &mut egui::Ui) {
+		let wide = ui.available_width() >= WIDE_START;
+		if wide {
+			egui::Panel::right("shared-project")
+				.resizable(false)
+				.exact_size(SHARED_WIDTH)
+				.show(ui, |ui| {
+					scroll(ui, "shared-scroll", |ui| {
+						ui.add_space(30.0);
+						epi_ui::section(ui, SHARED_TITLE);
+						self.server_panel(ui, false);
+					});
+				});
+		}
+		egui::CentralPanel::default().show(ui, |ui| {
+			scroll(ui, "local-scroll", |ui| {
+				self.local_projects(ui);
+				if !wide {
+					ui.add_space(18.0);
+					egui::CollapsingHeader::new(SHARED_TITLE)
+						.default_open(false)
+						.show(ui, |ui| self.server_panel(ui, false));
+				}
+			});
+		});
+	}
+
+	/// Open or import a project that is a file on this computer.
+	fn local_projects(&mut self, ui: &mut egui::Ui) {
 		ui.add_space(30.0);
 		ui.label(egui::RichText::new("No form open").heading());
 		ui.label(tr("Open a .db project above, import an Epi Info 7 project, or try Demo project."));
@@ -318,20 +365,18 @@ impl App {
 		}
 		ui.add_space(18.0);
 		self.recent_projects(ui);
-		ui.add_space(18.0);
-		egui::CollapsingHeader::new("Open a shared project on a server (PostgreSQL)")
-			.default_open(false)
-			.show(ui, |ui| self.server_panel(ui, false));
 	}
 
 	pub(super) fn recent_projects(&mut self, ui: &mut egui::Ui) {
 		epi_ui::section(ui, "Recent projects");
-		if self.recent.is_empty() {
+		// the list is shared with Analysis, which also opens .csv and Excel files
+		let projects: Vec<_> = self.recent.iter().filter(|p| is_project(p)).collect();
+		if projects.is_empty() {
 			ui.label(egui::RichText::new("None yet.").weak());
 			return;
 		}
 		let mut open = None;
-		for p in &self.recent {
+		for p in projects {
 			let name = p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
 			ui.horizontal(|ui| {
 				if ui.button(name).on_hover_text(p.display().to_string()).clicked()
@@ -339,9 +384,9 @@ impl App {
 					open = Some(p.clone());
 				}
 				if let Some(folder) = p.parent() {
-					ui.label(egui::RichText::new(folder.display().to_string())
-						.small()
-						.weak());
+					let folder =
+						egui::RichText::new(folder.display().to_string());
+					ui.add(egui::Label::new(folder.small().weak()).truncate());
 				}
 			});
 		}

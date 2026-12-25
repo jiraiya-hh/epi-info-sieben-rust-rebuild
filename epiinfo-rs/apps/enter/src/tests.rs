@@ -39,6 +39,41 @@ fn enter_start_only_opens_existing_projects() {
 	}
 }
 
+/// Analysis puts data files in the shared recent list; Enter cannot open them.
+#[test]
+fn enter_start_lists_projects_only() {
+	let mut app = App::new(None, None, None);
+	app.recent = ["/x/cases.csv", "/x/survey.DB", "postgresql://me@base/clinic"]
+		.map(PathBuf::from)
+		.to_vec();
+	let texts = ui_texts(|ui| app.welcome(ui));
+	assert!(!texts.contains(&"cases.csv".into()), "{texts:?}");
+	for wanted in ["survey.DB", "clinic"] {
+		assert!(texts.contains(&wanted.into()), "{wanted}: {texts:?}");
+	}
+}
+
+/// A wide window shows the address box at once; a narrow one folds it away.
+#[test]
+fn the_shared_project_has_its_own_column_in_a_wide_window() {
+	for (width, shown) in [(1280.0, true), (800.0, false)] {
+		let mut app = App::new(None, None, None);
+		app.recent.clear();
+		let ctx = egui::Context::default();
+		let size = egui::vec2(width, 700.0);
+		let input = egui::RawInput {
+			screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+			..Default::default()
+		};
+		let mut out = ctx.run_ui(input, |ui| app.welcome(ui));
+		out.textures_delta.clear();
+		let found = out.shapes.iter().any(
+			|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "Project address"),
+		);
+		assert_eq!(found, shown, "width {width}");
+	}
+}
+
 #[test]
 fn designer_start_makes_local_and_shared_projects() {
 	let mut app = App::new(None, None, None);

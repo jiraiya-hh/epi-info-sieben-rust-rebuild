@@ -28,6 +28,15 @@ impl App {
 			"Open an existing project that several people can enter into at once."
 		};
 		ui.label(egui::RichText::new(what).small().weak());
+		if !allow_create {
+			ui.add_space(8.0);
+			ui.label(tr(
+				"1. Paste the address and type the password the base gave you.",
+			));
+			ui.label(tr("2. Click Open project and choose your form."));
+			ui.label(tr("3. No steady internet? Click Take a local copy. The form is then on this computer."));
+			ui.add_space(8.0);
+		}
 		let address = self.server_address_fields(ui, allow_create);
 		let ready = if address {
 			epi_data::db::is_url(self.server.project_address.trim())
@@ -88,41 +97,48 @@ impl App {
 		}
 	}
 
-	/// Display either a pasted shared-project address or the individual fields.
+	/// Enter asks for the address the base gave; its parts can be typed instead.
+	/// Create Forms asks for the parts. True when the address is used.
 	pub(super) fn server_address_fields(
 		&mut self,
 		ui: &mut egui::Ui,
 		allow_create: bool,
 	) -> bool {
-		if !allow_create {
-			ui.horizontal(|ui| {
-				ui.label(tr("Project address"));
-				ui.text_edit_singleline(&mut self.server.project_address);
-			});
+		if allow_create {
+			self.server_parts(ui);
+			return false;
 		}
-		let address = !allow_create && !self.server.project_address.trim().is_empty();
-		if address {
-			ui.horizontal(|ui| {
-				ui.label(tr("Password"));
-				ui.add(egui::TextEdit::singleline(&mut self.server.password)
-					.password(true));
-			});
+		egui::Grid::new("address").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+			ui.label(tr("Project address"));
+			ui.add(egui::TextEdit::singleline(&mut self.server.project_address)
+				.desired_width(260.0));
+			ui.end_row();
+			password_row(ui, &mut self.server.password);
+		});
+		if !self.server.project_address.trim().is_empty() {
 			epi_ui::postgres::edit(ui, &mut self.server.project_address);
-		} else {
-			Self::server_fields(ui, &mut self.server);
-			if let Some(updated) = epi_ui::postgres::controls(ui, &self.server.url()) {
-				match epi_data::postgres_security::security(&updated) {
-					Ok(options) => {
-						self.server.security = Some(options.mode);
-						self.server.certificate = options.certificate;
-					}
-					Err(err) => {
-						self.status = format!("Security not changed: {err}")
-					}
-				}
-			}
+			return true;
 		}
-		address
+		egui::CollapsingHeader::new(tr("No address? Type the server yourself"))
+			.default_open(false)
+			.show(ui, |ui| self.server_parts(ui));
+		false
+	}
+
+	/// The server, database and user as separate fields, and how the
+	/// connection is protected.
+	fn server_parts(&mut self, ui: &mut egui::Ui) {
+		Self::server_fields(ui, &mut self.server);
+		let Some(updated) = epi_ui::postgres::controls(ui, &self.server.url()) else {
+			return;
+		};
+		match epi_data::postgres_security::security(&updated) {
+			Ok(options) => {
+				self.server.security = Some(options.mode);
+				self.server.certificate = options.certificate;
+			}
+			Err(err) => self.status = format!("Security not changed: {err}"),
+		}
 	}
 
 	pub(super) fn server_fields(ui: &mut egui::Ui, sv: &mut Server) {
@@ -147,12 +163,17 @@ impl App {
 				.hint_text("your server user name")
 				.desired_width(200.0));
 			ui.end_row();
-			ui.label(tr("Password"));
-			ui.add(egui::TextEdit::singleline(&mut sv.password)
-				.password(true)
-				.hint_text("if the server asks for one")
-				.desired_width(200.0));
-			ui.end_row();
+			password_row(ui, &mut sv.password);
 		});
 	}
+}
+
+/// The password's row in a grid of two columns.
+fn password_row(ui: &mut egui::Ui, password: &mut String) {
+	ui.label(tr("Password"));
+	ui.add(egui::TextEdit::singleline(password)
+		.password(true)
+		.hint_text("if the server asks for one")
+		.desired_width(200.0));
+	ui.end_row();
 }

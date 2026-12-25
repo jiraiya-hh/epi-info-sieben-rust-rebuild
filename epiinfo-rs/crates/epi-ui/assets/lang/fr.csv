@@ -1372,3 +1372,7 @@ Other networks here:,Autres réseaux ici :,review
 Records came in from a phone,Des enregistrements sont arrivés d'un téléphone,review
 "Tailscale: phones that are in your Tailscale network can send from anywhere with internet, encrypted. Keep this computer on and this window receiving.","Tailscale : les téléphones de votre réseau Tailscale peuvent envoyer de partout avec internet, avec chiffrement. Laissez cet ordinateur allumé et cette fenêtre en réception.",review
 1. Turn on Tailscale on the phone.,1. Activez Tailscale sur le téléphone.,review
+1. Paste the address and type the password the base gave you.,1. Collez l'adresse et tapez le mot de passe donnés par la base.,review
+2. Click Open project and choose your form.,2. Cliquez sur Ouvrir le projet et choisissez votre formulaire.,review
+3. No steady internet? Click Take a local copy. The form is then on this computer.,3. Pas d'internet stable ? Cliquez sur Créer une copie locale. Le formulaire est alors sur cet ordinateur.,review
+No address? Type the server yourself,Pas d'adresse ? Tapez le serveur vous-même,review
