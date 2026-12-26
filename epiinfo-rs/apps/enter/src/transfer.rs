@@ -46,7 +46,12 @@ impl App {
 	/// The folder backups go to by default (made if needed).
 	pub(super) fn backup_dir(&self) -> PathBuf {
 		let here = std::env::current_dir().unwrap_or_default();
-		let dir = epi_data::resolve(&here, "~/Documents/EpiInfo/Backups");
+		let dir = if cfg!(test) {
+			// tests stay out of the user's own folder
+			std::env::temp_dir().join("epi-enter-test-backups")
+		} else {
+			epi_data::resolve(&here, "~/Documents/EpiInfo/Backups")
+		};
 		// the backup itself then fails, too, and says so in the window
 		epi_data::files::report("make the Backups folder", std::fs::create_dir_all(&dir));
 		dir

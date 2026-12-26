@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 #[derive(Default)]
 pub(super) struct Review {
 	count: usize,
-	can_manage: bool,
+	pub(super) can_manage: bool,
 	checked_at: Option<Instant>,
 }
 
@@ -23,7 +23,7 @@ pub(super) enum Decision {
 
 impl App {
 	/// For the person in charge of the base: sending hours, and how many records
-	/// from clinics need checking. The server is asked every 5 seconds.
+	/// from others need checking. The server is asked every 5 seconds.
 	pub(super) fn base_offline_bar(&mut self, ui: &mut egui::Ui) {
 		let Some(entry) = &self.entry else { return };
 		let interval = Duration::from_secs(5);
@@ -51,10 +51,6 @@ impl App {
 		if !self.offline.review.can_manage {
 			return;
 		}
-		if ui.small_button(tr("Save a file for clinics…")).clicked() {
-			self.ask_clinic_file(String::new());
-			return;
-		}
 		self.receive_bar(ui);
 		let Some(entry) = &self.entry else { return };
 		if ui.small_button(tr("Edit sending hours")).clicked() {
@@ -71,7 +67,7 @@ impl App {
 		}
 		if self.offline.review.count > 0
 			&& ui.small_button(with_count(
-				"{count} records from clinics need checking",
+				"{count} records from others need checking",
 				self.offline.review.count,
 			))
 			.clicked() && self.save_current()
@@ -108,7 +104,7 @@ impl App {
 /// The records changed both at a clinic and at the base: the list, or one
 /// record with both versions side by side to choose from.
 pub(super) fn show(ui: &mut egui::Ui, reports: &mut Reports, message: &str) -> Decision {
-	ui.heading(tr("Checking records from clinics"));
+	ui.heading(tr("Checking records from others"));
 	if !message.is_empty() {
 		ui.label(message);
 	}
@@ -123,7 +119,7 @@ pub(super) fn show(ui: &mut egui::Ui, reports: &mut Reports, message: &str) -> D
 			.horizontal_wrapped(|ui| {
 				if ui.button(tr("Keep the base's version")).clicked() {
 					Decision::Resolve(index, false)
-				} else if ui.button(tr("Use the clinic's version")).clicked() {
+				} else if ui.button(tr("Use their version")).clicked() {
 					Decision::Resolve(index, true)
 				} else {
 					if ui.button(tr("Back")).clicked() {
@@ -134,7 +130,7 @@ pub(super) fn show(ui: &mut egui::Ui, reports: &mut Reports, message: &str) -> D
 			})
 			.inner;
 	}
-	ui.label(with_count("{count} records from clinics need checking", reports.rows.len()));
+	ui.label(with_count("{count} records from others need checking", reports.rows.len()));
 	egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
 		for (index, report) in reports.rows.iter().enumerate() {
 			if ui.button(title(report)).clicked() {
@@ -164,7 +160,7 @@ fn compare(ui: &mut egui::Ui, report: &Conflict) {
 		egui::Grid::new("clinic-record-comparison").striped(true).show(ui, |ui| {
 			ui.strong(tr("Field"));
 			ui.strong(tr("Base version"));
-			ui.strong(tr("Clinic version"));
+			ui.strong(tr("Their version"));
 			ui.end_row();
 			ui.label(tr("Record"));
 			ui.label(match report.base_deleted() {

@@ -24,11 +24,11 @@ enum Press {
 
 impl App {
 	/// The More menu's item, for the base's own project file.
-	pub(super) fn share_item(&mut self, ui: &mut egui::Ui, local: bool) {
-		let own = local && self.entry.is_some() && self.offline.source.is_none();
-		if !ui.add_enabled(own, egui::Button::new(tr("Share with clinics…")))
+	pub(super) fn share_item(&mut self, ui: &mut egui::Ui) {
+		let own = self.entry.is_some() && self.offline.source.is_none();
+		if !ui.add_enabled(own, egui::Button::new(tr("Collect with other computers…")))
 			.on_hover_text(tr(
-				"Make this computer the base that clinics send their records to",
+				"Make this computer the base that others send their records to",
 			))
 			.clicked()
 		{
@@ -111,7 +111,7 @@ impl SetupDialog {
 			port: "5432".into(),
 			admin: "postgres".into(),
 			admin_password: String::new(),
-			clinic: "clinic".into(),
+			clinic: "team".into(),
 			clinic_password: String::new(),
 			result: None,
 			message: String::new(),
@@ -120,22 +120,22 @@ impl SetupDialog {
 
 	fn show(&mut self, ui: &mut egui::Ui) -> Press {
 		ui.set_width(480.0);
-		ui.heading(tr("Share with clinics"));
+		ui.heading(tr("Collect with other computers"));
 		ui.add_space(8.0);
 		if let Some(result) = &self.result {
 			return show_result(ui, result);
 		}
-		ui.label(tr("This copies the project to the PostgreSQL server on this computer. Clinics then send their records here."));
+		ui.label(tr("This copies the project to the PostgreSQL server on this computer. Others then send their records here."));
 		ui.add_space(16.0);
 		egui::Grid::new("base-logins").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
 			field(ui, tr("PostgreSQL administrator"), &mut self.admin, false);
 			field(ui, tr("Administrator password"), &mut self.admin_password, true);
 			field(ui, tr("Port"), &mut self.port, false);
 			field(ui, tr("New database"), &mut self.database, false);
-			field(ui, tr("Clinic login"), &mut self.clinic, false);
-			field(ui, tr("Clinic password"), &mut self.clinic_password, true);
+			field(ui, tr("Login for others"), &mut self.clinic, false);
+			field(ui, tr("Password for others"), &mut self.clinic_password, true);
 		});
-		ui.label(egui::RichText::new(tr("The administrator was named when PostgreSQL was installed. You choose the clinic login and its password now.")).small().weak());
+		ui.label(egui::RichText::new(tr("The administrator was named when PostgreSQL was installed. You choose the login and password for others now.")).small().weak());
 		if !self.message.is_empty() {
 			ui.add_space(8.0);
 			ui.colored_label(ui.visuals().error_fg_color, &self.message);
@@ -181,7 +181,7 @@ fn show_result(ui: &mut egui::Ui, result: &BaseAddress) -> Press {
 	});
 	ui.add_space(16.0);
 	ui.horizontal(|ui| {
-		if ui.button(tr("Save a file for clinics…")).clicked() {
+		if ui.button(tr("Save a file for others…")).clicked() {
 			Press::ClinicFile
 		} else if ui.button(tr("Close")).clicked() {
 			Press::Close
@@ -194,7 +194,7 @@ fn show_result(ui: &mut egui::Ui, result: &BaseAddress) -> Press {
 
 /// The address clinics use, and what still keeps them from reaching it.
 pub(super) fn show_address(ui: &mut egui::Ui, base: &BaseAddress) {
-	ui.label(tr("Address to give clinics"));
+	ui.label(tr("Address to give to others"));
 	ui.horizontal_wrapped(|ui| {
 		ui.monospace(&base.address);
 		if ui.button(tr("Copy")).clicked() {
@@ -207,9 +207,9 @@ pub(super) fn show_address(ui: &mut egui::Ui, base: &BaseAddress) {
 			ui.label(text);
 		}
 	};
-	hint(!base.has_network_address, tr("Connect this computer to the clinics’ network and open this window again to get its address."));
-	hint(base.loopback_only, tr("In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect."));
-	hint(base.loopback_only, tr("In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in."));
+	hint(!base.has_network_address, tr("Connect this computer to the others’ network and open this window again to get its address."));
+	hint(base.loopback_only, tr("In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so others can connect."));
+	hint(base.loopback_only, tr("In pg_hba.conf, allow the login for others and the database from their network with scram-sha-256, then reload PostgreSQL so they can sign in."));
 	hint(base.needs_tls, tr("For a LAN address, enable SSL in PostgreSQL or use Tailscale."));
 }
 

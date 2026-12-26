@@ -133,7 +133,7 @@ impl ClinicLine {
 	/// Find the base and open the line. It takes up to 20 seconds: not for
 	/// the thread that draws.
 	pub fn open(words: &str, reach: Reach) -> Result<ClinicLine, String> {
-		let base = base(words).ok_or("the clinic file is damaged")?;
+		let base = base(words).ok_or("the file from the base is damaged")?;
 		let runtime = tokio::runtime::Builder::new_multi_thread()
 			.worker_threads(1)
 			.enable_all()

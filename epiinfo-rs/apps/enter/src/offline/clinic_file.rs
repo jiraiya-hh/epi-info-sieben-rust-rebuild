@@ -16,6 +16,21 @@ pub(super) struct ClinicFile {
 }
 
 impl App {
+	/// In the Share menu of a shared project: the file others work with.
+	/// Only the base's own sign-in can make one.
+	pub(crate) fn clinic_file_item(&mut self, ui: &mut egui::Ui) {
+		let can = self.offline.review.can_manage;
+		if ui.add_enabled(can, egui::Button::new(tr("Save a file for others…")))
+			.on_hover_text(tr(
+				"They open it in Enter, enter records, and send them here",
+			))
+			.clicked()
+		{
+			ui.close();
+			self.ask_clinic_file(String::new());
+		}
+	}
+
 	/// Ask for the clinic password, then where to save the file.
 	pub(crate) fn ask_clinic_file(&mut self, password: String) {
 		let Some(entry) = &self.entry else { return };
@@ -26,8 +41,10 @@ impl App {
 				self.offline.dialog = Some(Dialog::ClinicFile(file));
 				String::new()
 			}
-			Ok(None) => tr("This shared project was not set up as a base for clinics.")
-				.into(),
+			Ok(None) => tr(
+				"This shared project was not set up as a base for other computers.",
+			)
+			.into(),
 			Err(error) => tr(&error.to_string()).into(),
 		};
 	}
@@ -45,12 +62,12 @@ impl App {
 			}
 		}
 		self.offline.message.clear();
-		let suggested = format!("{}-clinic.db", entry.form.name);
+		let suggested = format!("{}-for-others.db", entry.form.name);
 		self.offline.clinic_file = Some(file);
 		self.files.show(
 			ctx,
 			"clinic-file",
-			tr("Save a file for clinics"),
+			tr("Save a file for others"),
 			epi_ui::files::start_dir(""),
 			epi_ui::files::PROJECT,
 			Some(&suggested),
@@ -63,7 +80,7 @@ impl App {
 		let saved = self.write_clinic_file(path, &file, far);
 		let done = saved.is_ok();
 		self.notice = Some(match saved {
-			Ok(()) => tr("Saved: {file}. Send a copy of it to every clinic. They open it in Enter.")
+			Ok(()) => tr("Saved: {file}. Send a copy of it to everyone who enters records. They open it in Enter.")
 				.replace("{file}", &path.display().to_string()),
 			Err(error) => tr(&error).into(),
 		});
@@ -114,28 +131,28 @@ pub(super) fn file_dialog(
 	file: &mut ClinicFile,
 	message: &str,
 ) -> record_import::Action {
-	ui.heading(tr("Save a file for clinics"));
+	ui.heading(tr("Save a file for others"));
 	ui.add_space(8.0);
-	ui.label(tr("One file for all clinics. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server."));
+	ui.label(tr("One file for everyone. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server."));
 	ui.add_space(16.0);
 	ui.horizontal(|ui| {
-		ui.label(tr("Clinic password"));
+		ui.label(tr("Password for others"));
 		ui.add(egui::TextEdit::singleline(&mut file.password).password(true));
 	});
-	ui.label(egui::RichText::new(tr("With the password in the file, clinics never type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each clinic types it when sending.")).small().weak());
+	ui.label(egui::RichText::new(tr("With the password in the file, nobody has to type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each person types it when sending.")).small().weak());
 	if !message.is_empty() {
 		ui.add_space(8.0);
 		ui.colored_label(ui.visuals().error_fg_color, message);
 	}
 	ui.add_space(16.0);
 	if let Some(far) = &mut file.far {
-		ui.radio_value(far, true, tr("Clinics send from any network (on trial)"));
-		ui.label(egui::RichText::new(tr("Both computers need the internet while a clinic sends, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.")).small().weak());
+		ui.radio_value(far, true, tr("They send from any network (on trial)"));
+		ui.label(egui::RichText::new(tr("Both computers need the internet while records are sent, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.")).small().weak());
 		ui.add_space(8.0);
 		ui.radio_value(
 			far,
 			false,
-			tr("Clinics are on this network or in the same Tailscale network"),
+			tr("They are on this network or in the same Tailscale network"),
 		);
 	}
 	let far = file.far == Some(true);
@@ -150,7 +167,7 @@ pub(super) fn file_dialog(
 }
 
 pub(super) fn name_dialog(ui: &mut egui::Ui, name: &mut String) -> record_import::Action {
-	ui.heading(tr("Which clinic is this?"));
+	ui.heading(tr("What is the name of this place?"));
 	ui.add_space(8.0);
 	ui.label(tr("The base sees this name on the records you send. You type it once."));
 	ui.add_space(8.0);

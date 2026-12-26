@@ -156,7 +156,21 @@ impl App {
 				self.open_in(label, extra);
 			}
 		}
+		ui.menu_button(tr("Share"), |ui| self.share_menu(ui, local));
 		ui.menu_button(tr("More"), |ui| self.more_menu(ui));
+	}
+
+	/// The Share menu: collecting with phones and with other computers, and
+	/// data packages.
+	fn share_menu(&mut self, ui: &mut egui::Ui, local: bool) {
+		self.phone_item(ui);
+		if local {
+			self.share_item(ui);
+		} else {
+			self.clinic_file_item(ui);
+		}
+		ui.separator();
+		self.package_items(ui, local);
 	}
 
 	/// The More menu: growth chart, backup, bringing records in and out, and
@@ -200,9 +214,6 @@ impl App {
 			);
 			ui.close();
 		}
-		self.phone_item(ui);
-		self.package_items(ui, local);
-		self.share_item(ui, local);
 		if ui.add_enabled(self.entry.is_some(), egui::Button::new(tr("Export to Excel…")))
 			.on_hover_text(
 				"This form's records as an Excel file, with Yes/No and list labels",

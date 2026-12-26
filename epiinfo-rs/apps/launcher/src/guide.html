@@ -87,8 +87,8 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 
 <h2 id="enter">Enter data</h2>
 <p>To import records into the open form, choose <b>More → Import records from Epi Info 7</b>, pick the source project (.prj, .mdb or .accdb), and select its form. Choose whether to update matches by GlobalRecordId and append new records, or skip either group. <b>Preview</b> shows how many records will be added, updated or skipped and lists source fields that cannot be copied. <b>Back up and import</b> saves a backup before applying the changes together.</p>
-<p>Offices that run Epi Info 7 send records to each other as encrypted <b>data packages</b> (.edp7). To read one, choose <b>More → Receive a data package (.edp7)</b>, pick the file and type its password. Open <b>Advanced</b> only if the sending office set its own salt, init vector or iterations. Then the same preview and <b>Back up and import</b> as above. A value the package leaves out or leaves empty never overwrites what you have.</p>
-<p>To send one, choose <b>More → Package for transport (.edp7)</b>. Pick all records or just the one on screen, and tick the fields to leave out, such as names or phone numbers. Type a password twice, then save the file. Epi Info 7 opens it. Send the password to the receiver another way, never with the file.</p>
+<p>Offices that run Epi Info 7 send records to each other as encrypted <b>data packages</b> (.edp7). To read one, choose <b>Share → Receive a data package (.edp7)</b>, pick the file and type its password. Open <b>Advanced</b> only if the sending office set its own salt, init vector or iterations. Then the same preview and <b>Back up and import</b> as above. A value the package leaves out or leaves empty never overwrites what you have.</p>
+<p>To send one, choose <b>Share → Package for transport (.edp7)</b>. Pick all records or just the one on screen, and tick the fields to leave out, such as names or phone numbers. Type a password twice, then save the file. Epi Info 7 opens it. Send the password to the receiver another way, never with the file.</p>
 <p>Type, then Tab to the next field. Moving to another record saves this one.</p>
 <table>
 <tr><th>Key</th><th>Does</th></tr>
@@ -118,7 +118,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <p>Use a shared PostgreSQL project when several people enter records into the same forms from their own computers.</p>
 <ol>
 <li>Ask the database manager to set <code>ssl = on</code> in <code>postgresql.conf</code>, set <code>ssl_cert_file</code> and <code>ssl_key_file</code> to the server certificate and its private key, and reload PostgreSQL. Ask for the server name, port, database name and your sign-in.</li>
-<li>For clinics across town, put the server and the clinic computers on the same Tailscale network. Use the server’s Tailscale address or MagicDNS name. To check the PostgreSQL certificate, use the name on the certificate.</li>
+<li>For computers across town, put them and the server on the same Tailscale network. Use the server’s Tailscale address or MagicDNS name. To check the PostgreSQL certificate, use the name on the certificate.</li>
 <li>Put the project on the server as described under <b>Setting up the base computer</b>. Then open it in <b>Enter</b>, under <b>Open a shared project on a server (PostgreSQL)</b>: paste the project address, or open <b>No address? Type the server yourself</b> and enter the server, port, database, user name and password. Choose <b>Security</b>:
 <ul>
 <li><b>✓ Encrypted by Tailscale</b> uses the Tailscale connection. Sieben selects it for a Tailscale IP address or a name that resolves only to Tailscale IP addresses. If the name cannot be checked, Sieben requires PostgreSQL encryption.</li>
@@ -133,35 +133,35 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 
 
 <h3 id="base-setup">Setting up the base computer</h3>
-<p>Use one shared project at the base to collect records sent by the clinics.</p>
+<p>Use one shared project at the base to collect records sent by other computers: clinics, village teams, colleagues.</p>
 <ol>
 <li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
-<li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>More → Share with clinics…</b>.</li>
-<li>Enter the administrator’s sign-in and choose a new clinic login and password. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
-<li>Click <b>Save a file for clinics…</b> and send a copy of the file to every clinic. It holds the form, all forms linked with it, and the address of the base. If you type the clinic password there, clinics never type it, but whoever has the file can read the base: send it privately.
+<li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>Share → Collect with other computers…</b>.</li>
+<li>Enter the administrator’s sign-in and choose a new login and password for the others. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
+<li>Click <b>Save a file for others…</b> and send a copy of the file to everyone who enters records. Later you find it under <b>Share</b>. It holds the form, all forms linked with it, and the address of the base. If you type their password there, nobody has to type it, but whoever has the file can read the base: send it privately.
 <ul>
-<li><b>Clinics send from any network (on trial)</b>: over an encrypted line between Enter at the clinic and Enter at the base, without accounts and without opening PostgreSQL to a network. While clinics send, keep the shared project open at the base with <b>Receive from clinics on any network</b> ticked. The base's key is in <code>clinics.json</code> in the settings folder: keep a private copy.</li>
-<li><b>Clinics are on this network or in the same Tailscale network</b>: add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and clinic login from the clinics’ network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
+<li><b>They send from any network (on trial)</b>: over an encrypted line between their Enter and Enter at the base, without accounts and without opening PostgreSQL to a network. While others send, keep the shared project open at the base with <b>Receive from others on any network</b> ticked. The base's key is in <code>clinics.json</code> in the settings folder: keep a private copy.</li>
+<li><b>They are on this network or in the same Tailscale network</b>: add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and the login for others from their network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
 </ul></li>
-<li>Clinics that enter straight into the shared project need the address (<b>Copy</b>, in the second choice above) and the password instead. In Enter, use <b>Edit sending hours</b> if clinics should send at certain times.</li>
+<li>Those who enter straight into the shared project need the address (<b>Copy</b>, in the second choice above) and the password instead. In Enter, use <b>Edit sending hours</b> if they should send at certain times.</li>
 </ol>
 
 <h3 id="offline-entry">Working without steady internet</h3>
 <p>Enter records on your own computer and send them to the base when you can.</p>
 <ol>
-<li>Save the clinic file from the base on your computer. In Enter, click <b>Open…</b> and choose it. Type the name of your clinic once; the base sees it on the records you send.</li>
-<li>No clinic file? Open the shared project once while connected, select the form, and click <b>Take a local copy</b>. Select <b>Form only</b> to start with a blank form or <b>Form and records</b> to include existing active records. Click <b>Choose where to save…</b>.</li>
+<li>Save the file from the base on your computer. In Enter, click <b>Open…</b> and choose it. Type the name of your place once; the base sees it on the records you send.</li>
+<li>No file? Open the shared project once while connected, select the form, and click <b>Take a local copy</b>. Select <b>Form only</b> to start with a blank form or <b>Form and records</b> to include existing active records. Click <b>Choose where to save…</b>.</li>
 <li>Open the local project for daily entry. Save records as usual. Enter shows how many records are waiting to send.</li>
 <li>When the base is reachable, click <b>Send to the server</b>. Review the new, changed and conflicting records, then click <b>Back up and send</b>. If the base is offline, keep entering records and try again during the sending hours.</li>
 <li>If the form changed at the base, click <b>Update the local form</b> and <b>Back up and update</b>. Compatible changes keep your records and pending edits. If Enter says a saved answer could change, ask the base for help before sending.</li>
 </ol>
 
-<h3 id="clinic-conflicts">Checking records from clinics</h3>
-<p>When a record was edited at both the base and a clinic, the base keeps its version while it waits for a decision.</p>
+<h3 id="clinic-conflicts">Checking records from others</h3>
+<p>When a record was edited both at the base and on another computer, the base keeps its version while it waits for a decision.</p>
 <ol>
-<li>Open the shared project in Enter with the base’s sign-in. Open any form and click <b>N records from clinics need checking</b>.</li>
-<li>Open a report. Use its record ID, clinic copy name and time to identify it, then compare the answers side by side. If Enter says the record it belongs to is deleted or missing, restore that one first.</li>
-<li>Click <b>Keep the base's version</b> or <b>Use the clinic's version</b>. When the clinic next sends, its local copy picks up the decision and clears the pending report.</li>
+<li>Open the shared project in Enter with the base’s sign-in. Open any form and click <b>N records from others need checking</b>.</li>
+<li>Open a report. Use its record ID, place name and time to identify it, then compare the answers side by side. If Enter says the record it belongs to is deleted or missing, restore that one first.</li>
+<li>Click <b>Keep the base's version</b> or <b>Use their version</b>. When they next send, their local copy picks up the decision and clears the pending report.</li>
 </ol>
 
 <h2 id="analysis">Classic Analysis</h2>

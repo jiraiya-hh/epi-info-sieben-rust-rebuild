@@ -7,6 +7,7 @@ use super::{
 use crate::db::{Db, Tx, Val};
 use crate::project::{
 	grid_table, keep::SaveInfo, logon, new_guid, now_text, q, records, Form, Project,
+	StoredField,
 };
 use crate::{vals, DataError};
 use std::collections::BTreeMap;
@@ -256,6 +257,7 @@ pub(super) fn write_record(
 	Ok(true)
 }
 
+/// Write the answers and grids of a record that are not as in `base`.
 pub(super) fn write_answers(
 	project: &Project,
 	form: &Form,
@@ -290,6 +292,17 @@ pub(super) fn write_answers(
 			}
 		}
 	}
+	write_grids(project, form, id, base, record)
+}
+
+/// Replace the rows of each grid that is not as in `base`.
+fn write_grids(
+	project: &Project,
+	form: &Form,
+	id: &str,
+	base: Option<&Record>,
+	record: &Record,
+) -> Result<(), DataError> {
 	for field in grids(form) {
 		let name = &field.def.name;
 		let rows = log::grid_rows(Some(record), name);
@@ -299,28 +312,26 @@ pub(super) fn write_answers(
 		let table = grid_table(form, field.page_id, name);
 		let cols = records::grid_columns(&project.db, &table, field)?;
 		let old = records::read_grid(&project.db, &table, id, &cols)?;
-		let values: Vec<_> = rows
-			.iter()
-			.map(|row| {
-				let mut values = vals![&row.row_id, &row.global_id, 1i64].to_vec();
-				values.extend(field.def.grid.iter().map(|col| {
-					row.cells.get(&col.name).cloned().unwrap_or(Val::Null)
-				}));
-				// Retain any older columns still stored with a row that stays.
-				if let Some(stored) = old
-					.iter()
-					.find(|v| row.row_id.is_some() && v[0].text() == row.row_id)
-				{
-					values[2] = stored[2].clone();
-					values.extend_from_slice(&stored[values.len()..]);
-				}
-				values.resize(cols.len() + 3, Val::Null);
-				values
-			})
-			.collect();
+		let values: Vec<_> =
+			rows.iter().map(|row| stored_row(row, field, &old, cols.len())).collect();
 		records::replace_grid(&project.db, &table, id, &cols, &old, &values)?;
 	}
 	Ok(())
+}
+
+/// A grid row as its table takes it: IDs, RECSTATUS, `n` cells. A row that is
+/// there already keeps what it holds in columns that left the form.
+fn stored_row(row: &log::GridRow, field: &StoredField, old: &[Vec<Val>], n: usize) -> Vec<Val> {
+	let mut values = vals![&row.row_id, &row.global_id, 1i64].to_vec();
+	let cell = |name: &String| row.cells.get(name).cloned().unwrap_or(Val::Null);
+	values.extend(field.def.grid.iter().map(|col| cell(&col.name)));
+	let stored = old.iter().find(|v| row.row_id.is_some() && v[0].text() == row.row_id);
+	if let Some(stored) = stored {
+		values[2] = stored[2].clone();
+		values.extend_from_slice(&stored[values.len()..]);
+	}
+	values.resize(n + 3, Val::Null);
+	values
 }
 
 fn store_conflict(

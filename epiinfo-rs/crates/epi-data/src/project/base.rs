@@ -74,7 +74,7 @@ impl BaseSetup<'_> {
 		if exists {
 			let db = Db::postgres(&project_url)?;
 			if clinic_role(&db)?.as_deref() != Some(self.clinic) {
-				return Err(format_error("This database already exists. Use a new database name or the clinic login already set up for this base."));
+				return Err(format_error("This database already exists. Use a new database name, or the login for others already set up for this base."));
 			}
 		} else {
 			self.create_project(&admin, &project_url)?;
@@ -91,14 +91,14 @@ impl BaseSetup<'_> {
 		if [self.database, self.admin, self.clinic].iter().any(|name| {
 			name.trim().is_empty() || name.len() > 63 || name.contains('\0')
 		}) {
-			return Err(format_error("Enter a database name, an administrator name and a clinic login of up to 63 bytes each."));
+			return Err(format_error("Enter a database name, an administrator name and a login for others of up to 63 bytes each."));
 		}
 		if self.clinic_password.is_empty() || self.clinic_password.contains('\0') {
-			return Err(format_error("Enter a password for the clinic login."));
+			return Err(format_error("Enter a password for others."));
 		}
 		if self.project.is_shared() || self.project.offline_source()?.is_some() {
 			return Err(format_error(
-				"Share the base's own project file, not a clinic's copy.",
+				"Share the base's own project file, not someone's copy.",
 			));
 		}
 		if self.project.form_names()?.is_empty() {
@@ -118,7 +118,7 @@ impl BaseSetup<'_> {
 			.is_some()
 		{
 			return Err(format_error(
-				"That PostgreSQL login already exists. Choose a new clinic login.",
+				"That PostgreSQL login already exists. Choose a new login for others.",
 			));
 		}
 		let database = q(self.database);
@@ -140,7 +140,7 @@ impl BaseSetup<'_> {
 			.db
 			.value("SELECT quote_literal(?1::text)", &vals![self.clinic_password])?
 			.text()
-			.ok_or_else(|| format_error("Enter a password for the clinic login."))?;
+			.ok_or_else(|| format_error("Enter a password for others."))?;
 		project.db.pg_batch(&format!("SET LOCAL password_encryption = 'scram-sha-256';
 			CREATE ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {password}"))?;
 		project.db.exec(

@@ -58,7 +58,7 @@ feature blocks copying.
 **Grids.** Both kinds of copies keep the grid design. A copy with records
 also keeps the active rows in order. Sending replaces the active rows in a grid
 that changed. Deleted rows at the base stay in place. If the clinic login lacks
-access, the base saves a clinic file again to restore it. Clinics keep using
+access, the base saves a file for others again to restore it. They keep using
 their own files.
 
 **Tests.** Use a local SQLite file and the existing `EPI_PG` test setup. Try

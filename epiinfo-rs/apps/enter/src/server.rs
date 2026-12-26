@@ -53,7 +53,7 @@ impl App {
 		ui.add_space(28.0);
 		ui.label(egui::RichText::new(tr("No steady internet?")).strong());
 		ui.add_space(4.0);
-		ui.label(tr("Ask the base for a clinic file. Open it with Open… above, like any project, and send your records later."));
+		ui.label(tr("Ask the base for its file for others. Open it with Open… above, like any project, and send your records later."));
 		if open {
 			self.open_shared(address);
 		}

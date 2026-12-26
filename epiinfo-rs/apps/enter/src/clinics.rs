@@ -35,11 +35,15 @@ impl Settings {
 			Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
 				return Ok(Settings { key: Key::new(), projects: Vec::new() })
 			}
-			Err(e) => return Err(format!("The clinic settings cannot be read: {e}")),
+			Err(e) => {
+				return Err(format!(
+					"The settings for receiving cannot be read: {e}"
+				))
+			}
 		};
 		let saved: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
 		let key = saved["key"].as_str().and_then(Key::read).ok_or_else(|| {
-			format!("The clinic settings are damaged. Bring back {} from a copy, or delete it; then every clinic needs a new clinic file", file.display())
+			format!("The settings for receiving are damaged. Bring back {} from a copy, or delete it; then everyone needs a new file from the base", file.display())
 		})?;
 		let projects = saved["projects"].as_array().into_iter().flatten();
 		let projects = projects.filter_map(|p| p.as_str().map(str::to_string)).collect();
@@ -60,7 +64,7 @@ impl Settings {
 			new.persist(file)?;
 			Ok(())
 		};
-		write().map_err(|e| format!("The clinic settings could not be saved: {e}"))
+		write().map_err(|e| format!("The settings for receiving could not be saved: {e}"))
 	}
 
 	/// Remember whether this project receives.
@@ -112,7 +116,7 @@ impl App {
 			}
 		}
 		let mut on = self.clinics.is_some();
-		let text = tr("Receive from clinics on any network");
+		let text = tr("Receive from others on any network");
 		if ui.checkbox(&mut on, text).changed() {
 			self.receive_from_clinics(on);
 		}
@@ -120,7 +124,7 @@ impl App {
 		// nothing else wakes the window when this changes
 		ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
 		let state = if receiving.far.online() {
-			tr("Ready. Clinics connected now: {n}")
+			tr("Ready. Computers connected now: {n}")
 				.replace("{n}", &receiving.far.guests().to_string())
 		} else {
 			tr("Looking for the internet…").to_string()
@@ -161,10 +165,10 @@ impl App {
 		let server = own_server(&self.path).ok_or("The server is not on this computer")?;
 		let (user, database) =
 			entry.project.clinic_sign_in().map_err(|e| e.to_string())?.ok_or(
-				"This shared project was not set up as a base for clinics.",
+				"This shared project was not set up as a base for other computers.",
 			)?;
 		if entry.project.check_clinic_password(&random_hex(16)?).is_ok() {
-			return Err("PostgreSQL on this computer lets clinics in with any password. In pg_hba.conf, change trust to scram-sha-256 and reload PostgreSQL. Then receive from clinics.".into());
+			return Err("PostgreSQL on this computer lets others in with any password. In pg_hba.conf, change trust to scram-sha-256 and reload PostgreSQL. Then receive from others.".into());
 		}
 		Ok(Gate { server, user, database })
 	}

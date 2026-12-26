@@ -103,7 +103,7 @@ impl Project {
 	pub fn name_copy(&self, name: &str) -> Result<(), DataError> {
 		let name = name.trim();
 		if name.is_empty() {
-			return Err(DataError::Format("Type a name for this clinic.".into()));
+			return Err(DataError::Format("Type a name for this place.".into()));
 		}
 		self.db.exec(
 			"UPDATE SiebenOfflineSource SET CopyId = ?1, CopyName = ?2 WHERE CopyName = ''",

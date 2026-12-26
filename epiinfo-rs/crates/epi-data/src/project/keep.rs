@@ -96,6 +96,9 @@ struct GridCopy {
 }
 
 impl GridCopy {
+	/// Which columns go from one grid (table, design) to the other. Columns
+	/// with answers that have no place there are added to `left_out`. None if
+	/// one of the two has no table that can be copied.
 	fn prepare(
 		src: &Db,
 		dst: &Db,
@@ -135,21 +138,7 @@ impl GridCopy {
 			if let Some(dest) = column_name(&target, name).filter(|_| compatible) {
 				read.push(q(name));
 				write.push(q(dest));
-				continue;
-			}
-			// Removed columns can still have cells in inactive rows.
-			let active =
-				if col.is_none() { " AND COALESCE(RECSTATUS, 1) <> 0" } else { "" };
-			if src.row(
-				&format!(
-					"SELECT 1 FROM {} WHERE {} IS NOT NULL{active} LIMIT 1",
-					q(&table),
-					q(name)
-				),
-				&[],
-			)?
-			.is_some()
-			{
+			} else if holds_answers(src, &table, name, col.is_none())? {
 				let heading = col.map_or(name, |c| &c.text);
 				left_out.push(format!("{}.{heading}", from.1.name));
 			}
@@ -189,6 +178,18 @@ impl GridCopy {
 		}
 		Ok(())
 	}
+}
+
+/// Has a grid's column any answer? Rows marked as deleted count too, but not
+/// (`active_only`) for a column that is no longer in the form.
+fn holds_answers(db: &Db, table: &str, column: &str, active_only: bool) -> Result<bool, DataError> {
+	let active = if active_only { " AND COALESCE(RECSTATUS, 1) <> 0" } else { "" };
+	let sql = format!(
+		"SELECT 1 FROM {} WHERE {} IS NOT NULL{active} LIMIT 1",
+		q(table),
+		q(column)
+	);
+	Ok(db.row(&sql, &[])?.is_some())
 }
 
 /// The statements that carry a grid's cells in columns the other project does

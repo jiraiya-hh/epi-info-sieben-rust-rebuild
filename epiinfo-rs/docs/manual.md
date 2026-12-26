@@ -341,7 +341,7 @@ One file holds your survey. Three habits protect it.
    the file can read the names in it. Set a password on the computer and
    turn on disk encryption (BitLocker, FileVault or LUKS).
 3. **Send less.** Before you share data, leave out names and phone numbers.
-   In Analysis, `DROP NAME PHONE` does it before you export. **More →
+   In Analysis, `DROP NAME PHONE` does it before you export. **Share →
    Package for transport (.edp7)…** makes an encrypted file and lets you
    leave fields out. Send its password another way.
 
@@ -353,7 +353,7 @@ record, the one saved last wins.
 **Collecting away from the laptop?** Android phones can fill in your form
 with the free app ODK Collect, without a network:
 
-1. In the morning, open the form in Enter. Choose **More → Collect with
+1. In the morning, open the form in Enter. Choose **Share → Collect with
    phones…**, then **Start receiving**.
 2. Put each phone on the same Wi-Fi. In ODK Collect, add a project and scan
    the code on the screen. Download the form.
@@ -369,7 +369,7 @@ laptop. Do not remove questions from the form while phones are out. If the
 window says the address is new, do on each phone what it says: adding a second
 project there would leave the finished records in the first one.
 
-**Several clinics, or phones far away?** Read
+**Several computers, or phones far away?** Read
 [Sending records to the base](sending-records.md). It has the steps for
 each way.
 
@@ -656,7 +656,7 @@ Your files come with you, and the originals are never changed.
 | A program (`.pgm`) | **Open program…**, then **Run all** |
 | A dashboard (`.cvs7`) or map (`.map7`) | **Open dashboard…** in the Dashboard |
 | A form template (`.xml`) | **Templates** in Create Forms |
-| A data package (`.edp7`) | **More → Receive a data package (.edp7)…** in Enter |
+| A data package (`.edp7`) | **Share → Receive a data package (.edp7)…** in Enter |
 
 After opening a dashboard, read the message at the top. It names each gadget
 that has no card, and each card that counts differently from the gadget, such

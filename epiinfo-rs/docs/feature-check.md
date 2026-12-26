@@ -36,10 +36,10 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       shows "line N: …" in red; Save, close, reopen: the code is there and
       the Rules section below it is unchanged; Enter runs it.
 - [ ] SET-REQUIRED in Record Before: a record without that field will not save.
-- [ ] More → Receive a data package: an .edp7 from Epi Info 7 opens with its
+- [ ] Share → Receive a data package: an .edp7 from Epi Info 7 opens with its
       password (a wrong one says so); Preview counts; Back up and import
       adds the records and grid rows; receiving it again updates, adds none.
-- [ ] More → Package for transport: all records or this one, a field left
+- [ ] Share → Package for transport: all records or this one, a field left
       out, the password twice; Epi Info 7 (Import Encrypted Data Package)
       opens the file and the left-out field is not in it.
 

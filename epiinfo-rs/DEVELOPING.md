@@ -10,7 +10,7 @@ this way is in [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
 ## What is where
 
-`epiinfo-rs/` is a Cargo workspace: about 98,000 lines of Rust and 690
+`epiinfo-rs/` is a Cargo workspace: about 115,000 lines of Rust and 850
 tests (December 2026). CDC's original C# and VB.NET are beside it in `cdc-epi-info-7/`,
 unchanged, as the specification.
 

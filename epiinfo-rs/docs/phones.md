@@ -45,8 +45,8 @@ The window lists what applies to the form at hand.
 | Situation | How records reach the base |
 |---|---|
 | Everyone returns to one office | Same Wi-Fi, as above |
-| A clinic with internet | Its laptop has the base's PostgreSQL project open. Phones send to the laptop, which saves at the base at once |
-| A clinic with poor internet | Its laptop has a local copy (More → Take a local copy). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
+| A place with internet | Its laptop has the base's PostgreSQL project open. Phones send to the laptop, which saves at the base at once |
+| A place with poor internet | Its laptop has a local copy (**Take a local copy**). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
 | Phones with internet, no laptop near | Tailscale on the phone and on the base computer. Choose the Tailscale address when starting. Encrypted on the way; the base computer must be on and receiving |
 
 ## From anywhere, with Sieben Link (on trial)
@@ -73,7 +73,8 @@ The small helper app **Sieben Link** runs on the phone beside ODK Collect.
   public relay of the iroh project. It is slow: a photo of 2.5 MB took a minute
   in our test, a record without photos about a second. iroh's public servers
   see the computer's key and network addresses, not the records.
-- The helper is not in an app store, and has no Burmese yet.
+- The helper is not in an app store: `sieben-link.apk` is on the
+  [releases page](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest). It has no Burmese yet.
 
 ## When a record arrives
 

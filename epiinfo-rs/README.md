@@ -20,19 +20,60 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Release notes for 0.7.0 (draft)
+## Release notes for 0.7.0
+
+Records from other places come to one base computer: from Android phones, and
+from other computers that work without internet. Mistakes with grids are fixed.
+Files, projects and programs from 0.6.1 work as they are.
+
+What is marked "on trial" is new and tried only by its maker. Use made-up
+records first. All the steps are in
+[Sending records to the base](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/docs/sending-records.md).
+
+**A Share button in Enter**
+- Phones, other computers and data packages have a place of their own, beside
+  **More**.
 
 **Collect with phones**
-- Enter → More → Collect with phones… sends your form to Android phones with
-  the free app ODK Collect. They work without a network, and send their records
-  straight into the open project, a file or a shared PostgreSQL project.
+- Enter → **Share → Collect with phones…** gives your form to Android phones with
+  the free app ODK Collect. They collect without a network and send their
+  records straight into the open project.
 - Skips, limits, checks, calculated fields, photos and GPS go with the form. The
   window says what a phone cannot do.
-- A record sent twice is saved once. An ID used twice, or an age out of range, is
-  saved and shown to you.
-- The records are not encrypted on the way: use your own Wi-Fi with a password.
+- A record sent twice is saved once. An ID used twice, or an age out of range,
+  is saved and shown to you.
+- On the same Wi-Fi the records are not encrypted: use your own, with a password.
+- **On trial:** phones send from anywhere, encrypted, with the small helper app
+  Sieben Link (`sieben-link.apk` below).
 
-## Release notes for 0.6.2 (draft)
+**Collect with other computers**
+- Make the form in Create Forms. In Enter choose **Share → Collect with
+  other computers…**, then **Save a file for others…**. They open that file, type
+  the name of the place once, and enter records without a network.
+- **Send to the server** sends only the answers. The base needs PostgreSQL.
+- **On trial:** they can send from any network, encrypted, with no account.
+- The file holds linked forms (a household and its members) and grids. It does
+  not work for forms with pictures.
+- If the base and someone else change the same record, the base sees both and
+  decides.
+- Enter shows who sent a record: the place or the phone.
+- The server part of Create Forms is gone; sharing starts in Enter.
+
+**Fixed: grids**
+- A record saved again and sent again in a data package had its grid rows twice
+  at the receiver. Rows doubled before stay doubled: look at records you
+  received more than once.
+- Changing the heading of a grid column could lose its answers, and with
+  headings that are not in Latin letters, another order could put answers under
+  the wrong heading. Columns now keep their answers, and one that holds answers
+  cannot be removed.
+- Merging two projects left out a whole grid when one column was different.
+- A tab or a line break in a cell became a space when another answer was saved.
+
+**Fixed: other**
+- On a PostgreSQL server, deleting a record for good failed when it had linked
+  records.
+- "inf" and "NaN" were taken as numbers.
 
 **Dashboards from Epi Info 7 (.cvs7)**
 - Logistic regression, linear regression, aberration detection, area and scatter

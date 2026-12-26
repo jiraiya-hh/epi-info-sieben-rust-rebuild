@@ -65,6 +65,7 @@ Open…,Abrir…,EI7
 Open a project (.db),Abrir um projeto (.db),review
 Demo project,Projeto de demonstração,review
 More,Mais,review
+Share,Compartilhar,review
 Growth chart for this child,Curva de crescimento desta criança,review
 Back up project…,Fazer cópia de segurança do projeto…,review
 "A dated copy of the whole project, e.g. on a USB stick","Uma cópia datada de todo o projeto, por ex. num pen drive",review
@@ -1015,13 +1016,13 @@ New: {new} · Changed: {changed} · Conflicts: {conflicts},Novos: {new} · Alter
 {count} records already received by the server,O servidor já recebeu {count} registros,review
 Sending first makes a backup of this project.,"Antes do envio, será feito um backup deste projeto.",review
 Back up and send,Fazer backup e enviar,review
-{count} records from clinics need checking,Há {count} registros das clínicas para revisar,review
-Checking records from clinics,Revisar registros das clínicas,review
+{count} records from others need checking,Há {count} registros de outros para revisar,review
+Checking records from others,Revisar registros de outros,review
 Keep the base's version,Manter a versão da base,review
-Use the clinic's version,Usar a versão da clínica,review
+Use their version,Usar a versão deles,review
 Field,Campo,review
 Base version,Versão da base,review
-Clinic version,Versão da clínica,review
+Their version,Versão deles,review
 Record missing,Registro ausente,review
 Record deleted,Registro excluído,review
 Record active,Registro ativo,review
@@ -1040,22 +1041,22 @@ Open the shared project to edit sending hours.,Abra o projeto compartilhado para
 Tailscale encrypts the connection between these computers.,O Tailscale criptografa a conexão entre estes computadores.,review
 PostgreSQL administrator,Administrador do PostgreSQL,review
 Administrator password,Senha do administrador,review
-Clinic login,Usuário da clínica,review
-Clinic password,Senha da clínica,review
+Login for others,Usuário para os outros,review
+Password for others,Senha para os outros,review
 Set up base,Configurar a base,review
 This base is already set up.,Esta base já está configurada.,review
 The base project was created.,O projeto da base foi criado.,review
-Address to give clinics,Endereço para compartilhar com as clínicas,review
+Address to give to others,Endereço para dar aos outros,review
 Project address,Endereço do projeto,review
-"In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so clinics can connect.","No postgresql.conf, adicione o endereço de rede da base a listen_addresses e reinicie o PostgreSQL para que as clínicas possam se conectar.",review
-"In pg_hba.conf, allow the clinic login and database from the clinics’ network with scram-sha-256, then reload PostgreSQL so clinics can sign in.","No pg_hba.conf, permita o usuário e o banco de dados a partir da rede das clínicas com scram-sha-256 e recarregue o PostgreSQL para permitir o acesso.",review
+"In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so others can connect.","No postgresql.conf, adicione o endereço de rede da base a listen_addresses e reinicie o PostgreSQL para que os outros possam se conectar.",review
+"In pg_hba.conf, allow the login for others and the database from their network with scram-sha-256, then reload PostgreSQL so they can sign in.","No pg_hba.conf, permita o usuário para os outros e o banco de dados a partir da rede deles com scram-sha-256 e recarregue o PostgreSQL para permitir o acesso.",review
 "For a LAN address, enable SSL in PostgreSQL or use Tailscale.","Para um endereço de rede local, ative o SSL no PostgreSQL ou use o Tailscale.",review
 Enter a PostgreSQL port between 1 and 65535.,Digite uma porta do PostgreSQL entre 1 e 65535.,review
-This database already exists. Use a new database name or the clinic login already set up for this base.,Este banco de dados já existe. Use outro nome ou o usuário de clínica já configurado para esta base.,review
+"This database already exists. Use a new database name, or the login for others already set up for this base.",Este banco de dados já existe. Use outro nome ou o usuário para os outros já configurado para esta base.,review
 Set up the base on the computer where PostgreSQL runs.,Configure a base no computador que executa o PostgreSQL.,review
-"Enter a database name, an administrator name and a clinic login of up to 63 bytes each.","Digite um nome de banco de dados, um administrador e um usuário de clínica de até 63 bytes cada.",review
-Enter a password for the clinic login.,Digite uma senha para o usuário da clínica.,review
-That PostgreSQL login already exists. Choose a new clinic login.,Esse usuário do PostgreSQL já existe. Escolha um novo usuário para a clínica.,review
+"Enter a database name, an administrator name and a login for others of up to 63 bytes each.","Digite um nome de banco de dados, um administrador e um usuário para os outros de até 63 bytes cada.",review
+Enter a password for others.,Digite uma senha para os outros.,review
+That PostgreSQL login already exists. Choose a new login for others.,Esse usuário do PostgreSQL já existe. Escolha um novo usuário para os outros.,review
 Read data…,Ler dados…,review
 Open a data file (READ). Ctrl+O,Abrir um arquivo de dados (READ). Ctrl+O,review
 No data yet. Use Read data… to open a file; its variables appear here.,Ainda não há dados. Use Ler dados… para abrir um arquivo; suas variáveis aparecem aqui.,review
@@ -1370,42 +1371,43 @@ Records came in from a phone,Chegaram registros de um telefone,review
 "Tailscale: phones that are in your Tailscale network can send from anywhere with internet, encrypted. Keep this computer on and this window receiving.","Tailscale: os telefones da sua rede Tailscale podem enviar de qualquer lugar com internet, com criptografia. Deixe este computador ligado e esta janela recebendo.",review
 1. Turn on Tailscale on the phone.,1. Ligue o Tailscale no telefone.,review
 No address? Type the server yourself,Sem endereço? Digite o servidor você mesmo,review
-Share with clinics…,Compartilhar com as clínicas…,review
-Share with clinics,Compartilhar com as clínicas,review
-Make this computer the base that clinics send their records to,Fazer deste computador a base para onde as clínicas enviam os registros,review
-This copies the project to the PostgreSQL server on this computer. Clinics then send their records here.,Isto copia o projeto para o servidor PostgreSQL deste computador. Depois as clínicas enviam os registros para cá.,review
+Collect with other computers…,Coletar com outros computadores…,review
+Collect with other computers,Coletar com outros computadores,review
+Make this computer the base that others send their records to,Fazer deste computador a base para onde os outros enviam os registros,review
+This copies the project to the PostgreSQL server on this computer. Others then send their records here.,Isto copia o projeto para o servidor PostgreSQL deste computador. Depois os outros enviam os registros para cá.,review
 Port,Porta,review
 New database,Nova base de dados,review
-The administrator was named when PostgreSQL was installed. You choose the clinic login and its password now.,O administrador foi definido na instalação do PostgreSQL. O usuário das clínicas e a senha você escolhe agora.,review
+The administrator was named when PostgreSQL was installed. You choose the login and password for others now.,O administrador foi definido na instalação do PostgreSQL. O usuário e a senha para os outros você escolhe agora.,review
 This base was set up before. Nothing was copied to it now.,Esta base já estava configurada. Nada foi copiado agora.,review
 "Done. The shared project is open. From now on work in it, not in the old file, which stays as it was.","Pronto. O projeto compartilhado está aberto. A partir de agora trabalhe nele, não no arquivo antigo, que fica como estava.",review
-Save a file for clinics…,Salvar um arquivo para as clínicas…,review
-Save a file for clinics,Salvar um arquivo para as clínicas,review
-Connect this computer to the clinics’ network and open this window again to get its address.,Conecte este computador à rede das clínicas e abra esta janela de novo para obter o endereço.,review
-This shared project was not set up as a base for clinics.,Este projeto compartilhado não foi configurado como base para clínicas.,review
-Saved: {file}. Send a copy of it to every clinic. They open it in Enter.,Salvo: {file}. Envie uma cópia a cada clínica. Elas o abrem no Enter.,review
-"One file for all clinics. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server.","Um arquivo para todas as clínicas. Contém este formulário e o caminho para esta base. Elas o abrem no Enter, digitam os registros e clicam em Enviar ao servidor.",review
-"With the password in the file, clinics never type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each clinic types it when sending.","Com a senha no arquivo, as clínicas nunca a digitam. Mas quem tiver o arquivo pode ler esta base: envie-o em privado. Deixe vazio, e cada clínica a digita ao enviar.",review
-Which clinic is this?,Que clínica é esta?,review
+Save a file for others…,Salvar um arquivo para os outros…,review
+"They open it in Enter, enter records, and send them here","Eles o abrem no Enter, digitam registros e os enviam para cá",review
+Save a file for others,Salvar um arquivo para os outros,review
+Connect this computer to the others’ network and open this window again to get its address.,Conecte este computador à rede dos outros e abra esta janela de novo para obter o endereço.,review
+This shared project was not set up as a base for other computers.,Este projeto compartilhado não foi configurado como base para outros computadores.,review
+Saved: {file}. Send a copy of it to everyone who enters records. They open it in Enter.,Salvo: {file}. Envie uma cópia a todos os que digitam registros. Eles o abrem no Enter.,review
+"One file for everyone. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server.","Um arquivo para todos. Contém este formulário e o caminho para esta base. Eles o abrem no Enter, digitam os registros e clicam em Enviar ao servidor.",review
+"With the password in the file, nobody has to type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each person types it when sending.","Com a senha no arquivo, ninguém precisa digitá-la. Mas quem tiver o arquivo pode ler esta base: envie-o em privado. Deixe vazio, e cada pessoa a digita ao enviar.",review
+What is the name of this place?,Qual é o nome deste lugar?,review
 The base sees this name on the records you send. You type it once.,A base vê este nome nos registros que você envia. Você o digita uma só vez.,review
-Type a name for this clinic.,Digite um nome para esta clínica.,review
-"Share the base's own project file, not a clinic's copy.","Compartilhe o arquivo de projeto da base, não a cópia de uma clínica.",review
+Type a name for this place.,Digite um nome para este lugar.,review
+"Share the base's own project file, not someone's copy.","Compartilhe o arquivo de projeto da base, não a cópia de alguém.",review
 Make a form first.,Primeiro crie um formulário.,review
 From {who},De {who},review
 "With steady internet, enter records straight into the base's project. Paste the address and type the password the base gave you.","Com internet estável, digite os registros direto no projeto da base. Cole o endereço e digite a senha que a base lhe deu.",review
 No steady internet?,Sem internet estável?,review
-"Ask the base for a clinic file. Open it with Open… above, like any project, and send your records later.","Peça à base um arquivo para clínicas. Abra-o com Abrir… acima, como qualquer projeto, e envie os registros depois.",review
-Receive from clinics on any network,Receber de clínicas em qualquer rede,review
-Ready. Clinics connected now: {n},Pronto. Clínicas conectadas agora: {n},review
+"Ask the base for its file for others. Open it with Open… above, like any project, and send your records later.","Peça à base o arquivo para os outros. Abra-o com Abrir… acima, como qualquer projeto, e envie os registros depois.",review
+Receive from others on any network,Receber de outros em qualquer rede,review
+Ready. Computers connected now: {n},Pronto. Computadores conectados agora: {n},review
 Looking for the internet…,Procurando a internet…,review
 Looking for the base…,Procurando a base…,review
 "The base was not found. Does this computer have internet, and is the shared project open and receiving at the base? Your {count} records are safe on this computer; send them later.","A base não foi encontrada. Este computador tem internet, e o projeto compartilhado está aberto e recebendo na base? Os seus {count} registros estão seguros neste computador; envie-os depois.",review
-Clinics send from any network (on trial),As clínicas enviam de qualquer rede (em teste),review
-"Both computers need the internet while a clinic sends, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Os dois computadores precisam de internet enquanto uma clínica envia, e este projeto compartilhado deve estar aberto aqui e recebendo. Os registros vão cifrados. Sem caminho direto, passam, ainda cifrados, por um relé público do projeto iroh.",review
-Clinics are on this network or in the same Tailscale network,As clínicas estão nesta rede ou na mesma rede Tailscale,review
-"PostgreSQL on this computer lets clinics in with any password. In pg_hba.conf, change trust to scram-sha-256 and reload PostgreSQL. Then receive from clinics.","O PostgreSQL neste computador deixa as clínicas entrar com qualquer senha. No pg_hba.conf, troque trust por scram-sha-256 e recarregue o PostgreSQL. Depois receba das clínicas.",review
+They send from any network (on trial),Eles enviam de qualquer rede (em teste),review
+"Both computers need the internet while records are sent, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Os dois computadores precisam de internet durante o envio, e este projeto compartilhado deve estar aberto aqui e recebendo. Os registros vão cifrados. Sem caminho direto, passam, ainda cifrados, por um relé público do projeto iroh.",review
+They are on this network or in the same Tailscale network,Eles estão nesta rede ou na mesma rede Tailscale,review
+"PostgreSQL on this computer lets others in with any password. In pg_hba.conf, change trust to scram-sha-256 and reload PostgreSQL. Then receive from others.","O PostgreSQL neste computador deixa os outros entrar com qualquer senha. No pg_hba.conf, troque trust por scram-sha-256 e recarregue o PostgreSQL. Depois receba de outros.",review
 "The record it belongs to is deleted or missing at the base. To keep this one, restore that record first.","O registro ao qual ele pertence foi excluído ou não existe na base. Para manter este, restaure primeiro aquele registro.",review
 "Grid column ""{heading}"" has answers. Keep it as it is, or clear its answers before removing it or changing its type.",A coluna «{heading}» tem respostas. Mantenha-a como está ou apague as respostas antes de a remover ou alterar o seu tipo.,review
 "The base would leave out these answers: {items}. In Create Forms, add the missing question or column again, then try once more.","A base deixaria de fora estas respostas: {items}. Em Criar formulários, adicione de novo a pergunta ou coluna que falta e tente outra vez.",review
 The table for grid {grid} is missing.,A tabela da grade {grid} está ausente.,review
-The clinic login cannot send grid rows. Ask the base to choose “Save a file for clinics…” again. Keep using your own clinic file.,O usuário da clínica não pode enviar linhas de grades. Peça à base que escolha novamente “Salvar um arquivo para as clínicas…”. Continue usando seu próprio arquivo da clínica.,review
+This login cannot send grid rows. Ask the base to choose “Save a file for others…” again. Keep using your own file.,Este usuário não pode enviar linhas de grades. Peça à base que escolha novamente “Salvar um arquivo para os outros…”. Continue usando seu próprio arquivo.,review
