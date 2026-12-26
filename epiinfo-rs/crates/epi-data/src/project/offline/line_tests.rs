@@ -268,3 +268,45 @@ fn a_copy_is_no_base_and_a_file_is_never_overwritten() {
 	assert!(take_form(&|q| Ok(base.answer(q).0), &taken, &there).is_err());
 	assert_eq!(north.offline_source().unwrap().unwrap().copy_name, "North");
 }
+
+/// Every question is answered by its own opening of the base file, as Enter
+/// does it. PLACES and RECORDS make the crowd bigger by hand.
+#[test]
+fn many_places_send_in_the_same_second() {
+	let size = |name: &str, usual: usize| {
+		std::env::var(name).ok().and_then(|n| n.parse().ok()).unwrap_or(usual)
+	};
+	let (places, records) = (size("PLACES", 8), size("RECORDS", 5));
+	let dir = tempfile::tempdir().unwrap();
+	let base = base(&dir);
+	let copies: Vec<Project> = (0..places)
+		.map(|place| {
+			let mut copy = take(&base, &dir, &format!("Place {place}"));
+			for record in 0..records {
+				member(&mut copy, &format!("{place}-{record}"));
+			}
+			copy
+		})
+		.collect();
+	let file = dir.path().join("base.db");
+	let asking = |q: &[u8]| Ok(Project::open(&file)?.answer(q).0);
+	let start = std::sync::Barrier::new(places);
+	let begun = std::time::Instant::now();
+	std::thread::scope(|scope| {
+		for copy in copies {
+			let (dir, start, asking) = (&dir, &start, &asking);
+			scope.spawn(move || {
+				start.wait();
+				let preview = ready(copy.preview_by_asking(asking));
+				let sent = copy.send_by_asking(&preview, asking, &backup(dir));
+				let SendOutcome::Ready(counts) = sent.unwrap() else {
+					panic!("not sent")
+				};
+				assert_eq!(counts.new, records);
+			});
+		}
+	});
+	println!("{places} places, {records} records each: {:?}", begun.elapsed());
+	let form = base.form("Members").unwrap();
+	assert_eq!(base.records(&form).unwrap().len(), places * records);
+}
