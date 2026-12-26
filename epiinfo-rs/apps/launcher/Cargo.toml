@@ -20,8 +20,8 @@ serde_json.workspace = true
 ureq.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 image.workspace = true
-
-[dev-dependencies]
+# a new version is loaded beside the old one, and checked, before it takes its place
+sha2 = "0.10"
 tempfile = "3"
 
 [lints]

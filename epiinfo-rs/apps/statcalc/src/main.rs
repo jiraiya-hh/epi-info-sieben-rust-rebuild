@@ -3,7 +3,7 @@
 //! StatCalc — Epi Info's calculator for summary data, rebuilt with egui.
 //!
 //! Replaces `StatCalc/` (WinForms + WPF menu). The menu lists the same eight
-//! calculators as Epi Info 7.
+//! calculators as Epi Info 7, and the growth of one child.
 
 mod anthstat;
 mod binomial;
@@ -32,10 +32,11 @@ enum Calculator {
 	Poisson,
 	Binomial,
 	MatchedPair,
+	Nutrition,
 }
 
 impl Calculator {
-	const ALL: [Calculator; 8] = [
+	const ALL: [Calculator; 9] = [
 		Calculator::PopulationSurvey,
 		Calculator::Cohort,
 		Calculator::UnmatchedCaseControl,
@@ -44,6 +45,7 @@ impl Calculator {
 		Calculator::Poisson,
 		Calculator::Binomial,
 		Calculator::MatchedPair,
+		Calculator::Nutrition,
 	];
 
 	fn label(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Calculator {
 			Calculator::Poisson => "Poisson (rare event vs. std.)",
 			Calculator::Binomial => "Binomial (proportion vs. std.)",
 			Calculator::MatchedPair => tr("Matched pair case-control"),
+			Calculator::Nutrition => tr("Nutritional anthropometry"),
 		}
 	}
 
@@ -64,6 +67,7 @@ impl Calculator {
 			Calculator::PopulationSurvey
 			| Calculator::Cohort
 			| Calculator::UnmatchedCaseControl => tr("Sample size and power"),
+			Calculator::Nutrition => tr("Child growth"),
 			_ => tr("Analysis of summary data"),
 		}
 	}
@@ -71,7 +75,7 @@ impl Calculator {
 
 struct StatCalcApp {
 	current: Calculator,
-	anthstat: Option<anthstat::Panel>,
+	anthstat: anthstat::Panel,
 	two_by_two: two_by_two::TwoByTwoPanel,
 	population_survey: population_survey::PopulationSurveyPanel,
 	cohort: cohort::CohortPanel,
@@ -88,16 +92,10 @@ struct StatCalcApp {
 }
 
 impl StatCalcApp {
-	fn new(shot: Option<PathBuf>, start: Option<Calculator>, nutrition: bool) -> Self {
+	fn new(shot: Option<PathBuf>, start: Option<Calculator>) -> Self {
 		let mut app = Self {
 			current: Calculator::TwoByTwo,
-			anthstat: nutrition.then(|| {
-				if shot.is_some() {
-					anthstat::Panel::example()
-				} else {
-					Default::default()
-				}
-			}),
+			anthstat: Default::default(),
 			two_by_two: Default::default(),
 			population_survey: Default::default(),
 			cohort: Default::default(),
@@ -114,6 +112,7 @@ impl StatCalcApp {
 		if app.shot.is_some() {
 			app.two_by_two.fill_example();
 			app.trend.fill_example();
+			app.anthstat = anthstat::Panel::example();
 		}
 		if let Some(c) = start {
 			app.current = c;
@@ -139,8 +138,7 @@ impl eframe::App for StatCalcApp {
 		epi_ui::lifecycle::close_shortcuts(ctx);
 	}
 
-	/// One frame of the window: the list of calculators and the chosen one, or the
-	/// nutrition calculator alone when started as that.
+	/// One frame of the window: the list of calculators and the chosen one.
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
 		epi_ui::options::windows(ui.ctx(), false);
 		epi_ui::report::bar(ui, "statcalc");
@@ -150,12 +148,6 @@ impl eframe::App for StatCalcApp {
 			epi_ui::app_bar(ui, "StatCalc", |_| {});
 			ui.add_space(SPACE);
 		});
-		if let Some(panel) = &mut self.anthstat {
-			egui::CentralPanel::default().show(ui, |ui| {
-				egui::ScrollArea::vertical().show(ui, |ui| panel.ui(ui));
-			});
-			return;
-		}
 		egui::Panel::left("menu")
 			.resizable(false)
 			.exact_size(230.0)
@@ -203,6 +195,7 @@ impl eframe::App for StatCalcApp {
 					Calculator::Poisson => self.poisson.ui(ui),
 					Calculator::Binomial => self.binomial.ui(ui),
 					Calculator::MatchedPair => self.matched_pair.ui(ui),
+					Calculator::Nutrition => self.anthstat.ui(ui),
 				})
 			});
 			self.result_export.menu(
@@ -236,7 +229,6 @@ fn main() -> eframe::Result {
 	let mut args = std::env::args().skip(1);
 	let mut shot = None;
 	let mut start = None;
-	let mut nutrition = false;
 	let mut strata_example = false;
 	let mut theme = None;
 	let mut font_sample = false;
@@ -246,12 +238,13 @@ fn main() -> eframe::Result {
 			"--screenshot" => shot = args.next().map(PathBuf::from),
 			// Fill the stratified example on the Tables screen (for screenshots).
 			"--strata-example" => strata_example = true,
-			"--anthstat" => nutrition = true,
+			// the start window of 0.7.0 and earlier asks for it this way
+			"--anthstat" => start = Some(Calculator::Nutrition),
 			"--font-sample" => font_sample = true,
 			"--result-menu-example" => result_menu_example = true,
 			// --theme light|dark: force a theme (for screenshots).
 			"--theme" => theme = epi_ui::fonts::theme_option(args.next().as_deref()),
-			// --open <n>: start on the n-th calculator in the menu (1-8).
+			// --open <n>: start on the n-th calculator in the menu (1-9).
 			"--open" => {
 				start = args.next().and_then(|n| n.parse::<usize>().ok()).and_then(
 					|n| Calculator::ALL.get(n.wrapping_sub(1)).copied(),
@@ -260,29 +253,24 @@ fn main() -> eframe::Result {
 			_ => {}
 		}
 	}
-	let (name, key) = if nutrition {
-		("Nutritional anthropometry", "anthstat")
-	} else {
-		("StatCalc", "statcalc")
-	};
 	let options = eframe::NativeOptions {
 		viewport: epi_ui::viewport()
-			.with_title(format!("{name} — Epi Info Sieben"))
+			.with_title("StatCalc — Epi Info Sieben")
 			.with_inner_size([1200.0, 750.0])
 			.with_min_inner_size([820.0, 580.0]),
 		// Screenshot runs use the default size and leave the saved one alone.
 		persist_window: shot.is_none(),
-		persistence_path: epi_ui::portable::settings(&portable, key),
+		persistence_path: epi_ui::portable::settings(&portable, "statcalc"),
 		..epi_ui::lifecycle::native_options()
 	};
 	eframe::run_native(
-		name,
+		"StatCalc",
 		options,
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
 			epi_ui::lifecycle::started(&cc.egui_ctx);
 			epi_ui::fonts::load_theme(&cc.egui_ctx, theme);
-			let mut app = StatCalcApp::new(shot, start, nutrition);
+			let mut app = StatCalcApp::new(shot, start);
 			if strata_example {
 				app.two_by_two.fill_strata_example();
 			}

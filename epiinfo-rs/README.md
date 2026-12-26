@@ -42,6 +42,13 @@ as they are.
   StatCalc offer for Excel files, data packages, reports and pictures. You can
   change it. A `WRITE` in an Analysis program keeps the name you gave it.
 
+**Start window**
+- **Check for updates**, in **Help → About** and in **Options**: it says that you have the newest
+  one, or offers the new one. On Linux, **Update now** loads, checks and
+  installs it. On Windows and Mac, download the new file as before.
+- Nutritional anthropometry is now in StatCalc's list, under **Child growth**.
+- **Options** is a button of its own.
+
 **Fixed**
 - In a window 1280 wide, the form jumped down a row at the first letter typed.
 
@@ -510,10 +517,9 @@ project, and Help, offline. Recent files are in each tool.
 charts, maps, line lists and regression, refreshing as data come in;
 recodes such as age groups; growth charts.
 
-**StatCalc** (`epi-statcalc`): all eight statistics calculators.
-
-**Nutritional anthropometry** (`epi-statcalc --anthstat`) shows z-scores and
-percentiles by WHO 2006, WHO 2007, CDC 2000 or NCHS.
+**StatCalc** (`epi-statcalc`): all eight statistics calculators, and
+nutritional anthropometry: z-scores and percentiles of one child by WHO 2006,
+WHO 2007, CDC 2000 or NCHS.
 
 Left out on purpose, since this is a local, offline tool: web surveys;
 an Android app of our own (Enter works with ODK Collect); server databases other than PostgreSQL (read REDCap's CSV

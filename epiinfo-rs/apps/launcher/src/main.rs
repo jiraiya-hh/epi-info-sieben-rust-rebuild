@@ -7,6 +7,7 @@
 //! others with it, and each can still be opened on its own.
 
 mod news;
+mod renew;
 
 use eframe::egui;
 use epi_ui::icons::{self, Icon, Size};
@@ -24,9 +25,9 @@ struct Tool {
 }
 
 /// In the order of Epi Info 7's main menu: Create Forms, Enter Data,
-/// Analyze Data (Classic, Visual Dashboard), Create Maps; then StatCalc and
-/// nutrition, which Epi Info 7 keeps in its menus.
-const TOOLS: [Tool; 7] = [
+/// Analyze Data (Classic, Visual Dashboard), Create Maps; then StatCalc,
+/// which Epi Info 7 keeps in its menus.
+const TOOLS: [Tool; 6] = [
 	Tool {
 		title: "Create Forms",
 		what: "Design questions, pages and checks for a form.",
@@ -64,17 +65,10 @@ const TOOLS: [Tool; 7] = [
 	},
 	Tool {
 		title: "StatCalc",
-		what: "Sample size, power and summary-data calculators.",
+		what: "Sample size, summary tables and child growth.",
 		exe: "epi-statcalc",
 		mac_app: "Epi Info StatCalc",
 		args: &[],
-	},
-	Tool {
-		title: "Nutritional Anthropometry",
-		what: "Child growth scores for one visit.",
-		exe: "epi-statcalc",
-		mac_app: "Epi Info StatCalc",
-		args: &["--anthstat"],
 	},
 ];
 
@@ -174,7 +168,7 @@ impl App {
 		}
 		// a tool already open (and no project to give it): don't start a
 		// second copy that hides behind the first
-		// by tool, not program: Maps shares Dashboard's, Nutrition StatCalc's
+		// by tool, not program: Maps shares Dashboard's
 		let key = t.title;
 		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
 		let open = self.children.iter_mut().find(|(running, _)| *running == key);
@@ -218,26 +212,6 @@ impl App {
 		});
 	}
 
-	/// Tools: the one-visit nutrition calculator (Epi Info 7 has no start
-	/// button for it; its nutrition lives in Enter, Analysis and the
-	/// Dashboard), then Options.
-	fn tools_menu(&mut self, ui: &mut egui::Ui) {
-		let nutrition = &TOOLS[6];
-		let mut go = false;
-		ui.menu_button(tr("Tools"), |ui| {
-			go = ui.button(tr("Nutritional Anthropometry…"))
-				.on_hover_text(tr(nutrition.what))
-				.clicked();
-			if go {
-				ui.close();
-			}
-			epi_ui::options::options_item(ui);
-		});
-		if go {
-			self.start(nutrition, None);
-		}
-	}
-
 	/// The bottom bar: keep long status text whole by giving it its own line.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
 		// one line: the buttons on the right, the note shortened (…) to fit;
@@ -265,7 +239,9 @@ impl App {
 		epi_ui::fonts::display_menu(ui);
 		ui.separator();
 		self.help_menu(ui);
-		self.tools_menu(ui);
+		if ui.button(tr("Options")).clicked() {
+			epi_ui::options::open_options(ui.ctx());
+		}
 		if ui.button(tr("Credits")).clicked() {
 			self.credits = !self.credits;
 		}
@@ -517,7 +493,7 @@ impl App {
 				Look::Buttons => 4.0,
 			};
 			ui.spacing_mut().item_spacing.x = gap;
-			// a lone tile (Nutrition) sits on the centre line, not under the left column
+			// a lone tile sits on the centre line, not under the left column
 			let n = row.len() as f32;
 			let row_width = n * width + (n - 1.0) * gap;
 			let pad = (ui.available_width() - row_width) / 2.0;
@@ -579,7 +555,7 @@ impl App {
 		// the title in its icon's colour (deep tones: light theme only)
 		let colour = if v.dark_mode { accent(ui) } else { ICONS[i].1 };
 		// the title's middle level with the icon's middle; a two-line title
-		// (Nutritional Anthropometry) grows from there, never above the tile
+		// grows from there, never above the tile
 		let font = egui::FontId::new(
 			epi_ui::fonts::SECTION,
 			egui::FontFamily::Name(epi_ui::fonts::BOLD.into()),
@@ -666,14 +642,13 @@ fn accent(ui: &egui::Ui) -> egui::Color32 {
 
 /// Each tool's icon: a Lucide symbol (ISC licence, see
 /// the shared icon notices) drawn on a coloured circle, in TOOLS order.
-const ICONS: [(Icon, egui::Color32); 7] = [
+const ICONS: [(Icon, egui::Color32); 6] = [
 	(Icon::Forms, egui::Color32::from_rgb(0x1F, 0x4F, 0x9A)),
 	(Icon::Enter, egui::Color32::from_rgb(0xD0, 0x5A, 0x22)),
 	(Icon::Classic, egui::Color32::from_rgb(0x1F, 0x4F, 0x9A)),
 	(Icon::Dashboard, egui::Color32::from_rgb(0x1F, 0x4F, 0x9A)),
 	(Icon::Maps, egui::Color32::from_rgb(0x1E, 0x7F, 0x8C)),
 	(Icon::StatCalc, egui::Color32::from_rgb(0x3E, 0x8E, 0x41)),
-	(Icon::Nutrition, egui::Color32::from_rgb(0x74, 0x80, 0x1C)),
 ];
 
 /// A tool's round icon centred at `centre`.
@@ -697,7 +672,7 @@ impl eframe::App for App {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-		epi_ui::options::windows(ui.ctx(), true);
+		epi_ui::options::windows_with(ui.ctx(), true, |ui| self.news.check_ui(ui));
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
 		// the first Tab goes to the first tile, not to the footer's buttons
@@ -995,7 +970,7 @@ mod tests {
 			frame().textures_delta.clear();
 			let mut output = frame();
 			output.textures_delta.clear();
-			for tool in &TOOLS[..6] {
+			for tool in &TOOLS {
 				let shown = output.shapes.iter().any(|s| match &s.shape {
 					egui::Shape::Text(t) if t.galley.text() == tool.what => {
 						let rect = t.visual_bounding_rect();

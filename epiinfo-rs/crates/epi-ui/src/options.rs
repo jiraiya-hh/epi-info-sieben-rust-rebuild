@@ -116,6 +116,12 @@ pub fn windows_open(ctx: &egui::Context) -> bool {
 /// About and Options. `analysis`: this program reads data, so Options also
 /// shows the Classic Analysis defaults (Enter and StatCalc do not).
 pub fn windows(ctx: &egui::Context, analysis: bool) {
+	windows_with(ctx, analysis, |_| {});
+}
+
+/// The same, with `updates` under the version and beside the choice to be told
+/// of new versions: the start window looks for them there.
+pub fn windows_with(ctx: &egui::Context, analysis: bool, mut updates: impl FnMut(&mut egui::Ui)) {
 	let mut about = ctx.data(|d| d.get_temp::<bool>(about_id())).unwrap_or(false);
 	if about {
 		egui::Window::new(tr("About Epi Info Sieben"))
@@ -125,6 +131,7 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 			.show(ctx, |ui| {
 				crate::line_logo(ui, 72.0);
 				ui.label(concat!("Version ", env!("CARGO_PKG_VERSION")));
+				updates(ui);
 				ui.label(concat!("Licence  ", env!("CARGO_PKG_LICENSE")));
 				ui.label(tr("An independent rebuild. CDC does not make or support Sieben."));
 				ui.hyperlink_to(
@@ -151,6 +158,15 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 		.default_height(660.0)
 		.show(ctx, |ui| {
 			egui::ScrollArea::vertical().show(ui, |ui| {
+				ui.heading(tr("Updates"));
+				let mut tell = defaults.tell_new_version == Some(true);
+				if ui.checkbox(&mut tell, tr("Tell me when a new version is out"))
+					.changed()
+				{
+					defaults.tell_new_version = Some(tell);
+				}
+				updates(ui);
+				ui.separator();
 				ui.heading(tr("Display"));
 				ui.label(tr("Display changes apply as you choose them."));
 				fonts::display_controls(ui);
@@ -160,13 +176,6 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 				ui.heading(tr("Working folder"));
 				ui.text_edit_singleline(&mut defaults.folder);
 				ui.label(tr("Starting folder for file pickers and new projects, and for analysis output."));
-				ui.separator();
-				let mut tell = defaults.tell_new_version == Some(true);
-				if ui.checkbox(&mut tell, tr("Tell me when a new version is out"))
-					.changed()
-				{
-					defaults.tell_new_version = Some(tell);
-				}
 				ui.separator();
 				if analysis {
 					analysis_defaults(ui, &mut defaults);

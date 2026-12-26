@@ -31,7 +31,6 @@ Larger,Maior,review
 User manual,Manual do usuário,review
 User guide,Guia do usuário,review
 Report a problem,Relatar um problema,review
-Nutritional Anthropometry…,Antropometria nutricional…,review
 Recent projects,Projetos recentes,EI7
 Open a project…,Abrir um projeto…,review
 "Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data","Escolha um projeto (.db) ou um projeto antigo do Epi Info (.mdb, .accdb, .prj) para gravar dados",review
@@ -54,9 +53,6 @@ Tables and charts as cards on one page.,Tabelas e gráficos como cartões em uma
 Create Maps,Criar mapas,EI7
 Map data by area shading or by points.,Mapeie dados por áreas sombreadas ou por pontos.,review
 StatCalc,StatCalc,EI7
-"Sample size, power and summary-data calculators.","Calculadoras de tamanho de amostra, poder e dados resumidos.",review
-Nutritional Anthropometry,Antropometria nutricional,review
-Child growth scores for one visit.,Escores de crescimento infantil de uma visita.,review
 Independent rebuild — not made or supported by CDC.,Reconstrução independente: não feita nem apoiada pelo CDC.,review
 "Epi Info 7, rebuilt in Rust","Epi Info 7, reconstruído em Rust",review
 All files,Todos os arquivos,review
@@ -1452,3 +1448,15 @@ The project at the base has no forms yet.,O projeto da base ainda não tem formu
 The two computers have different versions of Epi Info Sieben. Install the newest on both.,Os dois computadores têm versões diferentes do Epi Info Sieben. Instale a mais nova nos dois.,review
 The project open at the base is itself a copy.,O projeto aberto na base também é uma cópia.,review
 This is too much to send at one time.,É demais para enviar de uma vez.,review
+"Check for updates","Procurar atualizações",review
+"Asks GitHub, where Sieben is published. Nothing is installed before you say so.","Pergunta ao GitHub, onde o Sieben é publicado. Nada é instalado antes de você dizer.",review
+"Looking for a new version…","Procurando uma versão nova…",review
+"You have the newest version, {this}.","Você tem a versão mais recente, {this}.",review
+"No answer. Does this computer have internet?","Sem resposta. Este computador tem internet?",review
+"Update now","Atualizar agora",review
+"Loading version {new}: {done} %. You can go on working.","Baixando a versão {new}: {done} %. Você pode continuar trabalhando.",review
+"Version {new} is installed. Close all windows of Epi Info Sieben and open it again.","A versão {new} está instalada. Feche todas as janelas do Epi Info Sieben e abra-o de novo.",review
+"The update did not work: {why}. You can load it by hand.","A atualização não funcionou: {why}. Você pode baixá-la à mão.",review
+"Child growth","Crescimento infantil",review
+"Sample size, summary tables and child growth.","Tamanho da amostra, tabelas resumidas e crescimento infantil.",review
+Updates,Atualizações,review
