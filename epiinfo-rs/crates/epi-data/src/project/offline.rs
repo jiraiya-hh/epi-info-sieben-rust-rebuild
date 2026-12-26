@@ -5,6 +5,7 @@ mod design;
 mod family;
 mod line;
 mod log;
+mod packet;
 mod preview;
 mod send;
 mod update;
@@ -13,6 +14,7 @@ pub(super) use send::CONFLICTS;
 
 pub use conflicts::Conflict;
 pub use line::{ask_forms, refusal, take_form, Arrived, Asking, Taken};
+pub use packet::{is_locked_file, save_whole, FilePreview, RecordsFile};
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 
 use super::{grid_table, new_guid, now_text, q, FieldType, Form, Project, StoredField};
@@ -59,8 +61,6 @@ pub struct WayToBase<'a> {
 	pub address: &'a str,
 	/// Empty: each clinic types it.
 	pub password: &'a str,
-	/// See [`Project::offline_line`].
-	pub line: Option<&'a str>,
 }
 
 /// What a local copy remembers about the server and itself.
@@ -86,7 +86,7 @@ impl Project {
 			name: "",
 			address: postgres_security::stored_address(way.address),
 			password: way.password,
-			line: way.line,
+			line: None,
 		};
 		if self.is_shared() {
 			for form in family::family(self, form_name)? {
@@ -107,11 +107,15 @@ impl Project {
 		if name.is_empty() {
 			return Err(DataError::Format("Type a name for this place.".into()));
 		}
-		self.db.exec(
+		let tx = self.db.begin()?;
+		let named = self.db.exec(
 			"UPDATE SiebenOfflineSource SET CopyId = ?1, CopyName = ?2 WHERE CopyName = ''",
 			&vals![new_guid(), name],
 		)?;
-		Ok(())
+		if named > 0 {
+			self.make_own_key()?;
+		}
+		tx.commit()
 	}
 
 	/// The password the base put in this clinic file, if any.
@@ -122,18 +126,12 @@ impl Project {
 		Ok(self.db.value("SELECT Password FROM SiebenOfflineKey", &[])?.text())
 	}
 
-	/// How to open the line to the base, if this clinic file has one.
+	/// How to open the line to the base, if it was given a key.
 	pub fn offline_line(&self) -> Result<Option<String>, DataError> {
 		if self.is_shared() || !self.db.has_table("SiebenOfflineLine")? {
 			return Ok(None);
 		}
 		Ok(self.db.value("SELECT Line FROM SiebenOfflineLine", &[])?.text())
-	}
-
-	/// Send through this port of this computer from now on (the open line),
-	/// or to the base's own address again.
-	pub fn send_through(&self, port: Option<u16>) {
-		self.way.set(port);
 	}
 
 	/// Create a new SQLite file from one consistent server snapshot.
@@ -163,6 +161,8 @@ impl Project {
 				"Choose a local file for the shared form.".into(),
 			));
 		}
+		// a base on a server takes no files: its copies send to the server
+		let lock = if self.is_shared() { None } else { Some(self.file_lock()?) };
 		let tx = self.db.begin_reading()?;
 		let forms = family::family(self, form_name)?;
 		design::check_supported(self, &forms)?;
@@ -171,6 +171,7 @@ impl Project {
 		let hours = sending_hours(&self.db)?;
 		let fingerprint = design.fingerprint()?;
 		let copied_at = now_text();
+		let lock = lock.as_deref();
 		let copy = Project::create_with(destination, &project_name, |copy| {
 			design.install(copy)?;
 			copy.db.batch(SOURCE)?;
@@ -192,6 +193,9 @@ impl Project {
 					"INSERT INTO SiebenOfflineLine VALUES (?1)",
 					&vals![line],
 				)?;
+			}
+			if let Some(lock) = lock {
+				copy.set_file_lock(lock)?;
 			}
 			if choice == LocalCopy::FormAndRecords {
 				for form in &forms {
@@ -354,5 +358,7 @@ mod family_tests;
 mod grid_tests;
 #[cfg(test)]
 mod line_tests;
+#[cfg(test)]
+mod packet_tests;
 #[cfg(test)]
 mod tests;

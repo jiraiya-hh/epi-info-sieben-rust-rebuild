@@ -198,6 +198,8 @@ impl Project {
 		if !write_rows(self, &forms, &rows, &sent.time).map_err(used_already)? {
 			return Ok((Answer::PreviewChanged, None));
 		}
+		// a file made before this has nothing to add
+		self.note_sender(&sent.source.copy_id, None, &sent.time)?;
 		tx.commit()?;
 		let counts = SendPreview::count(&sent.rows);
 		let from = sent.source.copy_name.clone();
@@ -206,7 +208,7 @@ impl Project {
 }
 
 /// An ID that may be used once is used by another record of the base.
-fn used_already(error: DataError) -> DataError {
+pub(super) fn used_already(error: DataError) -> DataError {
 	let DataError::Sql(text) = &error else { return error };
 	let Some((_, at)) = text.split_once("UNIQUE constraint failed: ") else { return error };
 	let field = at.rsplit('.').next().unwrap_or(at).trim();
@@ -322,6 +324,9 @@ impl Project {
 		let source = self.require_offline_source()?;
 		let folder = tempfile::tempdir().map_err(DataError::Io)?;
 		let base = fetch(asking, &source.form, &folder.path().join("form.db"))?;
+		if let Some(lock) = base.base_lock()? {
+			self.set_file_lock(&lock)?;
+		}
 		let outcome = self.update_form_from(&source, &base, backup)?;
 		// the file knows the hours as copies do, not as a base does
 		self.cache_hours(&base.require_offline_source()?.sending_hours)?;

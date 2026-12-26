@@ -11,8 +11,6 @@ use std::path::Path;
 pub(super) struct ClinicFile {
 	base: BaseAddress,
 	password: String,
-	/// Clinics find the base from any network; None when they cannot.
-	far: Option<bool>,
 }
 
 impl App {
@@ -36,8 +34,7 @@ impl App {
 		let Some(entry) = &self.entry else { return };
 		self.offline.message = match entry.project.clinic_address() {
 			Ok(Some(base)) => {
-				let far = self.can_receive().then_some(true);
-				let file = ClinicFile { base, password, far };
+				let file = ClinicFile { base, password };
 				self.offline.dialog = Some(Dialog::ClinicFile(file));
 				String::new()
 			}
@@ -76,32 +73,17 @@ impl App {
 
 	pub(crate) fn save_clinic_file(&mut self, path: &Path) {
 		let Some(file) = self.offline.clinic_file.take() else { return };
-		let far = file.far == Some(true);
-		let saved = self.write_clinic_file(path, &file, far);
-		let done = saved.is_ok();
+		let saved = self.write_clinic_file(path, &file);
 		self.notice = Some(match saved {
 			Ok(()) => tr("Saved: {file}. Send a copy of it to everyone who enters records. They open it in Enter.")
 				.replace("{file}", &path.display().to_string()),
 			Err(error) => tr(&error).into(),
 		});
-		if done && far && self.clinics.is_none() {
-			self.receive_from_clinics(true);
-		}
 	}
 
-	fn write_clinic_file(
-		&self,
-		path: &Path,
-		file: &ClinicFile,
-		far: bool,
-	) -> Result<(), String> {
+	fn write_clinic_file(&self, path: &Path, file: &ClinicFile) -> Result<(), String> {
 		let entry = self.entry.as_ref().ok_or("No project is open")?;
-		let line = far.then(|| self.words_for_clinics()).transpose()?;
-		let way = WayToBase {
-			address: &file.base.address,
-			password: &file.password,
-			line: line.as_deref(),
-		};
+		let way = WayToBase { address: &file.base.address, password: &file.password };
 		let saved = entry.project.save_clinic_file(&entry.form.name, path, &way);
 		saved.map_err(|e| super::offline_error(&e))
 	}
@@ -145,23 +127,9 @@ pub(super) fn file_dialog(
 		ui.colored_label(ui.visuals().error_fg_color, message);
 	}
 	ui.add_space(16.0);
-	if let Some(far) = &mut file.far {
-		ui.radio_value(far, true, tr("They send from any network (on trial)"));
-		ui.label(egui::RichText::new(tr("Both computers need the internet while records are sent, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.")).small().weak());
-		ui.add_space(8.0);
-		ui.radio_value(
-			far,
-			false,
-			tr("They are on this network or in the same Tailscale network"),
-		);
-	}
-	let far = file.far == Some(true);
-	if !far {
-		ui.add_space(8.0);
-		base_setup::show_address(ui, &file.base);
-	}
+	base_setup::show_address(ui, &file.base);
 	ui.add_space(16.0);
-	let ready = far || file.base.has_network_address;
+	let ready = file.base.has_network_address;
 	ui.horizontal(|ui| record_import::apply_buttons(ui, ready, tr("Choose where to save…")))
 		.inner
 }

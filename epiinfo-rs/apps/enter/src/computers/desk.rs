@@ -4,7 +4,7 @@
 
 use super::key::{read_pass, Invitation, PASS};
 use super::line::{Door, Doors};
-use crate::clinics::Settings;
+use crate::computers::settings::Settings;
 use crate::phone::far::{Far, Leads, Reach};
 use crate::phone::server::random_hex;
 use crate::tr;
@@ -158,11 +158,6 @@ impl Desk {
 		self.rows.iter().any(|row| matches!(row.state, State::On(_)))
 	}
 
-	/// Whether others on other networks can find this computer now.
-	pub fn online(&self) -> bool {
-		self.far.as_ref().is_some_and(Far::online)
-	}
-
 	fn read_settings(&mut self) {
 		let settings = match Settings::load(&self.settings) {
 			Ok(settings) => settings,
@@ -294,7 +289,7 @@ impl Desk {
 			let leads = Leads::Computers(self.doors.clone());
 			let far = Far::start(&settings.key, leads, self.reach).map_err(|why| {
 				eprintln!("{why}");
-				"Receiving could not start. Does another Enter window receive from others? Stop it there first."
+				"Receiving could not start. Is another program using this computer's place on the network? Close it, then try again."
 			})?;
 			self.far = Some(far);
 		}

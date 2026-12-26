@@ -2,15 +2,15 @@
 //! an encrypted line to this computer (iroh), known by its key and not by
 //! an address. Each connection ODK Collect makes on the phone comes out here
 //! and goes to the same server as over the Wi-Fi. The other end:
-//! phone-helper/. Clinics' computers come the same way, on a line of their
-//! own: clinic_line.rs and computers/line.rs.
+//! phone-helper/. Other computers on the same Wi-Fi use such a line too
+//! (computers/line.rs), without the relays.
 
 use super::server::Done;
-use crate::clinic_line::{self, Gate};
 use crate::computers::line::{self, Doors};
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, SecretKey, Watcher};
+use iroh_mdns_address_lookup::MdnsAddressLookup;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -20,7 +20,7 @@ use tokio::net::TcpStream;
 
 /// What both ends must speak.
 pub const LINE: &[u8] = b"sieben/phones/1";
-/// Phones or clinics connected at one time.
+/// Phones or computers connected at one time.
 const GUESTS: usize = 64;
 
 /// This computer's key: phones that scanned its code reach no other.
@@ -73,10 +73,13 @@ impl Key {
 	}
 }
 
-/// How far phones may be.
+/// How far others may be.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Reach {
+	/// Anywhere: iroh's public relays help to find the way.
 	Internet,
+	/// On this network, with nothing outside.
+	Near,
 	/// Without any server outside: for the tests.
 	#[cfg(test)]
 	Here,
@@ -86,9 +89,23 @@ impl Reach {
 	pub fn builder(self) -> iroh::endpoint::Builder {
 		match self {
 			Reach::Internet => Endpoint::builder(presets::N0),
-			#[cfg(test)]
-			Reach::Here => Endpoint::builder(presets::Minimal)
+			_ => Endpoint::builder(presets::Minimal)
 				.relay_mode(iroh::RelayMode::Disabled),
+		}
+	}
+
+	/// Let computers on this network find each other by their keys, also
+	/// when the router gave out new addresses. Without this only the
+	/// addresses in the key lead there.
+	pub fn look_around(self, endpoint: &Endpoint, answer: bool) {
+		if self != Reach::Near {
+			return;
+		}
+		let looking = MdnsAddressLookup::builder().advertise(answer).build(endpoint.id());
+		match (looking, endpoint.address_lookup()) {
+			(Ok(looking), Ok(ways)) => ways.add(looking),
+			(Err(e), _) => eprintln!("This network cannot be searched: {e}"),
+			(_, Err(e)) => eprintln!("This network cannot be searched: {e}"),
 		}
 	}
 }
@@ -98,8 +115,6 @@ impl Reach {
 pub enum Leads {
 	/// To the server ODK Collect talks to.
 	Phones(SocketAddr),
-	/// To the base's PostgreSQL.
-	Clinics(Gate),
 	/// To the project their key belongs to.
 	Computers(Doors),
 }
@@ -122,7 +137,6 @@ impl Far {
 		let guests = Arc::new(AtomicUsize::new(0));
 		let protocol = match leads {
 			Leads::Phones(_) => LINE,
-			Leads::Clinics(_) => clinic_line::LINE,
 			Leads::Computers(_) => line::LINE,
 		};
 		let lead = Lead { leads, guests: guests.clone() };
@@ -137,6 +151,7 @@ impl Far {
 				.map_err(|e| {
 					format!("Nobody can come in from other networks: {e}")
 				})?;
+			reach.look_around(&endpoint, true);
 			Ok::<Router, String>(
 				Router::builder(endpoint).accept(protocol, lead).spawn(),
 			)
@@ -150,7 +165,7 @@ impl Far {
 		status.get().iter().any(|relay| relay.is_connected())
 	}
 
-	/// Phones or clinics connected now.
+	/// Phones or computers connected now.
 	pub fn guests(&self) -> usize {
 		self.guests.load(Ordering::Relaxed)
 	}
@@ -188,9 +203,6 @@ impl ProtocolHandler for Lead {
 		while let Ok((send, recv)) = guest.accept_bi().await {
 			match &self.leads {
 				Leads::Phones(server) => tokio::spawn(lead(*server, send, recv)),
-				Leads::Clinics(gate) => {
-					tokio::spawn(gate.clone().admit(send, recv))
-				}
 				Leads::Computers(doors) => {
 					tokio::spawn(doors.clone().admit(send, recv))
 				}

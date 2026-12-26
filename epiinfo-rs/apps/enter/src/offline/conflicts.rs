@@ -51,8 +51,6 @@ impl App {
 		if !self.offline.review.can_manage {
 			return;
 		}
-		self.receive_bar(ui);
-		let Some(entry) = &self.entry else { return };
 		if ui.small_button(tr("Edit sending hours")).clicked() {
 			match entry.project.sending_hours() {
 				Ok(hours) => {

@@ -153,6 +153,7 @@ impl Line {
 		let (endpoint, line) = runtime.block_on(async {
 			let endpoint =
 				reach.builder().bind().await.map_err(|e| gone(e.to_string()))?;
+			reach.look_around(&endpoint, false);
 			let line = timeout(PATIENCE, endpoint.connect(to.place(), LINE)).await;
 			let line = line.map_err(|_| gone("no answer".into()))?;
 			Ok::<_, DataError>((endpoint, line.map_err(|e| gone(e.to_string()))?))

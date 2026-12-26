@@ -1,10 +1,11 @@
-//! Share → Collect with other computers, at the base. The receiving is done
+//! Share → Collect with other computers, at the base: over the same Wi-Fi, or
+//! with files when they are far away. The receiving over the Wi-Fi is done
 //! by the Receive window (receive.rs); Enter asks it to receive for the
 //! project that is open, and shows records that came into its file.
 
 use super::desk::{same_file, Only};
 use super::receive;
-use crate::clinics::Settings;
+use crate::computers::settings::Settings;
 use crate::{base_setup, tr, App};
 use eframe::egui;
 use std::path::Path;
@@ -37,6 +38,8 @@ struct Looked {
 enum Press {
 	Nothing,
 	Start,
+	FormFile,
+	Received,
 	Close,
 	Server,
 }
@@ -52,9 +55,7 @@ impl App {
 			.clicked()
 		{
 			ui.close();
-			if self.computers.looked.as_ref().is_some_and(|l| l.receives) {
-				self.show_receive();
-			} else if self.save_current() {
+			if self.save_current() {
 				self.computers.window = true;
 			}
 		}
@@ -70,7 +71,7 @@ impl App {
 		ui.ctx().request_repaint_after(LOOK);
 		let (text, button) = if looked.open {
 			(
-				tr("Other computers send to this project through the Receive window."),
+				tr("Other computers on this Wi-Fi send to this project through the Receive window."),
 				tr("Show the Receive window"),
 			)
 		} else {
@@ -122,7 +123,7 @@ impl App {
 		self.look_for_records();
 	}
 
-	fn show_sent_records(&mut self) {
+	pub(crate) fn show_sent_records(&mut self) {
 		let Some(entry) = &mut self.entry else { return };
 		let before = entry.records.len();
 		match entry.refresh_records() {
@@ -191,6 +192,11 @@ impl App {
 		match press {
 			Press::Nothing => {}
 			Press::Start => self.start_receive(),
+			Press::FormFile => self.ask_form_file(ctx),
+			Press::Received => {
+				self.computers.window = false;
+				self.ask_received(ctx);
+			}
 			Press::Close => self.computers.window = false,
 			Press::Server => {
 				self.computers.window = false;
@@ -203,21 +209,40 @@ impl App {
 	}
 }
 
-/// Before receiving: what this does.
+/// The two ways, each with what goes from where to where.
 fn ready_ui(ui: &mut egui::Ui) -> Press {
-	ui.label(tr("Others enter records on their own computers, also without internet, and send them to this project when they can. You give them a key."));
-	ui.add_space(8.0);
-	ui.label(tr("A window of its own receives for this project and shows the key. You can go on working in Enter."));
-	ui.add_space(12.0);
 	let mut press = Press::Nothing;
-	ui.horizontal(|ui| {
-		if ui.button(tr("Start receiving")).clicked() {
-			press = Press::Start;
-		}
-		if ui.button(tr("Cancel")).clicked() {
-			press = Press::Close;
-		}
-	});
+	ui.label(tr("This computer is the base: it collects the records of the others."));
+	ui.add_space(12.0);
+	epi_ui::section(ui, tr("On the same Wi-Fi"));
+	way(ui, tr("Other computers → this computer"));
+	ui.label(tr("Give the others a key. They use it to get the form and to send their records. No internet is needed."));
+	ui.add_space(4.0);
+	if ui.button(tr("Start receiving")).clicked() {
+		press = Press::Start;
+	}
+	ui.add_space(20.0);
+	epi_ui::section(ui, tr("Far away: with files"));
+	ui.label(tr("Send the files by email, messenger or USB stick."));
+	ui.add_space(8.0);
+	way(ui, tr("1. This computer → others"));
+	ui.label(tr("Send them the form file, once."));
+	if ui.button(tr("Save the form file…")).clicked() {
+		press = Press::FormFile;
+	}
+	ui.add_space(8.0);
+	way(ui, tr("2. Others → this computer"));
+	ui.label(tr("They send a locked file with their records. Only this project can open it."));
+	if ui.button(tr("Open a received file…")).clicked() {
+		press = Press::Received;
+	}
+	ui.add_space(8.0);
+	way(ui, tr("3. This computer → others"));
+	ui.label(tr("Send them the receipt that Enter makes, so that they know what arrived."));
+	ui.add_space(16.0);
+	if ui.button(tr("Close")).clicked() {
+		press = Press::Close;
+	}
 	ui.add_space(12.0);
 	egui::CollapsingHeader::new(tr("Many people at the same time, all day?")).show(ui, |ui| {
 		ui.label(tr("Then a PostgreSQL server at the base is better. Someone who knows servers should set it up."));
@@ -226,4 +251,9 @@ fn ready_ui(ui: &mut egui::Ui) -> Press {
 		}
 	});
 	press
+}
+
+/// From what to what.
+fn way(ui: &mut egui::Ui, text: &str) {
+	ui.strong(text);
 }

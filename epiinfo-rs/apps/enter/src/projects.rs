@@ -134,7 +134,6 @@ impl App {
 				self.entry = Some(e);
 				self.offline = offline::Offline::default();
 				self.sender = None;
-				self.check_receiving();
 				self.refresh_offline();
 				self.ask_clinic_name();
 			}
@@ -336,9 +335,13 @@ impl App {
 	fn base_ui(&mut self, ui: &mut egui::Ui) {
 		epi_ui::section(ui, tr("Send records to a base"));
 		ui.add_space(8.0);
-		ui.label(tr("Did the base give you a key? Take its form, enter records on this computer, also without internet, and send them later."));
+		ui.label(tr("On the same Wi-Fi: the base gives you a key. Get its form, enter records anywhere, and send them when you are back."));
 		ui.add_space(8.0);
 		self.join_item(ui);
+		ui.add_space(8.0);
+		ui.label(tr("Far away: the base sends you a form file. Open it here, enter records, and send them back in a file."));
+		ui.add_space(8.0);
+		self.received_item(ui);
 		ui.add_space(24.0);
 		egui::CollapsingHeader::new(tr(SHARED_TITLE))
 			.default_open(false)
@@ -647,6 +650,10 @@ impl App {
 			"record-import" => self.open_record_import(&p, false),
 			"offline-copy" => self.save_local_copy(&p),
 			"clinic-file" => self.save_clinic_file(&p),
+			"form-file" => self.save_form_file(&p),
+			"records-file" => self.make_records_file(&p),
+			"received" => self.open_received(&p),
+			"receipt" => self.save_receipt(&p),
 			"package-receive" => self.open_package(&p),
 			"package-save" => self.save_package(&p),
 			"excel" => self.export_excel(&p),

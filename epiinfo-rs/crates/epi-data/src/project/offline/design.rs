@@ -4,14 +4,14 @@ use crate::project::{grid_table, q, txt, FieldType, Form, Project, RULES};
 use crate::{vals, DataError};
 use sha1::{Digest, Sha1};
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Table {
 	name: String,
 	columns: Vec<String>,
 	rows: Vec<Vec<Val>>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Design {
 	tables: Vec<Table>,
 	unique: Vec<i64>,

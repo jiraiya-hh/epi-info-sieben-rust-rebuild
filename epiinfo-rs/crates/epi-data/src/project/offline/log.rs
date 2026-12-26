@@ -178,6 +178,9 @@ pub(super) struct LogEntry {
 	pub(super) attempted: Option<Record>,
 	pub(super) needs_check: bool,
 	pub(super) batch: Option<String>,
+	/// Versions that went to the base in files, the oldest first.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub(super) attempts: Vec<Record>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -215,16 +218,20 @@ pub(super) fn pending(db: &Db, forms: &[Form]) -> Result<Vec<Pending>, DataError
 				attempted: decode(&row[2])?,
 				needs_check: row[3].int() == Some(1),
 				batch: row[4].text(),
+				attempts: Vec::new(),
 			},
 		);
 	}
+	let mut attempts = super::packet::attempts(db)?;
 	let mut pending = Vec::new();
 	for form in forms {
 		for (id, local) in read_records(db, form)? {
-			let log = history.remove(&id).unwrap_or_default();
+			let mut log = history.remove(&id).unwrap_or_default();
+			log.attempts = attempts.remove(&id).unwrap_or_default();
 			let unchanged =
 				log.agreed.as_ref().is_some_and(|base| base.same_answers(&local));
-			let sent = unchanged && log.attempted.is_none() && !log.needs_check;
+			let settled = log.attempted.is_none() && log.attempts.is_empty();
+			let sent = unchanged && settled && !log.needs_check;
 			if local.status != 0 && !sent {
 				pending.push(Pending { form: form.name.clone(), id, local, log });
 			}

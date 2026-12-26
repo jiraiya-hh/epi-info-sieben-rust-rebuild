@@ -35,8 +35,8 @@ enum Step {
 
 impl App {
 	pub(crate) fn join_item(&mut self, ui: &mut egui::Ui) {
-		if ui.button(tr("Connect to a base…"))
-			.on_hover_text(tr("Take a form from another computer with the key it gave you, and send your records there"))
+		if ui.button(tr("Get a form over this Wi-Fi…"))
+			.on_hover_text(tr("From a base on the same Wi-Fi, with the key it gave you. You send your records back the same way."))
 			.clicked()
 		{
 			ui.close();
@@ -87,7 +87,7 @@ impl App {
 				}
 			}
 			record_import::Action::Apply if join.line.is_none() => {
-				join.connect(Reach::Internet)
+				join.connect(Reach::Near)
 			}
 			record_import::Action::Apply => join.take(),
 		}
@@ -101,7 +101,7 @@ impl App {
 		self.path = file.display().to_string();
 		self.open_project(None);
 		if self.entry.is_some() {
-			self.notice = Some(tr("Your file for this base is {file}. Open it every day to enter records, and click Send to the base when you have internet.")
+			self.notice = Some(tr("Your file for this base is {file}. Open it every day to enter records, and click Send on this Wi-Fi when you are back.")
 				.replace("{file}", &file.display().to_string()));
 		}
 	}
@@ -183,7 +183,7 @@ impl Join {
 
 	fn show(&mut self, ui: &mut egui::Ui) -> record_import::Action {
 		ui.set_width(440.0);
-		ui.heading(tr("Connect to a base"));
+		ui.heading(tr("Get a form over this Wi-Fi"));
 		ui.add_space(8.0);
 		let connected = self.line.is_some();
 		if connected {
@@ -192,7 +192,7 @@ impl Join {
 			ui.label(if self.renewing {
 				tr("Paste the new key the base gave you. Your records stay as they are.")
 			} else {
-				tr("Paste the key the base gave you. The Receive window must be open there, and both computers need internet or the same network.")
+				tr("Paste the key the base gave you. Both computers must be on the same Wi-Fi, and the Receive window must be open there.")
 			});
 			ui.add_space(8.0);
 			let field = ui.add_enabled(
@@ -326,6 +326,22 @@ mod tests {
 		let line = Line::open(&stranger, Reach::Here).unwrap();
 		let why = ask_forms(&|question| line.ask(question)).unwrap_err().to_string();
 		assert_eq!(why, super::super::line::OLD_KEY);
+	}
+
+	/// The router gave the base another address than the key says.
+	#[test]
+	#[ignore = "needs a network that lets computers look for each other"]
+	fn the_base_is_found_by_its_key_alone() {
+		let dir = tempfile::tempdir().unwrap();
+		let own = dir.path().join("own.db");
+		Project::create(&own, "Own").unwrap().add_form("Cases").unwrap();
+		let settings = dir.path().join("clinics.json");
+		let mut desk = Desk::new(settings, Reach::Near, Arc::new(|| {}));
+		desk.start(&own.display().to_string());
+		let State::On(key) = &desk.rows[0].state else { panic!("it does not receive") };
+		let to = Invitation { at: Vec::new(), ..Invitation::read(key).unwrap() };
+		let line = Line::open(&to, Reach::Near).unwrap();
+		assert_eq!(ask_forms(&|question| line.ask(question)).unwrap(), ["Cases"]);
 	}
 
 	/// Each key leads to its own project, and to nothing once it is stopped.

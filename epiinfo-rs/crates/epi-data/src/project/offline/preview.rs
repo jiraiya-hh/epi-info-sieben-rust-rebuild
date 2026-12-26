@@ -1,6 +1,6 @@
 use super::{conflicts, design::Design, family, log, sending_hours, OfflineSource};
 use crate::db::Db;
-use crate::project::{base, Form, Project};
+use crate::project::{Form, Project};
 use crate::{vals, DataError};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use std::collections::{BTreeMap, BTreeSet};
@@ -85,8 +85,9 @@ impl PreviewRow {
 	pub(super) fn baseline(&self) -> Option<&log::Record> {
 		let log = &self.pending.log;
 		log.attempted
-			.as_ref()
-			.filter(|attempt| Some(*attempt) == self.remote.as_ref())
+			.iter()
+			.chain(&log.attempts)
+			.find(|attempt| Some(*attempt) == self.remote.as_ref())
 			.or(log.agreed.as_ref())
 	}
 
@@ -139,7 +140,7 @@ impl Project {
 		let Some(local_forms) = matching_forms(self, &source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
-		let server = source.connect(password, self.way.get())?;
+		let server = source.connect(password)?;
 		let tx = server.db.begin_reading()?;
 		let hours = sending_hours(&server.db)?;
 		self.cache_hours(&hours)?;
@@ -168,15 +169,8 @@ impl Project {
 
 impl OfflineSource {
 	/// `way`: the port of the open line; without one the address itself.
-	pub(super) fn connect(
-		&self,
-		password: Option<&str>,
-		way: Option<u16>,
-	) -> Result<Project, DataError> {
-		let mut address = match way {
-			Some(port) => base::address_through(&self.address, port)?,
-			None => self.address.clone(),
-		};
+	pub(super) fn connect(&self, password: Option<&str>) -> Result<Project, DataError> {
+		let mut address = self.address.clone();
 		if let Some(password) = password.filter(|password| !password.is_empty()) {
 			address.push(if address.contains('?') { '&' } else { '?' });
 			address.push_str("password=");
@@ -185,7 +179,7 @@ impl OfflineSource {
 			);
 		}
 		let db = Db::postgres(&address)?;
-		Ok(Project { path: PathBuf::from(&self.address), db, way: None.into() })
+		Ok(Project { path: PathBuf::from(&self.address), db })
 	}
 }
 

@@ -28,8 +28,26 @@ impl Project {
 		backup: &Path,
 	) -> Result<SendOutcome<bool>, DataError> {
 		let source = self.require_offline_source()?;
-		let server = source.connect(password, self.way.get())?;
+		let server = source.connect(password)?;
 		self.update_form_from(&source, &server, backup)
+	}
+
+	/// The same from a form file of the same base, known by its lock.
+	pub fn update_from_form_file(
+		&self,
+		file: &Path,
+		backup: &Path,
+	) -> Result<SendOutcome<bool>, DataError> {
+		let source = self.require_offline_source()?;
+		let base = Project::open(file)?;
+		let lock = base.base_lock()?;
+		// one that knows no base could take the wrong one here
+		if lock.is_none() || lock != self.base_lock()? {
+			return Err(DataError::Format(
+				"This form file comes from another project.".into(),
+			));
+		}
+		self.update_form_from(&source, &base, backup)
 	}
 
 	/// The same from any project that has the base's design.
@@ -129,6 +147,9 @@ fn migrate_log(
 	old: &Form,
 	next: &Form,
 ) -> Result<Result<(), String>, DataError> {
+	if let Err(field) = migrate_attempts(project, id, old, next)? {
+		return Ok(Err(field));
+	}
 	let Some(row) = project.db.row(
 		"SELECT Agreed, Attempted FROM SiebenSendLog WHERE GlobalRecordId = ?1",
 		&vals![id],
@@ -154,7 +175,47 @@ fn migrate_log(
 	Ok(Ok(()))
 }
 
-fn project_answers(record: &mut Record, old: &Form, next: &Form) -> Result<(), String> {
+/// The same for the versions that went into files.
+fn migrate_attempts(
+	project: &Project,
+	id: &str,
+	old: &Form,
+	next: &Form,
+) -> Result<Result<(), String>, DataError> {
+	if !project.can_make_file()? {
+		return Ok(Ok(()));
+	}
+	let sql = "SELECT rowid, Answers FROM SiebenFileAttempts WHERE GlobalRecordId = ?1";
+	for row in project.db.rows(sql, &vals![id])? {
+		let Some(mut record) = log::decode(&row[1])? else { continue };
+		if let Err(field) = project_answers(&mut record, old, next) {
+			return Ok(Err(field));
+		}
+		project.db.exec(
+			"UPDATE SiebenFileAttempts SET Answers = ?1 WHERE rowid = ?2",
+			&vals![encode(&record)?, row[0].clone()],
+		)?;
+	}
+	Ok(Ok(()))
+}
+
+/// Fit a record of a copy that has an older form to the form here now, with
+/// all that the copy keeps about it. The first field whose answer would be
+/// lost is named instead.
+pub(super) fn fit(pending: &mut log::Pending, old: &[Form], next: &[Form]) -> Result<(), String> {
+	let named = |forms: &[Form]| forms.iter().position(|form| form.name == pending.form);
+	let (Some(old), Some(next)) = (named(old).map(|i| &old[i]), named(next).map(|i| &next[i]))
+	else {
+		return Err(pending.form.clone());
+	};
+	let log = &mut pending.log;
+	let versions = [&mut log.agreed, &mut log.attempted].into_iter().flatten();
+	versions.chain(&mut log.attempts)
+		.chain([&mut pending.local])
+		.try_for_each(|record| project_answers(record, old, next))
+}
+
+pub(super) fn project_answers(record: &mut Record, old: &Form, next: &Form) -> Result<(), String> {
 	for (name, value) in &record.answers {
 		if matches!(value, Val::Null) {
 			continue;
@@ -186,6 +247,11 @@ fn project_answers(record: &mut Record, old: &Form, next: &Form) -> Result<(), S
 /// The same for its grids: each filled cell needs its column in the new form.
 fn project_grids(record: &mut Record, old: &Form, next: &Form) -> Result<(), String> {
 	for (name, mut rows) in std::mem::take(&mut record.grids) {
+		let id = |form: &Form| form.field(&name).map(|f| f.field_id);
+		if next.field(&name).is_some() && id(old) != id(next) {
+			// another grid that only has the same name
+			return Err(name);
+		}
 		let columns = |form: &Form| {
 			form.field(&name)
 				.filter(|f| f.def.kind == FieldType::Grid)

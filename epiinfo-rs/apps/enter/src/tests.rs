@@ -74,7 +74,7 @@ fn the_way_to_a_base_has_its_own_column_in_a_wide_window() {
 				_ => None,
 			})
 		};
-		let beside = left("Connect to a base…").unwrap() > width / 2.0;
+		let beside = left("Get a form over this Wi-Fi…").unwrap() > width / 2.0;
 		assert_eq!(beside, shown, "width {width}");
 		assert_eq!(left("Project address"), None, "width {width}");
 	}

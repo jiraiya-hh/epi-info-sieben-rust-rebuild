@@ -39,8 +39,6 @@ mod checkcode_commands;
 mod checkcode_edit;
 mod checkcode_window;
 mod clinic;
-mod clinic_line;
-mod clinics;
 mod computers;
 mod design;
 mod dictionary;
@@ -160,10 +158,6 @@ struct App {
 	computers: computers::base::Computers,
 	/// The shown record's ID and who saved it first.
 	sender: Option<(String, String)>,
-	/// The base receives from clinics on other networks while this is here.
-	clinics: Option<clinics::Receiving>,
-	/// The project that was asked whether it receives.
-	clinics_asked: Option<String>,
 	/// The password for the server project open now (kept only in memory,
 	/// never shown or saved).
 	secret: Option<String>,
@@ -380,8 +374,6 @@ impl App {
 			base_setup: None,
 			computers: Default::default(),
 			sender: None,
-			clinics: None,
-			clinics_asked: None,
 			secret: None,
 			pending: None,
 			import_from: String::new(),

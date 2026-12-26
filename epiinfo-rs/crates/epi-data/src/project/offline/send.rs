@@ -48,7 +48,7 @@ impl Project {
 		if preview.rows.is_empty() {
 			return Ok(SendOutcome::Ready(counts));
 		}
-		let server = source.connect(password, self.way.get())?;
+		let server = source.connect(password)?;
 		let tx = server.db.begin_writing()?;
 		let Some(server_forms) = matching_forms(&server, &source)? else {
 			return Ok(SendOutcome::FormChanged);
@@ -224,6 +224,13 @@ pub(super) fn confirm(
 		db.exec("UPDATE SiebenSendLog SET Agreed = ?1, Attempted = NULL, NeedsCheck = ?2, Batch = NULL
 			WHERE GlobalRecordId = ?3 AND Batch = ?4",
 			&vals![agreed.map(encode).transpose()?, conflict, &row.pending.id, batch])?;
+		if !row.pending.log.attempts.is_empty() {
+			// what lies in older files is behind this now
+			db.exec(
+				"DELETE FROM SiebenFileAttempts WHERE GlobalRecordId = ?1",
+				&vals![&row.pending.id],
+			)?;
+		}
 	}
 	tx.commit()
 }

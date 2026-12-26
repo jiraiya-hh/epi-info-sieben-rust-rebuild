@@ -179,7 +179,7 @@ fn own_project(path: &Path) -> Project {
 /// One clinic file serves two clinics, and the base can tell them apart.
 fn send_from_two_clinics(server: &Project, address: &str, dir: &Path) {
 	let file = dir.join("clinic.db");
-	let way = WayToBase { address, password: "a password", line: Some("a line") };
+	let way = WayToBase { address, password: "a password" };
 	server.save_clinic_file("Cases", &file, &way).unwrap();
 	let mut ids = Vec::new();
 	for name in ["North", "South"] {
@@ -188,7 +188,6 @@ fn send_from_two_clinics(server: &Project, address: &str, dir: &Path) {
 		let mut copy = Project::open(&own).unwrap();
 		assert_eq!(copy.offline_password().unwrap().as_deref(), Some("a password"));
 		assert_eq!(copy.offline_source().unwrap().unwrap().copy_name, "");
-		assert_eq!(copy.offline_line().unwrap().as_deref(), Some("a line"));
 		assert!(copy.name_copy("  ").is_err());
 		copy.name_copy(name).unwrap();
 		copy.name_copy("Later").unwrap();

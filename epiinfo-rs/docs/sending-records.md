@@ -11,119 +11,129 @@ Try each way with made-up records before you use real ones.
 
 ## Choose your way
 
-| You have | Use |
-|---|---|
-| Other computers, and files you can carry or email | [1. Send a file](#1-send-a-file) |
-| Other computers with internet now and then | [2. Give a key](#2-give-a-key-on-trial) (on trial) |
-| Android phones that come back to the office | [3. Phones on the same Wi-Fi](#3-phones-on-the-same-wi-fi) |
-| Android phones that stay far away | [4. Phones from anywhere](#4-phones-from-anywhere-on-trial) (on trial) |
-| Many people in the base's records all day, and someone who can look after a server | [5. A server at the base](#5-a-server-at-the-base) |
+| Who sends to the base | How it goes | Read |
+|---|---|---|
+| Computers on the **same Wi-Fi** | computer → Wi-Fi → base | [1](#1-computers-on-the-same-wi-fi) |
+| Computers **far away** | computer → a file by email, messenger or USB stick → base | [2](#2-computers-far-away) |
+| Phones that come back to the **same Wi-Fi** | phone → Wi-Fi → base | [3](#3-phones-on-the-same-wi-fi) |
+| Phones that stay **far away** | phone → helper app → base | [4](#4-phones-from-anywhere-on-trial) (on trial) |
+| Many people in the base's records all day, and someone who can look after a server | computer → server | [5](#5-a-server-at-the-base) |
 
-If you are not sure, start with the first. You can also send an Excel or CSV
-file, as before, and combine the files at the base.
+The first two need no account, no server and nobody else's service. One team
+can use both: Wi-Fi in the office, a file from the field.
 
-## 1. Send a file
+## 1. Computers on the same Wi-Fi
 
 **At the base, once**
 
-1. Make the form in Create Forms.
-2. Before you enter any records, copy the project file (it ends in `.db`) for
-   each computer. All must start from this same file.
-
-**At the other computer**
-
-1. Open the project in Enter. Enter records. No internet is needed.
-2. When it is time to send, choose **Share → Package for transport (.edp7)…**.
-3. Tick what the base does not need, such as names and phone numbers.
-4. Type a password twice. Click **Save package…**.
-5. Send the file by email or carry it on a USB stick. Tell the base the
-   password another way, by phone for example.
-
-**At the base, each time**
-
-1. Open the project in Enter. Choose **Share → Receive a data package
-   (.edp7)…** and pick the file.
-2. Type the password. Click **Open**, then **Preview**.
-3. Read the counts. If they look right, click **Back up and import**.
-
-You can send all your records every time. The base knows each record, so none
-comes in twice. If you have changed an answer, yours replaces the one at the
-base. If you have emptied an answer, the base keeps the old one: tell the base.
-
-Do not change the form at one place only. If a question must change, change it
-at the base after everyone has sent, and give out new copies.
-
-## 2. Give a key (on trial)
-
-The base gives a key. The others paste it, take the form, enter records without
-a network, and send when they have one. There is no server, no account and no
-VPN. The records are encrypted on the way.
-
-This way is new. It has worked between two copies of Enter on one computer. We
-have not yet tried it between two towns. Test it with made-up records first.
-
-### At the base, once
-
 1. Make the form in Create Forms. Open it in Enter.
-2. Choose **Share → Collect with other computers…**. Click **Start
-   receiving**. The **Receive** window opens.
-3. Click **Copy the key**. Send it to the others privately. Whoever has the key
-   can take the form and send you records.
+2. Choose **Share → Collect with other computers…**. Under **On the same
+   Wi-Fi**, click **Start receiving**. The **Receive** window opens.
+3. Click **Copy the key**. Give it to the others privately. Whoever has the
+   key and is on your Wi-Fi can take the form and send you records.
 
 To receive for another project, click **Add a project…** in the Receive window.
 Each project has its own key. A team that has one key cannot reach the other
 projects.
 
-### At the other computer, once
+**At the other computer, once**
 
-1. In Enter, click **Connect to a base…**. It is on the first page, and under
-   **Share**.
+1. Join the same Wi-Fi. In Enter, click **Get a form over this Wi-Fi…**. It is
+   on the first page, and under **Share**.
 2. Paste the key. Click **Connect**.
 3. Choose the form. Type the name of your place, such as North village or
    Team 2. The base sees it on every record you send.
 4. Click **Take the form and open it**. Enter says where your file is.
 
-The base's Receive window must be open while you do this. After that you need
-no internet until you send.
+**Every day**
 
-### Every day at the other computer
+1. At the other computer, open your file. Enter records anywhere. No network is
+   needed. Enter shows how many the base has not confirmed yet.
+2. Come back to the Wi-Fi. At the base, the Receive window must be open.
+3. Click **Send on this Wi-Fi**. Read the counts. Click **Back up and send**.
 
-1. Open your file in Enter. Enter records. Enter shows how many are not sent
-   yet.
-2. When you have internet, click **Send to the base**.
-3. Read the counts. Click **Back up and send**.
+The records go straight from one computer to the other. They are encrypted on
+the way and do not leave your network. If the two computers cannot find each
+other, some routers keep guests apart: turn on one computer's hotspot, join it
+with the other, and try again. Or send a file.
 
-If the base is off, nothing is lost. The records wait on your computer. Send
-them later.
+**The Receive window**
 
-If Enter says the form changed at the base, click **Update the local form**,
-then **Back up and update**. Your records stay.
-
-### At the base, every day
-
-- Open the Receive window: click **Receive records…** on the start page. It
-  goes on with the same projects as before.
-- Leave it open, or minimise it. Work in Enter as you like: open, close and
-  change projects. The computer must stay awake, with internet.
-- The window says what came in, from whom, and for which project.
+- Open it with **Receive records…** on the start page. It goes on with the same
+  projects as before. You can minimise it and work in Enter.
+- It says what came in, from whom, and for which project.
 - **Stop** ends receiving for one project. **Start receiving** begins again,
   with the same key.
-- Sometimes the base and someone else change the same record. Nobody guesses.
-  The base keeps its version, and the Receive window says how many records need
-  checking. Click **Open in Enter**, then the line about the check. Compare the
-  two, and choose **Keep the base's version** or **Use their version**.
-- Open a record to see who sent it. The bar above the form says, for example,
-  "From North: maria".
 - If the key reaches the wrong hands, choose **More → New key…**. The old one
-  stops working. Send the new one to the others; each clicks **Paste a new
-  key…** and keeps the records already entered.
-- A copy of a project file has the same key. The Receive window asks before it
-  receives for both.
-- Do not reinstall the base computer without a copy of Enter's settings folder.
-  The key belongs to a file kept there (`clinics.json`). Keep the copy private.
-- Back up the project. Everyone now depends on it.
+  stops working. Give the others the new one; each clicks **Paste a new key…**
+  and keeps the records already entered.
+- A copy of a project file has the same key. The window asks before it receives
+  for both.
+- The key belongs to a file in Enter's settings folder (`clinics.json`). Keep a
+  private copy of it before you reinstall the base computer.
 
-It does not work for forms with pictures, and the others cannot delete records.
+## 2. Computers far away
+
+Three files travel. Send them any way you like: email, a messenger, a USB stick.
+
+| File | From → to | When |
+|---|---|---|
+| Form file (`.db`) | base → others | once, and after the form changed |
+| Records (`.sieben`) | others → base | as often as you like |
+| Receipt (`.sieben`) | base → others | after each file with records |
+
+The records and the receipt are locked. Only this base can open the records,
+and only that computer can open its receipt. There is no password to remember.
+
+**At the base, once**
+
+1. Open the form in Enter. Choose **Share → Collect with other computers…**.
+2. Under **Far away**, click **Save the form file…**. Send it to everyone.
+   It holds the form and no records.
+
+**At the other computer, once**
+
+1. Save the form file on that computer. In Enter, click **Open a received
+   file…** and choose it.
+2. Type the name of your place. This file is now yours: open it every day.
+
+**To send, at the other computer**
+
+1. Click **Make a file for the base…**. Save it.
+2. Send that file to the base. Enter cannot do this for you.
+
+**At the base**
+
+1. Open the project in Enter. Choose **Share → Open a received file…**.
+2. Read who sent it and what is in it. Click **Add to this project**.
+3. Click **Save the receipt…**. Send it back.
+
+**When the receipt comes back**
+
+Click **Open a received file…** and choose it. Those records now count as
+confirmed.
+
+**What if**
+
+- *A file is lost, late, or opened twice?* No harm. Each file holds every
+  record the base has not confirmed yet, and the base knows each record.
+- *The base has a newer form than the field?* The base still takes the records
+  in. New questions stay empty. Send the form file again; there they open it
+  with **Open a received file…** and keep their records.
+- *A question with answers was removed at the base?* Enter names it and adds
+  nothing. Put the question back, then open the file again.
+- *Someone changed the same record at both places?* The base keeps its version
+  and asks you. Click the line about records that need checking, compare the
+  two, and choose. The next receipt takes the decision back.
+- *The base computer breaks?* The key that opens the files is inside the
+  project file. Restore the project from your backup, and the files open again.
+  Without a backup nobody can open them. Back up the base. Records the base had
+  confirmed after that backup are not sent again: ask the others for a copy of
+  their own project file, and choose **More → Bring in records…**.
+
+Both ways do not work for forms with pictures, and the others cannot delete
+records. For an office that uses Epi Info 7, make a package instead: **Share →
+Package for transport (.edp7)…**.
 
 ## 3. Phones on the same Wi-Fi
 
@@ -210,8 +220,7 @@ takes someone who knows servers. Using it does not.
    **Use a PostgreSQL server…**.
 4. Type the administrator's name and password. Then make up a password for
    the others. Click **Set up base**.
-5. Click **Save a file for others…**. Keep **They send from any network (on
-   trial)**. Click **Choose where to save…**.
+5. Click **Save a file for others…**, then **Choose where to save…**.
 6. Send a copy of that file to everyone who enters records.
 
 The form and its records are now on the server, and the shared project is open.
@@ -224,12 +233,9 @@ You may put the password in it too. Then nobody has to type it, but
 whoever has the file can read the records at the base. Send it privately. If
 you leave the password out, tell it to them another way.
 
-The others can be in any town, on any internet. There is no account to make,
-and the records are encrypted on the way. This is new: try it with made-up
-records first. If all computers are on one network, or in one Tailscale
-network, you can choose **They are on this network or in the same Tailscale
-network** instead. Then PostgreSQL must be open to that network, and the window
-says what to change.
+All computers must reach the server: on one network, or in one Tailscale
+network. PostgreSQL must be open to that network, and the window says what to
+change.
 
 ### Set up the other computer, once
 
@@ -255,14 +261,9 @@ then **Back up and update**. Your records stay.
 
 ### At the base
 
-- When others send, the computer must be on, with internet, and the shared
-  project open in Enter. **Receive from others on any network** must be
-  ticked. Enter remembers the tick.
+- When others send, the computer and PostgreSQL must be on.
 - If you cannot keep it on all day, set the times: click **Edit sending
   hours**. The others see them.
-- Do not reinstall the base computer without a copy of Enter's settings folder.
-  The files you sent know the base by a key kept there (`clinics.json`). If the
-  key is lost, everyone needs a new file. Keep the copy private.
 - Sometimes the base and someone else change the same record. Enter does not
   guess. It keeps the base's version and says how many records need checking.
   Click that line, compare the two, and choose **Keep the base's version** or
@@ -291,9 +292,9 @@ and the password, to type under **Open a shared project on a server
 | Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | EpiInfoSieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
-| Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base if its Receive window is open. Then send again. |
+| Enter says **The base was not found** | Keep entering records. Check that both computers are on the same Wi-Fi and the Receive window is open there. Far away, make a file instead. |
 | Enter says **This key does not open a project at the base now** | Ask the base to start receiving for your project. If it made a new key, ask for it. Click **Paste a new key…**. Your records stay. |
-| The base says PostgreSQL lets others in with any password | Ask the person who looks after the server to change `trust` to `scram-sha-256` in `pg_hba.conf`. |
+| Enter says a file **was locked for another project** | Open the project it was made for, then the file. Or the file was damaged on the way: ask for it again. |
 | Enter says **Someone else changed this** | The field was changed here and there. Read the other answer. Save again to keep yours, or type theirs. |
 | A change to the form could alter saved answers | Stop. Call the base before you send. |
 

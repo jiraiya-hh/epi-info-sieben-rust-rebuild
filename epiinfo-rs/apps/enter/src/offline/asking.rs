@@ -43,13 +43,13 @@ impl Offline {
 impl App {
 	pub(super) fn ask_base(&mut self, next: Next) {
 		match next {
-			Next::Preview => self.start_asking(Ask::Preview, Reach::Internet),
-			Next::Update => self.start_asking(Ask::Update, Reach::Internet),
+			Next::Preview => self.start_asking(Ask::Preview, Reach::Near),
+			Next::Update => self.start_asking(Ask::Update, Reach::Near),
 		}
 	}
 
 	pub(super) fn send_by_key(&mut self, preview: SendPreview) {
-		self.start_asking(Ask::Send(preview), Reach::Internet);
+		self.start_asking(Ask::Send(preview), Reach::Near);
 	}
 
 	fn start_asking(&mut self, ask: Ask, reach: Reach) {

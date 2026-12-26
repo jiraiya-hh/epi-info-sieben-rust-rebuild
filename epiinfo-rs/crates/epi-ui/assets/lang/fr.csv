@@ -998,7 +998,6 @@ Take a local copy,Créer une copie locale,review
 Form only,Formulaire seul,review
 Form and records,Formulaire et enregistrements,review
 Choose where to save…,Choisir où enregistrer…,review
-Records not sent yet: {count},Enregistrements pas encore envoyés : {count},review
 Sending hours: {hours},Heures d’envoi : {hours},review
 {count} records need the base's check,{count} enregistrements à vérifier par le centre,review
 The base isn't reachable now. Your {count} records are safe on this computer; send them later.,La base est inaccessible pour le moment. Vos {count} enregistrements sont conservés sur cet ordinateur. Envoyez-les plus tard.,review
@@ -1392,22 +1391,13 @@ From {who},De {who},review
 "With steady internet, enter records straight into the base's project. Paste the address and type the password the base gave you.","Avec un internet stable, saisissez directement dans le projet de la base. Collez l'adresse et tapez le mot de passe donnés par la base.",review
 No steady internet?,Pas d'internet stable ?,review
 "Ask the base for its file for others. Open it with Open… above, like any project, and send your records later.","Demandez à la base son fichier pour les autres. Ouvrez-le avec Ouvrir… ci-dessus, comme tout projet, et envoyez vos enregistrements plus tard.",review
-Receive from others on any network,Recevoir des autres depuis tout réseau,review
-Ready. Computers connected now: {n},Prêt. Ordinateurs connectés : {n},review
-Looking for the internet…,Recherche d'internet…,review
 Looking for the base…,Recherche de la base…,review
-"The base was not found. Does this computer have internet, and is the shared project open and receiving at the base? Your {count} records are safe on this computer; send them later.","La base n'a pas été trouvée. Cet ordinateur a-t-il internet, et le projet partagé est-il ouvert et en réception à la base ? Vos {count} enregistrements sont en sécurité sur cet ordinateur ; envoyez-les plus tard.",review
-They send from any network (on trial),Ils envoient depuis tout réseau (à l'essai),review
-"Both computers need the internet while records are sent, and this shared project must be open here and receiving. The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Les deux ordinateurs ont besoin d'internet pendant l'envoi, et ce projet partagé doit être ouvert ici et en réception. Les enregistrements sont chiffrés en chemin. Sans voie directe, ils passent, toujours chiffrés, par un relais public du projet iroh.",review
-They are on this network or in the same Tailscale network,Ils sont sur ce réseau ou dans le même réseau Tailscale,review
-"PostgreSQL on this computer lets others in with any password. In pg_hba.conf, change trust to scram-sha-256 and reload PostgreSQL. Then receive from others.","PostgreSQL sur cet ordinateur laisse entrer les autres avec n'importe quel mot de passe. Dans pg_hba.conf, remplacez trust par scram-sha-256 et rechargez PostgreSQL. Recevez ensuite des autres.",review
 "The record it belongs to is deleted or missing at the base. To keep this one, restore that record first.","Le dossier auquel il appartient est supprimé ou absent à la base. Pour garder celui-ci, restaurez d'abord ce dossier.",review
 "Grid column ""{heading}"" has answers. Keep it as it is, or clear its answers before removing it or changing its type.",La colonne « {heading} » contient des réponses. Conservez-la en l’état ou effacez ses réponses avant de la supprimer ou de changer son type.,review
 "The base would leave out these answers: {items}. In Create Forms, add the missing question or column again, then try once more.","La base omettrait ces réponses : {items}. Dans Créer des formulaires, ajoutez à nouveau la question ou la colonne manquante, puis réessayez.",review
 The table for grid {grid} is missing.,La table de la grille {grid} est manquante.,review
 This login cannot send grid rows. Ask the base to choose “Save a file for others…” again. Keep using your own file.,Cet identifiant ne peut pas envoyer les lignes des grilles. Demandez à la base de choisir de nouveau « Enregistrer un fichier pour les autres… ». Continuez à utiliser votre propre fichier.,review
 Send records to a base,Envoyer des enregistrements à une base,review
-"Did the base give you a key? Take its form, enter records on this computer, also without internet, and send them later.","La base vous a donné une clé ? Prenez son formulaire, saisissez des enregistrements sur cet ordinateur, même sans internet, et envoyez-les plus tard.",review
 Open a shared project on a server (PostgreSQL),Ouvrir un projet partagé sur un serveur (PostgreSQL),review
 Send to the base,Envoyer à la base,review
 Use a PostgreSQL server,Utiliser un serveur PostgreSQL,review
@@ -1415,21 +1405,14 @@ Use a PostgreSQL server…,Utiliser un serveur PostgreSQL…,review
 Working with the base…,Échange avec la base…,review
 Others enter records on their own computers and send them here,Les autres saisissent sur leurs ordinateurs et envoient ici,review
 Records came in from another computer,Des enregistrements sont arrivés d'un autre ordinateur,review
-"Others enter records on their own computers, also without internet, and send them to this project when they can. You give them a key.","Les autres saisissent sur leurs ordinateurs, même sans internet, et envoient à ce projet quand ils peuvent. Vous leur donnez une clé.",review
 "Many people at the same time, all day?","Beaucoup de personnes en même temps, toute la journée ?",review
 Then a PostgreSQL server at the base is better. Someone who knows servers should set it up.,Un serveur PostgreSQL à la base convient alors mieux. Quelqu'un qui connaît les serveurs doit l'installer.,review
 {form} was taken by another computer,{form} a été pris par un autre ordinateur,review
 "{place}: {new} new, {changed} changed, {check} to check","{place} : {new} nouveaux, {changed} modifiés, {check} à vérifier",review
 Copy the key,Copier la clé,review
-"2. In Enter on their computer, they choose Connect to a base…, paste the key and take the form.","2. Dans Enter sur leur ordinateur, ils choisissent Se connecter à une base…, collent la clé et prennent le formulaire.",review
-Ready for computers on any network.,Prêt pour les ordinateurs de tout réseau.,review
-"The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Les enregistrements sont chiffrés en chemin. Sans voie directe, ils passent, toujours chiffrés, par un relais public du projet iroh.",review
-Connect to a base…,Se connecter à une base…,review
 Connect to a base,Se connecter à une base,review
 Connect,Se connecter,review
-"Take a form from another computer with the key it gave you, and send your records there","Prenez un formulaire d'un autre ordinateur avec la clé reçue, et envoyez-y vos enregistrements",review
 Paste a new key…,Coller une nouvelle clé…,review
-"Your file for this base is {file}. Open it every day to enter records, and click Send to the base when you have internet.","Votre fichier pour cette base est {file}. Ouvrez-le chaque jour pour saisir, et cliquez sur Envoyer à la base quand vous avez internet.",review
 "This is not a whole key. Copy it again, from sieben- to the end.","Cette clé n'est pas complète. Copiez-la à nouveau, de sieben- jusqu'à la fin.",review
 Paste the new key the base gave you. Your records stay as they are.,Collez la nouvelle clé donnée par la base. Vos enregistrements restent tels quels.,review
 "Paste the key the base gave you. The project must be open there, and both computers need internet or the same network.","Collez la clé donnée par la base. Le projet doit y être ouvert, et les deux ordinateurs ont besoin d'internet ou du même réseau.",review
@@ -1452,17 +1435,13 @@ This is too much to send at one time.,C'est trop pour un seul envoi.,review
 "Child growth","Croissance de l'enfant",review
 "Sample size, summary tables and child growth.","Taille d'échantillon, tableaux résumés et croissance de l'enfant.",review
 Updates,Mises à jour,review
-"1. Add a project, copy its key and send it privately to the others. Each project has its own key.","1. Ajoutez un projet, copiez sa clé et envoyez-la en privé aux autres. Chaque projet a sa propre clé.",review
-"3. They enter records, and click Send to the base when they have internet. This window must be open then.",3. Ils saisissent des enregistrements et cliquent sur Envoyer à la base quand ils ont internet. Cette fenêtre doit alors être ouverte.,review
 A new key for {project}?,Une nouvelle clé pour {project} ?,review
-A window of its own receives for this project and shows the key. You can go on working in Enter.,Une fenêtre à part reçoit pour ce projet et montre la clé. Vous pouvez continuer à travailler dans Enter.,review
 Add a project…,Ajouter un projet…,review
 Do not add it,Ne pas l'ajouter,review
 Give it a new key,Lui donner une nouvelle clé,review
 How others connect,Comment les autres se connectent,review
 "If {project} is a project of its own, give it a new key. If it should take the place of {other}, remove {other} from this list and add {project} again.","Si {project} est un projet à part, donnez-lui une nouvelle clé. S'il doit prendre la place de {other}, retirez {other} de cette liste et ajoutez {project} de nouveau.",review
 Keep this window open and the computer awake. You can minimise the window and work in Enter.,Laissez cette fenêtre ouverte et l'ordinateur en marche. Vous pouvez réduire la fenêtre et travailler dans Enter.,review
-Looking for the internet… Computers on this network may be able to send already.,Recherche d'internet… Les ordinateurs de ce réseau peuvent peut-être déjà envoyer.,review
 Make a new key,Créer une nouvelle clé,review
 Minimise instead,Réduire plutôt,review
 New key…,Nouvelle clé…,review
@@ -1472,13 +1451,9 @@ Nothing is received now.,Rien n'est reçu en ce moment.,review
 Open in Enter,Ouvrir dans Enter,review
 Open the Receive window,Ouvrir la fenêtre Recevoir,review
 Show the Receive window,Montrer la fenêtre Recevoir,review
-Other computers send to this project through the Receive window.,D'autres ordinateurs envoient à ce projet par la fenêtre Recevoir.,review
 The Receive window is closed: other computers cannot send now.,La fenêtre Recevoir est fermée : les autres ordinateurs ne peuvent pas envoyer maintenant.,review
-"Paste the key the base gave you. The Receive window must be open there, and both computers need internet or the same network.","Collez la clé que la base vous a donnée. La fenêtre Recevoir doit y être ouverte, et les deux ordinateurs ont besoin d'internet ou du même réseau.",review
 Receive,Recevoir,review
 Receive records…,Recevoir des enregistrements…,review
-Receiving could not start. Does another Enter window receive from others? Stop it there first.,La réception n'a pas pu commencer. Une autre fenêtre d'Enter reçoit-elle des autres ? Arrêtez-la d'abord.,review
-The Receive window is receiving for other projects. This computer can do one of the two at a time: stop them there first.,La fenêtre Recevoir reçoit pour d'autres projets. Cet ordinateur ne peut faire que l'un des deux à la fois : arrêtez-les d'abord là-bas.,review
 Receiving. Records since this window was opened: {count},Réception en cours. Enregistrements depuis l'ouverture de cette fenêtre : {count},review
 Records to check: {count}. Open the project in Enter to decide.,Enregistrements à vérifier : {count}. Ouvrez le projet dans Enter pour décider.,review
 Remove from this list,Retirer de cette liste,review
@@ -1488,7 +1463,6 @@ Someone else changed this to “{value}” meanwhile. Save again to keep yours,Q
 Stop receiving?,Arrêter de recevoir ?,review
 Stopped,Arrêté,review
 Take in records that others send from their computers,Recevoir les enregistrements que d'autres envoient de leur ordinateur,review
-"The base was not found. Is its Receive window open, and do both computers have internet?","La base est introuvable. Sa fenêtre Recevoir est-elle ouverte, et les deux ordinateurs ont-ils internet ?",review
 The file is not there. Was it moved or renamed?,Le fichier n'est pas là. A-t-il été déplacé ou renommé ?,review
 The key could not be made,La clé n'a pas pu être créée,review
 "The old key stops working. Send the new one to everyone: in Enter they choose Paste a new key…, and their records stay.","L'ancienne clé ne marche plus. Envoyez la nouvelle à tous : dans Enter ils choisissent Coller une nouvelle clé…, et leurs enregistrements restent.",review
@@ -1498,3 +1472,80 @@ This is a copy for sending records. A base needs a project of its own.,Ceci est 
 What came in,Ce qui est arrivé,review
 "While this window is closed, others cannot send. Their records wait on their computers. Receiving starts again when you open the window.","Tant que cette fenêtre est fermée, les autres ne peuvent pas envoyer. Leurs enregistrements attendent sur leur ordinateur. La réception reprend quand vous ouvrez la fenêtre.",review
 {project} has the same key as {other},{project} a la même clé que {other},review
+"The form changed at the base. Click Update the local form, then send again.","Le formulaire a changé à la base. Cliquez sur Mettre à jour le formulaire local, puis envoyez de nouveau.",review
+The base has confirmed all records.,La base a confirmé tous les enregistrements.,review
+Not confirmed by the base: {count},Non confirmés par la base : {count},review
+"The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there? Your {count} records are safe on this computer.","La base est introuvable sur ce Wi-Fi. Les deux ordinateurs sont-ils sur le même Wi-Fi, et la fenêtre Recevoir y est-elle ouverte ? Vos {count} enregistrements sont en sécurité sur cet ordinateur.",review
+Are you far away? Click Make a file for the base… instead.,Êtes-vous loin ? Cliquez plutôt sur Créer un fichier pour la base….,review
+"The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there?","La base est introuvable sur ce Wi-Fi. Les deux ordinateurs sont-ils sur le même Wi-Fi, et la fenêtre Recevoir y est-elle ouverte ?",review
+"On the same Wi-Fi: the base gives you a key. Get its form, enter records anywhere, and send them when you are back.","Sur le même Wi-Fi : la base vous donne une clé. Prenez son formulaire, saisissez partout, et envoyez à votre retour.",review
+"Far away: the base sends you a form file. Open it here, enter records, and send them back in a file.","Loin : la base vous envoie un fichier de formulaire. Ouvrez-le ici, saisissez, et renvoyez les enregistrements dans un fichier.",review
+Other computers on this Wi-Fi → this computer,Autres ordinateurs sur ce Wi-Fi → cet ordinateur,review
+Ready. They can send now.,Prêt. Ils peuvent envoyer maintenant.,review
+"1. Add a project, copy its key and give it to the others privately. Each project has its own key.","1. Ajoutez un projet, copiez sa clé et donnez-la aux autres en privé. Chaque projet a sa propre clé.",review
+"2. On their computer, on the same Wi-Fi, they open Enter and choose Get a form over this Wi-Fi…, paste the key and take the form.","2. Sur leur ordinateur, sur le même Wi-Fi, ils ouvrent Enter, choisissent Prendre un formulaire par ce Wi-Fi…, collent la clé et prennent le formulaire.",review
+3. They enter records anywhere. Back on this Wi-Fi they click Send on this Wi-Fi. This window must be open then.,"3. Ils saisissent partout. De retour sur ce Wi-Fi, ils cliquent sur Envoyer par ce Wi-Fi. Cette fenêtre doit alors être ouverte.",review
+"Are they far away? Then they send files, and this window is not needed: in Enter, choose Share, then Collect with other computers…","Sont-ils loin ? Alors ils envoient des fichiers, et cette fenêtre est inutile : dans Enter, choisissez Partager, puis Collecter avec d'autres ordinateurs…",review
+The records are encrypted on the way and do not leave your network.,Les enregistrements sont chiffrés en chemin et ne quittent pas votre réseau.,review
+Get a form over this Wi-Fi…,Prendre un formulaire par ce Wi-Fi…,review
+"From a base on the same Wi-Fi, with the key it gave you. You send your records back the same way.","D'une base sur le même Wi-Fi, avec la clé qu'elle vous a donnée. Vos enregistrements repartent par le même chemin.",review
+"Your file for this base is {file}. Open it every day to enter records, and click Send on this Wi-Fi when you are back.","Votre fichier pour cette base est {file}. Ouvrez-le chaque jour pour saisir, et cliquez sur Envoyer par ce Wi-Fi à votre retour.",review
+Get a form over this Wi-Fi,Prendre un formulaire par ce Wi-Fi,review
+"Paste the key the base gave you. Both computers must be on the same Wi-Fi, and the Receive window must be open there.","Collez la clé que la base vous a donnée. Les deux ordinateurs doivent être sur le même Wi-Fi, et la fenêtre Recevoir doit y être ouverte.",review
+Other computers on this Wi-Fi send to this project through the Receive window.,D'autres ordinateurs sur ce Wi-Fi envoient à ce projet par la fenêtre Recevoir.,review
+This computer is the base: it collects the records of the others.,Cet ordinateur est la base : il rassemble les enregistrements des autres.,review
+On the same Wi-Fi,Sur le même Wi-Fi,review
+Other computers → this computer,Autres ordinateurs → cet ordinateur,review
+Give the others a key. They use it to get the form and to send their records. No internet is needed.,Donnez une clé aux autres. Elle leur sert à prendre le formulaire et à envoyer leurs enregistrements. Internet n'est pas nécessaire.,review
+Far away: with files,Loin : avec des fichiers,review
+"Send the files by email, messenger or USB stick.","Envoyez les fichiers par courriel, messagerie ou clé USB.",review
+1. This computer → others,1. Cet ordinateur → les autres,review
+"Send them the form file, once.","Envoyez-leur le fichier du formulaire, une seule fois.",review
+Save the form file…,Enregistrer le fichier du formulaire…,review
+2. Others → this computer,2. Les autres → cet ordinateur,review
+They send a locked file with their records. Only this project can open it.,Ils envoient un fichier verrouillé avec leurs enregistrements. Seul ce projet peut l'ouvrir.,review
+Open a received file…,Ouvrir un fichier reçu…,review
+3. This computer → others,3. Cet ordinateur → les autres,review
+"Send them the receipt that Enter makes, so that they know what arrived.","Envoyez-leur le reçu que fait Enter, pour qu'ils sachent ce qui est arrivé.",review
+"A form file, a file with records, or a receipt from another computer","Un fichier de formulaire, un fichier d'enregistrements ou un reçu d'un autre ordinateur",review
+Open a received file,Ouvrir un fichier reçu,review
+Make a file for the base…,Créer un fichier pour la base…,review
+"For a base that is far away: you send the file by email, messenger or USB stick","Pour une base éloignée : vous envoyez le fichier par courriel, messagerie ou clé USB",review
+Make a file for the base,Créer un fichier pour la base,review
+Save the form file,Enregistrer le fichier du formulaire,review
+"Saved: {file}. Send it to everyone who enters records far away. They open it in Enter. It holds the form, and no records.","Enregistré : {file}. Envoyez-le à ceux qui saisissent au loin. Ils l'ouvrent dans Enter. Il contient le formulaire, sans enregistrements.",review
+Open your project first. Then open this file again: it is locked for one project.,Ouvrez d'abord votre projet. Puis rouvrez ce fichier : il est verrouillé pour un seul projet.,review
+The base has received your records: {count},La base a reçu vos enregistrements : {count},review
+Saved: {file}. Send it to {place}.,Enregistré : {file}. Envoyez-le à {place}.,review
+Save the receipt,Enregistrer le reçu,review
+Not sent yet,Pas encore envoyé,review
+Records in the file: {count},Enregistrements dans le fichier : {count},review
+"1. Send this file to the base by email, messenger or USB stick. Only the base can open it.","1. Envoyez ce fichier à la base par courriel, messagerie ou clé USB. Seule la base peut l'ouvrir.",review
+2. The base sends you a receipt. Open it here with Open a received file…,2. La base vous envoie un reçu. Ouvrez-le ici avec Ouvrir un fichier reçu…,review
+"Until then your records count as not confirmed, and the next file holds them again. That does no harm.","D'ici là, vos enregistrements restent non confirmés et le prochain fichier les contient encore. Cela ne pose aucun problème.",review
+Show the folder,Afficher le dossier,review
+Records from {place},Enregistrements de {place},review
+The records here changed meanwhile. Please look again.,Les enregistrements ont changé ici entre-temps. Regardez de nouveau.,review
+This is the first file from this computer. Do you know the place?,C'est le premier fichier de cet ordinateur. Connaissez-vous ce lieu ?,review
+They have an older form. The records fit into the form here; the new questions stay empty.,Ils ont un formulaire plus ancien. Les enregistrements entrent dans le formulaire d'ici ; les nouvelles questions restent vides.,review
+Add to this project,Ajouter à ce projet,review
+The records are in this project,Les enregistrements sont dans ce projet,review
+"Last step: save the receipt and send it back to {place}, so that they know what arrived.","Dernière étape : enregistrez le reçu et renvoyez-le à {place}, pour qu'ils sachent ce qui est arrivé.",review
+Send them the form file again too: they have an older form.,Renvoyez-leur aussi le fichier du formulaire : le leur est plus ancien.,review
+Save the receipt…,Enregistrer le reçu…,review
+Without a receipt,Sans reçu,review
+They will send the same records again. That does no harm.,Ils renverront les mêmes enregistrements. Cela ne pose aucun problème.,review
+New: {count},Nouveaux : {count},review
+Changed: {count},Modifiés : {count},review
+"Changed in both places, you decide later: {count}","Modifiés aux deux endroits, vous déciderez plus tard : {count}",review
+Here already: {count},Déjà ici : {count},review
+Send on this Wi-Fi,Envoyer par ce Wi-Fi,review
+"This file cannot be opened here. It was locked for another project, or it is damaged.","Ce fichier ne peut pas être ouvert ici. Il est verrouillé pour un autre projet, ou il est endommagé.",review
+"This file was made with a newer Epi Info Sieben. Install the newest on this computer, then open the file again.","Ce fichier vient d'un Epi Info Sieben plus récent. Installez le plus récent sur cet ordinateur, puis rouvrez le fichier.",review
+This file does not come from the computer it names. Ask that team before you take it in.,Ce fichier ne vient pas de l'ordinateur qu'il nomme. Demandez à cette équipe avant de l'accepter.,review
+Newer records from this computer are here already. This older file has nothing to add.,Des enregistrements plus récents de cet ordinateur sont déjà ici. Ce fichier plus ancien n'ajoute rien.,review
+A newer receipt was read already. This one has nothing to add.,Un reçu plus récent a déjà été lu. Celui-ci n'ajoute rien.,review
+"This project does not know how to lock a file for the base. Ask the base for a form file, and open it here.",Ce projet ne sait pas verrouiller un fichier pour la base. Demandez à la base un fichier de formulaire et ouvrez-le ici.,review
+This form file comes from another project.,Ce fichier de formulaire vient d'un autre projet.,review
+"Receiving could not start. Is another program using this computer's place on the network? Close it, then try again.","La réception n'a pas pu démarrer. Un autre programme utilise-t-il la place de cet ordinateur sur le réseau ? Fermez-le, puis réessayez.",review
+This file is damaged. Ask for it again.,Ce fichier est endommagé. Redemandez-le.,review

@@ -1,9 +1,10 @@
 //! The Receive window: a program of its own beside Enter, so that receiving
 //! goes on while projects are opened, closed and worked in. It lists the
-//! projects others can send to, each with its key, and what came in.
+//! projects others on the same Wi-Fi can send to, each with its key, and what
+//! came in.
 
 use super::desk::{call_file, Desk, Only, Row, State};
-use crate::clinics::Settings;
+use crate::computers::settings::Settings;
 use crate::phone::far::Reach;
 use crate::tr;
 use eframe::egui;
@@ -66,7 +67,7 @@ pub fn run(
 			let wake = ctx.clone();
 			let wake = Arc::new(move || wake.request_repaint());
 			Ok(Box::new(Receive {
-				desk: Desk::new(settings, Reach::Internet, wake),
+				desk: Desk::new(settings, Reach::Near, wake),
 				files: Default::default(),
 				renewing: None,
 				closing: false,
@@ -111,7 +112,7 @@ impl eframe::App for Receive {
 			let call = egui::UserAttentionType::Critical;
 			ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(call));
 		}
-		// nothing else wakes the window when the internet comes and goes
+		// the files are looked at now and then
 		ctx.request_repaint_after(Duration::from_secs(2));
 	}
 
@@ -169,14 +170,12 @@ impl Receive {
 	}
 
 	fn state_ui(&self, ui: &mut egui::Ui) {
-		let text = if !self.desk.is_on() {
-			tr("Nothing is received now.")
-		} else if self.desk.online() {
-			tr("Ready for computers on any network.")
+		ui.strong(tr("Other computers on this Wi-Fi → this computer"));
+		ui.label(if self.desk.is_on() {
+			tr("Ready. They can send now.")
 		} else {
-			tr("Looking for the internet… Computers on this network may be able to send already.")
-		};
-		ui.strong(text);
+			tr("Nothing is received now.")
+		});
 		ui.weak(tr("Keep this window open and the computer awake. You can minimise the window and work in Enter."));
 	}
 
@@ -352,7 +351,7 @@ fn row_buttons(ui: &mut egui::Ui, row: &Row) -> Option<Press> {
 	} else if ui.button(tr("Start receiving")).clicked() {
 		press = Some(Press::Start(path()));
 	}
-	if ui.button(tr("Open in Enter")).clicked() {
+	if row.check > 0 && ui.button(tr("Open in Enter")).clicked() {
 		press = Some(Press::Enter(path()));
 	}
 	if matches!(row.state, State::On(_)) && ui.button(tr("Stop")).clicked() {
@@ -360,6 +359,10 @@ fn row_buttons(ui: &mut egui::Ui, row: &Row) -> Option<Press> {
 	}
 	// seldom needed, and not to be hit by mistake
 	ui.menu_button(tr("More"), |ui| {
+		if row.check == 0 && ui.button(tr("Open in Enter")).clicked() {
+			press = Some(Press::Enter(path()));
+			ui.close();
+		}
 		if !matches!(row.state, State::Stopped) && ui.button(tr("New key…")).clicked() {
 			press = Some(Press::Renew(path()));
 			ui.close();
@@ -377,12 +380,13 @@ fn row_buttons(ui: &mut egui::Ui, row: &Row) -> Option<Press> {
 
 fn how_ui(ui: &mut egui::Ui) {
 	for step in [
-		tr("1. Add a project, copy its key and send it privately to the others. Each project has its own key."),
-		tr("2. In Enter on their computer, they choose Connect to a base…, paste the key and take the form."),
-		tr("3. They enter records, and click Send to the base when they have internet. This window must be open then."),
+		tr("1. Add a project, copy its key and give it to the others privately. Each project has its own key."),
+		tr("2. On their computer, on the same Wi-Fi, they open Enter and choose Get a form over this Wi-Fi…, paste the key and take the form."),
+		tr("3. They enter records anywhere. Back on this Wi-Fi they click Send on this Wi-Fi. This window must be open then."),
 	] {
 		ui.label(step);
 		ui.add_space(4.0);
 	}
-	ui.weak(tr("The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project."));
+	ui.label(tr("Are they far away? Then they send files, and this window is not needed: in Enter, choose Share, then Collect with other computers…"));
+	ui.weak(tr("The records are encrypted on the way and do not leave your network."));
 }

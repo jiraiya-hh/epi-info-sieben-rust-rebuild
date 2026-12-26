@@ -40,8 +40,7 @@ impl Project {
 		};
 		let local = !db.is_pg();
 		let make = || -> Result<Project, DataError> {
-			let mut project =
-				Project { path: path.to_path_buf(), db, way: None.into() };
+			let mut project = Project { path: path.to_path_buf(), db };
 			project.db.batch("BEGIN")?;
 			project.db.in_transaction.set(true);
 			project.db.batch(META)?;
@@ -336,7 +335,7 @@ impl Project {
 			};
 			return Err(DataError::Format(what));
 		}
-		let p = Project { path: path.to_path_buf(), db, way: None.into() };
+		let p = Project { path: path.to_path_buf(), db };
 		p.upgrade()?;
 		Ok(p)
 	}

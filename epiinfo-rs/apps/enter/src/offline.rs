@@ -1,18 +1,16 @@
 mod asking;
 mod clinic_file;
 mod conflicts;
+mod files;
 
 use super::{record_import, tr, App};
-use crate::clinic_line::ClinicLine;
 use crate::computers::line::OLD_KEY;
-use crate::phone::far::Reach;
 use eframe::egui;
 use epi_data::project::offline::{
 	LocalCopy, OfflineSource, OfflineStatus, SendCounts, SendOutcome, SendPreview,
 };
 use epi_data::DataError;
 use std::path::Path;
-use std::sync::mpsc::{Receiver, TryRecvError};
 
 type Outcome<T> = Result<SendOutcome<T>, DataError>;
 
@@ -27,16 +25,16 @@ pub struct Offline {
 	password: String,
 	unreachable: bool,
 	message: String,
-	/// How to find the base from any network, when the clinic file says so.
+	/// The base's key, when it is on the same Wi-Fi.
 	line_words: Option<String>,
-	line: Option<ClinicLine>,
-	/// The base is being looked for, and what follows.
-	looking: Option<(Receiver<Result<ClinicLine, String>>, Next)>,
+	/// This copy can make files for the base.
+	by_file: bool,
+	file: Option<files::Step>,
 	/// A question to a base that is reached with a key.
 	asked: Option<asking::Asked>,
 }
 
-/// What waits for the line to the base.
+/// What the base is asked for.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Next {
 	Preview,
@@ -56,7 +54,7 @@ enum Dialog {
 
 impl Offline {
 	pub fn dialog_open(&self) -> bool {
-		self.dialog.is_some() || self.asked.is_some()
+		self.dialog.is_some() || self.asked.is_some() || self.file.is_some()
 	}
 
 	/// Read again how the base is found.
@@ -77,7 +75,7 @@ impl Offline {
 			Ok(SendOutcome::Ready(value)) => return Some(value),
 			Ok(SendOutcome::NotReachable) => self.unreachable = true,
 			Ok(SendOutcome::PasswordRequired) => self.dialog = Some(Dialog::Password { update }),
-			Ok(SendOutcome::FormChanged) => self.message = tr("The form changed at the base").into(),
+			Ok(SendOutcome::FormChanged) => self.message = tr("The form changed at the base. Click Update the local form, then send again.").into(),
 			Ok(SendOutcome::IncompatibleForm(field)) => self.message = tr("A change to {field} could alter saved answers. Ask the base for help.").replace("{field}", &field),
 			Ok(SendOutcome::LocalFormChanged) => self.message = tr("The local form has changed.").into(),
 			Ok(SendOutcome::PreviewChanged) => self.message =
@@ -110,6 +108,10 @@ impl App {
 			}
 		}
 		if self.offline.source.is_some() {
+			match entry.project.can_make_file() {
+				Ok(can) => self.offline.by_file = can,
+				Err(error) => self.offline.message = error.to_string(),
+			}
 			match entry.project.offline_status() {
 				Ok(counts) => self.offline.counts = counts,
 				Err(error) => self.offline.message = error.to_string(),
@@ -138,31 +140,40 @@ impl App {
 			self.computers_bar(ui);
 			return;
 		}
-		let by_key = self.offline.key().is_some();
+		self.sending_bar(ui);
+		self.sending_state(ui);
+	}
+
+	/// At a copy: what the base does not have yet, and the ways to send it.
+	fn sending_bar(&mut self, ui: &mut egui::Ui) {
 		let count = self.offline.counts.pending;
-		let changed = entry.changed();
-		let looking = self.offline.looking.is_some();
+		let some = count != 0 || self.entry.as_ref().is_some_and(super::Entry::changed);
+		let by_key = self.offline.key().is_some();
+		let source = self.offline.source.as_ref();
+		let by_server = source.is_some_and(|s| !s.address.is_empty());
+		let hours = source.and_then(|s| s.sending_hours.clone());
 		ui.horizontal_wrapped(|ui| {
-			ui.label(with_count("Records not sent yet: {count}", count));
-			if ui.add_enabled(
-				!looking && (count != 0 || changed),
-				egui::Button::new(tr("Send to the base")),
-			)
-			.clicked()
+			if count == 0 {
+				ui.label(tr("The base has confirmed all records."));
+			} else {
+				ui.label(with_count("Not confirmed by the base: {count}", count));
+			}
+			let send = if by_key { "Send on this Wi-Fi" } else { "Send to the base" };
+			if (by_key || by_server)
+				&& ui.add_enabled(some, egui::Button::new(tr(send))).clicked()
 			{
 				self.preview_offline_send();
 			}
-			let update = egui::Button::new(tr("Update the local form")).small();
-			if ui.add_enabled(!looking, update).clicked() {
+			if self.offline.by_file {
+				self.file_items(ui, some);
+			}
+			if (by_key || by_server)
+				&& ui.small_button(tr("Update the local form")).clicked()
+			{
 				self.offline.dialog = Some(Dialog::Update);
 			}
-			if let Some(hours) = self
-				.offline
-				.source
-				.as_ref()
-				.and_then(|s| s.sending_hours.as_deref())
-			{
-				ui.label(tr("Sending hours: {hours}").replace("{hours}", hours));
+			if let Some(hours) = hours {
+				ui.label(tr("Sending hours: {hours}").replace("{hours}", &hours));
 			}
 			let checks = self.offline.counts.needs_check;
 			if checks != 0 {
@@ -172,18 +183,19 @@ impl App {
 				));
 			}
 		});
-		if looking {
-			ui.horizontal(|ui| {
-				ui.spinner();
-				ui.label(tr("Looking for the base…"));
-			});
-		} else if self.offline.unreachable && self.offline.line_words.is_some() {
-			if by_key {
-				self.new_key_button(ui);
+	}
+
+	/// Why the last try did not work, and what to do now.
+	fn sending_state(&mut self, ui: &mut egui::Ui) {
+		let count = self.offline.counts.pending;
+		if self.offline.unreachable && self.offline.key().is_some() {
+			ui.label(with_count("The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there? Your {count} records are safe on this computer.", count));
+			ui.horizontal(|ui| self.new_key_button(ui));
+			if self.offline.by_file {
+				ui.label(tr("Are you far away? Click Make a file for the base… instead."));
 			}
-			ui.label(with_count("The base was not found. Does this computer have internet, and is the shared project open and receiving at the base? Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
 		} else if self.offline.unreachable {
-			ui.label(with_count("The base isn't reachable now. Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
+			ui.label(with_count("The base isn't reachable now. Your {count} records are safe on this computer; send them later.", count));
 		} else if !self.offline.message.is_empty() {
 			ui.label(&self.offline.message);
 			if self.offline.message == tr(OLD_KEY) {
@@ -194,8 +206,8 @@ impl App {
 
 	/// The open window about working offline, and what follows from its answer.
 	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
-		self.check_line(ctx);
 		self.asking_window(ctx);
+		self.file_window(ctx);
 		let Some(mut dialog) = self.offline.dialog.take() else { return };
 		if let Dialog::Conflicts(reports) = &mut dialog {
 			let modal = egui::Modal::new(egui::Id::unique("offline-conflicts"))
@@ -326,63 +338,12 @@ impl App {
 		}
 	}
 
-	/// True when the base can be asked now: by its address, or through the
-	/// open line. Otherwise the line is opened beside, and `next` follows.
-	fn line_is_ready(&mut self, next: Next) -> bool {
-		let Some(entry) = &self.entry else { return false };
-		let Some(words) = self.offline.line_words.clone() else { return true };
-		if let Some(line) = self.offline.line.as_ref().filter(|line| line.is_open()) {
-			entry.project.send_through(Some(line.port()));
-			return true;
-		}
-		self.offline.line = None;
-		let (tell, told) = std::sync::mpsc::channel();
-		std::thread::spawn(move || {
-			// nobody listens when the project was closed meanwhile
-			tell.send(ClinicLine::open(&words, Reach::Internet)).unwrap_or_default();
-		});
-		self.offline.unreachable = false;
-		self.offline.message.clear();
-		self.offline.looking = Some((told, next));
-		false
-	}
-
-	/// Has the base been found? Then go on with what waited for it.
-	fn check_line(&mut self, ctx: &egui::Context) {
-		let Some((told, next)) = &self.offline.looking else { return };
-		let next = *next;
-		let found = match told.try_recv() {
-			Err(TryRecvError::Empty) => {
-				ctx.request_repaint_after(std::time::Duration::from_millis(200));
-				return;
-			}
-			Ok(found) => found,
-			Err(e) => Err(e.to_string()),
-		};
-		self.offline.looking = None;
-		match found {
-			Ok(line) => self.offline.line = Some(line),
-			Err(why) => {
-				eprintln!("The base was not found: {why}");
-				self.offline.unreachable = true;
-				return;
-			}
-		}
-		match next {
-			Next::Preview => self.preview_offline_send(),
-			Next::Update => self.update_offline_form(),
-		}
-	}
-
 	fn preview_offline_send(&mut self) {
 		if self.ask_clinic_name() || !self.save_current() {
 			return;
 		}
 		if self.offline.key().is_some() {
 			return self.ask_base(Next::Preview);
-		}
-		if !self.line_is_ready(Next::Preview) {
-			return;
 		}
 		let Some(entry) = &self.entry else { return };
 		let result = entry.project.preview_send(Some(&self.offline.password));
@@ -398,9 +359,7 @@ impl App {
 
 	/// Preview and send, as the two buttons do.
 	#[cfg(test)]
-	pub(super) fn send_for_test(&mut self, words: &str) {
-		assert_eq!(self.offline.line_words.as_deref(), Some(words));
-		self.offline.line = Some(ClinicLine::open(words, Reach::Here).unwrap());
+	pub(super) fn send_for_test(&mut self) {
 		self.preview_offline_send();
 		let Some(Dialog::Preview(preview)) = self.offline.dialog.take() else {
 			panic!("no preview: {}", self.offline.message)
@@ -415,9 +374,6 @@ impl App {
 		}
 		if self.offline.key().is_some() {
 			return self.ask_base(Next::Update);
-		}
-		if !self.line_is_ready(Next::Update) {
-			return;
 		}
 		let backup = record_import::backup_path(
 			&self.backup_dir(),
@@ -490,7 +446,7 @@ impl App {
 
 pub fn offline_error(error: &DataError) -> String {
 	match error {
-		DataError::ServerNotReachable => tr("The base was not found. Is its Receive window open, and do both computers have internet?").into(),
+		DataError::ServerNotReachable => tr("The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there?").into(),
 		DataError::GridTableMissing(grid) => {
 			tr(DataError::GRID_TABLE_MISSING).replace("{grid}", grid)
 		}

@@ -169,6 +169,7 @@ impl App {
 		} else {
 			self.clinic_file_item(ui);
 		}
+		self.received_item(ui);
 		self.join_item(ui);
 		ui.separator();
 		self.package_items(ui, local);

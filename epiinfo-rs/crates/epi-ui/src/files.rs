@@ -21,6 +21,11 @@ pub const MDB: (&str, &[&str]) =
 /// Analysis programs and dashboards.
 pub const PACKAGE: (&str, &[&str]) = ("Epi Info data package (.edp7)", &["edp7"]);
 
+/// Locked records and receipts, and the form file of a base.
+pub const RECEIVED: (&str, &[&str]) =
+	("File from another computer (.sieben, .db)", &["sieben", "db"]);
+pub const LOCKED: (&str, &[&str]) = ("Locked file (.sieben)", &["sieben"]);
+
 pub const PICTURE: (&str, &[&str]) = ("Picture (.png)", &["png"]);
 
 pub const PROGRAM: (&str, &[&str]) = ("Analysis program (.pgm)", &["pgm"]);
