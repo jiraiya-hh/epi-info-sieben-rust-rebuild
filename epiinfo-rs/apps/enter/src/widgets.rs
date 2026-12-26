@@ -582,7 +582,7 @@ pub(super) fn grid_widget(
 	text: &mut String,
 ) {
 	let n = d.grid.len();
-	let mut rows = model::grid_rows(text, n);
+	let mut rows = model::grid_buffer_rows(text, n);
 	let mut changed = false;
 	let mut remove = None;
 	egui::Frame::group(ui.style()).inner_margin(6.0).show(ui, |ui| {
@@ -594,7 +594,7 @@ pub(super) fn grid_widget(
 			},
 		);
 		if ui.small_button(tr("+ Row")).clicked() {
-			rows.push(vec![String::new(); n]);
+			rows.push(vec![String::new(); n + 1]);
 			changed = true;
 		}
 	});

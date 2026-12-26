@@ -975,24 +975,46 @@ fn grid_rows_are_kept_with_their_record() {
 	e.go(Position::New).unwrap();
 	e.go(Position::Record(0)).unwrap();
 	assert_eq!(grid_rows(&get(&e, "Meds"), 5).len(), 2);
-	// a bad cell is explained and nothing is saved
-	set(
-		&mut e,
-		"Meds",
-		&grid_text(&[vec!["X".into(), "lots".into(), "".into(), "".into(), "".into()]]),
-	);
-	assert!(!e.save().unwrap());
-	assert!(e.errors.iter().any(|(_, m)| m.contains("Dose (mg)")), "{:?}", e.errors);
+	let mut edited = grid_buffer_rows(&get(&e, "Meds"), 5);
+	edited.remove(0);
+	let kept = edited[0][5].clone();
+	edited[0][1] = "10".into();
+	edited.push(vec!["X".into(), "2".into(), "".into(), "".into(), "".into()]);
+	for number in ["inf", "infinity", "NaN"] {
+		set(&mut e, "Age", number);
+		edited[1][1] = number.into();
+		set(&mut e, "Meds", &grid_text(&edited));
+		assert!(!e.save().unwrap());
+		assert!(e.errors.iter().any(|(_, m)| m.contains("Dose (mg)")));
+		assert_eq!(e.errors.len(), 2);
+	}
+	set(&mut e, "Age", "20");
+	edited[1][1] = "2".into();
+	set(&mut e, "Meds", &grid_text(&edited));
+	assert!(e.save().unwrap());
+	assert!(!e.changed());
+	let saved = get(&e, "Meds");
+	let ids = grid_buffer_rows(&saved, 5);
+	assert_eq!(ids[0][5], kept);
+	assert!(!ids[1][5].is_empty());
+	e.go(Position::New).unwrap();
+	set(&mut e, "CaseID", "G2");
+	set(&mut e, "Meds", &saved);
+	assert!(e.save().unwrap());
+	let copied = grid_buffer_rows(&get(&e, "Meds"), 5);
+	assert_eq!(grid_rows(&saved, 5), grid_rows(&get(&e, "Meds"), 5));
+	assert_ne!(ids[0][5], copied[0][5]);
+	assert_ne!(ids[1][5], copied[1][5]);
 	// Analysis reads the grid's table and relates it to the form
 	let tables = epi_data::sqlite::list_tables(&e.project.path).unwrap();
 	let t = tables.iter().find(|t| t.ends_with("Meds")).unwrap().clone();
 	let d = epi_data::open(&e.project.path, Some(&t)).unwrap();
-	assert_eq!(d.rows(), 2);
+	assert_eq!(d.rows(), 4);
 	assert_eq!(d.column("FKEY").unwrap().data.display(0).as_deref(), Some(gid.as_str()));
 	// rows count as the field's data when deleting it
 	let f = e.form.clone();
 	let id = f.field("Meds").unwrap().field_id;
-	assert_eq!(e.project.values_in(&f, id).unwrap(), 1);
+	assert_eq!(e.project.values_in(&f, id).unwrap(), 2);
 	assert!(e.project.delete_field(&f, id).is_err());
 }
 

@@ -277,9 +277,10 @@ fn copy_records(server: &Project, copy: &Project, form: &Form) -> Result<(), Dat
 		insert_rows(&copy.db, &table, &columns, &rows)?;
 	}
 	for (id, record) in log::read_records(&copy.db, form)? {
+		let agreed = encode_record(&id, &record)?;
 		copy.db.exec(
 			"INSERT INTO SiebenSendLog (GlobalRecordId, Agreed) VALUES (?1, ?2)",
-			&vals![id, encode(&record)?],
+			&vals![id, agreed],
 		)?;
 	}
 	Ok(())
@@ -302,6 +303,19 @@ fn sending_hours(db: &Db) -> Result<Option<String>, DataError> {
 	Ok(db.value("SELECT Value FROM SiebenSettings WHERE Name = 'SendingHours'", &[])?
 		.text()
 		.filter(|hours| !hours.trim().is_empty()))
+}
+
+/// A record for the log. JSON has no infinite numbers: it would write them as
+/// empty, and the record could never be read back.
+fn encode_record(id: &str, record: &log::Record) -> Result<String, DataError> {
+	for (field, value) in &record.answers {
+		if let Val::Real(x) = value {
+			if !x.is_finite() {
+				return Err(super::package::unreadable(id, field, &x.to_string()));
+			}
+		}
+	}
+	encode(record)
 }
 
 fn encode(value: &impl serde::Serialize) -> Result<String, DataError> {

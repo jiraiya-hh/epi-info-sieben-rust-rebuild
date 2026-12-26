@@ -223,6 +223,7 @@ impl Entry {
 					.position(|r| r.global_id == gid)
 					.expect("record returned by save"),
 			);
+			self.refresh_grids(&gid)?;
 			self.saved = self.buf.clone();
 		}
 		Ok(self.current_id())
@@ -274,7 +275,7 @@ impl Entry {
 		done
 	}
 
-	/// The grids' rows for this record (blank rows left out).
+	/// The grids' rows and hidden IDs for this record.
 	fn grid_values(&self) -> Vec<(String, Vec<Vec<String>>)> {
 		self.form
 			.fields
@@ -282,9 +283,27 @@ impl Entry {
 			.enumerate()
 			.filter(|(_, f)| f.def.kind == FieldType::Grid)
 			.map(|(i, f)| {
-				(f.def.name.clone(), grid_rows(&self.buf[i], f.def.grid.len()))
+				(
+					f.def.name.clone(),
+					grid_buffer_rows(&self.buf[i], f.def.grid.len()),
+				)
 			})
 			.collect()
+	}
+
+	/// Pick up the IDs assigned to new grid rows and drop unsaved blank rows.
+	fn refresh_grids(&mut self, gid: &str) -> Result<(), DataError> {
+		for (i, f) in self.form.fields.iter().enumerate() {
+			if f.def.kind == FieldType::Grid {
+				let rows = self.project.grid_rows_with_ids(
+					&self.form,
+					&f.def.name,
+					gid,
+				)?;
+				self.buf[i] = grid_text(&rows);
+			}
+		}
+		Ok(())
 	}
 
 	/// The record `g`'s pictures, by field position.

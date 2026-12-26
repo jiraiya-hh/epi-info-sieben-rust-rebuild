@@ -49,7 +49,7 @@ pub fn condition_text(form: &Form, field: &str, op: &str, value: &str) -> Option
 				"(-)".into()
 			}
 		}
-		FieldType::Number => v.parse::<f64>().ok()?.to_string(),
+		FieldType::Number => epi_data::project::finite_number(v)?.to_string(),
 		FieldType::Option => f.def.choices.iter().position(|c| c == v)?.to_string(),
 		FieldType::CommentLegal => format!("\"{}\"", comment_code(v)),
 		_ => format!("\"{}\"", v.replace('"', "")),
@@ -207,7 +207,9 @@ impl Draft {
 				for (what, v) in
 					[("minimum", &self.lower), ("maximum", &self.upper)]
 				{
-					if !v.trim().is_empty() && v.trim().parse::<f64>().is_err()
+					if !v.trim().is_empty()
+						&& epi_data::project::finite_number(v.trim())
+							.is_none()
 					{
 						return Err(format!("the {what} must be a number"));
 					}

@@ -209,6 +209,8 @@ impl Entry {
 			// pictures just attached or removed: show them as stored
 			self.buf = load(&self.project, &self.form, &gid)?;
 			self.count_children();
+		} else {
+			self.refresh_grids(&gid)?;
 		}
 		self.saved = self.buf.clone();
 		self.errors.clear();

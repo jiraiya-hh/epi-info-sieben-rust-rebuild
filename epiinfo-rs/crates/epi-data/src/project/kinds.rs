@@ -92,8 +92,11 @@ pub fn validate(def: &FieldDef, v: &FieldValue) -> Result<(), String> {
 	}
 	match (def.kind, v) {
 		(FieldType::Number, FieldValue::Number(x)) => {
-			let lo = def.lower.as_deref().and_then(|s| s.trim().parse::<f64>().ok());
-			let hi = def.upper.as_deref().and_then(|s| s.trim().parse::<f64>().ok());
+			if !x.is_finite() {
+				return Err(number_error(&x.to_string()));
+			}
+			let lo = def.lower.as_deref().and_then(|s| finite_number(s.trim()));
+			let hi = def.upper.as_deref().and_then(|s| finite_number(s.trim()));
 			if lo.is_some_and(|l| *x < l) || hi.is_some_and(|h| *x > h) {
 				return Err(format!(
 					"{label} must be between {} and {}",
@@ -201,6 +204,15 @@ pub fn parse_time(t: &str) -> Option<String> {
 	(h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
 }
 
+/// A typed number, excluding infinities and NaN.
+pub fn finite_number(text: &str) -> Option<f64> {
+	text.parse::<f64>().ok().filter(|x| x.is_finite())
+}
+
+fn number_error(text: &str) -> String {
+	format!("\"{text}\" is not a number")
+}
+
 /// What was typed as a value of this kind, or what is wrong with it. An empty
 /// checkbox is No, as Epi Info 7 stores it; any other empty field is missing.
 pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
@@ -212,10 +224,9 @@ pub fn parse_entry(kind: FieldType, text: &str) -> Result<FieldValue, String> {
 		return Ok(FieldValue::Missing);
 	}
 	match kind {
-		FieldType::Number => t
-			.parse::<f64>()
-			.map(FieldValue::Number)
-			.map_err(|_| format!("\"{t}\" is not a number")),
+		FieldType::Number => {
+			finite_number(t).map(FieldValue::Number).ok_or_else(|| number_error(t))
+		}
 		FieldType::Date => Date::parse(t).map(FieldValue::Date).ok_or_else(|| {
 			format!("\"{t}\" is not a real date: check the day and month")
 		}),

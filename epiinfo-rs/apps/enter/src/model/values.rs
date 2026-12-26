@@ -71,7 +71,7 @@ pub fn load(project: &Project, form: &Form, global_id: &str) -> Result<Buffer, D
 		.map(|f| {
 			if f.def.kind == FieldType::Grid {
 				return project
-					.grid_rows(form, &f.def.name, global_id)
+					.grid_rows_with_ids(form, &f.def.name, global_id)
 					.map(|r| grid_text(&r));
 			}
 			Ok(vals.iter()
@@ -96,13 +96,22 @@ pub fn grid_text(rows: &[Vec<String>]) -> String {
 
 /// A grid buffer back into rows of `n` cells.
 pub fn grid_rows(text: &str, n: usize) -> Vec<Vec<String>> {
+	let mut rows = grid_buffer_rows(text, n);
+	for row in &mut rows {
+		row.truncate(n);
+	}
+	rows
+}
+
+/// Decode the cells and the hidden ID slot together for editing and saving.
+pub fn grid_buffer_rows(text: &str, n: usize) -> Vec<Vec<String>> {
 	if text.is_empty() {
 		return Vec::new();
 	}
 	text.split('\n')
 		.map(|l| {
 			let mut r: Vec<String> = l.split('\t').map(str::to_string).collect();
-			r.resize(n, String::new());
+			r.resize(n + 1, String::new());
 			r
 		})
 		.collect()
@@ -120,7 +129,7 @@ pub fn grid_problem(def: &epi_data::project::FieldDef, text: &str) -> Option<Str
 				continue;
 			}
 			let ok = match c.kind {
-				FieldType::Number => t.parse::<f64>().is_ok(),
+				FieldType::Number => epi_data::project::finite_number(t).is_some(),
 				FieldType::Date => epi_data::date::typing().parse_one(t).is_some(),
 				FieldType::YesNo => {
 					matches!(

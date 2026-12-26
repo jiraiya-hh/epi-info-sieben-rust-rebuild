@@ -57,7 +57,10 @@ fn filled(f: &epi_data::project::FieldDef, v: &str) -> String {
 			"<small>{}</small>",
 			if v.is_empty() { tr("no photo") } else { tr("photo in the record") }
 		),
-		FieldType::Grid => format!("<pre>{}</pre>", esc(v)),
+		FieldType::Grid => format!(
+			"<pre>{}</pre>",
+			esc(&crate::model::grid_text(&crate::model::grid_rows(v, f.grid.len())))
+		),
 		FieldType::Related => {
 			let form = esc(f.related.as_deref().unwrap_or(""));
 			format!(

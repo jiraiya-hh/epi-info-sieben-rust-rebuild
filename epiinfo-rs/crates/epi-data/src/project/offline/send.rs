@@ -1,7 +1,8 @@
 use super::log::{self, Record};
 use super::preview::{beside_server, matching_forms, server_outcome, Action, PreviewRow};
 use super::{
-	conflicts, encode, sending_hours, OfflineSource, SendCounts, SendOutcome, SendPreview,
+	conflicts, encode, encode_record, sending_hours, OfflineSource, SendCounts, SendOutcome,
+	SendPreview,
 };
 use crate::db::{Db, Tx, Val};
 use crate::project::{keep::SaveInfo, logon, new_guid, now_text, q, Form, Project};
@@ -290,8 +291,8 @@ fn store_conflict(
 		WHERE SiebenConflicts.LocalAnswers IS DISTINCT FROM excluded.LocalAnswers
 			OR SiebenConflicts.ServerAnswers IS DISTINCT FROM excluded.ServerAnswers
 			OR SiebenConflicts.DifferingFields IS DISTINCT FROM excluded.DifferingFields",
-		&vals![&row.pending.form, &row.pending.id, &source.copy_id, &source.copy_name, encode(local)?,
-			remote.map(encode).transpose()?, encode(&fields)?, time],
+		&vals![&row.pending.form, &row.pending.id, &source.copy_id, &source.copy_name, encode_record(&row.pending.id, local)?,
+			remote.map(|r| encode_record(&row.pending.id, r)).transpose()?, encode(&fields)?, time],
 	)?;
 	Ok(())
 }

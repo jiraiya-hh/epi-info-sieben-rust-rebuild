@@ -27,7 +27,7 @@ fn field_value(kind: FieldType, text: &str) -> Option<FieldValue> {
 		_ => None,
 	};
 	Some(match kind {
-		FieldType::Number => FieldValue::Number(text.trim().parse().ok()?),
+		FieldType::Number => FieldValue::Number(finite_number(text.trim())?),
 		FieldType::Date => FieldValue::Date(ticks(text)?.date()),
 		FieldType::DateTime => FieldValue::DateTime(ticks(text)?),
 		FieldType::Time => FieldValue::Text(clock(ticks(text)?)),
@@ -68,7 +68,7 @@ fn cell_value(kind: FieldType, text: &str) -> Option<Val> {
 	})
 }
 
-fn unreadable(record: &str, field: &str, text: &str) -> DataError {
+pub(super) fn unreadable(record: &str, field: &str, text: &str) -> DataError {
 	DataError::Format(format!("Record {record}: {field} \"{text}\" cannot be read here."))
 }
 

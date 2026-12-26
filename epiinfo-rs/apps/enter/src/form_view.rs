@@ -363,7 +363,9 @@ pub(super) fn answer_problem(kind: &checkcode::AskKind, text: &str) -> Option<&'
 		return None;
 	}
 	match kind {
-		AskKind::Number if text.parse::<f64>().is_err() => Some("Type a number."),
+		AskKind::Number if epi_data::project::finite_number(text).is_none() => {
+			Some("Type a number.")
+		}
 		AskKind::Date if epi_data::DateTime::parse(text).is_none() => {
 			Some("Type a date, e.g. 2024-03-01 or as set in Display.")
 		}

@@ -11,41 +11,31 @@ impl Project {
 		field: &str,
 		record: &str,
 	) -> Result<Vec<Vec<String>>, DataError> {
-		let f = form
-			.field(field)
-			.ok_or_else(|| DataError::Format(format!("no field {field}")))?;
-		let table = grid_table(form, f.page_id, &f.def.name);
-		let Some(actual) = self.db.table(&table)? else { return Ok(Vec::new()) };
-		if f.def.grid.is_empty() {
-			return Ok(Vec::new());
+		let mut rows = self.grid_rows_with_ids(form, field, record)?;
+		for row in &mut rows {
+			row.pop();
 		}
-		let stored = self.db.columns(&actual)?;
-		let cols: Vec<String> =
-			f.def.grid
-				.iter()
-				.map(|c| {
-					q(stored.iter()
-						.find(|s| s.eq_ignore_ascii_case(&c.name))
-						.unwrap_or(&c.name))
-				})
-				.collect();
-		let rows = self.db.rows(&format!("SELECT {} FROM {} WHERE FKEY = ?1 AND COALESCE(RECSTATUS, 1) <> 0 ORDER BY UniqueKey", cols.join(", "), q(&actual)), &vals![record])?;
-		Ok(rows.into_iter()
-			.map(|r| {
-				r.iter().zip(&f.def.grid)
-					.map(|(v, c)| match (c.kind, v) {
-						(FieldType::YesNo, Val::Int(i)) => {
-							if *i != 0 { "Yes" } else { "No" }
-								.to_string()
-						}
-						(FieldType::Number, Val::Real(x))
-							if x.fract() == 0.0 && x.abs() < 1e15 =>
-						{
-							format!("{}", *x as i64)
-						}
-						(_, v) => v.text().unwrap_or_default(),
-					})
-					.collect()
+		Ok(rows)
+	}
+
+	/// Grid cells in column order, with the row ID in the final slot.
+	pub fn grid_rows_with_ids(
+		&self,
+		form: &Form,
+		field: &str,
+		record: &str,
+	) -> Result<Vec<Vec<String>>, DataError> {
+		let f = grid_field(form, field)?;
+		let Some(table) = self.db.table(&grid_table(form, f.page_id, &f.def.name))? else {
+			return Ok(Vec::new());
+		};
+		let cols = grid_columns(&self.db, &table, f)?;
+		Ok(read_grid(&self.db, &table, record, &cols)?
+			.iter()
+			.map(|row| {
+				let mut cells = shown_cells(f, row);
+				cells.push(txt(&row[0]));
+				cells
 			})
 			.collect())
 	}
@@ -64,8 +54,8 @@ impl Project {
 		tx.commit()
 	}
 
-	/// Replace a record's rows of a grid. All are checked first: one wrong cell
-	/// changes nothing. Empty rows are not kept.
+	/// Rows may carry their stored ID after the last cell. An empty ID
+	/// marks a new row; without that slot, match equal stored rows in order.
 	pub(super) fn write_grid(
 		&self,
 		form: &Form,
@@ -73,83 +63,38 @@ impl Project {
 		record: &str,
 		rows: &[Vec<String>],
 	) -> Result<(), DataError> {
-		let f = form
-			.field(field)
-			.ok_or_else(|| DataError::Format(format!("no field {field}")))?;
-		let table = grid_table(form, f.page_id, &f.def.name);
-		let actual = self
+		let f = grid_field(form, field)?;
+		let table = self
 			.db
-			.table(&table)?
+			.table(&grid_table(form, f.page_id, &f.def.name))?
 			.ok_or_else(|| DataError::Format(format!("{field} has no table yet")))?;
-		let stored = self.db.columns(&actual)?;
-		let mut values: Vec<Vec<Val>> = Vec::new();
-		for (r, row) in rows.iter().enumerate() {
-			if row.iter().all(|c| c.trim().is_empty()) {
+		let cols = grid_columns(&self.db, &table, f)?;
+		let old = read_grid(&self.db, &table, record, &cols)?;
+		let shown: Vec<_> = old.iter().map(|row| shown_cells(f, row)).collect();
+		let mut values = Vec::new();
+		for (r, (row, at)) in rows.iter().zip(same_rows(&old, &shown, rows)).enumerate() {
+			let cells = &row[..row.len().min(cols.len())];
+			if at.is_none() && cells.iter().all(|c| c.trim().is_empty()) {
 				continue;
 			}
-			let mut v = Vec::new();
-			for (c, text) in f.def.grid.iter().zip(row) {
-				let bad = |what: &str| {
-					DataError::Format(format!(
-						"{} row {}: {}: \"{}\" {what}",
-						f.def.prompt,
-						r + 1,
-						c.text,
-						text.trim()
-					))
-				};
-				let t = text.trim();
-				v.push(match c.kind {
-					_ if t.is_empty() => Val::Null,
-					FieldType::Number => Val::Real(
-						t.parse().map_err(|_| bad("is not a number"))?,
-					),
-					FieldType::Date => Val::Text(
-						crate::date::typing()
-							.parse_one(t)
-							.ok_or_else(|| {
-								bad("is not a date (YYYY-MM-DD)")
-							})?
-							.to_string(),
-					),
-					FieldType::YesNo => {
-						Val::Int(match t.to_lowercase().as_str() {
-							"yes" | "y" | "1" | "(+)" => 1,
-							"no" | "n" | "0" | "(-)" => 0,
-							_ => return Err(bad("is not Yes or No")),
-						})
+			let mut v = match at {
+				Some(i) => old[i][..3].to_vec(),
+				None => vals![new_guid(), new_guid(), 1i64].to_vec(),
+			};
+			for (j, c) in f.def.grid.iter().enumerate() {
+				let text = cells.get(j).map_or("", String::as_str);
+				let kept = at.filter(|&i| grid_cell_unchanged(&shown[i][j], text));
+				v.push(match kept.map(|i| &old[i][j + 3]) {
+					// a number stored as "inf" is not kept
+					Some(value) if !matches!(value, Val::Real(x) if !x.is_finite()) => {
+						value.clone()
 					}
-					FieldType::LegalValues
-						if !c.choices.is_empty()
-							&& !c.choices.iter().any(|x| x == t) =>
-					{
-						return Err(bad("is not one of its choices"))
-					}
-					_ => Val::Text(t.to_string()),
+					_ => parse_grid_cell(f, r, c, text)?,
 				});
 			}
 			values.push(v);
 		}
-		let cols: Vec<String> =
-			f.def.grid
-				.iter()
-				.map(|c| {
-					q(stored.iter()
-						.find(|s| s.eq_ignore_ascii_case(&c.name))
-						.unwrap_or(&c.name))
-				})
-				.collect();
-		let marks: Vec<String> = (0..cols.len()).map(|k| format!("?{}", k + 4)).collect();
-		self.db.exec(
-			&format!("DELETE FROM {} WHERE FKEY = ?1", q(&actual)),
-			&vals![record],
-		)?;
-		for v in values {
-			let mut p = vals![new_guid(), new_guid(), record].to_vec();
-			p.extend(v);
-			self.db.exec(&format!("INSERT INTO {} (UniqueRowId, GlobalRecordId, FKEY, {}) VALUES (?1, ?2, ?3, {})", q(&actual), cols.join(", "), marks.join(", ")), &p)?;
-		}
-		Ok(())
+		replace_grid(&self.db, &table, record, &cols, &old, &values)
 	}
 
 	/// The form's records in entry order (deleted ones too, marked).
@@ -432,4 +377,151 @@ impl Project {
 			.int()
 			.unwrap_or(0) > 0)
 	}
+}
+
+/// The grid called `field`.
+fn grid_field<'a>(form: &'a Form, field: &str) -> Result<&'a StoredField, DataError> {
+	form.field(field).ok_or_else(|| DataError::Format(format!("no field {field}")))
+}
+
+/// The quoted names of a grid's columns, as the table spells them.
+fn grid_columns(db: &Db, table: &str, f: &StoredField) -> Result<Vec<String>, DataError> {
+	let stored = db.columns(table)?;
+	Ok(f.def.grid
+		.iter()
+		.map(|c| {
+			q(stored.iter()
+				.find(|s| s.eq_ignore_ascii_case(&c.name))
+				.unwrap_or(&c.name))
+		})
+		.collect())
+}
+
+/// The active rows of a record: UniqueRowId, GlobalRecordId, RECSTATUS, cells.
+fn read_grid(
+	db: &Db,
+	table: &str,
+	record: &str,
+	cols: &[String],
+) -> Result<Vec<Vec<Val>>, DataError> {
+	let cells: String = cols.iter().map(|c| format!(", {c}")).collect();
+	db.rows(&format!("SELECT UniqueRowId, GlobalRecordId, RECSTATUS{cells} FROM {} WHERE FKEY = ?1 AND COALESCE(RECSTATUS, 1) <> 0 ORDER BY UniqueKey", q(table)), &vals![record])
+}
+
+/// Write `rows` in place of `old`, unless they are the same. All are written
+/// anew, because the order of the rows is the order of their UniqueKey.
+fn replace_grid(
+	db: &Db,
+	table: &str,
+	record: &str,
+	cols: &[String],
+	old: &[Vec<Val>],
+	rows: &[Vec<Val>],
+) -> Result<(), DataError> {
+	if old == rows {
+		return Ok(());
+	}
+	let table = q(table);
+	db.exec(
+		&format!("DELETE FROM {table} WHERE FKEY = ?1 AND COALESCE(RECSTATUS, 1) <> 0"),
+		&vals![record],
+	)?;
+	let cells: String = cols.iter().map(|c| format!(", {c}")).collect();
+	let marks: String = (2..=cols.len() + 4).map(|i| format!(", ?{i}")).collect();
+	let sql = format!("INSERT INTO {table} (FKEY, UniqueRowId, GlobalRecordId, RECSTATUS{cells}) VALUES (?1{marks})");
+	for row in rows {
+		let mut params = vals![record].to_vec();
+		params.extend_from_slice(row);
+		db.exec(&sql, &params)?;
+	}
+	Ok(())
+}
+
+/// A stored row's cells as Enter shows them.
+fn shown_cells(f: &StoredField, row: &[Val]) -> Vec<String> {
+	row[3..].iter()
+		.zip(&f.def.grid)
+		.map(|(v, c)| match (c.kind, v) {
+			(FieldType::YesNo, Val::Int(i)) => {
+				if *i != 0 { "Yes" } else { "No" }.into()
+			}
+			(FieldType::Number, Val::Real(x)) if x.fract() == 0.0 && x.abs() < 1e15 => {
+				format!("{}", *x as i64)
+			}
+			(_, v) => v.text().unwrap_or_default(),
+		})
+		.collect()
+}
+
+/// For each row to be saved, the stored row it is: the one whose ID it carries,
+/// or for a row without an ID slot, the next one with the same cells.
+fn same_rows(old: &[Vec<Val>], shown: &[Vec<String>], rows: &[Vec<String>]) -> Vec<Option<usize>> {
+	let mut free = vec![true; old.len()];
+	let mut next = 0;
+	rows.iter()
+		.map(|row| {
+			let at = (0..old.len()).filter(|&i| free[i]).find(|&i| {
+				let n = shown[i].len();
+				match row.get(n) {
+					Some(id) => !id.is_empty() && txt(&old[i][0]) == *id,
+					None => i >= next && same_cells(&shown[i], row),
+				}
+			})?;
+			free[at] = false;
+			next = at + 1;
+			Some(at)
+		})
+		.collect()
+}
+
+fn same_cells(before: &[String], after: &[String]) -> bool {
+	before.len() == after.len()
+		&& before.iter().zip(after).all(|(b, a)| grid_cell_unchanged(b, a))
+}
+
+/// Enter shows tabs and line breaks in a cell as spaces.
+fn grid_cell_unchanged(before: &str, after: &str) -> bool {
+	before == after || before.replace(['\t', '\n'], " ") == after
+}
+
+/// A typed cell as it is stored. `r`: the row, for the message.
+fn parse_grid_cell(
+	f: &StoredField,
+	r: usize,
+	c: &GridColumn,
+	text: &str,
+) -> Result<Val, DataError> {
+	let bad = |what: &str| {
+		DataError::Format(format!(
+			"{} row {}: {}: \"{}\" {what}",
+			f.def.prompt,
+			r + 1,
+			c.text,
+			text.trim()
+		))
+	};
+	let t = text.trim();
+	Ok(match c.kind {
+		_ if t.is_empty() => Val::Null,
+		FieldType::Number => {
+			Val::Real(finite_number(t).ok_or_else(|| bad("is not a number"))?)
+		}
+		FieldType::Date => Val::Text(
+			crate::date::typing()
+				.parse_one(t)
+				.ok_or_else(|| bad("is not a date (YYYY-MM-DD)"))?
+				.to_string(),
+		),
+		FieldType::YesNo => Val::Int(match t.to_lowercase().as_str() {
+			"yes" | "y" | "1" | "(+)" => 1,
+			"no" | "n" | "0" | "(-)" => 0,
+			_ => return Err(bad("is not Yes or No")),
+		}),
+		FieldType::LegalValues
+			if !c.choices.is_empty() && !c.choices.iter().any(|x| x == t) =>
+		{
+			return Err(bad("is not one of its choices"))
+		}
+		_ => Val::Text(t.to_string()),
+	})
 }
