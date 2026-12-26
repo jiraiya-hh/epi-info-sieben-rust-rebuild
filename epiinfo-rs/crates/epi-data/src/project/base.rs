@@ -155,9 +155,24 @@ impl BaseSetup<'_> {
 			ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {role};
 			GRANT INSERT, UPDATE, DELETE ON SiebenConflicts TO {role};"))?;
 		// the transaction is create_with's: all of the project comes, or none
-		project.merge_all(self.project, true)?;
-		Ok(())
+		merge_for_base(project, self.project)
 	}
+}
+
+fn merge_for_base(project: &Project, source: &Project) -> Result<(), DataError> {
+	let report = project.merge_all(source, true)?;
+	let mut lost = report.forms_left_out;
+	for form in report.forms {
+		lost.extend(form
+			.fields_left_out
+			.into_iter()
+			.chain(form.clashes)
+			.map(|name| format!("{}.{}", form.form, name)));
+	}
+	if !lost.is_empty() {
+		return Err(DataError::BaseWouldLeaveOut(lost.join(", ")));
+	}
+	Ok(())
 }
 
 fn format_error(description: &str) -> DataError {

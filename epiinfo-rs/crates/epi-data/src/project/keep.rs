@@ -91,30 +91,67 @@ struct GridCopy {
 	read: String,
 	clear: String,
 	insert: String,
+	/// Columns only this project has: (read them by row, write one back).
+	own: Option<(String, String)>,
 }
 
 impl GridCopy {
-	fn prepare(src: &Db, from: &str, dst: &Db, to: &str) -> Result<Option<Self>, DataError> {
-		let (Some(from), Some(to)) = (src.table(from)?, dst.table(to)?) else {
+	fn prepare(
+		src: &Db,
+		dst: &Db,
+		from: (&str, &FieldDef),
+		to: (&str, &FieldDef),
+		left_out: &mut Vec<String>,
+	) -> Result<Option<Self>, DataError> {
+		let (Some(table), Some(local)) = (src.table(from.0)?, dst.table(to.0)?) else {
 			return Ok(None);
 		};
-		let columns = src.columns(&from)?;
-		let target = dst.columns(&to)?;
-		if columns.len() != target.len()
-			|| !columns.iter().any(|c| c.eq_ignore_ascii_case("UniqueKey"))
-		{
-			return Ok(None);
-		}
+		let columns = src.columns(&table)?;
+		let target = dst.columns(&local)?;
 		let mut read = Vec::new();
 		let mut write = Vec::new();
-		for name in columns {
-			let Some(dest) = target.iter().find(|s| s.eq_ignore_ascii_case(&name))
+		for name in ["UniqueRowId", "GlobalRecordId", "RECSTATUS", "FKEY"] {
+			let (Some(src), Some(dst)) =
+				(column_name(&columns, name), column_name(&target, name))
 			else {
 				return Ok(None);
 			};
-			if !name.eq_ignore_ascii_case("UniqueKey") {
-				read.push(q(&name));
+			read.push(q(src));
+			write.push(q(dst));
+		}
+		if column_name(&columns, "UniqueKey").is_none()
+			|| from.1.grid.iter().any(|c| column_name(&columns, &c.name).is_none())
+		{
+			return Ok(None);
+		}
+		for name in &columns {
+			if name.eq_ignore_ascii_case("UniqueKey") || read.contains(&q(name)) {
+				continue;
+			}
+			let col = from.1.grid.iter().find(|c| c.name.eq_ignore_ascii_case(name));
+			let compatible = col.is_some_and(|c| {
+				to.1.grid.iter().any(|t| super::fields::same_grid_column(c, t))
+			});
+			if let Some(dest) = column_name(&target, name).filter(|_| compatible) {
+				read.push(q(name));
 				write.push(q(dest));
+				continue;
+			}
+			// Removed columns can still have cells in inactive rows.
+			let active =
+				if col.is_none() { " AND COALESCE(RECSTATUS, 1) <> 0" } else { "" };
+			if src.row(
+				&format!(
+					"SELECT 1 FROM {} WHERE {} IS NOT NULL{active} LIMIT 1",
+					q(&table),
+					q(name)
+				),
+				&[],
+			)?
+			.is_some()
+			{
+				let heading = col.map_or(name, |c| &c.text);
+				left_out.push(format!("{}.{heading}", from.1.name));
 			}
 		}
 		let marks =
@@ -123,12 +160,13 @@ impl GridCopy {
 			read: format!(
 				"SELECT {} FROM {} WHERE FKEY = ?1 ORDER BY UniqueKey",
 				read.join(", "),
-				q(&from)
+				q(&table)
 			),
-			clear: format!("DELETE FROM {} WHERE FKEY = ?1", q(&to)),
+			own: own_cells(&local, &target, &write),
+			clear: format!("DELETE FROM {} WHERE FKEY = ?1", q(&local)),
 			insert: format!(
 				"INSERT INTO {} ({}) VALUES ({marks})",
-				q(&to),
+				q(&local),
 				write.join(", ")
 			),
 		}))
@@ -136,12 +174,48 @@ impl GridCopy {
 
 	fn copy(&self, src: &Db, dst: &Db, gid: &str) -> Result<(), DataError> {
 		let rows = src.rows(&self.read, &vals![gid])?;
+		let own = match &self.own {
+			Some((read, _)) => dst.rows(read, &vals![gid])?,
+			None => Vec::new(),
+		};
 		dst.exec(&self.clear, &vals![gid])?;
 		for row in rows {
 			dst.exec(&self.insert, &row)?;
 		}
+		for (cells, (_, write)) in
+			own.iter().flat_map(|row| Some(row).zip(self.own.as_ref()))
+		{
+			dst.exec(write, cells)?;
+		}
 		Ok(())
 	}
+}
+
+/// The statements that carry a grid's cells in columns the other project does
+/// not have over to the rows that replace them.
+fn own_cells(table: &str, columns: &[String], copied: &[String]) -> Option<(String, String)> {
+	let own: Vec<String> = columns
+		.iter()
+		.filter(|name| !name.eq_ignore_ascii_case("UniqueKey"))
+		.map(|name| q(name))
+		.filter(|name| !copied.contains(name))
+		.collect();
+	let sets: Vec<String> =
+		own.iter().enumerate().map(|(i, name)| format!("{name} = ?{}", i + 2)).collect();
+	(!own.is_empty()).then(|| {
+		let table = q(table);
+		(
+			format!(
+				"SELECT UniqueRowId, {} FROM {table} WHERE FKEY = ?1",
+				own.join(", ")
+			),
+			format!("UPDATE {table} SET {} WHERE UniqueRowId = ?1", sets.join(", ")),
+		)
+	})
+}
+
+fn column_name<'a>(columns: &'a [String], name: &str) -> Option<&'a str> {
+	columns.iter().find(|c| c.eq_ignore_ascii_case(name)).map(String::as_str)
 }
 
 /// How a record was saved: deleted mark, parent link, who and when.
@@ -563,15 +637,15 @@ impl Project {
 		}
 		let mut grids = Vec::new();
 		for f in from.fields.iter().filter(|f| f.def.kind == FieldType::Grid) {
-			let target = to.field(&f.def.name).filter(|t| {
-				t.def.kind == FieldType::Grid && t.def.grid == f.def.grid
-			});
+			let target =
+				to.field(&f.def.name).filter(|t| t.def.kind == FieldType::Grid);
 			let plan = match target {
 				Some(t) => GridCopy::prepare(
 					&other.db,
-					&grid_table(from, f.page_id, &f.def.name),
 					&self.db,
-					&grid_table(to, t.page_id, &t.def.name),
+					(&grid_table(from, f.page_id, &f.def.name), &f.def),
+					(&grid_table(to, t.page_id, &t.def.name), &t.def),
+					&mut m.fields_left_out,
 				)?,
 				None => None,
 			};

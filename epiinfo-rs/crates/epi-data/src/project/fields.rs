@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The same column, perhaps with another heading or other choices.
+pub(super) fn same_grid_column(a: &GridColumn, b: &GridColumn) -> bool {
+	a.kind == b.kind && a.name.eq_ignore_ascii_case(&b.name)
+}
+
 impl Project {
 	/// The data column after an edit: dropped and re-added when the type
 	/// changed, renamed when only the name did.
@@ -275,6 +280,25 @@ impl Project {
 		field_id: i64,
 		def: &FieldDef,
 	) -> Result<(), DataError> {
+		let form = self.form(form_name)?;
+		let f = form
+			.fields
+			.iter()
+			.find(|x| x.field_id == field_id)
+			.ok_or_else(|| DataError::Format("grid field not found".into()))?;
+		let table = grid_table(&form, f.page_id, &def.name);
+		let tx = self.db.begin()?;
+		self.write_grid_design(form_name, &table, field_id, def)?;
+		tx.commit()
+	}
+
+	fn write_grid_design(
+		&self,
+		form_name: &str,
+		table: &str,
+		field_id: i64,
+		def: &FieldDef,
+	) -> Result<(), DataError> {
 		if def.grid.is_empty() {
 			return Err(DataError::Format(format!("{} needs its columns", def.name)));
 		}
@@ -285,14 +309,6 @@ impl Project {
                Sort INTEGER NOT NULL DEFAULT 0, IsExclusiveTable INTEGER NOT NULL DEFAULT 0, DataTableName TEXT, FieldId INTEGER NOT NULL,
                FieldTypeId INTEGER NOT NULL, IsUniqueField INTEGER NOT NULL DEFAULT 0);",
 		)?;
-		let form = self.form(form_name)?;
-		let f = form
-			.fields
-			.iter()
-			.find(|x| x.field_id == field_id)
-			.ok_or_else(|| DataError::Format("grid field not found".into()))?;
-		let table = grid_table(&form, f.page_id, &def.name);
-		let tx = self.db.begin()?;
 		self.db.exec("DELETE FROM metaGridColumns WHERE FieldId = ?1", &vals![field_id])?;
 		for (n, t) in [
 			("UniqueRowId", 28i64),
@@ -304,7 +320,7 @@ impl Project {
 		}
 		for (k, c) in def.grid.iter().enumerate() {
 			let (src, col) = if c.kind == FieldType::LegalValues {
-				let t = format!("code{}{}{}", form.name, def.name, c.name)
+				let t = format!("code{}{}{}", form_name, def.name, c.name)
 					.to_lowercase();
 				self.db.batch(&format!(
 					"DROP TABLE IF EXISTS {0}; CREATE TABLE {0} ({1} TEXT);",
@@ -327,24 +343,87 @@ impl Project {
 			)?;
 		}
 		// the rows' table, and any new columns
-		if !self.db.has_table(&table)? {
+		if !self.db.has_table(table)? {
 			self.db.batch(&format!(
 				"CREATE TABLE {} (UniqueKey INTEGER PRIMARY KEY AUTOINCREMENT, UniqueRowId TEXT, GlobalRecordId TEXT, RECSTATUS INTEGER NOT NULL DEFAULT 1, FKEY TEXT);",
-				q(&table)
+				q(table)
 			))?;
 		}
-		let have = self.db.columns(&table)?;
+		let have = self.db.columns(table)?;
 		for c in &def.grid {
 			if !have.iter().any(|h| h.eq_ignore_ascii_case(&c.name)) {
 				self.db.batch(&format!(
 					"ALTER TABLE {} ADD COLUMN {} {};",
-					q(&table),
+					q(table),
 					q(&c.name),
 					c.kind.sql_type()
 				))?;
 			}
 		}
-		tx.commit()
+		Ok(())
+	}
+
+	/// Before a grid's design changes: refuse if a column that goes, or gets
+	/// another type, holds answers; and free the names new columns need.
+	fn make_way_for_grid(
+		&self,
+		form: &Form,
+		grid: &StoredField,
+		new: &[GridColumn],
+	) -> Result<(), DataError> {
+		let name = grid_table(form, grid.page_id, &grid.def.name);
+		let Some(table) = self.db.table(&name)? else { return Ok(()) };
+		if self.db.is_pg() {
+			// nobody adds an answer between the check and the change
+			self.db.pg_batch(&format!(
+				"LOCK TABLE {} IN ACCESS EXCLUSIVE MODE",
+				q(&table)
+			))?;
+		}
+		let old = &grid.def.grid;
+		for col in old.iter().filter(|c| !new.iter().any(|n| same_grid_column(c, n))) {
+			if self.grid_column_used(&table, &col.name)? {
+				return Err(DataError::GridColumnHasAnswers(col.text.clone()));
+			}
+		}
+		for col in new.iter().filter(|c| !old.iter().any(|o| same_grid_column(c, o))) {
+			// answers of a column lost earlier come back with its name
+			if !self.grid_column_used(&table, &col.name)? {
+				self.retire_grid_column(&table, &col.name)?;
+			}
+		}
+		Ok(())
+	}
+
+	/// Does an active row have an answer in this column?
+	fn grid_column_used(&self, table: &str, name: &str) -> Result<bool, DataError> {
+		let columns = self.db.columns(table)?;
+		let Some(stored) = columns.iter().find(|c| c.eq_ignore_ascii_case(name)) else {
+			return Ok(false);
+		};
+		let sql = format!(
+			"SELECT 1 FROM {} WHERE COALESCE(RECSTATUS, 1) <> 0 AND {} IS NOT NULL LIMIT 1",
+			q(table),
+			q(stored)
+		);
+		Ok(self.db.row(&sql, &[])?.is_some())
+	}
+
+	/// Give a column without answers another name, so that a new one of another
+	/// type can have its place. What deleted rows hold in it stays.
+	fn retire_grid_column(&self, table: &str, name: &str) -> Result<(), DataError> {
+		let columns = self.db.columns(table)?;
+		let has = |name: &str| columns.iter().find(|c| c.eq_ignore_ascii_case(name));
+		let Some(stored) = has(name) else { return Ok(()) };
+		let mut n = 1;
+		while has(&format!("epi_retired_{n}")).is_some() {
+			n += 1;
+		}
+		self.db.batch(&format!(
+			"ALTER TABLE {} RENAME COLUMN {} TO epi_retired_{n}",
+			q(table),
+			q(stored)
+		))
 	}
 
 	/// Lists of a field as stored: (List, SourceTableName, column), making
@@ -528,6 +607,10 @@ impl Project {
 		let related_id = self.related_view(form, def)?;
 		check_links(form, def)?;
 		let tx = self.db.begin()?;
+		if old.def.kind == FieldType::Grid {
+			let same = !renamed && !retyped;
+			self.make_way_for_grid(form, &old, if same { &def.grid } else { &[] })?;
+		}
 		if old.def.unique && (!def.unique || retyped) {
 			self.db.batch(&format!("DROP INDEX epi_unique_{field_id}"))?;
 		}
@@ -561,8 +644,14 @@ impl Project {
 			&vals![&def.name, &def.prompt, def.kind as i64, def.required, def.read_only, def.max_length, &def.lower, &def.upper, list, source, column, field_id, def.repeat_last, def.top, def.left],
 		)?;
 		self.write_fonts(field_id, def)?;
+		if def.kind == FieldType::Grid {
+			let table = grid_table(form, old.page_id, &def.name);
+			self.write_grid_design(&form.name, &table, field_id, def)?;
+		}
 		tx.commit()?;
-		self.store_fills(&form.name, field_id, def)?;
+		if def.kind != FieldType::Grid {
+			self.store_fills(&form.name, field_id, def)?;
+		}
 		if renamed {
 			let foreign = self.foreign_check_code(form)?;
 			for r in self.rules(form)? {

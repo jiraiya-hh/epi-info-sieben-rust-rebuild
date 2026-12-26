@@ -268,3 +268,61 @@ fn a_preview_changes_nothing_and_new_only_keeps_ours() {
 		Some(text("Inle"))
 	);
 }
+
+#[test]
+fn merge_copies_matching_grid_columns_and_names_lost_answers() {
+	let dir = dir("grid-columns");
+	let mut source = Project::create(&dir.join("source.db"), "Source").unwrap();
+	let page = source.add_form("Patients").unwrap().pages[0].page_id;
+	add_grid(&mut source, page);
+	let form = source.form("Patients").unwrap();
+	let field = form.field("Visits").unwrap();
+	let mut grid = field.def.clone();
+	let place = grid.grid[0].clone();
+	for name in ["Route", "Comment"] {
+		grid.grid.push(epi_data::project::GridColumn {
+			name: name.into(),
+			text: name.into(),
+			..place.clone()
+		});
+	}
+	source.update_field(&form, field.field_id, &grid).unwrap();
+	let path = dir.join("target.db");
+	source.backup_to(&path).unwrap();
+	let mut target = Project::open(&path).unwrap();
+	let form = target.form("Patients").unwrap();
+	grid.grid = vec![
+		epi_data::project::GridColumn {
+			name: "Length".into(),
+			text: "Length".into(),
+			..place.clone()
+		},
+		place,
+		grid.grid[2].clone(),
+	];
+	target.update_field(&form, form.field("Visits").unwrap().field_id, &grid).unwrap();
+
+	let form = source.form("Patients").unwrap();
+	let id = source.save(&form, None, &[]).unwrap();
+	source.save_grid(&form, "Visits", &id, &[vec!["Clinic".into(), "Road".into(), "".into()]])
+		.unwrap();
+	let report = target.merge_from(&source).unwrap();
+	assert_eq!(report.forms[0].fields_left_out, ["Visits.Route"]);
+	let form = target.form("Patients").unwrap();
+	assert_eq!(target.grid_rows(&form, "Visits", &id).unwrap(), [vec!["", "Clinic", ""]]);
+
+	// what only the target asks stays when the source's row comes again
+	let mut rows = target.grid_rows_with_ids(&form, "Visits", &id).unwrap();
+	rows[0][0] = "3 days".into();
+	target.save_grid(&form, "Visits", &id, &rows).unwrap();
+	std::thread::sleep(std::time::Duration::from_millis(1100));
+	let form = source.form("Patients").unwrap();
+	let mut rows = source.grid_rows_with_ids(&form, "Visits", &id).unwrap();
+	rows[0][0] = "Hospital".into();
+	source.save(&form, Some(&id), &[]).unwrap();
+	source.save_grid(&form, "Visits", &id, &rows).unwrap();
+	target.merge_from(&source).unwrap();
+	let form = target.form("Patients").unwrap();
+	let merged = target.grid_rows(&form, "Visits", &id).unwrap();
+	assert_eq!(merged, [vec!["3 days", "Hospital", ""]]);
+}

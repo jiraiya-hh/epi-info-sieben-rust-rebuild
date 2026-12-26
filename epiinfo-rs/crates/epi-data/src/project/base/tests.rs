@@ -34,7 +34,8 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 	};
 	let dir = std::env::temp_dir().join(format!("epi-base-{id}"));
 	std::fs::create_dir(&dir).unwrap();
-	let mine = own_project(&dir.join("own.db"));
+	let mut mine = own_project(&dir.join("own.db"));
+	let table = grid_with_old_answers(&mut mine);
 	let mut setup = BaseSetup {
 		host: "127.0.0.1",
 		port: &port,
@@ -45,6 +46,13 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 		clinic: &test.role,
 		clinic_password: "Clinic ' password with \\ and INTEGER",
 	};
+	assert!(setup.run().err().unwrap().to_string().contains("Cases.Visits.OldDose"));
+	assert!(test
+		.admin
+		.row("SELECT 1 FROM pg_database WHERE datname = ?1", &vals![&test.database])
+		.unwrap()
+		.is_none());
+	mine.db.batch(&format!("ALTER TABLE {table} DROP COLUMN OldDose")).unwrap();
 	let first = setup.run().unwrap();
 	assert!(!first.already_set_up);
 	let address: postgres::Config = first.address.split('?').next().unwrap().parse().unwrap();
@@ -93,6 +101,10 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 	assert!(clinic.db.batch("CREATE TABLE ClinicCannotCreate (Name TEXT)").is_err());
 	assert!(clinic.db.batch("DELETE FROM \"Cases\"").is_err());
 
+	// a clinic's copy cannot hold a grid
+	let form = server.form("Cases").unwrap();
+	let grid = form.field("Visits").unwrap().field_id;
+	server.delete_field_and_data(&form, grid).unwrap();
 	let mut local = clinic
 		.take_local_copy("Cases", &dir.join("local.db"), LocalCopy::FormOnly)
 		.unwrap();
@@ -112,6 +124,42 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 	send_from_two_clinics(&server, &clinic_url, &dir);
 	drop(local);
 	std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn base_copy_rolls_back_if_a_grid_answer_would_be_left_out() {
+	let dir = std::env::temp_dir().join(format!("epi-base-{}", new_guid()));
+	let mut source = own_project(&dir.join("own.db"));
+	grid_with_old_answers(&mut source);
+	let dest = dir.join("base.db");
+	let made = Project::create_with(&dest, "Base", |base| merge_for_base(base, &source));
+	let Err(error) = made else { panic!("base creation should fail") };
+	assert!(error.to_string().contains("Cases.Visits.OldDose"));
+	assert!(!dest.exists());
+	std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// An older designer could remove a column that still had answers.
+fn grid_with_old_answers(project: &mut Project) -> String {
+	let form = project.form("Cases").unwrap();
+	let page = form.pages[0].page_id;
+	let mut grid = FieldDef::new("Visits", "Visits", FieldType::Grid);
+	grid.grid.push(crate::project::GridColumn {
+		name: "Place".into(),
+		text: "Place".into(),
+		kind: FieldType::Text,
+		choices: Vec::new(),
+	});
+	project.add_field("Cases", page, &grid).unwrap();
+	let form = project.form("Cases").unwrap();
+	let id = project.records(&form).unwrap().remove(0).global_id;
+	project.save_grid(&form, "Visits", &id, &[vec!["Clinic".into()]]).unwrap();
+	let table = q(&crate::project::grid_table(&form, page, "Visits"));
+	project.db
+		.batch(&format!("ALTER TABLE {table} ADD COLUMN OldDose REAL;
+		UPDATE {table} SET OldDose = 3"))
+		.unwrap();
+	table
 }
 
 /// The base's project file before it is shared: two forms and one record.

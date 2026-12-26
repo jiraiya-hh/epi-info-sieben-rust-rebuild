@@ -272,3 +272,21 @@ fn drafts_become_fields_or_say_what_is_missing() {
 	let back = Draft::of(7, &f).def().unwrap();
 	assert_eq!(back, f);
 }
+
+#[test]
+fn burmese_grid_headings_keep_column_names() {
+	let mut def = FieldDef::new("Grid", "Grid", FieldType::Grid);
+	def.grid = parse_grid_columns("က\nခ: number\nဂ").unwrap();
+	let mut draft = Draft::of(1, &def);
+	draft.choices = "ဂ\nခ: number\nဃ\nင".into();
+	let mut edited = def.clone();
+	draft.lists(&mut edited).unwrap();
+	let names = |d: &FieldDef| d.grid.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+	assert_eq!(names(&edited), ["Field2", "Field1", "Field3", "Field4"]);
+
+	let mut draft = Draft::of(1, &edited);
+	draft.choices = "ဂ\nစ: number\nဃ\nင".into();
+	let before = names(&edited);
+	draft.lists(&mut edited).unwrap();
+	assert_eq!(names(&edited), before);
+}

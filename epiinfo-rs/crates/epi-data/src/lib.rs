@@ -345,7 +345,14 @@ pub enum DataError {
 	Postgres(postgres::Error),
 	ServerNotReachable,
 	ServerSignIn,
+	GridColumnHasAnswers(String),
+	BaseWouldLeaveOut(String),
 	Format(String),
+}
+
+impl DataError {
+	pub const GRID_COLUMN_HAS_ANSWERS: &str = "Grid column \"{heading}\" has answers. Keep it as it is, or clear its answers before removing it or changing its type.";
+	pub const BASE_WOULD_LEAVE_OUT: &str = "The base would leave out these answers: {items}. In Create Forms, add the missing question or column again, then try once more.";
 }
 
 impl std::fmt::Display for DataError {
@@ -365,6 +372,12 @@ impl std::fmt::Display for DataError {
 				f,
 				"The server refused the sign-in. Check the user name and password."
 			),
+			DataError::GridColumnHasAnswers(heading) => f.write_str(
+				&Self::GRID_COLUMN_HAS_ANSWERS.replace("{heading}", heading),
+			),
+			DataError::BaseWouldLeaveOut(items) => {
+				f.write_str(&Self::BASE_WOULD_LEAVE_OUT.replace("{items}", items))
+			}
 			DataError::Format(e) => write!(f, "{e}"),
 		}
 	}

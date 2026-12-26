@@ -121,3 +121,68 @@ fn unchanged_cells_and_inactive_rows_keep_their_stored_values() {
 		Some("B")
 	);
 }
+
+#[test]
+fn a_column_with_answers_does_not_go_quietly() {
+	let dir = dir("column");
+	let mut project = cases(&dir.join("cases.db"));
+	let id = save(&mut project, None, "first", &[["A", "1"]]);
+	let form = project.form("Cases").unwrap();
+	let field = form.field("Medicines").unwrap().clone();
+	let mut without = field.def.clone();
+	without.grid[1] = column("Amount", FieldType::Number);
+	let refused = project.update_field(&form, field.field_id, &without);
+	assert!(refused.unwrap_err().to_string().contains("Dose"));
+	assert_eq!(stored(&project, &id), rows(&[["A", "1"]]));
+}
+
+#[test]
+fn empty_columns_can_be_removed_added_and_retyped() {
+	let mut project = cases(&dir("empty-columns").join("cases.db"));
+	let id = save(&mut project, None, "first", &[["A", ""]]);
+	let form = project.form("Cases").unwrap();
+	let field = form.field("Medicines").unwrap();
+	let mut changed = field.def.clone();
+	changed.grid.pop();
+	project.update_field(&form, field.field_id, &changed).unwrap();
+	assert_eq!(stored(&project, &id), [vec!["A"]]);
+
+	let form = project.form("Cases").unwrap();
+	changed.grid.push(column("Amount", FieldType::Number));
+	project.update_field(&form, field.field_id, &changed).unwrap();
+	assert_eq!(stored(&project, &id), rows(&[["A", ""]]));
+
+	let form = project.form("Cases").unwrap();
+	changed.grid[1].kind = FieldType::Text;
+	project.update_field(&form, field.field_id, &changed).unwrap();
+	let form = project.form("Cases").unwrap();
+	project.save_grid(&form, "Medicines", &id, &rows(&[["A", "012"]])).unwrap();
+	assert_eq!(stored(&project, &id), rows(&[["A", "012"]]));
+	changed.grid[1].kind = FieldType::Number;
+	assert!(project
+		.update_field(&form, field.field_id, &changed)
+		.unwrap_err()
+		.to_string()
+		.contains("Amount"));
+}
+
+/// Older versions let a column go although it held answers. They stay in the
+/// table when a record is saved, and the same heading brings them back.
+#[test]
+fn a_column_lost_earlier_can_be_brought_back() {
+	use epi_data::db::Db;
+	let path = dir("lost-column").join("cases.db");
+	let mut project = cases(&path);
+	let id = save(&mut project, None, "first", &[["A", "1"], ["B", "2"]]);
+	let db = Db::open(path.to_str().unwrap()).unwrap();
+	db.exec("DELETE FROM metaGridColumns WHERE Name = 'Dose'", &[]).unwrap();
+	let form = project.form("Cases").unwrap();
+	let mut grid = project.grid_rows_with_ids(&form, "Medicines", &id).unwrap();
+	grid[0][0] = "C".into();
+	project.save_grid(&form, "Medicines", &id, &grid).unwrap();
+	let field = form.field("Medicines").unwrap();
+	let mut def = field.def.clone();
+	def.grid.push(column("Dose", FieldType::Number));
+	project.update_field(&form, field.field_id, &def).unwrap();
+	assert_eq!(stored(&project, &id), rows(&[["C", "1"], ["B", "2"]]));
+}

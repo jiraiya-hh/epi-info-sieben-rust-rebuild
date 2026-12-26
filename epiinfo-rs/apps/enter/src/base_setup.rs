@@ -81,7 +81,13 @@ impl App {
 		match result {
 			Ok(address) => setup.result = Some(address),
 			Err(error) => {
-				setup.message = tr(&error.to_string()).to_owned();
+				setup.message = match error {
+					epi_data::DataError::BaseWouldLeaveOut(items) => {
+						tr(epi_data::DataError::BASE_WOULD_LEAVE_OUT)
+							.replace("{items}", &items)
+					}
+					_ => tr(&error.to_string()).to_owned(),
+				};
 				return;
 			}
 		}

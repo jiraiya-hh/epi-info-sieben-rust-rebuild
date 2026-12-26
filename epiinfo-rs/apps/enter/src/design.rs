@@ -39,6 +39,7 @@ pub struct Draft {
 	pub max_length: String,
 	/// One choice per line.
 	pub choices: String,
+	old_grid: Vec<epi_data::project::GridColumn>,
 	/// Rules, as expressions (empty = none).
 	pub show_if: String,
 	pub calculate: String,
@@ -87,6 +88,15 @@ fn not_reloaded(err: &epi_data::DataError) -> String {
 	format!("The form could not be read again, so what is shown may be old: {err}")
 }
 
+fn field_edit_error(error: DataError) -> String {
+	match error {
+		DataError::GridColumnHasAnswers(heading) => {
+			tr(DataError::GRID_COLUMN_HAS_ANSWERS).replace("{heading}", &heading)
+		}
+		_ => error.to_string(),
+	}
+}
+
 /// A saved field's new font shows on the canvas at once, the rest of the
 /// draft still waiting for Save.
 fn live_font(e: &mut Entry, d: &mut Designer, form: &Form) {
@@ -96,7 +106,7 @@ fn live_font(e: &mut Entry, d: &mut Designer, form: &Form) {
 	def.prompt_font.clone_from(&d.draft.prompt_font);
 	def.control_font.clone_from(&d.draft.control_font);
 	if let Err(err) = e.project.update_field(form, id, &def) {
-		d.message = err.to_string();
+		d.message = field_edit_error(err);
 		return;
 	}
 	if let Some(o) = &mut d.original {
@@ -431,7 +441,8 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 			make_target(e, &def)
 				.and_then(|_| e.project.update_field(&form, id, &def))
 				.and_then(|_| save_rules(e, &def.name, &d.draft))
-				.map_err(|err| err.to_string())?;
+				.map_err(field_edit_error)?;
+			d.draft.old_grid.clone_from(&def.grid);
 			d.original = Some(Draft { focus: false, ..d.draft.clone() });
 			format!("{} saved{warning}", def.name)
 		}

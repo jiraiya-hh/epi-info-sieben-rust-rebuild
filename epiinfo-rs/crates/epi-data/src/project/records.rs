@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The columns every grid table has beside its own.
+const GRID_KEYS: [&str; 5] = ["UniqueKey", "UniqueRowId", "GlobalRecordId", "RECSTATUS", "FKEY"];
+
 impl Project {
 	/// A grid's rows for one record, as the text Enter shows (one Vec per
 	/// row, cells in column order).
@@ -73,7 +76,7 @@ impl Project {
 		let shown: Vec<_> = old.iter().map(|row| shown_cells(f, row)).collect();
 		let mut values = Vec::new();
 		for (r, (row, at)) in rows.iter().zip(same_rows(&old, &shown, rows)).enumerate() {
-			let cells = &row[..row.len().min(cols.len())];
+			let cells = &row[..row.len().min(f.def.grid.len())];
 			if at.is_none() && cells.iter().all(|c| c.trim().is_empty()) {
 				continue;
 			}
@@ -91,6 +94,10 @@ impl Project {
 					}
 					_ => parse_grid_cell(f, r, c, text)?,
 				});
+			}
+			match at {
+				Some(i) => v.extend_from_slice(&old[i][v.len()..]),
+				None => v.resize(cols.len() + 3, Val::Null),
 			}
 			values.push(v);
 		}
@@ -384,17 +391,19 @@ fn grid_field<'a>(form: &'a Form, field: &str) -> Result<&'a StoredField, DataEr
 	form.field(field).ok_or_else(|| DataError::Format(format!("no field {field}")))
 }
 
-/// The quoted names of a grid's columns, as the table spells them.
+/// The quoted names of a grid's columns, as the table spells them. After them
+/// come columns only the table has: a column taken out of the form by an older
+/// version may still hold answers, and they stay with their row.
 fn grid_columns(db: &Db, table: &str, f: &StoredField) -> Result<Vec<String>, DataError> {
 	let stored = db.columns(table)?;
-	Ok(f.def.grid
-		.iter()
-		.map(|c| {
-			q(stored.iter()
-				.find(|s| s.eq_ignore_ascii_case(&c.name))
-				.unwrap_or(&c.name))
-		})
-		.collect())
+	let known = |name: &str| {
+		GRID_KEYS.iter().any(|key| key.eq_ignore_ascii_case(name))
+			|| f.def.grid.iter().any(|c| c.name.eq_ignore_ascii_case(name))
+	};
+	let shown = f.def.grid.iter().map(|c| {
+		q(stored.iter().find(|s| s.eq_ignore_ascii_case(&c.name)).unwrap_or(&c.name))
+	});
+	Ok(shown.chain(stored.iter().filter(|s| !known(s)).map(|s| q(s))).collect())
 }
 
 /// The active rows of a record: UniqueRowId, GlobalRecordId, RECSTATUS, cells.

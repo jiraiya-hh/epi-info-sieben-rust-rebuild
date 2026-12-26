@@ -1,6 +1,7 @@
 //! The settings each type of question has.
 
 use super::*;
+use epi_data::project::GridColumn;
 
 /// A grid's columns from lines like "Dose (mg): number" or "Frequency:
 /// list: daily, weekly" (no type: text).
@@ -42,6 +43,30 @@ pub fn parse_grid_columns(text: &str) -> Result<Vec<epi_data::project::GridColum
 		cols.push(epi_data::project::GridColumn { name, text: heading, kind, choices });
 	}
 	Ok(cols)
+}
+
+/// Keep column identities while the designer edits their headings and order.
+pub(super) fn keep_grid_names(cols: &mut [GridColumn], old: &[GridColumn]) {
+	let mut unmatched: Vec<_> = old.iter().enumerate().collect();
+	let mut new = Vec::new();
+	for (i, col) in cols.iter_mut().enumerate() {
+		if let Some(j) = unmatched.iter().position(|(_, c)| c.text.trim() == col.text) {
+			col.name.clone_from(&unmatched.remove(j).1.name);
+		} else {
+			new.push(i);
+		}
+	}
+	if let ([i], [(j, previous)]) = (new.as_slice(), unmatched.as_slice()) {
+		if i == j && cols[*i].kind == previous.kind {
+			cols[*i].name.clone_from(&previous.name);
+			return;
+		}
+	}
+	let mut taken: Vec<_> = old.iter().map(|c| c.name.clone()).collect();
+	for i in new {
+		cols[i].name = name_from_question(&cols[i].text, &taken);
+		taken.push(cols[i].name.clone());
+	}
 }
 
 /// One grid column as its line in the designer.

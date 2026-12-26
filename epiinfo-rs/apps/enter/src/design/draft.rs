@@ -87,6 +87,7 @@ impl Draft {
 			upper: String::new(),
 			max_length: String::new(),
 			choices: String::new(),
+			old_grid: Vec::new(),
 			show_if: String::new(),
 			calculate: String::new(),
 			check: String::new(),
@@ -173,6 +174,7 @@ impl Draft {
 			lower: limit_text(d.kind, &d.lower),
 			upper: limit_text(d.kind, &d.upper),
 			max_length: d.max_length.map(|m| m.to_string()).unwrap_or_default(),
+			old_grid: d.grid.clone(),
 			choices: if d.kind == FieldType::Grid {
 				d.grid.iter().map(grid_column_line).collect::<Vec<_>>().join("\n")
 			} else if d.kind == FieldType::Codes {
@@ -263,6 +265,7 @@ impl Draft {
 			}
 			FieldType::Grid => {
 				d.grid = parse_grid_columns(&self.choices)?;
+				keep_grid_names(&mut d.grid, &self.old_grid);
 				if d.grid.is_empty() {
 					return Err("type the columns, one per line, e.g. Medicine, Dose: number, Started: date".into());
 				}
