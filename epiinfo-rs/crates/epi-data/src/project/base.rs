@@ -244,15 +244,27 @@ impl Project {
 		let table = q(table);
 		self.db.pg_batch(&format!("GRANT INSERT, UPDATE ON {table} TO {role}"))?;
 		if main {
-			let sequence = self.db.value(
-				"SELECT pg_get_serial_sequence(?1, 'uniquekey')",
-				&vals![&table],
-			)?;
-			if let Some(sequence) = sequence.text() {
-				self.db.pg_batch(&format!(
-					"GRANT USAGE, SELECT ON SEQUENCE {sequence} TO {role}"
-				))?;
-			}
+			self.grant_clinic_sequence(&table, &role)?;
+		}
+		Ok(())
+	}
+
+	/// Let the clinics replace rows of a grid. They cannot change one in place.
+	pub(super) fn grant_clinic_grid_access(&self, table: &str) -> Result<(), DataError> {
+		let Some(role) = clinic_role(&self.db)? else { return Ok(()) };
+		let (table, role) = (q(table), q(&role));
+		self.db.pg_batch(&format!("GRANT INSERT, DELETE ON {table} TO {role}"))?;
+		self.grant_clinic_sequence(&table, &role)
+	}
+
+	fn grant_clinic_sequence(&self, table: &str, role: &str) -> Result<(), DataError> {
+		let sequence = self
+			.db
+			.value("SELECT pg_get_serial_sequence(?1, 'uniquekey')", &vals![table])?;
+		if let Some(sequence) = sequence.text() {
+			self.db.pg_batch(&format!(
+				"GRANT USAGE, SELECT ON SEQUENCE {sequence} TO {role}"
+			))?;
 		}
 		Ok(())
 	}

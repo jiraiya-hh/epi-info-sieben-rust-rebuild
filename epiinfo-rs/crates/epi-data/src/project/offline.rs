@@ -13,7 +13,7 @@ pub(super) use send::CONFLICTS;
 pub use conflicts::Conflict;
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 
-use super::{new_guid, now_text, q, Form, Project};
+use super::{grid_table, new_guid, now_text, q, FieldType, Form, Project, StoredField};
 use crate::db::{Db, Val};
 use crate::{postgres_security, vals, DataError};
 use std::path::Path;
@@ -86,6 +86,15 @@ impl Project {
 			password: way.password,
 			line: way.line,
 		};
+		if self.is_shared() {
+			for form in family::family(self, form_name)? {
+				for field in grids(&form) {
+					self.grant_clinic_grid_access(&design::check_grid_table(
+						self, &form, field,
+					)?)?;
+				}
+			}
+		}
 		self.copy_to(form_name, destination, LocalCopy::FormOnly, &details).map(drop)
 	}
 
@@ -260,6 +269,10 @@ impl Project {
 	}
 }
 
+fn grids(form: &Form) -> impl Iterator<Item = &StoredField> {
+	form.fields.iter().filter(|field| field.def.kind == FieldType::Grid)
+}
+
 fn copy_records(server: &Project, copy: &Project, form: &Form) -> Result<(), DataError> {
 	let main = q(&form.name);
 	let active = format!("SELECT GlobalRecordId FROM {main} WHERE COALESCE(RECSTATUS, 1) <> 0");
@@ -273,6 +286,15 @@ fn copy_records(server: &Project, copy: &Project, form: &Form) -> Result<(), Dat
 		let (columns, rows) = server.db.table_rows(&format!(
 			"SELECT * FROM {} WHERE GlobalRecordId IN ({active})",
 			q(&table)
+		))?;
+		insert_rows(&copy.db, &table, &columns, &rows)?;
+	}
+	for field in grids(form) {
+		let table = grid_table(form, field.page_id, &field.def.name);
+		let cols = log::cell_columns(&server.db, &table, field)?;
+		let (columns, rows) = server.db.table_rows(&format!(
+			"SELECT UniqueRowId, GlobalRecordId, RECSTATUS, FKEY{} FROM {} WHERE FKEY IN ({active}) AND COALESCE(RECSTATUS, 1) <> 0 ORDER BY UniqueKey",
+			log::select_cells(&cols), q(&table)
 		))?;
 		insert_rows(&copy.db, &table, &columns, &rows)?;
 	}
@@ -308,7 +330,8 @@ fn sending_hours(db: &Db) -> Result<Option<String>, DataError> {
 /// A record for the log. JSON has no infinite numbers: it would write them as
 /// empty, and the record could never be read back.
 fn encode_record(id: &str, record: &log::Record) -> Result<String, DataError> {
-	for (field, value) in &record.answers {
+	let cells = record.grids.values().flatten().flat_map(|row| &row.cells);
+	for (field, value) in record.answers.iter().chain(cells) {
 		if let Val::Real(x) = value {
 			if !x.is_finite() {
 				return Err(super::package::unreadable(id, field, &x.to_string()));
@@ -324,5 +347,7 @@ fn encode(value: &impl serde::Serialize) -> Result<String, DataError> {
 
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod grid_tests;
 #[cfg(test)]
 mod tests;

@@ -3,7 +3,9 @@ use super::log::{self, Record};
 use super::preview::{matching_forms, server_outcome};
 use super::{encode, family, sending_hours, SendOutcome};
 use crate::db::Val;
-use crate::project::{comment_code, q, FieldDef, FieldType, Form, Project};
+use crate::project::{
+	comment_code, fields::same_grid_column, q, FieldDef, FieldType, Form, GridColumn, Project,
+};
 use crate::{vals, DataError};
 use std::path::Path;
 
@@ -55,7 +57,7 @@ impl Project {
 				return Ok(SendOutcome::IncompatibleForm(field))
 			}
 		};
-		Design::read(self, &old)?.remove(self)?;
+		Design::read(self, &old)?.remove(self, &old)?;
 		for form in &old {
 			for page in &form.pages {
 				let table = q(&form.page_table(page.page_id));
@@ -169,7 +171,41 @@ fn project_answers(record: &mut Record, old: &Form, next: &Form) -> Result<(), S
 			(name.clone(), answers.remove(name).unwrap_or(Val::Null))
 		})
 		.collect();
+	project_grids(record, old, next)
+}
+
+/// The same for its grids: each filled cell needs its column in the new form.
+fn project_grids(record: &mut Record, old: &Form, next: &Form) -> Result<(), String> {
+	for (name, mut rows) in std::mem::take(&mut record.grids) {
+		let columns = |form: &Form| {
+			form.field(&name)
+				.filter(|f| f.def.kind == FieldType::Grid)
+				.map(|f| f.def.grid.clone())
+		};
+		let (before, after) = (columns(old).unwrap_or_default(), columns(next));
+		for row in &mut rows {
+			for (column, value) in std::mem::take(&mut row.cells) {
+				let from = before.iter().find(|c| c.name == column);
+				let new = after.as_deref().unwrap_or_default();
+				let Some(to) = from.and_then(|c| same_place(c, new, &value)) else {
+					let heading = from.map_or(&column, |c| &c.text);
+					return Err(format!("{name}.{heading}"));
+				};
+				row.cells.insert(to.name.clone(), value);
+			}
+		}
+		if let Some(field) = next.field(&name).filter(|_| after.is_some()) {
+			record.grids.insert(field.def.name.clone(), rows);
+		}
+	}
 	Ok(())
+}
+
+/// The column of the new form that takes this cell with the same meaning.
+fn same_place<'a>(old: &GridColumn, new: &'a [GridColumn], cell: &Val) -> Option<&'a GridColumn> {
+	let text = cell.text().unwrap_or_default();
+	let listed = |c: &GridColumn| c.choices.contains(&text);
+	new.iter().find(|c| same_grid_column(old, c) && listed(old) == listed(c))
 }
 
 fn same_meaning(before: &FieldDef, after: &FieldDef, value: &Val) -> bool {

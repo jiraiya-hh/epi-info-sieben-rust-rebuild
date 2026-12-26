@@ -94,32 +94,31 @@ fn provisions_a_private_project_once_with_clinic_record_grants() {
 	let clinic_url =
 		super::address("127.0.0.1", port.parse().unwrap(), &test.role, &test.database);
 	let clinic = Project::open(Path::new(&clinic_url)).unwrap();
-	assert!(!clinic.can_manage_offline().unwrap());
-	assert_eq!(clinic.sending_hours().unwrap().as_deref(), Some("Weekdays"));
-	assert!(clinic.set_sending_hours("Any time").is_err());
-	assert!(clinic.db.batch("UPDATE metaFields SET PromptText = 'Changed'").is_err());
-	assert!(clinic.db.batch("CREATE TABLE ClinicCannotCreate (Name TEXT)").is_err());
-	assert!(clinic.db.batch("DELETE FROM \"Cases\"").is_err());
+	a_clinic_may_not_run_the_base(&clinic);
 
-	// a clinic's copy cannot hold a grid
-	let form = server.form("Cases").unwrap();
-	let grid = form.field("Visits").unwrap().field_id;
-	server.delete_field_and_data(&form, grid).unwrap();
 	let mut local = clinic
 		.take_local_copy("Cases", &dir.join("local.db"), LocalCopy::FormOnly)
 		.unwrap();
 	let values = [("Answer".into(), FieldValue::Text("Pending".into()))];
 	let form = local.form("Cases").unwrap();
 	let gid = local.save(&form, None, &values).unwrap();
+	local.save_grid(&form, "Visits", &gid, &[vec!["Clinic".into()]]).unwrap();
+	let table = q(&crate::project::grid_table(&form, form.pages[0].page_id, "Visits"));
+	assert!(clinic.db.batch(&format!("UPDATE {table} SET RECSTATUS = 0")).is_err());
+	assert_eq!(clinic.db.value("SELECT has_table_privilege(?1, 'INSERT') AND has_table_privilege(?1, 'DELETE')", &vals![&table]).unwrap().int(), Some(1));
 	let SendOutcome::Ready(preview) = local.preview_send(None).unwrap() else {
 		panic!("Expected a send preview")
 	};
+	a_base_made_before_grids_is_repaired(&server, &local, &preview, (&table, &test.role), &dir);
 	assert!(matches!(
 		local.send_offline(&preview, None, &dir.join("backup.db")).unwrap(),
 		SendOutcome::Ready(_)
 	));
 	let sent = server.load(&server.form("Cases").unwrap(), &gid).unwrap();
 	assert!(sent.contains(&values[0]), "{sent:?}");
+	let rows = server.grid_rows(&server.form("Cases").unwrap(), "Visits", &gid).unwrap();
+	assert_eq!(rows, [vec!["Clinic"]]);
+	assert!(clinic.db.batch(&format!("UPDATE {table} SET RECSTATUS = 0")).is_err());
 	server.check_clinic_password("Clinic ' password with \\ and INTEGER").unwrap();
 	send_from_two_clinics(&server, &clinic_url, &dir);
 	drop(local);
@@ -212,4 +211,31 @@ fn send_from_two_clinics(server: &Project, address: &str, dir: &Path) {
 		assert!(who.starts_with(&format!("{name}: ")), "{who}");
 	}
 	assert_ne!(ids[0], ids[1]);
+}
+
+/// Without the right to write grid rows nothing is sent, and the reason is
+/// said. Saving a clinic file gives the right.
+fn a_base_made_before_grids_is_repaired(
+	server: &Project,
+	local: &Project,
+	preview: &crate::project::offline::SendPreview,
+	(table, role): (&str, &str),
+	dir: &Path,
+) {
+	server.db.pg_batch(&format!("REVOKE INSERT, DELETE ON {table} FROM {}", q(role))).unwrap();
+	let denied = local.send_offline(preview, None, &dir.join("denied.db")).unwrap_err();
+	assert_eq!(denied.to_string(), DataError::CLINIC_GRID_ACCESS);
+	assert!(!dir.join("denied.db").exists());
+	assert_eq!(server.records(&server.form("Cases").unwrap()).unwrap().len(), 1);
+	let way = WayToBase { address: "postgresql://clinic@127.0.0.1/base", ..Default::default() };
+	server.save_clinic_file("Cases", &dir.join("new-clinic.db"), &way).unwrap();
+}
+
+fn a_clinic_may_not_run_the_base(clinic: &Project) {
+	assert!(!clinic.can_manage_offline().unwrap());
+	assert_eq!(clinic.sending_hours().unwrap().as_deref(), Some("Weekdays"));
+	assert!(clinic.set_sending_hours("Any time").is_err());
+	assert!(clinic.db.batch("UPDATE metaFields SET PromptText = 'Changed'").is_err());
+	assert!(clinic.db.batch("CREATE TABLE ClinicCannotCreate (Name TEXT)").is_err());
+	assert!(clinic.db.batch("DELETE FROM \"Cases\"").is_err());
 }

@@ -86,7 +86,7 @@ impl App {
 			line: line.as_deref(),
 		};
 		let saved = entry.project.save_clinic_file(&entry.form.name, path, &way);
-		saved.map_err(|e| e.to_string())
+		saved.map_err(|e| super::offline_error(&e))
 	}
 
 	/// A clinic file just opened: ask which clinic this is, once.

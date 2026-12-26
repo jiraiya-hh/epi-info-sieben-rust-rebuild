@@ -1,6 +1,6 @@
-use super::{encode, insert_rows};
+use super::{encode, grids, insert_rows};
 use crate::db::Val;
-use crate::project::{q, txt, FieldType, Form, Project, RULES};
+use crate::project::{grid_table, q, txt, FieldType, Form, Project, RULES};
 use crate::{vals, DataError};
 use sha1::{Digest, Sha1};
 
@@ -44,7 +44,28 @@ impl Design {
 			let sql = format!("SELECT * FROM metaBackgrounds WHERE BackgroundId IN (SELECT BackgroundId FROM metaPages WHERE ViewId IN ({ids})) ORDER BY BackgroundId");
 			tables.push(read_table(project, "metaBackgrounds", &sql)?);
 		}
-		let choices = project.db.rows(&format!("SELECT DISTINCT SourceTableName FROM metaFields WHERE ViewId IN ({ids}) AND SourceTableName IS NOT NULL AND SourceTableName <> '' ORDER BY SourceTableName"), &[])?;
+		let grid_ids = forms
+			.iter()
+			.flat_map(grids)
+			.map(|f| f.field_id.to_string())
+			.collect::<Vec<_>>()
+			.join(", ");
+		let grid_choices = if grid_ids.is_empty() {
+			String::new()
+		} else {
+			let columns = project
+				.db
+				.columns("metaGridColumns")?
+				.into_iter()
+				.filter(|c| !c.eq_ignore_ascii_case("GridColumnId"))
+				.map(|c| q(&c))
+				.collect::<Vec<_>>()
+				.join(", ");
+			let sql = format!("SELECT {columns} FROM metaGridColumns WHERE FieldId IN ({grid_ids}) ORDER BY FieldId, Position, GridColumnId");
+			tables.push(read_table(project, "metaGridColumns", &sql)?);
+			format!(" UNION SELECT SourceTableName FROM metaGridColumns WHERE FieldId IN ({grid_ids}) AND SourceTableName IS NOT NULL AND SourceTableName <> ''")
+		};
+		let choices = project.db.rows(&format!("SELECT DISTINCT SourceTableName FROM metaFields WHERE ViewId IN ({ids}) AND SourceTableName IS NOT NULL AND SourceTableName <> ''{grid_choices} ORDER BY SourceTableName"), &[])?;
 		for row in choices {
 			let name = txt(&row[0]);
 			// Choice tables use the order in which choices were entered, as in load_form.
@@ -68,7 +89,13 @@ impl Design {
 		Ok(format!("{:x}", Sha1::digest(encode(self)?)))
 	}
 
-	pub(super) fn remove(&self, project: &Project) -> Result<(), DataError> {
+	pub(super) fn remove(&self, project: &Project, forms: &[Form]) -> Result<(), DataError> {
+		for form in forms {
+			for field in grids(form) {
+				let table = grid_table(form, field.page_id, &field.def.name);
+				project.db.batch(&format!("DROP TABLE {}", q(&table)))?;
+			}
+		}
 		for table in self.tables.iter().rev() {
 			if matches!(
 				table.name.as_str(),
@@ -87,6 +114,7 @@ impl Design {
 			match table.name.as_str() {
 				"metaViews" | "metaPages" | "metaFields" => {}
 				"metaRules" => project.db.batch(RULES)?,
+				"metaGridColumns" => project.create_grid_metadata()?,
 				"metaBackgrounds" => project.db.batch("CREATE TABLE metaBackgrounds (BackgroundId INTEGER PRIMARY KEY, ImageId INTEGER, ImageLayout TEXT, Color INTEGER)")?,
 				_ => {
 					let columns = table.columns.iter().map(|c| format!("{} TEXT", q(c)))
@@ -98,6 +126,10 @@ impl Design {
 		}
 		for name in project.form_names()? {
 			let form = project.form(&name)?;
+			for field in grids(&form) {
+				let table = grid_table(&form, field.page_id, &field.def.name);
+				project.create_grid_table(&table, &field.def)?;
+			}
 			for field in
 				form.fields.iter().filter(|f| self.unique.contains(&f.field_id))
 			{
@@ -125,14 +157,17 @@ fn read_table(project: &Project, name: &str, sql: &str) -> Result<Table, DataErr
 	let (mut columns, rows) = project.db.table_rows(sql)?;
 	if matches!(
 		name,
-		"metaViews" | "metaPages" | "metaFields" | "metaRules" | "metaBackgrounds"
+		"metaViews"
+			| "metaPages" | "metaFields"
+			| "metaRules" | "metaBackgrounds"
+			| "metaGridColumns"
 	) {
 		columns.iter_mut().for_each(|c| c.make_ascii_lowercase());
 	}
 	Ok(Table { name: name.to_owned(), columns, rows })
 }
 
-/// Refuse forms that a local copy cannot hold: images, grids or attachments.
+/// Refuse forms that a local copy cannot hold: images or attachments.
 pub(super) fn check_supported(project: &Project, forms: &[Form]) -> Result<(), DataError> {
 	forms.iter().try_for_each(|form| check_form(project, form))
 }
@@ -147,7 +182,10 @@ fn check_form(project: &Project, form: &Form) -> Result<(), DataError> {
 	for field in &form.fields {
 		let feature = match field.def.kind {
 			FieldType::Image => "an image field",
-			FieldType::Grid => "a grid",
+			FieldType::Grid => {
+				check_grid_table(project, form, field)?;
+				continue;
+			}
 			_ => continue,
 		};
 		return Err(blocker(&format!("{feature} named {}", field.def.name)));
@@ -164,4 +202,16 @@ fn check_form(project: &Project, form: &Form) -> Result<(), DataError> {
 		}
 	}
 	Ok(())
+}
+
+pub(super) fn check_grid_table(
+	project: &Project,
+	form: &Form,
+	field: &crate::project::StoredField,
+) -> Result<String, DataError> {
+	let table = grid_table(form, field.page_id, &field.def.name);
+	if !project.db.has_table(&table)? {
+		return Err(DataError::GridTableMissing(field.def.name.clone()));
+	}
+	Ok(table)
 }

@@ -69,7 +69,7 @@ impl Offline {
 			Ok(SendOutcome::LocalFormChanged) => self.message = tr("The local form has changed.").into(),
 			Ok(SendOutcome::PreviewChanged) => self.message =
 				tr("Records changed since the preview. Preview them again before sending.").into(),
-			Err(error) => self.message = error.to_string(),
+			Err(error) => self.message = offline_error(&error),
 		}
 		None
 	}
@@ -297,7 +297,7 @@ impl App {
 				self.open_project(None);
 				self.offline.password = password.unwrap_or_default();
 			}
-			Err(error) => self.notice = Some(error.to_string()),
+			Err(error) => self.notice = Some(offline_error(&error)),
 		}
 	}
 
@@ -433,6 +433,15 @@ impl App {
 			self.offline.message =
 				with_count("{count} records sent.", counts.new + counts.changed);
 		}
+	}
+}
+
+fn offline_error(error: &DataError) -> String {
+	match error {
+		DataError::GridTableMissing(grid) => {
+			tr(DataError::GRID_TABLE_MISSING).replace("{grid}", grid)
+		}
+		_ => tr(&error.to_string()).into(),
 	}
 }
 

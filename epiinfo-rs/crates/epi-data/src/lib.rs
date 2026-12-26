@@ -346,11 +346,14 @@ pub enum DataError {
 	ServerNotReachable,
 	ServerSignIn,
 	GridColumnHasAnswers(String),
+	GridTableMissing(String),
 	BaseWouldLeaveOut(String),
 	Format(String),
 }
 
 impl DataError {
+	pub const GRID_TABLE_MISSING: &str = "The table for grid {grid} is missing.";
+	pub const CLINIC_GRID_ACCESS: &str = "The clinic login cannot send grid rows. Ask the base to choose “Save a file for clinics…” again. Keep using your own clinic file.";
 	pub const GRID_COLUMN_HAS_ANSWERS: &str = "Grid column \"{heading}\" has answers. Keep it as it is, or clear its answers before removing it or changing its type.";
 	pub const BASE_WOULD_LEAVE_OUT: &str = "The base would leave out these answers: {items}. In Create Forms, add the missing question or column again, then try once more.";
 }
@@ -375,6 +378,9 @@ impl std::fmt::Display for DataError {
 			DataError::GridColumnHasAnswers(heading) => f.write_str(
 				&Self::GRID_COLUMN_HAS_ANSWERS.replace("{heading}", heading),
 			),
+			DataError::GridTableMissing(grid) => {
+				f.write_str(&Self::GRID_TABLE_MISSING.replace("{grid}", grid))
+			}
 			DataError::BaseWouldLeaveOut(items) => {
 				f.write_str(&Self::BASE_WOULD_LEAVE_OUT.replace("{items}", items))
 			}

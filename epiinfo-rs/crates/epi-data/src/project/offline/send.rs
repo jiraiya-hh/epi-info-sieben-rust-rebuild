@@ -1,11 +1,13 @@
 use super::log::{self, Record};
 use super::preview::{beside_server, matching_forms, server_outcome, Action, PreviewRow};
 use super::{
-	conflicts, encode, encode_record, sending_hours, OfflineSource, SendCounts, SendOutcome,
-	SendPreview,
+	conflicts, encode, encode_record, grids, sending_hours, OfflineSource, SendCounts,
+	SendOutcome, SendPreview,
 };
 use crate::db::{Db, Tx, Val};
-use crate::project::{keep::SaveInfo, logon, new_guid, now_text, q, Form, Project};
+use crate::project::{
+	grid_table, keep::SaveInfo, logon, new_guid, now_text, q, records, Form, Project,
+};
 use crate::{vals, DataError};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -45,14 +47,15 @@ impl Project {
 		if preview.rows.is_empty() {
 			return Ok(SendOutcome::Ready(counts));
 		}
-		self.backup_to(backup)?;
 		let server = source.connect(password, self.way.get())?;
 		let tx = server.db.begin()?;
 		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
-		self.cache_hours(&sending_hours(&server.db)?)?;
 		let Some(server_forms) = matching_forms(&server, &source)? else {
 			return Ok(SendOutcome::FormChanged);
 		};
+		check_grid_rights(&server.db, &server_forms, &preview.rows)?;
+		self.backup_to(backup)?;
+		self.cache_hours(&sending_hours(&server.db)?)?;
 		let local_tx = self.db.begin()?;
 		let Some(local_forms) = matching_forms(self, &source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
@@ -103,6 +106,33 @@ impl Project {
 	}
 }
 
+/// A base made before grids could be sent gave the clinics no right to write
+/// their rows. Say so before anything is written.
+fn check_grid_rights(db: &Db, forms: &[Form], rows: &[PreviewRow]) -> Result<(), DataError> {
+	for form in forms {
+		for field in grids(form) {
+			let name = &field.def.name;
+			let writes = rows.iter().any(|row| {
+				row.pending.form == form.name
+					&& matches!(row.action(), Action::Insert | Action::Update)
+					&& log::grid_rows(row.baseline(), name)
+						!= log::grid_rows(Some(&row.pending.local), name)
+			});
+			if !writes {
+				continue;
+			}
+			let table = q(&grid_table(form, field.page_id, name));
+			let allowed = db.value("SELECT has_table_privilege(?1, 'INSERT') AND has_table_privilege(?1, 'DELETE') AND COALESCE(has_sequence_privilege(pg_get_serial_sequence(?1, 'uniquekey'), 'USAGE'), true)", &vals![table])?;
+			if allowed.int() != Some(1) {
+				return Err(DataError::Format(
+					DataError::CLINIC_GRID_ACCESS.into(),
+				));
+			}
+		}
+	}
+	Ok(())
+}
+
 /// Persist what will be written before sending anything. A retry can
 /// recognize the server's committed answers even if the reply was lost.
 fn prepare(
@@ -122,7 +152,8 @@ fn prepare(
 			Action::Confirm | Action::Resolved => None,
 		};
 		let agreed = row.baseline().map(encode).transpose()?;
-		let saved = attempt.as_ref().map(encode).transpose()?;
+		let saved =
+			attempt.as_ref().map(|r| encode_record(&row.pending.id, r)).transpose()?;
 		db.exec("INSERT INTO SiebenSendLog (GlobalRecordId, Agreed, Attempted, Batch) VALUES (?1, ?2, ?3, ?4)
 			ON CONFLICT (GlobalRecordId) DO UPDATE SET Agreed = excluded.Agreed, Attempted = excluded.Attempted, Batch = excluded.Batch",
 			&vals![&row.pending.id, agreed, saved, batch])?;
@@ -259,6 +290,36 @@ pub(super) fn write_answers(
 			}
 		}
 	}
+	for field in grids(form) {
+		let name = &field.def.name;
+		let rows = log::grid_rows(Some(record), name);
+		if log::grid_rows(base, name) == rows {
+			continue;
+		}
+		let table = grid_table(form, field.page_id, name);
+		let cols = records::grid_columns(&project.db, &table, field)?;
+		let old = records::read_grid(&project.db, &table, id, &cols)?;
+		let values: Vec<_> = rows
+			.iter()
+			.map(|row| {
+				let mut values = vals![&row.row_id, &row.global_id, 1i64].to_vec();
+				values.extend(field.def.grid.iter().map(|col| {
+					row.cells.get(&col.name).cloned().unwrap_or(Val::Null)
+				}));
+				// Retain any older columns still stored with a row that stays.
+				if let Some(stored) = old
+					.iter()
+					.find(|v| row.row_id.is_some() && v[0].text() == row.row_id)
+				{
+					values[2] = stored[2].clone();
+					values.extend_from_slice(&stored[values.len()..]);
+				}
+				values.resize(cols.len() + 3, Val::Null);
+				values
+			})
+			.collect();
+		records::replace_grid(&project.db, &table, id, &cols, &old, &values)?;
+	}
 	Ok(())
 }
 
@@ -276,6 +337,17 @@ fn store_conflict(
 		.filter(|(field, value)| remote.and_then(|r| r.answers.get(*field)) != Some(*value))
 		.map(|(field, _)| field.as_str())
 		.collect();
+	let grid_names: std::collections::BTreeSet<_> =
+		local.grids.keys().chain(remote.into_iter().flat_map(|r| r.grids.keys())).collect();
+	fields.extend(grid_names
+		.into_iter()
+		.filter(|name| {
+			!log::same_cells(
+				log::grid_rows(Some(local), name),
+				log::grid_rows(remote, name),
+			)
+		})
+		.map(String::as_str));
 	if remote.is_none_or(|r| r.status != local.status) {
 		fields.push("RECSTATUS");
 	}

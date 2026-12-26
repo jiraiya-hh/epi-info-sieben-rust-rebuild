@@ -1,5 +1,5 @@
 use super::*;
-use crate::project::{FieldDef, FieldType, FieldValue, GridColumn};
+use crate::project::{FieldDef, FieldType, FieldValue};
 use std::path::PathBuf;
 
 pub(super) struct Fixture {
@@ -96,7 +96,7 @@ fn copies_design_and_only_active_records_from_one_form() {
 }
 
 #[test]
-fn refuses_pictures_and_grids_also_in_a_linked_form() {
+fn refuses_pictures_also_in_a_linked_form() {
 	let Some(test) = Fixture::new() else { return };
 	let mut server = test.project();
 	let photos = server.add_form("Photos").unwrap();
@@ -106,21 +106,12 @@ fn refuses_pictures_and_grids_also_in_a_linked_form() {
 		&FieldDef::new("Photo", "Photo", FieldType::Image),
 	)
 	.unwrap();
-	let grid = server.add_form("Visits").unwrap();
-	let mut medicines = FieldDef::new("Medicines", "Medicines", FieldType::Grid);
-	medicines.grid.push(GridColumn {
-		name: "Dose".into(),
-		text: "Dose".into(),
-		kind: FieldType::Number,
-		choices: Vec::new(),
-	});
-	server.add_field("Visits", grid.pages[0].page_id, &medicines).unwrap();
 	server.add_form("Patients").unwrap();
-	link(&mut server, "Patients", "Visits");
-	for (form, blocker) in [("Photos", "image"), ("Visits", "grid"), ("Patients", "grid")] {
+	link(&mut server, "Patients", "Photos");
+	for form in ["Photos", "Patients"] {
 		let path = test.dir.join("blocked.db");
 		let error = server.take_local_copy(form, &path, LocalCopy::FormOnly).err().unwrap();
-		assert!(error.to_string().contains(blocker), "{error}");
+		assert!(error.to_string().contains("image"), "{error}");
 		assert!(!path.exists());
 	}
 }

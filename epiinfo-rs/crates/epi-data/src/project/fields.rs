@@ -302,13 +302,7 @@ impl Project {
 		if def.grid.is_empty() {
 			return Err(DataError::Format(format!("{} needs its columns", def.name)));
 		}
-		self.db.batch(
-			"CREATE TABLE IF NOT EXISTS metaGridColumns (GridColumnId INTEGER PRIMARY KEY, Name TEXT NOT NULL, Size INTEGER, Position INTEGER NOT NULL DEFAULT 0,
-               Text TEXT, ShouldRepeatLast INTEGER NOT NULL DEFAULT 0, IsRequired INTEGER NOT NULL DEFAULT 0, IsReadOnly INTEGER NOT NULL DEFAULT 0,
-               Pattern TEXT, Upper TEXT, Lower TEXT, Width INTEGER, SourceTableName TEXT, CodeColumnName TEXT, TextColumnName TEXT,
-               Sort INTEGER NOT NULL DEFAULT 0, IsExclusiveTable INTEGER NOT NULL DEFAULT 0, DataTableName TEXT, FieldId INTEGER NOT NULL,
-               FieldTypeId INTEGER NOT NULL, IsUniqueField INTEGER NOT NULL DEFAULT 0);",
-		)?;
+		self.create_grid_metadata()?;
 		self.db.exec("DELETE FROM metaGridColumns WHERE FieldId = ?1", &vals![field_id])?;
 		for (n, t) in [
 			("UniqueRowId", 28i64),
@@ -342,12 +336,30 @@ impl Project {
 				&vals![&c.name, k as i64 + 2, &c.text, src, col, field_id, c.kind as i64],
 			)?;
 		}
-		// the rows' table, and any new columns
+		self.create_grid_table(table, def)
+	}
+
+	pub(super) fn create_grid_metadata(&self) -> Result<(), DataError> {
+		self.db.batch(
+			"CREATE TABLE IF NOT EXISTS metaGridColumns (GridColumnId INTEGER PRIMARY KEY, Name TEXT NOT NULL, Size INTEGER, Position INTEGER NOT NULL DEFAULT 0,
+               Text TEXT, ShouldRepeatLast INTEGER NOT NULL DEFAULT 0, IsRequired INTEGER NOT NULL DEFAULT 0, IsReadOnly INTEGER NOT NULL DEFAULT 0,
+               Pattern TEXT, Upper TEXT, Lower TEXT, Width INTEGER, SourceTableName TEXT, CodeColumnName TEXT, TextColumnName TEXT,
+               Sort INTEGER NOT NULL DEFAULT 0, IsExclusiveTable INTEGER NOT NULL DEFAULT 0, DataTableName TEXT, FieldId INTEGER NOT NULL,
+               FieldTypeId INTEGER NOT NULL, IsUniqueField INTEGER NOT NULL DEFAULT 0);",
+		)
+	}
+
+	pub(super) fn create_grid_table(
+		&self,
+		table: &str,
+		def: &FieldDef,
+	) -> Result<(), DataError> {
 		if !self.db.has_table(table)? {
 			self.db.batch(&format!(
 				"CREATE TABLE {} (UniqueKey INTEGER PRIMARY KEY AUTOINCREMENT, UniqueRowId TEXT, GlobalRecordId TEXT, RECSTATUS INTEGER NOT NULL DEFAULT 1, FKEY TEXT);",
 				q(table)
 			))?;
+			self.grant_clinic_grid_access(table)?;
 		}
 		let have = self.db.columns(table)?;
 		for c in &def.grid {

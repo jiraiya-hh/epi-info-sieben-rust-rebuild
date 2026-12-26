@@ -394,7 +394,11 @@ fn grid_field<'a>(form: &'a Form, field: &str) -> Result<&'a StoredField, DataEr
 /// The quoted names of a grid's columns, as the table spells them. After them
 /// come columns only the table has: a column taken out of the form by an older
 /// version may still hold answers, and they stay with their row.
-fn grid_columns(db: &Db, table: &str, f: &StoredField) -> Result<Vec<String>, DataError> {
+pub(super) fn grid_columns(
+	db: &Db,
+	table: &str,
+	f: &StoredField,
+) -> Result<Vec<String>, DataError> {
 	let stored = db.columns(table)?;
 	let known = |name: &str| {
 		GRID_KEYS.iter().any(|key| key.eq_ignore_ascii_case(name))
@@ -407,7 +411,7 @@ fn grid_columns(db: &Db, table: &str, f: &StoredField) -> Result<Vec<String>, Da
 }
 
 /// The active rows of a record: UniqueRowId, GlobalRecordId, RECSTATUS, cells.
-fn read_grid(
+pub(super) fn read_grid(
 	db: &Db,
 	table: &str,
 	record: &str,
@@ -419,7 +423,7 @@ fn read_grid(
 
 /// Write `rows` in place of `old`, unless they are the same. All are written
 /// anew, because the order of the rows is the order of their UniqueKey.
-fn replace_grid(
+pub(super) fn replace_grid(
 	db: &Db,
 	table: &str,
 	record: &str,

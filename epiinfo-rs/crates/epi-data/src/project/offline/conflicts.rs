@@ -4,6 +4,7 @@ use crate::db::{Db, Val};
 use crate::project::{logon, now_text, Form, Project};
 use crate::{vals, DataError};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 // DifferingFields contains a JSON array for open reports. A resolved report
 // keeps its clinic snapshot and the selected answers for acknowledgement.
@@ -18,6 +19,7 @@ pub struct Conflict {
 	pub clinic: String,
 	pub reported_at: String,
 	copy_id: String,
+	design: Arc<Form>,
 	local: Record,
 	base: Option<Record>,
 }
@@ -31,7 +33,8 @@ impl Conflict {
 			.keys()
 			.chain(base.into_iter().flat_map(BTreeMap::keys))
 			.collect();
-		names.into_iter()
+		let mut fields: Vec<_> = names
+			.into_iter()
 			.map(|name| {
 				(
 					name.as_str(),
@@ -40,13 +43,60 @@ impl Conflict {
 					self.local.answers.get(name).and_then(Val::text),
 				)
 			})
-			.collect()
+			.collect();
+		let names: BTreeSet<_> = self
+			.local
+			.grids
+			.keys()
+			.chain(self.base.iter().flat_map(|r| r.grids.keys()))
+			.collect();
+		fields.extend(names.into_iter().map(|name| {
+			let show = |record| {
+				grid_text(log::grid_rows(record, name), &self.design, name)
+			};
+			(name.as_str(), show(self.base.as_ref()), show(Some(&self.local)))
+		}));
+		fields
 	}
 
 	/// None means there is no server record for this ID.
 	pub fn base_deleted(&self) -> Option<bool> {
 		self.base.as_ref().map(|record| record.status == 0)
 	}
+}
+
+/// A grid's rows to read, one on each line, with the headings of the form.
+fn grid_text(rows: &[log::GridRow], form: &Form, name: &str) -> Option<String> {
+	if rows.is_empty() {
+		return None;
+	}
+	let columns = form.field(name).map_or(&[][..], |field| field.def.grid.as_slice());
+	let lines = rows
+		.iter()
+		.enumerate()
+		.map(|(i, row)| {
+			let mut cells: Vec<_> = row
+				.cells
+				.iter()
+				.filter_map(|(name, val)| {
+					let at = columns.iter().position(|c| c.name == *name);
+					let heading = at.map_or(name, |index| &columns[index].text);
+					Some((
+						at.unwrap_or(usize::MAX),
+						format!("{heading}: {}", val.text()?),
+					))
+				})
+				.collect();
+			cells.sort_by_key(|(at, _)| *at);
+			let cells = cells
+				.into_iter()
+				.map(|(_, text)| text)
+				.collect::<Vec<_>>()
+				.join("; ");
+			format!("{}. {cells}", i + 1)
+		})
+		.collect::<Vec<_>>();
+	Some(lines.join("\n"))
 }
 
 impl Project {
@@ -89,7 +139,7 @@ impl Project {
 			return Ok(());
 		}
 		let forms = family::family(self, name)?;
-		let form = self.load_form(name)?;
+		let form = Arc::new(self.load_form(name)?);
 		let ids = rows.iter().filter_map(|r| r[0].text());
 		let records = log::read_selected(&self.db, &form, ids, false)?;
 		let locals: Vec<Record> = rows
@@ -102,6 +152,7 @@ impl Project {
 			let id = row[0].text().unwrap_or_default();
 			Conflict {
 				form: name.to_string(),
+				design: form.clone(),
 				parent_missing: local
 					.fkey
 					.as_ref()
@@ -150,6 +201,7 @@ impl Project {
 			return Err(stale());
 		}
 		let chosen = if use_clinic {
+			check_grids(&conflict.local, &current_form)?;
 			let attempt =
 				Record { saved_at: Some(now_text()), ..conflict.local.clone() };
 			if !send::write_record(
@@ -179,6 +231,20 @@ impl Project {
 		)?;
 		tx.commit()
 	}
+}
+
+/// The clinic's rows go in whole: refuse them when a column they fill is gone.
+fn check_grids(record: &Record, form: &Form) -> Result<(), DataError> {
+	for (name, rows) in &record.grids {
+		let columns = form.field(name).map_or(&[][..], |f| f.def.grid.as_slice());
+		let mut cells = rows.iter().flat_map(|row| row.cells.keys());
+		if let Some(gone) = cells.find(|cell| !columns.iter().any(|c| c.name == **cell)) {
+			return Err(DataError::Format(format!(
+				"The form no longer has the grid column {name}.{gone}."
+			)));
+		}
+	}
+	Ok(())
 }
 
 fn stale() -> DataError {

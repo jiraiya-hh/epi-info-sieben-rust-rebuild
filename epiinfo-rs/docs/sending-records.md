@@ -130,8 +130,8 @@ then **Back up and update**. Your records stay.
 
 ### What the clinic file cannot do
 
-It does not work for forms with pictures or grids, and a clinic cannot delete
-records in it. Forms that are not linked need a file each.
+It does not work for forms with pictures, and a clinic cannot delete records in
+it. Forms that are not linked need a file each.
 A clinic with steady internet can do without it: give it the project address
 and the password, to type under **Open a shared project on a server
 (PostgreSQL)** in Enter.

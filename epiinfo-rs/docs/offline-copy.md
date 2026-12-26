@@ -52,8 +52,14 @@ dialog. “The server isn't reachable now. Your 12 records are safe on this comp
 send them later.” Show the base's optional sending hours next to Send as a note.
 
 **Limits.** No offline deletes and restores. Leave server deletions in place.
-Refuse forms with record attachments, images or grids. Tell the user which
+Refuse forms with record attachments or images. Tell the user which
 feature blocks copying.
+
+**Grids.** Both kinds of copies keep the grid design. A copy with records
+also keeps the active rows in order. Sending replaces the active rows in a grid
+that changed. Deleted rows at the base stay in place. If the clinic login lacks
+access, the base saves a clinic file again to restore it. Clinics keep using
+their own files.
 
 **Tests.** Use a local SQLite file and the existing `EPI_PG` test setup. Try
 both copy options, offline entry, send twice, concurrent edits, conflicts with

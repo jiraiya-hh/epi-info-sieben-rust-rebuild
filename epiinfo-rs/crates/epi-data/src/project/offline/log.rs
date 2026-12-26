@@ -1,5 +1,6 @@
+use super::grids;
 use crate::db::{Db, Val};
-use crate::project::{q, txt, Form};
+use crate::project::{grid_table, q, records, txt, Form, StoredField};
 use crate::DataError;
 use std::collections::BTreeMap;
 
@@ -12,6 +13,16 @@ pub(super) struct Record {
 	pub(super) saved_at: Option<String>,
 	pub(super) fkey: Option<String>,
 	pub(super) answers: BTreeMap<String, Val>,
+	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+	pub(super) grids: BTreeMap<String, Vec<GridRow>>,
+}
+
+/// One active row of a grid, with its filled cells by column name.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(super) struct GridRow {
+	pub(super) row_id: Option<String>,
+	pub(super) global_id: Option<String>,
+	pub(super) cells: BTreeMap<String, Val>,
 }
 
 type Records = BTreeMap<String, Record>;
@@ -67,6 +78,7 @@ fn read_batch(
 						.filter(|time| !time.trim().is_empty()),
 					fkey: r[3].text(),
 					answers: BTreeMap::new(),
+					grids: BTreeMap::new(),
 				},
 			)
 		})
@@ -95,7 +107,69 @@ fn read_batch(
 			}
 		}
 	}
+	let owners = format!("SELECT GlobalRecordId FROM {} {filter}", q(&form.name));
+	read_grids(db, form, &owners, params, &mut records)?;
 	Ok(records)
+}
+
+/// Add their grid rows to the records. A row belongs to its record by FKEY.
+fn read_grids(
+	db: &Db,
+	form: &Form,
+	owners: &str,
+	params: &[Val],
+	records: &mut Records,
+) -> Result<(), DataError> {
+	for field in grids(form) {
+		let name = &field.def.name;
+		let table = grid_table(form, field.page_id, name);
+		let cols = cell_columns(db, &table, field)?;
+		let sql = format!(
+			"SELECT FKEY, UniqueRowId, GlobalRecordId{} FROM {} WHERE FKEY IN ({owners}) AND COALESCE(RECSTATUS, 1) <> 0 ORDER BY UniqueKey",
+			select_cells(&cols), q(&table)
+		);
+		for row in db.rows(&sql, params)? {
+			if let Some(record) = records.get_mut(&txt(&row[0])) {
+				let cells = field
+					.def
+					.grid
+					.iter()
+					.zip(row.iter().skip(3))
+					.filter(|(_, v)| **v != Val::Null)
+					.map(|(c, v)| (c.name.clone(), v.clone()))
+					.collect();
+				record.grids.entry(name.clone()).or_default().push(GridRow {
+					row_id: row[1].text(),
+					global_id: row[2].text(),
+					cells,
+				});
+			}
+		}
+	}
+	Ok(())
+}
+
+/// The quoted columns of a grid's cells, in the order of the form.
+pub(super) fn cell_columns(
+	db: &Db,
+	table: &str,
+	field: &StoredField,
+) -> Result<Vec<String>, DataError> {
+	let mut cols = records::grid_columns(db, table, field)?;
+	cols.truncate(field.def.grid.len());
+	Ok(cols)
+}
+
+pub(super) fn select_cells(cols: &[String]) -> String {
+	cols.iter().map(|c| format!(", {c}")).collect()
+}
+
+pub(super) fn grid_rows<'a>(record: Option<&'a Record>, name: &str) -> &'a [GridRow] {
+	record.and_then(|r| r.grids.get(name)).map_or(&[], Vec::as_slice)
+}
+
+pub(super) fn same_cells(a: &[GridRow], b: &[GridRow]) -> bool {
+	a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.cells == b.cells)
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -119,6 +193,10 @@ impl Record {
 		self.status == other.status
 			&& self.fkey == other.fkey
 			&& self.answers == other.answers
+			&& self.grids.len() == other.grids.len()
+			&& self.grids
+				.iter()
+				.all(|(name, rows)| same_cells(rows, grid_rows(Some(other), name)))
 	}
 }
 
