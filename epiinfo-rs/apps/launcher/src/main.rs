@@ -72,6 +72,16 @@ const TOOLS: [Tool; 6] = [
 	},
 ];
 
+/// The window that takes in records from other computers. Not a tile: most
+/// people never need it.
+const RECEIVE: Tool = Tool {
+	title: "Receive",
+	what: "",
+	exe: "epi-enter",
+	mac_app: "Epi Info Enter",
+	args: &["--receiver"],
+};
+
 /// What the Credits window says (NOTICE has the full terms).
 const CREDITS: &[(&str, &str)] = &[
 	(
@@ -349,6 +359,10 @@ impl App {
 			if open.clicked() {
 				let start = epi_ui::files::start_dir("");
 				self.files.show(ui.ctx(), "open", "Open a project", start, TYPES, None);
+			}
+			let receive = ui.button(tr("Receive records…")).on_hover_text(tr("Take in records that others send from their computers"));
+			if receive.clicked() {
+				self.start(&RECEIVE, None);
 			}
 		});
 	}
@@ -1006,7 +1020,8 @@ mod tests {
 		frame().textures_delta.clear();
 		let mut output = frame();
 		output.textures_delta.clear();
-		for label in ["Open a project…", "StatCalc", "Visual Dashboard"] {
+		for label in ["Open a project…", "Receive records…", "StatCalc", "Visual Dashboard"]
+		{
 			let (rect, clip) = output
 				.shapes
 				.iter()

@@ -100,6 +100,11 @@ fn grid_text(rows: &[log::GridRow], form: &Form, name: &str) -> Option<String> {
 }
 
 impl Project {
+	/// A number that changes when another program has written into this file.
+	pub fn file_version(&self) -> Result<i64, DataError> {
+		Ok(self.db.value("PRAGMA data_version", &[])?.int().unwrap_or(0))
+	}
+
 	/// Records from clinics that wait for a decision, in all forms.
 	pub fn conflict_count(&self) -> Result<usize, DataError> {
 		if !self.db.has_table("SiebenConflicts")? {

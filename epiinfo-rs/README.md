@@ -20,6 +20,15 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Next version (not released yet)
+
+- **A window for receiving.** **Receive records…** on the start page opens it.
+  It receives for several projects at once, each with its own key, while Enter
+  stays free for other work. Keys from 0.7.1 go on working.
+- **A correction is not undone.** If someone else changes the record on your
+  screen, Enter takes in their change. If you both changed the same field, it
+  asks before it saves yours.
+
 ## Release notes for 0.7.1
 
 A base no longer needs a server. Files, projects and programs from 0.7.0 work

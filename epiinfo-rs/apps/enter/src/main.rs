@@ -959,6 +959,8 @@ struct Args {
 	theme: Option<egui::ThemePreference>,
 	/// Save a picture of the window here, then stop.
 	screenshot: Option<PathBuf>,
+	/// `--receiver`: the Receive window instead of Enter.
+	receiver: bool,
 	design: bool,
 	tab_order: bool,
 	field_picker: bool,
@@ -992,6 +994,7 @@ impl Args {
 		while let Some(a) = args.next() {
 			match a.as_str() {
 				"--form" => o.form = args.next(),
+				"--receiver" => o.receiver = true,
 				"--design" => o.design = true,
 				"--tab-order" => o.tab_order = true,
 				"--field-picker" => o.field_picker = true,
@@ -1084,6 +1087,9 @@ fn main() -> eframe::Result {
 	if let (Some(out), Some(f)) = (&args.preview_to, &args.file) {
 		return write_preview(f, args.form.as_deref(), args.page.unwrap_or(1), out)
 			.map_err(|e| eframe::Error::AppCreation(e.into()));
+	}
+	if args.receiver {
+		return computers::receive::run(args.theme, args.screenshot);
 	}
 	let options = enter_window_options(
 		args.screenshot.is_none(),

@@ -490,7 +490,7 @@ impl App {
 
 pub fn offline_error(error: &DataError) -> String {
 	match error {
-		DataError::ServerNotReachable => tr("The base was not found. Is the project open there and receiving, and do both computers have internet?").into(),
+		DataError::ServerNotReachable => tr("The base was not found. Is its Receive window open, and do both computers have internet?").into(),
 		DataError::GridTableMissing(grid) => {
 			tr(DataError::GRID_TABLE_MISSING).replace("{grid}", grid)
 		}

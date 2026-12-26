@@ -6,6 +6,7 @@ use crate::clinic_line::{words, Gate};
 use crate::phone::far::{Far, Key, Leads, Reach};
 use crate::phone::server::random_hex;
 use epi_data::project::base::{is_local_host, local_addresses};
+use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr};
 
 /// The base's receiving end, and the project it receives for.
@@ -19,6 +20,11 @@ pub(super) struct Receiving {
 pub(super) struct Settings {
 	pub(super) key: Key,
 	pub(super) projects: Vec<String>,
+	/// Listed in the Receive window, but not receiving now.
+	pub(super) stopped: Vec<String>,
+	/// The word each listed project had last: a copy is noticed also while
+	/// the first file is away.
+	pub(super) words: BTreeMap<String, String>,
 }
 
 impl Settings {
@@ -38,7 +44,12 @@ impl Settings {
 		let text = match std::fs::read_to_string(file) {
 			Ok(text) => text,
 			Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-				return Ok(Settings { key: Key::new(), projects: Vec::new() })
+				return Ok(Settings {
+					key: Key::new(),
+					projects: Vec::new(),
+					stopped: Vec::new(),
+					words: BTreeMap::new(),
+				})
 			}
 			Err(e) => {
 				return Err(format!(
@@ -50,16 +61,34 @@ impl Settings {
 		let key = saved["key"].as_str().and_then(Key::read).ok_or_else(|| {
 			format!("The settings for receiving are damaged. Bring back {} from a copy, or delete it; then everyone needs a new file from the base", file.display())
 		})?;
-		let projects = saved["projects"].as_array().into_iter().flatten();
-		let projects = projects.filter_map(|p| p.as_str().map(str::to_string)).collect();
-		Ok(Settings { key, projects })
+		let list = |name: &str| {
+			let list = saved[name].as_array().into_iter().flatten();
+			list.filter_map(|p| p.as_str().map(str::to_string)).collect()
+		};
+		let words = serde_json::from_value(saved["words"].clone()).unwrap_or_default();
+		Ok(Settings { key, projects: list("projects"), stopped: list("stopped"), words })
+	}
+
+	/// Change what is kept, one program at a time: Enter and the Receive
+	/// window both do.
+	pub(super) fn change(
+		file: &Path,
+		change: impl FnOnce(&mut Settings),
+	) -> Result<Settings, String> {
+		let _turn = crate::computers::desk::turn(file)?;
+		let mut settings = Settings::load(file)?;
+		change(&mut settings);
+		settings.save(file)?;
+		Ok(settings)
 	}
 
 	/// Whole or not at all, and readable by this user only: the key is in it.
-	pub(super) fn save(&self, file: &Path) -> Result<(), String> {
+	fn save(&self, file: &Path) -> Result<(), String> {
 		let text = serde_json::json!({
 			"key": self.key.secret(),
 			"projects": self.projects,
+			"stopped": self.stopped,
+			"words": self.words,
 		});
 		let folder = file.parent().unwrap_or(Path::new("."));
 		let write = || -> std::io::Result<()> {
@@ -72,12 +101,22 @@ impl Settings {
 		write().map_err(|e| format!("The settings for receiving could not be saved: {e}"))
 	}
 
-	/// Remember whether this project receives.
+	/// Remember whether this project receives; if not, forget it.
 	pub(super) fn remember(&mut self, project: &str, receives: bool) {
 		self.projects.retain(|p| p != project);
+		self.stopped.retain(|p| p != project);
 		if receives {
 			self.projects.push(project.to_string());
+		} else {
+			self.words.remove(project);
 		}
+	}
+
+	/// It stays in the list of the Receive window.
+	pub(super) fn stop(&mut self, project: &str) {
+		self.projects.retain(|p| p != project);
+		self.stopped.retain(|p| p != project);
+		self.stopped.push(project.to_string());
 	}
 }
 
@@ -99,9 +138,7 @@ impl App {
 
 	/// The words a clinic file needs to find this base from any network.
 	pub(super) fn words_for_clinics(&self) -> Result<String, String> {
-		let file = Settings::file()?;
-		let settings = Settings::load(&file)?;
-		settings.save(&file)?;
+		let settings = Settings::change(&Settings::file()?, |_| {})?;
 		let addresses: Vec<_> = local_addresses().into_iter().take(3).collect();
 		Ok(words(&settings.key, &addresses))
 	}
@@ -143,9 +180,7 @@ impl App {
 		let result = if on { self.start_receiving() } else { Ok(()) };
 		let result = result.and_then(|()| {
 			let file = Settings::file()?;
-			let mut settings = Settings::load(&file)?;
-			settings.remember(&self.path, on);
-			settings.save(&file)
+			Settings::change(&file, |s| s.remember(&self.path, on)).map(|_| ())
 		});
 		if let Err(why) = result {
 			self.notice = Some(tr(&why).to_string());
@@ -154,11 +189,17 @@ impl App {
 
 	fn start_receiving(&mut self) -> Result<(), String> {
 		let file = Settings::file()?;
-		let settings = Settings::load(&file)?;
 		// clinic files name this key: it must last before anyone uses it
-		settings.save(&file)?;
+		let settings = Settings::change(&file, |_| {})?;
 		let gate = self.gate()?;
-		let far = Far::start(&settings.key, Leads::Clinics(gate), Reach::Internet)?;
+		let far = Far::start(&settings.key, Leads::Clinics(gate), Reach::Internet);
+		let far = far.map_err(|why| {
+			if !crate::computers::desk::Only::is_held(&file) {
+				return why;
+			}
+			eprintln!("{why}");
+			"The Receive window is receiving for other projects. This computer can do one of the two at a time: stop them there first.".into()
+		})?;
 		self.clinics = Some(Receiving { far, project: self.path.clone() });
 		Ok(())
 	}

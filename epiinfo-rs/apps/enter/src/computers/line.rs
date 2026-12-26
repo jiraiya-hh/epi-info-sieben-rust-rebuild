@@ -1,16 +1,16 @@
 //! The line between two computers (iroh). Every question has a stream of its
 //! own: the word that lets it in, the question, and back comes the answer.
 
-use super::key::{Invitation, PASS};
+use super::key::{read_pass, Invitation, PASS};
 use crate::phone::far::Reach;
 use epi_data::project::offline::{refusal, Arrived};
 use epi_data::project::Project;
 use epi_data::DataError;
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use iroh::Endpoint;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 use tokio::time::timeout;
 
@@ -24,14 +24,14 @@ const SLOW: Duration = Duration::from_secs(15 * 60);
 /// The largest question or answer.
 const LIMIT: usize = 200 * 1024 * 1024;
 
-pub const OLD_KEY: &str = "This key does not open the project at the base. It may have another project open, or it has made a new key: ask for it.";
+pub const OLD_KEY: &str = "This key does not open a project at the base now. The base may have stopped receiving for it, or made a new key: ask there.";
 
-/// The base's side: who may ask, about which project, and who is told.
+/// One project at the base: the word that lets others in, and who is told.
 #[derive(Clone)]
 pub struct Door {
 	pub project: PathBuf,
 	pub pass: [u8; PASS],
-	pub tell: Sender<Arrived>,
+	pub tell: Sender<(PathBuf, Arrived)>,
 	pub wake: Arc<dyn Fn() + Send + Sync>,
 }
 
@@ -42,18 +42,49 @@ impl std::fmt::Debug for Door {
 	}
 }
 
-impl Door {
+/// The projects others can reach now. The word they bring picks the one; they
+/// learn nothing about the rest.
+#[derive(Clone, Debug, Default)]
+pub struct Doors(Arc<RwLock<Vec<Door>>>);
+
+impl Doors {
+	/// Open a project's door; an older one of the same project is replaced.
+	pub fn open(&self, door: Door) {
+		self.change(|doors| {
+			doors.retain(|d| d.project != door.project);
+			doors.push(door);
+		});
+	}
+
+	/// Close the doors of all other projects.
+	pub fn keep(&self, mut wanted: impl FnMut(&Path) -> bool) {
+		self.change(|doors| doors.retain(|d| wanted(&d.project)));
+	}
+
+	fn change(&self, change: impl FnOnce(&mut Vec<Door>)) {
+		change(&mut self.0.write().unwrap_or_else(PoisonError::into_inner));
+	}
+
+	fn find(&self, pass: &[u8; PASS]) -> Option<Door> {
+		let doors = self.0.read().unwrap_or_else(PoisonError::into_inner);
+		doors.iter().find(|door| door.knows(pass)).cloned()
+	}
+
 	/// One question of another computer.
-	pub async fn admit(self, mut send: SendStream, mut recv: RecvStream) {
+	pub async fn admit(self, send: SendStream, mut recv: RecvStream) {
 		let mut pass = [0; PASS];
 		if !matches!(timeout(PATIENCE, recv.read_exact(&mut pass)).await, Ok(Ok(()))) {
 			return;
 		}
-		let answer = if self.knows(&pass) {
+		let answer = if self.find(&pass).is_some() {
 			let Ok(Ok(question)) = timeout(SLOW, recv.read_to_end(LIMIT)).await else {
 				return;
 			};
-			let answering = tokio::task::spawn_blocking(move || self.answer(&question));
+			let answering = tokio::task::spawn_blocking(move || {
+				// it may have been stopped while a long question came in
+				let door = self.find(&pass);
+				door.map_or_else(|| refusal(OLD_KEY), |d| d.answer(&question))
+			});
 			let Ok(answer) = answering.await else { return };
 			answer
 		} else {
@@ -61,11 +92,17 @@ impl Door {
 			recv.stop(0u32.into()).unwrap_or_default();
 			refusal(OLD_KEY)
 		};
-		if send.write_all(&answer).await.is_err() || send.finish().is_err() {
-			eprintln!("A computer left before its answer");
-		}
+		say(send, &answer).await;
 	}
+}
 
+async fn say(mut send: SendStream, answer: &[u8]) {
+	if send.write_all(answer).await.is_err() || send.finish().is_err() {
+		eprintln!("A computer left before its answer");
+	}
+}
+
+impl Door {
 	/// The time this takes says nothing about how much was right.
 	fn knows(&self, pass: &[u8; PASS]) -> bool {
 		self.pass.iter().zip(pass).fold(0, |sum, (a, b)| sum | (a ^ b)) == 0
@@ -76,10 +113,16 @@ impl Door {
 			Ok(project) => project,
 			Err(why) => return refusal(&why.to_string()),
 		};
+		// another file may have come to this place, or another window may
+		// have made a new key
+		let word = project.line_pass().ok().flatten();
+		if word.and_then(|word| read_pass(&word)) != Some(self.pass) {
+			return refusal(OLD_KEY);
+		}
 		let (answer, arrived) = project.answer(question);
 		if let Some(arrived) = arrived {
 			// nobody listens when the window closes just now
-			self.tell.send(arrived).unwrap_or_default();
+			self.tell.send((self.project.clone(), arrived)).unwrap_or_default();
 			(self.wake)();
 		}
 		answer

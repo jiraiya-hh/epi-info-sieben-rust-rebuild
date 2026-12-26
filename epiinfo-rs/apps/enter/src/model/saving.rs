@@ -96,6 +96,7 @@ impl Entry {
 		self.at = at;
 		self.saved = if at == Position::New { blank(&self.form) } else { buf.clone() };
 		self.buf = buf;
+		self.stored = self.current_id().map(|id| (id, self.buf.clone()));
 		self.count_children();
 		Ok(())
 	}
@@ -113,7 +114,79 @@ impl Entry {
 			None => return Ok(()),
 		};
 		self.records = records;
+		// what clashes with something typed is said when it is saved
+		self.take_changes()?;
 		Ok(())
+	}
+
+	/// Remember the record on screen as it is in the file now.
+	pub(super) fn note_stored(&mut self) -> Result<(), DataError> {
+		self.stored = match self.current_id() {
+			Some(id) => {
+				let now = load(&self.project, &self.form, &id)?;
+				Some((id, now))
+			}
+			None => None,
+		};
+		Ok(())
+	}
+
+	/// Take in what others changed in the record on screen, in the fields
+	/// where nothing was typed. Returns the fields that were changed here
+	/// and there, with the value of the others.
+	fn take_changes(&mut self) -> Result<Vec<(usize, String)>, DataError> {
+		let shown = self.current_id();
+		let Some((id, stored)) = &mut self.stored else { return Ok(Vec::new()) };
+		if shown.as_ref() != Some(id) {
+			return Ok(Vec::new());
+		}
+		let now = load(&self.project, &self.form, id)?;
+		// a record that was removed reads as empty; its values stay here
+		if now == *stored || !self.project.has_record(&self.form, id)? {
+			return Ok(Vec::new());
+		}
+		let mut clashes = Vec::new();
+		for (i, value) in now.into_iter().enumerate() {
+			if value == stored[i] {
+				continue;
+			}
+			if self.buf[i] != self.saved[i] && self.buf[i] != value {
+				clashes.push((i, value));
+				continue;
+			}
+			stored[i].clone_from(&value);
+			self.saved[i].clone_from(&value);
+			self.codes_seen[i].clone_from(&value);
+			self.buf[i] = value;
+		}
+		if !self.changed() {
+			// also the pictures
+			self.count_children();
+		}
+		Ok(clashes)
+	}
+
+	/// Others changed the same fields: say so once, at each field. Saving
+	/// again keeps what was typed here.
+	fn clashes_shown(&mut self) -> Result<bool, DataError> {
+		let clashes = self.take_changes()?;
+		let Some((_, stored)) = self.stored.as_mut().filter(|_| !clashes.is_empty()) else {
+			return Ok(false);
+		};
+		self.errors.clear();
+		for (i, theirs) in clashes {
+			let grid = self.form.fields[i].def.kind == FieldType::Grid;
+			let text = if grid {
+				epi_ui::lang::tr("Someone else changed these rows meanwhile. Save again to keep yours").to_string()
+			} else {
+				epi_ui::lang::tr("Someone else changed this to “{value}” meanwhile. Save again to keep yours").replace("{value}", &theirs)
+			};
+			self.errors.push((i, text));
+			self.saved[i].clone_from(&theirs);
+			stored[i] = theirs;
+		}
+		self.errors_at = self.buf.clone();
+		Ok(true)
 	}
 
 	pub fn changed(&self) -> bool {
@@ -133,6 +206,9 @@ impl Entry {
 		if !self.changed() {
 			self.errors.clear();
 			return Ok(true);
+		}
+		if self.clashes_shown()? {
+			return Ok(false);
 		}
 		// Epi Info's Record After, before the record is saved. Its changes
 		// stand only if the save does: a failed save (fields in red, or a
@@ -213,6 +289,7 @@ impl Entry {
 			self.refresh_grids(&gid)?;
 		}
 		self.saved = self.buf.clone();
+		self.note_stored()?;
 		self.errors.clear();
 		Ok(true)
 	}
@@ -239,6 +316,8 @@ impl Entry {
 		self.saved = if to == Position::New { blank(&self.form) } else { self.buf.clone() };
 		// a record just shown: its Codes values are as stored, not choices
 		self.codes_seen = self.buf.clone();
+		// from the same reading as what is shown
+		self.stored = self.current_id().map(|id| (id, self.buf.clone()));
 		self.page = 0;
 		self.reset_standard_defines();
 		if to == Position::New {

@@ -1063,3 +1063,61 @@ fn related_form_records_link_to_their_parent() {
 	let child = Entry::open_with(e.project, "Contacts", Some(case2)).unwrap();
 	assert!(child.records.is_empty());
 }
+
+/// Someone else corrects the record on screen: what was not touched here is
+/// taken in, and a field changed on both sides is asked about once.
+#[test]
+fn a_correction_from_elsewhere_is_not_undone() {
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("p.db");
+	let mut project = Project::create(&path, "p").unwrap();
+	let page = project.add_form("Cases").unwrap().pages[0].page_id;
+	for name in ["Diagnosis", "Address"] {
+		let field = FieldDef::new(name, name, FieldType::Text);
+		project.add_field("Cases", page, &field).unwrap();
+	}
+	let mut here = Entry::open(project, "Cases").unwrap();
+	set(&mut here, "Diagnosis", "Dengue");
+	set(&mut here, "Address", "Old road");
+	assert!(here.save().unwrap());
+	let mut there = Entry::open(Project::open(&path).unwrap(), "Cases").unwrap();
+	assert!(there.show_record(Position::Record(0)).unwrap());
+
+	set(&mut there, "Diagnosis", "Malaria");
+	assert!(there.save().unwrap());
+	set(&mut here, "Address", "New road");
+	assert!(here.save().unwrap());
+	assert_eq!(get(&here, "Diagnosis"), "Malaria");
+
+	// the other one still shows the old road, and has typed another
+	set(&mut there, "Address", "Third road");
+	assert!(!there.save().unwrap());
+	assert!(there.errors[0].1.contains("New road"), "{:?}", there.errors);
+	assert_eq!(get(&there, "Address"), "Third road");
+	assert!(there.save().unwrap(), "the second time it is meant");
+
+	// back to the first answer after the question: that is an answer too
+	assert!(here.save().unwrap());
+	here.refresh_records().unwrap();
+	set(&mut there, "Address", "Fourth road");
+	assert!(there.save().unwrap());
+	set(&mut here, "Address", "Fifth road");
+	assert!(!here.save().unwrap());
+	set(&mut here, "Address", "Third road");
+	assert!(here.changed() && here.save().unwrap());
+	there.refresh_records().unwrap();
+
+	// emptied by someone else, also the last answers of a record
+	set(&mut there, "Address", "");
+	set(&mut there, "Diagnosis", "");
+	assert!(there.save().unwrap());
+	here.refresh_records().unwrap();
+	assert_eq!(get(&here, "Diagnosis"), "");
+	set(&mut there, "Address", "Third road");
+	assert!(there.save().unwrap());
+
+	// and a list that is refreshed shows it at once
+	here.refresh_records().unwrap();
+	assert_eq!(get(&here, "Address"), "Third road");
+	assert!(!here.changed());
+}

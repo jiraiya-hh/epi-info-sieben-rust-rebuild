@@ -192,7 +192,7 @@ impl Join {
 			ui.label(if self.renewing {
 				tr("Paste the new key the base gave you. Your records stay as they are.")
 			} else {
-				tr("Paste the key the base gave you. The project must be open there, and both computers need internet or the same network.")
+				tr("Paste the key the base gave you. The Receive window must be open there, and both computers need internet or the same network.")
 			});
 			ui.add_space(8.0);
 			let field = ui.add_enabled(
@@ -266,8 +266,10 @@ fn file_name(form: &str, place: &str) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::computers::desk::{Desk, State};
 	use crate::phone::far::Key;
 	use epi_data::project::{FieldDef, FieldType, FieldValue, Project};
+	use std::sync::Arc;
 
 	#[test]
 	fn a_file_name_fits_every_system() {
@@ -288,7 +290,11 @@ mod tests {
 			.unwrap();
 		drop(project);
 		let mut base = App::new(Some(own.display().to_string()), None, None);
-		let to = Invitation::read(&base.base_for_test()).unwrap();
+		let mut desk =
+			Desk::new(dir.path().join("clinics.json"), Reach::Here, Arc::new(|| {}));
+		desk.start(&own.display().to_string());
+		let State::On(key) = &desk.rows[0].state else { panic!("it does not receive") };
+		let to = Invitation::read(key).unwrap();
 		// here and not at the addresses of a network that may be absent
 		let port = to.at.first().map_or_else(|| Key::new().port(), |at| at.port());
 		let to = Invitation {
@@ -310,13 +316,53 @@ mod tests {
 		let mut north =
 			App::new(Some(dir.path().join("n.db").display().to_string()), None, None);
 		north.send_by_key_for_test(Reach::Here);
-		let news = base.news_for_test();
-		assert!(news[0].contains("North: 1 new"), "{news:?}");
+		desk.update();
+		assert!(desk.news[0].text.contains("North: 1 new"), "{}", desk.news[0].text);
+		assert_eq!(desk.rows[0].records, 1);
+		base.look_now();
 		assert_eq!(base.entry.as_ref().unwrap().records.len(), 1);
 
 		let stranger = Invitation { pass: [0; 16], ..to };
 		let line = Line::open(&stranger, Reach::Here).unwrap();
 		let why = ask_forms(&|question| line.ask(question)).unwrap_err().to_string();
 		assert_eq!(why, super::super::line::OLD_KEY);
+	}
+
+	/// Each key leads to its own project, and to nothing once it is stopped.
+	#[test]
+	fn a_key_leads_to_its_own_project_only() {
+		let dir = tempfile::tempdir().unwrap();
+		let mut desk =
+			Desk::new(dir.path().join("clinics.json"), Reach::Here, Arc::new(|| {}));
+		for name in ["malaria", "tb"] {
+			let path = dir.path().join(format!("{name}.db"));
+			Project::create(&path, name).unwrap().add_form(name).unwrap();
+			desk.start(&path.display().to_string());
+		}
+		let lines: Vec<Line> = desk
+			.rows
+			.iter()
+			.map(|row| {
+				let State::On(key) = &row.state else {
+					panic!("it does not receive")
+				};
+				let mut to = Invitation::read(key).unwrap();
+				let port = to.at.first().unwrap().port();
+				to.at = vec![std::net::SocketAddrV4::new(
+					[127, 0, 0, 1].into(),
+					port,
+				)];
+				Line::open(&to, Reach::Here).unwrap()
+			})
+			.collect();
+		let forms = |line: &Line| ask_forms(&|question| line.ask(question));
+		assert_eq!(forms(&lines[0]).unwrap(), ["malaria"]);
+		assert_eq!(forms(&lines[1]).unwrap(), ["tb"]);
+
+		let first = desk.rows[0].path.clone();
+		desk.stop(&first);
+		// also for those who are connected already
+		assert_eq!(forms(&lines[0]).unwrap_err().to_string(), super::super::line::OLD_KEY);
+		assert_eq!(forms(&lines[1]).unwrap(), ["tb"]);
 	}
 }

@@ -66,9 +66,13 @@ have not yet tried it between two towns. Test it with made-up records first.
 
 1. Make the form in Create Forms. Open it in Enter.
 2. Choose **Share → Collect with other computers…**. Click **Start
-   receiving**.
+   receiving**. The **Receive** window opens.
 3. Click **Copy the key**. Send it to the others privately. Whoever has the key
    can take the form and send you records.
+
+To receive for another project, click **Add a project…** in the Receive window.
+Each project has its own key. A team that has one key cannot reach the other
+projects.
 
 ### At the other computer, once
 
@@ -79,8 +83,8 @@ have not yet tried it between two towns. Test it with made-up records first.
    Team 2. The base sees it on every record you send.
 4. Click **Take the form and open it**. Enter says where your file is.
 
-The base must be receiving while you do this. After that you need no internet
-until you send.
+The base's Receive window must be open while you do this. After that you need
+no internet until you send.
 
 ### Every day at the other computer
 
@@ -97,19 +101,24 @@ then **Back up and update**. Your records stay.
 
 ### At the base, every day
 
-- When others send, the computer must be on, with internet, and the project
-  open in Enter. Enter starts receiving again when you open the project.
-- The bar above the form says how many records came in. Click it for the list
-  and the key.
-- Sometimes the base and someone else change the same record. Enter does not
-  guess. It keeps the base's version and says how many records need checking.
-  Click that line, compare the two, and choose **Keep the base's version** or
-  **Use their version**.
+- Open the Receive window: click **Receive records…** on the start page. It
+  goes on with the same projects as before.
+- Leave it open, or minimise it. Work in Enter as you like: open, close and
+  change projects. The computer must stay awake, with internet.
+- The window says what came in, from whom, and for which project.
+- **Stop** ends receiving for one project. **Start receiving** begins again,
+  with the same key.
+- Sometimes the base and someone else change the same record. Nobody guesses.
+  The base keeps its version, and the Receive window says how many records need
+  checking. Click **Open in Enter**, then the line about the check. Compare the
+  two, and choose **Keep the base's version** or **Use their version**.
 - Open a record to see who sent it. The bar above the form says, for example,
   "From North: maria".
-- If the key reaches the wrong hands, click **New key**. The old one stops
-  working. Send the new one to the others; each clicks **Paste a new key…** and
-  keeps the records already entered.
+- If the key reaches the wrong hands, choose **More → New key…**. The old one
+  stops working. Send the new one to the others; each clicks **Paste a new
+  key…** and keeps the records already entered.
+- A copy of a project file has the same key. The Receive window asks before it
+  receives for both.
 - Do not reinstall the base computer without a copy of Enter's settings folder.
   The key belongs to a file kept there (`clinics.json`). Keep the copy private.
 - Back up the project. Everyone now depends on it.
@@ -282,9 +291,10 @@ and the password, to type under **Open a shared project on a server
 | Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | EpiInfoSieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
-| Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base to open the project and look if it is receiving. Then send again. |
-| Enter says **This key does not open the project at the base** | Ask the base to open the right project. If it made a new key, ask for it. Click **Paste a new key…**. Your records stay. |
+| Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base if its Receive window is open. Then send again. |
+| Enter says **This key does not open a project at the base now** | Ask the base to start receiving for your project. If it made a new key, ask for it. Click **Paste a new key…**. Your records stay. |
 | The base says PostgreSQL lets others in with any password | Ask the person who looks after the server to change `trust` to `scram-sha-256` in `pg_hba.conf`. |
+| Enter says **Someone else changed this** | The field was changed here and there. Read the other answer. Save again to keep yours, or type theirs. |
 | A change to the form could alter saved answers | Stop. Call the base before you send. |
 
 ## Five habits

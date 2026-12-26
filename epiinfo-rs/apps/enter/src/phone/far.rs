@@ -7,7 +7,7 @@
 
 use super::server::Done;
 use crate::clinic_line::{self, Gate};
-use crate::computers::line::{self, Door};
+use crate::computers::line::{self, Doors};
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, SecretKey, Watcher};
@@ -100,8 +100,8 @@ pub enum Leads {
 	Phones(SocketAddr),
 	/// To the base's PostgreSQL.
 	Clinics(Gate),
-	/// To the project that is open here.
-	Computers(Door),
+	/// To the project their key belongs to.
+	Computers(Doors),
 }
 
 /// The open line; dropping it closes it.
@@ -191,8 +191,8 @@ impl ProtocolHandler for Lead {
 				Leads::Clinics(gate) => {
 					tokio::spawn(gate.clone().admit(send, recv))
 				}
-				Leads::Computers(door) => {
-					tokio::spawn(door.clone().admit(send, recv))
+				Leads::Computers(doors) => {
+					tokio::spawn(doors.clone().admit(send, recv))
 				}
 			};
 		}
@@ -244,6 +244,16 @@ mod tests {
 		assert!((20000..30000).contains(&port));
 		// the secret is never printed
 		assert!(!format!("{:?}", Key::read(KEY).unwrap()).contains(KEY));
+	}
+
+	/// Two programs with one key would take guests from each other.
+	#[test]
+	fn a_key_receives_in_one_place_only() {
+		let key = Key::new();
+		let server = Leads::Phones(([127, 0, 0, 1], 9).into());
+		let first = Far::start(&key, server.clone(), Reach::Here);
+		assert!(first.is_ok());
+		assert!(Far::start(&key, server, Reach::Here).is_err());
 	}
 
 	#[test]

@@ -22,23 +22,28 @@ pub fn started(ctx: &eframe::egui::Context) {
 	}
 	let ctx = ctx.clone();
 	std::thread::spawn(move || {
-		use eframe::egui::{UserAttentionType, ViewportCommand as V, ViewportId};
 		// ends when the start window closes its end
 		for line in std::io::stdin().lines() {
 			if line.is_err() {
 				break;
 			}
-			for command in [
-				V::Minimized(false),
-				V::Focus,
-				// desktops that let no program take the focus: flash instead
-				V::RequestUserAttention(UserAttentionType::Informational),
-			] {
-				ctx.send_viewport_cmd_to(ViewportId::ROOT, command);
-			}
-			ctx.request_repaint();
+			to_front(&ctx);
 		}
 	});
+}
+
+/// Bring this program's window forward.
+pub fn to_front(ctx: &eframe::egui::Context) {
+	use eframe::egui::{UserAttentionType, ViewportCommand as V, ViewportId};
+	for command in [
+		V::Minimized(false),
+		V::Focus,
+		// desktops that let no program take the focus: flash instead
+		V::RequestUserAttention(UserAttentionType::Informational),
+	] {
+		ctx.send_viewport_cmd_to(ViewportId::ROOT, command);
+	}
+	ctx.request_repaint();
 }
 
 /// The Mac menu bar: the app menu, File and Window. Quit and Close ask the

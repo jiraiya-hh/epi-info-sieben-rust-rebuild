@@ -44,6 +44,9 @@ pub struct Entry {
 	pub buf: Buffer,
 	/// What the buffer held when loaded (to know whether it changed).
 	pub saved: Buffer,
+	/// The record on screen as the file last had it, with its ID: to notice
+	/// what others changed in it meanwhile.
+	stored: Option<(String, Buffer)>,
 	pub errors: Vec<(usize, String)>,
 	/// The values when `errors` were found: a field's error goes once it changes.
 	errors_at: Buffer,
@@ -114,6 +117,7 @@ impl Entry {
 		let mut e = Entry {
 			buf: blank(&form),
 			saved: blank(&form),
+			stored: None,
 			project,
 			form,
 			records,
@@ -225,6 +229,7 @@ impl Entry {
 			);
 			self.refresh_grids(&gid)?;
 			self.saved = self.buf.clone();
+			self.note_stored()?;
 		}
 		Ok(self.current_id())
 	}
