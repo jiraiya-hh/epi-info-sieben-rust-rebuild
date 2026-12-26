@@ -38,7 +38,7 @@ as they are.
 - A PostgreSQL server still works, for many people in the same records all day.
 
 **Exported files carry the date and time**
-- `Cases-2026-12-26-1433.xlsx`: the name Enter, Analysis, Dashboard and
+- `Cases_20261226_1433.xlsx`: the name Enter, Analysis, Dashboard and
   StatCalc offer for Excel files, data packages, reports and pictures. You can
   change it. A `WRITE` in an Analysis program keeps the name you gave it.
 
