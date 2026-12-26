@@ -73,6 +73,8 @@ The form and its records are now on the server, and the shared project is open.
 Work there from now on. The old file stays as it was.
 
 One file is enough for all clinics. It holds the form and the way to the base.
+If the form opens other forms, such as a household and its members, it holds
+those too.
 You may put the clinic password in it too. Then nobody has to type it, but
 whoever has the file can read the records at the base. Send it privately. If
 you leave the password out, tell it to each clinic another way.
@@ -119,14 +121,17 @@ then **Back up and update**. Your records stay.
   guess. It keeps the base's version and says how many records need checking.
   Click that line, compare the two, and choose **Keep the base's version** or
   **Use the clinic's version**.
+- If you delete a household and a clinic then sends a new member of it, the
+  member waits in the same list. Restore the household, and the member comes in
+  when the clinic sends again.
 - Open a record to see who sent it. The bar above the form says, for example,
   "From North: maria".
 - Back up the database. All the clinics now depend on it.
 
 ### What the clinic file cannot do
 
-It does not work for forms with pictures, grids or related forms, and a
-clinic cannot delete records in it. It holds one form; save one file for each.
+It does not work for forms with pictures or grids, and a clinic cannot delete
+records in it. Forms that are not linked need a file each.
 A clinic with steady internet can do without it: give it the project address
 and the password, to type under **Open a shared project on a server
 (PostgreSQL)** in Enter.

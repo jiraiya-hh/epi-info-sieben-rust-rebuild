@@ -83,9 +83,10 @@ fn read_batch(
 		}
 		let columns = fields.iter().map(|f| q(f)).collect::<Vec<_>>().join(", ");
 		let table = q(&form.page_table(page.page_id));
-		for row in
-			db.rows(&format!("SELECT GlobalRecordId, {columns} FROM {table}"), &[])?
-		{
+		for row in db.rows(
+			&format!("SELECT GlobalRecordId, {columns} FROM {table} {filter}"),
+			params,
+		)? {
 			if let Some(record) = records.get_mut(&txt(&row[0])) {
 				record.answers.extend(fields
 					.iter()
@@ -107,6 +108,7 @@ pub(super) struct LogEntry {
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Pending {
+	pub(super) form: String,
 	pub(super) id: String,
 	pub(super) local: Record,
 	pub(super) log: LogEntry,
@@ -120,7 +122,9 @@ impl Record {
 	}
 }
 
-pub(super) fn pending(db: &Db, form: &Form) -> Result<Vec<Pending>, DataError> {
+/// The records of these forms that the base does not have yet, in the order
+/// of the forms.
+pub(super) fn pending(db: &Db, forms: &[Form]) -> Result<Vec<Pending>, DataError> {
 	let mut history = BTreeMap::new();
 	for row in db.rows(
 		"SELECT GlobalRecordId, Agreed, Attempted, NeedsCheck, Batch FROM SiebenSendLog",
@@ -137,11 +141,15 @@ pub(super) fn pending(db: &Db, form: &Form) -> Result<Vec<Pending>, DataError> {
 		);
 	}
 	let mut pending = Vec::new();
-	for (id, local) in read_records(db, form)? {
-		let log = history.remove(&id).unwrap_or_default();
-		let unchanged = log.agreed.as_ref().is_some_and(|base| base.same_answers(&local));
-		if local.status != 0 && (!unchanged || log.attempted.is_some() || log.needs_check) {
-			pending.push(Pending { id, local, log });
+	for form in forms {
+		for (id, local) in read_records(db, form)? {
+			let log = history.remove(&id).unwrap_or_default();
+			let unchanged =
+				log.agreed.as_ref().is_some_and(|base| base.same_answers(&local));
+			let sent = unchanged && log.attempted.is_none() && !log.needs_check;
+			if local.status != 0 && !sent {
+				pending.push(Pending { form: form.name.clone(), id, local, log });
+			}
 		}
 	}
 	Ok(pending)

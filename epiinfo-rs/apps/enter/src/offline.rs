@@ -96,8 +96,8 @@ impl App {
 				Err(error) => self.offline.message = error.to_string(),
 			}
 		}
-		if self.offline.source.as_ref().is_some_and(|s| s.form == entry.form.name) {
-			match entry.project.offline_status(&entry.form) {
+		if self.offline.source.is_some() {
+			match entry.project.offline_status() {
 				Ok(counts) => self.offline.counts = counts,
 				Err(error) => self.offline.message = error.to_string(),
 			}
@@ -121,8 +121,7 @@ impl App {
 			}
 			return;
 		}
-		let Some(source) = &self.offline.source else { return };
-		if entry.form.name != source.form {
+		if self.offline.source.is_none() {
 			return;
 		}
 		let count = self.offline.counts.pending;

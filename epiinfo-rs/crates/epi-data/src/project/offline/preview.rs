@@ -1,8 +1,9 @@
-use super::{conflicts, design::Design, log, sending_hours, OfflineSource};
+use super::{conflicts, design::Design, family, log, sending_hours, OfflineSource};
 use crate::db::Db;
 use crate::project::{base, Form, Project};
 use crate::{vals, DataError};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -41,6 +42,9 @@ pub(super) struct PreviewRow {
 	pub(super) pending: log::Pending,
 	pub(super) remote: Option<log::Record>,
 	pub(super) resolution: Option<Option<log::Record>>,
+	/// The record it belongs to is deleted or missing at the base. Sent, it
+	/// would be out of sight there: the base decides instead.
+	pub(super) orphan: bool,
 }
 
 #[derive(PartialEq, Eq)]
@@ -81,10 +85,12 @@ impl PreviewRow {
 			return Action::Resolved;
 		}
 		match (self.baseline(), self.remote.as_ref()) {
-			(None, None) => Action::Insert,
+			(None, None) if !self.orphan => Action::Insert,
 			(Some(base), Some(server)) if base == server && server.status != 0 => {
 				if server.same_answers(&self.pending.local) {
 					Action::Confirm
+				} else if self.orphan {
+					Action::Conflict
 				} else {
 					Action::Update
 				}
@@ -95,8 +101,10 @@ impl PreviewRow {
 }
 
 impl Project {
-	pub fn offline_status(&self, form: &Form) -> Result<OfflineStatus, DataError> {
-		let pending = log::pending(&self.db, form)?;
+	/// How many records of this copy, in all its forms, wait to be sent.
+	pub fn offline_status(&self) -> Result<OfflineStatus, DataError> {
+		let source = self.require_offline_source()?;
+		let pending = log::pending(&self.db, &family::family(self, &source.form)?)?;
 		Ok(OfflineStatus {
 			pending: pending.len(),
 			needs_check: pending.iter().filter(|r| r.log.needs_check).count(),
@@ -118,7 +126,7 @@ impl Project {
 		password: Option<&str>,
 	) -> Result<SendOutcome<SendPreview>, DataError> {
 		let source = self.require_offline_source()?;
-		let Some(local_form) = matching_form(self, &source)? else {
+		let Some(local_forms) = matching_forms(self, &source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
 		let server = source.connect(password, self.way.get())?;
@@ -126,30 +134,12 @@ impl Project {
 		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
 		let hours = sending_hours(&server.db)?;
 		self.cache_hours(&hours)?;
-		let Some(server_form) = matching_form(&server, &source)? else {
+		let Some(server_forms) = matching_forms(&server, &source)? else {
 			return Ok(SendOutcome::FormChanged);
 		};
 		let local_tx = self.db.begin()?;
-		let pending = log::pending(&self.db, &local_form)?;
-		let mut remote = log::read_selected(
-			&server.db,
-			&server_form,
-			pending.iter().map(|r| r.id.clone()),
-			false,
-		)?;
-		let mut resolved =
-			conflicts::resolutions(&server.db, &source.form, &source.copy_id)?;
-		let rows = pending
-			.into_iter()
-			.map(|pending| PreviewRow {
-				remote: remote.remove(&pending.id),
-				resolution: resolved
-					.remove(&pending.id)
-					.filter(|(reported, _)| reported == &pending.local)
-					.map(|(_, chosen)| chosen),
-				pending,
-			})
-			.collect();
+		let pending = log::pending(&self.db, &local_forms)?;
+		let rows = beside_server(&server.db, &server_forms, &source, pending, false)?;
 		local_tx.commit()?;
 		tx.commit()?;
 		Ok(SendOutcome::Ready(SendPreview { rows, copy_id: source.copy_id }))
@@ -190,16 +180,73 @@ impl OfflineSource {
 	}
 }
 
-pub(super) fn matching_form(
+/// Each waiting record beside the server's version of it, what the base has
+/// decided about it, and whether the record it belongs to is there. `lock`
+/// keeps all that as it is until the transaction ends.
+pub(super) fn beside_server(
+	db: &Db,
+	forms: &[Form],
+	source: &OfflineSource,
+	pending: Vec<log::Pending>,
+	lock: bool,
+) -> Result<Vec<PreviewRow>, DataError> {
+	let mut remote = BTreeMap::new();
+	let mut resolved = BTreeMap::new();
+	for form in forms {
+		let ids = pending.iter().filter(|p| p.form == form.name).map(|p| p.id.clone());
+		remote.extend(log::read_selected(db, form, ids, lock)?);
+		resolved.extend(conflicts::resolutions(db, &form.name, &source.copy_id)?);
+	}
+	let parents = pending.iter().filter_map(|p| p.local.fkey.clone()).collect();
+	let alive = family::alive(db, forms, &parents, lock)?;
+	let mut rows: Vec<PreviewRow> = pending
+		.into_iter()
+		.map(|pending| PreviewRow {
+			remote: remote.remove(&pending.id),
+			resolution: resolved
+				.remove(&pending.id)
+				.filter(|(reported, _)| reported == &pending.local)
+				.map(|(_, chosen)| chosen),
+			pending,
+			orphan: false,
+		})
+		.collect();
+	mark_orphans(&mut rows, alive);
+	Ok(rows)
+}
+
+/// A parent is there when the server has it, or when it goes in the same
+/// send. One that stays behind keeps its own children behind too.
+fn mark_orphans(rows: &mut [PreviewRow], on_server: BTreeSet<String>) {
+	loop {
+		let mut there = on_server.clone();
+		there.extend(rows
+			.iter()
+			.filter(|row| row.action() == Action::Insert)
+			.map(|row| row.pending.id.clone()));
+		let mut more = false;
+		for row in rows.iter_mut().filter(|row| !row.orphan) {
+			row.orphan =
+				row.pending.local.fkey.as_ref().is_some_and(|p| !there.contains(p));
+			more |= row.orphan;
+		}
+		if !more {
+			return;
+		}
+	}
+}
+
+/// The copy's forms in this project, when their design is still the copied one.
+pub(super) fn matching_forms(
 	project: &Project,
 	source: &OfflineSource,
-) -> Result<Option<Form>, DataError> {
+) -> Result<Option<Vec<Form>>, DataError> {
 	if !project.db.has_table("metaViews")? || !project.form_names()?.contains(&source.form) {
 		return Ok(None);
 	}
-	let form = project.load_form(&source.form)?;
-	let fingerprint = Design::read(project, &form)?.fingerprint()?;
-	Ok((fingerprint == source.fingerprint).then_some(form))
+	let forms = family::family(project, &source.form)?;
+	let fingerprint = Design::read(project, &forms)?.fingerprint()?;
+	Ok((fingerprint == source.fingerprint).then_some(forms))
 }
 
 pub(super) fn server_outcome<T>(

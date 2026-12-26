@@ -138,7 +138,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
 <li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>More → Share with clinics…</b>.</li>
 <li>Enter the administrator’s sign-in and choose a new clinic login and password. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
-<li>Click <b>Save a file for clinics…</b> and send a copy of the file to every clinic. It holds one form and the address of the base. If you type the clinic password there, clinics never type it, but whoever has the file can read the base: send it privately.
+<li>Click <b>Save a file for clinics…</b> and send a copy of the file to every clinic. It holds the form, all forms linked with it, and the address of the base. If you type the clinic password there, clinics never type it, but whoever has the file can read the base: send it privately.
 <ul>
 <li><b>Clinics send from any network (on trial)</b>: over an encrypted line between Enter at the clinic and Enter at the base, without accounts and without opening PostgreSQL to a network. While clinics send, keep the shared project open at the base with <b>Receive from clinics on any network</b> ticked. The base's key is in <code>clinics.json</code> in the settings folder: keep a private copy.</li>
 <li><b>Clinics are on this network or in the same Tailscale network</b>: add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and clinic login from the clinics’ network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
@@ -159,8 +159,8 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <h3 id="clinic-conflicts">Checking records from clinics</h3>
 <p>When a record was edited at both the base and a clinic, the base keeps its version while it waits for a decision.</p>
 <ol>
-<li>Open the shared project in Enter with the base’s sign-in. Select the form and click <b>N records from clinics need checking</b>.</li>
-<li>Open a report. Use its record ID, clinic copy name and time to identify it, then compare the answers side by side.</li>
+<li>Open the shared project in Enter with the base’s sign-in. Open any form and click <b>N records from clinics need checking</b>.</li>
+<li>Open a report. Use its record ID, clinic copy name and time to identify it, then compare the answers side by side. If Enter says the record it belongs to is deleted or missing, restore that one first.</li>
 <li>Click <b>Keep the base's version</b> or <b>Use the clinic's version</b>. When the clinic next sends, its local copy picks up the decision and clears the pending report.</li>
 </ol>
 

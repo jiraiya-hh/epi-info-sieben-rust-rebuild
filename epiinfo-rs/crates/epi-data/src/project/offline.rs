@@ -2,6 +2,7 @@
 
 mod conflicts;
 mod design;
+mod family;
 mod log;
 mod preview;
 mod send;
@@ -151,21 +152,20 @@ impl Project {
 		}
 		let tx = self.db.begin()?;
 		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
-		let form = self.load_form(form_name)?;
-		design::check_supported(self, &form)?;
-		let design = design::Design::read(self, &form)?;
+		let forms = family::family(self, form_name)?;
+		design::check_supported(self, &forms)?;
+		let design = design::Design::read(self, &forms)?;
 		let project_name = destination.file_stem().unwrap_or_default().to_string_lossy();
 		let hours = sending_hours(&self.db)?;
 		let fingerprint = design.fingerprint()?;
 		let copied_at = now_text();
 		let copy = Project::create_with(destination, &project_name, |copy| {
 			design.install(copy)?;
-			let local_form = copy.form(&form.name)?;
 			copy.db.batch(SOURCE)?;
 			copy.db.batch(log::SCHEMA)?;
 			copy.db.exec(
 				"INSERT INTO SiebenOfflineSource VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-				&vals![new_guid(), details.name, &form.name, &details.address, fingerprint, copied_at, hours],
+				&vals![new_guid(), details.name, form_name, &details.address, fingerprint, copied_at, hours],
 			)?;
 			if !details.password.is_empty() {
 				copy.db.batch(KEY)?;
@@ -182,7 +182,9 @@ impl Project {
 				)?;
 			}
 			if choice == LocalCopy::FormAndRecords {
-				copy_records(self, copy, &local_form)?;
+				for form in &forms {
+					copy_records(self, copy, form)?;
+				}
 			}
 			Ok(())
 		})?;
@@ -306,5 +308,7 @@ fn encode(value: &impl serde::Serialize) -> Result<String, DataError> {
 	serde_json::to_string(value).map_err(|e| DataError::Format(e.to_string()))
 }
 
+#[cfg(test)]
+mod family_tests;
 #[cfg(test)]
 mod tests;

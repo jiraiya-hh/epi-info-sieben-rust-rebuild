@@ -1,14 +1,14 @@
 use super::design::{check_supported, Design};
 use super::log::{self, Record};
-use super::preview::{matching_form, server_outcome};
-use super::{encode, sending_hours, SendOutcome};
+use super::preview::{matching_forms, server_outcome};
+use super::{encode, family, sending_hours, SendOutcome};
 use crate::db::Val;
 use crate::project::{comment_code, q, FieldDef, FieldType, Form, Project};
 use crate::{vals, DataError};
 use std::path::Path;
 
 impl Project {
-	/// Replace an offline form's design while preserving its records and send history.
+	/// Replace the design of a copy's forms while preserving its records and send history.
 	pub fn update_offline_form(
 		&self,
 		password: Option<&str>,
@@ -32,7 +32,7 @@ impl Project {
 		if !server.form_names()?.contains(&source.form) {
 			return Ok(SendOutcome::FormChanged);
 		}
-		let next = server.load_form(&source.form)?;
+		let next = family::family(&server, &source.form)?;
 		check_supported(&server, &next)?;
 		let design = Design::read(&server, &next)?;
 		let fingerprint = design.fingerprint()?;
@@ -41,10 +41,10 @@ impl Project {
 		}
 		self.backup_to(backup)?;
 		let tx = self.db.begin()?;
-		let Some(old) = matching_form(self, &source)? else {
+		let Some(old) = matching_forms(self, &source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
-		if self.form_names()? != [source.form.clone()]
+		if self.form_names()?.len() != old.len()
 			|| self.offline_source()?.as_ref() != Some(&source)
 		{
 			return Ok(SendOutcome::LocalFormChanged);
@@ -56,12 +56,21 @@ impl Project {
 			}
 		};
 		Design::read(self, &old)?.remove(self)?;
-		for page in &old.pages {
-			self.db.batch(&format!("DROP TABLE {}", q(&old.page_table(page.page_id))))?;
+		for form in &old {
+			for page in &form.pages {
+				let table = q(&form.page_table(page.page_id));
+				self.db.batch(&format!("DROP TABLE {table}"))?;
+			}
+			if !next.iter().any(|kept| kept.name == form.name) {
+				// it holds no records: migrate_answers has looked
+				self.db.batch(&format!("DROP TABLE {}", q(&form.name)))?;
+			}
 		}
 		design.install(self)?;
-		for (id, record) in records {
-			super::send::write_answers(self, &next, &id, None, &record)?;
+		for (form, records) in next.iter().zip(records) {
+			for (id, record) in records {
+				super::send::write_answers(self, form, &id, None, &record)?;
+			}
 		}
 		self.db.exec(
 			"UPDATE SiebenOfflineSource SET Fingerprint = ?1, SendingHours = ?2",
@@ -73,32 +82,65 @@ impl Project {
 }
 
 enum Contents {
-	Compatible(Vec<(String, Record)>),
+	/// For each form of the new design, the records with their answers.
+	Compatible(Vec<Vec<(String, Record)>>),
 	Incompatible(String),
 }
 
-fn migrate_answers(project: &Project, old: &Form, next: &Form) -> Result<Contents, DataError> {
-	let mut records: Vec<_> = log::read_records(&project.db, old)?.into_iter().collect();
-	for (_, record) in &mut records {
-		if let Err(field) = project_answers(record, old, next) {
-			return Ok(Contents::Incompatible(field));
-		}
-	}
-	let history = project
-		.db
-		.rows("SELECT GlobalRecordId, Agreed, Attempted FROM SiebenSendLog", &[])?;
-	for row in history {
-		let mut agreed = log::decode(&row[1])?;
-		let mut attempted = log::decode(&row[2])?;
-		for record in [&mut agreed, &mut attempted].into_iter().flatten() {
-			if let Err(field) = project_answers(record, old, next) {
+/// Fit the answers here to the new design. The first field, or form, whose
+/// answers would be lost is named instead.
+fn migrate_answers(project: &Project, old: &[Form], next: &[Form]) -> Result<Contents, DataError> {
+	let mut fitted: Vec<Vec<(String, Record)>> = next.iter().map(|_| Vec::new()).collect();
+	for before in old {
+		let mut records: Vec<_> =
+			log::read_records(&project.db, before)?.into_iter().collect();
+		let Some(at) = next.iter().position(|after| after.name == before.name) else {
+			if records.is_empty() {
+				continue;
+			}
+			return Ok(Contents::Incompatible(before.name.clone()));
+		};
+		for (id, record) in &mut records {
+			let fits = project_answers(record, before, &next[at]);
+			if let Err(field) = fits.and(migrate_log(project, id, before, &next[at])?) {
 				return Ok(Contents::Incompatible(field));
 			}
 		}
-		project.db.exec("UPDATE SiebenSendLog SET Agreed = ?1, Attempted = ?2 WHERE GlobalRecordId = ?3",
-			&vals![agreed.as_ref().map(encode).transpose()?, attempted.as_ref().map(encode).transpose()?, row[0].clone()])?;
+		fitted[at] = records;
 	}
-	Ok(Contents::Compatible(records))
+	Ok(Contents::Compatible(fitted))
+}
+
+/// The same for what the send log keeps of a record.
+fn migrate_log(
+	project: &Project,
+	id: &str,
+	old: &Form,
+	next: &Form,
+) -> Result<Result<(), String>, DataError> {
+	let Some(row) = project.db.row(
+		"SELECT Agreed, Attempted FROM SiebenSendLog WHERE GlobalRecordId = ?1",
+		&vals![id],
+	)?
+	else {
+		return Ok(Ok(()));
+	};
+	let mut agreed = log::decode(&row[0])?;
+	let mut attempted = log::decode(&row[1])?;
+	for record in [&mut agreed, &mut attempted].into_iter().flatten() {
+		if let Err(field) = project_answers(record, old, next) {
+			return Ok(Err(field));
+		}
+	}
+	project.db.exec(
+		"UPDATE SiebenSendLog SET Agreed = ?1, Attempted = ?2 WHERE GlobalRecordId = ?3",
+		&vals![
+			agreed.as_ref().map(encode).transpose()?,
+			attempted.as_ref().map(encode).transpose()?,
+			id
+		],
+	)?;
+	Ok(Ok(()))
 }
 
 fn project_answers(record: &mut Record, old: &Form, next: &Form) -> Result<(), String> {

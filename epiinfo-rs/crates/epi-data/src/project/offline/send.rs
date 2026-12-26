@@ -1,11 +1,12 @@
 use super::log::{self, Record};
-use super::preview::{matching_form, server_outcome, Action, PreviewRow};
+use super::preview::{beside_server, matching_forms, server_outcome, Action, PreviewRow};
 use super::{
 	conflicts, encode, sending_hours, OfflineSource, SendCounts, SendOutcome, SendPreview,
 };
 use crate::db::{Db, Tx, Val};
 use crate::project::{keep::SaveInfo, logon, new_guid, now_text, q, Form, Project};
 use crate::{vals, DataError};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(in crate::project) const CONFLICTS: &str = "CREATE TABLE IF NOT EXISTS SiebenConflicts (
@@ -48,35 +49,16 @@ impl Project {
 		let tx = server.db.begin()?;
 		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
 		self.cache_hours(&sending_hours(&server.db)?)?;
-		let Some(server_form) = matching_form(&server, &source)? else {
+		let Some(server_forms) = matching_forms(&server, &source)? else {
 			return Ok(SendOutcome::FormChanged);
 		};
-		let remote = log::read_selected(
-			&server.db,
-			&server_form,
-			preview.rows.iter().map(|row| row.pending.id.clone()),
-			true,
-		)?;
-		let resolutions =
-			conflicts::resolutions(&server.db, &source.form, &source.copy_id)?;
-		if preview.rows.iter().any(|row| {
-			row.remote.as_ref() != remote.get(&row.pending.id)
-				|| row.resolution.as_ref()
-					!= resolutions
-						.get(&row.pending.id)
-						.filter(|(reported, _)| {
-							reported == &row.pending.local
-						})
-						.map(|(_, chosen)| chosen)
-		}) {
-			return Ok(SendOutcome::PreviewChanged);
-		}
 		let local_tx = self.db.begin()?;
-		let Some(local_form) = matching_form(self, &source)? else {
+		let Some(local_forms) = matching_forms(self, &source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
-		let pending = log::pending(&self.db, &local_form)?;
-		if !pending.iter().eq(preview.rows.iter().map(|r| &r.pending)) {
+		let pending = log::pending(&self.db, &local_forms)?;
+		if beside_server(&server.db, &server_forms, &source, pending, true)? != preview.rows
+		{
 			return Ok(SendOutcome::PreviewChanged);
 		}
 		let batch = new_guid();
@@ -91,7 +73,7 @@ impl Project {
 				Action::Insert | Action::Update => {
 					if !write_record(
 						&server,
-						&server_form,
+						form_of(&server_forms, row)?,
 						&sender(&source),
 						&row.pending.id,
 						row.baseline(),
@@ -111,11 +93,11 @@ impl Project {
 					Action::Insert | Action::Update | Action::Confirm
 				) {
 				server.db.exec("DELETE FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2 AND CopyId = ?3",
-					&vals![&source.form, &row.pending.id, &source.copy_id])?;
+					&vals![&row.pending.form, &row.pending.id, &source.copy_id])?;
 			}
 		}
 		commit(tx)?;
-		confirm(self, &local_form, &preview.rows, &attempted, &batch)?;
+		confirm(self, &local_forms, &preview.rows, &attempted, &batch)?;
 		Ok(SendOutcome::Ready(counts))
 	}
 }
@@ -153,21 +135,21 @@ fn prepare(
 /// the base is taken over here, unless the record has changed since.
 fn confirm(
 	project: &Project,
-	form: &Form,
+	forms: &[Form],
 	rows: &[PreviewRow],
 	attempts: &[Option<Record>],
 	batch: &str,
 ) -> Result<(), DataError> {
 	let db = &project.db;
 	let tx = db.begin()?;
-	let current = log::read_selected(
-		db,
-		form,
-		rows.iter()
-			.filter(|row| row.resolution.is_some())
-			.map(|row| row.pending.id.clone()),
-		false,
-	)?;
+	let mut current = BTreeMap::new();
+	for form in forms {
+		let ids = rows
+			.iter()
+			.filter(|row| row.resolution.is_some() && row.pending.form == form.name)
+			.map(|row| row.pending.id.clone());
+		current.extend(log::read_selected(db, form, ids, false)?);
+	}
 	for (row, attempt) in rows.iter().zip(attempts) {
 		let conflict = row.action() == Action::Conflict;
 		let agreed = if let Some(chosen) = &row.resolution {
@@ -176,7 +158,7 @@ fn confirm(
 			}
 			conflicts::apply_resolution(
 				project,
-				form,
+				form_of(forms, row)?,
 				&row.pending.id,
 				&row.pending.local,
 				chosen.as_ref(),
@@ -192,6 +174,13 @@ fn confirm(
 			&vals![agreed.map(encode).transpose()?, conflict, &row.pending.id, batch])?;
 	}
 	tx.commit()
+}
+
+fn form_of<'a>(forms: &'a [Form], row: &PreviewRow) -> Result<&'a Form, DataError> {
+	let name = &row.pending.form;
+	forms.iter()
+		.find(|form| &form.name == name)
+		.ok_or_else(|| DataError::Format(format!("no form {name}")))
 }
 
 /// Who the base sees as the one who saved a record: the clinic's name, then
@@ -214,7 +203,7 @@ pub(super) fn write_record(
 			id,
 			&SaveInfo {
 				status: attempt.status,
-				fkey: None,
+				fkey: attempt.fkey.clone(),
 				first_who: Some(who.to_string()),
 				first_time: attempt.saved_at.clone(),
 				last_who: Some(who.to_string()),
@@ -228,8 +217,8 @@ pub(super) fn write_record(
 		}
 		inserted?;
 	} else {
-		server.db.exec(&format!("UPDATE {} SET LastSaveLogonName = ?1, LastSaveTime = ?2, RECSTATUS = ?4 WHERE GlobalRecordId = ?3", q(&form.name)),
-			&vals![who, &attempt.saved_at, id, attempt.status])?;
+		server.db.exec(&format!("UPDATE {} SET LastSaveLogonName = ?1, LastSaveTime = ?2, RECSTATUS = ?4, FKEY = ?5 WHERE GlobalRecordId = ?3", q(&form.name)),
+			&vals![who, &attempt.saved_at, id, attempt.status, &attempt.fkey])?;
 	}
 	write_answers(server, form, id, base, attempt)?;
 	Ok(true)
@@ -301,7 +290,7 @@ fn store_conflict(
 		WHERE SiebenConflicts.LocalAnswers IS DISTINCT FROM excluded.LocalAnswers
 			OR SiebenConflicts.ServerAnswers IS DISTINCT FROM excluded.ServerAnswers
 			OR SiebenConflicts.DifferingFields IS DISTINCT FROM excluded.DifferingFields",
-		&vals![&source.form, &row.pending.id, &source.copy_id, &source.copy_name, encode(local)?,
+		&vals![&row.pending.form, &row.pending.id, &source.copy_id, &source.copy_name, encode(local)?,
 			remote.map(encode).transpose()?, encode(&fields)?, time],
 	)?;
 	Ok(())

@@ -2,15 +2,15 @@ use super::*;
 use crate::project::{FieldDef, FieldType, FieldValue, GridColumn};
 use std::path::PathBuf;
 
-struct Fixture {
+pub(super) struct Fixture {
 	admin: Db,
 	database: String,
 	address: String,
-	dir: PathBuf,
+	pub(super) dir: PathBuf,
 }
 
 impl Fixture {
-	fn new() -> Option<Self> {
+	pub(super) fn new() -> Option<Self> {
 		let endpoint = std::env::var("EPI_PG").ok()?;
 		let admin = Db::postgres(&format!("{endpoint}postgres")).unwrap();
 		let id = new_guid();
@@ -22,7 +22,7 @@ impl Fixture {
 		Some(Self { admin, database, address, dir })
 	}
 
-	fn project(&self) -> Project {
+	pub(super) fn project(&self) -> Project {
 		Project::create(Path::new(&self.address), "Offline test").unwrap()
 	}
 }
@@ -32,6 +32,14 @@ impl Drop for Fixture {
 		let _ = self.admin.batch(&format!("DROP DATABASE {} WITH (FORCE)", self.database));
 		let _ = std::fs::remove_dir_all(&self.dir);
 	}
+}
+
+/// A button on `parent` that opens `child`.
+pub(super) fn link(server: &mut Project, parent: &str, child: &str) {
+	let page = server.form(parent).unwrap().pages[0].page_id;
+	let mut button = FieldDef::new(&format!("Open{child}"), child, FieldType::Related);
+	button.related = Some(child.into());
+	server.add_field(parent, page, &button).unwrap();
 }
 
 #[test]
@@ -88,7 +96,7 @@ fn copies_design_and_only_active_records_from_one_form() {
 }
 
 #[test]
-fn refuses_images_grids_and_both_sides_of_a_related_form() {
+fn refuses_pictures_and_grids_also_in_a_linked_form() {
 	let Some(test) = Fixture::new() else { return };
 	let mut server = test.project();
 	let photos = server.add_form("Photos").unwrap();
@@ -107,14 +115,9 @@ fn refuses_images_grids_and_both_sides_of_a_related_form() {
 		choices: Vec::new(),
 	});
 	server.add_field("Visits", grid.pages[0].page_id, &medicines).unwrap();
-	let parent = server.add_form("Parent").unwrap();
-	let child = server.add_form("Child").unwrap();
-	let mut related = FieldDef::new("Children", "Children", FieldType::Related);
-	related.related = Some(child.name);
-	server.add_field("Parent", parent.pages[0].page_id, &related).unwrap();
-	for (form, blocker) in
-		[("Photos", "image"), ("Visits", "grid"), ("Parent", "FKEY"), ("Child", "FKEY")]
-	{
+	server.add_form("Patients").unwrap();
+	link(&mut server, "Patients", "Visits");
+	for (form, blocker) in [("Photos", "image"), ("Visits", "grid"), ("Patients", "grid")] {
 		let path = test.dir.join("blocked.db");
 		let error = server.take_local_copy(form, &path, LocalCopy::FormOnly).err().unwrap();
 		assert!(error.to_string().contains(blocker), "{error}");
@@ -135,11 +138,11 @@ fn cases(test: &Fixture) -> (Project, Form) {
 	(server, form)
 }
 
-fn answer(text: &str) -> [(String, FieldValue); 1] {
+pub(super) fn answer(text: &str) -> [(String, FieldValue); 1] {
 	[("Answer".into(), FieldValue::Text(text.into()))]
 }
 
-fn ready<T>(result: Result<SendOutcome<T>, DataError>) -> T {
+pub(super) fn ready<T>(result: Result<SendOutcome<T>, DataError>) -> T {
 	match result.unwrap() {
 		SendOutcome::Ready(value) => value,
 		_ => panic!("Expected a ready send"),
@@ -154,7 +157,7 @@ fn send_new_and_changed_records_rechecks_preview_and_backs_up() {
 	let path = test.dir.join("clinic.db");
 	let mut copy = server.take_local_copy("Cases", &path, LocalCopy::FormAndRecords).unwrap();
 	let local = copy.form("Cases").unwrap();
-	assert_eq!(copy.offline_status(&local).unwrap().pending, 0);
+	assert_eq!(copy.offline_status().unwrap().pending, 0);
 	copy.save(&local, Some(&old), &answer("Changed")).unwrap();
 	let new = copy.save(&local, None, &answer("New")).unwrap();
 	let preview = ready(copy.preview_send(None));
@@ -171,8 +174,8 @@ fn send_new_and_changed_records_rechecks_preview_and_backs_up() {
 	assert_eq!(server.load(&form, &old).unwrap(), answer("Changed"));
 	assert_eq!(server.load(&form, &new).unwrap(), answer("Later"));
 	let saved_copy = Project::open(&backup).unwrap();
-	assert_eq!(saved_copy.offline_status(&local).unwrap().pending, 2);
-	assert_eq!(copy.offline_status(&local).unwrap().pending, 0);
+	assert_eq!(saved_copy.offline_status().unwrap().pending, 2);
+	assert_eq!(copy.offline_status().unwrap().pending, 0);
 	assert_eq!(ready(copy.preview_send(None)).counts(), SendCounts::default());
 	assert_eq!(server.records(&form).unwrap().len(), 2);
 }
@@ -221,10 +224,7 @@ fn conflicts_include_equal_times_blank_times_and_server_deletions() {
 		copy.offline_source().unwrap().unwrap().sending_hours.as_deref(),
 		Some("09:00–17:00")
 	);
-	assert_eq!(
-		copy.offline_status(&local).unwrap(),
-		OfflineStatus { pending: 3, needs_check: 3 }
-	);
+	assert_eq!(copy.offline_status().unwrap(), OfflineStatus { pending: 3, needs_check: 3 });
 	assert_eq!(server.load(&form, &ids[0]).unwrap(), answer("Base"));
 	assert!(server
 		.records(&form)
@@ -262,7 +262,7 @@ fn interruption_rolls_back_records_and_lost_commit_reply_is_reconciled() {
 	let preview = ready(copy.preview_send(None));
 	assert!(copy.send_offline(&preview, None, &test.dir.join("rollback.db")).is_err());
 	assert!(server.records(&form).unwrap().is_empty());
-	assert_eq!(copy.offline_status(&local).unwrap().pending, 2);
+	assert_eq!(copy.offline_status().unwrap().pending, 2);
 	server.db.batch("DROP TRIGGER fail_send ON \"Cases1\"").unwrap();
 	let preview = ready(copy.preview_send(None));
 	let lost = copy.send_with_commit(&preview, None, &test.dir.join("lost.db"), |tx| {
@@ -280,7 +280,7 @@ fn interruption_rolls_back_records_and_lost_commit_reply_is_reconciled() {
 	ready(copy.send_offline(&retry, None, &test.dir.join("retry.db")));
 	assert_eq!(server.records(&form).unwrap().len(), 2);
 	assert_eq!(server.load(&form, &id).unwrap(), answer("Edited after send"));
-	assert_eq!(copy.offline_status(&local).unwrap().pending, 0);
+	assert_eq!(copy.offline_status().unwrap().pending, 0);
 }
 
 #[test]
@@ -313,7 +313,7 @@ fn changed_form_and_offline_server_leave_a_local_record_pending() {
 	)
 	.unwrap();
 	assert!(matches!(copy.preview_send(None).unwrap(), SendOutcome::NotReachable));
-	assert_eq!(copy.offline_status(&local).unwrap().pending, 1);
+	assert_eq!(copy.offline_status().unwrap().pending, 1);
 	assert!(server.records(&form).unwrap().is_empty());
 }
 
@@ -365,23 +365,23 @@ fn base_resolves_conflicts_and_clinics_acknowledge_both_choices() {
 	}
 	let preview = ready(copy.preview_send(None));
 	ready(copy.send_offline(&preview, None, &test.dir.join("report.db")));
-	assert_eq!(server.conflict_count(&form).unwrap(), 2);
-	let reports = server.conflicts(&form).unwrap();
+	assert_eq!(server.conflict_count().unwrap(), 2);
+	let reports = server.conflicts().unwrap();
 	let first = reports.iter().find(|report| report.id == ids[0]).unwrap();
 	let second = reports.iter().find(|report| report.id == ids[1]).unwrap();
 	assert_eq!(first.clinic, "clinic");
 	assert_eq!(first.fields(), vec![("Answer", Some("Base".into()), Some("Clinic".into()))]);
 	server.save(&form, Some(&ids[0]), &answer("Updated at base")).unwrap();
-	assert!(server.resolve_conflict(&form, first, false).is_err());
-	let refreshed = server.conflicts(&form).unwrap();
+	assert!(server.resolve_conflict(first, false).is_err());
+	let refreshed = server.conflicts().unwrap();
 	let first = refreshed.iter().find(|report| report.id == ids[0]).unwrap();
-	server.resolve_conflict(&form, first, false).unwrap();
-	server.resolve_conflict(&form, second, true).unwrap();
-	assert_eq!(server.conflict_count(&form).unwrap(), 0);
+	server.resolve_conflict(first, false).unwrap();
+	server.resolve_conflict(second, true).unwrap();
+	assert_eq!(server.conflict_count().unwrap(), 0);
 	let preview = ready(copy.preview_send(None));
 	assert_eq!(preview.counts().already_received, 2);
 	ready(copy.send_offline(&preview, None, &test.dir.join("acknowledge.db")));
-	assert_eq!(copy.offline_status(&local).unwrap(), OfflineStatus::default());
+	assert_eq!(copy.offline_status().unwrap(), OfflineStatus::default());
 	for (id, expected) in ids.iter().zip(["Updated at base", "Clinic"]) {
 		assert_eq!(server.load(&form, id).unwrap(), answer(expected));
 		assert_eq!(copy.load(&local, id).unwrap(), answer(expected));
@@ -418,7 +418,7 @@ fn updates_the_form_and_keeps_saved_records_and_pending_answers() {
 	let preview = ready(copy.preview_send(None));
 	assert_eq!(preview.counts().changed, 1);
 	ready(copy.send_offline(&preview, None, &test.dir.join("updated-send.db")));
-	assert_eq!(copy.offline_status(&updated).unwrap(), OfflineStatus::default());
+	assert_eq!(copy.offline_status().unwrap(), OfflineStatus::default());
 	assert_eq!(copy.offline_source().unwrap().unwrap().form, "Cases");
 
 	server.delete_field_and_data(&updated, form.fields[0].field_id).unwrap();
@@ -465,7 +465,7 @@ fn a_phone_record_goes_on_to_the_base() {
 		.unwrap();
 	let local = copy.form("Cases").unwrap();
 	copy.receive_record(&local, "from-a-phone", "phone", &answer("Yes")).unwrap();
-	assert_eq!(copy.offline_status(&local).unwrap().pending, 1);
+	assert_eq!(copy.offline_status().unwrap().pending, 1);
 	let preview = ready(copy.preview_send(None));
 	ready(copy.send_offline(&preview, None, &test.dir.join("backup.db")));
 	assert_eq!(server.load(&form, "from-a-phone").unwrap(), answer("Yes"));
@@ -473,4 +473,29 @@ fn a_phone_record_goes_on_to_the_base() {
 	let mut server = server;
 	assert!(!server.receive_record(&form, "from-a-phone", "phone", &[]).unwrap().new);
 	assert_eq!(server.records(&form).unwrap().len(), 1);
+}
+
+/// Clinics already hold copies of single forms: their fingerprint must stay.
+#[test]
+fn the_fingerprint_of_a_single_form_stays_as_it_was() {
+	let Some(test) = Fixture::new() else { return };
+	let mut server = test.project();
+	server.add_form("Cases").unwrap();
+	server.add_form("Unrelated").unwrap();
+	let page = server.add_page("Cases", "Details").unwrap();
+	for name in ["Result", "Ward"] {
+		let mut choice = FieldDef::new(name, name, FieldType::LegalValues);
+		choice.choices = vec!["Positive".into(), "Negative".into()];
+		server.add_field("Cases", page.page_id, &choice).unwrap();
+	}
+	// the only thing in a design that is made at random
+	server.db.exec("UPDATE metaFields SET UniqueId = Name", &[]).unwrap();
+	let form = server.form("Cases").unwrap();
+	server.set_show_if(&form, "Result", Some("1 = 1")).unwrap();
+	server.set_show_if(&form, "Ward", Some("2 = 2")).unwrap();
+	let copy = server
+		.take_local_copy("Cases", &test.dir.join("clinic.db"), LocalCopy::FormOnly)
+		.unwrap();
+	let fingerprint = copy.offline_source().unwrap().unwrap().fingerprint;
+	assert_eq!(fingerprint, "4f71a2eb32abdae6359ca81b2e95b22e3eac5307");
 }

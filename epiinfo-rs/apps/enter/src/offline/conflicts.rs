@@ -30,11 +30,8 @@ impl App {
 		if self.offline.review.checked_at.is_none_or(|at| at.elapsed() >= interval) {
 			self.offline.review.checked_at = Some(Instant::now());
 			let found = entry.project.can_manage_offline().and_then(|manage| {
-				let count = if manage {
-					entry.project.conflict_count(&entry.form)?
-				} else {
-					0
-				};
+				let count =
+					if manage { entry.project.conflict_count()? } else { 0 };
 				Ok((manage, count))
 			});
 			// after an error: as it was at the last check
@@ -85,7 +82,7 @@ impl App {
 
 	fn open_conflicts(&mut self) {
 		let Some(entry) = &self.entry else { return };
-		match entry.project.conflicts(&entry.form) {
+		match entry.project.conflicts() {
 			Ok(rows) => {
 				self.offline.review.count = rows.len();
 				self.offline.dialog =
@@ -99,7 +96,7 @@ impl App {
 		let Some(entry) = &mut self.entry else { return };
 		let result = entry
 			.project
-			.resolve_conflict(&entry.form, report, use_clinic)
+			.resolve_conflict(report, use_clinic)
 			.and_then(|()| entry.reload());
 		self.offline.message = result
 			.err()
@@ -117,7 +114,10 @@ pub(super) fn show(ui: &mut egui::Ui, reports: &mut Reports, message: &str) -> D
 	}
 	if let Some(index) = reports.selected {
 		let report = &reports.rows[index];
-		ui.label(format!("{} · {} · {}", report.id, report.clinic, report.reported_at));
+		ui.label(title(report));
+		if report.parent_missing {
+			ui.label(tr("The record it belongs to is deleted or missing at the base. To keep this one, restore that record first."));
+		}
 		compare(ui, report);
 		return ui
 			.horizontal_wrapped(|ui| {
@@ -137,12 +137,7 @@ pub(super) fn show(ui: &mut egui::Ui, reports: &mut Reports, message: &str) -> D
 	ui.label(with_count("{count} records from clinics need checking", reports.rows.len()));
 	egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
 		for (index, report) in reports.rows.iter().enumerate() {
-			if ui.button(format!(
-				"{} · {} · {}",
-				report.id, report.clinic, report.reported_at
-			))
-			.clicked()
-			{
+			if ui.button(title(report)).clicked() {
 				reports.selected = Some(index);
 			}
 		}
@@ -158,6 +153,10 @@ impl Reports {
 	pub(super) fn row(&self, index: usize) -> &Conflict {
 		&self.rows[index]
 	}
+}
+
+fn title(report: &Conflict) -> String {
+	format!("{} · {} · {} · {}", report.form, report.clinic, report.reported_at, report.id)
 }
 
 fn compare(ui: &mut egui::Ui, report: &Conflict) {

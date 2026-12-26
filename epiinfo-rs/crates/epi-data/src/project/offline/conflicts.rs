@@ -1,5 +1,5 @@
 use super::log::{self, Record};
-use super::{encode, send};
+use super::{encode, family, send};
 use crate::db::{Db, Val};
 use crate::project::{logon, now_text, Form, Project};
 use crate::{vals, DataError};
@@ -11,7 +11,10 @@ const RESOLVED: &str = "resolved";
 
 #[derive(Clone)]
 pub struct Conflict {
+	pub form: String,
 	pub id: String,
+	/// The record it belongs to is deleted or missing at the base.
+	pub parent_missing: bool,
 	pub clinic: String,
 	pub reported_at: String,
 	copy_id: String,
@@ -47,62 +50,83 @@ impl Conflict {
 }
 
 impl Project {
-	pub fn conflict_count(&self, form: &Form) -> Result<usize, DataError> {
+	/// Records from clinics that wait for a decision, in all forms.
+	pub fn conflict_count(&self) -> Result<usize, DataError> {
 		if !self.is_shared() || !self.db.has_table("SiebenConflicts")? {
 			return Ok(0);
 		}
-		Ok(self.db.value(
-			"SELECT COUNT(*) FROM SiebenConflicts WHERE Form = ?1 AND DifferingFields <> ?2",
-			&vals![&form.name, RESOLVED],
-		)?.int().unwrap_or(0) as usize)
+		Ok(self.db
+			.value(
+				"SELECT COUNT(*) FROM SiebenConflicts WHERE DifferingFields <> ?1",
+				&vals![RESOLVED],
+			)?
+			.int()
+			.unwrap_or(0) as usize)
 	}
 
-	pub fn conflicts(&self, form: &Form) -> Result<Vec<Conflict>, DataError> {
+	/// Those records, form by form.
+	pub fn conflicts(&self) -> Result<Vec<Conflict>, DataError> {
 		if !self.is_shared() || !self.db.has_table("SiebenConflicts")? {
 			return Ok(Vec::new());
 		}
 		let tx = self.db.begin()?;
 		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		let mut conflicts = Vec::new();
+		for name in self.form_names()? {
+			self.conflicts_in(&name, &mut conflicts)?;
+		}
+		tx.commit()?;
+		Ok(conflicts)
+	}
+
+	fn conflicts_in(&self, name: &str, found: &mut Vec<Conflict>) -> Result<(), DataError> {
 		let rows = self.db.rows(
 			"SELECT GlobalRecordId, CopyId, CopyName, LocalAnswers, ReportedAt FROM SiebenConflicts
 			WHERE Form = ?1 AND DifferingFields <> ?2 ORDER BY ReportedAt, GlobalRecordId, CopyId",
-			&vals![&form.name, RESOLVED],
+			&vals![name, RESOLVED],
 		)?;
-		let records = log::read_selected(
-			&self.db,
-			form,
-			rows.iter().filter_map(|r| r[0].text()),
-			false,
-		)?;
-		let conflicts = rows
-			.into_iter()
-			.map(|row| {
-				let id = row[0].text().unwrap_or_default();
-				Ok(Conflict {
-					base: records.get(&id).cloned(),
-					id,
-					copy_id: row[1].text().unwrap_or_default(),
-					clinic: row[2].text().unwrap_or_default(),
-					local: log::decode(&row[3])?.ok_or_else(stale)?,
-					reported_at: row[4].text().unwrap_or_default(),
-				})
-			})
-			.collect();
-		tx.commit()?;
-		conflicts
+		if rows.is_empty() {
+			return Ok(());
+		}
+		let forms = family::family(self, name)?;
+		let form = self.load_form(name)?;
+		let ids = rows.iter().filter_map(|r| r[0].text());
+		let records = log::read_selected(&self.db, &form, ids, false)?;
+		let locals: Vec<Record> = rows
+			.iter()
+			.map(|row| log::decode(&row[3])?.ok_or_else(stale))
+			.collect::<Result<_, _>>()?;
+		let parents = locals.iter().filter_map(|r| r.fkey.clone()).collect();
+		let there = family::alive(&self.db, &forms, &parents, false)?;
+		found.extend(rows.into_iter().zip(locals).map(|(row, local)| {
+			let id = row[0].text().unwrap_or_default();
+			Conflict {
+				form: name.to_string(),
+				parent_missing: local
+					.fkey
+					.as_ref()
+					.is_some_and(|p| !there.contains(p)),
+				base: records.get(&id).cloned(),
+				id,
+				copy_id: row[1].text().unwrap_or_default(),
+				clinic: row[2].text().unwrap_or_default(),
+				local,
+				reported_at: row[4].text().unwrap_or_default(),
+			}
+		}));
+		Ok(())
 	}
 
 	/// Lock the record before the report, in the same order as a send.
 	pub fn resolve_conflict(
 		&self,
-		form: &Form,
 		conflict: &Conflict,
 		use_clinic: bool,
 	) -> Result<(), DataError> {
 		let tx = self.db.begin()?;
 		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
-		let current_form = self.load_form(&form.name)?;
-		super::design::check_supported(self, &current_form)?;
+		let current_form = self.load_form(&conflict.form)?;
+		super::design::check_supported(self, std::slice::from_ref(&current_form))?;
 		let current = log::read_selected(
 			&self.db,
 			&current_form,
@@ -113,7 +137,7 @@ impl Project {
 		let report = self.db.rows(
 			"SELECT LocalAnswers FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2
 			AND CopyId = ?3 AND DifferingFields <> ?4 FOR UPDATE",
-			&vals![&form.name, &conflict.id, &conflict.copy_id, RESOLVED],
+			&vals![&conflict.form, &conflict.id, &conflict.copy_id, RESOLVED],
 		)?;
 		if current != conflict.base
 			|| report
@@ -148,7 +172,7 @@ impl Project {
 			&vals![
 				RESOLVED,
 				chosen.as_ref().map(encode).transpose()?,
-				&form.name,
+				&conflict.form,
 				&conflict.id,
 				&conflict.copy_id
 			],

@@ -51,9 +51,9 @@ for help. Save the new fingerprint with the update.
 dialog. “The server isn't reachable now. Your 12 records are safe on this computer;
 send them later.” Show the base's optional sending hours next to Send as a note.
 
-**First release.** Disable offline deletes and restores. Leave server deletions
-in place. Refuse forms with record attachments or images, related parent or
-child forms (`FKEY` links), or grids. Tell the user which feature blocks copying.
+**Limits.** No offline deletes and restores. Leave server deletions in place.
+Refuse forms with record attachments, images or grids. Tell the user which
+feature blocks copying.
 
 **Tests.** Use a local SQLite file and the existing `EPI_PG` test setup. Try
 both copy options, offline entry, send twice, concurrent edits, conflicts with
@@ -70,11 +70,20 @@ backup, the excluded cases and that the saved address contains no password.
   the list in Enter, compares both versions and decides.
 - **The base sets sending hours once**, in a small server table
   (`SiebenSettings`). Each copy reads it when it copies and when it sends.
-- **Simple forms only** in the first release, as above.
+- **Simple forms only** in the first release. Linked forms came on 26 December
+  2026, see below.
 
 **Locking.** Lock only the records being sent (`SELECT ... FOR UPDATE` on
 their GlobalRecordIds) plus a short check of the form fingerprint, not whole
 tables, so people entering live on the server are not blocked.
+
+**Linked forms (26 December 2026).** A copy holds the whole family
+(`offline/family.rs`): the form, all forms its buttons open and all forms that
+open it. Records are sent parents first, in one transaction, with their `FKEY`.
+A record whose parent is deleted or missing at the base would be out of sight
+there, so it becomes a conflict with `parent_missing`. Once the parent is back,
+the next send takes it in. The fingerprint covers the family. For one form alone
+it is as before, because clinics hold copies: a test pins it.
 
 **From any network (26 December 2026, on trial).** `apps/enter/src/clinic_line.rs`
 opens an iroh line from the clinic's Enter to the base's, as Sieben Link does for
