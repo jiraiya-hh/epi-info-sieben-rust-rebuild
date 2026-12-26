@@ -45,6 +45,7 @@ The window lists what applies to the form at hand.
 | Situation | How records reach the base |
 |---|---|
 | Everyone returns to one office | Same Wi-Fi, as above |
+| Other laptops, no phones | The base gives a key; they take the form, enter records offline and send ([steps](sending-records.md#2-give-a-key-on-trial)) |
 | A place with internet | Its laptop has the base's PostgreSQL project open. Phones send to the laptop, which saves at the base at once |
 | A place with poor internet | Its laptop has a local copy (**Take a local copy**). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
 | Phones with internet, no laptop near | Tailscale on the phone and on the base computer. Choose the Tailscale address when starting. Encrypted on the way; the base computer must be on and receiving |

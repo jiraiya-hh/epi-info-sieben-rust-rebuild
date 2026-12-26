@@ -420,6 +420,39 @@ impl Db {
 		Ok(Tx { db: self, nested, done: false })
 	}
 
+	/// A transaction that sees the project as it is now, whatever others save
+	/// meanwhile.
+	pub fn begin_reading(&self) -> Result<Tx<'_>, DataError> {
+		let tx = self.begin()?;
+		if self.is_pg() {
+			self.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		}
+		Ok(tx)
+	}
+
+	/// The same, to read and then write. In a file nobody else writes until
+	/// it ends; on a server, see [`Self::locking`].
+	pub fn begin_writing(&self) -> Result<Tx<'_>, DataError> {
+		if self.is_pg() {
+			let tx = self.begin()?;
+			self.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
+			return Ok(tx);
+		}
+		self.batch("BEGIN IMMEDIATE")?;
+		self.in_transaction.set(true);
+		Ok(Tx { db: self, nested: false, done: false })
+	}
+
+	/// The end of a SELECT that keeps its rows as they are until the
+	/// transaction ends. A file has no such words: see [`Self::begin_writing`].
+	pub fn locking(&self, words: &'static str) -> &'static str {
+		if self.is_pg() {
+			words
+		} else {
+			""
+		}
+	}
+
 	/// The tables of the database (as named there).
 	pub fn tables(&self) -> Result<Vec<String>, DataError> {
 		let sql = if self.is_pg() {

@@ -102,7 +102,7 @@ fn grid_text(rows: &[log::GridRow], form: &Form, name: &str) -> Option<String> {
 impl Project {
 	/// Records from clinics that wait for a decision, in all forms.
 	pub fn conflict_count(&self) -> Result<usize, DataError> {
-		if !self.is_shared() || !self.db.has_table("SiebenConflicts")? {
+		if !self.db.has_table("SiebenConflicts")? {
 			return Ok(0);
 		}
 		Ok(self.db
@@ -116,11 +116,10 @@ impl Project {
 
 	/// Those records, form by form.
 	pub fn conflicts(&self) -> Result<Vec<Conflict>, DataError> {
-		if !self.is_shared() || !self.db.has_table("SiebenConflicts")? {
+		if !self.db.has_table("SiebenConflicts")? {
 			return Ok(Vec::new());
 		}
-		let tx = self.db.begin()?;
-		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		let tx = self.db.begin_reading()?;
 		let mut conflicts = Vec::new();
 		for name in self.form_names()? {
 			self.conflicts_in(&name, &mut conflicts)?;
@@ -174,8 +173,7 @@ impl Project {
 		conflict: &Conflict,
 		use_clinic: bool,
 	) -> Result<(), DataError> {
-		let tx = self.db.begin()?;
-		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
+		let tx = self.db.begin_writing()?;
 		let current_form = self.load_form(&conflict.form)?;
 		super::design::check_supported(self, std::slice::from_ref(&current_form))?;
 		let current = log::read_selected(
@@ -186,8 +184,11 @@ impl Project {
 		)?
 		.remove(&conflict.id);
 		let report = self.db.rows(
-			"SELECT LocalAnswers FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2
-			AND CopyId = ?3 AND DifferingFields <> ?4 FOR UPDATE",
+			&format!(
+				"SELECT LocalAnswers FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2
+				AND CopyId = ?3 AND DifferingFields <> ?4{}",
+				self.db.locking(" FOR UPDATE")
+			),
 			&vals![&conflict.form, &conflict.id, &conflict.copy_id, RESOLVED],
 		)?;
 		if current != conflict.base

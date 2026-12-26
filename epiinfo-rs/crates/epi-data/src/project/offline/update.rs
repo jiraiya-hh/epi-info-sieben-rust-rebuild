@@ -1,7 +1,7 @@
 use super::design::{check_supported, Design};
 use super::log::{self, Record};
 use super::preview::{matching_forms, server_outcome};
-use super::{encode, family, sending_hours, SendOutcome};
+use super::{encode, family, sending_hours, OfflineSource, SendOutcome};
 use crate::db::Val;
 use crate::project::{
 	comment_code, fields::same_grid_column, q, FieldDef, FieldType, Form, GridColumn, Project,
@@ -29,25 +29,34 @@ impl Project {
 	) -> Result<SendOutcome<bool>, DataError> {
 		let source = self.require_offline_source()?;
 		let server = source.connect(password, self.way.get())?;
-		let _snapshot = server.db.begin()?;
-		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		self.update_form_from(&source, &server, backup)
+	}
+
+	/// The same from any project that has the base's design.
+	pub(super) fn update_form_from(
+		&self,
+		source: &OfflineSource,
+		server: &Project,
+		backup: &Path,
+	) -> Result<SendOutcome<bool>, DataError> {
+		let _snapshot = server.db.begin_reading()?;
 		if !server.form_names()?.contains(&source.form) {
 			return Ok(SendOutcome::FormChanged);
 		}
-		let next = family::family(&server, &source.form)?;
-		check_supported(&server, &next)?;
-		let design = Design::read(&server, &next)?;
+		let next = family::family(server, &source.form)?;
+		check_supported(server, &next)?;
+		let design = Design::read(server, &next)?;
 		let fingerprint = design.fingerprint()?;
 		if fingerprint == source.fingerprint {
 			return Ok(SendOutcome::Ready(false));
 		}
 		self.backup_to(backup)?;
 		let tx = self.db.begin()?;
-		let Some(old) = matching_forms(self, &source)? else {
+		let Some(old) = matching_forms(self, source)? else {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
 		if self.form_names()?.len() != old.len()
-			|| self.offline_source()?.as_ref() != Some(&source)
+			|| self.offline_source()?.as_ref() != Some(source)
 		{
 			return Ok(SendOutcome::LocalFormChanged);
 		}

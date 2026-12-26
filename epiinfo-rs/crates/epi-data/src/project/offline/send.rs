@@ -49,8 +49,7 @@ impl Project {
 			return Ok(SendOutcome::Ready(counts));
 		}
 		let server = source.connect(password, self.way.get())?;
-		let tx = server.db.begin()?;
-		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
+		let tx = server.db.begin_writing()?;
 		let Some(server_forms) = matching_forms(&server, &source)? else {
 			return Ok(SendOutcome::FormChanged);
 		};
@@ -70,41 +69,61 @@ impl Project {
 		let time = now_text();
 		let attempted = prepare(&self.db, &preview.rows, &batch, &time)?;
 		local_tx.commit()?;
-		if counts.conflicts > 0 && !server.db.has_table("SiebenConflicts")? {
-			server.db.batch(CONFLICTS)?;
-		}
-		for (row, attempt) in preview.rows.iter().zip(&attempted) {
-			match row.action() {
-				Action::Insert | Action::Update => {
-					if !write_record(
-						&server,
-						form_of(&server_forms, row)?,
-						&sender(&source),
-						&row.pending.id,
-						row.baseline(),
-						attempt.as_ref().unwrap(),
-					)? {
-						return Ok(SendOutcome::PreviewChanged);
-					}
-				}
-				Action::Conflict => {
-					store_conflict(&server.db, &source, row, &time)?
-				}
-				Action::Confirm | Action::Resolved => {}
-			}
-			if row.pending.log.needs_check
-				&& matches!(
-					row.action(),
-					Action::Insert | Action::Update | Action::Confirm
-				) {
-				server.db.exec("DELETE FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2 AND CopyId = ?3",
-					&vals![&row.pending.form, &row.pending.id, &source.copy_id])?;
-			}
+		let sent = Sent { source: &source, rows: &preview.rows, attempted: &attempted };
+		if !write_rows(&server, &server_forms, &sent, &time)? {
+			return Ok(SendOutcome::PreviewChanged);
 		}
 		commit(tx)?;
 		confirm(self, &local_forms, &preview.rows, &attempted, &batch)?;
 		Ok(SendOutcome::Ready(counts))
 	}
+}
+
+/// What a copy sends: the rows it saw in the preview, and beside each what is
+/// to be written.
+pub(super) struct Sent<'a> {
+	pub(super) source: &'a OfflineSource,
+	pub(super) rows: &'a [PreviewRow],
+	pub(super) attempted: &'a [Option<Record>],
+}
+
+/// Write them at the base, in the transaction that is open there. False when
+/// a record came in meanwhile that the preview did not show.
+pub(super) fn write_rows(
+	server: &Project,
+	forms: &[Form],
+	sent: &Sent,
+	time: &str,
+) -> Result<bool, DataError> {
+	let conflicts = sent.rows.iter().any(|row| row.action() == Action::Conflict);
+	if conflicts && !server.db.has_table("SiebenConflicts")? {
+		server.db.batch(CONFLICTS)?;
+	}
+	let who = sender(sent.source);
+	for (row, attempt) in sent.rows.iter().zip(sent.attempted) {
+		let (action, id) = (row.action(), &row.pending.id);
+		match action {
+			Action::Insert | Action::Update => {
+				let form = form_of(forms, row)?;
+				let attempt = attempt.as_ref().ok_or_else(|| {
+					DataError::Format(format!(
+						"Record {id} came without answers."
+					))
+				})?;
+				if !write_record(server, form, &who, id, row.baseline(), attempt)? {
+					return Ok(false);
+				}
+			}
+			Action::Conflict => store_conflict(&server.db, sent.source, row, time)?,
+			Action::Confirm | Action::Resolved => {}
+		}
+		let settled = matches!(action, Action::Insert | Action::Update | Action::Confirm);
+		if row.pending.log.needs_check && settled {
+			server.db.exec("DELETE FROM SiebenConflicts WHERE Form = ?1 AND GlobalRecordId = ?2 AND CopyId = ?3",
+				&vals![&row.pending.form, id, &sent.source.copy_id])?;
+		}
+	}
+	Ok(true)
 }
 
 /// A base made before grids could be sent gave the clinics no right to write
@@ -136,7 +155,7 @@ fn check_grid_rights(db: &Db, forms: &[Form], rows: &[PreviewRow]) -> Result<(),
 
 /// Persist what will be written before sending anything. A retry can
 /// recognize the server's committed answers even if the reply was lost.
-fn prepare(
+pub(super) fn prepare(
 	db: &Db,
 	rows: &[PreviewRow],
 	batch: &str,
@@ -166,7 +185,7 @@ fn prepare(
 /// After the server has committed: record the version both sides now agree on. A
 /// conflict keeps its old one and is marked to be checked; a conflict settled at
 /// the base is taken over here, unless the record has changed since.
-fn confirm(
+pub(super) fn confirm(
 	project: &Project,
 	forms: &[Form],
 	rows: &[PreviewRow],
@@ -194,9 +213,9 @@ fn confirm(
 				form_of(forms, row)?,
 				&row.pending.id,
 				&row.pending.local,
-				chosen.as_ref(),
+				chosen.record.as_ref(),
 			)?;
-			chosen.as_ref()
+			chosen.record.as_ref()
 		} else if conflict {
 			row.baseline()
 		} else {

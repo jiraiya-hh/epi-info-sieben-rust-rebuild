@@ -31,20 +31,26 @@ pub struct SendCounts {
 	pub already_received: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct SendPreview {
 	pub(super) rows: Vec<PreviewRow>,
 	pub(super) copy_id: String,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct PreviewRow {
 	pub(super) pending: log::Pending,
 	pub(super) remote: Option<log::Record>,
-	pub(super) resolution: Option<Option<log::Record>>,
+	pub(super) resolution: Option<Chosen>,
 	/// The record it belongs to is deleted or missing at the base. Sent, it
 	/// would be out of sight there: the base decides instead.
 	pub(super) orphan: bool,
+}
+
+/// What the base decided about a conflict: this record, or none.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(super) struct Chosen {
+	pub(super) record: Option<log::Record>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -58,8 +64,12 @@ pub(super) enum Action {
 
 impl SendPreview {
 	pub fn counts(&self) -> SendCounts {
+		Self::count(&self.rows)
+	}
+
+	pub(super) fn count(rows: &[PreviewRow]) -> SendCounts {
 		let mut counts = SendCounts::default();
-		for row in &self.rows {
+		for row in rows {
 			match row.action() {
 				Action::Insert => counts.new += 1,
 				Action::Update => counts.changed += 1,
@@ -130,8 +140,7 @@ impl Project {
 			return Ok(SendOutcome::LocalFormChanged);
 		};
 		let server = source.connect(password, self.way.get())?;
-		let tx = server.db.begin()?;
-		server.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		let tx = server.db.begin_reading()?;
 		let hours = sending_hours(&server.db)?;
 		self.cache_hours(&hours)?;
 		let Some(server_forms) = matching_forms(&server, &source)? else {
@@ -206,7 +215,7 @@ pub(super) fn beside_server(
 			resolution: resolved
 				.remove(&pending.id)
 				.filter(|(reported, _)| reported == &pending.local)
-				.map(|(_, chosen)| chosen),
+				.map(|(_, record)| Chosen { record }),
 			pending,
 			orphan: false,
 		})

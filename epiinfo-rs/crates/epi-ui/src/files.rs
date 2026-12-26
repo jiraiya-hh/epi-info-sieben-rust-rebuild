@@ -214,6 +214,17 @@ pub fn project_path(ui: &mut egui::Ui, path: &mut String, width: f32) -> egui::R
 	output.response.response.on_hover_text(epi_data::postgres_security::saved_address(path))
 }
 
+/// A name for an export that says when it was made, to the minute:
+/// "Cases-2026-12-26-1433.xlsx". Names sort by time.
+pub fn dated(name: &str, ending: &str) -> String {
+	dated_at(name, ending, epi_data::DateTime::local_now())
+}
+
+fn dated_at(name: &str, ending: &str, now: epi_data::DateTime) -> String {
+	let (hour, minute, _) = now.time();
+	format!("{name}-{}-{hour:02}{minute:02}.{ending}", now.date())
+}
+
 /// The file name part of what is typed (for a save window).
 pub fn file_name(file: &str, default: &str) -> String {
 	let address;
@@ -276,6 +287,12 @@ pub fn open_with_desktop(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn an_export_says_when_it_was_made() {
+		let now = epi_data::DateTime::parse("2026-02-03 04:05:59").unwrap();
+		assert_eq!(dated_at("Cases", "xlsx", now), "Cases-2026-02-03-0405.xlsx");
+	}
 
 	#[test]
 	fn start_folders() {

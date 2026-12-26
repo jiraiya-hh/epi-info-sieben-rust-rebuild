@@ -65,6 +65,20 @@ impl App {
 				}
 			}
 		}
+		self.conflict_button(ui);
+	}
+
+	/// For a base that is a project file: count after something changed.
+	pub(crate) fn count_conflicts(&mut self) {
+		let Some(entry) = &self.entry else { return };
+		match entry.project.conflict_count() {
+			Ok(count) => self.offline.review.count = count,
+			Err(why) => self.status = why.to_string(),
+		}
+	}
+
+	/// Only when something waits for a decision.
+	pub(crate) fn conflict_button(&mut self, ui: &mut egui::Ui) {
 		if self.offline.review.count > 0
 			&& ui.small_button(with_count(
 				"{count} records from others need checking",

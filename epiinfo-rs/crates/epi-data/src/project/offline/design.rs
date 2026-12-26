@@ -193,6 +193,10 @@ fn check_form(project: &Project, form: &Form) -> Result<(), DataError> {
 	if form.pages.iter().any(|p| p.background.as_ref().is_some_and(|b| b.image.is_some())) {
 		return Err(blocker("a page background image"));
 	}
+	// a project file holds pictures in image fields only; those are done
+	if !project.is_shared() {
+		return Ok(());
+	}
 	let tables = std::iter::once(form.name.clone())
 		.chain(form.pages.iter().map(|p| form.page_table(p.page_id)));
 	for name in tables {

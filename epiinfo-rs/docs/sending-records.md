@@ -14,11 +14,13 @@ Try each way with made-up records before you use real ones.
 | You have | Use |
 |---|---|
 | Other computers, and files you can carry or email | [1. Send a file](#1-send-a-file) |
-| Other computers with internet now and then, and someone who can look after a server | [2. Send over a network](#2-send-over-a-network) |
+| Other computers with internet now and then | [2. Give a key](#2-give-a-key-on-trial) (on trial) |
 | Android phones that come back to the office | [3. Phones on the same Wi-Fi](#3-phones-on-the-same-wi-fi) |
 | Android phones that stay far away | [4. Phones from anywhere](#4-phones-from-anywhere-on-trial) (on trial) |
+| Many people in the base's records all day, and someone who can look after a server | [5. A server at the base](#5-a-server-at-the-base) |
 
-If you are not sure, start with the first. It needs no server.
+If you are not sure, start with the first. You can also send an Excel or CSV
+file, as before, and combine the files at the base.
 
 ## 1. Send a file
 
@@ -51,92 +53,68 @@ base. If you have emptied an answer, the base keeps the old one: tell the base.
 Do not change the form at one place only. If a question must change, change it
 at the base after everyone has sent, and give out new copies.
 
-## 2. Send over a network
+## 2. Give a key (on trial)
 
-The base runs PostgreSQL, a free database server. The others enter records
-without a network and send when they have one.
+The base gives a key. The others paste it, take the form, enter records without
+a network, and send when they have one. There is no server, no account and no
+VPN. The records are encrypted on the way.
 
-Setting up the base takes someone who knows servers. Using it does not.
+This way is new. It has worked between two copies of Enter on one computer. We
+have not yet tried it between two towns. Test it with made-up records first.
 
-### Set up the base, once
+### At the base, once
 
-1. Install PostgreSQL. Keep its administrator name and password.
-2. Make the form in Create Forms, like any other project.
-3. Open it in Enter. Choose **Share → Collect with other
-   computers…**.
-4. Type the administrator's name and password. Then make up a password for
-   the others. Click **Set up base**.
-5. Click **Save a file for others…**. Keep **They send from any network (on
-   trial)**. Click **Choose where to save…**.
-6. Send a copy of that file to everyone who enters records.
+1. Make the form in Create Forms. Open it in Enter.
+2. Choose **Share → Collect with other computers…**. Click **Start
+   receiving**.
+3. Click **Copy the key**. Send it to the others privately. Whoever has the key
+   can take the form and send you records.
 
-The form and its records are now on the server, and the shared project is open.
-Work there from now on. The old file stays as it was.
+### At the other computer, once
 
-One file is enough for everyone. It holds the form and the way to the base.
-If the form opens other forms, such as a household and its members, it holds
-those too.
-You may put the password in it too. Then nobody has to type it, but
-whoever has the file can read the records at the base. Send it privately. If
-you leave the password out, tell it to them another way.
+1. In Enter, click **Connect to a base…**. It is on the first page, and under
+   **Share**.
+2. Paste the key. Click **Connect**.
+3. Choose the form. Type the name of your place, such as North village or
+   Team 2. The base sees it on every record you send.
+4. Click **Take the form and open it**. Enter says where your file is.
 
-The others can be in any town, on any internet. There is no account to make,
-and the records are encrypted on the way. This is new: try it with made-up
-records first. If all computers are on one network, or in one Tailscale
-network, you can choose **They are on this network or in the same Tailscale
-network** instead. Then PostgreSQL must be open to that network, and the window
-says what to change.
-
-### Set up the other computer, once
-
-1. Save the file from the base on that computer.
-2. In Enter, click **Open…** and choose it.
-3. Type the name of the place, such as North clinic or Team 2. The base
-   sees it on every record you send.
-
-That is all. No internet is needed until you send.
+The base must be receiving while you do this. After that you need no internet
+until you send.
 
 ### Every day at the other computer
 
-1. Open the file.
-2. Enter records. Enter tells you how many are not sent yet.
-3. When you have a network, click **Send to the server**.
-4. Read the counts. Click **Back up and send**.
+1. Open your file in Enter. Enter records. Enter shows how many are not sent
+   yet.
+2. When you have internet, click **Send to the base**.
+3. Read the counts. Click **Back up and send**.
 
 If the base is off, nothing is lost. The records wait on your computer. Send
 them later.
 
-If Enter says the form changed on the server, click **Update the local form**,
+If Enter says the form changed at the base, click **Update the local form**,
 then **Back up and update**. Your records stay.
 
-### At the base
+### At the base, every day
 
-- When others send, the computer must be on, with internet, and the shared
-  project open in Enter. **Receive from others on any network** must be
-  ticked. Enter remembers the tick.
-- If you cannot keep it on all day, set the times: click **Edit sending
-  hours**. The others see them.
-- Do not reinstall the base computer without a copy of Enter's settings folder.
-  The files you sent know the base by a key kept there (`clinics.json`). If the
-  key is lost, everyone needs a new file. Keep the copy private.
+- When others send, the computer must be on, with internet, and the project
+  open in Enter. Enter starts receiving again when you open the project.
+- The bar above the form says how many records came in. Click it for the list
+  and the key.
 - Sometimes the base and someone else change the same record. Enter does not
   guess. It keeps the base's version and says how many records need checking.
   Click that line, compare the two, and choose **Keep the base's version** or
   **Use their version**.
-- If you delete a household and someone then sends a new member of it, the
-  member waits in the same list. Restore the household, and the member comes in
-  when they send again.
 - Open a record to see who sent it. The bar above the form says, for example,
   "From North: maria".
-- Back up the database. Everyone now depends on it.
+- If the key reaches the wrong hands, click **New key**. The old one stops
+  working. Send the new one to the others; each clicks **Paste a new key…** and
+  keeps the records already entered.
+- Do not reinstall the base computer without a copy of Enter's settings folder.
+  The key belongs to a file kept there (`clinics.json`). Keep the copy private.
+- Back up the project. Everyone now depends on it.
 
-### What this file cannot do
-
-It does not work for forms with pictures, and nobody can delete records in
-it. Forms that are not linked need a file each.
-Someone with steady internet can do without it: give them the project address
-and the password, to type under **Open a shared project on a server
-(PostgreSQL)** in Enter.
+It does not work for forms with pictures, and the others cannot delete records.
 
 ## 3. Phones on the same Wi-Fi
 
@@ -208,6 +186,93 @@ Both apps need the code. It is the same one.
 
 You do not scan again, even if the computer moves to another network.
 
+## 5. A server at the base
+
+Most teams do not need this. It is for a base where many people work in the same
+records all day. The base runs PostgreSQL, a free database server. Setting it up
+takes someone who knows servers. Using it does not.
+
+### Set up the base, once
+
+1. Install PostgreSQL. Keep its administrator name and password.
+2. Make the form in Create Forms, like any other project.
+3. Open it in Enter. Choose **Share → Collect with other
+   computers…**. Open **Many people at the same time, all day?** and click
+   **Use a PostgreSQL server…**.
+4. Type the administrator's name and password. Then make up a password for
+   the others. Click **Set up base**.
+5. Click **Save a file for others…**. Keep **They send from any network (on
+   trial)**. Click **Choose where to save…**.
+6. Send a copy of that file to everyone who enters records.
+
+The form and its records are now on the server, and the shared project is open.
+Work there from now on. The old file stays as it was.
+
+One file is enough for everyone. It holds the form and the way to the base.
+If the form opens other forms, such as a household and its members, it holds
+those too.
+You may put the password in it too. Then nobody has to type it, but
+whoever has the file can read the records at the base. Send it privately. If
+you leave the password out, tell it to them another way.
+
+The others can be in any town, on any internet. There is no account to make,
+and the records are encrypted on the way. This is new: try it with made-up
+records first. If all computers are on one network, or in one Tailscale
+network, you can choose **They are on this network or in the same Tailscale
+network** instead. Then PostgreSQL must be open to that network, and the window
+says what to change.
+
+### Set up the other computer, once
+
+1. Save the file from the base on that computer.
+2. In Enter, click **Open…** and choose it.
+3. Type the name of the place, such as North village or Team 2. The base
+   sees it on every record you send.
+
+That is all. No internet is needed until you send.
+
+### Every day at the other computer
+
+1. Open the file.
+2. Enter records. Enter tells you how many are not sent yet.
+3. When you have a network, click **Send to the base**.
+4. Read the counts. Click **Back up and send**.
+
+If the base is off, nothing is lost. The records wait on your computer. Send
+them later.
+
+If Enter says the form changed at the base, click **Update the local form**,
+then **Back up and update**. Your records stay.
+
+### At the base
+
+- When others send, the computer must be on, with internet, and the shared
+  project open in Enter. **Receive from others on any network** must be
+  ticked. Enter remembers the tick.
+- If you cannot keep it on all day, set the times: click **Edit sending
+  hours**. The others see them.
+- Do not reinstall the base computer without a copy of Enter's settings folder.
+  The files you sent know the base by a key kept there (`clinics.json`). If the
+  key is lost, everyone needs a new file. Keep the copy private.
+- Sometimes the base and someone else change the same record. Enter does not
+  guess. It keeps the base's version and says how many records need checking.
+  Click that line, compare the two, and choose **Keep the base's version** or
+  **Use their version**.
+- If you delete a household and someone then sends a new member of it, the
+  member waits in the same list. Restore the household, and the member comes in
+  when they send again.
+- Open a record to see who sent it. The bar above the form says, for example,
+  "From North: maria".
+- Back up the database. Everyone now depends on it.
+
+### What this file cannot do
+
+It does not work for forms with pictures, and nobody can delete records in
+it. Forms that are not linked need a file each.
+Someone with steady internet can do without it: give them the project address
+and the password, to type under **Open a shared project on a server
+(PostgreSQL)** in Enter.
+
 ## When something goes wrong
 
 | You see | Do this |
@@ -217,7 +282,8 @@ You do not scan again, even if the computer moves to another network.
 | Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | Sieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
-| Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base to open the shared project and tick **Receive from others on any network**. Then send again. |
+| Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base to open the project and look if it is receiving. Then send again. |
+| Enter says **This key does not open the project at the base** | Ask the base to open the right project. If it made a new key, ask for it. Click **Paste a new key…**. Your records stay. |
 | The base says PostgreSQL lets others in with any password | Ask the person who looks after the server to change `trust` to `scram-sha-256` in `pg_hba.conf`. |
 | A change to the form could alter saved answers | Stop. Call the base before you send. |
 

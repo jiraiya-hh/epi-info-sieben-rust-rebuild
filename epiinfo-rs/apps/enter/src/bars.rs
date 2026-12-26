@@ -165,10 +165,11 @@ impl App {
 	fn share_menu(&mut self, ui: &mut egui::Ui, local: bool) {
 		self.phone_item(ui);
 		if local {
-			self.share_item(ui);
+			self.computers_item(ui);
 		} else {
 			self.clinic_file_item(ui);
 		}
+		self.join_item(ui);
 		ui.separator();
 		self.package_items(ui, local);
 	}
@@ -223,7 +224,7 @@ impl App {
 			let name = self
 				.entry
 				.as_ref()
-				.map(|e| format!("{}.xlsx", e.form.name))
+				.map(|e| epi_ui::files::dated(&e.form.name, "xlsx"))
 				.unwrap_or_default();
 			let start = epi_ui::files::start_dir(&self.path);
 			self.files.show(
@@ -374,7 +375,6 @@ impl App {
 			{
 				self.act("Saved", Entry::save);
 			}
-			self.save_state(ui, changed);
 			let in_record = matches!(
 				self.entry.as_ref().map(|e| e.at),
 				Some(Position::Record(_))
@@ -417,6 +417,8 @@ impl App {
 			}
 			ui.separator();
 			self.tool_buttons(ui);
+			// last, so that typing does not move the buttons
+			self.save_state(ui, changed);
 			self.sender(ui);
 			if deleted {
 				ui.label(egui::RichText::new("DELETED")

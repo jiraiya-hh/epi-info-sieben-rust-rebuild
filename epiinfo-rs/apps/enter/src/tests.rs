@@ -53,9 +53,10 @@ fn enter_start_lists_projects_only() {
 	}
 }
 
-/// A wide window shows the address box at once; a narrow one folds it away.
+/// Beside the projects in a wide window, below them in a narrow one. The
+/// server is folded away in both: most people have a key.
 #[test]
-fn the_shared_project_has_its_own_column_in_a_wide_window() {
+fn the_way_to_a_base_has_its_own_column_in_a_wide_window() {
 	for (width, shown) in [(1280.0, true), (800.0, false)] {
 		let mut app = App::new(None, None, None);
 		app.recent.clear();
@@ -67,10 +68,15 @@ fn the_shared_project_has_its_own_column_in_a_wide_window() {
 		};
 		let mut out = ctx.run_ui(input, |ui| app.welcome(ui));
 		out.textures_delta.clear();
-		let found = out.shapes.iter().any(
-			|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "Project address"),
-		);
-		assert_eq!(found, shown, "width {width}");
+		let left = |text: &str| {
+			out.shapes.iter().find_map(|s| match &s.shape {
+				egui::Shape::Text(t) if t.galley.text() == text => Some(t.pos.x),
+				_ => None,
+			})
+		};
+		let beside = left("Connect to a base…").unwrap() > width / 2.0;
+		assert_eq!(beside, shown, "width {width}");
+		assert_eq!(left("Project address"), None, "width {width}");
 	}
 }
 

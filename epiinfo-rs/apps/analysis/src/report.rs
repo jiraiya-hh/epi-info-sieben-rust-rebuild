@@ -274,7 +274,10 @@ impl App {
 		SaveReport {
 			format: Format::Word,
 			path: PathBuf::from(self.suggested_output_path())
-				.with_file_name(format!("{}-report.docx", self.program_name()))
+				.with_file_name(epi_ui::files::dated(
+					&format!("{}-report", self.program_name()),
+					"docx",
+				))
 				.display()
 				.to_string(),
 			front: Front {

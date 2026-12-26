@@ -168,6 +168,7 @@ mod tests {
 			"apps/enter/src",
 			"apps/enter/src/phone",
 			"apps/enter/src/offline",
+			"apps/enter/src/computers",
 			"apps/analysis/src",
 			"apps/dashboard/src",
 			"apps/statcalc/src",

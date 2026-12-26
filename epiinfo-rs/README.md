@@ -20,6 +20,31 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.7.1
+
+A base no longer needs a server. Files, projects and programs from 0.7.0 work
+as they are.
+
+**Collect with other computers, with a key (on trial)**
+- At the base: **Share → Collect with other computers…**, **Start receiving**,
+  **Copy the key**.
+- At the others: **Connect to a base…**, paste the key, take the form. They
+  enter records without internet and click **Send to the base** when they have
+  it.
+- No PostgreSQL, no account, no VPN. The records are encrypted on the way.
+- It has been tried between two copies of Enter on one computer, not yet between
+  two towns. Use made-up records first. The steps are in
+  [Sending records to the base](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/docs/sending-records.md).
+- A PostgreSQL server still works, for many people in the same records all day.
+
+**Exported files carry the date and time**
+- `Cases-2026-12-26-1433.xlsx`: the name Enter, Analysis, Dashboard and
+  StatCalc offer for Excel files, data packages, reports and pictures. You can
+  change it. A `WRITE` in an Analysis program keeps the name you gave it.
+
+**Fixed**
+- In a window 1280 wide, the form jumped down a row at the first letter typed.
+
 ## Release notes for 0.7.0
 
 Records from other places come to one base computer: from Android phones, and

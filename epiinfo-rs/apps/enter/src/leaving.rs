@@ -76,8 +76,10 @@ impl App {
 		format!("Not saved: {}{more}. Fix the field marked in red.", why.join("; "))
 	}
 
-	/// Beside Save, in plain words: saved, not saved yet, or the first field
-	/// to fix (a click goes to it). The status line keeps the full summary.
+	/// At the end of the bar, in plain words: saved, not saved yet, or the
+	/// first field to fix (a click goes to it). The status line keeps the full
+	/// summary. Without room, "saved" and "not saved yet" are left to the
+	/// colour of Save: a new row would push the form down while someone types.
 	pub(super) fn save_state(&mut self, ui: &mut egui::Ui, changed: bool) {
 		let Some(e) = &self.entry else { return };
 		match save_state_text(e, changed) {
@@ -92,7 +94,16 @@ impl App {
 				}
 			}
 			SaveState::Plain(text) => {
-				ui.label(egui::RichText::new(text).weak());
+				let label = egui::RichText::new(text).weak();
+				let words = egui::WidgetText::from(label).into_galley(
+					ui,
+					Some(egui::TextWrapMode::Extend),
+					f32::INFINITY,
+					egui::TextStyle::Body,
+				);
+				if words.size().x < ui.available_size_before_wrap().x {
+					ui.label(words);
+				}
 			}
 			SaveState::None => {}
 		}

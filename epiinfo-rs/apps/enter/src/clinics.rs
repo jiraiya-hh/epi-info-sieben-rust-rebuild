@@ -16,20 +16,25 @@ pub(super) struct Receiving {
 
 /// Kept in the settings folder: the key clinic files name, and the projects
 /// that receive as soon as they are opened.
-struct Settings {
-	key: Key,
-	projects: Vec<String>,
+pub(super) struct Settings {
+	pub(super) key: Key,
+	pub(super) projects: Vec<String>,
 }
 
 impl Settings {
-	fn file() -> Result<PathBuf, String> {
+	pub(super) fn file() -> Result<PathBuf, String> {
+		if cfg!(test) {
+			// tests stay out of the user's own settings
+			let name = format!("epi-enter-test-{}", std::process::id());
+			return Ok(std::env::temp_dir().join(name).join("clinics.json"));
+		}
 		let dir = epi_data::files::settings_dir().ok_or("There is no settings folder")?;
 		Ok(dir.join("clinics.json"))
 	}
 
 	/// A new key only when there is no file. A damaged one is an error: with
 	/// a new key made quietly, no clinic would find this base any more.
-	fn load(file: &Path) -> Result<Settings, String> {
+	pub(super) fn load(file: &Path) -> Result<Settings, String> {
 		let text = match std::fs::read_to_string(file) {
 			Ok(text) => text,
 			Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -51,7 +56,7 @@ impl Settings {
 	}
 
 	/// Whole or not at all, and readable by this user only: the key is in it.
-	fn save(&self, file: &Path) -> Result<(), String> {
+	pub(super) fn save(&self, file: &Path) -> Result<(), String> {
 		let text = serde_json::json!({
 			"key": self.key.secret(),
 			"projects": self.projects,
@@ -68,7 +73,7 @@ impl Settings {
 	}
 
 	/// Remember whether this project receives.
-	fn remember(&mut self, project: &str, receives: bool) {
+	pub(super) fn remember(&mut self, project: &str, receives: bool) {
 		self.projects.retain(|p| p != project);
 		if receives {
 			self.projects.push(project.to_string());

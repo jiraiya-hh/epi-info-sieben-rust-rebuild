@@ -3,6 +3,7 @@
 mod conflicts;
 mod design;
 mod family;
+mod line;
 mod log;
 mod preview;
 mod send;
@@ -11,6 +12,7 @@ mod update;
 pub(super) use send::CONFLICTS;
 
 pub use conflicts::Conflict;
+pub use line::{ask_forms, refusal, take_form, Arrived, Asking, Taken};
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 
 use super::{grid_table, new_guid, now_text, q, FieldType, Form, Project, StoredField};
@@ -33,7 +35,7 @@ const LINE: &str = "CREATE TABLE SiebenOfflineLine (Line TEXT NOT NULL)";
 pub(super) const SETTINGS: &str =
 	"CREATE TABLE IF NOT EXISTS SiebenSettings (Name TEXT PRIMARY KEY, Value TEXT NOT NULL)";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OfflineSource {
 	pub copy_id: String,
 	pub copy_name: String,
@@ -154,13 +156,14 @@ impl Project {
 		choice: LocalCopy,
 		details: &CopyDetails,
 	) -> Result<Project, DataError> {
-		if !self.is_shared() || crate::db::is_url(&destination.to_string_lossy()) {
+		if self.offline_source()?.is_some()
+			|| crate::db::is_url(&destination.to_string_lossy())
+		{
 			return Err(DataError::Format(
 				"Choose a local file for the shared form.".into(),
 			));
 		}
-		let tx = self.db.begin()?;
-		self.db.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")?;
+		let tx = self.db.begin_reading()?;
 		let forms = family::family(self, form_name)?;
 		design::check_supported(self, &forms)?;
 		let design = design::Design::read(self, &forms)?;
@@ -349,5 +352,7 @@ fn encode(value: &impl serde::Serialize) -> Result<String, DataError> {
 mod family_tests;
 #[cfg(test)]
 mod grid_tests;
+#[cfg(test)]
+mod line_tests;
 #[cfg(test)]
 mod tests;

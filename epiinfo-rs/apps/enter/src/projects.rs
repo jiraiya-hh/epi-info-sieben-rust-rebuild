@@ -320,9 +320,7 @@ impl App {
 				self.local_projects(ui);
 				if !wide {
 					ui.add_space(18.0);
-					egui::CollapsingHeader::new(SHARED_TITLE)
-						.default_open(false)
-						.show(ui, |ui| self.server_panel(ui));
+					self.base_ui(ui);
 				}
 			});
 		});
@@ -330,10 +328,21 @@ impl App {
 
 	fn shared_column(&mut self, ui: &mut egui::Ui) {
 		egui::Frame::new().inner_margin(SHARED_MARGIN).show(ui, |ui| {
-			epi_ui::section(ui, SHARED_TITLE);
-			ui.add_space(8.0);
-			self.server_panel(ui);
+			self.base_ui(ui);
 		});
+	}
+
+	/// The ways to a project on another computer: with a key, or on a server.
+	fn base_ui(&mut self, ui: &mut egui::Ui) {
+		epi_ui::section(ui, tr("Send records to a base"));
+		ui.add_space(8.0);
+		ui.label(tr("Did the base give you a key? Take its form, enter records on this computer, also without internet, and send them later."));
+		ui.add_space(8.0);
+		self.join_item(ui);
+		ui.add_space(24.0);
+		egui::CollapsingHeader::new(tr(SHARED_TITLE))
+			.default_open(false)
+			.show(ui, |ui| self.server_panel(ui));
 	}
 
 	/// Open or import a project that is a file on this computer.

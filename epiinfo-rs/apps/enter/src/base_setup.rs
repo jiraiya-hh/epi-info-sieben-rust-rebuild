@@ -1,4 +1,4 @@
-//! Share a project with clinics: copy it to the PostgreSQL server on this
+//! A base for a big office: copy the project to the PostgreSQL server on this
 //! computer, which then is the base.
 
 use super::*;
@@ -24,24 +24,6 @@ enum Press {
 
 impl App {
 	/// The More menu's item, for the base's own project file.
-	pub(super) fn share_item(&mut self, ui: &mut egui::Ui) {
-		let own = self.entry.is_some() && self.offline.source.is_none();
-		if !ui.add_enabled(own, egui::Button::new(tr("Collect with other computers…")))
-			.on_hover_text(tr(
-				"Make this computer the base that others send their records to",
-			))
-			.clicked()
-		{
-			return;
-		}
-		ui.close();
-		if self.save_current() {
-			let name = Path::new(&self.path).file_stem().unwrap_or_default();
-			self.base_setup =
-				Some(SetupDialog::new(&database_name(&name.to_string_lossy())));
-		}
-	}
-
 	pub(super) fn base_setup_window(&mut self, ctx: &egui::Context) {
 		let Some(mut setup) = self.base_setup.take() else { return };
 		let modal = egui::Modal::new(egui::Id::unique("setup-base")).show(ctx, |ui| {
@@ -105,6 +87,10 @@ impl App {
 }
 
 impl SetupDialog {
+	pub fn for_project(name: &str) -> Self {
+		Self::new(&database_name(name))
+	}
+
 	fn new(database: &str) -> Self {
 		SetupDialog {
 			database: database.into(),
@@ -120,7 +106,7 @@ impl SetupDialog {
 
 	fn show(&mut self, ui: &mut egui::Ui) -> Press {
 		ui.set_width(480.0);
-		ui.heading(tr("Collect with other computers"));
+		ui.heading(tr("Use a PostgreSQL server"));
 		ui.add_space(8.0);
 		if let Some(result) = &self.result {
 			return show_result(ui, result);

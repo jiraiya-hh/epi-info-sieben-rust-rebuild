@@ -70,7 +70,7 @@ impl ResultExport {
 					"Save as picture",
 					epi_ui::files::start_dir(""),
 					("PNG image", &["png"]),
-					Some("statcalc-result.png"),
+					Some(&epi_ui::files::dated("statcalc-result", "png")),
 				);
 			}
 		}

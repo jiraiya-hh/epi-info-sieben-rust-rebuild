@@ -68,7 +68,7 @@ pub(super) fn alive(
 	ids: &BTreeSet<String>,
 	lock: bool,
 ) -> Result<BTreeSet<String>, DataError> {
-	let locking = if lock { " FOR SHARE" } else { "" };
+	let locking = if lock { db.locking(" FOR SHARE") } else { "" };
 	let ids: Vec<Val> = ids.iter().cloned().map(Val::Text).collect();
 	let mut alive = BTreeSet::new();
 	for form in forms {

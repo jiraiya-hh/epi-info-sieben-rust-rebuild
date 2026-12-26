@@ -1002,18 +1002,17 @@ Take a local copy,Hacer una copia local,review
 Form only,Solo el formulario,review
 Form and records,Formulario y registros,review
 Choose where to save…,Elegir dónde guardar…,review
-{count} records not sent yet,{count} registros pendientes de envío,review
-Send to the server,Enviar al servidor,review
+Records not sent yet: {count},Registros aún no enviados: {count},review
 Sending hours: {hours},Horario de envío: {hours},review
 {count} records need the base's check,La oficina central debe revisar {count} registros,review
-The server isn't reachable now. Your {count} records are safe on this computer; send them later.,No se puede contactar con el servidor. Sus {count} registros están guardados en este equipo. Envíelos más tarde.,review
-The form changed on the server,El formulario cambió en el servidor,review
+The base isn't reachable now. Your {count} records are safe on this computer; send them later.,No se puede contactar con la base. Sus {count} registros están guardados en este equipo. Envíelos más tarde.,review
+The form changed at the base,El formulario cambió en la base,review
 The local form has changed.,El formulario local ha cambiado.,review
 Records changed since the preview. Preview them again before sending.,Los registros cambiaron desde la vista previa. Revise la vista previa de nuevo antes de enviarlos.,review
-{count} records sent.,{count} registros enviados.,review
+Records sent: {count},Registros enviados: {count},review
 Enter the server password to preview the send.,Introduzca la contraseña del servidor para ver la vista previa del envío.,review
 New: {new} · Changed: {changed} · Conflicts: {conflicts},Nuevos: {new} · Modificados: {changed} · Conflictos: {conflicts},review
-{count} records already received by the server,El servidor ya recibió {count} registros,review
+{count} records already received by the base,La base ya recibió {count} registros,review
 Sending first makes a backup of this project.,Antes del envío se hará una copia de seguridad de este proyecto.,review
 Back up and send,Hacer copia de seguridad y enviar,review
 {count} records from others need checking,Hay {count} registros de otros por revisar,review
@@ -1386,7 +1385,7 @@ Save a file for others,Guardar un archivo para los demás,review
 Connect this computer to the others’ network and open this window again to get its address.,Conecte este equipo a la red de los demás y abra de nuevo esta ventana para obtener su dirección.,review
 This shared project was not set up as a base for other computers.,Este proyecto compartido no se configuró como base para otras computadoras.,review
 Saved: {file}. Send a copy of it to everyone who enters records. They open it in Enter.,Guardado: {file}. Envíe una copia a todos los que ingresan registros. Lo abren en Enter.,review
-"One file for everyone. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server.","Un archivo para todos. Contiene este formulario y el camino a esta base. Lo abren en Enter, ingresan registros y hacen clic en Enviar al servidor.",review
+"One file for everyone. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the base.","Un archivo para todos. Contiene este formulario y el camino a esta base. Lo abren en Enter, ingresan registros y hacen clic en Enviar a la base.",review
 "With the password in the file, nobody has to type it. But whoever has the file can then read this base: send it privately. Leave it empty, and each person types it when sending.","Con la contraseña en el archivo, nadie tiene que escribirla. Pero quien tenga el archivo puede leer esta base: envíelo en privado. Si la deja vacía, cada persona la escribe al enviar.",review
 What is the name of this place?,¿Cómo se llama este lugar?,review
 The base sees this name on the records you send. You type it once.,La base ve este nombre en los registros que envía. Lo escribe una sola vez.,review
@@ -1411,3 +1410,45 @@ They are on this network or in the same Tailscale network,Están en esta red o e
 "The base would leave out these answers: {items}. In Create Forms, add the missing question or column again, then try once more.","La base omitiría estas respuestas: {items}. En Crear formularios, agregue de nuevo la pregunta o columna que falta e inténtelo otra vez.",review
 The table for grid {grid} is missing.,Falta la tabla de la cuadrícula {grid}.,review
 This login cannot send grid rows. Ask the base to choose “Save a file for others…” again. Keep using your own file.,Este usuario no puede enviar filas de cuadrículas. Pida a la base que vuelva a elegir «Guardar un archivo para los demás…». Siga usando su propio archivo.,review
+Send records to a base,Enviar registros a una base,review
+"Did the base give you a key? Take its form, enter records on this computer, also without internet, and send them later.","¿La base le dio una clave? Tome su formulario, ingrese registros en esta computadora, también sin internet, y envíelos más tarde.",review
+Open a shared project on a server (PostgreSQL),Abrir un proyecto compartido en un servidor (PostgreSQL),review
+Send to the base,Enviar a la base,review
+"The base was not found. Is the project open there and receiving, and do both computers have internet?","No se encontró la base. ¿El proyecto está abierto allí y recibiendo, y ambas computadoras tienen internet?",review
+Use a PostgreSQL server,Usar un servidor PostgreSQL,review
+Use a PostgreSQL server…,Usar un servidor PostgreSQL…,review
+Working with the base…,Trabajando con la base…,review
+Others enter records on their own computers and send them here,Los demás ingresan registros en sus computadoras y los envían aquí,review
+"Receiving from other computers. Records so far: {n}","Recibiendo de otras computadoras. Registros hasta ahora: {n}",review
+Records came in from another computer,Llegaron registros de otra computadora,review
+"Others enter records on their own computers, also without internet, and send them to this project when they can. You give them a key.","Los demás ingresan registros en sus computadoras, también sin internet, y los envían a este proyecto cuando pueden. Usted les da una clave.",review
+"Many people at the same time, all day?","¿Muchas personas a la vez, todo el día?",review
+Then a PostgreSQL server at the base is better. Someone who knows servers should set it up.,Entonces es mejor un servidor PostgreSQL en la base. Debe configurarlo alguien que conozca servidores.,review
+{form} was taken by another computer,Otra computadora tomó {form},review
+"{place}: {new} new, {changed} changed, {check} to check","{place}: {new} nuevos, {changed} cambiados, {check} por revisar",review
+1. Copy this key and send it privately to the others. Whoever has it can take the forms and send records here.,1. Copie esta clave y envíela en privado a los demás. Quien la tenga puede tomar los formularios y enviar registros aquí.,review
+Copy the key,Copiar la clave,review
+New key,Clave nueva,review
+The old key stops working. Everyone needs the new one before they can send again.,La clave anterior deja de funcionar. Todos necesitan la nueva para volver a enviar.,review
+"2. In Enter on their computer, they choose Connect to a base…, paste the key and take the form.","2. En Enter, en su computadora, eligen Conectar a una base…, pegan la clave y toman el formulario.",review
+"3. They enter records, and click Send to the base when they have internet. This project must be open here then.",3. Ingresan registros y hacen clic en Enviar a la base cuando tienen internet. Este proyecto debe estar abierto aquí en ese momento.,review
+Ready for computers on any network.,Listo para computadoras en cualquier red.,review
+Looking for the internet… Computers on this network can send already.,Buscando internet… Las computadoras en esta red ya pueden enviar.,review
+"The records are encrypted on the way. If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Los registros van cifrados. Si no hay camino directo, pasan, aún cifrados, por un relé público del proyecto iroh.",review
+Close this window,Cerrar esta ventana,review
+Connect to a base…,Conectar a una base…,review
+Connect to a base,Conectar a una base,review
+Connect,Conectar,review
+"Take a form from another computer with the key it gave you, and send your records there","Tome un formulario de otra computadora con la clave que le dio, y envíe allí sus registros",review
+Paste a new key…,Pegar una clave nueva…,review
+"Your file for this base is {file}. Open it every day to enter records, and click Send to the base when you have internet.",Su archivo para esta base es {file}. Ábralo cada día para ingresar registros y haga clic en Enviar a la base cuando tenga internet.,review
+"This is not a whole key. Copy it again, from sieben- to the end.","Esta clave no está completa. Cópiela de nuevo, desde sieben- hasta el final.",review
+Paste the new key the base gave you. Your records stay as they are.,Pegue la clave nueva que le dio la base. Sus registros quedan como están.,review
+"Paste the key the base gave you. The project must be open there, and both computers need internet or the same network.","Pegue la clave que le dio la base. El proyecto debe estar abierto allí, y ambas computadoras necesitan internet o la misma red.",review
+Take the form and open it,Tomar el formulario y abrirlo,review
+The project at the base has no forms yet.,El proyecto de la base aún no tiene formularios.,review
+"North village, Team 2…","Aldea Norte, Equipo 2…",review
+"This key does not open the project at the base. It may have another project open, or it has made a new key: ask for it.","Esta clave no abre el proyecto de la base. Puede tener otro proyecto abierto, o ha hecho una clave nueva: pídala.",review
+The two computers have different versions of Epi Info Sieben. Install the newest on both.,Las dos computadoras tienen versiones distintas de Epi Info Sieben. Instale la más nueva en ambas.,review
+The project open at the base is itself a copy.,El proyecto abierto en la base es también una copia.,review
+This is too much to send at one time.,Es demasiado para enviarlo de una vez.,review

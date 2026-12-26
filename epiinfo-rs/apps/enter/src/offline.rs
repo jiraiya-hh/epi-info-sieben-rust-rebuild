@@ -1,16 +1,20 @@
+mod asking;
 mod clinic_file;
 mod conflicts;
 
 use super::{record_import, tr, App};
 use crate::clinic_line::ClinicLine;
+use crate::computers::line::OLD_KEY;
 use crate::phone::far::Reach;
 use eframe::egui;
 use epi_data::project::offline::{
-	LocalCopy, OfflineSource, OfflineStatus, SendOutcome, SendPreview,
+	LocalCopy, OfflineSource, OfflineStatus, SendCounts, SendOutcome, SendPreview,
 };
 use epi_data::DataError;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, TryRecvError};
+
+type Outcome<T> = Result<SendOutcome<T>, DataError>;
 
 #[derive(Default)]
 pub struct Offline {
@@ -28,6 +32,8 @@ pub struct Offline {
 	line: Option<ClinicLine>,
 	/// The base is being looked for, and what follows.
 	looking: Option<(Receiver<Result<ClinicLine, String>>, Next)>,
+	/// A question to a base that is reached with a key.
+	asked: Option<asking::Asked>,
 }
 
 /// What waits for the line to the base.
@@ -50,7 +56,14 @@ enum Dialog {
 
 impl Offline {
 	pub fn dialog_open(&self) -> bool {
-		self.dialog.is_some()
+		self.dialog.is_some() || self.asked.is_some()
+	}
+
+	/// Read again how the base is found.
+	pub fn forget_way(&mut self) {
+		self.line_words = None;
+		self.unreachable = false;
+		self.message.clear();
 	}
 
 	fn receive<T>(
@@ -64,7 +77,7 @@ impl Offline {
 			Ok(SendOutcome::Ready(value)) => return Some(value),
 			Ok(SendOutcome::NotReachable) => self.unreachable = true,
 			Ok(SendOutcome::PasswordRequired) => self.dialog = Some(Dialog::Password { update }),
-			Ok(SendOutcome::FormChanged) => self.message = tr("The form changed on the server").into(),
+			Ok(SendOutcome::FormChanged) => self.message = tr("The form changed at the base").into(),
 			Ok(SendOutcome::IncompatibleForm(field)) => self.message = tr("A change to {field} could alter saved answers. Ask the base for help.").replace("{field}", &field),
 			Ok(SendOutcome::LocalFormChanged) => self.message = tr("The local form has changed.").into(),
 			Ok(SendOutcome::PreviewChanged) => self.message =
@@ -122,16 +135,18 @@ impl App {
 			return;
 		}
 		if self.offline.source.is_none() {
+			self.computers_bar(ui);
 			return;
 		}
+		let by_key = self.offline.key().is_some();
 		let count = self.offline.counts.pending;
 		let changed = entry.changed();
 		let looking = self.offline.looking.is_some();
 		ui.horizontal_wrapped(|ui| {
-			ui.label(with_count("{count} records not sent yet", count));
+			ui.label(with_count("Records not sent yet: {count}", count));
 			if ui.add_enabled(
 				!looking && (count != 0 || changed),
-				egui::Button::new(tr("Send to the server")),
+				egui::Button::new(tr("Send to the base")),
 			)
 			.clicked()
 			{
@@ -163,17 +178,24 @@ impl App {
 				ui.label(tr("Looking for the base…"));
 			});
 		} else if self.offline.unreachable && self.offline.line_words.is_some() {
+			if by_key {
+				self.new_key_button(ui);
+			}
 			ui.label(with_count("The base was not found. Does this computer have internet, and is the shared project open and receiving at the base? Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
 		} else if self.offline.unreachable {
-			ui.label(with_count("The server isn't reachable now. Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
+			ui.label(with_count("The base isn't reachable now. Your {count} records are safe on this computer; send them later.", self.offline.counts.pending));
 		} else if !self.offline.message.is_empty() {
 			ui.label(&self.offline.message);
+			if self.offline.message == tr(OLD_KEY) {
+				self.new_key_button(ui);
+			}
 		}
 	}
 
 	/// The open window about working offline, and what follows from its answer.
 	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
 		self.check_line(ctx);
+		self.asking_window(ctx);
 		let Some(mut dialog) = self.offline.dialog.take() else { return };
 		if let Dialog::Conflicts(reports) = &mut dialog {
 			let modal = egui::Modal::new(egui::Id::unique("offline-conflicts"))
@@ -247,6 +269,9 @@ impl App {
 				Dialog::Password { update: false } => self.preview_offline_send(),
 				Dialog::Password { update: true } | Dialog::Update => {
 					self.update_offline_form()
+				}
+				Dialog::Preview(preview) if self.offline.key().is_some() => {
+					self.send_by_key(preview)
 				}
 				Dialog::Preview(preview) => self.apply_offline_send(&preview),
 				Dialog::ClinicFile(file) => self.choose_clinic_file(ctx, file),
@@ -353,11 +378,18 @@ impl App {
 		if self.ask_clinic_name() || !self.save_current() {
 			return;
 		}
+		if self.offline.key().is_some() {
+			return self.ask_base(Next::Preview);
+		}
 		if !self.line_is_ready(Next::Preview) {
 			return;
 		}
 		let Some(entry) = &self.entry else { return };
 		let result = entry.project.preview_send(Some(&self.offline.password));
+		self.show_preview(result);
+	}
+
+	fn show_preview(&mut self, result: Outcome<SendPreview>) {
 		self.refresh_offline();
 		if let Some(preview) = self.offline.receive(result, false) {
 			self.offline.dialog = Some(Dialog::Preview(preview));
@@ -378,26 +410,39 @@ impl App {
 	}
 
 	fn update_offline_form(&mut self) {
-		if !self.save_current() || !self.line_is_ready(Next::Update) {
+		if !self.save_current() {
+			return;
+		}
+		if self.offline.key().is_some() {
+			return self.ask_base(Next::Update);
+		}
+		if !self.line_is_ready(Next::Update) {
 			return;
 		}
 		let backup = record_import::backup_path(
 			&self.backup_dir(),
 			&self.dated_name("before-form-update"),
 		);
-		let Some(entry) = &mut self.entry else { return };
-		let result = entry
-			.project
-			.update_offline_form(Some(&self.offline.password), &backup)
-			.and_then(|outcome| {
-				if outcome == SendOutcome::Ready(true) {
-					entry.reload()?;
-				}
-				Ok(outcome)
-			});
+		let Some(entry) = &self.entry else { return };
+		let result =
+			entry.project.update_offline_form(Some(&self.offline.password), &backup);
 		if backup.is_file() {
 			self.backup_age = Some(Some(0));
 		}
+		let result = self.after_update(result);
+		self.show_updated(result);
+	}
+
+	/// With a new design in the file, read the form again.
+	fn after_update(&mut self, result: Outcome<bool>) -> Outcome<bool> {
+		let outcome = result?;
+		if let (SendOutcome::Ready(true), Some(entry)) = (&outcome, &mut self.entry) {
+			entry.reload()?;
+		}
+		Ok(outcome)
+	}
+
+	fn show_updated(&mut self, result: Outcome<bool>) {
 		self.refresh_offline();
 		if let Some(updated) = self.offline.receive(result, true) {
 			self.offline.message = tr(if updated {
@@ -414,30 +459,38 @@ impl App {
 			&self.backup_dir(),
 			&self.dated_name("before-send"),
 		);
-		let Some(entry) = &mut self.entry else { return };
-		let result = entry
-			.project
-			.send_offline(preview, Some(&self.offline.password), &backup)
-			.and_then(|outcome| {
-				if matches!(&outcome, SendOutcome::Ready(counts) if counts.already_received > 0)
-				{
-					entry.reload()?;
-				}
-				Ok(outcome)
-			});
+		let Some(entry) = &self.entry else { return };
+		let password = Some(self.offline.password.as_str());
+		let result = entry.project.send_offline(preview, password, &backup);
 		if backup.is_file() {
 			self.backup_age = Some(Some(0));
 		}
+		let result = self.after_sending(result);
+		self.show_sent(result);
+	}
+
+	/// What the base decided about a record may have changed it here.
+	fn after_sending(&mut self, result: Outcome<SendCounts>) -> Outcome<SendCounts> {
+		let outcome = result?;
+		let decided = matches!(&outcome, SendOutcome::Ready(counts) if counts.already_received > 0);
+		if let (true, Some(entry)) = (decided, &mut self.entry) {
+			entry.reload()?;
+		}
+		Ok(outcome)
+	}
+
+	fn show_sent(&mut self, result: Outcome<SendCounts>) {
 		self.refresh_offline();
 		if let Some(counts) = self.offline.receive(result, false) {
 			self.offline.message =
-				with_count("{count} records sent.", counts.new + counts.changed);
+				with_count("Records sent: {count}", counts.new + counts.changed);
 		}
 	}
 }
 
-fn offline_error(error: &DataError) -> String {
+pub fn offline_error(error: &DataError) -> String {
 	match error {
+		DataError::ServerNotReachable => tr("The base was not found. Is the project open there and receiving, and do both computers have internet?").into(),
 		DataError::GridTableMissing(grid) => {
 			tr(DataError::GRID_TABLE_MISSING).replace("{grid}", grid)
 		}
@@ -485,7 +538,7 @@ fn password_dialog(
 			"Back up and update",
 		)
 	} else {
-		("Send to the server", "Enter the server password to preview the send.", "Preview")
+		("Send to the base", "Enter the server password to preview the send.", "Preview")
 	};
 	ui.heading(tr(title));
 	ui.label(tr(prompt));
@@ -501,7 +554,7 @@ fn password_dialog(
 }
 
 fn send_dialog(ui: &mut egui::Ui, preview: &SendPreview) -> record_import::Action {
-	ui.heading(tr("Send to the server"));
+	ui.heading(tr("Send to the base"));
 	let counts = preview.counts();
 	ui.strong(tr("New: {new} · Changed: {changed} · Conflicts: {conflicts}")
 		.replace("{new}", &counts.new.to_string())
@@ -509,7 +562,7 @@ fn send_dialog(ui: &mut egui::Ui, preview: &SendPreview) -> record_import::Actio
 		.replace("{conflicts}", &counts.conflicts.to_string()));
 	if counts.already_received != 0 {
 		ui.label(with_count(
-			"{count} records already received by the server",
+			"{count} records already received by the base",
 			counts.already_received,
 		));
 	}

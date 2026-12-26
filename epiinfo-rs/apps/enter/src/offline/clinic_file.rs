@@ -133,7 +133,7 @@ pub(super) fn file_dialog(
 ) -> record_import::Action {
 	ui.heading(tr("Save a file for others"));
 	ui.add_space(8.0);
-	ui.label(tr("One file for everyone. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the server."));
+	ui.label(tr("One file for everyone. It holds this form and the way to this base. They open it in Enter, enter records, and click Send to the base."));
 	ui.add_space(16.0);
 	ui.horizontal(|ui| {
 		ui.label(tr("Password for others"));

@@ -505,7 +505,7 @@ impl App {
 					"Save the map as a picture",
 					epi_ui::files::start_dir(&self.file),
 					epi_ui::files::PICTURE,
-					Some("map.png"),
+					Some(&epi_ui::files::dated("map", "png")),
 				);
 			}
 			if !live.problem.is_empty() {

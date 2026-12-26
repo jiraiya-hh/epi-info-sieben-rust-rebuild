@@ -41,6 +41,7 @@ mod checkcode_window;
 mod clinic;
 mod clinic_line;
 mod clinics;
+mod computers;
 mod design;
 mod dictionary;
 mod ei7_template;
@@ -60,6 +61,7 @@ mod recovery;
 mod templates;
 use design::{Action, Ask, Designer};
 use model::{Entry, Position};
+use offline::offline_error as offline_text;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -154,6 +156,8 @@ struct App {
 	/// A shared project on a PostgreSQL server: the connect form.
 	server: Server,
 	base_setup: Option<base_setup::SetupDialog>,
+	/// Collecting with other computers, at the base and at the others.
+	computers: computers::base::Computers,
 	/// The shown record's ID and who saved it first.
 	sender: Option<(String, String)>,
 	/// The base receives from clinics on other networks while this is here.
@@ -374,6 +378,7 @@ impl App {
 				..Default::default()
 			},
 			base_setup: None,
+			computers: Default::default(),
 			sender: None,
 			clinics: None,
 			clinics_asked: None,
@@ -735,6 +740,21 @@ impl eframe::App for App {
 }
 
 impl App {
+	/// The windows over the form, each only while it is open.
+	fn windows(&mut self, ctx: &egui::Context) {
+		self.confirm_window(ctx);
+		self.leave_window(ctx);
+		self.notice_window(ctx);
+		self.merge_window(ctx);
+		self.record_import_window(ctx);
+		self.offline_window(ctx);
+		self.base_setup_window(ctx);
+		self.computers_window(ctx);
+		self.join_window(ctx);
+		self.package_export_window(ctx);
+		self.phones_window(ctx);
+	}
+
 	/// One frame of the window, without eframe's frame (tests drive it).
 	fn frame_body(&mut self, ui: &mut egui::Ui) {
 		let ctx = ui.ctx().clone();
@@ -754,6 +774,7 @@ impl App {
 		let message_open = !self.cc_dialogs.is_empty()
 			|| self.record_import.is_some()
 			|| self.offline.dialog_open()
+			|| self.computers.joining.is_some()
 			|| self.base_setup.is_some();
 		if message_open {
 			ui.disable();
@@ -804,15 +825,7 @@ impl App {
 				Ask::DeleteForm(f) => Confirm::Form(f),
 			});
 		}
-		self.confirm_window(&ctx);
-		self.leave_window(&ctx);
-		self.notice_window(&ctx);
-		self.merge_window(&ctx);
-		self.record_import_window(&ctx);
-		self.offline_window(&ctx);
-		self.base_setup_window(&ctx);
-		self.package_export_window(&ctx);
-		self.phones_window(&ctx);
+		self.windows(&ctx);
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
 				.resizable(true)

@@ -212,7 +212,7 @@ impl App {
 			package_export::Action::KeepOpen => {}
 			package_export::Action::Cancel => self.package_export = None,
 			package_export::Action::Save => {
-				let name = format!("{}.edp7", entry.form.name);
+				let name = epi_ui::files::dated(&entry.form.name, "edp7");
 				let start = epi_ui::files::start_dir(&self.path);
 				let title = "Save the data package";
 				self.files.show(

@@ -57,7 +57,7 @@ fn read_batch(
 	params: &[Val],
 	lock: bool,
 ) -> Result<Records, DataError> {
-	let locking = if lock { " FOR UPDATE" } else { "" };
+	let locking = if lock { db.locking(" FOR UPDATE") } else { "" };
 	let rows = db.rows(
 		&format!(
 			"SELECT GlobalRecordId, COALESCE(RECSTATUS, 1), LastSaveTime, NULLIF(FKEY, '') FROM {} \
@@ -172,7 +172,7 @@ pub(super) fn same_cells(a: &[GridRow], b: &[GridRow]) -> bool {
 	a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.cells == b.cells)
 }
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct LogEntry {
 	pub(super) agreed: Option<Record>,
 	pub(super) attempted: Option<Record>,
@@ -180,7 +180,7 @@ pub(super) struct LogEntry {
 	pub(super) batch: Option<String>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Pending {
 	pub(super) form: String,
 	pub(super) id: String,

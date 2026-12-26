@@ -3,10 +3,11 @@
 //! an address. Each connection ODK Collect makes on the phone comes out here
 //! and goes to the same server as over the Wi-Fi. The other end:
 //! phone-helper/. Clinics' computers come the same way, on a line of their
-//! own: clinic_line.rs.
+//! own: clinic_line.rs and computers/line.rs.
 
 use super::server::Done;
 use crate::clinic_line::{self, Gate};
+use crate::computers::line::{self, Door};
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, SecretKey, Watcher};
@@ -99,6 +100,8 @@ pub enum Leads {
 	Phones(SocketAddr),
 	/// To the base's PostgreSQL.
 	Clinics(Gate),
+	/// To the project that is open here.
+	Computers(Door),
 }
 
 /// The open line; dropping it closes it.
@@ -117,9 +120,10 @@ impl Far {
 			.build()
 			.map_err(|e| e.to_string())?;
 		let guests = Arc::new(AtomicUsize::new(0));
-		let line = match leads {
+		let protocol = match leads {
 			Leads::Phones(_) => LINE,
 			Leads::Clinics(_) => clinic_line::LINE,
+			Leads::Computers(_) => line::LINE,
 		};
 		let lead = Lead { leads, guests: guests.clone() };
 		let router = runtime.block_on(async {
@@ -133,7 +137,9 @@ impl Far {
 				.map_err(|e| {
 					format!("Nobody can come in from other networks: {e}")
 				})?;
-			Ok::<Router, String>(Router::builder(endpoint).accept(line, lead).spawn())
+			Ok::<Router, String>(
+				Router::builder(endpoint).accept(protocol, lead).spawn(),
+			)
 		})?;
 		Ok(Far { runtime, router, guests })
 	}
@@ -184,6 +190,9 @@ impl ProtocolHandler for Lead {
 				Leads::Phones(server) => tokio::spawn(lead(*server, send, recv)),
 				Leads::Clinics(gate) => {
 					tokio::spawn(gate.clone().admit(send, recv))
+				}
+				Leads::Computers(door) => {
+					tokio::spawn(door.clone().admit(send, recv))
 				}
 			};
 		}

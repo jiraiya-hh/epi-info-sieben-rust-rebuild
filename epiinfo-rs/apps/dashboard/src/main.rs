@@ -559,8 +559,9 @@ impl App {
 		let p = epi_data::resolve(
 			&std::env::current_dir().unwrap_or_default(),
 			self.file.trim(),
-		)
-		.with_extension("html");
+		);
+		let stem = p.file_stem().unwrap_or_default().to_string_lossy();
+		let p = p.with_file_name(epi_ui::files::dated(&stem, "html"));
 		let Some(r) = &self.results else {
 			self.status = "Nothing to save yet.".into();
 			return;

@@ -21,7 +21,7 @@ answers are pending. Check server `LastSaveTime` when present and always compare
 typed answers and status. Times can be blank or equal, and deletes change
 `RECSTATUS` to `0` without updating the time.
 
-**Send to the server.** Show “12 records not sent yet” on open. Reuse the
+**Send to the base.** Show “Records not sent yet: 12” on open. Reuse the
 preview and dated SQLite backup flow in `record_import.rs`. Show new, changed
 and conflicting records. **Back up and send** backs up the local file first.
 
@@ -48,7 +48,7 @@ If any saved answers would be lost or reinterpreted, keep the old copy and ask
 for help. Save the new fingerprint with the update.
 
 **When the server is off.** Keep the count visible and show a notice without a
-dialog. “The server isn't reachable now. Your 12 records are safe on this computer;
+dialog. “The base isn't reachable now. Your 12 records are safe on this computer;
 send them later.” Show the base's optional sending hours next to Send as a note.
 
 **Limits.** No offline deletes and restores. Leave server deletions in place.
@@ -97,3 +97,11 @@ phones. The base leads each connection to its own PostgreSQL on 127.0.0.1, but
 first reads PostgreSQL's opening message: only the clinic login and the shared
 database pass. Enter does not receive where `pg_hba.conf` says `trust`. The
 clinic file holds the base's public key (`SiebenOfflineLine`).
+
+**Without a server.** The base can be a plain project file. Its Enter answers
+questions over an encrypted iroh line (`apps/enter/src/computers`): which forms
+there are, a copy of one, what a send would do, and the send itself. The rules
+are the ones above; `crates/epi-data/src/project/offline/line.rs` asks and
+answers them, and both sides use the same comparison code. The key holds the
+base's address and a pass word; the copy keeps it, and a new key at the base
+shuts the old one out.
