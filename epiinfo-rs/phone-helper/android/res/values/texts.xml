@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<string name="app">Sieben Link</string>
+	<string name="app">EpiInfoSieben Link</string>
 	<string name="what">Leads ODK Collect to the computer that receives your records.</string>
 	<string name="starting">Starting…</string>
-	<string name="is_on">Sieben Link is on</string>
-	<string name="is_off">Sieben Link is off. ODK Collect cannot send now.</string>
+	<string name="is_on">EpiInfoSieben Link is on</string>
+	<string name="is_off">EpiInfoSieben Link is off. ODK Collect cannot send now.</string>
 	<string name="send_now">ODK Collect can send. Turn off when you have finished.</string>
 	<string name="turn_off">Turn off</string>
 	<string name="turn_on">Turn on</string>
@@ -12,13 +12,13 @@
 	<string name="scan">Photograph the code</string>
 	<string name="choose">Choose a picture of the code</string>
 	<string name="paste">Paste the code as text</string>
-	<string name="steps">In ODK Collect, add a project with the same code. If you got it in a message, save the picture and choose Import QR code there. Collect without the internet; to send, open Sieben Link first.</string>
+	<string name="steps">In ODK Collect, add a project with the same code. If you got it in a message, save the picture and choose Import QR code there. Collect without the internet; to send, open EpiInfoSieben Link first.</string>
 	<string name="collect">Open ODK Collect</string>
 	<string name="receiving_direct">Receiving. You can send from ODK Collect now.</string>
 	<string name="receiving_relay">Receiving, through a relay. You can send from ODK Collect now.</string>
 	<string name="not_receiving">Not found. Does this phone have internet, and is the computer receiving? Your records stay in ODK Collect.</string>
 	<string name="looking">Looking for the computer…</string>
-	<string name="forget">Remove %1$s from Sieben Link? Records in ODK Collect stay, but cannot be sent until you add the code again.</string>
+	<string name="forget">Remove %1$s from EpiInfoSieben Link? Records in ODK Collect stay, but cannot be sent until you add the code again.</string>
 	<string name="remove">Remove</string>
 	<string name="done">Done</string>
 	<string name="no_code">No code found in this picture. Hold the phone closer and straight.</string>

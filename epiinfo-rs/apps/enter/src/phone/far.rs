@@ -1,4 +1,4 @@
-//! Phones on other networks: the helper app Sieben Link on the phone opens
+//! Phones on other networks: the helper app EpiInfoSieben Link on the phone opens
 //! an encrypted line to this computer (iroh), known by its key and not by
 //! an address. Each connection ODK Collect makes on the phone comes out here
 //! and goes to the same server as over the Wi-Fi. The other end:

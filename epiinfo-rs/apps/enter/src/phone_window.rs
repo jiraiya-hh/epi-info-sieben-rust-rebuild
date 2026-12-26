@@ -328,11 +328,11 @@ impl Phones {
 		ui.radio_value(
 			&mut self.settings.far,
 			true,
-			tr("Phones send from anywhere, with the helper app Sieben Link (on trial)"),
+			tr("Phones send from anywhere, with the helper app EpiInfoSieben Link (on trial)"),
 		);
 		ui.add_space(8.0);
 		if self.settings.far {
-			ui.label(tr("Each phone needs two apps: ODK Collect and Sieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving."));
+			ui.label(tr("Each phone needs two apps: ODK Collect and EpiInfoSieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving."));
 			ui.add_space(4.0);
 			ui.weak(tr("If there is no direct way, they pass, still encrypted, through a public relay of the iroh project."));
 		} else {
@@ -533,9 +533,9 @@ fn foot_ui(ui: &mut egui::Ui, running: bool) -> Press {
 fn far_steps(ui: &mut egui::Ui) {
 	for step in [
 		tr("1. Send this code to the phones, or let them scan it. Whoever has it can send records here: share it privately."),
-		tr("2. On the phone, open Sieben Link and add the code."),
+		tr("2. On the phone, open EpiInfoSieben Link and add the code."),
 		tr("3. In ODK Collect, add a project with the same code and download the form."),
-		tr("4. Collect without a network. Later, turn on the internet and Sieben Link, ask that this window is receiving, and send."),
+		tr("4. Collect without a network. Later, turn on the internet and EpiInfoSieben Link, ask that this window is receiving, and send."),
 	] {
 		ui.label(step);
 		ui.add_space(4.0);

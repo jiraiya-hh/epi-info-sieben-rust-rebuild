@@ -1,4 +1,4 @@
-package org.sieben.link;
+package io.github.jiraiya_hh.epiinfosieben.link;
 
 import android.content.ContentResolver;
 import android.graphics.Bitmap;

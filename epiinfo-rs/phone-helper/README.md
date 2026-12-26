@@ -1,7 +1,7 @@
-# Sieben Link
+# EpiInfoSieben Link
 
 A small Android app beside ODK Collect. Collect sends to an address inside the
-phone, `http://127.0.0.1:PORT`; Sieben Link leads that, encrypted, to the
+phone, `http://127.0.0.1:PORT`; EpiInfoSieben Link leads that, encrypted, to the
 computer named in the code from Enter. How to use it: [docs/phones.md](../docs/phones.md).
 
 **On trial: use made-up records only.**

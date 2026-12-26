@@ -1,4 +1,4 @@
-package org.sieben.link;
+package io.github.jiraiya_hh.epiinfosieben.link;
 
 import android.Manifest;
 import android.app.Activity;

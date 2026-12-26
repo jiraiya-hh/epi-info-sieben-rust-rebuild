@@ -50,21 +50,21 @@ The window lists what applies to the form at hand.
 | A place with poor internet | Its laptop has a local copy (**Take a local copy**). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
 | Phones with internet, no laptop near | Tailscale on the phone and on the base computer. Choose the Tailscale address when starting. Encrypted on the way; the base computer must be on and receiving |
 
-## From anywhere, with Sieben Link (on trial)
+## From anywhere, with EpiInfoSieben Link (on trial)
 
 A second way for phones with internet and no laptop near, without accounts.
-The small helper app **Sieben Link** runs on the phone beside ODK Collect.
+The small helper app **EpiInfoSieben Link** runs on the phone beside ODK Collect.
 
-    ODK Collect ──► Sieben Link ══ encrypted (iroh) ══► Enter ──► the open project
+    ODK Collect ──► EpiInfoSieben Link ══ encrypted (iroh) ══► Enter ──► the open project
         on the phone                                   on the base computer
 
 1. In Enter, choose **Phones send from anywhere**, then **Start receiving**.
    Send the code to the phones with **Save the code as a picture…**, privately:
    whoever has it can send records.
-2. On the phone, add the code in Sieben Link, then add a project with the same
+2. On the phone, add the code in EpiInfoSieben Link, then add a project with the same
    code in ODK Collect. Download the form.
 3. Collect without a network.
-4. Later: internet on, Sieben Link on, Enter receiving. Send from ODK Collect.
+4. Later: internet on, EpiInfoSieben Link on, Enter receiving. Send from ODK Collect.
 
 - The code names the computer by its key, so it goes on working when the
   computer changes networks. One phone can keep the codes of several computers.

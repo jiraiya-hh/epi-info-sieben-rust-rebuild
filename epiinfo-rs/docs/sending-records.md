@@ -151,7 +151,7 @@ never a public one.
 ## 4. Phones from anywhere (on trial)
 
 The phone can be in another town. It needs two apps: **ODK Collect**, which
-collects, and **Sieben Link**, which finds your computer. There is no account
+collects, and **EpiInfoSieben Link**, which finds your computer. There is no account
 to make, and the records are encrypted on the way.
 
 This way is new. It has worked on one phone, with a small form. We have not
@@ -160,7 +160,7 @@ yet tried it with photos. Test it with your own form first.
 **At the computer**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Phones send from anywhere, with the helper app Sieben Link (on
+2. Choose **Phones send from anywhere, with the helper app EpiInfoSieben Link (on
    trial)**. Click **Start receiving**.
 3. Let the phone scan the code. If the phone is far away, click **Save the code
    as a picture…** and send the picture privately. Whoever has the code can
@@ -171,7 +171,7 @@ yet tried it with photos. Test it with your own form first.
 1. Download `sieben-link.apk` from the
    [releases page](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest)
    and open it. Android asks if you allow this: the app is not in a store.
-2. Open Sieben Link. Tap **Photograph the code**, or **Choose a picture of the
+2. Open EpiInfoSieben Link. Tap **Photograph the code**, or **Choose a picture of the
    code**.
 3. Wait until it says **Receiving**.
 4. In ODK Collect, add a project with the same code. Download the form.
@@ -181,8 +181,8 @@ Both apps need the code. It is the same one.
 **To send**
 
 1. Ask the base to click **Start receiving**.
-2. Turn on the phone's internet. Open Sieben Link and wait for **Receiving**.
-3. Send from ODK Collect. Then turn Sieben Link off.
+2. Turn on the phone's internet. Open EpiInfoSieben Link and wait for **Receiving**.
+3. Send from ODK Collect. Then turn EpiInfoSieben Link off.
 
 You do not scan again, even if the computer moves to another network.
 
@@ -280,7 +280,7 @@ and the password, to type under **Open a shared project on a server
 | The phone cannot connect on the Wi-Fi | Check that both are on the same Wi-Fi. If they are, turn on the computer's hotspot and join that. |
 | Windows asks if Enter may use the network | Allow private networks. |
 | Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
-| Sieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
+| EpiInfoSieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
 | Enter says **The base was not found** | Keep entering records. Check the internet. Ask the base to open the project and look if it is receiving. Then send again. |
 | Enter says **This key does not open the project at the base** | Ask the base to open the right project. If it made a new key, ask for it. Click **Paste a new key…**. Your records stay. |

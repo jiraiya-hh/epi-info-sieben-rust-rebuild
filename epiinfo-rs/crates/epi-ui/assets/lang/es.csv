@@ -1328,13 +1328,13 @@ Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: us
 "Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer.","Los teléfonos rellenan este formulario con la aplicación gratuita ODK Collect, también sin red. Después envían los registros a esta computadora.",review
 phone {id},teléfono {id},review
 Phones come back to this Wi-Fi,Los teléfonos vuelven a esta red Wi-Fi,review
-"Phones send from anywhere, with the helper app Sieben Link (on trial)","Los teléfonos envían desde cualquier lugar, con la aplicación auxiliar Sieben Link (en prueba)",review
-"Each phone needs two apps: ODK Collect and Sieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving.","Cada teléfono necesita dos aplicaciones: ODK Collect y Sieben Link. Los registros van cifrados. Mientras un teléfono toma el formulario o envía, tanto él como esta computadora necesitan internet, y esta ventana debe estar recibiendo.",review
+"Phones send from anywhere, with the helper app EpiInfoSieben Link (on trial)","Los teléfonos envían desde cualquier lugar, con la aplicación auxiliar EpiInfoSieben Link (en prueba)",review
+"Each phone needs two apps: ODK Collect and EpiInfoSieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving.","Cada teléfono necesita dos aplicaciones: ODK Collect y EpiInfoSieben Link. Los registros van cifrados. Mientras un teléfono toma el formulario o envía, tanto él como esta computadora necesitan internet, y esta ventana debe estar recibiendo.",review
 "If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Si no hay un camino directo, pasan, todavía cifrados, por un repetidor público del proyecto iroh.",review
 "1. Send this code to the phones, or let them scan it. Whoever has it can send records here: share it privately.","1. Envíe este código a los teléfonos, o deje que lo escaneen. Quien lo tenga puede enviar registros aquí: compártalo en privado.",review
-"2. On the phone, open Sieben Link and add the code.","2. En el teléfono, abra Sieben Link y agregue el código.",review
+"2. On the phone, open EpiInfoSieben Link and add the code.","2. En el teléfono, abra EpiInfoSieben Link y agregue el código.",review
 "3. In ODK Collect, add a project with the same code and download the form.","3. En ODK Collect, agregue un proyecto con el mismo código y descargue el formulario.",review
-"4. Collect without a network. Later, turn on the internet and Sieben Link, ask that this window is receiving, and send.","4. Recoja datos sin red. Después, active internet y Sieben Link, pregunte si esta ventana está recibiendo, y envíe.",review
+"4. Collect without a network. Later, turn on the internet and EpiInfoSieben Link, ask that this window is receiving, and send.","4. Recoja datos sin red. Después, active internet y EpiInfoSieben Link, pregunte si esta ventana está recibiendo, y envíe.",review
 Ready for phones on any network. Connected now: {n},Lista para teléfonos en cualquier red. Conectados ahora: {n},review
 Looking for the internet: only phones on this Wi-Fi can send now,Buscando internet: por ahora solo pueden enviar los teléfonos en esta red Wi-Fi,review
 Save the code as a picture…,Guardar el código como imagen…,review

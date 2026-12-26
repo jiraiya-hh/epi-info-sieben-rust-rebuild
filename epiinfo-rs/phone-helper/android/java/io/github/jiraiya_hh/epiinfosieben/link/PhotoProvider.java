@@ -1,4 +1,4 @@
-package org.sieben.link;
+package io.github.jiraiya_hh.epiinfosieben.link;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -11,7 +11,7 @@ import java.io.FileNotFoundException;
 
 /** One place in this app where the camera app may put one photo. */
 public class PhotoProvider extends ContentProvider {
-	static final Uri PHOTO = Uri.parse("content://org.sieben.link.photo/code.jpg");
+	static final Uri PHOTO = Uri.parse("content://io.github.jiraiya_hh.epiinfosieben.link.photo/code.jpg");
 
 	static File file(Context context) {
 		return new File(context.getCacheDir(), "code.jpg");

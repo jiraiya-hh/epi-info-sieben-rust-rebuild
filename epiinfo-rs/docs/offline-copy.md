@@ -92,7 +92,7 @@ the next send takes it in. The fingerprint covers the family. For one form alone
 it is as before, because clinics hold copies: a test pins it.
 
 **From any network (26 December 2026, on trial).** `apps/enter/src/clinic_line.rs`
-opens an iroh line from the clinic's Enter to the base's, as Sieben Link does for
+opens an iroh line from the clinic's Enter to the base's, as EpiInfoSieben Link does for
 phones. The base leads each connection to its own PostgreSQL on 127.0.0.1, but
 first reads PostgreSQL's opening message: only the clinic login and the shared
 database pass. Enter does not receive where `pg_hba.conf` says `trust`. The

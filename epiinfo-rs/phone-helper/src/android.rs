@@ -96,7 +96,7 @@ fn start(env: &mut JNIEnv, context: &JObject, file: &JString) -> Result<(), Stri
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_start<'a>(
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_start<'a>(
 	mut env: JNIEnv<'a>,
 	_: JClass<'a>,
 	context: JObject<'a>,
@@ -107,19 +107,19 @@ extern "system" fn Java_org_sieben_link_Native_start<'a>(
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_stop(_: JNIEnv, _: JClass) {
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_stop(_: JNIEnv, _: JClass) {
 	*link() = None;
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_add<'a>(
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_add<'a>(
 	mut env: JNIEnv<'a>,
 	_: JClass<'a>,
 	text: JString<'a>,
 ) -> JString<'a> {
 	let result = read(&mut env, &text).and_then(|text| Base::read(&text)).and_then(|base| {
 		let place = link();
-		let (link, file) = place.as_ref().ok_or("Sieben Link is turned off")?;
+		let (link, file) = place.as_ref().ok_or("EpiInfoSieben Link is turned off")?;
 		let added = link.add(base);
 		link.try_all();
 		save(link, file).and(added)
@@ -128,7 +128,7 @@ extern "system" fn Java_org_sieben_link_Native_add<'a>(
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_remove<'a>(
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_remove<'a>(
 	mut env: JNIEnv<'a>,
 	_: JClass<'a>,
 	key: JString<'a>,
@@ -138,14 +138,14 @@ extern "system" fn Java_org_sieben_link_Native_remove<'a>(
 			link.remove(&key);
 			save(link, file)
 		}
-		None => Err("Sieben Link is turned off".into()),
+		None => Err("EpiInfoSieben Link is turned off".into()),
 	});
 	told(&env, result)
 }
 
 /// The text of a code in a grey picture; empty when there is none.
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_picture<'a>(
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_picture<'a>(
 	env: JNIEnv<'a>,
 	_: JClass<'a>,
 	grey: JByteArray<'a>,
@@ -157,7 +157,7 @@ extern "system" fn Java_org_sieben_link_Native_picture<'a>(
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_state<'a>(
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_state<'a>(
 	env: JNIEnv<'a>,
 	_: JClass<'a>,
 ) -> JString<'a> {
@@ -166,14 +166,14 @@ extern "system" fn Java_org_sieben_link_Native_state<'a>(
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_tryAll(_: JNIEnv, _: JClass) {
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_tryAll(_: JNIEnv, _: JClass) {
 	if let Some((link, _)) = link().as_ref() {
 		link.try_all();
 	}
 }
 
 #[no_mangle]
-extern "system" fn Java_org_sieben_link_Native_networkChanged(_: JNIEnv, _: JClass) {
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_networkChanged(_: JNIEnv, _: JClass) {
 	if let Some((link, _)) = link().as_ref() {
 		link.network_changed();
 	}

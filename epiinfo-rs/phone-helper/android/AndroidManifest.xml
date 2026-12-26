@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.sieben.link"
-	android:versionCode="2" android:versionName="0.1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.jiraiya_hh.epiinfosieben.link"
+	android:versionCode="3" android:versionName="0.1.2">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -28,6 +28,6 @@
 		<service android:name=".LinkService" android:exported="false"
 			android:foregroundServiceType="dataSync" />
 		<provider android:name=".PhotoProvider" android:exported="false"
-			android:authorities="org.sieben.link.photo" android:grantUriPermissions="true" />
+			android:authorities="io.github.jiraiya_hh.epiinfosieben.link.photo" android:grantUriPermissions="true" />
 	</application>
 </manifest>
