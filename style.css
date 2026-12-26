@@ -109,6 +109,8 @@ h2 + .grid { margin-top: 24px; }
 .dl { text-decoration: none; color: var(--ink); position: relative; transition: border-color .15s; }
 .dl:hover { border-color: var(--blue); }
 .dl p { margin-top: 4px; }
+.phone { margin: 40px 0 6px; font-size: 1.25rem; }
+.phone + p { margin: 0 0 16px; }
 .dl .small { font-size: .88rem; margin-top: 8px; }
 .dl .size { position: absolute; top: 20px; right: 22px; font-size: .85rem; color: var(--ink2); }
 .u { text-decoration: underline; }
