@@ -47,9 +47,16 @@ fn file(copy: &Project) -> Vec<u8> {
 	std::fs::read(to.path()).unwrap()
 }
 
+fn open(base: &Project, file: &[u8]) -> Result<RecordsFile, DataError> {
+	match base.open_locked_file(file)? {
+		Opened::Records(records) => Ok(*records),
+		Opened::Phone(_) => panic!("a phone's file"),
+	}
+}
+
 /// Open and add, as the base does with two clicks.
 fn add(base: &Project, file: &[u8]) -> Result<(SendCounts, Vec<u8>), DataError> {
-	let records = base.open_records_file(file)?;
+	let records = open(base, file)?;
 	let preview = base.preview_records_file(&records)?;
 	let receipt = base.take_records_file(&records, &preview)?.expect("nothing changed");
 	Ok((preview.counts, receipt))
@@ -208,10 +215,10 @@ fn a_copy_is_known_by_its_word() {
 	let base = base(&dir);
 	let mut north = copy(&base, &dir, "North");
 	save(&mut north, None, "a");
-	let records = base.open_records_file(&file(&north)).unwrap();
+	let records = open(&base, &file(&north)).unwrap();
 	assert!(base.preview_records_file(&records).unwrap().first);
 	add(&base, &file(&north)).unwrap();
-	let records = base.open_records_file(&file(&north)).unwrap();
+	let records = open(&base, &file(&north)).unwrap();
 	assert!(!base.preview_records_file(&records).unwrap().first);
 
 	let mut false_north = copy(&base, &dir, "False");
@@ -282,7 +289,7 @@ fn nothing_is_added_that_was_not_shown() {
 	let id = save(&mut north, None, "a");
 	add(&base, &file(&north)).unwrap();
 	save(&mut north, Some(&id), "b");
-	let records = base.open_records_file(&file(&north)).unwrap();
+	let records = open(&base, &file(&north)).unwrap();
 	let preview = base.preview_records_file(&records).unwrap();
 	save(&mut base, Some(&id), "c");
 	assert!(base.take_records_file(&records, &preview).unwrap().is_none());
@@ -335,7 +342,7 @@ fn records_of_an_older_form_are_combined() {
 	save(&mut north, Some(&id), "2");
 	let late = save(&mut north, None, "late");
 	let sent = file(&north);
-	let records = base.open_records_file(&sent).unwrap();
+	let records = open(&base, &sent).unwrap();
 	assert!(base.preview_records_file(&records).unwrap().older_form);
 	let (counts, receipt) = add(&base, &sent).unwrap();
 	assert_eq!(counts, SendCounts { new: 1, changed: 1, ..Default::default() });
@@ -389,7 +396,7 @@ fn an_answer_without_a_place_is_named_and_nothing_is_added() {
 	// one that nobody answered is no loss
 	let id = village(&base);
 	base.delete_field(&base.form("Cases").unwrap(), id).unwrap();
-	let records = base.open_records_file(&sent).unwrap();
+	let records = open(&base, &sent).unwrap();
 	assert_eq!(base.preview_records_file(&records).unwrap().counts, new(1));
 	let id = base.form("Cases").unwrap().field("Answer").unwrap().field_id;
 	base.delete_field(&base.form("Cases").unwrap(), id).unwrap();
@@ -486,4 +493,40 @@ fn make_the_files_of_this_version() {
 	base.db.batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE)").unwrap();
 	drop(base);
 	std::fs::copy(dir.path().join("base.db"), data.join("base.db")).unwrap();
+}
+
+/// Each receipt names all records that came from the phone, so one that is
+/// lost does no harm; and nobody else is told of them.
+#[test]
+fn a_phones_receipt_names_all_its_records() {
+	use epi_phone::locked;
+	use epi_phone::packet::{PhoneFile, PhoneReceipt, VERSION};
+	let dir = tempfile::tempdir().unwrap();
+	let base = base(&dir);
+	let key = locked::new_key();
+	let phone = |sender: &str| PhoneFile {
+		version: VERSION,
+		form: "sieben_x_1".into(),
+		sender: sender.into(),
+		name: "North".into(),
+		reply_to: locked::public(&key).unwrap(),
+		records: Vec::new(),
+	};
+	let sent = phone("a").lock(&base.file_lock().unwrap()).unwrap();
+	let Opened::Phone(file) = base.open_locked_file(&sent).unwrap() else { panic!() };
+	assert!(!base.knows_phone("a").unwrap());
+	base.phone_receipt(&file, &["1".into(), "2".into()]).unwrap();
+	assert!(base.knows_phone("a").unwrap());
+	let ids = |sender: &str, saved: &[String]| {
+		let receipt = base.phone_receipt(&phone(sender), saved).unwrap();
+		let mut ids = locked::unlock::<PhoneReceipt>(&receipt, &key).unwrap().ids;
+		ids.sort();
+		ids
+	};
+	assert_eq!(ids("a", &["2".into(), "3".into()]), ["1", "2", "3"]);
+	assert_eq!(ids("b", &[]), Vec::<String>::new());
+	let newer = PhoneFile { version: VERSION + 1, ..phone("a") };
+	let newer = newer.lock(&base.file_lock().unwrap()).unwrap();
+	let why = base.open_locked_file(&newer).err().unwrap().to_string();
+	assert!(why.contains("newer"), "{why}");
 }

@@ -972,6 +972,8 @@ struct Args {
 	/// `--preview-to OUT.html`: write the page's browser preview and stop.
 	preview_to: Option<String>,
 	preview_import: Option<String>,
+	/// `--received FILE`: a file from others, opened as from the Share menu.
+	received: Option<String>,
 	/// `--find NAME=VALUE`: Find open with this search.
 	find: Option<String>,
 	/// `--pin LAT,LON`: the pin picker there with the street map.
@@ -998,6 +1000,7 @@ impl Args {
 				"--format" => o.format = args.next(),
 				"--preview-to" => o.preview_to = args.next(),
 				"--preview-import" => o.preview_import = args.next(),
+				"--received" => o.received = args.next(),
 				"--find" => o.find = args.next(),
 				"--pin" => o.pin = args.next(),
 				"--import" => o.import = args.next(),
@@ -1044,6 +1047,9 @@ impl Args {
 			if let Some(phones) = &mut app.phones {
 				phones.start_now = self.receive;
 			}
+		}
+		if let Some(file) = &self.received {
+			app.open_received(Path::new(file));
 		}
 		screenshot_state(
 			&mut app,

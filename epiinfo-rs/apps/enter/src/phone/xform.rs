@@ -1,10 +1,12 @@
 //! A Sieben form as a form for ODK Collect (an ODK XForm).
 
 use super::expr::{node, path, quoted};
+use super::receive::form_id;
 use super::rules::{self, Behaviour, Plan};
 use crate::model::{matching, page_blocks};
 use epi_data::project::{comment_code, FieldDef, FieldType, Form, Rule, RuleKind};
 use epi_data::Date;
+use epi_phone::http::escaped;
 use epi_ui::lang::tr;
 use md5::Digest;
 
@@ -17,23 +19,6 @@ pub struct PhoneForm {
 	pub xml: String,
 	/// What the phone does not do, for the person to read.
 	pub left_out: Vec<String>,
-}
-
-/// `text` inside XML: as text or in a quoted attribute.
-pub fn escaped(text: &str) -> String {
-	let mut out = String::with_capacity(text.len());
-	for c in text.chars() {
-		match c {
-			'&' => out.push_str("&amp;"),
-			'<' => out.push_str("&lt;"),
-			'>' => out.push_str("&gt;"),
-			'"' => out.push_str("&quot;"),
-			// characters XML does not allow
-			c if c.is_control() && !matches!(c, '\n' | '\t' | '\r') => {}
-			c => out.push(c),
-		}
-	}
-	out
 }
 
 pub fn md5_hex(data: &[u8]) -> String {
@@ -53,7 +38,7 @@ pub fn phone_form(project: &str, form: &Form, rules: &[Rule], own_code: bool) ->
 	let mut left_out = kinds_left_out(form, &plan, own_code);
 	left_out.append(&mut plan.left_out);
 	let writer = Writer { form, plan: &plan };
-	let id = format!("sieben_{project}_{}", form.view_id);
+	let id = form_id(project, form);
 	let body = writer.body();
 	let head = |version: &str| writer.head(&id, version);
 	// a changed form gets another version, so phones offer to update it

@@ -6,7 +6,7 @@
 
 mod expr;
 pub mod far;
-mod http;
+pub mod file;
 pub mod receive;
 mod rules;
 pub mod server;

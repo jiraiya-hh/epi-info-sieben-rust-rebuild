@@ -16,10 +16,10 @@ Try each way with made-up records before you use real ones.
 | Computers on the **same Wi-Fi** | computer → Wi-Fi → base | [1](#1-computers-on-the-same-wi-fi) |
 | Computers **far away** | computer → a file by email, messenger or USB stick → base | [2](#2-computers-far-away) |
 | Phones that come back to the **same Wi-Fi** | phone → Wi-Fi → base | [3](#3-phones-on-the-same-wi-fi) |
-| Phones that stay **far away** | phone → helper app → base | [4](#4-phones-from-anywhere-on-trial) (on trial) |
+| Phones that stay **far away** | phone → a file by messenger or email → base | [4](#4-phones-far-away) |
 | Many people in the base's records all day, and someone who can look after a server | computer → server | [5](#5-a-server-at-the-base) |
 
-The first two need no account, no server and nobody else's service. One team
+The first four need no server. One team
 can use both: Wi-Fi in the office, a file from the field.
 
 ## 1. Computers on the same Wi-Fi
@@ -143,7 +143,7 @@ and sends in the evening. It needs one free app: **ODK Collect**.
 **Morning, at the computer**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Phones come back to this Wi-Fi**. Click **Start receiving**. A
+2. Choose **Same Wi-Fi: phone → Wi-Fi → this computer**. Click **Start receiving**. A
    code appears.
 
 **Morning, on each phone**
@@ -167,43 +167,84 @@ Enter and turn off the computer.
 The records are not encrypted on this Wi-Fi. Use your own, with a password,
 never a public one.
 
-## 4. Phones from anywhere (on trial)
+## 4. Phones far away
 
-The phone can be in another town. It needs two apps: **ODK Collect**, which
-collects, and **EpiInfoSieben Link**, which finds your computer. There is no account
-to make, and the records are encrypted on the way.
+The phone can be in another town, and nobody needs to be online at the same
+time. Files travel, by any messenger or by email.
 
-This way is new. It has worked on one phone, with a small form. We have not
-yet tried it with photos. Test it with your own form first.
+The phone needs two free apps: **ODK Collect**, where you fill in the form, and
+**EpiInfoSieben Link**, which makes the locked file.
 
-**At the computer**
+| File | From → to | When |
+|---|---|---|
+| Form for phones (`.sieben`) | base → phone | once, and after the form changed |
+| Records (`.sieben`) | phone → base | as often as you like |
+| Receipt (`.sieben`) | base → phone | after each file with records |
+
+**At the base, once**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Phones send from anywhere, with the helper app EpiInfoSieben Link (on
-   trial)**. Click **Start receiving**.
-3. Let the phone scan the code. If the phone is far away, click **Save the code
-   as a picture…** and send the picture privately. Whoever has the code can
-   send you records.
+2. Choose **Far away: phone → a file → this computer**.
+3. Click **Save the form for phones…**. Send that file to the phones. It holds
+   the form and no records.
 
 **On the phone, once**
 
-1. Download `sieben-link.apk` from the
+1. Install ODK Collect from the app store. Open it. If it asks for a project,
+   tap **Try a demo**. Your records do not go to that demo server.
+2. Download `sieben-link.apk` from the
    [releases page](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest)
    and open it. Android asks if you allow this: the app is not in a store.
-2. Open EpiInfoSieben Link. Tap **Photograph the code**, or **Choose a picture of the
-   code**.
-3. Wait until it says **Receiving**.
-4. In ODK Collect, add a project with the same code. Download the form.
+3. Open EpiInfoSieben Link. Tap **Open a file from the base** and choose the
+   form file.
 
-Both apps need the code. It is the same one.
+**Every day, on the phone**
 
-**To send**
+1. In EpiInfoSieben Link, tap **Fill in a record**. ODK Collect opens. It works
+   without a network.
+2. At the end of each record, tap **Finalize**. A draft is not sent.
 
-1. Ask the base to click **Start receiving**.
-2. Turn on the phone's internet. Open EpiInfoSieben Link and wait for **Receiving**.
-3. Send from ODK Collect. Then turn EpiInfoSieben Link off.
+**To send, on the phone**
 
-You do not scan again, even if the computer moves to another network.
+1. In EpiInfoSieben Link, tap **Send records to the base**. ODK Collect hands
+   over the finished records.
+2. Choose how to send the file. Only the base can open it.
+
+ODK Collect now calls the records sent. That means that EpiInfoSieben Link has
+them. The base has them when the receipt comes.
+
+**At the base**
+
+1. Open the project in Enter. Choose **Share → Open a received file…**.
+2. Read whose phone it is and how many records are new. Click **Add to this
+   project**.
+3. Enter names the records to look at. Click **Save the receipt…** and send it
+   back.
+
+**When the receipt comes back**
+
+Open it in EpiInfoSieben Link. The app says how many records the base has.
+
+**What if**
+
+- *A file is lost, or opened twice?* No harm. Each file holds every record the
+  base has not confirmed.
+- *There are many photos?* The app makes several files. Send them all.
+- *The form changed?* Save the form for phones again and send it. Records on
+  the phone stay. A record with an answer that has no place in the new form is
+  named at the base, and waits on the phone.
+- *The phone is lost?* So are the records that were not sent. Send every day.
+- *Someone corrects a record after it was sent?* Correct it at the base. The
+  base keeps the first version it received.
+
+**Straight over the internet (on trial)**
+
+The phone can also send straight to a computer that is receiving. In Enter,
+choose **Far away, straight over the internet (on trial)**, click **Start
+receiving**, and send the code to the phones, privately. On the phone, add the
+code in EpiInfoSieben Link under **Other way: straight to a computer…**, and add
+a project with the same code in ODK Collect. Both sides must be online at the
+same time.
 
 ## 5. A server at the base
 

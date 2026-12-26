@@ -3,10 +3,13 @@
 //! the base answers with a receipt.
 
 use super::{offline_error, with_count};
+use crate::phone::file::{self as phone, PhoneLook};
 use crate::{record_import, tr, App};
 use eframe::egui;
-use epi_data::project::offline::{is_locked_file, save_whole, FilePreview, RecordsFile};
+use epi_data::project::offline::{save_whole, FilePreview, Opened, RecordsFile};
 use epi_data::DataError;
+use epi_phone::locked::is_locked_file;
+use epi_phone::packet::{FormFile, PhoneFile};
 use std::path::{Path, PathBuf};
 
 /// The largest file that is read.
@@ -18,8 +21,18 @@ pub(super) enum Step {
 	Made { file: PathBuf, count: usize },
 	/// The base looks at a file before it takes it in.
 	Look { records: Box<RecordsFile>, preview: FilePreview, again: bool },
+	/// The same for a file from a phone.
+	Phone { file: Box<PhoneFile>, look: PhoneLook },
 	/// It has the records, and the sender does not know it yet.
-	Receipt { from: String, older_form: bool, receipt: Vec<u8> },
+	Receipt(Receipt),
+}
+
+pub(super) struct Receipt {
+	from: String,
+	older_form: bool,
+	bytes: Vec<u8>,
+	/// Records to look at, and those that could not be taken.
+	notes: Vec<String>,
 }
 
 enum Press {
@@ -128,6 +141,10 @@ impl App {
 		if !self.save_current() {
 			return;
 		}
+		if for_phones(file) {
+			self.notice = Some(tr("This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Link.").into());
+			return;
+		}
 		let bytes = match read(file) {
 			Ok(Some(bytes)) => bytes,
 			Ok(None) if self.offline.source.is_some() => {
@@ -182,9 +199,33 @@ impl App {
 
 	fn look_at_records(&mut self, bytes: &[u8]) {
 		let Some(entry) = &self.entry else { return };
-		match entry.project.open_records_file(bytes) {
-			Ok(records) => self.preview_records(Box::new(records), false),
+		match entry.project.open_locked_file(bytes) {
+			Ok(Opened::Records(records)) => self.preview_records(records, false),
+			Ok(Opened::Phone(file)) => match phone::look(&entry.project, &file) {
+				Ok(look) => self.offline.file = Some(Step::Phone { file, look }),
+				Err(why) => self.notice = Some(why),
+			},
 			Err(why) => self.notice = Some(offline_error(&why)),
+		}
+	}
+
+	fn add_phone_records(&mut self, file: &PhoneFile) {
+		let taken = phone::take(&self.resolved(), file);
+		self.show_sent_records();
+		if taken.as_ref().is_ok_and(|taken| taken.new > 0) {
+			self.status = tr("Records came in from a phone").into();
+		}
+		match taken {
+			Ok(taken) => match taken.receipt {
+				Some(bytes) => {
+					let (from, notes) = (file.name.clone(), taken.notes);
+					let receipt =
+						Receipt { from, older_form: false, bytes, notes };
+					self.offline.file = Some(Step::Receipt(receipt));
+				}
+				None => self.notice = Some(taken.notes.join("\n")),
+			},
+			Err(why) => self.notice = Some(why),
 		}
 	}
 
@@ -201,10 +242,11 @@ impl App {
 	fn add_records(&mut self, records: Box<RecordsFile>, preview: FilePreview) {
 		let Some(entry) = &self.entry else { return };
 		match entry.project.take_records_file(&records, &preview) {
-			Ok(Some(receipt)) => {
+			Ok(Some(bytes)) => {
 				let (from, older_form) = (preview.from, preview.older_form);
-				self.offline.file =
-					Some(Step::Receipt { from, older_form, receipt });
+				let receipt =
+					Receipt { from, older_form, bytes, notes: Vec::new() };
+				self.offline.file = Some(Step::Receipt(receipt));
 				self.show_sent_records();
 			}
 			// someone changed a record here meanwhile
@@ -214,11 +256,11 @@ impl App {
 	}
 
 	pub(crate) fn save_receipt(&mut self, to: &Path) {
-		let Some(Step::Receipt { from, receipt, .. }) = &self.offline.file else { return };
+		let Some(Step::Receipt(receipt)) = &self.offline.file else { return };
 		let text = tr("Saved: {file}. Send it to {place}.")
 			.replace("{file}", &to.display().to_string())
-			.replace("{place}", from);
-		match save_whole(to, receipt) {
+			.replace("{place}", &receipt.from);
+		match save_whole(to, &receipt.bytes) {
 			Ok(()) => {
 				self.offline.file = None;
 				self.notice = Some(text);
@@ -247,9 +289,12 @@ impl App {
 							Step::Look { preview, again, .. } => {
 								look_ui(ui, preview, *again)
 							}
-							Step::Receipt {
-								from, older_form, ..
-							} => receipt_ui(ui, from, *older_form),
+							Step::Phone { file, look } => {
+								phone_ui(ui, &file.name, look)
+							}
+							Step::Receipt(receipt) => {
+								receipt_ui(ui, receipt)
+							}
 						}
 					})
 					.inner
@@ -262,8 +307,8 @@ impl App {
 				self.status = epi_ui::files::open_with_desktop(&folder);
 			}
 			Press::Save => {
-				if let Step::Receipt { from, .. } = step {
-					let name = file_name("receipt", from);
+				if let Step::Receipt(receipt) = step {
+					let name = file_name("receipt", &receipt.from);
 					self.ask_locked(
 						ctx,
 						"receipt",
@@ -272,13 +317,13 @@ impl App {
 					);
 				}
 			}
-			Press::Add => {
-				if let Some(Step::Look { records, preview, .. }) =
-					self.offline.file.take()
-				{
+			Press::Add => match self.offline.file.take() {
+				Some(Step::Look { records, preview, .. }) => {
 					self.add_records(records, preview);
 				}
-			}
+				Some(Step::Phone { file, .. }) => self.add_phone_records(&file),
+				_ => {}
+			},
 		}
 	}
 }
@@ -330,6 +375,26 @@ fn look_ui(ui: &mut egui::Ui, preview: &FilePreview, again: bool) -> Press {
 		ui.add_space(8.0);
 		ui.label(tr("They have an older form. The records fit into the form here; the new questions stay empty."));
 	}
+	add_buttons(ui)
+}
+
+/// A phone's file: records are only added, never changed.
+fn phone_ui(ui: &mut egui::Ui, name: &str, look: &PhoneLook) -> Press {
+	ui.heading(tr("Records from the phone of {place}").replace("{place}", name));
+	ui.add_space(8.0);
+	if look.first {
+		ui.label(tr("This is the first file from this phone. Do you know the person?"));
+	}
+	ui.label(tr("Form: {form}").replace("{form}", &look.form));
+	for (label, count) in [("New: {count}", look.new), ("Here already: {count}", look.again)] {
+		if count > 0 {
+			ui.strong(with_count(label, count));
+		}
+	}
+	add_buttons(ui)
+}
+
+fn add_buttons(ui: &mut egui::Ui) -> Press {
 	ui.add_space(16.0);
 	let mut press = Press::Nothing;
 	ui.horizontal(|ui| {
@@ -343,12 +408,22 @@ fn look_ui(ui: &mut egui::Ui, preview: &FilePreview, again: bool) -> Press {
 	press
 }
 
-fn receipt_ui(ui: &mut egui::Ui, from: &str, older_form: bool) -> Press {
+fn receipt_ui(ui: &mut egui::Ui, receipt: &Receipt) -> Press {
 	ui.heading(tr("The records are in this project"));
 	ui.add_space(8.0);
 	ui.label(tr("Last step: save the receipt and send it back to {place}, so that they know what arrived.")
-		.replace("{place}", from));
-	if older_form {
+		.replace("{place}", &receipt.from));
+	if !receipt.notes.is_empty() {
+		ui.add_space(8.0);
+		ui.strong(tr("Please look at these:"));
+		egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+			for note in &receipt.notes {
+				ui.label(egui::RichText::new(note)
+					.color(ui.visuals().error_fg_color));
+			}
+		});
+	}
+	if receipt.older_form {
 		ui.add_space(8.0);
 		ui.label(tr("Send them the form file again too: they have an older form."));
 	}
@@ -368,6 +443,12 @@ fn receipt_ui(ui: &mut egui::Ui, from: &str, older_form: bool) -> Press {
 		}
 	});
 	press
+}
+
+/// Our own form file for phones, opened on a computer by mistake.
+fn for_phones(file: &Path) -> bool {
+	let small = std::fs::metadata(file).is_ok_and(|m| m.len() < 20 * 1024 * 1024);
+	small && std::fs::read(file).is_ok_and(|bytes| FormFile::read(&bytes).is_some())
 }
 
 /// The bytes of a locked file; None when it is something else.

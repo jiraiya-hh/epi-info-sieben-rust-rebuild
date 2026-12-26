@@ -16,19 +16,16 @@ use super::{
 };
 use crate::project::{new_guid, now_text, Form, Project};
 use crate::{vals, DataError, DateTime};
-use age::secrecy::ExposeSecret;
-use age::x25519::{Identity, Recipient};
-use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
+use epi_phone::locked::{self, new_key, Refused};
+use epi_phone::packet::{self, PhoneFile, PhoneReceipt};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::Path;
 
 /// So that a later program can tell an older file.
 const VERSION: u32 = 1;
-/// The largest file, unpacked.
-const LIMIT: u64 = 500 * 1024 * 1024;
 const BASE_KEY: &str = "FileKey";
 
 /// In a copy: the base's lock, what opens the receipts, and the word the
@@ -47,6 +44,13 @@ const SENDERS: &str = "CREATE TABLE IF NOT EXISTS SiebenSenders (
 enum Packet {
 	Records(Box<RecordsFile>),
 	Receipt(Receipt),
+	Phone(Box<PhoneFile>),
+}
+
+/// What a file that others sent holds.
+pub enum Opened {
+	Records(Box<RecordsFile>),
+	Phone(Box<PhoneFile>),
 }
 
 /// The records of one copy, opened at the base and not yet taken in.
@@ -130,29 +134,15 @@ pub fn save_whole(to: &Path, bytes: &[u8]) -> Result<(), DataError> {
 	Ok(())
 }
 
-/// Whether these bytes begin like a locked file.
-pub fn is_locked_file(file: &[u8]) -> bool {
-	file.starts_with(b"age-encryption.org/")
-}
-
 fn lock(packet: &Packet, to: &str) -> Result<Vec<u8>, DataError> {
-	let to: Recipient = to.parse().map_err(io)?;
-	let mut packed = DeflateEncoder::new(Vec::new(), Compression::default());
-	serde_json::to_writer(&mut packed, packet).map_err(io)?;
-	let packed = packed.finish().map_err(DataError::Io)?;
-	age::encrypt(&to, &packed).map_err(io)
+	locked::lock(packet, to).map_err(io)
 }
 
 fn unlock(file: &[u8], own: &str) -> Result<Packet, DataError> {
-	let own: Identity = own.parse().map_err(io)?;
-	let packed = age::decrypt(&own, file).map_err(|_| wrong_file())?;
-	let mut text = Vec::new();
-	DeflateDecoder::new(packed.as_slice())
-		.take(LIMIT)
-		.read_to_end(&mut text)
-		.map_err(|_| wrong_file())?;
-	// it opened, so it is ours, but from another version
-	serde_json::from_slice(&text).map_err(|_| other_version())
+	locked::unlock(file, own).map_err(|why| match why {
+		Refused::Wrong => wrong_file(),
+		Refused::OtherVersion => other_version(),
+	})
 }
 
 /// Two versions with the same time are still told apart.
@@ -160,12 +150,8 @@ fn fingerprint(version: Option<&Record>) -> Result<String, DataError> {
 	Ok(format!("{:x}", Sha1::digest(encode(&version)?)))
 }
 
-fn new_key() -> String {
-	Identity::generate().to_string().expose_secret().to_string()
-}
-
 fn public(own: &str) -> Result<String, DataError> {
-	Ok(own.parse::<Identity>().map_err(io)?.to_public().to_string())
+	locked::public(own).map_err(io)
 }
 
 /// A time as records have it, always after the one before: files are told
@@ -179,11 +165,49 @@ fn time_after(before: &str) -> String {
 	next.map_or(now, |t| t.to_string())
 }
 
+/// At the base: the records that came in files of each phone.
+const PHONES: &str = "CREATE TABLE IF NOT EXISTS SiebenPhoneRecords (
+	Sender TEXT NOT NULL, GlobalRecordId TEXT NOT NULL, PRIMARY KEY (Sender, GlobalRecordId))";
+
 /// The base's side.
 impl Project {
+	/// The receipt for a phone: every record that ever came from it, these
+	/// among them, so that a lost receipt does no harm.
+	pub fn phone_receipt(
+		&self,
+		file: &PhoneFile,
+		saved: &[String],
+	) -> Result<Vec<u8>, DataError> {
+		let tx = self.db.begin_writing()?;
+		self.db.batch(PHONES)?;
+		for id in saved {
+			let sql = "INSERT INTO SiebenPhoneRecords (Sender, GlobalRecordId) VALUES (?1, ?2) ON CONFLICT DO NOTHING";
+			self.db.exec(sql, &vals![&file.sender, id])?;
+		}
+		let sql = "SELECT GlobalRecordId FROM SiebenPhoneRecords WHERE Sender = ?1";
+		let rows = self.db.rows(sql, &vals![&file.sender])?;
+		let receipt = PhoneReceipt {
+			version: packet::VERSION,
+			form: file.form.clone(),
+			sender: file.sender.clone(),
+			ids: rows.iter().filter_map(|row| row[0].text()).collect(),
+		};
+		tx.commit()?;
+		locked::lock(&receipt, &file.reply_to).map_err(io)
+	}
+
+	/// Whether files came from this phone before.
+	pub fn knows_phone(&self, sender: &str) -> Result<bool, DataError> {
+		if !self.db.has_table("SiebenPhoneRecords")? {
+			return Ok(false);
+		}
+		let sql = "SELECT 1 FROM SiebenPhoneRecords WHERE Sender = ?1 LIMIT 1";
+		Ok(self.db.row(sql, &vals![sender])?.is_some())
+	}
+
 	/// The lock others close their files with. What opens them stays in this
 	/// project, and is made the first time.
-	pub(super) fn file_lock(&self) -> Result<String, DataError> {
+	pub fn file_lock(&self) -> Result<String, DataError> {
 		if let Some(own) = self.file_key()? {
 			return public(&own);
 		}
@@ -212,12 +236,14 @@ impl Project {
 		self.copy_to(form, destination, LocalCopy::FormOnly, &details).map(drop)
 	}
 
-	/// Open a file of records that came from a copy of this project.
-	pub fn open_records_file(&self, file: &[u8]) -> Result<RecordsFile, DataError> {
+	/// Open a file that others locked for this project: records of a copy,
+	/// or of a phone.
+	pub fn open_locked_file(&self, file: &[u8]) -> Result<Opened, DataError> {
 		let own = self.file_key()?.ok_or_else(wrong_file)?;
 		match unlock(file, &own)? {
-			Packet::Records(records) if records.version <= VERSION => Ok(*records),
-			Packet::Records(_) => Err(newer_version()),
+			Packet::Records(r) if r.version <= VERSION => Ok(Opened::Records(r)),
+			Packet::Phone(p) if p.version <= packet::VERSION => Ok(Opened::Phone(p)),
+			Packet::Records(_) | Packet::Phone(_) => Err(newer_version()),
 			Packet::Receipt(_) => Err(wrong_file()),
 		}
 	}
@@ -506,7 +532,7 @@ impl Project {
 		let receipt = match unlock(file, &way.own)? {
 			Packet::Receipt(receipt) if receipt.version <= VERSION => receipt,
 			Packet::Receipt(_) => return Err(newer_version()),
-			Packet::Records(_) => return Err(wrong_file()),
+			Packet::Records(_) | Packet::Phone(_) => return Err(wrong_file()),
 		};
 		if receipt.copy_id != source.copy_id || receipt.word != way.word {
 			return Err(wrong_file());

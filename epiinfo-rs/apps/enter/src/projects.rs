@@ -646,6 +646,7 @@ impl App {
 			}
 			"backup" => self.backup_to(&p),
 			crate::phone_window::CODE => self.save_phone_code(&p),
+			crate::phone_window::FORM => self.save_phone_form(&p),
 			"merge" => self.merge_from(&p),
 			"record-import" => self.open_record_import(&p, false),
 			"offline-copy" => self.save_local_copy(&p),

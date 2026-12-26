@@ -1956,10 +1956,10 @@ dependencies = [
  "epi-data",
  "epi-graph",
  "epi-map",
+ "epi-phone",
  "epi-ui",
  "flate2",
  "getrandom 0.3.4",
- "httparse",
  "image",
  "iroh",
  "iroh-mdns-address-lookup",
@@ -2098,11 +2098,11 @@ name = "epi-data"
 version = "0.7.1"
 dependencies = [
  "aes 0.8.4",
- "age",
  "base64 0.22.1",
  "calamine",
  "cbc",
  "csv",
+ "epi-phone",
  "flate2",
  "jetdb",
  "libc",
@@ -2135,6 +2135,19 @@ dependencies = [
  "tempfile",
  "ureq",
  "zip",
+]
+
+[[package]]
+name = "epi-phone"
+version = "0.7.1"
+dependencies = [
+ "age",
+ "base64 0.22.1",
+ "flate2",
+ "httparse",
+ "roxmltree 0.20.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

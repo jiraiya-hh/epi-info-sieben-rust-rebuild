@@ -1,7 +1,7 @@
 [workspace]
 exclude = ["phone-helper"]
 resolver = "2"
-members = ["crates/epi-stats", "crates/epi-data", "crates/epi-analysis", "crates/epi-graph", "crates/epi-ui", "apps/epi-cli", "apps/statcalc", "apps/analysis", "apps/enter", "apps/dashboard", "crates/epi-map", "apps/launcher"]
+members = ["crates/epi-stats", "crates/epi-data", "crates/epi-analysis", "crates/epi-graph", "crates/epi-ui", "apps/epi-cli", "apps/statcalc", "apps/analysis", "apps/enter", "apps/dashboard", "crates/epi-map", "crates/epi-phone", "apps/launcher"]
 
 [workspace.package]
 version = "0.7.1"
@@ -16,6 +16,7 @@ epi-data = { path = "crates/epi-data" }
 epi-analysis = { path = "crates/epi-analysis" }
 epi-graph = { path = "crates/epi-graph" }
 epi-map = { path = "crates/epi-map" }
+epi-phone = { path = "crates/epi-phone" }
 epi-ui = { path = "crates/epi-ui" }
 csv = "1"
 calamine = "0.30"

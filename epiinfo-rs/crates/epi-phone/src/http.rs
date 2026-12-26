@@ -44,7 +44,7 @@ pub type Bad = (u16, &'static str);
 pub struct Connection {
 	stream: TcpStream,
 	until: Instant,
-	/// Through the line (phone/far.rs), so from this computer itself.
+	/// From this device itself: through the line of the phone app.
 	far: bool,
 }
 
@@ -197,7 +197,9 @@ impl Connection {
 
 	/// A phone that has gone cannot be told anything; it will send again.
 	fn write(&mut self, bytes: &[u8]) {
-		epi_data::files::report("answer a phone", self.stream.write_all(bytes));
+		if let Err(e) = self.stream.write_all(bytes) {
+			eprintln!("Could not answer a phone: {e}");
+		}
 	}
 }
 
@@ -219,6 +221,41 @@ fn parse_head(read: &[u8]) -> Result<Option<Request>, Bad> {
 			.collect(),
 		started: read[used..].to_vec(),
 	}))
+}
+
+/// Words for the person, as Collect reads them.
+pub fn message(words: &str) -> String {
+	format!(
+		"<OpenRosaResponse xmlns=\"http://openrosa.org/http/response\"><message>{}</message></OpenRosaResponse>",
+		escaped(words)
+	)
+}
+
+/// `text` inside XML: as text or in a quoted attribute.
+pub fn escaped(text: &str) -> String {
+	let mut out = String::with_capacity(text.len());
+	for c in text.chars() {
+		match c {
+			'&' => out.push_str("&amp;"),
+			'<' => out.push_str("&lt;"),
+			'>' => out.push_str("&gt;"),
+			'"' => out.push_str("&quot;"),
+			// characters XML does not allow
+			c if c.is_control() && !matches!(c, '\n' | '\t' | '\r') => {}
+			c => out.push(c),
+		}
+	}
+	out
+}
+
+/// The ID Collect gives itself when it is installed and sends with each
+/// record: `/submission?deviceID=collect%3AaB3…`. Not the phone's own number.
+pub fn phone_id(target: &str) -> String {
+	let query = target.split_once('?').map_or("", |(_, query)| query);
+	let sent = query.split('&').find_map(|part| part.strip_prefix("deviceID="));
+	let id = sent.unwrap_or_default().replace("%3A", ":");
+	let id = id.strip_prefix("collect:").unwrap_or(&id);
+	id.chars().filter(char::is_ascii_alphanumeric).take(40).collect()
 }
 
 /// One part of a multipart post.
@@ -268,5 +305,20 @@ pub fn parts<'a>(body: &'a [u8], content_type: &str) -> Result<Vec<Part<'a>>, St
 			data: &part[gap + 4..],
 		});
 		rest = &rest[end + next.len()..];
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_phone_is_known_by_the_id_collect_sends() {
+		let id = |target: &str| phone_id(target);
+		assert_eq!(id("/submission?deviceID=collect%3AaB3dE6"), "aB3dE6");
+		assert_eq!(id("/submission?x=1&deviceID=collect:aB3"), "aB3");
+		assert_eq!(id("/submission?deviceID=%27%3B--%20"), "273B20");
+		assert_eq!(id("/submission?deviceID="), "");
+		assert_eq!(id("/submission"), "");
 	}
 }

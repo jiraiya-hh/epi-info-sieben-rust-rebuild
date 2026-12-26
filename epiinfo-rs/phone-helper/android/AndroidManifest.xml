@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.jiraiya_hh.epiinfosieben.link"
-	android:versionCode="3" android:versionName="0.1.2">
+	android:versionCode="4" android:versionName="0.2.0">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -23,11 +23,19 @@
 				<action android:name="android.intent.action.SEND" />
 				<category android:name="android.intent.category.DEFAULT" />
 				<data android:mimeType="image/*" />
+				<data android:mimeType="application/*" />
+			</intent-filter>
+			<intent-filter android:label="@string/app">
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="content" android:mimeType="application/octet-stream" />
 			</intent-filter>
 		</activity>
 		<service android:name=".LinkService" android:exported="false"
 			android:foregroundServiceType="dataSync" />
 		<provider android:name=".PhotoProvider" android:exported="false"
 			android:authorities="io.github.jiraiya_hh.epiinfosieben.link.photo" android:grantUriPermissions="true" />
+		<provider android:name=".ShareProvider" android:exported="false"
+			android:authorities="io.github.jiraiya_hh.epiinfosieben.link.files" android:grantUriPermissions="true" />
 	</application>
 </manifest>

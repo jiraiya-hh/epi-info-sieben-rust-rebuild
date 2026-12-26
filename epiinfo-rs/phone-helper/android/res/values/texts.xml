@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<string name="app">EpiInfoSieben Link</string>
-	<string name="what">Leads ODK Collect to the computer that receives your records.</string>
+	<string name="what">Brings your records from ODK Collect to the base.</string>
 	<string name="starting">Starting…</string>
 	<string name="is_on">EpiInfoSieben Link is on</string>
-	<string name="is_off">EpiInfoSieben Link is off. ODK Collect cannot send now.</string>
-	<string name="send_now">ODK Collect can send. Turn off when you have finished.</string>
+	<string name="is_off">EpiInfoSieben Link is off. ODK Collect cannot hand over records now.</string>
+	<string name="send_now">ODK Collect can hand over records. Turn off when you have finished.</string>
 	<string name="turn_off">Turn off</string>
 	<string name="turn_on">Turn on</string>
 	<string name="none">No computer yet. Add the code from Enter.</string>
@@ -26,4 +26,26 @@
 	<string name="nothing_copied">Nothing was copied.</string>
 	<string name="no_app">This phone has no app for that.</string>
 	<string name="no_collect">ODK Collect is not on this phone. Install it first.</string>
+	<string name="no_form">No form yet. The base sends you a form file, by a messenger or by email. Open that file here.</string>
+	<string name="open_file">Open a file from the base</string>
+	<string name="no_file">This file cannot be opened.</string>
+	<string name="fill_in">Fill in a record</string>
+	<string name="send">Send records to the base</string>
+	<string name="waiting">On this phone, not yet confirmed by the base: %1$d</string>
+	<string name="arrived">The base has: %1$d</string>
+	<string name="last_file">Last file: %1$s. When the base sends you a receipt, open it here. You can send again at any time: that does no harm.</string>
+	<string name="receipt">The base has received your records (%2$s): %1$d</string>
+	<string name="remove_form">Remove the form %1$s from this app? Records that the base has not confirmed are removed with it. Records in ODK Collect stay there.</string>
+	<string name="who">Your name or place</string>
+	<string name="who_why">The base sees it with your records.</string>
+	<string name="go_on">Go on</string>
+	<string name="send_how">Send to the base. Records: %1$d</string>
+	<string name="nothing_to_send">There is nothing to send. In ODK Collect, finish a record with Finalize. A draft is not sent.</string>
+	<string name="form_there">The form is in ODK Collect. You can fill it in now, also without internet.</string>
+	<string name="form_missing">ODK Collect does not have the form where this app can see it. If it has more than one project, open the first one in ODK Collect, then try again.</string>
+	<string name="left_there">Finished records still in ODK Collect: %1$d. In ODK Collect, open Ready to send and send them. They come to this app, not to the internet. Then tap Send records to the base again. Go on now with the others?</string>
+	<string name="not_there">EpiInfoSieben Link could not start its part for ODK Collect. Your records stay where they are. Restart the phone, then try again.</string>
+	<string name="new_collect">ODK Collect is not ready. Open it once. If it asks for a project, choose Try a demo at the bottom. Then come back here.</string>
+	<string name="old_collect">This ODK Collect does not work together with EpiInfoSieben Link. Please update it.</string>
+	<string name="other_way">Other way: straight to a computer…</string>
 </resources>

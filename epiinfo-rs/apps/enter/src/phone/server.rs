@@ -2,9 +2,9 @@
 //! the records. Phones sign in with a password (digest: the password itself
 //! is never sent). The records are not encrypted on the way.
 
-use super::http::{parts, Connection, Request};
 use super::receive::{Arrival, Attachment, Target};
-use super::xform::{escaped, md5_hex};
+use super::xform::md5_hex;
+use epi_phone::http::{escaped, message, parts, phone_id, Connection, Request};
 use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -147,13 +147,6 @@ impl Drop for Done<'_> {
 	fn drop(&mut self) {
 		self.0.fetch_sub(1, Ordering::Relaxed);
 	}
-}
-
-fn message(words: &str) -> String {
-	format!(
-		"<OpenRosaResponse xmlns=\"http://openrosa.org/http/response\"><message>{}</message></OpenRosaResponse>",
-		escaped(words)
-	)
 }
 
 impl Shared {
@@ -308,16 +301,6 @@ impl Shared {
 	}
 }
 
-/// The ID Collect gives itself when it is installed and sends with each
-/// record: `/submission?deviceID=collect%3AaB3…`. Not the phone's own number.
-fn phone_id(target: &str) -> String {
-	let query = target.split_once('?').map_or("", |(_, query)| query);
-	let sent = query.split('&').find_map(|part| part.strip_prefix("deviceID="));
-	let id = sent.unwrap_or_default().replace("%3A", ":");
-	let id = id.strip_prefix("collect:").unwrap_or(&id);
-	id.chars().filter(char::is_ascii_alphanumeric).take(40).collect()
-}
-
 /// Equal, in a time that does not tell how much of it was right.
 fn same(a: &[u8], b: &[u8]) -> bool {
 	a.len() == b.len() && a.iter().zip(b).fold(0, |d, (x, y)| d | (x ^ y)) == 0
@@ -344,19 +327,4 @@ fn digest_fields(text: &str) -> Vec<(String, String)> {
 		}
 	}
 	out
-}
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn a_phone_is_known_by_the_id_collect_sends() {
-		let id = |target: &str| phone_id(target);
-		assert_eq!(id("/submission?deviceID=collect%3AaB3dE6"), "aB3dE6");
-		assert_eq!(id("/submission?x=1&deviceID=collect:aB3"), "aB3");
-		assert_eq!(id("/submission?deviceID=%27%3B--%20"), "273B20");
-		assert_eq!(id("/submission?deviceID="), "");
-		assert_eq!(id("/submission"), "");
-	}
 }

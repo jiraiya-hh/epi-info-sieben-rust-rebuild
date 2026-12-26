@@ -45,20 +45,36 @@ The window lists what applies to the form at hand.
 | Situation | How records reach the base |
 |---|---|
 | Everyone returns to one office | Same Wi-Fi, as above |
-| Other laptops, no phones | The base gives a key; they take the form, enter records offline and send ([steps](sending-records.md#2-give-a-key-on-trial)) |
+| Other laptops, no phones | The base gives a key; they take the form, enter records offline and send ([steps](sending-records.md#1-computers-on-the-same-wi-fi)) |
 | A place with internet | Its laptop has the base's PostgreSQL project open. Phones send to the laptop, which saves at the base at once |
 | A place with poor internet | Its laptop has a local copy (**Take a local copy**). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
+| Phones far away | A locked file by any messenger or email, with the app EpiInfoSieben Link ([steps](sending-records.md#4-phones-far-away)) |
 | Phones with internet, no laptop near | Tailscale on the phone and on the base computer. Choose the Tailscale address when starting. Encrypted on the way; the base computer must be on and receiving |
 
-## From anywhere, with EpiInfoSieben Link (on trial)
+## Far away, with a file
 
-A second way for phones with internet and no laptop near, without accounts.
+    base ── form for phones ──► EpiInfoSieben Link ──► ODK Collect
+    base ◄── locked file ────── EpiInfoSieben Link ◄── finished records
+    base ── receipt ──────────► EpiInfoSieben Link
+
+- ODK Collect needs no settings: Link gives it an address inside the phone each
+  time. The form names that address too, so ODK's own **Send** also goes to Link,
+  whatever server its project has.
+- Link keeps each record until the receipt names it. The base's project file
+  holds the key that opens the files: back it up.
+- A record without a place in the form at the base is named there, left out of
+  the receipt, and stays on the phone.
+- Tried on a virtual phone with Android 11 and ODK Collect 2026.4.1.
+
+## Straight over the internet, with EpiInfoSieben Link (on trial)
+
+A way for phones with internet and no laptop near, without accounts.
 The small helper app **EpiInfoSieben Link** runs on the phone beside ODK Collect.
 
     ODK Collect ──► EpiInfoSieben Link ══ encrypted (iroh) ══► Enter ──► the open project
         on the phone                                   on the base computer
 
-1. In Enter, choose **Phones send from anywhere**, then **Start receiving**.
+1. In Enter, choose **Far away, straight over the internet (on trial)**, then **Start receiving**.
    Send the code to the phones with **Save the code as a picture…**, privately:
    whoever has it can send records.
 2. On the phone, add the code in EpiInfoSieben Link, then add a project with the same
@@ -96,7 +112,8 @@ The small helper app **EpiInfoSieben Link** runs on the phone beside ODK Collect
 ## For developers
 
 `apps/enter/src/phone/`: `rules.rs` and `expr.rs` (rules as XPath), `xform.rs`
-(the form), `http.rs` and `server.rs`, `receive.rs`. `Project::receive_record`
+(the form), `server.rs`, `receive.rs`, `file.rs` (phones far away).
+`crates/epi-phone` is what Enter and the phone app share: the locked file and HTTP. `Project::receive_record`
 in `epi-data` saves. `phone_window.rs` is the window. `far.rs` is the line for phones on
 other networks; the app at its other end is in [`phone-helper/`](../phone-helper/README.md).
 

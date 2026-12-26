@@ -2,20 +2,34 @@
 //! else words for the person.
 
 use crate::code::{read_picture, Base};
+use crate::forms::{Forms, Opened};
+use crate::serve::{Server, PORT};
 use crate::{Link, Reach};
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::jint;
 use jni::JNIEnv;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, Once};
+use std::sync::{Arc, Mutex, MutexGuard, Once};
 
 /// The lines, and the file that keeps the codes.
-static LINK: Mutex<Option<(Link, PathBuf)>> = Mutex::new(None);
-
-fn link() -> MutexGuard<'static, Option<(Link, PathBuf)>> {
-	LINK.lock().unwrap_or_else(|e| e.into_inner())
+struct Lines {
+	file: PathBuf,
+	/// Opened with the first code: who only sends files needs no line, and
+	/// then nothing outside hears of this phone.
+	link: Option<Link>,
 }
+
+static LINES: Mutex<Option<Lines>> = Mutex::new(None);
+/// The forms, and what ODK Collect talks to. The forms stay when the server
+/// is turned off.
+static FORMS: Mutex<Option<(Arc<Forms>, Option<Server>)>> = Mutex::new(None);
+
+fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+	m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+const OFF: &str = "EpiInfoSieben Link is turned off";
 
 fn read(env: &mut JNIEnv, text: &JString) -> Result<String, String> {
 	env.get_string(text).map(String::from).map_err(|e| e.to_string())
@@ -73,25 +87,48 @@ fn save(link: &Link, file: &Path) -> Result<(), String> {
 
 /// Open the lines to all computers known; when they are open, do nothing.
 fn start(env: &mut JNIEnv, context: &JObject, file: &JString) -> Result<(), String> {
-	let mut place = link();
+	let mut place = held(&LINES);
 	if place.is_some() {
 		return Ok(());
 	}
 	introduce(env, context)?;
 	let file = PathBuf::from(read(env, file)?);
-	let new = Link::start(Reach::Internet)?;
 	let (codes, damaged) = match kept(&file) {
 		Ok(codes) => (codes, None),
 		Err(why) => (Vec::new(), Some(why)),
 	};
+	let link = if codes.is_empty() { None } else { Some(Link::start(Reach::Internet)?) };
 	// one that fails does not keep the others from their work
-	let failed = codes.iter().filter_map(|t| Base::read(t).and_then(|b| new.add(b)).err());
+	let failed = link.iter().flat_map(|link| {
+		codes.iter().filter_map(|t| Base::read(t).and_then(|b| link.add(b)).err())
+	});
 	let wrong: Vec<String> = damaged.into_iter().chain(failed).collect();
-	*place = Some((new, file));
+	*place = Some(Lines { file, link });
 	if wrong.is_empty() {
 		Ok(())
 	} else {
 		Err(wrong.join("\n"))
+	}
+}
+
+/// Add a code. The first one opens the lines.
+fn add(text: &str) -> Result<(), String> {
+	let base = Base::read(text)?;
+	let mut place = held(&LINES);
+	let lines = place.as_mut().ok_or(OFF)?;
+	if lines.link.is_none() {
+		lines.link = Some(Link::start(Reach::Internet)?);
+	}
+	let link = lines.link.as_ref().ok_or(OFF)?;
+	let added = link.add(base);
+	link.try_all();
+	save(link, &lines.file).and(added)
+}
+
+/// Do this with the lines, when there are any.
+fn with_link(work: impl FnOnce(&Link)) {
+	if let Some(link) = held(&LINES).as_ref().and_then(|lines| lines.link.as_ref()) {
+		work(link);
 	}
 }
 
@@ -108,7 +145,10 @@ extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_start<'a
 
 #[no_mangle]
 extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_stop(_: JNIEnv, _: JClass) {
-	*link() = None;
+	*held(&LINES) = None;
+	if let Some((_, server)) = held(&FORMS).as_mut() {
+		*server = None;
+	}
 }
 
 #[no_mangle]
@@ -117,13 +157,7 @@ extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_add<'a>(
 	_: JClass<'a>,
 	text: JString<'a>,
 ) -> JString<'a> {
-	let result = read(&mut env, &text).and_then(|text| Base::read(&text)).and_then(|base| {
-		let place = link();
-		let (link, file) = place.as_ref().ok_or("EpiInfoSieben Link is turned off")?;
-		let added = link.add(base);
-		link.try_all();
-		save(link, file).and(added)
-	});
+	let result = read(&mut env, &text).and_then(|text| add(&text));
 	told(&env, result)
 }
 
@@ -133,12 +167,12 @@ extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_remove<'
 	_: JClass<'a>,
 	key: JString<'a>,
 ) -> JString<'a> {
-	let result = read(&mut env, &key).and_then(|key| match link().as_ref() {
-		Some((link, file)) => {
+	let result = read(&mut env, &key).and_then(|key| match held(&LINES).as_ref() {
+		Some(Lines { file, link: Some(link) }) => {
 			link.remove(&key);
 			save(link, file)
 		}
-		None => Err("EpiInfoSieben Link is turned off".into()),
+		_ => Err(OFF.into()),
 	});
 	told(&env, result)
 }
@@ -156,25 +190,135 @@ extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_picture<
 	answer(&env, &read_picture(&grey, width).unwrap_or_default())
 }
 
+/// Empty when turned off.
 #[no_mangle]
 extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_state<'a>(
 	env: JNIEnv<'a>,
 	_: JClass<'a>,
 ) -> JString<'a> {
-	let state = link().as_ref().map_or_else(String::new, |(link, _)| link.state().to_string());
+	let state = held(&LINES).as_ref().map_or_else(String::new, |lines| {
+		lines.link.as_ref().map_or_else(|| "[]".into(), |link| link.state().to_string())
+	});
 	answer(&env, &state)
 }
 
 #[no_mangle]
-extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_tryAll(_: JNIEnv, _: JClass) {
-	if let Some((link, _)) = link().as_ref() {
-		link.try_all();
-	}
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_tryAll(
+	_: JNIEnv,
+	_: JClass,
+) {
+	with_link(Link::try_all);
 }
 
 #[no_mangle]
-extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_networkChanged(_: JNIEnv, _: JClass) {
-	if let Some((link, _)) = link().as_ref() {
-		link.network_changed();
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_networkChanged(
+	_: JNIEnv,
+	_: JClass,
+) {
+	with_link(Link::network_changed);
+}
+
+/// The forms, whether or not the server for ODK Collect runs.
+fn forms() -> Result<Arc<Forms>, String> {
+	held(&FORMS).as_ref().map(|(forms, _)| forms.clone()).ok_or_else(|| OFF.into())
+}
+
+/// Open the forms kept in this folder, and let ODK Collect come.
+fn serve(env: &mut JNIEnv, dir: &JString) -> Result<(), String> {
+	let mut place = held(&FORMS);
+	if place.is_none() {
+		let forms = Forms::open(Path::new(&read(env, dir)?))?;
+		*place = Some((Arc::new(forms), None));
 	}
+	if let Some((forms, server @ None)) = place.as_mut() {
+		*server = Some(Server::start(forms.clone(), PORT)?);
+	}
+	Ok(())
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_serve<'a>(
+	mut env: JNIEnv<'a>,
+	_: JClass<'a>,
+	dir: JString<'a>,
+) -> JString<'a> {
+	let result = serve(&mut env, &dir);
+	told(&env, result)
+}
+
+/// What a call with more to say answers: this, or `{"wrong": why}`.
+fn spoken<'a>(env: &JNIEnv<'a>, result: Result<serde_json::Value, String>) -> JString<'a> {
+	let value = result.unwrap_or_else(|why| serde_json::json!({ "wrong": why }));
+	answer(env, &value.to_string())
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_forms<'a>(
+	env: JNIEnv<'a>,
+	_: JClass<'a>,
+) -> JString<'a> {
+	let state = forms().and_then(|forms| forms.state(PORT));
+	spoken(&env, state.map(|list| serde_json::json!({ "forms": list })))
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_open<'a>(
+	env: JNIEnv<'a>,
+	_: JClass<'a>,
+	file: JByteArray<'a>,
+) -> JString<'a> {
+	let bytes = env.convert_byte_array(&file).map_err(|e| e.to_string());
+	let opened = bytes.and_then(|bytes| forms()?.open_file(&bytes));
+	let opened = opened.map(|opened| match opened {
+		Opened::Form { id, title } => serde_json::json!({ "form": id, "title": title }),
+		Opened::Receipt { title, arrived } => {
+			serde_json::json!({ "arrived": arrived, "title": title })
+		}
+	});
+	spoken(&env, opened)
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_make<'a>(
+	mut env: JNIEnv<'a>,
+	_: JClass<'a>,
+	form: JString<'a>,
+	dir: JString<'a>,
+	stamp: JString<'a>,
+) -> JString<'a> {
+	let mut text = |t: &JString| read(&mut env, t);
+	let made = (|| {
+		let (form, dir, stamp) = (text(&form)?, text(&dir)?, text(&stamp)?);
+		forms()?.make_files(&form, Path::new(&dir), &stamp)
+	})();
+	let made = made.map(|m| serde_json::json!({ "files": m.files, "records": m.records }));
+	spoken(&env, made)
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_forget<'a>(
+	mut env: JNIEnv<'a>,
+	_: JClass<'a>,
+	form: JString<'a>,
+) -> JString<'a> {
+	let result = read(&mut env, &form).and_then(|form| forms()?.remove(&form));
+	told(&env, result)
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_call<'a>(
+	mut env: JNIEnv<'a>,
+	_: JClass<'a>,
+	name: JString<'a>,
+) -> JString<'a> {
+	let result = read(&mut env, &name).and_then(|name| forms()?.call(&name));
+	told(&env, result)
+}
+
+#[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_serving(
+	_: JNIEnv,
+	_: JClass,
+) -> jni::sys::jboolean {
+	matches!(held(&FORMS).as_ref(), Some((_, Some(_)))).into()
 }

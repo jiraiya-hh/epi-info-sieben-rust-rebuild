@@ -1,4 +1,4 @@
-//! More → Collect with phones: start and stop receiving, the code to scan,
+//! Share → Collect with phones: start and stop receiving, the code to scan,
 //! and what has arrived.
 
 use super::*;
@@ -13,6 +13,8 @@ const PORT: u16 = 8085;
 const LISTED: usize = 200;
 /// The file window that saves the code.
 pub(super) const CODE: &str = "phone-code";
+/// The one that saves the form as a file.
+pub(super) const FORM: &str = "phone-form";
 
 pub struct Phones {
 	target: Target,
@@ -22,6 +24,8 @@ pub struct Phones {
 	addresses: Vec<IpAddr>,
 	address: String,
 	settings: Settings,
+	/// Phones send files: nothing is received over a network.
+	by_file: bool,
 	/// Start at once, without the button (`--receive`).
 	pub start_now: bool,
 	server: Option<PhoneServer>,
@@ -183,6 +187,7 @@ impl Phones {
 			addresses,
 			address,
 			settings,
+			by_file: false,
 			start_now: false,
 			server: None,
 			far: None,
@@ -324,14 +329,20 @@ impl Phones {
 	fn ready_ui(&mut self, ui: &mut egui::Ui) {
 		ui.label(tr("Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer."));
 		ui.add_space(8.0);
-		ui.radio_value(&mut self.settings.far, false, tr("Phones come back to this Wi-Fi"));
-		ui.radio_value(
-			&mut self.settings.far,
-			true,
-			tr("Phones send from anywhere, with the helper app EpiInfoSieben Link (on trial)"),
-		);
+		for (far, by_file, words) in [
+			(false, false, tr("Same Wi-Fi: phone → Wi-Fi → this computer")),
+			(false, true, tr("Far away: phone → a file → this computer")),
+			(true, false, tr("Far away, straight over the internet (on trial)")),
+		] {
+			let chosen = (self.settings.far, self.by_file) == (far, by_file);
+			if ui.radio(chosen, words).clicked() {
+				(self.settings.far, self.by_file) = (far, by_file);
+			}
+		}
 		ui.add_space(8.0);
-		if self.settings.far {
+		if self.by_file {
+			file_steps(ui);
+		} else if self.settings.far {
 			ui.label(tr("Each phone needs two apps: ODK Collect and EpiInfoSieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving."));
 			ui.add_space(4.0);
 			ui.weak(tr("If there is no direct way, they pass, still encrypted, through a public relay of the iroh project."));
@@ -506,11 +517,14 @@ enum Press {
 	Nothing,
 	Start,
 	SaveCode,
+	SaveForm,
 	Close,
 }
 
-fn foot_ui(ui: &mut egui::Ui, running: bool) -> Press {
-	let choices = if running {
+fn foot_ui(ui: &mut egui::Ui, running: bool, by_file: bool) -> Press {
+	let choices = if by_file {
+		[(tr("Save the form for phones…"), Press::SaveForm), (tr("Close"), Press::Close)]
+	} else if running {
 		[
 			(tr("Stop receiving"), Press::Close),
 			(tr("Save the code as a picture…"), Press::SaveCode),
@@ -527,6 +541,20 @@ fn foot_ui(ui: &mut egui::Ui, running: bool) -> Press {
 		}
 	});
 	pressed
+}
+
+/// How it goes with files.
+fn file_steps(ui: &mut egui::Ui) {
+	for step in [
+		tr("Each phone needs two free apps: ODK Collect and EpiInfoSieben Link."),
+		tr("1. Save the form for phones, and send this file to them once, by any messenger. It holds no records."),
+		tr("2. They open it in EpiInfoSieben Link, and fill in the form without a network."),
+		tr("3. They send you a locked file with their records. Only this project can open it: Share → Open a received file…"),
+		tr("4. You send back a receipt, so that they know what arrived."),
+	] {
+		ui.label(step);
+		ui.add_space(4.0);
+	}
 }
 
 /// How to go on with phones on other networks.
@@ -621,7 +649,7 @@ impl App {
 						.color(ui.visuals().error_fg_color));
 				}
 				ui.add_space(8.0);
-				pressed = foot_ui(ui, running);
+				pressed = foot_ui(ui, running, phones.by_file);
 			});
 		if std::mem::take(&mut phones.start_now) {
 			pressed = Press::Start;
@@ -630,6 +658,7 @@ impl App {
 			Press::Nothing => {}
 			Press::Start => phones.try_start(ctx),
 			Press::SaveCode => self.ask_where_to_save_code(ctx),
+			Press::SaveForm => self.ask_phone_form(ctx),
 			Press::Close => self.close_phones(running),
 		}
 		if came {
@@ -650,6 +679,27 @@ impl App {
 		let title = tr("Save the code as a picture…");
 		let start = epi_ui::files::start_dir(&self.path);
 		self.files.show(ctx, CODE, title, start, ("PNG", &["png"]), Some("phone-code.png"));
+	}
+
+	fn ask_phone_form(&mut self, ctx: &egui::Context) {
+		let Some(phones) = &self.phones else { return };
+		let name = format!("{}-for-phones.sieben", phones.target.form);
+		let start = epi_ui::files::start_dir("");
+		let title = tr("Save the form for phones");
+		self.files.show(ctx, FORM, title, start, epi_ui::files::LOCKED, Some(&name));
+	}
+
+	pub(super) fn save_phone_form(&mut self, file: &Path) {
+		let Some(phones) = &self.phones else { return };
+		let saved = phones.target.form_file().and_then(|form| {
+			epi_data::project::offline::save_whole(file, &form)
+				.map_err(|e| e.to_string())
+		});
+		self.notice = Some(match saved {
+			Ok(()) => tr("Saved: {file}. Send it to the phones. They open it with the app EpiInfoSieben Link.")
+				.replace("{file}", &file.display().to_string()),
+			Err(why) => why,
+		});
 	}
 
 	/// The place for the code's picture is chosen.

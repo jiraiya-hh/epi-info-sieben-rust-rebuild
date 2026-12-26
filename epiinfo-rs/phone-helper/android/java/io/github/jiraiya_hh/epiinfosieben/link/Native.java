@@ -28,4 +28,25 @@ final class Native {
 	static native void tryAll();
 
 	static native void networkChanged();
+
+	/** Opens the forms kept in this folder, and lets ODK Collect come. */
+	static native String serve(String folder);
+
+	/** Whether it is this app that listens where ODK Collect is sent. */
+	static native boolean serving();
+
+	/** JSON: the forms, or "wrong" and why. */
+	static native String forms();
+
+	/** Opens a file from the base. JSON: "form", "arrived", or "wrong". */
+	static native String open(byte[] file);
+
+	/** Locks the waiting records. JSON: "files" and "records", or "wrong". */
+	static native String make(String form, String folder, String stamp);
+
+	/** Keeps the name of the person or place. */
+	static native String call(String name);
+
+	/** Removes a form and its records. */
+	static native String forget(String form);
 }

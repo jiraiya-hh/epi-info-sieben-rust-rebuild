@@ -72,7 +72,7 @@ impl Target {
 		let rules = project.rules(&form).map_err(|e| e.to_string())?;
 		let (project_id, _) = project.identity().map_err(|e| e.to_string())?;
 		let sent = Sent::read(xml)?;
-		if sent.form != format!("sieben_{}_{}", plain(&project_id), form.view_id) {
+		if sent.form != form_id(&project_id, &form) {
 			return Err(format!(
 				"This record belongs to another form, not to {} as it is open now",
 				form.name
@@ -96,6 +96,11 @@ pub(super) fn plain(id: &str) -> String {
 	id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect()
 }
 
+/// The form as phones know it: one of this project, and of no other.
+pub(super) fn form_id(project: &str, form: &Form) -> String {
+	format!("sieben_{}_{}", plain(project), form.view_id)
+}
+
 /// A phone's record as sent: the form it answers, its ID, its answers.
 struct Sent {
 	form: String,
@@ -105,16 +110,9 @@ struct Sent {
 
 impl Sent {
 	fn read(xml: &str) -> Result<Sent, String> {
-		let document = roxmltree::Document::parse(xml)
-			.map_err(|e| format!("The record cannot be read: {e}"))?;
+		let (form, id) = epi_phone::packet::ids(xml)?;
+		let document = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
 		let root = document.root_element();
-		let id = root
-			.descendants()
-			.find(|n| n.tag_name().name() == "instanceID")
-			.and_then(|n| n.text())
-			.map(|t| t.trim().trim_start_matches("uuid:").to_string())
-			.filter(|t| (8..=80).contains(&t.len()) && *t == plain(t))
-			.ok_or("The record has no ID")?;
 		let answers = root
 			.children()
 			.filter(|n| n.is_element() && n.tag_name().name() != "meta")
@@ -123,7 +121,6 @@ impl Sent {
 				(n.tag_name().name().to_string(), text.to_string())
 			})
 			.collect();
-		let form = root.attribute("id").unwrap_or_default().to_string();
 		Ok(Sent { form, id, answers })
 	}
 }

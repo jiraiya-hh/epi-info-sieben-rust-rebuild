@@ -14,7 +14,7 @@ pub(super) use send::CONFLICTS;
 
 pub use conflicts::Conflict;
 pub use line::{ask_forms, refusal, take_form, Arrived, Asking, Taken};
-pub use packet::{is_locked_file, save_whole, FilePreview, RecordsFile};
+pub use packet::{save_whole, FilePreview, Opened, RecordsFile};
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
 
 use super::{grid_table, new_guid, now_text, q, FieldType, Form, Project, StoredField};

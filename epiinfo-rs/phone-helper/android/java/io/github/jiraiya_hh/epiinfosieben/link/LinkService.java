@@ -17,7 +17,7 @@ import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Keeps the lines open while ODK Collect is in front. */
+/** Is there for ODK Collect it is in front. */
 public class LinkService extends Service {
 	private static final String STOP = "stop", CHANNEL = "link";
 	/** Why the lines could not be opened; empty when all is well. */
@@ -53,8 +53,11 @@ public class LinkService extends Service {
 		super.onCreate();
 		running = true;
 		String file = new File(getFilesDir(), "codes.json").getPath();
+		String forms = new File(getFilesDir(), "forms").getPath();
 		ORDER.execute(() -> {
-			trouble = Native.start(getApplicationContext(), file);
+			String serving = Native.serve(forms);
+			String lines = Native.start(getApplicationContext(), file);
+			trouble = (serving + "\n" + lines).trim();
 			Native.tryAll();
 		});
 		getSystemService(ConnectivityManager.class)

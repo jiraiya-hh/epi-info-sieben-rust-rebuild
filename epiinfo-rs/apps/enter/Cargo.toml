@@ -16,15 +16,15 @@ tempfile = "3"
 epi-data.workspace = true
 epi-analysis.workspace = true
 epi-ui.workspace = true
+epi-phone.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 image = { workspace = true, features = ["jpeg", "webp"] }
 roxmltree.workspace = true
 serde_json.workspace = true
 epi-map.workspace = true
 epi-graph.workspace = true
-# Collect with phones: the QR code, reading HTTP, digest sign-in
+# Collect with phones: the QR code, digest sign-in
 qrcode = { version = "0.14.1", default-features = false }
-httparse = "1.10"
 md-5 = "0.11"
 getrandom = "0.3"
 flate2 = "1.1"

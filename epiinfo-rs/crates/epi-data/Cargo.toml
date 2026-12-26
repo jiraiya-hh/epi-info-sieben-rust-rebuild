@@ -23,12 +23,12 @@ sha1 = "0.10"
 flate2 = "1.1"
 roxmltree.workspace = true
 base64 = "0.22"
+epi-phone.workspace = true
 tokio-postgres-rustls = "0.13"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 webpki-roots = "1"
 percent-encoding = "2"
 tempfile = "3"
-age = { version = "0.12.1", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }

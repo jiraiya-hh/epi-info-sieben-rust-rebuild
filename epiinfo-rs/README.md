@@ -28,7 +28,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   file does no harm, and records from an older form are still taken in.
 - **Same Wi-Fi: send directly.** Computers now send only over the same Wi-Fi,
   with a key. The trial over the internet, also for PostgreSQL, is gone: it
-  needed the free relays of another project. Phones stay as they are.
+  needed the free relays of another project.
+- **Phones far away: also a file.** The app EpiInfoSieben Link puts the form into
+  ODK Collect, takes the finished records, and makes one locked file to send by
+  any messenger. The base opens it with **Open a received file…** and answers
+  with a receipt.
 - **A window for receiving.** **Receive records…** on the start page opens it.
   It receives for several projects at once, each with its own key, while Enter
   stays free for other work. Keys from 0.7.1 go on working on the same Wi-Fi.

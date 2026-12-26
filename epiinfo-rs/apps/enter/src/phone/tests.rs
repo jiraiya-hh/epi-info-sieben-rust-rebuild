@@ -582,3 +582,89 @@ fn typing_goes_on_while_records_come_in() {
 	assert!(!entry.save().unwrap());
 	assert_eq!(entry.buf[0], "HALFWAY");
 }
+
+/// A phone that is far away: the form goes out in a file, the records come
+/// back in one, and the receipt names those that have a place here.
+#[test]
+fn records_of_a_far_phone_come_in_a_file() {
+	use super::file::{look, take};
+	use epi_data::project::offline::Opened;
+	use epi_phone::locked;
+	use epi_phone::packet::{FormFile, PhoneFile, PhonePicture, PhoneReceipt, PhoneRecord};
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let target = Target { project: path.clone(), form: "Visit".into() };
+	let form = FormFile::read(&target.form_file().unwrap()).unwrap().unwrap();
+	assert_eq!(form.title, "Visit");
+	assert!(form.version.ends_with("-file"));
+	assert!(form.xml.contains(&format!(" version=\"{}\"", form.version)));
+	let record = |id: &str, answers: &str| PhoneRecord {
+		id: id.into(),
+		xml: sent(&p, id, answers),
+		files: vec![PhonePicture { name: "1.jpg".into(), bytes: JPEG.to_vec() }],
+	};
+	let key = locked::new_key();
+	let file = PhoneFile {
+		version: 1,
+		form: form.id.clone(),
+		sender: "word".into(),
+		name: "North".into(),
+		reply_to: locked::public(&key).unwrap(),
+		records: vec![record(FIRST, ANSWERED), record(SECOND, "<Gone>1</Gone>")],
+	};
+	let sent = file.lock(&form.lock).unwrap();
+	let Opened::Phone(file) = p.open_locked_file(&sent).unwrap() else { panic!() };
+	let before = look(&p, &file).unwrap();
+	assert_eq!((before.form.as_str(), before.new, before.again), ("Visit", 2, 0));
+	assert!(before.first);
+	let taken = take(&path, &file).unwrap();
+	assert_eq!(taken.new, 1);
+	assert!(taken.notes.len() == 1 && taken.notes[0].contains("Gone"), "{:?}", taken.notes);
+	assert_eq!(shown(&p, FIRST, "Photo"), crate::model::stored_photo(JPEG.len()));
+	let receipt: PhoneReceipt = locked::unlock(&taken.receipt.unwrap(), &key).unwrap();
+	assert_eq!(receipt.ids, [FIRST]);
+	// opened twice: nothing new, and the receipt is the same
+	assert_eq!(look(&p, &file).unwrap().again, 1);
+	assert_eq!(take(&path, &file).unwrap().new, 0);
+	let other = PhoneFile { form: "sieben_other_1".into(), ..*file };
+	assert!(look(&p, &other).is_err() && take(&path, &other).is_err());
+}
+
+/// The base's part when a phone is tried by hand, in the folder that
+/// SIEBEN_BY_HAND names: first it makes the project and the form for phones;
+/// from then on it takes records*.sieben and answers with a receipt.
+#[test]
+#[ignore = "needs a phone"]
+fn the_base_for_a_phone_by_hand() {
+	use super::file::take;
+	use epi_data::project::offline::Opened;
+	let dir = std::path::PathBuf::from(std::env::var("SIEBEN_BY_HAND").unwrap());
+	let path = dir.join("base.db");
+	let target = Target { project: path.clone(), form: "Visit".into() };
+	if !path.exists() {
+		let mut p = Project::create(&path, "By hand").unwrap();
+		survey(&mut p);
+		std::fs::write(dir.join("Visit-for-phones.sieben"), target.form_file().unwrap())
+			.unwrap();
+		return;
+	}
+	let p = Project::open(&path).unwrap();
+	for entry in std::fs::read_dir(&dir).unwrap() {
+		let entry = entry.unwrap();
+		if !entry.file_name().to_string_lossy().starts_with("records") {
+			continue;
+		}
+		let bytes = std::fs::read(entry.path()).unwrap();
+		let Opened::Phone(file) = p.open_locked_file(&bytes).unwrap() else { panic!() };
+		let taken = take(&path, &file).unwrap();
+		println!(
+			"{} from {}: {} new, {:?}",
+			file.records.len(),
+			file.name,
+			taken.new,
+			taken.notes
+		);
+		std::fs::write(dir.join("receipt.sieben"), taken.receipt.unwrap()).unwrap();
+	}
+}

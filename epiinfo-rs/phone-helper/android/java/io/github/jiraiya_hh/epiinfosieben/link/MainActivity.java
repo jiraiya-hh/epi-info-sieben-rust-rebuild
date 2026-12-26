@@ -21,18 +21,21 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The one screen: the computers this phone sends to, and adding one. */
+/** The one screen: the forms, and below them the computers reached directly. */
 public class MainActivity extends Activity {
-	private static final String TAG = "SiebenLink", COLLECT = "org.odk.collect.android";
-	private static final int PHOTO = 1, PICTURE = 2;
-	private static final int TRY_EVERY = 15;
+	private static final String TAG = "SiebenLink";
+	private static final int PHOTO = 1, PICTURE = 2, FILE = 5;
+	private static final int TRY_EVERY = 15, LARGEST = 30 * 1024 * 1024;
 	private final Handler clock = new Handler(Looper.getMainLooper());
-	private LinearLayout computers;
+	private FormCards forms;
+	private LinearLayout computers, direct;
 	private Button power;
 	private String shown;
 	private int seconds;
@@ -41,6 +44,7 @@ public class MainActivity extends Activity {
 	protected void onCreate(Bundle saved) {
 		super.onCreate(saved);
 		LinkService.start(this);
+		forms = new FormCards(this, saved);
 		setContentView(page());
 		if (Build.VERSION.SDK_INT >= 33) {
 			String[] notes = {Manifest.permission.POST_NOTIFICATIONS};
@@ -67,21 +71,25 @@ public class MainActivity extends Activity {
 		super.onPause();
 	}
 
+	@Override
+	protected void onSaveInstanceState(Bundle state) {
+		super.onSaveInstanceState(state);
+		forms.save(state);
+	}
+
 	private View page() {
-		LinearLayout page = new LinearLayout(this);
-		page.setOrientation(LinearLayout.VERTICAL);
-		int edge = points(20);
+		LinearLayout page = Look.column(this);
+		int edge = Look.points(this, 20);
 		page.setPadding(edge, edge, edge, edge);
 		page.addView(text(getString(R.string.app), 26, Color.BLACK));
 		page.addView(text(getString(R.string.what), 16, Color.DKGRAY));
-		computers = new LinearLayout(this);
-		computers.setOrientation(LinearLayout.VERTICAL);
-		page.addView(computers);
-		page.addView(button(R.string.scan, v -> photograph()));
-		page.addView(button(R.string.choose, v -> choose()));
-		page.addView(button(R.string.paste, v -> paste()));
-		page.addView(text(getString(R.string.steps), 16, Color.DKGRAY));
-		page.addView(button(R.string.collect, v -> openCollect()));
+		page.addView(button(R.string.open_file, v -> chooseFile()));
+		page.addView(forms.view());
+		Button other = button(R.string.other_way, v -> direct.setVisibility(
+			direct.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+		other.setBackground(null);
+		page.addView(other);
+		page.addView(directly());
 		power = button(R.string.turn_off, v -> switchPower());
 		page.addView(power);
 		ScrollView scroll = new ScrollView(this);
@@ -91,30 +99,31 @@ public class MainActivity extends Activity {
 		return scroll;
 	}
 
-	private int points(int n) {
-		return Math.round(n * getResources().getDisplayMetrics().density);
+	/** Straight to a computer that is receiving: closed until it is used. */
+	private View directly() {
+		direct = Look.column(this);
+		computers = Look.column(this);
+		direct.addView(computers);
+		direct.addView(button(R.string.scan, v -> photograph()));
+		direct.addView(button(R.string.choose, v -> choose()));
+		direct.addView(button(R.string.paste, v -> paste()));
+		direct.addView(text(getString(R.string.steps), 16, Color.DKGRAY));
+		direct.addView(button(R.string.collect, v -> openCollect()));
+		direct.setVisibility(View.GONE);
+		return direct;
 	}
 
 	private TextView text(String words, int size, int colour) {
-		TextView view = new TextView(this);
-		view.setText(words);
-		view.setTextSize(size);
-		view.setTextColor(colour);
-		view.setPadding(0, points(8), 0, points(8));
-		return view;
+		return Look.text(this, words, size, colour);
 	}
 
 	private Button button(int words, View.OnClickListener action) {
-		Button view = new Button(this);
-		view.setText(words);
-		view.setTextSize(17);
-		view.setAllCaps(false);
-		view.setOnClickListener(action);
-		return view;
+		return Look.button(this, words, action);
 	}
 
 	/** Each second: show the computers, and look again for those not found. */
 	private void tick() {
+		forms.refresh();
 		String state = LinkService.running ? Native.state() : "";
 		power.setText(LinkService.running ? R.string.turn_off : R.string.turn_on);
 		String now = state + LinkService.trouble;
@@ -131,6 +140,7 @@ public class MainActivity extends Activity {
 		if (!LinkService.trouble.isEmpty()) {
 			computers.addView(text(LinkService.trouble, 16, Color.RED));
 		}
+		if (state.length() > 2) direct.setVisibility(View.VISIBLE);
 		if (state.isEmpty()) {
 			int words = LinkService.running ? R.string.starting : R.string.is_off;
 			computers.addView(text(getString(words), 18, Color.BLACK));
@@ -159,12 +169,12 @@ public class MainActivity extends Activity {
 		String detail = one.getString("detail");
 		switch (one.getString("state")) {
 			case "connected":
-				colour = Color.rgb(0, 110, 50);
+				colour = Look.GOOD;
 				words = detail.equals("direct")
 					? R.string.receiving_direct : R.string.receiving_relay;
 				break;
 			case "no":
-				colour = Color.rgb(170, 60, 0);
+				colour = Look.WARN;
 				words = R.string.not_receiving;
 				break;
 			default:
@@ -207,6 +217,11 @@ public class MainActivity extends Activity {
 			.addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICTURE);
 	}
 
+	private void chooseFile() {
+		ask(new Intent(Intent.ACTION_GET_CONTENT)
+			.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), FILE);
+	}
+
 	private void ask(Intent intent, int request) {
 		try {
 			startActivityForResult(intent, request);
@@ -217,18 +232,65 @@ public class MainActivity extends Activity {
 
 	@Override
 	protected void onActivityResult(int request, int result, Intent data) {
+		if (request == FormCards.FETCH || request == FormCards.HAND_OVER) {
+			forms.back(request);
+			return;
+		}
 		if (result != RESULT_OK) return;
 		if (request == PHOTO) open(Uri.fromFile(PhotoProvider.file(this)));
 		Uri picture = data == null ? null : data.getData();
 		if (request == PICTURE && picture != null) open(picture);
+		if (request == FILE && picture != null) openFile(picture);
 	}
 
-	/** A picture of the code, shared from a messaging app. */
+	/** Shared from a messaging app: a picture of a code, or the base's file. */
 	@SuppressWarnings("deprecation")
 	private void openShared(Intent intent) {
-		if (!Intent.ACTION_SEND.equals(intent.getAction())) return;
-		Uri picture = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-		if (picture != null) open(picture);
+		Uri shared = null;
+		if (Intent.ACTION_SEND.equals(intent.getAction())) {
+			shared = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+		} else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+			shared = intent.getData();
+		}
+		if (shared == null) return;
+		String type = intent.getType();
+		if (type != null && type.startsWith("image/")) {
+			open(shared);
+		} else {
+			openFile(shared);
+		}
+	}
+
+	/** A form or a receipt from the base. */
+	private void openFile(Uri file) {
+		new Thread(() -> {
+			waitForStart();
+			byte[] bytes = read(file);
+			String answer = bytes == null ? null : Native.open(bytes);
+			runOnUiThread(() -> {
+				if (answer == null) {
+					say(getString(R.string.no_file));
+				} else {
+					forms.opened(answer);
+				}
+			});
+		}, "file").start();
+	}
+
+	/** The whole file; null when it cannot be read, or is far too large. */
+	private byte[] read(Uri file) {
+		ByteArrayOutputStream all = new ByteArrayOutputStream();
+		try (InputStream in = getContentResolver().openInputStream(file)) {
+			byte[] piece = new byte[65536];
+			for (int n = in.read(piece); n >= 0; n = in.read(piece)) {
+				all.write(piece, 0, n);
+				if (all.size() > LARGEST) return null;
+			}
+			return all.toByteArray();
+		} catch (IOException | RuntimeException e) {
+			Log.w(TAG, "file", e);
+			return null;
+		}
 	}
 
 	private void open(Uri picture) {
@@ -258,8 +320,13 @@ public class MainActivity extends Activity {
 		}
 	}
 
-	/** Adds a code; the app may have been opened only now, so wait for it. */
 	private String add(String code) {
+		waitForStart();
+		return Native.add(code);
+	}
+
+	/** The app may have been opened only now. */
+	private static void waitForStart() {
 		for (int i = 0; i < 50 && Native.state().isEmpty(); i++) {
 			try {
 				Thread.sleep(100);
@@ -267,7 +334,6 @@ public class MainActivity extends Activity {
 				Thread.currentThread().interrupt();
 			}
 		}
-		return Native.add(code);
 	}
 
 	private interface Work {
@@ -287,8 +353,8 @@ public class MainActivity extends Activity {
 		Toast.makeText(this, words, Toast.LENGTH_LONG).show();
 	}
 
-	private void openCollect() {
-		Intent collect = getPackageManager().getLaunchIntentForPackage(COLLECT);
+	void openCollect() {
+		Intent collect = Collect.start(this);
 		if (collect == null) {
 			say(getString(R.string.no_collect));
 		} else {

@@ -1326,8 +1326,6 @@ Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: us
 "No network was found. Connect to the Wi-Fi, or turn on this computer's hotspot, and open this window again.","No se encontró ninguna red. Conéctese al Wi-Fi, o active el punto de acceso de esta computadora, y abra esta ventana otra vez.",review
 "Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer.","Los teléfonos rellenan este formulario con la aplicación gratuita ODK Collect, también sin red. Después envían los registros a esta computadora.",review
 phone {id},teléfono {id},review
-Phones come back to this Wi-Fi,Los teléfonos vuelven a esta red Wi-Fi,review
-"Phones send from anywhere, with the helper app EpiInfoSieben Link (on trial)","Los teléfonos envían desde cualquier lugar, con la aplicación auxiliar EpiInfoSieben Link (en prueba)",review
 "Each phone needs two apps: ODK Collect and EpiInfoSieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving.","Cada teléfono necesita dos aplicaciones: ODK Collect y EpiInfoSieben Link. Los registros van cifrados. Mientras un teléfono toma el formulario o envía, tanto él como esta computadora necesitan internet, y esta ventana debe estar recibiendo.",review
 "If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Si no hay un camino directo, pasan, todavía cifrados, por un repetidor público del proyecto iroh.",review
 "1. Send this code to the phones, or let them scan it. Whoever has it can send records here: share it privately.","1. Envíe este código a los teléfonos, o deje que lo escaneen. Quien lo tenga puede enviar registros aquí: compártalo en privado.",review
@@ -1549,3 +1547,20 @@ A newer receipt was read already. This one has nothing to add.,Ya se leyó un re
 This form file comes from another project.,Este archivo de formulario viene de otro proyecto.,review
 "Receiving could not start. Is another program using this computer's place on the network? Close it, then try again.",No se pudo empezar a recibir. ¿Usa otro programa el lugar de esta computadora en la red? Ciérrelo e inténtelo de nuevo.,review
 This file is damaged. Ask for it again.,Este archivo está dañado. Pídalo de nuevo.,review
+Same Wi-Fi: phone → Wi-Fi → this computer,Misma red Wi-Fi: teléfono → Wi-Fi → esta computadora,review
+Far away: phone → a file → this computer,Lejos: teléfono → un archivo → esta computadora,review
+"Far away, straight over the internet (on trial)","Lejos, directamente por internet (en prueba)",review
+Each phone needs two free apps: ODK Collect and EpiInfoSieben Link.,Cada teléfono necesita dos aplicaciones gratuitas: ODK Collect y EpiInfoSieben Link.,review
+"1. Save the form for phones, and send this file to them once, by any messenger. It holds no records.","1. Guarde el formulario para teléfonos y envíeles este archivo una vez, por cualquier mensajería. No contiene registros.",review
+"2. They open it in EpiInfoSieben Link, and fill in the form without a network.",2. Lo abren en EpiInfoSieben Link y rellenan el formulario sin red.,review
+3. They send you a locked file with their records. Only this project can open it: Share → Open a received file…,3. Le envían un archivo cerrado con sus registros. Solo este proyecto puede abrirlo: Compartir → Abrir un archivo recibido…,review
+"4. You send back a receipt, so that they know what arrived.","4. Usted devuelve un recibo, para que sepan qué llegó.",review
+Save the form for phones…,Guardar el formulario para teléfonos…,review
+Save the form for phones,Guardar el formulario para teléfonos,review
+Saved: {file}. Send it to the phones. They open it with the app EpiInfoSieben Link.,Guardado: {file}. Envíelo a los teléfonos. Lo abren con la aplicación EpiInfoSieben Link.,review
+"This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Link.",Este es un formulario para teléfonos. Envíelo a un teléfono y ábralo allí con la aplicación EpiInfoSieben Link.,review
+Records from the phone of {place},Registros del teléfono de {place},review
+This is the first file from this phone. Do you know the person?,Este es el primer archivo de este teléfono. ¿Conoce a la persona?,review
+Form: {form},Formulario: {form},review
+Please look at these:,"Por favor, revise estos:",review
+The form of these records is not in this project.,El formulario de estos registros no está en este proyecto.,review

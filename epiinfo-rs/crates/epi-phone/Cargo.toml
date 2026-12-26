@@ -1,0 +1,25 @@
+[package]
+name = "epi-phone"
+description = "What Epi Info Sieben and its phone app share: the locked file, and talking with ODK Collect"
+version = "0.7.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild"
+rust-version = "1.85"
+
+# Built on its own too, by phone-helper: nothing here comes from the workspace.
+[lib]
+doctest = false
+
+[dependencies]
+age = { version = "0.12.1", default-features = false }
+base64 = "0.22"
+flate2 = "1.1"
+httparse = "1.10"
+roxmltree = "0.20"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints.clippy]
+too_many_lines = "warn"
+excessive_nesting = "warn"
