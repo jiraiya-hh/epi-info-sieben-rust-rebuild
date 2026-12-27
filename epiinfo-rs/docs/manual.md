@@ -592,13 +592,30 @@ is 7 of 1,150, or 6 per 1,000. So Riverside is the place to visit first.
 Save the program. It is the record of every repair you made, and next week it
 cleans the new file in one click.
 
-### Try it: one row per item, or one row per batch
+### Try it: rows into columns, and back
 
 A stock list often has a row for each batch, so the same medicine comes
 several times. That is right for adding up. For a printed list you may want
-one row per medicine, with its batches side by side. Download
-[stock.csv](manual/stock.csv), four medicines in seven batches, and run this
-in the same folder:
+one row per medicine, with its batches side by side. Three steps take you
+there. ORS, with three batches, shows how.
+
+**1. Number the rows.** Sort by date, then count 1, 2, 3 within each item. The
+batch that expires first is number 1.
+
+![The rows are sorted by date and numbered 1, 2, 3 within each item](pictures/number.svg)
+
+**2. Turn the rows into columns.** Batch 1 goes to `Qty_1`, batch 2 to `Qty_2`.
+`RESHAPE` turns one variable at a time, so do it twice: for the quantities and
+for the dates.
+
+![Reshape wide turns the numbered rows into columns; reshape long turns them back](pictures/turn.svg)
+
+**3. Put them side by side.** `RELATE` links the two by the item.
+
+![Quantities and dates are put side by side, linked by the item](pictures/beside.svg)
+
+Download [stock.csv](manual/stock.csv), four medicines in seven batches, and run
+the whole program in the same folder:
 
 ```
 READ {stock.csv}
@@ -616,9 +633,18 @@ RELATE {dates.csv} Item::Item
 WRITE REPLACE "TEXT" {items.csv} Item Total Qty_1 Expiry_1 Qty_2 Expiry_2 Qty_3 Expiry_3
 ```
 
-`GROUPROWINDEX` numbers the batches of each item, the nearest expiry first.
-`RESHAPE WIDE` turns one variable at a time into columns: first the dates,
-then the quantities. `RELATE` puts them side by side.
+| Line | What it does |
+|---|---|
+| `SORT Item Expiry` | puts the batches of an item together, the nearest expiry first |
+| `ASSIGN Batch = GROUPROWINDEX(Item)` | counts 1, 2, 3, and starts again at the next item |
+| `WRITE … {batches.csv}` | keeps the numbered list, because it is needed twice |
+| `SUMMARIZE Total::SUM(Qty) …` | adds up all batches of an item |
+| `RESHAPE WIDE Expiry BY Batch ID=Item` | makes `Expiry_1`, `Expiry_2`, `Expiry_3` |
+| `RESHAPE WIDE Qty BY Batch ID=Item` | makes `Qty_1`, `Qty_2`, `Qty_3` |
+| `RELATE Totals …`, `RELATE {dates.csv} …` | puts the total and the dates beside the quantities |
+| `WRITE … {items.csv} Item Total …` | saves the columns in the order you want |
+
+You get:
 
 | Item | Total | Qty_1 | Expiry_1 | Qty_2 | Expiry_2 | Qty_3 | Expiry_3 |
 |---|---|---|---|---|---|---|---|
@@ -627,7 +653,8 @@ then the quantities. `RELATE` puts them side by side.
 | Paracetamol 500 mg | 2500 | 2500 | 31 Mar 2028 | | | | |
 | Zinc 20 mg | 90 | 90 | 30 Apr 2027 | | | | |
 
-And back again, one row per batch:
+**And back again.** The same picture, from right to left. `RESHAPE LONG` puts the
+columns under each other:
 
 ```
 READ {items.csv}
@@ -646,13 +673,54 @@ SELECT Qty <> (.) OR Expiry <> (.)
 WRITE REPLACE "TEXT" {again.csv} Item Batch Qty Expiry
 ```
 
-`SUBSTRING` takes the batch number from the end of the name, and `SELECT`
-leaves out the empty places. You have the seven batches again.
+| Line | What it does |
+|---|---|
+| `KEEP …` | leaves only the columns to turn, and the item |
+| `RESHAPE LONG … TO Column Expiry` | stacks the dates; `Column` says where each came from |
+| `SUBSTRING(Column, 8, 3)` | takes the number from the name: `Expiry_2` gives 2 |
+| `RELATE … AND Batch::Batch` | links by item **and** batch, so each date meets its own quantity |
+| `SELECT Qty <> (.) OR Expiry <> (.)` | leaves out the empty places |
+
+You have the seven batches again.
 
 With your own list, look first at the highest batch number: `FREQ Batch`. If
 an item has five batches, add `Qty_4 Expiry_4 Qty_5 Expiry_5`, or they are
 left out. Keep the long list as your working file. Totals, and what expires
 soon, are easier there.
+
+**The same steps do other jobs.** Ask two questions: what does one row stand
+for now, and what should it stand for?
+
+| You have a row for each | You want a row for each | Number by | Then you can |
+|---|---|---|---|
+| visit | patient | visit date | subtract the first weight from the second |
+| dose of vaccine | child | date of the dose | count the days between two doses |
+| laboratory test | patient | test date | compare the first and the last result |
+| person | household | age | print one line per house |
+
+For visits, only the names change:
+
+```
+READ {visits.csv}
+SORT PatientID VisitDate
+DEFINE Visit NUMERIC
+ASSIGN Visit = GROUPROWINDEX(PatientID)
+RESHAPE WIDE Weight BY Visit ID=PatientID
+DEFINE Gain NUMERIC
+ASSIGN Gain = Weight_2 - Weight_1
+LIST PatientID Weight_1 Weight_2 Gain
+```
+
+A patient with one visit has no gain: it is missing, not 0.
+
+The other way round, a report often has a column for each month. A chart over
+time needs a row for each month:
+
+```
+READ {months.csv}
+RESHAPE LONG Jan Feb Mar TO Month Cases ID=Clinic
+LIST Clinic Month Cases
+```
 
 ### Make groups
 

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 286" width="760" height="286" role="img" aria-label="Quantities and dates are put side by side, linked by the item" font-family="'Noto Sans', 'Segoe UI', system-ui, sans-serif">
+<!-- made by make.py; icons: Lucide, ISC licence -->
+<rect width="760" height="286" rx="12" fill="#F4F7FB"/>
+<text x="24" y="28" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Quantities</text>
+<rect x="24" y="40" width="188" height="90" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="25" y="41" width="56" height="88" rx="5" fill="#FBE6DB"/>
+<rect x="82" y="42" width="62" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="148" y="42" width="62" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="82" y="72" width="62" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="148" y="72" width="62" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="82" y="102" width="62" height="26" rx="4" fill="#D6E6FB"/>
+<text x="33" y="60" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="89" y="60" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_1</text>
+<text x="155" y="60" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_2</text>
+<path d="M24 70h188" stroke="#C9D2E0"/>
+<text x="33" y="90" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="89" y="90" font-size="14" fill="#1B2330" text-anchor="start">14</text>
+<text x="155" y="90" font-size="14" fill="#1B2330" text-anchor="start">680</text>
+<path d="M24 100h188" stroke="#C9D2E0"/>
+<text x="33" y="120" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="89" y="120" font-size="14" fill="#1B2330" text-anchor="start">90</text>
+<text x="155" y="120" font-size="14" fill="#1B2330" text-anchor="start"></text>
+<text x="24" y="160" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Dates</text>
+<rect x="24" y="172" width="228" height="90" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="25" y="173" width="56" height="88" rx="5" fill="#FBE6DB"/>
+<rect x="82" y="174" width="82" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="168" y="174" width="82" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="82" y="204" width="82" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="168" y="204" width="82" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="82" y="234" width="82" height="26" rx="4" fill="#D6E6FB"/>
+<text x="33" y="192" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="89" y="192" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Expiry_1</text>
+<text x="175" y="192" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Expiry_2</text>
+<path d="M24 202h228" stroke="#C9D2E0"/>
+<text x="33" y="222" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="89" y="222" font-size="14" fill="#1B2330" text-anchor="start">Jan 2027</text>
+<text x="175" y="222" font-size="14" fill="#1B2330" text-anchor="start">Oct 2027</text>
+<path d="M24 232h228" stroke="#C9D2E0"/>
+<text x="33" y="252" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="89" y="252" font-size="14" fill="#1B2330" text-anchor="start">Apr 2027</text>
+<text x="175" y="252" font-size="14" fill="#1B2330" text-anchor="start"></text>
+<g transform="translate(290.0 108.0) scale(1.3333333333333333)" fill="none" stroke="#D05A22" stroke-width="1.88" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></g>
+<path d="M274 154H340m-9 -7l9 7l-9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="364" y="97" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Side by side, linked by Item</text>
+<rect x="364" y="109" width="368" height="90" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="365" y="110" width="56" height="88" rx="5" fill="#FBE6DB"/>
+<rect x="422" y="111" width="62" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="488" y="111" width="86" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="578" y="111" width="62" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="644" y="111" width="86" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="422" y="141" width="62" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="488" y="141" width="86" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="578" y="141" width="62" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="644" y="141" width="86" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="422" y="171" width="62" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="488" y="171" width="86" height="26" rx="4" fill="#D6E6FB"/>
+<text x="373" y="129" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="429" y="129" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_1</text>
+<text x="495" y="129" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Expiry_1</text>
+<text x="585" y="129" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_2</text>
+<text x="651" y="129" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Expiry_2</text>
+<path d="M364 139h368" stroke="#C9D2E0"/>
+<text x="373" y="159" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="429" y="159" font-size="14" fill="#1B2330" text-anchor="start">14</text>
+<text x="495" y="159" font-size="14" fill="#1B2330" text-anchor="start">Jan 2027</text>
+<text x="585" y="159" font-size="14" fill="#1B2330" text-anchor="start">680</text>
+<text x="651" y="159" font-size="14" fill="#1B2330" text-anchor="start">Oct 2027</text>
+<path d="M364 169h368" stroke="#C9D2E0"/>
+<text x="373" y="189" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="429" y="189" font-size="14" fill="#1B2330" text-anchor="start">90</text>
+<text x="495" y="189" font-size="14" fill="#1B2330" text-anchor="start">Apr 2027</text>
+<text x="585" y="189" font-size="14" fill="#1B2330" text-anchor="start"></text>
+<text x="651" y="189" font-size="14" fill="#1B2330" text-anchor="start"></text>
+</svg>

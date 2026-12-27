@@ -45,3 +45,21 @@ fn batches_go_side_by_side_and_back() {
 	stock.sort();
 	assert_eq!(again, stock);
 }
+
+#[test]
+fn visits_and_months_turn_the_same_way() {
+	let dir = tempfile::tempdir().unwrap();
+	let visits =
+		"PatientID,VisitDate,Weight\nA1,2026-02-01,9\nA1,2026-01-01,8\nA2,2026-01-05,7\n";
+	std::fs::write(dir.path().join("visits.csv"), visits).unwrap();
+	std::fs::write(dir.path().join("months.csv"), "Clinic,Jan,Feb,Mar\nN,1,2,3\nS,3,4,5\n")
+		.unwrap();
+	let mut s = Session::new(dir.path().to_owned());
+	s.run(&parse(printed("READ {visits.csv}")).unwrap()).unwrap();
+	let gain = &s.data.as_ref().unwrap().column("Gain").unwrap().data;
+	assert_eq!([gain.display(0), gain.display(1)], [Some("1".to_string()), None]);
+
+	s.run(&parse(printed("READ {months.csv}")).unwrap()).unwrap();
+	let cases = &s.data.as_ref().unwrap().column("Cases").unwrap().data;
+	assert_eq!(cases.len(), 6);
+}

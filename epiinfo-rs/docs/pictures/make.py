@@ -125,12 +125,18 @@ def day():
     save("day", 166, "Morning: the phone takes the form. All day: no network needed. Evening: it sends the records", parts)
 
 
-def table(title, x, y, widths, rows):
-    """A small table; its first column is the key."""
+def table(title, x, y, widths, rows, shades=None):
+    """A small table; its first column is the key. shades: (row, column) -> colour."""
     parts = [text(title, x, y - 12, bold=True, anchor="start")]
     wide, high = sum(widths), 30
     parts.append(f'<rect x="{x}" y="{y}" width="{wide}" height="{high * len(rows)}" rx="6" fill="#fff" stroke="#C9D2E0"/>')
     parts.append(f'<rect x="{x + 1}" y="{y + 1}" width="{widths[0]}" height="{high * len(rows) - 2}" rx="5" fill="#FBE6DB"/>')
+    for (row, column), colour in (shades or {}).items():
+        left = x + sum(widths[:column])
+        parts.append(
+            f'<rect x="{left + 2}" y="{y + high * row + 2}" width="{widths[column] - 4}" '
+            f'height="{high - 4}" rx="4" fill="{colour}"/>'
+        )
     for i, row in enumerate(rows):
         if i:
             parts.append(f'<path d="M{x} {y + high * i}h{wide}" stroke="#C9D2E0"/>')
@@ -154,5 +160,39 @@ def key():
     save("key", 214, "Patients and laboratory results are linked by the ID they share", parts)
 
 
-for draw in (work, ways, files, day, key):
+# the first, second and third batch keep their colour from picture to picture
+BATCH = ["#D6E6FB", "#D9F0DC", "#FFF0C2"]
+
+
+def number():
+    before = [("Item", "Qty", "Expiry"), ("ORS", "1000", "May 2028"), ("ORS", "14", "Jan 2027"), ("ORS", "680", "Oct 2027"), ("Zinc", "90", "Apr 2027")]
+    after = [("Item", "Qty", "Expiry", "Batch"), ("ORS", "14", "Jan 2027", "1"), ("ORS", "680", "Oct 2027", "2"), ("ORS", "1000", "May 2028", "3"), ("Zinc", "90", "Apr 2027", "1")]
+    parts = table("As it came", 24, 44, [60, 62, 96], before)
+    parts += [arrow(262, 362, 119), text("sort, then", 310, 92, 14, colour=QUIET), text("number", 310, 109, 14, colour=QUIET)]
+    parts += table("Numbered within each item", 384, 44, [60, 62, 96, 70], after, {(i + 1, 3): BATCH[b] for i, b in enumerate([0, 1, 2, 0])})
+    save("number", 214, "The rows are sorted by date and numbered 1, 2, 3 within each item", parts)
+
+
+def turn():
+    long = [("Item", "Batch", "Qty"), ("ORS", "1", "14"), ("ORS", "2", "680"), ("ORS", "3", "1000"), ("Zinc", "1", "90")]
+    wide = [("Item", "Qty_1", "Qty_2", "Qty_3"), ("ORS", "14", "680", "1000"), ("Zinc", "90", "", "")]
+    parts = table("Long: one row per batch", 24, 44, [60, 70, 62], long, {(i + 1, c): BATCH[b] for i, b in enumerate([0, 1, 2, 0]) for c in (1, 2)})
+    parts += [text("RESHAPE WIDE", 324, 78, 14, True), arrow(244, 404, 92), text("RESHAPE LONG", 324, 142, 14, True), arrow(404, 244, 156)]
+    parts += table("Wide: one row per item", 432, 74, [60, 74, 74, 74], wide, {(r, c + 1): BATCH[c] for r in (0, 1, 2) for c in range(3) if wide[r][c + 1]})
+    save("turn", 214, "Reshape wide turns the numbered rows into columns; reshape long turns them back", parts)
+
+
+def beside():
+    quantities = [("Item", "Qty_1", "Qty_2"), ("ORS", "14", "680"), ("Zinc", "90", "")]
+    dates = [("Item", "Expiry_1", "Expiry_2"), ("ORS", "Jan 2027", "Oct 2027"), ("Zinc", "Apr 2027", "")]
+    both = [("Item", "Qty_1", "Expiry_1", "Qty_2", "Expiry_2"), ("ORS", "14", "Jan 2027", "680", "Oct 2027"), ("Zinc", "90", "Apr 2027", "", "")]
+    pairs = {(r, c): BATCH[c - 1] for r in range(3) for c in (1, 2) if quantities[r][c]}
+    parts = table("Quantities", 24, 40, [56, 66, 66], quantities, pairs)
+    parts += table("Dates", 24, 172, [56, 86, 86], dates, pairs)
+    parts += [icon("link", 306, 124, 32, ORANGE), arrow(274, 340, 154)]
+    parts += table("Side by side, linked by Item", 364, 109, [56, 66, 90, 66, 90], both, {(r, c): BATCH[(c - 1) // 2] for r in range(3) for c in range(1, 5) if both[r][c]})
+    save("beside", 286, "Quantities and dates are put side by side, linked by the item", parts)
+
+
+for draw in (work, ways, files, day, key, number, turn, beside):
     draw()

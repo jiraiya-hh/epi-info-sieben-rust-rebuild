@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 214" width="760" height="214" role="img" aria-label="The rows are sorted by date and numbered 1, 2, 3 within each item" font-family="'Noto Sans', 'Segoe UI', system-ui, sans-serif">
+<!-- made by make.py; icons: Lucide, ISC licence -->
+<rect width="760" height="214" rx="12" fill="#F4F7FB"/>
+<text x="24" y="32" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">As it came</text>
+<rect x="24" y="44" width="218" height="150" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="25" y="45" width="60" height="148" rx="5" fill="#FBE6DB"/>
+<text x="33" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="93" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty</text>
+<text x="155" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Expiry</text>
+<path d="M24 74h218" stroke="#C9D2E0"/>
+<text x="33" y="94" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="93" y="94" font-size="14" fill="#1B2330" text-anchor="start">1000</text>
+<text x="155" y="94" font-size="14" fill="#1B2330" text-anchor="start">May 2028</text>
+<path d="M24 104h218" stroke="#C9D2E0"/>
+<text x="33" y="124" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="93" y="124" font-size="14" fill="#1B2330" text-anchor="start">14</text>
+<text x="155" y="124" font-size="14" fill="#1B2330" text-anchor="start">Jan 2027</text>
+<path d="M24 134h218" stroke="#C9D2E0"/>
+<text x="33" y="154" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="93" y="154" font-size="14" fill="#1B2330" text-anchor="start">680</text>
+<text x="155" y="154" font-size="14" fill="#1B2330" text-anchor="start">Oct 2027</text>
+<path d="M24 164h218" stroke="#C9D2E0"/>
+<text x="33" y="184" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="93" y="184" font-size="14" fill="#1B2330" text-anchor="start">90</text>
+<text x="155" y="184" font-size="14" fill="#1B2330" text-anchor="start">Apr 2027</text>
+<path d="M262 119H362m-9 -7l9 7l-9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="310" y="92" font-size="14" fill="#5A6475" text-anchor="middle">sort, then</text>
+<text x="310" y="109" font-size="14" fill="#5A6475" text-anchor="middle">number</text>
+<text x="384" y="32" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Numbered within each item</text>
+<rect x="384" y="44" width="288" height="150" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="385" y="45" width="60" height="148" rx="5" fill="#FBE6DB"/>
+<rect x="604" y="76" width="66" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="604" y="106" width="66" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="604" y="136" width="66" height="26" rx="4" fill="#FFF0C2"/>
+<rect x="604" y="166" width="66" height="26" rx="4" fill="#D6E6FB"/>
+<text x="393" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="453" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty</text>
+<text x="515" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Expiry</text>
+<text x="611" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Batch</text>
+<path d="M384 74h288" stroke="#C9D2E0"/>
+<text x="393" y="94" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="453" y="94" font-size="14" fill="#1B2330" text-anchor="start">14</text>
+<text x="515" y="94" font-size="14" fill="#1B2330" text-anchor="start">Jan 2027</text>
+<text x="611" y="94" font-size="14" fill="#1B2330" text-anchor="start">1</text>
+<path d="M384 104h288" stroke="#C9D2E0"/>
+<text x="393" y="124" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="453" y="124" font-size="14" fill="#1B2330" text-anchor="start">680</text>
+<text x="515" y="124" font-size="14" fill="#1B2330" text-anchor="start">Oct 2027</text>
+<text x="611" y="124" font-size="14" fill="#1B2330" text-anchor="start">2</text>
+<path d="M384 134h288" stroke="#C9D2E0"/>
+<text x="393" y="154" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="453" y="154" font-size="14" fill="#1B2330" text-anchor="start">1000</text>
+<text x="515" y="154" font-size="14" fill="#1B2330" text-anchor="start">May 2028</text>
+<text x="611" y="154" font-size="14" fill="#1B2330" text-anchor="start">3</text>
+<path d="M384 164h288" stroke="#C9D2E0"/>
+<text x="393" y="184" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="453" y="184" font-size="14" fill="#1B2330" text-anchor="start">90</text>
+<text x="515" y="184" font-size="14" fill="#1B2330" text-anchor="start">Apr 2027</text>
+<text x="611" y="184" font-size="14" fill="#1B2330" text-anchor="start">1</text>
+</svg>
