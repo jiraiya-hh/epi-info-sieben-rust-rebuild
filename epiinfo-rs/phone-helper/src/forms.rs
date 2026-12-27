@@ -212,11 +212,14 @@ impl Forms {
 		self.dir.join(id).join("records")
 	}
 
-	/// The records that are here whole: all of their pictures came.
+	/// The records that are here whole, all of their pictures came, and that
+	/// the base has not confirmed. One on the list of receipts may still lie
+	/// here, when the phone went off before it was put away.
 	fn waiting(&self, form: &str) -> Result<Vec<String>, String> {
 		let dir = self.records(form);
+		let arrived = self.arrived(form)?;
 		let mut ids = names(&dir)?;
-		ids.retain(|id| dir.join(id).join("whole").exists());
+		ids.retain(|id| !arrived.contains(id) && dir.join(id).join("whole").exists());
 		Ok(ids)
 	}
 
@@ -368,17 +371,18 @@ impl Forms {
 		Err("This is not a receipt for this phone. A file with records is opened at the base.".into())
 	}
 
-	/// First the list, then the records: cut short, nothing is lost.
+	/// First the list, then the records: cut short, nothing is lost. Gives how
+	/// many records the receipt names, the same when it is opened again.
 	fn settle(&self, form: &str, ids: Vec<String>) -> Result<usize, String> {
 		let mut arrived = self.arrived(form)?;
-		arrived.extend(ids.into_iter().filter(|id| safe(id)));
+		let named: BTreeSet<String> = ids.into_iter().filter(|id| safe(id)).collect();
+		let count = named.len();
+		arrived.extend(named);
 		let list: Vec<&str> = arrived.iter().map(String::as_str).collect();
 		write(&self.dir.join(form).join("arrived"), list.join("\n").as_bytes())?;
-		let mut count = 0;
 		for id in names(&self.records(form))?.iter().filter(|id| arrived.contains(*id)) {
 			std::fs::remove_dir_all(self.records(form).join(id))
 				.map_err(said("A record that arrived could not be put away"))?;
-			count += 1;
 		}
 		Ok(count)
 	}
@@ -494,6 +498,16 @@ mod tests {
 		let receipt = locked::lock(&receipt, &got.reply_to).unwrap();
 		let opened = forms.open_file(&receipt).unwrap();
 		assert_eq!(opened, Opened::Receipt { title: "Cases".into(), arrived: 1 });
+		assert_eq!(forms.waiting(id).unwrap(), ["22222222"]);
+		assert_eq!(
+			forms.open_file(&receipt).unwrap(),
+			opened,
+			"opened again: the same words"
+		);
+		// the phone went off before the record was put away
+		let left = forms.records(id).join("11111111");
+		std::fs::create_dir_all(&left).unwrap();
+		std::fs::write(left.join("whole"), b"").unwrap();
 		assert_eq!(forms.waiting(id).unwrap(), ["22222222"]);
 		// sent by ODK Collect once more: known, and not sent again
 		forms.receive(id, &xml("11111111"), &[], false).unwrap();

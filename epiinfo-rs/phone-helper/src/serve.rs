@@ -10,7 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Always the same: it is written in the forms that ODK Collect keeps.
-pub const PORT: u16 = 28674;
+/// EpiInfoSieben Collect has this part inside, and an address of its own: both
+/// apps may be on one phone.
+pub const PORT: u16 = if cfg!(feature = "inside-collect") { 28675 } else { 28674 };
 
 /// Shown by ODK Collect, which calls a record "sent" from now on.
 const HERE: &str = "Now in EpiInfoSieben Link, not yet at the base. Open EpiInfoSieben Link and tap Send records to the base.";
