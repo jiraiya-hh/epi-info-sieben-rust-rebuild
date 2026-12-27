@@ -1547,8 +1547,9 @@ A newer receipt was read already. This one has nothing to add.,Un reçu plus ré
 This form file comes from another project.,Ce fichier de formulaire vient d'un autre projet.,review
 "Receiving could not start. Is another program using this computer's place on the network? Close it, then try again.","La réception n'a pas pu démarrer. Un autre programme utilise-t-il la place de cet ordinateur sur le réseau ? Fermez-le, puis réessayez.",review
 This file is damaged. Ask for it again.,Ce fichier est endommagé. Redemandez-le.,review
-Same Wi-Fi: phone → Wi-Fi → this computer,Même Wi-Fi : téléphone → Wi-Fi → cet ordinateur,review
-Far away: phone → a file → this computer,Loin : téléphone → un fichier → cet ordinateur,review
+Same Wi-Fi,Même Wi-Fi,review
+"Far away, with a file","Loin, avec un fichier",review
+From the phone to this computer,Du téléphone à cet ordinateur,review
 "Far away, straight over the internet (on trial)","Loin, directement par internet (à l'essai)",review
 Each phone needs two free apps: ODK Collect and EpiInfoSieben Link.,Chaque téléphone a besoin de deux applications gratuites : ODK Collect et EpiInfoSieben Link.,review
 "1. Save the form for phones, and send this file to them once, by any messenger. It holds no records.","1. Enregistrez le formulaire pour téléphones et envoyez-leur ce fichier une fois, par n'importe quelle messagerie. Il ne contient aucun enregistrement.",review

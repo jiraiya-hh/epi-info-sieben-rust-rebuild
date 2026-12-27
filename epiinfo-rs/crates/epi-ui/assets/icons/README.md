@@ -47,3 +47,9 @@ The Designer, Enter, Dashboard and Analysis use the following icons from
 - text-cursor-input
 - arrow-up
 - arrow-down
+- smartphone
+- laptop
+- wifi
+- globe
+- file-lock
+- file-check

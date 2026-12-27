@@ -6,6 +6,7 @@ use crate::phone::far::{Far, Key, Leads, Reach};
 use crate::phone::receive::{Arrival, Target};
 use crate::phone::server::{random_hex, Event, Login, Server as PhoneServer};
 use epi_data::postgres_security::is_tailscale_ip;
+use epi_ui::icons::{self, Icon};
 use std::net::{IpAddr, Ipv4Addr};
 
 const PORT: u16 = 8085;
@@ -329,16 +330,7 @@ impl Phones {
 	fn ready_ui(&mut self, ui: &mut egui::Ui) {
 		ui.label(tr("Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer."));
 		ui.add_space(8.0);
-		for (far, by_file, words) in [
-			(false, false, tr("Same Wi-Fi: phone → Wi-Fi → this computer")),
-			(false, true, tr("Far away: phone → a file → this computer")),
-			(true, false, tr("Far away, straight over the internet (on trial)")),
-		] {
-			let chosen = (self.settings.far, self.by_file) == (far, by_file);
-			if ui.radio(chosen, words).clicked() {
-				(self.settings.far, self.by_file) = (far, by_file);
-			}
-		}
+		self.ways_ui(ui);
 		ui.add_space(8.0);
 		if self.by_file {
 			file_steps(ui);
@@ -350,6 +342,31 @@ impl Phones {
 			self.wifi_ui(ui);
 		}
 		self.left_out_ui(ui, true);
+	}
+
+	/// The three ways to choose from, each with its picture.
+	fn ways_ui(&mut self, ui: &mut egui::Ui) {
+		let ways = [
+			(false, false, Icon::Wifi, tr("Same Wi-Fi")),
+			(false, true, Icon::FileLock, tr("Far away, with a file")),
+			(
+				true,
+				false,
+				Icon::Globe,
+				tr("Far away, straight over the internet (on trial)"),
+			),
+		];
+		egui::Grid::new("phone-ways").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
+			for (far, by_file, between, words) in ways {
+				let chosen = (self.settings.far, self.by_file) == (far, by_file);
+				if ui.radio(chosen, words).clicked() {
+					(self.settings.far, self.by_file) = (far, by_file);
+				}
+				icons::way(ui, &[Icon::Smartphone, between, Icon::Laptop])
+					.on_hover_text(tr("From the phone to this computer"));
+				ui.end_row();
+			}
+		});
 	}
 
 	/// The address phones on this Wi-Fi send to.
@@ -545,15 +562,20 @@ fn foot_ui(ui: &mut egui::Ui, running: bool, by_file: bool) -> Press {
 
 /// How it goes with files.
 fn file_steps(ui: &mut egui::Ui) {
-	for step in [
-		tr("Each phone needs two free apps: ODK Collect and EpiInfoSieben Link."),
-		tr("1. Save the form for phones, and send this file to them once, by any messenger. It holds no records."),
-		tr("2. They open it in EpiInfoSieben Link, and fill in the form without a network."),
-		tr("3. They send you a locked file with their records. Only this project can open it: Share → Open a received file…"),
-		tr("4. You send back a receipt, so that they know what arrived."),
+	ui.label(tr("Each phone needs two free apps: ODK Collect and EpiInfoSieben Link."));
+	ui.add_space(8.0);
+	for (icon, step) in [
+		(Icon::Forms, tr("1. Save the form for phones, and send this file to them once, by any messenger. It holds no records.")),
+		(Icon::Pencil, tr("2. They open it in EpiInfoSieben Link, and fill in the form without a network.")),
+		(Icon::FileLock, tr("3. They send you a locked file with their records. Only this project can open it: Share → Open a received file…")),
+		(Icon::FileCheck, tr("4. You send back a receipt, so that they know what arrived.")),
 	] {
-		ui.label(step);
-		ui.add_space(4.0);
+		ui.horizontal_top(|ui| {
+			ui.add(icons::image(ui, icon, icons::Size::Medium));
+			ui.add_space(4.0);
+			ui.vertical(|ui| ui.label(step));
+		});
+		ui.add_space(8.0);
 	}
 }
 

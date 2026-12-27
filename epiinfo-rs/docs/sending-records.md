@@ -143,7 +143,7 @@ and sends in the evening. It needs one free app: **ODK Collect**.
 **Morning, at the computer**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Same Wi-Fi: phone → Wi-Fi → this computer**. Click **Start receiving**. A
+2. Choose **Same Wi-Fi**. Click **Start receiving**. A
    code appears.
 
 **Morning, on each phone**
@@ -184,7 +184,7 @@ The phone needs two free apps: **ODK Collect**, where you fill in the form, and
 **At the base, once**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Far away: phone → a file → this computer**.
+2. Choose **Far away, with a file**.
 3. Click **Save the form for phones…**. Send that file to the phones. It holds
    the form and no records.
 

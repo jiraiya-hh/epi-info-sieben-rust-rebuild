@@ -51,104 +51,77 @@ pub enum Icon {
 	TextCursorInput,
 	ArrowUp,
 	ArrowDown,
+	Smartphone,
+	Laptop,
+	Wifi,
+	Globe,
+	FileLock,
+	FileCheck,
+}
+
+/// The file name (without .svg) and the drawing.
+macro_rules! svg {
+	($name:literal) => {
+		($name, include_str!(concat!("../assets/icons/", $name, ".svg")))
+	};
 }
 
 impl Icon {
 	/// The file name (without .svg) and the drawing.
 	fn asset(self) -> (&'static str, &'static str) {
 		match self {
-			Self::Forms => ("forms", include_str!("../assets/icons/forms.svg")),
-			Self::Enter => ("enter", include_str!("../assets/icons/enter.svg")),
-			Self::Classic => ("classic", include_str!("../assets/icons/classic.svg")),
-			Self::Dashboard => {
-				("dashboard", include_str!("../assets/icons/dashboard.svg"))
-			}
-			Self::Maps => ("maps", include_str!("../assets/icons/maps.svg")),
-			Self::StatCalc => {
-				("statcalc", include_str!("../assets/icons/statcalc.svg"))
-			}
-			Self::Nutrition => {
-				("nutrition", include_str!("../assets/icons/nutrition.svg"))
-			}
-			Self::Type => ("type", include_str!("../assets/icons/type.svg")),
-			Self::Text => ("text", include_str!("../assets/icons/text.svg")),
-			Self::Hash => ("hash", include_str!("../assets/icons/hash.svg")),
-			Self::Calendar => {
-				("calendar", include_str!("../assets/icons/calendar.svg"))
-			}
-			Self::Clock => ("clock", include_str!("../assets/icons/clock.svg")),
-			Self::CalendarClock => (
-				"calendar-clock",
-				include_str!("../assets/icons/calendar-clock.svg"),
-			),
-			Self::ToggleLeft => {
-				("toggle-left", include_str!("../assets/icons/toggle-left.svg"))
-			}
-			Self::SquareCheck => {
-				("square-check", include_str!("../assets/icons/square-check.svg"))
-			}
-			Self::CircleDot => {
-				("circle-dot", include_str!("../assets/icons/circle-dot.svg"))
-			}
-			Self::List => ("list", include_str!("../assets/icons/list.svg")),
-			Self::ListTree => {
-				("list-tree", include_str!("../assets/icons/list-tree.svg"))
-			}
-			Self::Heading => ("heading", include_str!("../assets/icons/heading.svg")),
-			Self::Group => ("group", include_str!("../assets/icons/group.svg")),
-			Self::Table => ("table", include_str!("../assets/icons/table.svg")),
-			Self::Link => ("link", include_str!("../assets/icons/link.svg")),
-			Self::Image => ("image", include_str!("../assets/icons/image.svg")),
-			Self::Copy => ("copy", include_str!("../assets/icons/copy.svg")),
-			Self::Fingerprint => {
-				("fingerprint", include_str!("../assets/icons/fingerprint.svg"))
-			}
-			Self::MousePointerClick => (
-				"mouse-pointer-click",
-				include_str!("../assets/icons/mouse-pointer-click.svg"),
-			),
-			Self::Phone => ("phone", include_str!("../assets/icons/phone.svg")),
-			Self::CaseUpper => {
-				("case-upper", include_str!("../assets/icons/case-upper.svg"))
-			}
-			Self::ChevronsLeft => {
-				("chevrons-left", include_str!("../assets/icons/chevrons-left.svg"))
-			}
-			Self::ChevronLeft => {
-				("chevron-left", include_str!("../assets/icons/chevron-left.svg"))
-			}
-			Self::ChevronRight => {
-				("chevron-right", include_str!("../assets/icons/chevron-right.svg"))
-			}
-			Self::ChevronsRight => (
-				"chevrons-right",
-				include_str!("../assets/icons/chevrons-right.svg"),
-			),
-			Self::Search => ("search", include_str!("../assets/icons/search.svg")),
-			Self::Plus => ("plus", include_str!("../assets/icons/plus.svg")),
-			Self::Save => ("save", include_str!("../assets/icons/save.svg")),
-			Self::Trash => ("trash-2", include_str!("../assets/icons/trash-2.svg")),
-			Self::Pencil => ("pencil", include_str!("../assets/icons/pencil.svg")),
-			Self::ArrowRight => {
-				("arrow-right", include_str!("../assets/icons/arrow-right.svg"))
-			}
-			Self::ArrowLeft => {
-				("arrow-left", include_str!("../assets/icons/arrow-left.svg"))
-			}
-			Self::X => ("x", include_str!("../assets/icons/x.svg")),
-			Self::Refresh => {
-				("refresh-cw", include_str!("../assets/icons/refresh-cw.svg"))
-			}
-			Self::Filter => ("filter", include_str!("../assets/icons/filter.svg")),
-			Self::Play => ("play", include_str!("../assets/icons/play.svg")),
-			Self::TextCursorInput => (
-				"text-cursor-input",
-				include_str!("../assets/icons/text-cursor-input.svg"),
-			),
-			Self::ArrowUp => ("arrow-up", include_str!("../assets/icons/arrow-up.svg")),
-			Self::ArrowDown => {
-				("arrow-down", include_str!("../assets/icons/arrow-down.svg"))
-			}
+			Self::Forms => svg!("forms"),
+			Self::Enter => svg!("enter"),
+			Self::Classic => svg!("classic"),
+			Self::Dashboard => svg!("dashboard"),
+			Self::Maps => svg!("maps"),
+			Self::StatCalc => svg!("statcalc"),
+			Self::Nutrition => svg!("nutrition"),
+			Self::Type => svg!("type"),
+			Self::Text => svg!("text"),
+			Self::Hash => svg!("hash"),
+			Self::Calendar => svg!("calendar"),
+			Self::Clock => svg!("clock"),
+			Self::CalendarClock => svg!("calendar-clock"),
+			Self::ToggleLeft => svg!("toggle-left"),
+			Self::SquareCheck => svg!("square-check"),
+			Self::CircleDot => svg!("circle-dot"),
+			Self::List => svg!("list"),
+			Self::ListTree => svg!("list-tree"),
+			Self::Heading => svg!("heading"),
+			Self::Group => svg!("group"),
+			Self::Table => svg!("table"),
+			Self::Link => svg!("link"),
+			Self::Image => svg!("image"),
+			Self::Copy => svg!("copy"),
+			Self::Fingerprint => svg!("fingerprint"),
+			Self::MousePointerClick => svg!("mouse-pointer-click"),
+			Self::Phone => svg!("phone"),
+			Self::CaseUpper => svg!("case-upper"),
+			Self::ChevronsLeft => svg!("chevrons-left"),
+			Self::ChevronLeft => svg!("chevron-left"),
+			Self::ChevronRight => svg!("chevron-right"),
+			Self::ChevronsRight => svg!("chevrons-right"),
+			Self::Search => svg!("search"),
+			Self::Plus => svg!("plus"),
+			Self::Save => svg!("save"),
+			Self::Trash => svg!("trash-2"),
+			Self::Pencil => svg!("pencil"),
+			Self::ArrowRight => svg!("arrow-right"),
+			Self::ArrowLeft => svg!("arrow-left"),
+			Self::X => svg!("x"),
+			Self::Refresh => svg!("refresh-cw"),
+			Self::Filter => svg!("filter"),
+			Self::Play => svg!("play"),
+			Self::TextCursorInput => svg!("text-cursor-input"),
+			Self::ArrowUp => svg!("arrow-up"),
+			Self::ArrowDown => svg!("arrow-down"),
+			Self::Smartphone => svg!("smartphone"),
+			Self::Laptop => svg!("laptop"),
+			Self::Wifi => svg!("wifi"),
+			Self::Globe => svg!("globe"),
+			Self::FileLock => svg!("file-lock"),
+			Self::FileCheck => svg!("file-check"),
 		}
 	}
 }
@@ -191,6 +164,21 @@ pub fn tinted(ui: &egui::Ui, icon: Icon, size: Size, ink: egui::Color32) -> egui
 		ctx.include_bytes(uri.clone(), svg.into_bytes());
 	}
 	egui::Image::new(uri).fit_to_exact_size(egui::Vec2::splat(size.points()))
+}
+
+/// What goes from where to where, in pictures with arrows between them.
+pub fn way(ui: &mut egui::Ui, stops: &[Icon]) -> egui::Response {
+	ui.horizontal(|ui| {
+		ui.spacing_mut().item_spacing.x = 4.0;
+		for (i, stop) in stops.iter().enumerate() {
+			if i > 0 {
+				let faint = ui.visuals().weak_text_color();
+				ui.add(tinted(ui, Icon::ArrowRight, Size::Small, faint));
+			}
+			ui.add(image(ui, *stop, Size::Medium));
+		}
+	})
+	.response
 }
 
 /// A toolbar button with a symbol and a visible label.
