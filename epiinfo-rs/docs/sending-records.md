@@ -141,59 +141,63 @@ Package for transport (.edp7)…**.
 
 ## 3. Phones on the same Wi-Fi
 
-The phone takes the form in the morning, collects all day without a network,
-and sends in the evening. It needs one free app: **ODK Collect**.
+All phones scan **one code**. An Android phone uses the free app
+[EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect)
+(on trial): it takes the form in the morning, collects all day without a
+network, and sends in the evening.
 
 ![Morning: the phone takes the form. All day: no network needed. Evening: it sends the records](pictures/day.svg)
 
 **Morning, at the computer**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Same Wi-Fi**. Click **Start receiving**.
-3. Click **Android, with the app**. The code for ODK Collect appears. Enter
-   remembers this choice.
+2. Choose **Same Wi-Fi**. Click **Start receiving**. A code appears.
 
 **Morning, on each phone**
 
 1. Join the same Wi-Fi as the computer.
-2. In ODK Collect, add a project and scan the code. You do this once.
-3. Download the form.
+2. In EpiInfoSieben Collect, press **Scan the base's code**. The form is on the
+   phone.
 
 **In the field**
 
-Fill in the form and save it. The phone keeps every record. You can close
-Enter and turn off the computer.
+Press **New record**, fill in the form and save it. The phone keeps every
+record. You can close Enter and turn off the computer.
 
 **Evening**
 
 1. At the computer, open the form and click **Start receiving** again.
-2. Join the same Wi-Fi with the phone. Send from ODK Collect.
-3. Look at the records Enter has marked. An age may be out of range, or an ID
-   used twice.
-
-The records are not encrypted on this Wi-Fi. Use your own, with a password,
-never a public one.
+2. Join the same Wi-Fi with the phone. Press **Send**.
+3. Wait for **The base has it**. If the base does not answer, the records stay
+   on the phone. Try again, or send them as a file.
+4. At the computer, look at the records Enter has marked. An age may be out of
+   range, or an ID used twice.
 
 ### iPhone, iPad, or any browser
 
-There is nothing to install. The form is a web page that the base computer
-gives. The device must stay on the base's Wi-Fi, and the base must be
-receiving.
+There is no app to install. Scan the same code with the camera and open the
+link. The form is a web page that the base computer gives.
 
-1. At the computer, click **Start receiving**. The code under **iPhone, iPad or
-   any browser** appears.
-2. On the device, join the same Wi-Fi. Scan the code with the camera and open
-   the link.
-3. Fill in the form. Press **Send**.
-4. Wait for **The base has it**. Only then is the record saved.
+Fill it in, press **Send**, and wait for **The base has it**. Send each record
+before you close the page: the device keeps no copy. The device must stay on the
+base's Wi-Fi, and the base must be receiving.
 
 If the base does not answer, your answers stay on the page. Press **Send**
 again; the record is still saved only once.
 
-Send each record before you close the page. The device keeps no copy. For a day
-without a network, use an Android phone with the app.
-
 The page cannot read the GPS. Type the two numbers, or leave them empty.
+
+### The original ODK Collect
+
+It still works, and needs its own code. Click **Using the original ODK
+Collect?** below the code. In ODK Collect, add a project and scan it once.
+Download the form, and in the evening send as usual.
+
+### Who can read the records on the way
+
+EpiInfoSieben Collect locks them: only the base can read them. A web page and the
+original ODK Collect do not. Use your own Wi-Fi with a password, never a public
+one.
 
 ## 4. Phones far away
 
@@ -282,7 +286,7 @@ same time.
 The base does the same as above. Try it with made-up records first: it is new,
 and has not been used on a real phone yet.
 
-1. On the phone, download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.1.0/sieben-collect.apk)
+1. On the phone, download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.0/sieben-collect.apk)
    and open it. Android asks if you allow this: the app is not in a store.
 2. The base sends the form, a file that ends in `.sieben`. Tap it, or tap **Open a
    file from the base** in the app.
@@ -381,9 +385,9 @@ and the password, to type under **Open a shared project on a server
 |---|---|
 | The phone cannot connect on the Wi-Fi | Check that both are on the same Wi-Fi. If they are, turn on the computer's hotspot and join that. |
 | The web page does not open, or the browser warns that it is not secure | Check the Wi-Fi first. The warning is right: the records are not encrypted. On your own Wi-Fi with a password you can go on. |
-| The web page says it is **out of date** | Scan the code on the base computer again. |
+| A phone says the code is **out of date** | Scan the code on the base computer again. |
 | Windows asks if Enter may use the network | Allow private networks. |
-| Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
+| Enter says the address is new | Scan the code again with each phone. In the original ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | EpiInfoSieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
 | Enter says **The base was not found** | Keep entering records. Check that both computers are on the same Wi-Fi and the Receive window is open there. Far away, make a file instead. |

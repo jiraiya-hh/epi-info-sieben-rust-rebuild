@@ -32,9 +32,10 @@ pub struct Phones {
 	server: Option<PhoneServer>,
 	/// The line for phones on other networks.
 	far: Option<Far>,
-	/// The codes to scan while receiving: for the app, and for a browser
-	/// (not for phones far away, which the page cannot reach).
-	app_code: Option<Code>,
+	/// The codes to scan while receiving: for the original ODK Collect, and
+	/// for every other device (not for phones far away, which cannot reach
+	/// the page).
+	odk_code: Option<Code>,
 	page_code: Option<Code>,
 	error: Option<String>,
 	/// Phones know another address from last time.
@@ -69,9 +70,9 @@ struct Settings {
 	address: Option<String>,
 	/// Phones come from other networks, with the helper app.
 	far: bool,
-	/// The code for the app is shown, not the one for a browser. A camera
-	/// can open only the second, so that one comes first.
-	app: bool,
+	/// The code for the original ODK Collect is shown, which reads only its
+	/// own; all other devices use one code.
+	odk: bool,
 	key: Key,
 }
 
@@ -105,7 +106,7 @@ impl Settings {
 			port: port.unwrap_or(PORT),
 			address: text("address"),
 			far: saved["far"].as_bool().unwrap_or(false),
-			app: saved["app"].as_bool().unwrap_or(false),
+			odk: saved["odk"].as_bool().unwrap_or(false),
 			key: match text("key") {
 				Some(key) => Key::read(&key).ok_or_else(|| damaged("the key"))?,
 				None => Key::new(),
@@ -121,7 +122,7 @@ impl Settings {
 			"port": self.port,
 			"address": self.address,
 			"far": self.far,
-			"app": self.app,
+			"odk": self.odk,
 			"key": self.key.secret(),
 		});
 		let folder = file.parent().unwrap_or(Path::new("."));
@@ -212,7 +213,7 @@ impl Phones {
 			start_now: false,
 			server: None,
 			far: None,
-			app_code: None,
+			odk_code: None,
 			page_code: None,
 			error: None,
 			moved_from: None,
@@ -255,7 +256,7 @@ impl Phones {
 			let to = Leads::Phones((ip, port).into());
 			self.far = Some(Far::start(&self.settings.key, to, Reach::Internet)?);
 		}
-		self.app_code = Some(Code::new(ctx, text)?);
+		self.odk_code = Some(Code::new(ctx, text)?);
 		self.page_code = if far { None } else { Some(Code::new(ctx, server.page())?) };
 		self.moved_from = self.settings.address.replace(url.clone()).filter(|a| *a != url);
 		self.save_settings()?;
@@ -270,8 +271,8 @@ impl Phones {
 
 	/// The code on screen now.
 	fn code(&self) -> Option<&Code> {
-		let page = self.page_code.as_ref().filter(|_| !self.settings.app);
-		page.or(self.app_code.as_ref())
+		let page = self.page_code.as_ref().filter(|_| !self.settings.odk);
+		page.or(self.odk_code.as_ref())
 	}
 
 	/// What the helper needs: the key, and where this computer is now, so
@@ -299,7 +300,7 @@ impl Phones {
 	fn stop(&mut self) {
 		self.far = None;
 		self.server = None;
-		self.app_code = None;
+		self.odk_code = None;
 		self.page_code = None;
 	}
 
@@ -354,7 +355,7 @@ impl Phones {
 
 	/// Before starting: what this does, and the address.
 	fn ready_ui(&mut self, ui: &mut egui::Ui) {
-		ui.label(tr("Android phones fill in this form with the free app ODK Collect, also without a network, and send the records to this computer later. iPhones, iPads and others fill it in as a web page, on the same Wi-Fi."));
+		ui.label(tr("Phones scan one code to get this form. Android phones with the app EpiInfoSieben Collect fill it in without a network and send later. iPhones, iPads and others fill it in as a web page, on the same Wi-Fi."));
 		ui.add_space(8.0);
 		self.ways_ui(ui);
 		ui.add_space(8.0);
@@ -458,10 +459,6 @@ impl Phones {
 
 	/// While receiving: the code, and how to go on.
 	fn running_ui(&mut self, ui: &mut egui::Ui) {
-		if self.page_code.is_some() {
-			self.app_or_page_ui(ui);
-			ui.add_space(8.0);
-		}
 		ui.horizontal_top(|ui| {
 			if let Some(Code { picture, .. }) = self.code() {
 				ui.add(egui::Image::new(picture)
@@ -480,6 +477,7 @@ impl Phones {
 			ui.separator();
 			return self.arrivals_ui(ui);
 		}
+		self.other_code_ui(ui);
 		ui.collapsing(tr("If a phone cannot connect"), |ui| {
 			ui.label(tr("Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: use this computer's hotspot."));
 			ui.label(tr("Windows asks once if Enter may use the network: allow private networks."));
@@ -488,46 +486,58 @@ impl Phones {
 		self.arrivals_ui(ui);
 	}
 
-	/// Which of the two codes to show. Both work all the time.
-	fn app_or_page_ui(&mut self, ui: &mut egui::Ui) {
-		let was = self.settings.app;
-		ui.horizontal(|ui| {
-			for (app, words) in [
-				(false, tr("iPhone, iPad or any browser")),
-				(true, tr("Android, with the app")),
-			] {
-				ui.selectable_value(&mut self.settings.app, app, words);
-			}
-		});
-		if self.settings.app != was {
+	/// The other code, for those who need it. Both work all the time.
+	fn other_code_ui(&mut self, ui: &mut egui::Ui) {
+		let words = if self.settings.odk {
+			tr("Back to the code for all phones")
+		} else {
+			tr("Using the original ODK Collect?")
+		};
+		if ui.link(words).clicked() {
+			self.settings.odk = !self.settings.odk;
 			self.error = self.save_settings().err();
 		}
 	}
 
-	/// How it goes in a browser.
-	fn page_steps(&self, ui: &mut egui::Ui) {
-		for step in [
-			if self.tailscale() {
-				tr("1. Turn on Tailscale on the device.")
-			} else {
-				tr("1. Put the device on the same Wi-Fi.")
-			},
-			tr("2. Scan this code with its camera and open the link. There is nothing to install."),
-			tr("3. Fill in the form and press Send. “The base has it” means that it is saved here."),
-		] {
-			ui.label(step);
+	/// How it goes with the one code.
+	fn one_code_steps(&self, ui: &mut egui::Ui) {
+		if let Some(old) = &self.moved_from {
+			let text = tr("The address is new since last time ({old}). Each phone must scan this code again before it sends. Its records are safe.");
+			let text = text.replace("{old}", old);
+			ui.label(egui::RichText::new(text).color(ui.visuals().warn_fg_color));
 			ui.add_space(4.0);
 		}
-		ui.label(tr("The device keeps no copy: send each record before closing the page. For work without a network, use an Android phone with the app."));
+		let first = if self.tailscale() {
+			tr("1. Turn on Tailscale on the phone.")
+		} else {
+			tr("1. Put the phone on the same Wi-Fi.")
+		};
+		ui.label(first);
 		ui.add_space(4.0);
+		ui.label(tr("2. Scan this code."));
+		ui.add_space(8.0);
+		for (who, how) in [
+			(
+				tr("Android, with EpiInfoSieben Collect"),
+				tr("Works without a network after this. Later, back on this Wi-Fi, press Send. Without the app, the camera shows how to get it."),
+			),
+			(
+				tr("iPhone, iPad, computer"),
+				tr("The camera opens the form as a page. Send each record at once: the device keeps no copy."),
+			),
+		] {
+			ui.label(egui::RichText::new(who).strong());
+			ui.label(how);
+			ui.add_space(8.0);
+		}
 		if let Some(code) = &self.page_code {
 			ui.add(egui::Label::new(&code.text).selectable(true));
 		}
 	}
 
 	fn steps_ui(&self, ui: &mut egui::Ui) {
-		if self.page_code.is_some() && !self.settings.app {
-			return self.page_steps(ui);
+		if self.page_code.is_some() && !self.settings.odk {
+			return self.one_code_steps(ui);
 		}
 		if let Some(old) = &self.moved_from {
 			let text = tr("The address is new since last time ({old}). On each phone that has the form already: in ODK Collect, open Settings, Project Management, Reconfigure with QR code, and scan this code. Do not add a second project.")
@@ -684,7 +694,7 @@ fn record_name(a: &Arrival) -> String {
 	if a.phone.is_empty() {
 		return name;
 	}
-	format!("{name}  ·  {}", tr("phone {id}").replace("{id}", &short(&a.phone, 6)))
+	format!("{name}  ·  {}", tr("phone {id}").replace("{id}", &short(&a.phone, 24)))
 }
 
 impl App {
@@ -831,7 +841,7 @@ mod tests {
 		let mut first = Settings::load(&file).unwrap();
 		assert_eq!((first.port, first.login.password.len()), (PORT, 12));
 		first.address = Some("http://10.0.0.2:8085".into());
-		(first.far, first.app) = (true, true);
+		(first.far, first.odk) = (true, true);
 		first.save(&file).unwrap();
 		assert_eq!(Settings::load(&file).unwrap(), first);
 	}

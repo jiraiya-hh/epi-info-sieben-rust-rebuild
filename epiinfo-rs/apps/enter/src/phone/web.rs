@@ -1,12 +1,20 @@
-//! The form as a page for a browser: iPhone, iPad, or any device on the same
-//! Wi-Fi, with nothing to install. The page (page/) reads the same form as
-//! ODK Collect and sends the same kind of record, so what arrives is checked
-//! and saved the same way. The address in the code to scan has a secret word
-//! in it, in the place of a password.
+//! What the one code to scan leads to, for every device on the same Wi-Fi.
+//!
+//! Scanned with EpiInfoSieben Collect: the app takes the form as a file, and
+//! later sends its records in locked files, as it does from far away; the
+//! answer is the receipt. Scanned with a camera: a page (page/), which leads
+//! an Android phone to the app, and lets others fill in the form in the
+//! browser. The page reads the same form as ODK Collect and sends the same
+//! kind of record, so what arrives is checked and saved the same way.
+//!
+//! The address has a secret word in it, in the place of a password.
 
+use super::file::PhoneTaken;
 use super::receive::Arrival;
 use super::server::Login;
 use super::xform::md5_hex;
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use epi_ui::lang::tr;
 use serde_json::json;
 
@@ -66,7 +74,7 @@ pub fn refusal(why: &str) -> String {
 }
 
 pub fn out_of_date() -> &'static str {
-	tr("This page is out of date. Scan the code on the base computer again.")
+	tr("This code is out of date. Scan the new one on the base computer.")
 }
 
 /// What the page says when the record is saved.
@@ -74,10 +82,24 @@ pub fn receipt(arrival: &Arrival) -> String {
 	json!({ "new": arrival.new, "problems": arrival.problems }).to_string()
 }
 
+/// What the app gets back for a file of records: the receipt, and what the
+/// person should know of.
+pub fn app_receipt(taken: &PhoneTaken) -> String {
+	json!({
+		"receipt": taken.receipt.as_ref().map(|bytes| STANDARD.encode(bytes)),
+		"notes": taken.notes,
+	})
+	.to_string()
+}
+
 /// The page's texts, in the language of Enter.
 fn words() -> String {
 	json!({
 		"about": tr("Stay on this Wi-Fi and press Send before you close this page. This device keeps no copy."),
+		"open_app": tr("Open in EpiInfoSieben Collect"),
+		"why_app": tr("The app keeps your records on this phone, also without a network."),
+		"get_app": tr("Get the app (needs internet)"),
+		"in_browser": tr("Fill in here, without the app"),
 		"required": tr("needed"),
 		"clear": tr("Clear"),
 		"search": tr("Search"),

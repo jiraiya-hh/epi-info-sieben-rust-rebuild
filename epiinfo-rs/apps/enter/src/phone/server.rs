@@ -3,9 +3,12 @@
 //! is never sent). Browsers get the form as a page (web.rs). The records are
 //! not encrypted on the way.
 
+use super::file::{self, PhoneTaken};
 use super::receive::{Arrival, Attachment, Target};
 use super::web::{self, Asked};
 use super::xform::md5_hex;
+use epi_data::project::offline::Opened;
+use epi_data::project::Project;
 use epi_phone::http::{escaped, message, parts, phone_id, Connection, Request};
 use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -203,7 +206,8 @@ impl Shared {
 		connection.answer(Some(&request), status, &words, "", &body);
 	}
 
-	/// The page for browsers, its parts, and the records it sends.
+	/// What the code leads to: the page for browsers, the form as a file for
+	/// the app, and the records of both.
 	fn serve_page(&self, mut connection: Connection, mut request: Request, asked: Asked) {
 		const JSON: &str = "application/json";
 		let known = asked != Asked::Unknown;
@@ -211,7 +215,7 @@ impl Shared {
 			Ok(body) => body,
 			Err((status, why)) => {
 				let said = web::refusal(why);
-				return connection.page(&request, status, JSON, &said);
+				return connection.page(&request, status, JSON, said.as_bytes());
 			}
 		};
 		let Asked::Part(part) = asked else {
@@ -220,13 +224,18 @@ impl Shared {
 				"GET" => ("text/plain", web::out_of_date().to_string()),
 				_ => (JSON, web::refusal(web::out_of_date())),
 			};
-			return connection.page(&request, 404, kind, &said);
+			return connection.page(&request, 404, kind, said.as_bytes());
 		};
 		let (status, kind, text) = match (request.method.as_str(), part) {
 			("POST", "submission") => match self.take(&request, &body) {
 				Ok(arrival) => (201, JSON, web::receipt(&arrival)),
 				Err(e) => (400, JSON, web::refusal(&e)),
 			},
+			("POST", "records.sieben") => match self.take_file(&body) {
+				Ok(taken) => (201, JSON, web::app_receipt(&taken)),
+				Err(e) => (400, JSON, web::refusal(&e)),
+			},
+			("GET", "form.sieben") => return self.form_file(&mut connection, &request),
 			("GET", "form.xml") => match self.form(true) {
 				(200, _, xml) => (200, "text/xml", xml),
 				(status, why, _) => (status, JSON, web::refusal(&why)),
@@ -237,7 +246,47 @@ impl Shared {
 			},
 			_ => (405, JSON, web::refusal("Nothing here")),
 		};
-		connection.page(&request, status, kind, &text);
+		connection.page(&request, status, kind, text.as_bytes());
+	}
+
+	/// The form for the app, the same file as for phones far away.
+	fn form_file(&self, connection: &mut Connection, request: &Request) {
+		match self.target.form_file() {
+			Ok(form) => {
+				self.tell(Event::FormTaken);
+				connection.page(request, 200, "application/json", &form);
+			}
+			Err(e) => {
+				let said = web::refusal(&e);
+				connection.page(request, 500, "application/json", said.as_bytes());
+			}
+		}
+	}
+
+	fn save_file(&self, body: &[u8]) -> Result<PhoneTaken, String> {
+		let path = &self.target.project;
+		let project = Project::open(path).map_err(|e| e.to_string())?;
+		match project.open_locked_file(body).map_err(|e| e.to_string())? {
+			Opened::Phone(sent) => file::take(path, &sent),
+			_ => Err("This file is not from a phone".into()),
+		}
+	}
+
+	/// Take a locked file from the app, and tell the window of each record.
+	fn take_file(&self, body: &[u8]) -> Result<PhoneTaken, String> {
+		let taken = {
+			let _one = held(&self.saving);
+			self.save_file(body)
+		};
+		match &taken {
+			Ok(taken) => {
+				let refused = taken.refused.iter().cloned().map(Event::Refused);
+				let arrived = taken.arrivals.iter().cloned().map(Event::Arrived);
+				arrived.chain(refused).for_each(|event| self.tell(event));
+			}
+			Err(e) => self.tell(Event::Refused(e.clone())),
+		}
+		taken
 	}
 
 	fn form_list(&self) -> (u16, String, String) {
@@ -284,7 +333,11 @@ impl Shared {
 			self.save(request, body)
 		};
 		self.tell(match &saved {
-			Ok(arrival) => Event::Arrived(arrival.clone()),
+			// the start of its ID is enough to tell one phone from another
+			Ok(arrival) => Event::Arrived(Arrival {
+				phone: arrival.phone.chars().take(6).collect(),
+				..arrival.clone()
+			}),
 			Err(e) => Event::Refused(e.clone()),
 		});
 		saved

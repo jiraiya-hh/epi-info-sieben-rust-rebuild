@@ -40,9 +40,20 @@ The window lists what applies to the form at hand.
 - Encryption on the way, except over Tailscale. The password is never sent as it is, but the records
   can be read by others on the same Wi-Fi. Use your own network with a password.
 
-## iPhone, iPad, or any browser
+## One code for all phones
 
-    Sieben form ──► web page on the same Wi-Fi ──► record ──► the open project
+    the code = a web link ──┬── EpiInfoSieben Collect ── form file ◄ locked records ► receipt
+                            └── camera ── web page ──┬── Android: opens the app
+                                                     └── others: the form in the browser
+
+- **EpiInfoSieben Collect** takes the same form file as a phone far away, and
+  sends the same locked files. Only the way is shorter: the answer to a file is
+  its receipt. So the app needs no password, the records are encrypted on the
+  Wi-Fi, and a record leaves the phone only when a receipt names it.
+- The original ODK Collect reads only its own kind of code. Enter shows that one
+  behind **Using the original ODK Collect?**
+
+## iPhone, iPad, or any browser
 
 While it receives, Enter also gives the form as a web page. Nothing is
 installed. The page follows the same rules as the app, and the base checks and

@@ -1564,15 +1564,7 @@ Form: {form},Formulário: {form},review
 Please look at these:,"Por favor, veja estes:",review
 The form of these records is not in this project.,O formulário destes registros não está neste projeto.,review
 "Fill in this form on phones and tablets, and receive the records here","Preencher este formulário em telefones e tablets, e receber os registros aqui",review
-"Android phones fill in this form with the free app ODK Collect, also without a network, and send the records to this computer later. iPhones, iPads and others fill it in as a web page, on the same Wi-Fi.","Os telefones Android preenchem este formulário com o aplicativo gratuito ODK Collect, também sem rede, e depois enviam os registros para este computador. iPhones, iPads e outros o preenchem como página web, na mesma rede Wi-Fi.",review
-"Android, with the app","Android, com o aplicativo",review
-"iPhone, iPad or any browser","iPhone, iPad ou qualquer navegador",review
-1. Turn on Tailscale on the device.,1. Ative o Tailscale no dispositivo.,review
-1. Put the device on the same Wi-Fi.,1. Conecte o dispositivo à mesma rede Wi-Fi.,review
-2. Scan this code with its camera and open the link. There is nothing to install.,2. Leia este código com a câmera e abra o link. Não há nada para instalar.,review
-3. Fill in the form and press Send. “The base has it” means that it is saved here.,3. Preencha o formulário e toque em Enviar. “A base recebeu” significa que está salvo aqui.,review
-"The device keeps no copy: send each record before closing the page. For work without a network, use an Android phone with the app.","O dispositivo não guarda cópia: envie cada registro antes de fechar a página. Para trabalhar sem rede, use um telefone Android com o aplicativo.",review
-This page is out of date. Scan the code on the base computer again.,Esta página não é mais válida. Leia de novo o código no computador da base.,review
+This code is out of date. Scan the new one on the base computer.,Este código não é mais válido. Leia o novo no computador da base.,review
 Stay on this Wi-Fi and press Send before you close this page. This device keeps no copy.,Fique nesta rede Wi-Fi e toque em Enviar antes de fechar esta página. Este dispositivo não guarda cópia.,review
 needed,necessário,review
 There are more. Type a few letters to find yours.,Há mais. Digite algumas letras para encontrar a sua.,review
@@ -1592,3 +1584,16 @@ The base has it.,A base recebeu.,review
 Your first try had arrived already. What you changed after it is not at the base: tell them.,Seu primeiro envio já tinha chegado. O que você mudou depois não está na base: avise-os.,review
 Records sent from this page: {n},Registros enviados desta página: {n},review
 The form could not be read.,Não foi possível ler o formulário.,review
+"Phones scan one code to get this form. Android phones with the app EpiInfoSieben Collect fill it in without a network and send later. iPhones, iPads and others fill it in as a web page, on the same Wi-Fi.","Os telefones leem um só código para receber este formulário. Os Android com o aplicativo EpiInfoSieben Collect o preenchem sem rede e enviam depois. iPhones, iPads e outros o preenchem como página web, na mesma rede Wi-Fi.",review
+Back to the code for all phones,Voltar ao código para todos os telefones,review
+Using the original ODK Collect?,Usa o ODK Collect original?,review
+The address is new since last time ({old}). Each phone must scan this code again before it sends. Its records are safe.,O endereço é novo desde a última vez ({old}). Cada telefone deve ler este código de novo antes de enviar. Seus registros estão seguros.,review
+2. Scan this code.,2. Leia este código.,review
+"Android, with EpiInfoSieben Collect","Android, com o EpiInfoSieben Collect",review
+"Works without a network after this. Later, back on this Wi-Fi, press Send. Without the app, the camera shows how to get it.","Depois funciona sem rede. Mais tarde, de volta a este Wi-Fi, toque em Enviar. Sem o aplicativo, a câmera mostra como obtê-lo.",review
+"iPhone, iPad, computer","iPhone, iPad, computador",review
+The camera opens the form as a page. Send each record at once: the device keeps no copy.,A câmera abre o formulário como página. Envie cada registro logo: o dispositivo não guarda cópia.,review
+Open in EpiInfoSieben Collect,Abrir no EpiInfoSieben Collect,review
+"The app keeps your records on this phone, also without a network.","O aplicativo guarda seus registros neste telefone, também sem rede.",review
+Get the app (needs internet),Obter o aplicativo (precisa de internet),review
+"Fill in here, without the app","Preencher aqui, sem o aplicativo",review

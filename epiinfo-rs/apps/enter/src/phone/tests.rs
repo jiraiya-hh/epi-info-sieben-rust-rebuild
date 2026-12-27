@@ -589,6 +589,66 @@ fn a_browser_gets_the_page_and_sends() {
 	assert_eq!(p.records(&p.form("Visit").unwrap()).unwrap().len(), 1);
 }
 
+/// EpiInfoSieben Collect on the same Wi-Fi: the one code gives it the form as
+/// a file, its records go back locked, and the answer is the receipt.
+#[test]
+fn the_app_sends_locked_files_over_the_wifi() {
+	use super::server::Event;
+	use base64::Engine;
+	use epi_phone::locked;
+	use epi_phone::packet::{FormFile, PhoneFile, PhoneReceipt, PhoneRecord};
+	let dir = Place::new();
+	let (mut p, path) = project(&dir);
+	survey(&mut p);
+	let server = serve(path);
+	let (url, page) = (server.url(), server.page());
+	let at = page.strip_prefix(&url).unwrap();
+	let got = raw(&url, format!("GET {at}form.sieben HTTP/1.1\r\n\r\n").as_bytes());
+	let form = got.split_once("\r\n\r\n").unwrap().1;
+	let form = FormFile::read(form.as_bytes()).unwrap().unwrap();
+	assert_eq!(server.events(), [Event::FormTaken]);
+
+	let key = locked::new_key();
+	let record = |id: &str, xml: &str| PhoneRecord {
+		id: id.into(),
+		xml: sent(&p, id, xml),
+		files: vec![],
+	};
+	let file = PhoneFile {
+		version: 1,
+		form: form.id.clone(),
+		sender: "word".into(),
+		name: "Nurse North".into(),
+		reply_to: locked::public(&key).unwrap(),
+		records: vec![record(FIRST, "<Age>7</Age>"), record(SECOND, "<Gone>1</Gone>")],
+	};
+	let body = file.lock(&form.lock).unwrap();
+	let post = |body: &[u8]| {
+		let head = format!(
+			"POST {at}records.sieben HTTP/1.1\r\nContent-Length: {}\r\n\r\n",
+			body.len()
+		);
+		raw(&url, &[head.as_bytes(), body].concat())
+	};
+	let answer = post(&body);
+	assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
+	let answer: serde_json::Value =
+		serde_json::from_str(answer.split_once("\r\n\r\n").unwrap().1).unwrap();
+	let receipt = answer["receipt"].as_str().unwrap();
+	let receipt = base64::engine::general_purpose::STANDARD.decode(receipt).unwrap();
+	let receipt: PhoneReceipt = locked::unlock(&receipt, &key).unwrap();
+	// the refused one is not in it, so it stays on the phone
+	assert_eq!(receipt.ids, [FIRST]);
+	assert!(answer["notes"].to_string().contains("Gone"), "{answer}");
+	assert!(matches!(&server.events()[..],
+		[Event::Arrived(a), Event::Refused(_)] if a.new && a.phone == "Nurse North"));
+
+	let damaged = post(&body[..body.len() / 2]);
+	assert!(damaged.starts_with("HTTP/1.1 400"), "{damaged}");
+	assert!(matches!(server.events()[..], [Event::Refused(_)]));
+	assert_eq!(p.records(&p.form("Visit").unwrap()).unwrap().len(), 1);
+}
+
 /// A base for a browser tried by hand, with oracle/phone/try-page.js: the
 /// page's address is written into the folder that SIEBEN_PAGE names, and the
 /// base receives until the file "stop" is there.
@@ -598,8 +658,14 @@ fn the_base_for_a_browser_by_hand() {
 	use super::server::Event;
 	let dir = PathBuf::from(std::env::var("SIEBEN_PAGE").unwrap());
 	let path = dir.join("base.db");
-	let mut p = Project::create(&path, "By hand").unwrap();
-	everything(&mut p);
+	// the base from before, when it is there: phones know it
+	let p = if path.exists() {
+		Project::open(&path).unwrap()
+	} else {
+		let mut p = Project::create(&path, "By hand").unwrap();
+		everything(&mut p);
+		p
+	};
 	let server = serve(path);
 	std::fs::write(dir.join("address"), server.page()).unwrap();
 	while !dir.join("stop").exists() {

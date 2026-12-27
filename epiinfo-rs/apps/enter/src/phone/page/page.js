@@ -192,6 +192,33 @@ class Page {
 	}
 }
 
+/// Whether this record was begun here, before the page was loaded again.
+const CHOSEN = "fill in here";
+
+/// An Android phone goes to the app, which keeps the records; filling in
+/// here stays possible.
+function choose(words) {
+	const show = (id, text) => {
+		at(id).textContent = text;
+	};
+	show("about", words.why_app);
+	show("open-app", words.open_app);
+	show("get-app", words.get_app);
+	show("in-browser", words.in_browser);
+	// Android opens the app by this address, or the page to get it
+	const instead = encodeURIComponent(at("get-app").href);
+	at("open-app").href = `intent://${location.host}${location.pathname}#Intent;scheme=sieben;`
+		+ `package=io.github.jiraiya_hh.epiinfosieben.collect;S.browser_fallback_url=${instead};end`;
+	at("choice").hidden = false;
+	return new Promise((chosen) => {
+		at("in-browser").addEventListener("click", () => {
+			memory.set(CHOSEN, true);
+			at("choice").hidden = true;
+			chosen();
+		});
+	});
+}
+
 async function start() {
 	const got = async (name) => {
 		const answer = await fetch(name);
@@ -201,6 +228,9 @@ async function start() {
 		return answer;
 	};
 	const words = await (await got("words.json")).json();
+	if (/Android/.test(navigator.userAgent) && !memory.get(CHOSEN)) {
+		await choose(words);
+	}
 	const xml = await (await got("form.xml")).text();
 	const page = new Page(new PhoneForm(xml, words, () => page.keep()), words);
 	page.open();

@@ -20,6 +20,30 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.9.0
+
+One code for all phones on the same Wi-Fi. Projects, records and results stay as
+they are.
+
+- **One code** in Enter, under **Share → Collect with phones**, "Same Wi-Fi".
+  What it opens depends on what scans it.
+- **EpiInfoSieben Collect** (Android, 0.2.0 or later) takes the form from it.
+  Collect all day without a network. Back on the same Wi-Fi, press **Send**, and
+  the app says "The base has it". This is the main way: the phone keeps the
+  records until the base has them.
+- **A phone camera** opens a page. On Android it leads to the app. On an iPhone,
+  an iPad or a computer it is the form itself. Send each record at once: the
+  page keeps no copy on the device.
+- **The original ODK Collect** still works. Its own code is behind the link
+  "Using the original ODK Collect?".
+- **A record sent again** is named again if its ID was changed at the base, for
+  example to A1-2.
+- **On trial.** The page was tried on one Android phone. The app and its scan
+  were tried only on a virtual phone, and nothing on an iPhone or iPad yet.
+  Start with made-up records.
+
+EpiInfoSieben Link for phones is still 0.2.1.
+
 ## Release notes for 0.8.2
 
 A much smaller download. The tools, forms, records, settings and results stay
@@ -140,16 +164,18 @@ records first. All the steps are in
   **More**.
 
 **Collect with phones**
-- Enter → **Share → Collect with phones…** gives your form to Android phones with
-  the free app ODK Collect. They collect without a network and send their
-  records straight into the open project.
+- Enter → **Share → Collect with phones…** shows one code for all phones. Android
+  phones with the app EpiInfoSieben Collect (on trial) take the form, collect
+  without a network, and send their records straight into the open project. The
+  original ODK Collect works too.
 - Skips, limits, checks, calculated fields, photos and GPS go with the form. The
   window says what a phone cannot do.
 - iPhones, iPads and other devices fill in the form in their browser, on the same
   Wi-Fi, with nothing to install.
 - A record sent twice is saved once. An ID used twice, or an age out of range,
   is saved and shown to you.
-- On the same Wi-Fi the records are not encrypted: use your own, with a password.
+- EpiInfoSieben Collect locks the records on the way. A web page and the original
+  ODK Collect do not: use your own Wi-Fi, with a password.
 - **On trial:** phones send from anywhere, encrypted, with the small helper app
   Sieben Link (`sieben-link.apk` below).
 

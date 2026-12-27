@@ -46,6 +46,10 @@ pub struct PhoneTaken {
 	pub new: usize,
 	/// What to look at, and what could not be taken, for the person to read.
 	pub notes: Vec<String>,
+	/// Each record that has a place here now.
+	pub arrivals: Vec<Arrival>,
+	/// Why a record could not be taken, one line for each.
+	pub refused: Vec<String>,
 	/// None: nothing in the file could be taken.
 	pub receipt: Option<Vec<u8>>,
 }
@@ -80,25 +84,30 @@ pub fn look(project: &Project, file: &PhoneFile) -> Result<PhoneLook, String> {
 pub fn take(path: &Path, file: &PhoneFile) -> Result<PhoneTaken, String> {
 	let project = Project::open(path).map_err(|e| e.to_string())?;
 	let target = Target { project: path.into(), form: form_of(&project, &file.form)? };
-	let (mut new, mut notes, mut saved) = (0, Vec::new(), Vec::new());
+	let (mut arrivals, mut refused, mut notes) = (Vec::new(), Vec::new(), Vec::new());
 	for record in &file.records {
 		let files: Vec<Attachment> =
 			record.files.iter().map(|f| (f.name.clone(), f.bytes.clone())).collect();
 		match target.receive(&record.xml, &files, false, &file.name) {
 			Ok(arrival) => {
-				new += usize::from(arrival.new);
 				notes.extend(problems(&arrival));
-				saved.push(arrival.id);
+				arrivals.push(arrival);
 			}
-			Err(why) => notes.push(format!("{}: {why}", start_of(&record.id))),
+			Err(why) => {
+				let why = format!("{}: {why}", start_of(&record.id));
+				notes.push(why.clone());
+				refused.push(why);
+			}
 		}
 	}
+	let saved: Vec<String> = arrivals.iter().map(|a| a.id.clone()).collect();
 	let receipt = if saved.is_empty() {
 		None
 	} else {
 		Some(project.phone_receipt(file, &saved).map_err(|e| e.to_string())?)
 	};
-	Ok(PhoneTaken { new, notes, receipt })
+	let new = arrivals.iter().filter(|a| a.new).count();
+	Ok(PhoneTaken { new, notes, arrivals, refused, receipt })
 }
 
 fn problems(arrival: &Arrival) -> Vec<String> {
