@@ -767,6 +767,10 @@ and 2 May to others. Sieben reads such a column in the order set under
 settles it: 25/12/2026 can only be day first. When there is doubt,
 Output says how it read them. Compare two or three with the source
 before you draw a curve.</p>
+<p>In a program, write dates as 2026-12-01:
+<code>SELECT Onset &gt;= 2026-12-01</code>. It means the same on every
+computer. If you write 12/01/2026, Output says how it was read, and a
+program that mixes both orders stops.</p>
 <h3 id="try-it-a-messy-line-list">Try it: a messy line list</h3>
 <p>Practise on invented data first: 40 patients with watery diarrhoea,
 typed by several people. Download <a href="linelist.csv">linelist.csv</a> and <a href="villages.csv">villages.csv</a> into one folder. It takes about 15
@@ -862,6 +866,109 @@ Market it is 7 of 1,150, or 6 per 1,000. So Riverside is the place to
 visit first.</p>
 <p>Save the program. It is the record of every repair you made, and next
 week it cleans the new file in one click.</p>
+<h3 id="try-it-one-row-per-item-or-one-row-per-batch">Try it: one row
+per item, or one row per batch</h3>
+<p>A stock list often has a row for each batch, so the same medicine
+comes several times. That is right for adding up. For a printed list you
+may want one row per medicine, with its batches side by side. Download
+<a href="stock.csv">stock.csv</a>, four medicines in seven batches, and
+run this in the same folder:</p>
+<pre><code>READ {stock.csv}
+SORT Item Expiry
+DEFINE Batch NUMERIC
+ASSIGN Batch = GROUPROWINDEX(Item)
+WRITE REPLACE &quot;TEXT&quot; {batches.csv} *
+SUMMARIZE Total::SUM(Qty) TO Totals STRATAVAR=Item
+RESHAPE WIDE Expiry BY Batch ID=Item
+WRITE REPLACE &quot;TEXT&quot; {dates.csv} *
+READ {batches.csv}
+RESHAPE WIDE Qty BY Batch ID=Item
+RELATE Totals Item::Item
+RELATE {dates.csv} Item::Item
+WRITE REPLACE &quot;TEXT&quot; {items.csv} Item Total Qty_1 Expiry_1 Qty_2 Expiry_2 Qty_3 Expiry_3</code></pre>
+<p><code>GROUPROWINDEX</code> numbers the batches of each item, the
+nearest expiry first. <code>RESHAPE WIDE</code> turns one variable at a
+time into columns: first the dates, then the quantities.
+<code>RELATE</code> puts them side by side.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Total</th>
+<th>Qty_1</th>
+<th>Expiry_1</th>
+<th>Qty_2</th>
+<th>Expiry_2</th>
+<th>Qty_3</th>
+<th>Expiry_3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Amoxicillin 500 mg</td>
+<td>420</td>
+<td>120</td>
+<td>28 Feb 2027</td>
+<td>300</td>
+<td>31 Aug 2027</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>ORS sachet</td>
+<td>1694</td>
+<td>14</td>
+<td>31 Jan 2027</td>
+<td>680</td>
+<td>31 Oct 2027</td>
+<td>1000</td>
+<td>31 May 2028</td>
+</tr>
+<tr>
+<td>Paracetamol 500 mg</td>
+<td>2500</td>
+<td>2500</td>
+<td>31 Mar 2028</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Zinc 20 mg</td>
+<td>90</td>
+<td>90</td>
+<td>30 Apr 2027</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>And back again, one row per batch:</p>
+<pre><code>READ {items.csv}
+KEEP Item Expiry_1 Expiry_2 Expiry_3
+RESHAPE LONG Expiry_1 Expiry_2 Expiry_3 TO Column Expiry ID=Item
+DEFINE Batch NUMERIC
+ASSIGN Batch = TXTTONUM(SUBSTRING(Column, 8, 3))
+WRITE REPLACE &quot;TEXT&quot; {dates.csv} Item Batch Expiry
+READ {items.csv}
+KEEP Item Qty_1 Qty_2 Qty_3
+RESHAPE LONG Qty_1 Qty_2 Qty_3 TO Column Qty ID=Item
+DEFINE Batch NUMERIC
+ASSIGN Batch = TXTTONUM(SUBSTRING(Column, 5, 3))
+RELATE {dates.csv} Item::Item AND Batch::Batch
+SELECT Qty &lt;&gt; (.) OR Expiry &lt;&gt; (.)
+WRITE REPLACE &quot;TEXT&quot; {again.csv} Item Batch Qty Expiry</code></pre>
+<p><code>SUBSTRING</code> takes the batch number from the end of the
+name, and <code>SELECT</code> leaves out the empty places. You have the
+seven batches again.</p>
+<p>With your own list, look first at the highest batch number:
+<code>FREQ Batch</code>. If an item has five batches, add
+<code>Qty_4 Expiry_4 Qty_5 Expiry_5</code>, or they are left out. Keep
+the long list as your working file. Totals, and what expires soon, are
+easier there.</p>
 <h3 id="make-groups">Make groups</h3>
 <p>To turn ages into groups, choose <strong>Variables → Recode</strong>,
 or type:</p>
