@@ -308,6 +308,8 @@ pub fn crosstab_with(t: &CrossTab, show: Show) -> String {
 			};
 			writeln!(o, "  {:<24}{:>10}  {:>4}  {:>12}", how, "", "", p(fisher.p))
 				.unwrap();
+			writeln!(o, "  Smallest expected count = {}", num(pearson.min_expected))
+				.unwrap();
 			if pearson.min_expected < 5.0 {
 				writeln!(
 					o,

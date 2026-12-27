@@ -28,6 +28,11 @@ pub(super) fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means:
 			)
 			.unwrap();
 		}
+		// the pooled standard deviation is the root of the ANOVA's within MS
+		if t.anova.ms_within > 0.0 {
+			let d = pooled.diff / t.anova.ms_within.sqrt();
+			writeln!(o, "  Cohen's d = {}", num(d)).unwrap();
+		}
 	}
 	let a = t.anova;
 	writeln!(o, "\n  ANOVA, a parametric test for inequality of population means").unwrap();
@@ -75,7 +80,7 @@ pub(super) fn means_tests(o: &mut String, m: &MeansResult, t: &epi_stats::means:
 	let kw = if m.groups.len() == 2 {
 		"Mann-Whitney/Wilcoxon two-sample test (Kruskal-Wallis for two groups)"
 	} else {
-		"Kruskal-Wallis test for inequality of population means"
+		"Kruskal-Wallis test (compares the ranks of the groups, not their means)"
 	};
 	writeln!(o, "\n  {kw}").unwrap();
 	writeln!(

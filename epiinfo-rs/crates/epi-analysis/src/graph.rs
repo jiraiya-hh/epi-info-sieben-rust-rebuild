@@ -738,9 +738,11 @@ pub fn table(g: &Graph) -> String {
 			}
 			return o;
 		}
-		Kind::Growth { .. } | Kind::Steps { .. } | Kind::Scatter { .. } | Kind::Map(_) => {
-			return String::new()
-		}
+		Kind::Growth { .. }
+		| Kind::Steps { .. }
+		| Kind::Scatter { .. }
+		| Kind::Residuals { .. }
+		| Kind::Map(_) => return String::new(),
 	};
 	let w = g.labels.iter().map(|l| l.chars().count()).max().unwrap_or(4).max(8) + 2;
 	let mut o = String::new();

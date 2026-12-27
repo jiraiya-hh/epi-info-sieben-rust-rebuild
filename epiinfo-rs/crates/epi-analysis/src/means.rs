@@ -28,6 +28,8 @@ pub struct PairedMeans {
 	pub first: String,
 	pub second: String,
 	pub result: Paired,
+	/// First minus second, for each complete pair.
+	pub differences: Vec<f64>,
 	/// Records left out because either value is missing.
 	pub missing: u64,
 }
@@ -83,13 +85,26 @@ pub fn paired_means(data: &Dataset, first: &str, second: &str) -> Result<PairedM
 		first: a.name.clone(),
 		second: b.name.clone(),
 		result,
+		differences: first_values.iter().zip(&second_values).map(|(a, b)| a - b).collect(),
 		missing: (data.rows() - rows.len()) as u64,
 	})
 }
 
-/// MEANS of a number, for all records or for each value of `by` with the tests
-/// between groups. Records with either missing are left out and counted.
-pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansResult, MeansError> {
+/// The values of a number, group by group, in the order Epi Info shows them.
+pub(crate) struct Grouped {
+	pub variable: String,
+	pub by: Option<String>,
+	pub groups: Vec<(String, Vec<f64>)>,
+	/// Records left out because a value is missing.
+	pub missing: u64,
+}
+
+/// Collect the values of `variable` for all records, or for each value of `by`.
+pub(crate) fn grouped(
+	data: &Dataset,
+	variable: &str,
+	by: Option<&str>,
+) -> Result<Grouped, MeansError> {
 	let col =
 		data.column(variable).ok_or_else(|| MeansError::NoSuchVariable(variable.into()))?;
 	let ColumnData::Number(values) = &col.data else {
@@ -126,20 +141,33 @@ pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansRe
 		}
 	}
 	groups.sort_by(|a, b| a.0.cmp(&b.0));
-	let tests = if groups.len() >= 2 {
-		compare(&groups.iter().map(|g| g.2.clone()).collect::<Vec<_>>())
+	Ok(Grouped {
+		variable: col.name.clone(),
+		by: by_col.map(|c| c.name.clone()),
+		groups: groups.into_iter().map(|(_, label, values)| (label, values)).collect(),
+		missing,
+	})
+}
+
+/// MEANS of a number, for all records or for each value of `by` with the tests
+/// between groups. Records with either missing are left out and counted.
+pub fn means(data: &Dataset, variable: &str, by: Option<&str>) -> Result<MeansResult, MeansError> {
+	let g = grouped(data, variable, by)?;
+	let tests = if g.groups.len() >= 2 {
+		compare(&g.groups.iter().map(|(_, values)| values.clone()).collect::<Vec<_>>())
 	} else {
 		None
 	};
 	Ok(MeansResult {
-		variable: col.name.clone(),
-		by: by_col.map(|c| c.name.clone()),
-		groups: groups
+		variable: g.variable,
+		by: g.by,
+		groups: g
+			.groups
 			.into_iter()
-			.map(|(_, l, v)| (l, describe(&v).expect("non-empty")))
+			.map(|(label, values)| (label, describe(&values).expect("non-empty")))
 			.collect(),
 		tests,
-		missing,
+		missing: g.missing,
 	})
 }
 

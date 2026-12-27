@@ -2,6 +2,7 @@
 //! and the rest (see the README's roadmap).
 
 mod case_clusters;
+pub mod checks;
 pub mod combine;
 pub mod complex;
 pub mod coxph;
@@ -20,6 +21,7 @@ pub mod model;
 pub mod program;
 pub mod regress;
 pub mod report;
+mod residual_plots;
 pub mod table1;
 pub mod tables;
 mod values;

@@ -109,12 +109,26 @@ pub(super) fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
 }
 
 /// TTest dialog: the two measurements, numbers only.
-pub(super) fn ttest_rows(ui: &mut egui::Ui, first: &mut String, second: &mut String, vars: &Vars) {
+pub(super) fn ttest_rows(
+	ui: &mut egui::Ui,
+	first: &mut String,
+	second: &mut String,
+	checks: &mut bool,
+	vars: &Vars,
+) {
 	ui.label(tr("First measurement"));
 	variable_combo(ui, "tt-first", first, &vars.names(numeric), false);
 	ui.end_row();
 	ui.label(tr("Second measurement"));
 	variable_combo(ui, "tt-second", second, &vars.names(numeric), false);
+	ui.end_row();
+	checks_row(ui, checks);
+}
+
+/// The offer to check what a method assumes.
+fn checks_row(ui: &mut egui::Ui, checks: &mut bool) {
+	ui.label("");
+	ui.checkbox(checks, tr("Check the assumptions, and show what to use instead"));
 	ui.end_row();
 }
 
@@ -131,6 +145,8 @@ pub(super) fn means_rows(ui: &mut egui::Ui, d: &mut MeansD, vars: &Vars) {
 		ui.label(tr("Design strata"));
 		variable_combo(ui, "m-strata", &mut d.strata, &vars.names(any), true);
 		ui.end_row();
+	} else if !d.by.is_empty() {
+		checks_row(ui, &mut d.checks);
 	}
 }
 
@@ -157,6 +173,9 @@ pub(super) fn model_rows(
 		ui.label("");
 		ui.checkbox(&mut d.residuals, tr("Residual plots (Q-Q, fitted vs residuals)"));
 		ui.end_row();
+		if d.weight.is_empty() {
+			checks_row(ui, &mut d.checks);
+		}
 	}
 }
 

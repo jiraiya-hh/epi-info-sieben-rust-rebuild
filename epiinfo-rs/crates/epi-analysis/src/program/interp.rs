@@ -835,10 +835,7 @@ impl Session {
 			| List { .. }
 			| Sort { .. }
 			| CancelSort => self.exec_dataset_statement(s)?,
-			Means { var, by, weight, strata, out } => {
-				self.cmd_means(line, var, by, weight, strata, out)?
-			}
-			TTest { first, second } => self.cmd_ttest(line, first, second)?,
+			Means { .. } | TTest { .. } => self.exec_means_statement(s)?,
 			Logistic(spec) => self.cmd_logistic(line, spec)?,
 			KmSurvival(spec) => self.cmd_km_survival(line, spec)?,
 			Graph(g) => self.cmd_graph(line, g)?,
@@ -877,6 +874,19 @@ impl Session {
 			Unsupported { command, .. } => self.unsupported(command),
 		}
 		Ok(())
+	}
+
+	/// The commands of [`Self::exec_statement`] that compare means.
+	fn exec_means_statement(&mut self, s: &Located) -> Result<(), RunError> {
+		match &s.stmt {
+			Stmt::Means { var, by, weight, strata, out, checks } => {
+				self.cmd_means(s.line, var, by, (weight, strata), out, *checks)
+			}
+			Stmt::TTest { first, second, checks } => {
+				self.cmd_ttest(s.line, first, second, *checks)
+			}
+			_ => unreachable!("only MEANS and TTEST come here"),
+		}
 	}
 
 	/// The commands of [`Self::exec_statement`] that work on the whole dataset.

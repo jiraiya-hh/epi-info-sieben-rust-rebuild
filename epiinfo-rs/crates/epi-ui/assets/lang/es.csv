@@ -889,7 +889,7 @@ Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rin
 "In Epi Info 7, with new: eta-squared, 95% confidence intervals per group, group names in t-tests, Shapiro–Wilk tests and Tukey HSD comparisons.","Existe en Epi Info 7, con novedades: eta cuadrado, intervalos de confianza del 95 % por grupo, nombres de grupos en pruebas t, pruebas de Shapiro–Wilk y comparaciones HSD de Tukey.",review
 "In Epi Info 7, with new: matched-pair and matched-set analysis in Classic Analysis.","Existe en Epi Info 7, con novedades: análisis de pares y conjuntos emparejados en Análisis clásico.",review
 "In Epi Info 7, with new: rates from boundary population attributes with custom scales, empirical Bayes smoothing, hotspots and facility overlays.","Existe en Epi Info 7, con novedades: tasas según los atributos de población de los límites con escalas personalizadas, suavizado bayesiano empírico, puntos calientes y capas de centros de salud.",review
-"In Epi Info 7, with new: RESIDUALS diagnostic plots and one-predictor Spearman bootstrap confidence intervals.","Existe en Epi Info 7, con novedades: gráficos de diagnóstico con RESIDUALS e intervalos de confianza bootstrap de Spearman con un predictor.",review
+"In Epi Info 7, with new: CHECKS=ON to check the model, RESIDUALS diagnostic plots and one-predictor Spearman bootstrap confidence intervals.","Existe en Epi Info 7, con novedades: CHECKS=ON para comprobar el modelo, gráficos de diagnóstico con RESIDUALS e intervalos de confianza bootstrap de Spearman con un predictor.",review
 "In Epi Info 7, with new: coefficients for every level of the first categorical predictor with NOINTERCEPT.","Existe en Epi Info 7, con novedades: coeficientes para todos los niveles del primer predictor categórico con NOINTERCEPT.",review
 "In Epi Info 7, with new: exact conditional logistic regression for matched sets with multiple cases.","Existe en Epi Info 7, con novedades: regresión logística condicional exacta para conjuntos emparejados con varios casos.",review
 "In Epi Info 7, with new: OUTTABLE saves a life table for use in later commands.","Existe en Epi Info 7, con novedades: OUTTABLE guarda una tabla de supervivencia para comandos posteriores.",review
@@ -1597,3 +1597,4 @@ Open in EpiInfoSieben Collect,Abrir en EpiInfoSieben Collect,review
 "The app keeps your records on this phone, also without a network.","La aplicación guarda sus registros en este teléfono, también sin red.",review
 Get the app (needs internet),Obtener la aplicación (necesita internet),review
 "Fill in here, without the app","Rellenar aquí, sin la aplicación",review
+"Check the assumptions, and show what to use instead",Comprobar los supuestos y mostrar qué usar en su lugar,review

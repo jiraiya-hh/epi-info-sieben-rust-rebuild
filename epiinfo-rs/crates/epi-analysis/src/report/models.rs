@@ -190,7 +190,9 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	if let Some(n) = &r.note {
 		writeln!(o, "  {n}").unwrap();
 	}
-	writeln!(o, "\n  R-squared = {:.4}", f.r_squared).unwrap();
+	// both sums of squares over their df, as summary(lm())$adj.r.squared
+	let adjusted = 1.0 - f.residual_ms / (f.total_ss / f.total_df);
+	writeln!(o, "\n  R-squared = {:.4}   Adjusted = {adjusted:.4}", f.r_squared).unwrap();
 	writeln!(
 		o,
 		"\n  {:<12} {:>5} {:>17} {:>15} {:>13} {:>13}",
@@ -216,6 +218,19 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 	.unwrap();
 	writeln!(o, "  {:<12} {:>5} {:>17.4}", "Total", f.total_df, f.total_ss).unwrap();
 	regress_partial_f(&mut o, r);
+	correlations(&mut o, r, confidence);
+	writeln!(o, "\n  Cases included: {}", f.n).unwrap();
+	if r.missing > 0 {
+		writeln!(o, "  ({} records with a missing value left out)", r.missing).unwrap();
+	}
+	o.push('\n');
+	o
+}
+
+/// How the outcome and a single predictor go together.
+fn correlations(o: &mut String, r: &RegressResult, confidence: f64) {
+	let f = &r.fit;
+	let pct = format!("{:.0}%", confidence * 100.0);
 	if let (Some(pe), Some(sp)) = (f.pearson, f.spearman) {
 		writeln!(
 			o,
@@ -235,6 +250,13 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 			.unwrap();
 		}
 	}
+	let limits = f.pearson.and_then(|c| {
+		// total df is one less than the (weighted) number of records
+		epi_stats::checks::pearson_interval(c.r, f.total_df + 1.0, confidence)
+	});
+	if let Some((lower, upper)) = limits {
+		writeln!(o, "\n  Pearson {pct} CI: {lower:.4} - {upper:.4}").unwrap();
+	}
 	if let Some(b) = r.spearman_bootstrap {
 		writeln!(
 			o,
@@ -247,12 +269,6 @@ pub fn regress(r: &RegressResult, confidence: f64) -> String {
 		writeln!(o, "\n  Spearman bootstrap CI left out: more than 20,000 records")
 			.unwrap();
 	}
-	writeln!(o, "\n  Cases included: {}", f.n).unwrap();
-	if r.missing > 0 {
-		writeln!(o, "  ({} records with a missing value left out)", r.missing).unwrap();
-	}
-	o.push('\n');
-	o
 }
 
 /// KMSURVIVAL output: a survival table per group, median survival, then the

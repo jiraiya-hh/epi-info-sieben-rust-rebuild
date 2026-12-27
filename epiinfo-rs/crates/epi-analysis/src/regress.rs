@@ -61,7 +61,8 @@ pub fn regress_no_intercept(
 	fit(data, outcome, terms, weight, confidence, false)
 }
 
-fn reduced_fit(
+/// The model fitted again without one term.
+pub(crate) fn reduced_fit(
 	omit: usize,
 	d: &Design,
 	y: &[f64],
@@ -113,6 +114,19 @@ fn categorical_tests(
 	Ok(tests)
 }
 
+/// The outcome of each record used, as a number (Yes counts as 1).
+pub(crate) fn outcome_values(d: &Design) -> Result<Vec<f64>, ModelError> {
+	match &d.outcome.data {
+		ColumnData::Number(v) => {
+			Ok(d.rows.iter().map(|&i| v[i].unwrap_or(f64::NAN)).collect())
+		}
+		ColumnData::YesNo(v) => {
+			Ok(d.rows.iter().map(|&i| f64::from(v[i] == Some(true))).collect())
+		}
+		_ => Err(ModelError::OutcomeNotNumeric(d.outcome.name.clone())),
+	}
+}
+
 /// Linear regression of a number (or yes/no) on terms, with its residual plots.
 fn fit(
 	data: &epi_data::Dataset,
@@ -125,13 +139,7 @@ fn fit(
 	let d = design_full(data, outcome, terms, weight.as_slice(), intercept)?;
 	let w = row_weights(data, &d, weight)?;
 	let out = d.outcome;
-	let y: Vec<f64> = match &out.data {
-		ColumnData::Number(v) => d.rows.iter().map(|&i| v[i].unwrap_or(f64::NAN)).collect(),
-		ColumnData::YesNo(v) => {
-			d.rows.iter().map(|&i| if v[i] == Some(true) { 1.0 } else { 0.0 }).collect()
-		}
-		_ => return Err(ModelError::OutcomeNotNumeric(out.name.clone())),
-	};
+	let y = outcome_values(&d)?;
 	let fit = epi_stats::linear::linear_fit(
 		&y,
 		&d.x,
@@ -173,32 +181,35 @@ fn fit(
 
 impl RegressResult {
 	pub fn residual_plots(&self) -> [epi_graph::Chart; 2] {
-		let scatter = |title: &str, x: &str, y: &str, points, line| epi_graph::Chart {
-			title: title.into(),
-			x_title: x.into(),
-			y_title: y.into(),
-			kind: epi_graph::Kind::Scatter { points, line },
-		};
-		let raw = self.fitted.iter().copied().zip(self.residuals.iter().copied()).collect();
-		let sigma = self.fit.residual_ms.sqrt();
-		let (qq, line) = if sigma > 0.0 {
-			let standardized: Vec<f64> =
-				self.residuals.iter().map(|r| r / sigma).collect();
-			let q = epi_stats::normality::normal_qq(&standardized)
-				.expect("finite residuals");
-			(q.points, Some(q.line))
-		} else {
-			(Vec::new(), None)
-		};
+		let points =
+			self.fitted.iter().copied().zip(self.residuals.iter().copied()).collect();
 		[
-			scatter("Residuals vs fitted", "Fitted", "Residual", raw, Some((0.0, 0.0))),
-			scatter(
+			epi_graph::Chart {
+				title: "Residuals vs fitted".into(),
+				x_title: "Fitted".into(),
+				y_title: "Residual".into(),
+				kind: epi_graph::Kind::Scatter { points, line: Some((0.0, 0.0)) },
+			},
+			qq_plot(
 				"Normal Q–Q plot of residuals",
-				"Normal quantile",
 				"Standardized residual",
-				qq,
-				line,
+				&self.residuals,
+				self.fit.residual_ms.sqrt(),
 			),
 		]
+	}
+}
+
+/// Values divided by `sigma` against the normal quantiles; empty when the
+/// values do not vary.
+pub(crate) fn qq_plot(title: &str, y_title: &str, values: &[f64], sigma: f64) -> epi_graph::Chart {
+	let scaled: Vec<f64> = values.iter().map(|v| v / sigma).collect();
+	let qq = if sigma > 0.0 { epi_stats::normality::normal_qq(&scaled) } else { None };
+	let (points, line) = qq.map_or((Vec::new(), None), |q| (q.points, Some(q.line)));
+	epi_graph::Chart {
+		title: title.into(),
+		x_title: "Normal quantile".into(),
+		y_title: y_title.into(),
+		kind: epi_graph::Kind::Scatter { points, line },
 	}
 }

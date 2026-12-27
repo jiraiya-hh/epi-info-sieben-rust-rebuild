@@ -353,9 +353,9 @@ impl Session {
 		line: usize,
 		var: &str,
 		by: &Option<String>,
-		weight: &Option<String>,
-		strata: &Option<String>,
+		(weight, strata): (&Option<String>, &Option<String>),
 		out: &Option<String>,
+		checks: bool,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		// a GROUP name runs MEANS for each member (one OUTTABLE for all)
@@ -396,6 +396,9 @@ impl Session {
 						&m,
 					));
 				}
+				if let (true, Some(by)) = (checks, &m.by) {
+					self.group_checks(&part, field, by).map_err(&fail)?;
+				}
 				results.push((m, label));
 			}
 		}
@@ -413,16 +416,32 @@ impl Session {
 		Ok(())
 	}
 
+	/// CHECKS=ON of MEANS: the numbers, then the pictures.
+	fn group_checks(&mut self, data: &Dataset, field: &str, by: &str) -> Result<(), String> {
+		let c = crate::checks::group_checks(data, field, by).map_err(|e| e.to_string())?;
+		self.say(report::group_checks(&c));
+		for chart in c.plots {
+			self.add_graph(chart);
+		}
+		Ok(())
+	}
+
 	pub(super) fn cmd_ttest(
 		&mut self,
 		line: usize,
 		first: &str,
 		second: &str,
+		checks: bool,
 	) -> Result<(), RunError> {
 		let cur = self.current_of(line, &[Some(first), Some(second)])?;
 		let result = paired_means(&cur, first, second)
 			.map_err(|e| RunError { line, message: e.to_string() })?;
 		self.say(report::paired_ttest(&result));
+		if checks {
+			let c = crate::checks::pair_checks(&result);
+			self.say(report::pair_checks(&c));
+			self.add_graph(c.plot);
+		}
 		Ok(())
 	}
 
@@ -539,8 +558,15 @@ impl Session {
 	}
 
 	pub(super) fn cmd_regress_statement(&mut self, s: &Located) -> Result<(), RunError> {
-		let Stmt::Regress { outcome, terms, confidence, weight, intercept, residuals } =
-			&s.stmt
+		let Stmt::Regress {
+			outcome,
+			terms,
+			confidence,
+			weight,
+			intercept,
+			residuals,
+			checks,
+		} = &s.stmt
 		else {
 			unreachable!("REGRESS dispatch")
 		};
@@ -550,7 +576,7 @@ impl Session {
 			terms,
 			confidence,
 			weight,
-			(*intercept, *residuals),
+			(*intercept, *residuals, *checks),
 		)
 	}
 
@@ -562,10 +588,10 @@ impl Session {
 		terms: &[crate::TermSpec],
 		confidence: &f64,
 		weight: &Option<String>,
-		flags: (bool, bool),
+		flags: (bool, bool, bool),
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
-		let (intercept, residuals) = flags;
+		let (intercept, residuals, checks) = flags;
 		let cur = self.current(line)?;
 		let r = if intercept {
 			crate::regress_weighted(
@@ -590,7 +616,24 @@ impl Session {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
 		self.say(report::regress(&r, *confidence));
-		if residuals {
+		let plain = weight.is_none() && intercept;
+		if checks && !plain {
+			self.say("  CHECKS=ON does not work with WEIGHTVAR or NOINTERCEPT.\n");
+		}
+		if checks && plain {
+			let c = crate::checks::regress_checks(
+				&cur,
+				outcome,
+				terms,
+				&r,
+				*confidence,
+			)
+			.map_err(|e| fail(e.to_string()))?;
+			self.say(report::regress_checks(&c, *confidence));
+			for chart in c.plots {
+				self.add_graph(chart);
+			}
+		} else if residuals {
 			self.draw_residuals(&r, weight.is_some());
 		}
 		Ok(())

@@ -780,6 +780,20 @@ ratio*. A ratio of 1 means no difference. Read the interval before the
 p-value: it shows how large or small the effect could be. If a cell is
 small, Sieben tells you to use the exact results.
 
+**Check what a test assumes.** A t-test, an ANOVA and a regression each assume
+something about the data. Add `CHECKS=ON`, or tick **Check the assumptions** in
+the window:
+
+```
+MEANS Weight Clinic CHECKS=ON
+REGRESS Weight = Age (Clinic) CHECKS=ON
+```
+
+Look at the plots first, then at the tests. Output says how to read each one,
+and what to use if an assumption looks wrong. A large p-value does not prove that
+the assumption holds. For a regression you get the six plots that R draws,
+adjusted means, and a test of whether a number acts alike in every group.
+
 **An association is not a cause.** The program finds the first. You argue
 the second.
 

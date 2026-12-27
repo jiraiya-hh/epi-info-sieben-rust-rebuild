@@ -68,8 +68,10 @@ pub(super) fn means_command(d: &MeansD) -> Result<String, String> {
 	} else {
 		format!("MEANS {} {}", q(&d.var), q(&d.by))
 	};
-	let strata = if d.survey.psu.is_empty() { String::new() } else { opt_strata(&d.strata) };
-	Ok(format!("{base}{strata}{}", d.survey.options()))
+	let plain = d.survey.psu.is_empty();
+	let strata = if plain { String::new() } else { opt_strata(&d.strata) };
+	let checks = if d.checks && plain && !d.by.is_empty() { " CHECKS=ON" } else { "" };
+	Ok(format!("{base}{strata}{}{checks}", d.survey.options()))
 }
 
 pub(super) fn model_command(cmd: &str, d: &ModelD) -> Result<String, String> {
@@ -86,7 +88,9 @@ pub(super) fn model_command(cmd: &str, d: &ModelD) -> Result<String, String> {
 	if cmd == "LOGISTIC" && !d.match_var.is_empty() {
 		s.push_str(&format!(" MATCHVAR={}", q(&d.match_var)));
 	}
-	if cmd == "REGRESS" && d.residuals {
+	if cmd == "REGRESS" && d.checks && d.weight.is_empty() {
+		s.push_str(" CHECKS=ON");
+	} else if cmd == "REGRESS" && d.residuals {
 		s.push_str(" RESIDUALS");
 	}
 	if !d.weight.is_empty() {

@@ -4,16 +4,24 @@ use super::*;
 
 impl Parser {
 	pub(super) fn model_option(&self) -> Option<&'static str> {
-		["PVALUE", "NOINTERCEPT", "MATCHVAR", "WEIGHTVAR", "TITLETEXT", "OUTTABLE"]
-			.into_iter()
-			.find(|o| {
-				self.is_kw(o)
-					&& (*o == "NOINTERCEPT"
-						|| matches!(
-							self.toks.get(self.pos + 1),
-							Some(Token { tok: Tok::Op("="), .. })
-						))
-			})
+		[
+			"PVALUE",
+			"CHECKS",
+			"NOINTERCEPT",
+			"MATCHVAR",
+			"WEIGHTVAR",
+			"TITLETEXT",
+			"OUTTABLE",
+		]
+		.into_iter()
+		.find(|o| {
+			self.is_kw(o)
+				&& (*o == "NOINTERCEPT"
+					|| matches!(
+						self.toks.get(self.pos + 1),
+						Some(Token { tok: Tok::Op("="), .. })
+					))
+		})
 	}
 
 	/// LOGISTIC ILL = VANILLA (AGEGROUP) VANILLA*SEX PVALUE=95%, and
@@ -23,7 +31,7 @@ impl Parser {
 		self.expect_op("=")?;
 		let (mut terms, mut confidence, mut match_var, mut weight, mut intercept) =
 			(Vec::new(), 0.95, None, None, true);
-		let mut residuals = false;
+		let (mut residuals, mut checks) = (false, false);
 		while !self.at_eol() {
 			if self.is_kw("RESIDUALS") {
 				if cmd != "REGRESS" {
@@ -38,6 +46,9 @@ impl Parser {
 				Some("NOINTERCEPT") if matches!(cmd, "LOGISTIC" | "REGRESS") => {
 					self.pos += 1;
 					intercept = false;
+				}
+				Some("CHECKS") if cmd == "REGRESS" => {
+					checks = self.checks_option()?
 				}
 				Some("PVALUE") => {
 					self.pos += 2;
@@ -95,7 +106,15 @@ impl Parser {
 			));
 		}
 		Ok(if cmd == "REGRESS" {
-			Stmt::Regress { outcome, terms, confidence, weight, intercept, residuals }
+			Stmt::Regress {
+				outcome,
+				terms,
+				confidence,
+				weight,
+				intercept,
+				residuals,
+				checks,
+			}
 		} else {
 			Stmt::Logistic(LogisticSpec {
 				outcome,
@@ -521,8 +540,17 @@ impl Parser {
 	pub(super) fn ttest(&mut self) -> Result<Stmt, ParseError> {
 		let first = self.ident("the first paired variable")?;
 		let second = self.ident("the second paired variable")?;
+		let checks = self.is_kw("CHECKS") && self.checks_option()?;
 		self.end_line()?;
-		Ok(Stmt::TTest { first, second })
+		Ok(Stmt::TTest { first, second, checks })
+	}
+
+	/// CHECKS=ON or CHECKS=OFF.
+	fn checks_option(&mut self) -> Result<bool, ParseError> {
+		self.pos += 1;
+		self.expect_op("=")?;
+		let value = self.ident("ON or OFF after CHECKS=")?;
+		on_or_off(&value).ok_or_else(|| self.err("write CHECKS=ON or CHECKS=OFF"))
 	}
 
 	/// FREQ / TABLES / MEANS: the plain statement, its complex-sample form
@@ -596,6 +624,21 @@ impl Parser {
 						))
 					}
 				};
+				let checks = match opt("CHECKS") {
+					Some(v) => on_or_off(&v).ok_or_else(|| {
+						self.err_at(
+							line,
+							"write CHECKS=ON or CHECKS=OFF".into(),
+						)
+					})?,
+					None => false,
+				};
+				if checks && (by.is_none() || design.is_some()) {
+					return Err(self.err_at(
+						line,
+						"CHECKS=ON needs a grouping variable, and does not work with PSUVAR".into(),
+					));
+				}
 				Ok(match design {
 					Some(d) => Stmt::CsMeans { var, by, design: d },
 					None => Stmt::Means {
@@ -604,9 +647,18 @@ impl Parser {
 						weight: fweight,
 						strata,
 						out: opt("OUTTABLE"),
+						checks,
 					},
 				})
 			}
 		}
+	}
+}
+
+fn on_or_off(value: &str) -> Option<bool> {
+	match value.to_ascii_uppercase().as_str() {
+		"ON" => Some(true),
+		"OFF" => Some(false),
+		_ => None,
 	}
 }

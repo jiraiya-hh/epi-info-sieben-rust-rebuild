@@ -19,12 +19,14 @@ use std::fmt::Write;
 
 mod curve_axis;
 mod map;
+mod residuals;
 pub use curve_axis::epi_week;
 use map::draw_map;
 pub use map::{
 	at_point, frame as map_frame, whole as whole_map, Look, MapArea, MapPlot, MapPoint,
 	MapTile, MapView,
 };
+pub use residuals::ResidualMarks;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
@@ -89,6 +91,12 @@ pub enum Kind {
 	Scatter {
 		line: Option<(f64, f64)>,
 		points: Vec<(f64, f64)>,
+	},
+	/// A scatter that checks a model: see [`ResidualMarks`].
+	Residuals {
+		line: Option<(f64, f64)>,
+		points: Vec<(f64, f64)>,
+		marks: ResidualMarks,
 	},
 	Growth {
 		points: Vec<(f64, f64)>,
@@ -469,9 +477,9 @@ pub fn svg_look(c: &Chart, theme: Theme, width: f64, height: f64, look: Option<L
 		Kind::Map(m) => {
 			draw_map(&mut o, c, p, m, theme == Theme::Dark, (width, height), look)
 		}
-		Kind::Scatter { points, .. } | Kind::Growth { points, .. } => {
-			draw_scatter(&mut o, c, p, (width, height), points)
-		}
+		Kind::Scatter { points, .. }
+		| Kind::Residuals { points, .. }
+		| Kind::Growth { points, .. } => draw_scatter(&mut o, c, p, (width, height), points),
 	}
 	o.push_str("</svg>\n");
 	o
@@ -999,7 +1007,7 @@ fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points
 		(ys.clone().fold(f64::INFINITY, f64::min), ys.fold(f64::NEG_INFINITY, f64::max));
 	let (x0, xstep, x1) = nice_range(xlo, xhi, 8);
 	let line = match c.kind {
-		Kind::Scatter { line, .. } => line,
+		Kind::Scatter { line, .. } | Kind::Residuals { line, .. } => line,
 		_ => None,
 	};
 	let (ylo, yhi) = match line {
@@ -1066,6 +1074,9 @@ fn draw_scatter(o: &mut String, c: &Chart, p: &Palette, size: (f64, f64), points
 	let (r, op) = if points.len() > 500 { (3.0, 0.5) } else { (4.0, 0.85) };
 	for &(x, y) in points {
 		writeln!(o, r#"<circle cx="{:.2}" cy="{:.2}" r="{r}" fill="{}" fill-opacity="{op}" stroke="{}" stroke-width="1.5"><title>({}, {})</title></circle>"#, sx(x), sy(y), colour(p, 0), p.surface, fmt_tick(x), fmt_tick(y)).unwrap();
+	}
+	if let Kind::Residuals { marks, .. } = &c.kind {
+		marks.draw(o, p, &f, points, |(x, y)| (sx(x), sy(y)));
 	}
 }
 

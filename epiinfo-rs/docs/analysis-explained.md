@@ -231,7 +231,7 @@ program and call it with RUNPGM at the top of each analysis program.
 | **FREQ** | Counts the records for each value, with percents and 95% confidence limits. | `FREQ ILL` | `table()`, `janitor::tabyl()` |
 | **TABLES** | Cross-tabulates an exposure (first) against an outcome (second). For a 2×2 table it gives the risk ratio, odds ratio, chi-square and Fisher exact test. | `TABLES VANILLA ILL` | `epitools::riskratio()` |
 | **TABLES … STRATAVAR=** | The same table within each level of a third variable, plus a Mantel-Haenszel summary. Use it to check for confounding or effect modification. | `TABLES VANILLA ILL STRATAVAR=SEX` | `mantelhaen.test()` |
-| **MEANS** | Mean, median and spread of a number, overall or by group, with Shapiro–Wilk normality, a t-test, ANOVA, Tukey HSD and Kruskal-Wallis. | `MEANS AGE ILL` | `summary()`, `shapiro.test()`, `aov()`, `TukeyHSD()` |
+| **MEANS** | Mean, median and spread of a number, overall or by group, with Shapiro–Wilk normality, a t-test, ANOVA, Tukey HSD and Kruskal-Wallis. Add `CHECKS=ON` for Levene, Welch and Games–Howell. | `MEANS AGE ILL` | `summary()`, `shapiro.test()`, `aov()`, `TukeyHSD()` |
 | **MATCH** | Analysis for matched case-control data: McNemar test and the matched odds ratio. | `MATCH Exposed Case MATCHVAR = Pair` | `mcnemar.test()` |
 
 Put the exposure first and the outcome second in TABLES and MATCH.
@@ -247,7 +247,7 @@ between the sexes. Sex does not explain the vanilla ice cream effect.
 |---|---|---|---|
 | **LOGISTIC** | Logistic regression: the odds of a Yes/No outcome, adjusted for several exposures at once. | `LOGISTIC ILL = VANILLA AGE` | `glm(family = binomial)` |
 | **LOGISTIC … MATCHVAR=** | Conditional logistic regression for matched sets. | `LOGISTIC Case = Exposed MATCHVAR=Pair` | `survival::clogit()` |
-| **REGRESS** | Linear regression for a numeric outcome, with partial F-tests for categorical predictors. Add `RESIDUALS` to check the fit. | `REGRESS SystolicBlood = Birthweight AgeInDays` | `lm()`, `anova()` |
+| **REGRESS** | Linear regression for a numeric outcome, with partial F-tests for categorical predictors. Add `CHECKS=ON` to check the model: R's six plots, tests of what it assumes, equal slopes, adjusted means and robust limits. | `REGRESS SystolicBlood = Birthweight AgeInDays` | `lm()`, `anova()` |
 | **KMSURVIVAL** | Kaplan-Meier survival curves by group, with log-rank test. The number in brackets is the value that means "the event happened". | `KMSURVIVAL SURVTIME = TREATMENT * CENSORED (0)` | `survfit()`, `survdiff()` |
 | **COXPH** | Cox proportional-hazards model: the hazard ratio, adjusted for other terms. | `COXPH SURVTIME = TREATMENT * CENSORED (0)` | `coxph()` |
 

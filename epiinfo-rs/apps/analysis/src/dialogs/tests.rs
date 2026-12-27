@@ -38,6 +38,7 @@ fn commands_are_written_as_epi_info_reads_them() {
 		confidence: 90,
 		weight: String::new(),
 		residuals: false,
+		checks: false,
 	});
 	assert_eq!(
 		d.command().unwrap(),
@@ -111,8 +112,8 @@ fn assert_other_command_syntax() {
 	assert!(!Dialog::Graph(g).command().unwrap().contains("XTITLE"));
 	let t = Dialog::for_command("TTEST").unwrap();
 	assert!(t.command().is_err(), "both measurements are needed");
-	let t = Dialog::TTest { first: "BEFORE".into(), second: "AFTER".into() };
-	assert_eq!(t.command().unwrap(), "TTEST BEFORE AFTER");
+	let t = Dialog::TTest { first: "BEFORE".into(), second: "AFTER".into(), checks: true };
+	assert_eq!(t.command().unwrap(), "TTEST BEFORE AFTER CHECKS=ON");
 	epi_analysis::program::parse(&t.command().unwrap()).unwrap();
 	let d = Dialog::Graph(GraphD {
 		kind: "Scatter",
@@ -153,6 +154,7 @@ fn assert_other_command_syntax() {
 		by: "SEX".into(),
 		strata: "STRATA".into(),
 		survey: SurveyD { psu: "PSUID".into(), weight: "SAMPW".into() },
+		..Default::default()
 	});
 	assert_eq!(
 		d.command().unwrap(),
@@ -204,8 +206,14 @@ fn design_dialogs() -> Vec<Dialog> {
 			by: "SEX".into(),
 			strata: "STRATA".into(),
 			survey: SurveyD { psu: "PSUID".into(), weight: "SAMPW".into() },
+			..Default::default()
 		}),
-		Dialog::Means(MeansD { var: "AGE".into(), by: "ILL".into(), ..Default::default() }),
+		Dialog::Means(MeansD {
+			var: "AGE".into(),
+			by: "ILL".into(),
+			checks: true,
+			..Default::default()
+		}),
 		Dialog::Logistic(ModelD {
 			outcome: "ILL".into(),
 			terms: vec![("VANILLA".into(), false)],

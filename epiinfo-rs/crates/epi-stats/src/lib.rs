@@ -6,11 +6,13 @@
 pub mod anthstat;
 pub mod binomial;
 pub mod cancel;
+pub mod checks;
 pub mod dist;
 pub mod exact;
 pub mod freq;
 pub mod linear;
 pub mod logistic;
+pub mod lowess;
 pub mod matched;
 pub mod means;
 pub mod mxn;

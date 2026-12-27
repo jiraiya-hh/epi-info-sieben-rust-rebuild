@@ -219,6 +219,8 @@ pub struct MeansD {
 	/// Design strata (with a PSU).
 	pub strata: String,
 	pub survey: SurveyD,
+	/// CHECKS=ON: what the comparison assumes.
+	pub checks: bool,
 }
 
 /// A model term: include it, and treat a number as categories `(VAR)`.
@@ -234,6 +236,8 @@ pub struct ModelD {
 	pub weight: String,
 	/// REGRESS: draw the residual plots (Q-Q among them).
 	pub residuals: bool,
+	/// REGRESS: CHECKS=ON, which draws the residual plots too.
+	pub checks: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -423,6 +427,7 @@ pub enum Dialog {
 	TTest {
 		first: String,
 		second: String,
+		checks: bool,
 	},
 	Logistic(ModelD),
 	Regress(ModelD),
@@ -490,7 +495,11 @@ impl Dialog {
 			"FREQ" => Dialog::Freq(FreqD::default()),
 			"TABLES" => Dialog::Tables(TablesD::default()),
 			"MEANS" => Dialog::Means(MeansD::default()),
-			"TTEST" => Dialog::TTest { first: String::new(), second: String::new() },
+			"TTEST" => Dialog::TTest {
+				first: String::new(),
+				second: String::new(),
+				checks: false,
+			},
 			"LOGISTIC" | "LOGISTIC (matched)" => {
 				Dialog::Logistic(ModelD { confidence: 95, ..Default::default() })
 			}
@@ -596,10 +605,11 @@ impl Dialog {
 			Dialog::Freq(d) => freq_command(d),
 			Dialog::Tables(d) => tables_command(d),
 			Dialog::Means(d) => means_command(d),
-			Dialog::TTest { first, second } => {
+			Dialog::TTest { first, second, checks } => {
+				let checks = if *checks { " CHECKS=ON" } else { "" };
 				need(first, "the first measurement")?;
 				need(second, "the second measurement")?;
-				Ok(format!("TTEST {} {}", q(first), q(second)))
+				Ok(format!("TTEST {} {}{checks}", q(first), q(second)))
 			}
 			Dialog::Logistic(d) | Dialog::Regress(d) => model_command(
 				if matches!(self, Dialog::Logistic(_)) {
@@ -685,8 +695,8 @@ impl Dialog {
 				}
 				Dialog::Tables(d) => tables_rows(ui, d, vars),
 				Dialog::Means(d) => means_rows(ui, d, vars),
-				Dialog::TTest { first, second } => {
-					ttest_rows(ui, first, second, vars)
+				Dialog::TTest { first, second, checks } => {
+					ttest_rows(ui, first, second, checks, vars)
 				}
 				Dialog::Logistic(d) | Dialog::Regress(d) => {
 					model_rows(ui, d, vars, outcome_kind, regress);

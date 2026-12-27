@@ -238,6 +238,28 @@ pub(crate) fn is_categorical(c: &epi_data::Column, rows: &[usize], discrete: boo
 	true
 }
 
+/// The distinct values of a variable in Epi Info's order, each with a row
+/// that holds it. The first is the reference.
+fn levels(c: &epi_data::Column, rows: &[usize]) -> Result<Vec<(Key, usize)>, ModelError> {
+	let mut levels: Vec<(Key, usize)> = Vec::new();
+	for (n, &i) in rows.iter().enumerate() {
+		if epi_stats::cancel::checkpoint(n) {
+			return Err(ModelError::Linear(LinearError::Stopped));
+		}
+		let k = key(&c.data, i);
+		if !levels.iter().any(|(l, _)| *l == k) {
+			levels.push((k, i));
+		}
+	}
+	levels.sort_by(|a, b| a.0.cmp(&b.0));
+	Ok(levels)
+}
+
+/// The names of a categorical variable's values, the reference first.
+pub(crate) fn level_names(c: &epi_data::Column, rows: &[usize]) -> Result<Vec<String>, ModelError> {
+	Ok(levels(c, rows)?.iter().map(|(_, row)| c.label(*row).unwrap_or_default()).collect())
+}
+
 /// The model columns for one variable over the used rows. With `all_levels`
 /// (the first categorical term under NOINTERCEPT) every level becomes a 0/1
 /// column named "VAR (value)"; otherwise reference coding is kept.
@@ -276,18 +298,7 @@ fn code(
 			.collect();
 		return Ok(vec![Coded { name: c.name.clone(), values }]);
 	}
-	// distinct values, in Epi Info's order
-	let mut levels: Vec<(Key, usize)> = Vec::new();
-	for (n, &i) in rows.iter().enumerate() {
-		if epi_stats::cancel::checkpoint(n) {
-			return Err(ModelError::Linear(epi_stats::linear::LinearError::Stopped));
-		}
-		let k = key(&c.data, i);
-		if !levels.iter().any(|(l, _)| *l == k) {
-			levels.push((k, i));
-		}
-	}
-	levels.sort_by(|a, b| a.0.cmp(&b.0));
+	let levels = levels(c, rows)?;
 	if levels.len() < 2 {
 		return Err(ModelError::OneValue(c.name.clone()));
 	}

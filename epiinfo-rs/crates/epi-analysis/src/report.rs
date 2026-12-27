@@ -2,6 +2,7 @@
 //! by the `epi` command line and by programs run with the command language.
 
 mod attack;
+mod checks;
 mod frequency;
 mod mean_tables;
 mod models;
@@ -12,6 +13,7 @@ mod tests;
 mod two_by_two;
 
 pub use attack::*;
+pub use checks::*;
 pub use frequency::*;
 pub use mean_tables::*;
 pub use models::*;

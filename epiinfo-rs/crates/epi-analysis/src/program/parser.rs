@@ -265,6 +265,8 @@ pub enum Stmt {
 		weight: Option<String>,
 		strata: Option<String>,
 		out: Option<String>,
+		/// CHECKS=ON: test and plot what the ANOVA assumes.
+		checks: bool,
 	},
 	Table1 {
 		vars: Vec<String>,
@@ -281,6 +283,8 @@ pub enum Stmt {
 	TTest {
 		first: String,
 		second: String,
+		/// CHECKS=ON: test and plot what the t-test assumes.
+		checks: bool,
 	},
 	/// FREQ with PSUVAR=: complex sample frequencies
 	CsFreq {
@@ -456,6 +460,8 @@ pub enum Stmt {
 		weight: Option<String>,
 		intercept: bool,
 		residuals: bool,
+		/// CHECKS=ON: test and plot what the model assumes.
+		checks: bool,
 	},
 	List {
 		vars: Vec<String>,
