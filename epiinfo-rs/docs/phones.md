@@ -59,8 +59,9 @@ saves the record the same way.
 - **The address holds a secret word.** Whoever has it can get the empty form and
   send records, but cannot read any. Share the code privately.
 - Photos are made smaller, and the place written inside them is left out.
-- Tried in Chromium and in WebKit, the engine of Safari, on Linux. Not yet tried
-  on a real iPhone or iPad.
+- Tried on a real Android phone, and in Chromium and WebKit, the engine of
+  Safari, on Linux. Not yet tried on a real iPhone or iPad, nor with a photo from
+  a phone's camera.
 
 ## Phones and laptops in different places
 
