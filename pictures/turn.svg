@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 214" width="760" height="214" role="img" aria-label="Reshape wide turns the numbered rows into columns; reshape long turns them back" font-family="'Noto Sans', 'Segoe UI', system-ui, sans-serif">
+<!-- made by make.py; icons: Lucide, ISC licence -->
+<rect width="760" height="214" rx="12" fill="#F4F7FB"/>
+<text x="24" y="32" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Long: one row per batch</text>
+<rect x="24" y="44" width="192" height="150" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="25" y="45" width="60" height="148" rx="5" fill="#FBE6DB"/>
+<rect x="86" y="76" width="66" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="156" y="76" width="58" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="86" y="106" width="66" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="156" y="106" width="58" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="86" y="136" width="66" height="26" rx="4" fill="#FFF0C2"/>
+<rect x="156" y="136" width="58" height="26" rx="4" fill="#FFF0C2"/>
+<rect x="86" y="166" width="66" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="156" y="166" width="58" height="26" rx="4" fill="#D6E6FB"/>
+<text x="33" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="93" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Batch</text>
+<text x="163" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty</text>
+<path d="M24 74h192" stroke="#C9D2E0"/>
+<text x="33" y="94" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="93" y="94" font-size="14" fill="#1B2330" text-anchor="start">1</text>
+<text x="163" y="94" font-size="14" fill="#1B2330" text-anchor="start">14</text>
+<path d="M24 104h192" stroke="#C9D2E0"/>
+<text x="33" y="124" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="93" y="124" font-size="14" fill="#1B2330" text-anchor="start">2</text>
+<text x="163" y="124" font-size="14" fill="#1B2330" text-anchor="start">680</text>
+<path d="M24 134h192" stroke="#C9D2E0"/>
+<text x="33" y="154" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="93" y="154" font-size="14" fill="#1B2330" text-anchor="start">3</text>
+<text x="163" y="154" font-size="14" fill="#1B2330" text-anchor="start">1000</text>
+<path d="M24 164h192" stroke="#C9D2E0"/>
+<text x="33" y="184" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="93" y="184" font-size="14" fill="#1B2330" text-anchor="start">1</text>
+<text x="163" y="184" font-size="14" fill="#1B2330" text-anchor="start">90</text>
+<text x="324" y="78" font-size="14" font-weight="700" fill="#1B2330" text-anchor="middle">RESHAPE WIDE</text>
+<path d="M244 92H404m-9 -7l9 7l-9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="324" y="142" font-size="14" font-weight="700" fill="#1B2330" text-anchor="middle">RESHAPE LONG</text>
+<path d="M404 156H244m9 -7l-9 7l9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="432" y="62" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Wide: one row per item</text>
+<rect x="432" y="74" width="282" height="90" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="433" y="75" width="60" height="88" rx="5" fill="#FBE6DB"/>
+<rect x="494" y="76" width="70" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="568" y="76" width="70" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="642" y="76" width="70" height="26" rx="4" fill="#FFF0C2"/>
+<rect x="494" y="106" width="70" height="26" rx="4" fill="#D6E6FB"/>
+<rect x="568" y="106" width="70" height="26" rx="4" fill="#D9F0DC"/>
+<rect x="642" y="106" width="70" height="26" rx="4" fill="#FFF0C2"/>
+<rect x="494" y="136" width="70" height="26" rx="4" fill="#D6E6FB"/>
+<text x="441" y="94" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Item</text>
+<text x="501" y="94" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_1</text>
+<text x="575" y="94" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_2</text>
+<text x="649" y="94" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Qty_3</text>
+<path d="M432 104h282" stroke="#C9D2E0"/>
+<text x="441" y="124" font-size="14" fill="#1B2330" text-anchor="start">ORS</text>
+<text x="501" y="124" font-size="14" fill="#1B2330" text-anchor="start">14</text>
+<text x="575" y="124" font-size="14" fill="#1B2330" text-anchor="start">680</text>
+<text x="649" y="124" font-size="14" fill="#1B2330" text-anchor="start">1000</text>
+<path d="M432 134h282" stroke="#C9D2E0"/>
+<text x="441" y="154" font-size="14" fill="#1B2330" text-anchor="start">Zinc</text>
+<text x="501" y="154" font-size="14" fill="#1B2330" text-anchor="start">90</text>
+<text x="575" y="154" font-size="14" fill="#1B2330" text-anchor="start"></text>
+<text x="649" y="154" font-size="14" fill="#1B2330" text-anchor="start"></text>
+</svg>
