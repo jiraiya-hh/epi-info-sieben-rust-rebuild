@@ -1,0 +1,91 @@
+/* One column, large enough to touch, light or dark as the device is. */
+:root {
+	color-scheme: light dark;
+	--ink: #1d2b33;
+	--quiet: #5a6b75;
+	--line: #b9c6cd;
+	--paper: #ffffff;
+	--ground: #f1f5f7;
+	--main: #2f6f8f;
+	--on-main: #ffffff;
+	--wrong: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ink: #e6edf1;
+		--quiet: #a3b3bc;
+		--line: #4a5a64;
+		--paper: #1c262c;
+		--ground: #131a1e;
+		--main: #7fbad6;
+		--on-main: #10212a;
+		--wrong: #ffb4ab;
+	}
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* 16 px or more: with less, an iPhone enlarges the page at each question */
+body {
+	margin: 0;
+	background: var(--ground);
+	color: var(--ink);
+	font: 17px/1.45 system-ui, sans-serif;
+}
+main { max-width: 40rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.2rem; margin: 2rem 0 .75rem; }
+h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; color: var(--quiet); }
+.quiet { color: var(--quiet); font-size: .95rem; }
+.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+.question {
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	margin: 0 0 .75rem;
+	padding: .85rem 1rem 1rem;
+	min-width: 0;
+}
+.question.wrong { border-color: var(--wrong); }
+.head { display: flex; gap: .75rem; align-items: baseline; margin-bottom: .5rem; }
+.head > :first-child { flex: 1; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.needed { color: var(--quiet); font-weight: 400; font-size: .9rem; }
+.note { white-space: pre-line; margin: 0 .25rem .75rem; }
+input:not([type=radio], [type=file]), textarea {
+	width: 100%;
+	min-height: 2.9rem;
+	padding: .5rem .7rem;
+	font: inherit;
+	color: inherit;
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+}
+textarea { min-height: 6rem; resize: vertical; }
+input[type=file] { font: inherit; max-width: 100%; }
+output { display: block; min-height: 1.5rem; overflow-wrap: anywhere; }
+.choice { display: flex; gap: .75rem; align-items: center; min-height: 2.9rem; padding: .25rem 0; }
+.choice input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--main); }
+.choice span { overflow-wrap: anywhere; min-width: 0; }
+.long { max-height: 16rem; overflow-y: auto; margin-top: .5rem; }
+.place { display: flex; gap: .75rem; }
+.place label { flex: 1; min-width: 0; font-size: .9rem; }
+.photo { display: block; max-width: 100%; max-height: 14rem; border-radius: 8px; margin-top: .75rem; }
+.error { color: var(--wrong); margin: .5rem 0 0; }
+button { font: inherit; color: var(--main); background: none; border: 0; cursor: pointer; padding: .5rem; margin: -.5rem; }
+#send, #another {
+	display: block;
+	width: 100%;
+	min-height: 3.2rem;
+	margin: 1.5rem 0 0;
+	font-weight: 600;
+	color: var(--on-main);
+	background: var(--main);
+	border-radius: 10px;
+}
+#send:disabled { opacity: .6; }
+#result { color: var(--wrong); font-weight: 600; }
+#result:empty, .error:empty { display: none; }
+#done { text-align: center; padding-top: 2rem; outline: none; }
+#done svg { width: 5rem; fill: none; stroke: var(--main); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#done ul { text-align: left; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }

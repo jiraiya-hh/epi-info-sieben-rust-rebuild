@@ -40,6 +40,29 @@ The window lists what applies to the form at hand.
 - Encryption on the way, except over Tailscale. The password is never sent as it is, but the records
   can be read by others on the same Wi-Fi. Use your own network with a password.
 
+## iPhone, iPad, or any browser
+
+    Sieben form ──► web page on the same Wi-Fi ──► record ──► the open project
+
+While it receives, Enter also gives the form as a web page. Nothing is
+installed. The page follows the same rules as the app, and the base checks and
+saves the record the same way.
+
+- **It needs the Wi-Fi.** The device must reach the base to open the page and to
+  send. The app is the way to work without a network.
+- **It keeps no record.** Until **Send**, the answers are also in the memory of
+  the browser tab, in case the browser loads the page again. They go when the
+  record is sent or the tab is closed. Photos are not kept there. Answers that
+  repeat from record to record stay until the tab is closed.
+- **No GPS.** Browsers give a page the place only over https. People can type
+  latitude and longitude.
+- **The address holds a secret word.** Whoever has it can get the empty form and
+  send records, but cannot read any. Share the code privately.
+- Photos are made smaller, and the place written inside them is left out.
+- Tried on a real Android phone, and in Chromium and WebKit, the engine of
+  Safari, on Linux. Not yet tried on a real iPhone or iPad, nor with a photo from
+  a phone's camera.
+
 ## Phones and laptops in different places
 
 | Situation | How records reach the base |
@@ -115,7 +138,7 @@ The small helper app **EpiInfoSieben Link** runs on the phone beside ODK Collect
 ## For developers
 
 `apps/enter/src/phone/`: `rules.rs` and `expr.rs` (rules as XPath), `xform.rs`
-(the form), `server.rs`, `receive.rs`, `file.rs` (phones far away).
+(the form), `server.rs`, `web.rs` and `page/` (the form in a browser), `receive.rs`, `file.rs` (phones far away).
 `crates/epi-phone` is what Enter and the phone app share: the locked file and HTTP. `Project::receive_record`
 in `epi-data` saves. `phone_window.rs` is the window. `far.rs` is the line for phones on
 other networks; the app at its other end is in [`phone-helper/`](../phone-helper/README.md).
@@ -123,3 +146,6 @@ other networks; the app at its other end is in [`phone-helper/`](../phone-helper
 The rules are compared with ODK's own engine by `oracle/phone/CompareRules.java`
 (82 rules, 10 sets of answers). Run it after any change to `expr.rs`: ODK's form
 checker does not notice a function the phone does not have.
+`page/rules.js` reads the same rules in a browser; `oracle/phone/compare-page.js`
+compares it in the same way, and `oracle/phone/try-page.js` uses the page as a
+person does.
