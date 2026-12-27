@@ -401,24 +401,29 @@ has not confirmed.
 
 ![Morning: the phone takes the form. All day: no network needed. Evening: it sends the records](pictures/day.svg)
 
-Android phones fill in your form with the free app ODK Collect.
+Android phones fill in your form with our free app
+[EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases)
+(on trial: start with made-up records).
 
 1. In the morning, open the form in Enter. Choose **Share → Collect with
    phones…**, then **Start receiving**.
-2. Put each phone on the same Wi-Fi. In ODK Collect, add a project and scan
-   the code on the screen. Download the form.
+2. Put each phone on the same Wi-Fi. In the app, press **Scan the base's
+   code**. The form is now on the phone.
 3. Collect all day. You can close Enter and turn off the laptop.
-4. In the evening, on the same Wi-Fi, click **Start receiving** again and send
-   from the phones.
+4. In the evening, on the same Wi-Fi, click **Start receiving** again. On
+   each phone, press **Send** and wait for **The base has it**.
 
 Look at the records the window marks: an age out of range, or an ID used
-twice. Use your own Wi-Fi with a password, because these records are not
-encrypted on the way. Do not remove questions while phones are out. If the
-window says the address is new, do on each phone what it says. A second
-project there would leave the finished records in the first one.
+twice. Do not remove questions while phones are out. If the window says the
+address is new, scan the code again with each phone.
 
-Phones that stay far away send files, as computers do. They need one more app,
-EpiInfoSieben Link. [Sending records to the base](sending-records.md) has every
+An iPhone, an iPad or a computer can scan the same code with its camera and fill
+in the form as a web page. Send each record at once: the page keeps no copy. The
+page does not lock the records on the way, so use your own Wi-Fi with a
+password.
+
+Phones that stay far away send locked files, as computers do, with the same app.
+[Sending records to the base](sending-records.md) has every
 step, and what to do when something goes wrong.
 
 ### Two laptops, one survey
@@ -872,7 +877,7 @@ After an import, compare the number of records with Epi Info 7. Keep the
 old program until you have done one full round of work in the new one.
 
 Web surveys are left out. Sieben is a tool for one computer, or a few on one
-network. In place of the old Android app, use ODK Collect (section 5).
+network. In place of the old Android app, use EpiInfoSieben Collect (section 5).
 
 ## 12. When something goes wrong
 

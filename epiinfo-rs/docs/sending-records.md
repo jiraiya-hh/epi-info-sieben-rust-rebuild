@@ -204,9 +204,9 @@ one.
 The phone can be in another town, and nobody needs to be online at the same
 time. Files travel, by any messenger or by email.
 
-The phone needs two free apps: **ODK Collect**, where you fill in the form, and
-**EpiInfoSieben Link**, which makes the locked file. A single app that does both
-is ready for trying out: see [One app instead of two](#one-app-instead-of-two-on-trial).
+The phone needs one free app,
+[EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect)
+(on trial). It is new: try it with made-up records first.
 
 | File | From → to | When |
 |---|---|---|
@@ -223,29 +223,22 @@ is ready for trying out: see [One app instead of two](#one-app-instead-of-two-on
 
 **On the phone, once**
 
-1. Install ODK Collect from the app store. Open it. If it asks for a project,
-   tap **Try a demo**. Your records do not go to that demo server.
-2. Download `sieben-link.apk` from the
-   [releases page](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest)
+1. Download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.1/sieben-collect.apk)
    and open it. Android asks if you allow this: the app is not in a store.
-3. Open EpiInfoSieben Link. Tap **Open a file from the base** and choose the
-   form file.
+2. Tap the form file from the base, or tap **Open a file from the base** in the
+   app.
 
 **Every day, on the phone**
 
-1. In EpiInfoSieben Link, tap **Fill in a record**. ODK Collect opens. It works
-   without a network.
-2. At the end of each record, tap **Finalize**. A draft is not sent.
+Tap **New record**, fill in, and tap **Save** at the end. It works without a
+network. **See or correct** opens a record again.
 
 **To send, on the phone**
 
-1. In EpiInfoSieben Link, tap **Send records to the base**. ODK Collect hands
-   over the finished records.
-2. Choose how to send the file. Only the base can open it.
-
-ODK Collect now calls the records sent. That means that EpiInfoSieben Link has
-them. The base has them when the receipt comes. Until then a note stays on the
-phone: records still on this phone, or no receipt yet.
+1. Tap **Send** and choose your messenger or email. The first time, type your
+   name or place. Only the base can open the file.
+2. If an answer is missing or wrong, Send says so. Correct the record, or send
+   the rest. After Send, a record cannot be corrected on the phone.
 
 **At the base**
 
@@ -257,7 +250,7 @@ phone: records still on this phone, or no receipt yet.
 
 **When the receipt comes back**
 
-Open it in EpiInfoSieben Link. The app says how many records the base has.
+Open it on the phone, like the form. The app shows how many records the base has.
 
 **What if**
 
@@ -271,6 +264,42 @@ Open it in EpiInfoSieben Link. The app says how many records the base has.
 - *Someone corrects a record after it was sent?* Correct it at the base. The
   base keeps the first version it received.
 
+### ODK Collect with EpiInfoSieben Link
+
+This is the older way, with two apps: **ODK Collect**, where you fill in the
+form, and **EpiInfoSieben Link**, which makes the locked file. It still works. The
+base does the same as above. Each app keeps its own records, so send what is on
+the phone before you change to EpiInfoSieben Collect.
+
+**Once**
+
+1. Install ODK Collect from the app store. Open it. If it asks for a project,
+   tap **Try a demo**. Your records do not go to that demo server.
+2. Download `sieben-link.apk` from the
+   [releases page](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest)
+   and open it. Android asks if you allow this: the app is not in a store.
+3. Open EpiInfoSieben Link. Tap **Open a file from the base** and choose the
+   form file.
+
+**Every day**
+
+1. In EpiInfoSieben Link, tap **Fill in a record**. ODK Collect opens. It works
+   without a network.
+2. At the end of each record, tap **Finalize**. A draft is not sent.
+
+**To send**
+
+1. In EpiInfoSieben Link, tap **Send records to the base**. ODK Collect hands
+   over the finished records.
+2. Choose how to send the file. Only the base can open it.
+
+ODK Collect now calls the records sent. That means that EpiInfoSieben Link has
+them. The base has them when the receipt comes. Until then a note stays on the
+phone: records still on this phone, or no receipt yet.
+
+When the receipt comes back, open it in EpiInfoSieben Link. The app says how many
+records the base has.
+
 **Straight over the internet (on trial)**
 
 The phone can also send straight to a computer that is receiving. In Enter,
@@ -279,27 +308,6 @@ receiving**, and send the code to the phones, privately. On the phone, add the
 code in EpiInfoSieben Link under **Other way: straight to a computer…**, and add
 a project with the same code in ODK Collect. Both sides must be online at the
 same time.
-
-### One app instead of two (on trial)
-
-**EpiInfoSieben Collect** is made from ODK Collect, with the locked file inside.
-The base does the same as above. Try it with made-up records first: it is new,
-and has not been used on a real phone yet.
-
-1. On the phone, download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.1/sieben-collect.apk)
-   and open it. Android asks if you allow this: the app is not in a store.
-2. The base sends the form, a file that ends in `.sieben`. Tap it, or tap **Open a
-   file from the base** in the app.
-3. Tap **New record**, fill in, and tap **Save** at the end. **See or correct**
-   opens it again.
-4. Tap **Send** and choose your messenger. The first time, type your name or
-   place. After Send, a record cannot be corrected on the phone.
-5. The base sends a receipt. Open it the same way. The app shows how many records
-   the base has.
-
-If an answer is missing or wrong, Send says so. Correct the record, or send the
-rest. The app can stay on the phone beside the other two; each keeps its own
-records.
 
 ## 5. A server at the base
 
