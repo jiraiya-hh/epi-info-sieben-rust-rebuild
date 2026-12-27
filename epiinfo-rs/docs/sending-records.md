@@ -286,7 +286,7 @@ same time.
 The base does the same as above. Try it with made-up records first: it is new,
 and has not been used on a real phone yet.
 
-1. On the phone, download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.0/sieben-collect.apk)
+1. On the phone, download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.1/sieben-collect.apk)
    and open it. Android asks if you allow this: the app is not in a store.
 2. The base sends the form, a file that ends in `.sieben`. Tap it, or tap **Open a
    file from the base** in the app.
