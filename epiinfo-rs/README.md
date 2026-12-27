@@ -20,6 +20,22 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.8.1
+
+A correction for programs with dates typed in them. Projects, keys and the
+phone app stay as they are.
+
+- **Two date orders in one program.** With **Typing dates** set to day first,
+  `SELECT Onset >= 12/01/2026 AND Onset <= 12/31/2026` read the first date as
+  12 January and the second as 31 December. It counted too many records and
+  said nothing. Such a program now stops and names the two dates. If you wrote
+  one like it, run it again and compare the counts.
+- **Output says how a date was read** when it could be day first or month
+  first: *01/12/2026 is read day first: 1 Dec 2026.*
+- **2026-12-01 works without quotes.** It means the same on every computer.
+
+EpiInfoSieben Link for phones is still 0.2.1.
+
 ## Release notes for 0.8.0
 
 Records from people far away travel in a locked file. Projects and keys from
