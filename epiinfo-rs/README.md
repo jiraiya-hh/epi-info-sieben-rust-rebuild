@@ -20,6 +20,24 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.8.2
+
+A much smaller download. The tools, forms, records, settings and results stay
+as they are.
+
+- **One program inside.** The start window, Enter, Analysis, Dashboard and
+  StatCalc each carried a copy of the same parts. Now they share one. The Linux
+  download goes from 94 to 36 MB; Windows and macOS shrink too.
+- **Each tool still opens by itself.** If one closes, the others go on.
+- **Windows:** open everything with `EpiInfoSieben.exe`. The folder no longer has
+  `epi-enter.exe`, `epi-analysis.exe`, `epi-dashboard.exe` and
+  `epi-statcalc.exe`. If you unzip over an older version, you can delete them.
+- **Linux and macOS:** the short names, such as `epi-enter`, still work.
+- **Please try it** on your own computer: open each of the six tools once, and
+  tell us if one does not open. Version 0.8.1 stays on the Releases page.
+
+EpiInfoSieben Link for phones is still 0.2.1.
+
 ## Release notes for 0.8.1
 
 A correction for programs with dates typed in them. Projects, keys and the
