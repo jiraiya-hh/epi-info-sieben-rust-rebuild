@@ -9,16 +9,34 @@ h3 { font-size: 16px; margin: 20px 0 4px; }
 code { background: #f0efea; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
 pre { background: #f0efea; padding: 10px 12px; border-radius: 6px; font-size: 14px; overflow-x: auto; }
 .note { background: #f4f3ee; border-left: 3px solid #b0aea5; padding: 8px 12px; font-size: 14px; }
+img { max-width: 100%; height: auto; }
 nav a { margin-right: 12px; white-space: nowrap; }
 table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; font-size: 14px; }
+.i { width: 26px; height: 26px; fill: none; stroke: #1F4F9A; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.i.to { width: 16px; height: 16px; stroke: #8a8980; margin: 0 5px; }
+.way { white-space: nowrap; margin-right: 8px; }
+.ways td { border: 0; border-bottom: 1px solid #e1e0d9; padding: 10px 14px 10px 0; font-size: 16px; }
+details { border: 1px solid #e1e0d9; border-radius: 6px; padding: 8px 14px; margin: 10px 0; }
+summary { cursor: pointer; font-weight: 600; }
 </style></head><body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>
+<!-- icons: Lucide (ISC), the same as in the program -->
+<svg style="display:none">
+<symbol id="i-laptop" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16" /></symbol>
+<symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01" /> <path d="M2 8.82a15 15 0 0 1 20 0" /> <path d="M5 12.859a10 10 0 0 1 14 0" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /></symbol>
+<symbol id="i-file-lock" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /> <rect width="8" height="6" x="8" y="12" rx="1" /> <path d="M10 12v-2a2 2 0 1 1 4 0v2" /></symbol>
+<symbol id="i-file-check" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /> <path d="M14 2v4a2 2 0 0 0 2 2h4" /> <path d="m9 15 2 2 4-4" /></symbol>
+<symbol id="i-forms" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol>
+</svg>
 
 <h1>Epi Info Sieben — a short guide</h1>
 <p class="note">An independent rebuild of Epi Info 7 in Rust. It is not made, endorsed or supported by the U.S. Centers for Disease Control and Prevention (CDC); please do not contact CDC about it. Epi Info™ is CDC's trademark. CDC's official program and its full user guide are at <a href="https://www.cdc.gov/epiinfo">cdc.gov/epiinfo</a>.</p>
 
-<nav><a href="#start">Start</a><a href="#forms">Forms</a><a href="#enter">Enter data</a><a href="#analysis">Analysis</a><a href="#dashboard">Dashboard</a><a href="#maps">Maps</a><a href="#statcalc">StatCalc</a><a href="#nutrition">Nutrition</a><a href="#files">Your files</a></nav>
+<nav><a href="#start">Start</a><a href="#forms">Forms</a><a href="#enter">Enter data</a><a href="#share">Share</a><a href="#analysis">Analysis</a><a href="#dashboard">Dashboard</a><a href="#maps">Maps</a><a href="#statcalc">StatCalc</a><a href="#nutrition">Nutrition</a><a href="#files">Your files</a></nav>
 
 <h2 id="start">Start</h2>
+<p><img src="pictures/work.svg" alt="Ask, record, bring together, find out, show"></p>
 <p><b>Help → About</b> shows the version, licence and credits in every tool. <b>Tools → Options</b> gathers display and typing-date settings, the working folder, and defaults used when starting a Classic Analysis session.</p>
 <p>The start window has a button for each tool. <b>Open a project…</b> is at the top right. As in Epi Info 7, each tool keeps your recent files: Enter on its opening page, Analysis in the READ dialog (<b>Recent data sources</b>), and the Dashboard under <b>Recent</b> beside Open….</p>
 <p>Everything works offline. Only two things use the internet, and only if you ask: street maps under a map, and a shared project on a PostgreSQL server.</p>
@@ -114,12 +132,81 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <p><b>Export to Excel</b> writes this form's records to an Excel file, with Yes/No and list words instead of codes.</p>
 <h3>Nothing typed is lost</h3>
 <p>If Enter closes before a record is saved, it offers the record back the next time it opens. If a program stops on a bug, it writes what happened to a log in its settings folder.</p>
-<h3>Several people at once</h3>
-<p>Use a shared PostgreSQL project when several people enter records into the same forms from their own computers.</p>
+<h2 id="share">Share: bring the records together</h2>
+<p>One computer, the <b>base</b>, keeps the records of everyone: village teams, clinics, colleagues. Nobody needs a network to enter records, only to send them. Try it with made-up records first.</p>
+<table class="ways">
+<tr><td><span class="way" role="img" aria-label="computer, Wi-Fi, base"><svg class="i"><use href="#i-laptop"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span></td><td><a href="#base-setup">Computers on the same Wi-Fi</a></td></tr>
+<tr><td><span class="way" role="img" aria-label="computer, locked file, base"><svg class="i"><use href="#i-laptop"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-file-lock"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span></td><td><a href="#far-away">Computers far away</a>: a file by email, messenger or USB stick</td></tr>
+<tr><td><span class="way" role="img" aria-label="phone, Wi-Fi, base"><svg class="i"><use href="#i-smartphone"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span></td><td><a href="#phones">Phones on the same Wi-Fi</a></td></tr>
+<tr><td><span class="way" role="img" aria-label="phone, locked file, base"><svg class="i"><use href="#i-smartphone"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-file-lock"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span></td><td><a href="#phones">Phones far away</a>: a file by messenger or email</td></tr>
+</table>
+
+<h3 id="base-setup"><span class="way" role="img" aria-label="computer, Wi-Fi, base"><svg class="i"><use href="#i-laptop"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span> Computers on the same Wi-Fi</h3>
+<p><b>At the base, once</b></p>
+<ol>
+<li>Open the form in Enter. Choose <b>Share → Collect with other computers…</b> and click <b>Start receiving</b>.</li>
+<li>Click <b>Copy the key</b>. Give it to the others privately: whoever has it can take the form and send records.</li>
+</ol>
+<p><b>At the other computer, once</b></p>
+<ol>
+<li>In Enter, click <b>Get a form over this Wi-Fi…</b> and paste the key.</li>
+<li>Choose the form and type the name of your place, such as Team 2. Click <b>Take the form and open it</b>.</li>
+</ol>
+<p id="offline-entry"><b>Every day</b></p>
+<ol>
+<li>Open your file and enter records, anywhere.</li>
+<li>Back on the Wi-Fi, click <b>Send on this Wi-Fi</b>, then <b>Back up and send</b>. At the base, the Receive window must be open: <b>Receive records…</b> on the start page.</li>
+</ol>
+<p>If the key reaches the wrong hands, choose <b>More → New key…</b> in the Receive window and give the others the new one. The key belongs to <code>clinics.json</code> in the settings folder: keep a private copy.</p>
+
+<h3 id="far-away"><span class="way" role="img" aria-label="computer, locked file, base"><svg class="i"><use href="#i-laptop"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-file-lock"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span> Computers far away</h3>
+<p>Three files travel, by email, messenger or USB stick. Only the base can open the records.</p>
+<p><img src="pictures/files.svg" alt="The form goes to the others, the locked records come back, then the receipt goes out"></p>
+<table class="ways">
+<tr><td><span class="way" role="img" aria-label="form, from the base to the others"><svg class="i"><use href="#i-forms"/></svg></span></td><td><b>1. The form: base → others, once.</b><br>At the base: <b>Share → Collect with other computers…</b>, then <b>Save the form file…</b>. The others open it with <b>Open a received file…</b></td></tr>
+<tr><td><span class="way" role="img" aria-label="locked file, from the others to the base"><svg class="i"><use href="#i-file-lock"/></svg></span></td><td><b>2. The records: others → base, as often as you like.</b><br>Click <b>Make a file for the base…</b> and send it. At the base: <b>Share → Open a received file…</b>, then <b>Add to this project</b>.</td></tr>
+<tr><td><span class="way" role="img" aria-label="receipt, from the base to the others"><svg class="i"><use href="#i-file-check"/></svg></span></td><td><b>3. The receipt: base → others.</b><br>At the base, click <b>Save the receipt…</b> and send it back. The others open it, and see what has arrived.</td></tr>
+</table>
+<p>A file that is lost, late or opened twice does no harm. The next one holds every record the base has not confirmed. The key to these files is inside the base's project, so back up the base.</p>
+
+<h3 id="phones"><span class="way" role="img" aria-label="phone, base"><svg class="i"><use href="#i-smartphone"/></svg><svg class="i to"><use href="#i-arrow-right"/></svg><svg class="i"><use href="#i-laptop"/></svg></span> Phones</h3>
+<p>The phone uses the free app ODK Collect. In Enter, choose <b>Share → Collect with phones…</b></p>
+<p><img src="pictures/day.svg" alt="Morning: the phone takes the form. All day: no network needed. Evening: it sends the records"></p>
+<table class="ways">
+<tr><td><span class="way" role="img" aria-label="Wi-Fi"><svg class="i"><use href="#i-wifi"/></svg></span></td><td><b>Same Wi-Fi.</b> Click <b>Start receiving</b> and scan the code with ODK Collect. Collect all day without a network. In the evening, start receiving again and send.</td></tr>
+<tr><td><span class="way" role="img" aria-label="locked file"><svg class="i"><use href="#i-file-lock"/></svg></span></td><td><b>Far away, with a file.</b> The phone also needs our app EpiInfoSieben Link. Click <b>Save the form for phones…</b> and send it. The records come back in a locked file, and the receipt goes to the phone.</td></tr>
+</table>
+<p>Every step for phones, and what to do when something goes wrong: <a href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/docs/sending-records.md">Sending records to the base</a> (needs the internet).</p>
+
+<h3 id="clinic-conflicts">When two people changed the same record</h3>
+<p>The base keeps its own version and asks you.</p>
+<ol>
+<li>At the base, click the line <b>N records from others need checking</b>.</li>
+<li>Compare the two versions side by side. If Enter says the record it belongs to is deleted or missing, restore that one first.</li>
+<li>Click <b>Keep the base's version</b> or <b>Use their version</b>. The others get your decision with the next send or receipt.</li>
+</ol>
+
+<h3 id="base-server">A server, for many people at the same time</h3>
+<p>Most teams do not need this. It is for many people working in the same records all day, and it takes someone who knows PostgreSQL.</p>
+<details>
+<summary>For the database manager: put a project on the server</summary>
+<ol>
+<li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
+<li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>Share → Collect with other computers…</b>, then <b>Many people at the same time, all day?</b> and <b>Use a PostgreSQL server…</b>.</li>
+<li>Enter the administrator’s sign-in and choose a new login and password for the others. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
+<li>Click <b>Save a file for others…</b> and send a copy of the file to everyone who enters records. Later you find it under <b>Share</b>. It holds the form, all forms linked with it, and the address of the base. If you type their password there, nobody has to type it, but whoever has the file can read the base: send it privately.
+<ul>
+<li>The others must be on this network, or in the same Tailscale network. Add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and the login for others from their network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Work together in one project</b>.</li>
+</ul></li>
+<li>Those who enter straight into the shared project need the address (<b>Copy</b>) and the password instead. In Enter, use <b>Edit sending hours</b> if they should send at certain times.</li>
+</ol>
+</details>
+<details>
+<summary>Work together in one project</summary>
 <ol>
 <li>Ask the database manager to set <code>ssl = on</code> in <code>postgresql.conf</code>, set <code>ssl_cert_file</code> and <code>ssl_key_file</code> to the server certificate and its private key, and reload PostgreSQL. Ask for the server name, port, database name and your sign-in.</li>
 <li>For computers across town, put them and the server on the same Tailscale network. Use the server’s Tailscale address or MagicDNS name. To check the PostgreSQL certificate, use the name on the certificate.</li>
-<li>Put the project on the server as described under <b>Setting up the base computer</b>. Then open it in <b>Enter</b>, under <b>Open a shared project on a server (PostgreSQL)</b>: paste the project address, or open <b>No address? Type the server yourself</b> and enter the server, port, database, user name and password. Choose <b>Security</b>:
+<li>Put the project on the server as described under <b>Put a project on the server</b>. Then open it in <b>Enter</b>, under <b>Open a shared project on a server (PostgreSQL)</b>: paste the project address, or open <b>No address? Type the server yourself</b> and enter the server, port, database, user name and password. Choose <b>Security</b>:
 <ul>
 <li><b>✓ Encrypted by Tailscale</b> uses the Tailscale connection. Sieben selects it for a Tailscale IP address or a name that resolves only to Tailscale IP addresses. If the name cannot be checked, Sieben requires PostgreSQL encryption.</li>
 <li><b>Encrypted (recommended)</b> encrypts the connection. It accepts a server with a self-signed certificate and does not check the server's identity.</li>
@@ -130,50 +217,16 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <li>To use the records in Analysis or Dashboard, type the address in the <b>READ</b> dialog's <b>File</b> box or the Dashboard <b>Data</b> box. For example, enter <code>postgresql://staff@clinic.example/survey</code>. Set <b>Security</b>, then click <b>Look inside</b> in Analysis or press Enter in Dashboard to list the forms. For a password-protected database, ask the manager about setting <code>PGPASSWORD</code> before starting the program.</li>
 </ol>
 <p>Saved and recent addresses keep the Security choice and any certificate file path. Enter keeps the password for the current connection in memory. If a server refuses an encrypted connection, the program shows an error and stops the connection.</p>
-
-
-<h3 id="base-setup">Setting up the base computer</h3>
-<p>One computer, the base, collects the records of the others: clinics, village teams, colleagues. It needs no server. This way is on trial: test it with made-up records first.</p>
+</details>
+<details>
+<summary>Enter records away from the server, and send them later</summary>
 <ol>
-<li>Make the form in <b>Create Forms</b>. Open it in <b>Enter</b>, choose <b>Share → Collect with other computers…</b> and click <b>Start receiving</b>.</li>
-<li>Click <b>Copy the key</b> and send it to the others privately. Whoever has the key can take the form and send records.</li>
-<li>The others must be on the same Wi-Fi when they send; no internet is needed. Keep the <b>Receive</b> window open and the computer awake. You can work in Enter meanwhile. Next time, open it with <b>Receive records…</b> on the start page.</li>
-<li>Far away, they send a locked file instead, by email, messenger or USB stick. Open it with <b>Share → Open a received file…</b> and send the receipt back.</li>
-<li>Phones do the same with the free app ODK Collect: <b>Share → Collect with phones…</b> shows the steps.</li>
-<li>If the key reaches the wrong hands, click <b>New key</b> and send the new one to the others. The key belongs to <code>clinics.json</code> in the settings folder: keep a private copy.</li>
+<li>Did the base give you a file? In Enter, click <b>Open…</b> and choose it. Type the name of your place once.</li>
+<li>No file, but you can sign in? Open the shared project, select the form and click <b>Take a local copy</b>. Choose <b>Form only</b> or <b>Form and records</b>, then <b>Choose where to save…</b>.</li>
+<li>Enter records in that file. When you have a network, click <b>Send to the base</b>, look at the counts, and click <b>Back up and send</b>. If the server is off, nothing is lost: send later.</li>
+<li>If the form changed at the base, click <b>Update the local form</b>, then <b>Back up and update</b>. Your records stay. If Enter says a saved answer could change, ask the base before you send.</li>
 </ol>
-
-<h3 id="base-server">A server at the base</h3>
-<p>Most teams do not need this. It is for many people working in the same records all day.</p>
-<ol>
-<li>Install PostgreSQL on the base computer and start it. Have the PostgreSQL administrator’s name and password ready.</li>
-<li>Make the form in <b>Create Forms</b>, as a project file on the computer where PostgreSQL runs. Open it in <b>Enter</b> and choose <b>Share → Collect with other computers…</b>, then <b>Many people at the same time, all day?</b> and <b>Use a PostgreSQL server…</b>.</li>
-<li>Enter the administrator’s sign-in and choose a new login and password for the others. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
-<li>Click <b>Save a file for others…</b> and send a copy of the file to everyone who enters records. Later you find it under <b>Share</b>. It holds the form, all forms linked with it, and the address of the base. If you type their password there, nobody has to type it, but whoever has the file can read the base: send it privately.
-<ul>
-<li>The others must be on this network, or in the same Tailscale network. Add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and the login for others from their network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
-</ul></li>
-<li>Those who enter straight into the shared project need the address (<b>Copy</b>) and the password instead. In Enter, use <b>Edit sending hours</b> if they should send at certain times.</li>
-</ol>
-
-<h3 id="offline-entry">Working without steady internet</h3>
-<p>Enter records on your own computer and send them to the base when you can.</p>
-<ol>
-<li>Did the base give you a key? In Enter, click <b>Connect to a base…</b>, paste the key, choose the form and type the name of your place once. Enter makes your file and opens it.</li>
-<li>Did the base give you a file? Save it on your computer. In Enter, click <b>Open…</b> and choose it. Type the name of your place once; the base sees it on the records you send.</li>
-<li>Neither, but you can sign in to a shared project on a server? Open the shared project once while connected, select the form, and click <b>Take a local copy</b>. Select <b>Form only</b> to start with a blank form or <b>Form and records</b> to include existing active records. Click <b>Choose where to save…</b>.</li>
-<li>Open the local project for daily entry. Save records as usual. Enter shows how many records are waiting to send.</li>
-<li>When the base is reachable, click <b>Send to the base</b>. Review the new, changed and conflicting records, then click <b>Back up and send</b>. If the base is offline, keep entering records and try again during the sending hours.</li>
-<li>If the form changed at the base, click <b>Update the local form</b> and <b>Back up and update</b>. Compatible changes keep your records and pending edits. If Enter says a saved answer could change, ask the base for help before sending.</li>
-</ol>
-
-<h3 id="clinic-conflicts">Checking records from others</h3>
-<p>When a record was edited both at the base and on another computer, the base keeps its version while it waits for a decision.</p>
-<ol>
-<li>Open the project of the base in Enter. Open any form and click <b>N records from others need checking</b>.</li>
-<li>Open a report. Use its record ID, place name and time to identify it, then compare the answers side by side. If Enter says the record it belongs to is deleted or missing, restore that one first.</li>
-<li>Click <b>Keep the base's version</b> or <b>Use their version</b>. When they next send, their local copy picks up the decision and clears the pending report.</li>
-</ol>
+</details>
 
 <h2 id="analysis">Classic Analysis</h2>
 <p>Analysis shows the current command and elapsed time during a run and a summary when it ends, lets you stop between commands with <b>Stop</b>, Esc or Ctrl+., and shows each command’s time when <b>Tools → Show time per command</b> or <code>SET TIMING = ON</code> is enabled.</p>
@@ -212,6 +265,7 @@ GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>For example, to combine the clinic CSV files in name order and identify each record's clinic, run:</p>
 <pre>READ {clinic_*.csv} SOURCE=Clinic</pre>
 <h3>Joining two files (Excel XLOOKUP, SQL JOIN)</h3>
+<p><img src="pictures/key.svg" alt="Patients and laboratory results are linked by the ID they share"></p>
 <p>Use RELATE to add lookup fields to the data you are analysing. Both files need a key that identifies which records match. The lookup can be a CSV, an Excel sheet (<code>{f.xlsx}:Sheet1</code>) or a project table. You can link more than one lookup by running RELATE again.</p>
 <ol>
 <li>Open the main data with <b>READ</b>.</li>

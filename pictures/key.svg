@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 214" width="760" height="214" role="img" aria-label="Patients and laboratory results are linked by the ID they share" font-family="'Noto Sans', 'Segoe UI', system-ui, sans-serif">
+<!-- made by make.py; icons: Lucide, ISC licence -->
+<rect width="760" height="214" rx="12" fill="#F4F7FB"/>
+<text x="24" y="32" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Patients</text>
+<rect x="24" y="44" width="112" height="120" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="25" y="45" width="62" height="118" rx="5" fill="#FBE6DB"/>
+<text x="33" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">ID</text>
+<text x="95" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Age</text>
+<path d="M24 74h112" stroke="#C9D2E0"/>
+<text x="33" y="94" font-size="14" fill="#1B2330" text-anchor="start">A01</text>
+<text x="95" y="94" font-size="14" fill="#1B2330" text-anchor="start">34</text>
+<path d="M24 104h112" stroke="#C9D2E0"/>
+<text x="33" y="124" font-size="14" fill="#1B2330" text-anchor="start">A02</text>
+<text x="95" y="124" font-size="14" fill="#1B2330" text-anchor="start">7</text>
+<path d="M24 134h112" stroke="#C9D2E0"/>
+<text x="33" y="154" font-size="14" fill="#1B2330" text-anchor="start">A03</text>
+<text x="95" y="154" font-size="14" fill="#1B2330" text-anchor="start">52</text>
+<text x="160" y="112" font-size="28" font-weight="700" fill="#5A6475" text-anchor="middle">+</text>
+<text x="186" y="32" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Laboratory</text>
+<rect x="186" y="44" width="152" height="120" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="187" y="45" width="62" height="118" rx="5" fill="#FBE6DB"/>
+<text x="195" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">ID</text>
+<text x="257" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Test</text>
+<path d="M186 74h152" stroke="#C9D2E0"/>
+<text x="195" y="94" font-size="14" fill="#1B2330" text-anchor="start">A01</text>
+<text x="257" y="94" font-size="14" fill="#1B2330" text-anchor="start">Positive</text>
+<path d="M186 104h152" stroke="#C9D2E0"/>
+<text x="195" y="124" font-size="14" fill="#1B2330" text-anchor="start">A01</text>
+<text x="257" y="124" font-size="14" fill="#1B2330" text-anchor="start">Negative</text>
+<path d="M186 134h152" stroke="#C9D2E0"/>
+<text x="195" y="154" font-size="14" fill="#1B2330" text-anchor="start">A02</text>
+<text x="257" y="154" font-size="14" fill="#1B2330" text-anchor="start">Negative</text>
+<g transform="translate(367.0 63.0) scale(1.4166666666666667)" fill="none" stroke="#D05A22" stroke-width="1.76" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></g>
+<path d="M356 112H412m-9 -7l9 7l-9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="32" font-size="16" font-weight="700" fill="#1B2330" text-anchor="start">Linked by ID</text>
+<rect x="436" y="44" width="222" height="150" rx="6" fill="#fff" stroke="#C9D2E0"/>
+<rect x="437" y="45" width="62" height="148" rx="5" fill="#FBE6DB"/>
+<text x="445" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">ID</text>
+<text x="507" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Age</text>
+<text x="567" y="64" font-size="14" font-weight="700" fill="#1B2330" text-anchor="start">Test</text>
+<path d="M436 74h222" stroke="#C9D2E0"/>
+<text x="445" y="94" font-size="14" fill="#1B2330" text-anchor="start">A01</text>
+<text x="507" y="94" font-size="14" fill="#1B2330" text-anchor="start">34</text>
+<text x="567" y="94" font-size="14" fill="#1B2330" text-anchor="start">Positive</text>
+<path d="M436 104h222" stroke="#C9D2E0"/>
+<text x="445" y="124" font-size="14" fill="#1B2330" text-anchor="start">A01</text>
+<text x="507" y="124" font-size="14" fill="#1B2330" text-anchor="start">34</text>
+<text x="567" y="124" font-size="14" fill="#1B2330" text-anchor="start">Negative</text>
+<path d="M436 134h222" stroke="#C9D2E0"/>
+<text x="445" y="154" font-size="14" fill="#1B2330" text-anchor="start">A02</text>
+<text x="507" y="154" font-size="14" fill="#1B2330" text-anchor="start">7</text>
+<text x="567" y="154" font-size="14" fill="#1B2330" text-anchor="start">Negative</text>
+<path d="M436 164h222" stroke="#C9D2E0"/>
+<text x="445" y="184" font-size="14" fill="#1B2330" text-anchor="start">A03</text>
+<text x="507" y="184" font-size="14" fill="#1B2330" text-anchor="start">52</text>
+<text x="567" y="184" font-size="14" fill="#1B2330" text-anchor="start">missing</text>
+<text x="24" y="186" font-size="14" fill="#5A6475" text-anchor="start">One patient, one ID</text>
+<text x="186" y="186" font-size="14" fill="#5A6475" text-anchor="start">One patient, many tests</text>
+</svg>
