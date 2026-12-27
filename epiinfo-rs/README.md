@@ -27,14 +27,16 @@ as they are.
 
 - **One program inside.** The start window, Enter, Analysis, Dashboard and
   StatCalc each carried a copy of the same parts. Now they share one. The Linux
-  download goes from 94 to 36 MB, the Windows one from 80 to 32 MB.
+  download goes from 94 to 36 MB, the Windows one from 80 to 32 MB, the Mac
+  one from 153 to 63 MB.
 - **Each tool still opens by itself.** If one closes, the others go on.
 - **Windows:** open everything with `EpiInfoSieben.exe`. The folder no longer has
   `epi-enter.exe`, `epi-analysis.exe`, `epi-dashboard.exe` and
   `epi-statcalc.exe`. If you unzip over an older version, you can delete them.
 - **Linux and macOS:** the short names, such as `epi-enter`, still work.
 - **Pictures in the manual and the guide:** how records reach the base, a
-  phone's day, and how two files are linked by a key.
+  phone's day, how two files are linked by a key, and how rows turn into columns
+  and back.
 - **Please try it** on your own computer: open each of the six tools once, and
   tell us if one does not open. Version 0.8.1 stays on the Releases page.
 
