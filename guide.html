@@ -137,7 +137,9 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <ol>
 <li>Make the form in <b>Create Forms</b>. Open it in <b>Enter</b>, choose <b>Share → Collect with other computers…</b> and click <b>Start receiving</b>.</li>
 <li>Click <b>Copy the key</b> and send it to the others privately. Whoever has the key can take the form and send records.</li>
-<li>When others send, keep the project open in Enter, with internet. Enter starts receiving again when you open the project.</li>
+<li>The others must be on the same Wi-Fi when they send; no internet is needed. Keep the <b>Receive</b> window open and the computer awake. You can work in Enter meanwhile. Next time, open it with <b>Receive records…</b> on the start page.</li>
+<li>Far away, they send a locked file instead, by email, messenger or USB stick. Open it with <b>Share → Open a received file…</b> and send the receipt back.</li>
+<li>Phones do the same with the free app ODK Collect: <b>Share → Collect with phones…</b> shows the steps.</li>
 <li>If the key reaches the wrong hands, click <b>New key</b> and send the new one to the others. The key belongs to <code>clinics.json</code> in the settings folder: keep a private copy.</li>
 </ol>
 
@@ -149,10 +151,9 @@ table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4
 <li>Enter the administrator’s sign-in and choose a new login and password for the others. Click <b>Set up base</b>. This copies the project, with its forms and records, to the server and opens it there. From then on work in the shared project; the old file stays as it was.</li>
 <li>Click <b>Save a file for others…</b> and send a copy of the file to everyone who enters records. Later you find it under <b>Share</b>. It holds the form, all forms linked with it, and the address of the base. If you type their password there, nobody has to type it, but whoever has the file can read the base: send it privately.
 <ul>
-<li><b>They send from any network (on trial)</b>: over an encrypted line between their Enter and Enter at the base, without accounts and without opening PostgreSQL to a network. While others send, keep the shared project open at the base with <b>Receive from others on any network</b> ticked. The base's key is in <code>clinics.json</code> in the settings folder: keep a private copy.</li>
-<li><b>They are on this network or in the same Tailscale network</b>: add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and the login for others from their network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
+<li>The others must be on this network, or in the same Tailscale network. Add the base's network address to <code>listen_addresses</code> in <code>postgresql.conf</code> and restart PostgreSQL. In <code>pg_hba.conf</code>, allow the project database and the login for others from their network using <code>scram-sha-256</code>, then reload PostgreSQL. Without Tailscale, set up encryption as described under <b>Several people at once</b>.</li>
 </ul></li>
-<li>Those who enter straight into the shared project need the address (<b>Copy</b>, in the second choice above) and the password instead. In Enter, use <b>Edit sending hours</b> if they should send at certain times.</li>
+<li>Those who enter straight into the shared project need the address (<b>Copy</b>) and the password instead. In Enter, use <b>Edit sending hours</b> if they should send at certain times.</li>
 </ol>
 
 <h3 id="offline-entry">Working without steady internet</h3>
