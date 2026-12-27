@@ -69,8 +69,9 @@ struct Settings {
 	address: Option<String>,
 	/// Phones come from other networks, with the helper app.
 	far: bool,
-	/// The code for a browser is shown, not the one for the app.
-	browser: bool,
+	/// The code for the app is shown, not the one for a browser. A camera
+	/// can open only the second, so that one comes first.
+	app: bool,
 	key: Key,
 }
 
@@ -104,7 +105,7 @@ impl Settings {
 			port: port.unwrap_or(PORT),
 			address: text("address"),
 			far: saved["far"].as_bool().unwrap_or(false),
-			browser: saved["browser"].as_bool().unwrap_or(false),
+			app: saved["app"].as_bool().unwrap_or(false),
 			key: match text("key") {
 				Some(key) => Key::read(&key).ok_or_else(|| damaged("the key"))?,
 				None => Key::new(),
@@ -120,7 +121,7 @@ impl Settings {
 			"port": self.port,
 			"address": self.address,
 			"far": self.far,
-			"browser": self.browser,
+			"app": self.app,
 			"key": self.key.secret(),
 		});
 		let folder = file.parent().unwrap_or(Path::new("."));
@@ -269,7 +270,7 @@ impl Phones {
 
 	/// The code on screen now.
 	fn code(&self) -> Option<&Code> {
-		let page = self.page_code.as_ref().filter(|_| self.settings.browser);
+		let page = self.page_code.as_ref().filter(|_| !self.settings.app);
 		page.or(self.app_code.as_ref())
 	}
 
@@ -489,16 +490,16 @@ impl Phones {
 
 	/// Which of the two codes to show. Both work all the time.
 	fn app_or_page_ui(&mut self, ui: &mut egui::Ui) {
-		let was = self.settings.browser;
+		let was = self.settings.app;
 		ui.horizontal(|ui| {
-			for (browser, words) in [
-				(false, tr("Android, with the app")),
-				(true, tr("iPhone, iPad or any browser")),
+			for (app, words) in [
+				(false, tr("iPhone, iPad or any browser")),
+				(true, tr("Android, with the app")),
 			] {
-				ui.selectable_value(&mut self.settings.browser, browser, words);
+				ui.selectable_value(&mut self.settings.app, app, words);
 			}
 		});
-		if self.settings.browser != was {
+		if self.settings.app != was {
 			self.error = self.save_settings().err();
 		}
 	}
@@ -525,7 +526,7 @@ impl Phones {
 	}
 
 	fn steps_ui(&self, ui: &mut egui::Ui) {
-		if self.page_code.is_some() && self.settings.browser {
+		if self.page_code.is_some() && !self.settings.app {
 			return self.page_steps(ui);
 		}
 		if let Some(old) = &self.moved_from {
@@ -830,7 +831,7 @@ mod tests {
 		let mut first = Settings::load(&file).unwrap();
 		assert_eq!((first.port, first.login.password.len()), (PORT, 12));
 		first.address = Some("http://10.0.0.2:8085".into());
-		(first.far, first.browser) = (true, true);
+		(first.far, first.app) = (true, true);
 		first.save(&file).unwrap();
 		assert_eq!(Settings::load(&file).unwrap(), first);
 	}

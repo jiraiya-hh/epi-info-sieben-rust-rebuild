@@ -149,8 +149,9 @@ and sends in the evening. It needs one free app: **ODK Collect**.
 **Morning, at the computer**
 
 1. Open the form in Enter. Choose **Share → Collect with phones…**.
-2. Choose **Same Wi-Fi**. Click **Start receiving**. A
-   code appears.
+2. Choose **Same Wi-Fi**. Click **Start receiving**.
+3. Click **Android, with the app**. The code for ODK Collect appears. Enter
+   remembers this choice.
 
 **Morning, on each phone**
 
@@ -179,8 +180,8 @@ There is nothing to install. The form is a web page that the base computer
 gives. The device must stay on the base's Wi-Fi, and the base must be
 receiving.
 
-1. At the computer, click **Start receiving**, then **iPhone, iPad or any
-   browser**. Another code appears.
+1. At the computer, click **Start receiving**. The code under **iPhone, iPad or
+   any browser** appears.
 2. On the device, join the same Wi-Fi. Scan the code with the camera and open
    the link.
 3. Fill in the form. Press **Send**.
