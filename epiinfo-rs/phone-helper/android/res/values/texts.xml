@@ -26,7 +26,15 @@
 	<string name="nothing_copied">Nothing was copied.</string>
 	<string name="no_app">This phone has no app for that.</string>
 	<string name="no_collect">ODK Collect is not on this phone. Install it first.</string>
-	<string name="no_form">No form yet. The base sends you a form file, by a messenger or by email. Open that file here.</string>
+	<string name="help">How it works</string>
+	<string name="how">1. The base sends you a form file, by a messenger or by email. Open that file here.\n\n2. Tap Fill in a record. ODK Collect opens. At the end of each record, tap Finalize. You need no internet for this.\n\n3. Come back here. Tap Send records to the base, and choose a messenger or email.\n\n4. The base sends you a receipt. Open it here: now you know that the base has your records.</string>
+	<string name="sent_means">“Sent” in ODK Collect only means that the records are in this app. The base gets them when you send the file from here.</string>
+	<string name="in_collect">Finished in ODK Collect, not in this app yet: %1$d</string>
+	<string name="reminders">Records not at the base yet</string>
+	<string name="fresh">Records still on this phone: %1$d</string>
+	<string name="fresh_more">The base does not have them yet. Tap here, then Send records to the base.</string>
+	<string name="no_receipt">No receipt from the base yet. Records: %1$d</string>
+	<string name="no_receipt_more">When the receipt comes, open it in this app. If you did not send the file, tap here and send again.</string>
 	<string name="open_file">Open a file from the base</string>
 	<string name="no_file">This file cannot be opened.</string>
 	<string name="fill_in">Fill in a record</string>

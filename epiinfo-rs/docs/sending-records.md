@@ -211,7 +211,8 @@ The phone needs two free apps: **ODK Collect**, where you fill in the form, and
 2. Choose how to send the file. Only the base can open it.
 
 ODK Collect now calls the records sent. That means that EpiInfoSieben Link has
-them. The base has them when the receipt comes.
+them. The base has them when the receipt comes. Until then a note stays on the
+phone: records still on this phone, or no receipt yet.
 
 **At the base**
 

@@ -12,14 +12,19 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Is there for ODK Collect it is in front. */
+/** Is there for ODK Collect while that is in front, and reminds of records the
+ *  base does not have. */
 public class LinkService extends Service {
 	private static final String STOP = "stop", CHANNEL = "link";
+	private static final int LOOK_EVERY = 5000;
+	private final Handler clock = new Handler(Looper.getMainLooper());
 	/** Why the lines could not be opened; empty when all is well. */
 	static volatile String trouble = "";
 	static volatile boolean running;
@@ -60,6 +65,7 @@ public class LinkService extends Service {
 			trouble = (serving + "\n" + lines).trim();
 			Native.tryAll();
 		});
+		clock.post(this::look);
 		getSystemService(ConnectivityManager.class)
 			.registerDefaultNetworkCallback(networks);
 	}
@@ -79,9 +85,16 @@ public class LinkService extends Service {
 	@Override
 	public void onDestroy() {
 		running = false;
+		clock.removeCallbacksAndMessages(null);
 		getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
 		ORDER.execute(Native::stop);
 		super.onDestroy();
+	}
+
+	/** ODK Collect hands records over when it likes: look for them. */
+	private void look() {
+		Reminder.show(this);
+		clock.postDelayed(this::look, LOOK_EVERY);
 	}
 
 	private Notification notification() {

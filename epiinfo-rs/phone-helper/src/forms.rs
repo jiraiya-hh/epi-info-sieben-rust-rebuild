@@ -260,6 +260,13 @@ impl Forms {
 		write(&dir.join("whole"), b"")
 	}
 
+	/// How many of the waiting records were never put in a file to send.
+	fn fresh(&self, form: &str) -> Result<usize, String> {
+		let dir = self.records(form);
+		let ids = self.waiting(form)?;
+		Ok(ids.iter().filter(|id| !dir.join(id).join("in-file").exists()).count())
+	}
+
 	/// Lock every record the base has not confirmed into files to send.
 	/// `stamp`: the time, as part of the file's name.
 	pub fn make_files(&self, id: &str, to: &Path, stamp: &str) -> Result<Made, String> {
@@ -282,6 +289,9 @@ impl Forms {
 		if !records.is_empty() {
 			files.push(self.lock(&kept, records, to, stamp)?);
 			kept.last = stamp.into();
+		}
+		for one in &ids {
+			write(&self.records(id).join(one).join("in-file"), b"")?;
 		}
 		self.keep(&kept)?;
 		Ok(Made { files, records: ids.len() })
@@ -383,6 +393,7 @@ impl Forms {
 				"name": kept.name,
 				"last": kept.last,
 				"waiting": self.waiting(&kept.form.id)?.len(),
+				"fresh": self.fresh(&kept.form.id)?,
 				"arrived": self.arrived(&kept.form.id)?.len(),
 				"url": kept.url(port),
 				"hash": kept.hash(port),
@@ -460,8 +471,10 @@ mod tests {
 		assert_eq!(forms.waiting(id).unwrap().len(), 0, "a picture is still to come");
 		forms.receive(id, &xml("11111111"), &[("2.jpg".into(), b"two")], false).unwrap();
 		forms.receive(id, &xml("22222222"), &[], false).unwrap();
+		assert_eq!(forms.fresh(id).unwrap(), 2);
 		let made = forms.make_files(id, &out, "t").unwrap();
 		assert_eq!((made.files.len(), made.records), (1, 2));
+		assert_eq!((forms.fresh(id).unwrap(), forms.waiting(id).unwrap().len()), (0, 2));
 		assert!(made.files[0].ends_with("records-North-2_t.sieben"));
 
 		let again = forms.make_files(id, &out, "t").unwrap();

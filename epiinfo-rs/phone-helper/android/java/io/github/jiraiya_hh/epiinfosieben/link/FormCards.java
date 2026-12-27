@@ -19,6 +19,7 @@ import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -33,6 +34,8 @@ final class FormCards {
 	private String shown;
 	/** The form ODK Collect is asked about; kept when Android closes the screen. */
 	private String asked = "";
+	/** Finished records that ODK Collect still has, for each form. */
+	private HashMap<String, Integer> inCollect = new HashMap<>();
 
 	FormCards(MainActivity screen, Bundle saved) {
 		this.screen = screen;
@@ -55,12 +58,13 @@ final class FormCards {
 	/** Shows the forms again when something changed. */
 	void refresh() {
 		String now = Native.forms();
+		if (!now.equals(shown)) Reminder.show(screen);
 		if (now.equals(shown)) return;
 		shown = now;
 		cards.removeAllViews();
 		ArrayList<JSONObject> forms = list(now);
 		if (forms.isEmpty()) {
-			cards.addView(Look.text(screen, words(R.string.no_form), 16, Color.DKGRAY));
+			cards.addView(Look.text(screen, words(R.string.how), 16, Color.DKGRAY));
 		}
 		for (JSONObject form : forms) {
 			try {
@@ -71,12 +75,29 @@ final class FormCards {
 		}
 	}
 
-	/** ODK Collect may have got or lost a form: look again. */
+	/** ODK Collect may have got or lost a form, or finished records. */
 	void lookAgain() {
 		shown = null;
+		if (Collect.start(screen) == null) return;
+		new Thread(() -> {
+			HashMap<String, Integer> found = new HashMap<>();
+			try {
+				for (JSONObject form : list(Native.forms())) {
+					String id = form.optString("id");
+					found.put(id, Collect.finished(screen, id).length);
+				}
+			} catch (RuntimeException e) {
+				// not set up yet: Fill in a record says what to do
+				Log.w(TAG, "finished", e);
+			}
+			screen.runOnUiThread(() -> {
+				inCollect = found;
+				shown = null;
+			});
+		}, "look").start();
 	}
 
-	private static ArrayList<JSONObject> list(String state) {
+	static ArrayList<JSONObject> list(String state) {
 		ArrayList<JSONObject> forms = new ArrayList<>();
 		try {
 			JSONArray all = new JSONObject(state).optJSONArray("forms");
@@ -103,6 +124,11 @@ final class FormCards {
 			return;
 		}
 		int waiting = form.getInt("waiting"), arrived = form.getInt("arrived");
+		Integer finished = inCollect.get(id);
+		if (finished != null && finished > 0) {
+			String there = words(R.string.in_collect, finished);
+			cards.addView(Look.text(screen, there, 16, Look.WARN));
+		}
 		if (waiting > 0) {
 			cards.addView(Look.text(screen, words(R.string.waiting, waiting), 16, Look.WARN));
 		}
@@ -116,6 +142,7 @@ final class FormCards {
 		}
 		cards.addView(Look.button(screen, R.string.fill_in, v -> fillIn(form)));
 		cards.addView(Look.button(screen, R.string.send, v -> send(form)));
+		cards.addView(Look.text(screen, words(R.string.sent_means), 14, Color.DKGRAY));
 	}
 
 	/** 20261227_1530, as in the file's name, for people to read. */
@@ -135,7 +162,7 @@ final class FormCards {
 			.show();
 	}
 
-	private void tell(String words) {
+	void tell(String words) {
 		new AlertDialog.Builder(screen)
 			.setMessage(words)
 			.setPositiveButton(android.R.string.ok, null)

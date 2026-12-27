@@ -20,7 +20,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
-## Next version (not released yet)
+## Release notes for 0.8.0
+
+Records from people far away travel in a locked file. Projects and keys from
+0.7.1 go on working; a computer that sends with a key must be on the same Wi-Fi
+as the base.
 
 - **Far away: send a file.** The base gives out a form file. The others click
   **Make a file for the base…** and send it by email, a messenger or USB stick.
@@ -37,10 +41,17 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   It receives for several projects at once, each with its own key, while Enter
   stays free for other work. Keys from 0.7.1 go on working on the same Wi-Fi.
 - **What goes where.** The windows say who sends what to whom. The steps are in
-  [Sending records to the base](docs/sending-records.md).
+  [Sending records to the base](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/docs/sending-records.md).
 - **A correction is not undone.** If someone else changes the record on your
   screen, Enter takes in their change. If you both changed the same field, it
   asks before it saves yours.
+- **The phone reminds.** ODK Collect says "sent" when EpiInfoSieben Link has a
+  record. A note on the phone stays until the base's receipt is opened. The four
+  steps are in the app, under **How it works**.
+- **Tried on a real phone**, over the same Wi-Fi and with a file. Not yet tried
+  between two computers in two towns: use made-up records first.
+- **Phones need the new EpiInfoSieben Link** (0.2.1), `sieben-link.apk` below.
+  Install it over the old one: the codes you added stay.
 
 ## Release notes for 0.7.1
 

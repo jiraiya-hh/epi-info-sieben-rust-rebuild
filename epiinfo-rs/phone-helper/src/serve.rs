@@ -13,7 +13,7 @@ use std::time::Duration;
 pub const PORT: u16 = 28674;
 
 /// Shown by ODK Collect, which calls a record "sent" from now on.
-const HERE: &str = "Now in EpiInfoSieben Link. The base gets it with the next file you send.";
+const HERE: &str = "Now in EpiInfoSieben Link, not yet at the base. Open EpiInfoSieben Link and tap Send records to the base.";
 
 /// The server while it runs; dropping it stops it.
 pub struct Server {
@@ -190,7 +190,8 @@ mod tests {
 		};
 		let good = "<data id=\"f\"><instanceID>uuid:12345678</instanceID></data>";
 		let answer = post(good);
-		assert!(answer.starts_with("HTTP/1.1 201") && answer.contains("next file you send"));
+		assert!(answer.starts_with("HTTP/1.1 201")
+			&& answer.contains("not yet at the base"));
 		assert!(post("<data id=\"other\"><instanceID>12345678</instanceID></data>")
 			.starts_with("HTTP/1.1 400"));
 		assert_eq!(forms.state(1).unwrap()[0]["waiting"], 1);

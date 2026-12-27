@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
 	@Override
 	protected void onResume() {
 		super.onResume();
+		forms.lookAgain();
 		clock.post(this::tick);
 	}
 
@@ -83,6 +84,9 @@ public class MainActivity extends Activity {
 		page.setPadding(edge, edge, edge, edge);
 		page.addView(text(getString(R.string.app), 26, Color.BLACK));
 		page.addView(text(getString(R.string.what), 16, Color.DKGRAY));
+		Button help = button(R.string.help, v -> forms.tell(getString(R.string.how)));
+		help.setBackground(null);
+		page.addView(help);
 		page.addView(button(R.string.open_file, v -> chooseFile()));
 		page.addView(forms.view());
 		Button other = button(R.string.other_way, v -> direct.setVisibility(
