@@ -46,8 +46,10 @@ sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
 [ -n "$site" ] || exit 0
 home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
 cp manual/*.csv "$site/"
+mkdir -p "$site/pictures"
+cp pictures/*.svg "$site/pictures/"
 for page in manual commands coming-from-r; do
 	sed "s|<body>|<body>$home|" "$page.html" > "$site/$page.html"
 done
-sed -e "s|<body>|<body>$home|" -e 's|\.\./\.\./\.\./docs/commands\.html|commands.html|g' \
+sed -e "s|<body>|<body>$home|" -e 's|\.\./\.\./\.\./docs/||g' \
 	../apps/launcher/src/guide.html > "$site/guide.html"

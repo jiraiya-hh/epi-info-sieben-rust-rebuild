@@ -11,6 +11,8 @@ Try each way with made-up records before you use real ones.
 
 ## Choose your way
 
+![Computers and phones send records to the base, over Wi-Fi or in a locked file](pictures/ways.svg)
+
 | Who sends to the base | How it goes | Read |
 |---|---|---|
 | Computers on the **same Wi-Fi** | computer → Wi-Fi → base | [1](#1-computers-on-the-same-wi-fi) |
@@ -19,8 +21,8 @@ Try each way with made-up records before you use real ones.
 | Phones that stay **far away** | phone → a file by messenger or email → base | [4](#4-phones-far-away) |
 | Many people in the base's records all day, and someone who can look after a server | computer → server | [5](#5-a-server-at-the-base) |
 
-The first four need no server. One team
-can use both: Wi-Fi in the office, a file from the field.
+The first four need no server. One team can use both: Wi-Fi in the office, a
+file from the field.
 
 ## 1. Computers on the same Wi-Fi
 
@@ -75,6 +77,8 @@ with the other, and try again. Or send a file.
 ## 2. Computers far away
 
 Three files travel. Send them any way you like: email, a messenger, a USB stick.
+
+![The form goes to the others, the locked records come back, then the receipt goes out](pictures/files.svg)
 
 | File | From → to | When |
 |---|---|---|
@@ -139,6 +143,8 @@ Package for transport (.edp7)…**.
 
 The phone takes the form in the morning, collects all day without a network,
 and sends in the evening. It needs one free app: **ODK Collect**.
+
+![Morning: the phone takes the form. All day: no network needed. Evening: it sends the records](pictures/day.svg)
 
 **Morning, at the computer**
 

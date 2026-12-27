@@ -70,14 +70,25 @@ const PRACTICE: [(&str, &str); 4] = [
 	("stock.csv", include_str!("../../../docs/manual/stock.csv")),
 ];
 
+/// The guide's pictures; the manual carries its own. Drawn by make.py there.
+const PICTURES: [(&str, &str); 4] = [
+	("work.svg", include_str!("../../../docs/pictures/work.svg")),
+	("files.svg", include_str!("../../../docs/pictures/files.svg")),
+	("day.svg", include_str!("../../../docs/pictures/day.svg")),
+	("key.svg", include_str!("../../../docs/pictures/key.svg")),
+];
+
 /// Write the manual with its practice files, the guide and the command
 /// reference beside each other, so the links between them work offline.
 fn write_guides(dir: &std::path::Path) -> std::io::Result<()> {
 	std::fs::create_dir_all(dir)?;
-	let guide = GUIDE.replace("../../../docs/commands.html", "commands.html");
+	let guide = GUIDE.replace("../../../docs/", "");
 	std::fs::write(dir.join("commands.html"), COMMANDS)?;
 	std::fs::write(dir.join("guide.html"), guide)?;
 	std::fs::write(dir.join("manual.html"), MANUAL)?;
+	let pictures = dir.join("pictures");
+	std::fs::create_dir_all(&pictures)?;
+	PICTURES.iter().try_for_each(|(name, text)| std::fs::write(pictures.join(name), text))?;
 	PRACTICE.iter().try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
 }
 
@@ -285,15 +296,15 @@ fn analysis_defaults(ui: &mut egui::Ui, defaults: &mut settings::Defaults) {
 
 #[cfg(test)]
 mod tests {
-	/// Every page a help page links to by name is written beside it.
+	/// Every page or picture a help page names is written beside it.
 	#[test]
 	fn help_pages_link_to_each_other_offline() {
 		let dir = std::env::temp_dir().join(format!("sieben-help-{}", std::process::id()));
 		super::write_guides(&dir).unwrap();
 		for page in ["manual.html", "guide.html", "commands.html"] {
 			let text = std::fs::read_to_string(dir.join(page)).unwrap();
-			for link in
-				text.split("href=\"").skip(1).filter_map(|t| t.split('"').next())
+			let named = ["href=\"", "src=\""].map(|mark| text.split(mark).skip(1));
+			for link in named.into_iter().flatten().filter_map(|t| t.split('"').next())
 			{
 				let file = link.split('#').next().unwrap();
 				if !file.is_empty() && !file.contains(':') {

@@ -4,6 +4,8 @@ This manual shows you how to do the work, from the first form to the final
 report. Start with the lesson in part 2. It takes about half an hour and
 uses a real outbreak.
 
+![Ask, record, bring together, find out, show](pictures/work.svg)
+
 For one button or one command, look it up in the
 [guide](../apps/launcher/src/guide.html) or the
 [command reference](commands.html). Both are also under **Help** in every
@@ -21,7 +23,7 @@ tool, and work offline.
 3. [Make a form](#3-make-a-form)
 4. [Enter records](#4-enter-records)
 5. [Keep the data safe](#5-keep-the-data-safe)
-6. [Put several files together](#6-put-several-files-together)
+6. [Bring the records together](#6-bring-the-records-together)
 7. [Clean the data](#7-clean-the-data)
 8. [Analyse it](#8-analyse-it)
 9. [Make a dashboard and a map](#9-make-a-dashboard-and-a-map)
@@ -283,6 +285,19 @@ ten spellings.
 Drag a question to move it. **Ctrl+D** copies one (**⌘D** on a Mac).
 **Ctrl+Z** takes back a change to the layout.
 
+### Give every person a number
+
+Names are spelled in two ways, and two people share one name. A number does
+neither. Ask for it first, and tick **Required** and **Unique**: Enter then
+refuses a number that is already used.
+
+If several teams collect, give each its own letter: A001 for one, B001 for the
+other. Then two patients never get the same number.
+
+This number is the **key**. Write it on the laboratory slip and on the visit
+form too. Later it is the only thing that tells you they belong to the same
+person.
+
 ### Stop mistakes before they happen
 
 Double-click a question to open **Properties**.
@@ -345,35 +360,74 @@ One file holds your survey. Three habits protect it.
    Package for transport (.edp7)…** makes an encrypted file and lets you
    leave fields out. Send its password another way.
 
-**Two laptops, one survey?** Give each a copy of the same project. At the
-end of the day, open one and choose **More → Bring in records…**. Records
-come in once, however often you repeat it. If both laptops changed the same
-record, the one saved last wins.
+## 6. Bring the records together
 
-**Collecting away from the laptop?** Android phones can fill in your form
-with the free app ODK Collect, without a network:
+Nobody needs a network to enter records. Later, all records go to one
+computer: the **base**.
+
+![Computers and phones send records to the base, over Wi-Fi or in a locked file](pictures/ways.svg)
+
+Everything here starts from **Share** in Enter. Try it with made-up records
+before the real work.
+
+### Computers on the same Wi-Fi
+
+1. At the base, open the form. Choose **Share → Collect with other
+   computers…** and click **Start receiving**.
+2. Click **Copy the key**. Give it to the others privately.
+3. At the other computer, click **Get a form over this Wi-Fi…** and paste the
+   key. You do this once.
+4. Enter records anywhere. Back on the Wi-Fi, click **Send on this Wi-Fi**.
+   The Receive window must be open at the base.
+
+### Computers far away
+
+![The form goes to the others, the locked records come back, then the receipt goes out](pictures/files.svg)
+
+Send the files by email, messenger or USB stick. Only the base can open the
+records.
+
+1. At the base, choose **Share → Collect with other computers…** and click
+   **Save the form file…**. Send it to the others, once. They open it with
+   **Open a received file…**.
+2. The others click **Make a file for the base…** and send it.
+3. At the base, choose **Share → Open a received file…** and click **Add to
+   this project**. Then click **Save the receipt…** and send it back.
+
+If a file is lost, nothing is lost. The next one holds every record the base
+has not confirmed.
+
+### Phones
+
+![Morning: the phone takes the form. All day: no network needed. Evening: it sends the records](pictures/day.svg)
+
+Android phones fill in your form with the free app ODK Collect.
 
 1. In the morning, open the form in Enter. Choose **Share → Collect with
    phones…**, then **Start receiving**.
 2. Put each phone on the same Wi-Fi. In ODK Collect, add a project and scan
    the code on the screen. Download the form.
-3. Go to the field. The phone keeps every record.
-4. In the evening, on the same Wi-Fi, choose **Start receiving** again and
-   send from the phones. The records come straight into the project.
+3. Collect all day. You can close Enter and turn off the laptop.
+4. In the evening, on the same Wi-Fi, click **Start receiving** again and send
+   from the phones.
 
-Fill in one made-up record on a phone and send it before the real work. Look
-at the records the window marks: an age out of range, or an ID used twice. Use
-your own Wi-Fi with a password, because the records are not encrypted on the
-way. Between morning and evening you can close Enter and turn off the
-laptop. Do not remove questions from the form while phones are out. If the
-window says the address is new, do on each phone what it says: adding a second
+Look at the records the window marks: an age out of range, or an ID used
+twice. Use your own Wi-Fi with a password, because these records are not
+encrypted on the way. Do not remove questions while phones are out. If the
+window says the address is new, do on each phone what it says. A second
 project there would leave the finished records in the first one.
 
-**Several computers, or phones far away?** Read
-[Sending records to the base](sending-records.md). It has the steps for
-each way.
+Phones that stay far away send files, as computers do. They need one more app,
+EpiInfoSieben Link. [Sending records to the base](sending-records.md) has every
+step, and what to do when something goes wrong.
 
-## 6. Put several files together
+### Two laptops, one survey
+
+Give each a copy of the same project. At the end of the day, open one and
+choose **More → Bring in records…**. Records come in once, however often you
+repeat it. If both laptops changed the same record, the one saved last wins.
+
+### Files from several places
 
 Two jobs look alike but are not.
 
@@ -401,8 +455,26 @@ Save the combined file in another folder. Otherwise next week's run could
 read it as one more clinic.
 
 **Same people, different facts.** One file has the patients, another the
-villages or the laboratory results. Join them with a key they share: choose
-**Data → Relate**.
+villages or the laboratory results. Link them by a **key**: a column that both
+files have, with the same values.
+
+![Patients and laboratory results are linked by the ID they share](pictures/key.svg)
+
+A01 has two tests, so A01 comes twice. A03 has none, so the test is missing.
+Four rows, but still three patients: count patients before you link.
+
+Before you link, ask three questions:
+
+1. **Is the key filled in for everyone?** `FREQ PatientID` shows the empty ones.
+2. **Is it unique where it must be?** `DUPLICATES PatientID` lists the numbers
+   used twice.
+3. **Is it written the same way in both files?** To Sieben, `A01`, `A 01`,
+   `A-01` and `A1` are four patients. Capitals do not matter.
+
+No single column will do? Use two, such as village and house number:
+`RELATE {houses.csv} Village::Village AND House::House`.
+
+Then choose **Data → Relate**.
 
 ```
 READ {patients.csv}
