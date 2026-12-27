@@ -538,10 +538,13 @@ as text) cleans in a few clicks.
 
 ## What's in it
 
+The start window and all four tools share one program. On Windows,
+use `EpiInfoSieben.exe` in place of `epi-info` in the commands below.
+
 **The start window** (`epi-info`): a button for each tool, Open a
 project, and Help, offline. Recent files are in each tool.
 
-**Enter and the Form Designer** (`epi-enter`)
+**Enter and the Form Designer** (`epi-info epi-enter`)
 
 - Type the question and the field name follows. Every Epi Info field type.
 - Rules: show only if, calculate, check, starts as. Forms made in Epi Info
@@ -556,7 +559,7 @@ project, and Help, offline. Recent files are in each tool.
 - Epi Info 7 data packages (.edp7) go both ways, encrypted, with chosen
   fields left out.
 
-**Analysis** (`epi-analysis`, and `epi` on the command line)
+**Analysis** (`epi-info epi-analysis`, and `epi` on the command line)
 
 - Epi Info's command language, with a dialog for each command.
 - FREQ, TABLES (with an attack-rate table), MEANS, LOGISTIC, REGRESS,
@@ -564,11 +567,11 @@ project, and Help, offline. Recent files are in each tool.
 - GRAPH and MAP. Results save as one web page.
 - [Coming from R](docs/coming-from-r.md) pairs Analysis commands with R functions and shows how to join two files. [Web page](https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/coming-from-r.html).
 
-**Dashboard** (`epi-dashboard`): cards for frequencies, tables, means,
+**Dashboard** (`epi-info epi-dashboard`): cards for frequencies, tables, means,
 charts, maps, line lists and regression, refreshing as data come in;
 recodes such as age groups; growth charts.
 
-**StatCalc** (`epi-statcalc`): all eight statistics calculators, and
+**StatCalc** (`epi-info epi-statcalc`): all eight statistics calculators, and
 nutritional anthropometry: z-scores and percentiles of one child by WHO 2006,
 WHO 2007, CDC 2000 or NCHS.
 

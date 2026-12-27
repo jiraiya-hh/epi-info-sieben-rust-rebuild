@@ -8,8 +8,8 @@ used here only to say where this work comes from. CDC's official Epi Info:
 https://www.cdc.gov/epiinfo
 
 Drag Epi Info Sieben.app into Applications and double-click it. Enter, Analysis,
-Dashboard and StatCalc are inside the app. Map opens Dashboard in map mode.
-Nutrition opens the growth calculator in StatCalc.
+Dashboard and StatCalc share one program inside the app.
+Map opens Dashboard in map mode. Nutrition opens the growth calculator in StatCalc.
 
 On macOS 15, if the first launch is blocked, click Done. In System Settings,
 open Privacy & Security, scroll to Security and click Open Anyway. Confirm with

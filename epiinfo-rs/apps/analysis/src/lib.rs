@@ -1,5 +1,3 @@
-// a window program on Windows: no console window beside it
-#![cfg_attr(windows, windows_subsystem = "windows")]
 //! Epi Info Analysis, rebuilt in Rust with egui.
 //!
 //! The window of Epi Info's "Classic Analysis": a command list on the left
@@ -11,9 +9,9 @@
 //! Programs run with the same interpreter as `epi run`
 //! (`epi_analysis::program`). Run with Ctrl+Enter.
 //!
-//!   epi-analysis [program.pgm] [--run] [--theme light|dark] [--screenshot out.png]
-//!                [--dialog COMMAND]   (open a command's dialog at start, e.g. LOGISTIC; SAVE: Save report)
-//!                [--save-output]      (with --run: also save the output as a web page)
+//!   epi-info epi-analysis [program.pgm] [--run] [--theme light|dark] [--screenshot out.png]
+//!                         [--dialog COMMAND] (e.g. LOGISTIC or SAVE for Save report)
+//!                         [--save-output]      (with --run: also save the output as a web page)
 
 mod panels;
 mod program_file;
@@ -756,10 +754,9 @@ fn detects_read_file_extensions() {
 	}
 }
 
-fn main() -> eframe::Result {
+pub fn run(mut args: impl Iterator<Item = String>) -> eframe::Result {
 	let portable = epi_ui::portable::setup();
 	epi_ui::crash::install("analysis");
-	let mut args = std::env::args().skip(1);
 	let mut history_example = false;
 	let (mut file, mut run, mut shot, mut theme, mut dialog, mut save_output) =
 		(None, false, None, None, None, false);

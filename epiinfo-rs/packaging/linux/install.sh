@@ -6,8 +6,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 bin="$HOME/.local/bin"
 apps="$HOME/.local/share/applications"
 mkdir -p "$bin" "$apps"
-for p in epi-info epi-enter epi-analysis epi-dashboard epi-statcalc epi; do
+for p in epi-info epi; do
   install -m 755 "$here/$p" "$bin/$p"
+done
+# short names for the tools; a start window of 0.8.1 or older also calls them
+for tool in epi-enter epi-analysis epi-dashboard epi-statcalc; do
+  ln -sfT epi-info "$bin/$tool"
 done
 # the full path, so the menu works even when ~/.local/bin is not on the PATH
 # the icon (the little egret), in the sizes the desktop looks for

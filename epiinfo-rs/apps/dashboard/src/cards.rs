@@ -50,7 +50,7 @@ pub(super) fn status_file_button(
 				return None;
 			}
 			let args = [path.display().to_string()];
-			epi_ui::launch::launch("epi-analysis", "Epi Info Analysis", &args).err()
+			epi_ui::launch::launch("epi-analysis", &args).err()
 		}
 	}
 }

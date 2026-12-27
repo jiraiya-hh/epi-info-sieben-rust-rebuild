@@ -311,7 +311,6 @@ dependencies = [
  "epi-ui",
  "image",
  "tempfile",
- "winresource",
  "zip",
 ]
 
@@ -1457,7 +1456,6 @@ dependencies = [
  "roxmltree 0.20.0",
  "serde_json",
  "tempfile",
- "winresource",
 ]
 
 [[package]]
@@ -1969,7 +1967,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
- "winresource",
  "zip",
 ]
 
@@ -3849,12 +3846,16 @@ dependencies = [
 name = "launcher"
 version = "0.8.1"
 dependencies = [
+ "analysis",
+ "dashboard",
  "eframe",
+ "enter",
  "epi-data",
  "epi-ui",
  "image",
  "serde_json",
  "sha2 0.10.9",
+ "statcalc",
  "tempfile",
  "ureq",
  "winresource",
@@ -6609,7 +6610,6 @@ dependencies = [
  "epi-ui",
  "image",
  "tempfile",
- "winresource",
 ]
 
 [[package]]

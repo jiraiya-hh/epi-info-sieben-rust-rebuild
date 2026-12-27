@@ -1,5 +1,3 @@
-// a window program on Windows: no console window beside it
-#![cfg_attr(windows, windows_subsystem = "windows")]
 //! Epi Info Enter, rebuilt in Rust with egui: simple, fast data entry.
 //!
 //! Open a project (.db), pick a form, type. One clean column per page;
@@ -8,7 +6,8 @@
 //! next record. Errors show in red under their field and stop the save.
 //! What is entered reads straight into Analysis (READ {file.db}:Form).
 //!
-//!   epi-enter [project.db] [--form NAME] [--page N] [--design | --tab-order] [--theme light|dark] [--screenshot out.png]
+//!   epi-info epi-enter [project.db] [--form NAME] [--page N]
+//!                      [--design | --tab-order] [--theme light|dark] [--screenshot out.png]
 
 mod bars;
 mod check_code_run;
@@ -982,9 +981,8 @@ struct Args {
 
 impl Args {
 	/// Read the command line; anything that is not an option is the file.
-	fn read() -> Self {
+	fn read(mut args: impl Iterator<Item = String>) -> Self {
 		let mut o = Self::default();
-		let mut args = std::env::args().skip(1);
 		while let Some(a) = args.next() {
 			match a.as_str() {
 				"--form" => o.form = args.next(),
@@ -1078,10 +1076,10 @@ fn screenshot_pin(app: &mut App, at: &str) {
 	}
 }
 
-fn main() -> eframe::Result {
+pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	let portable = epi_ui::portable::setup();
 	epi_ui::crash::install("enter");
-	let args = Args::read();
+	let args = Args::read(args);
 	if let (Some(out), Some(f)) = (&args.preview_to, &args.file) {
 		return write_preview(f, args.form.as_deref(), args.page.unwrap_or(1), out)
 			.map_err(|e| eframe::Error::AppCreation(e.into()));

@@ -1,10 +1,8 @@
-// a window program on Windows: no console window beside it
-#![cfg_attr(windows, windows_subsystem = "windows")]
 //! Dashboard: one data source, a filter, and cards (frequency, table,
 //! means, chart, line list), each an Analysis command. Refresh re-reads
 //! the data, so a dashboard follows data entry as it happens.
 //!
-//!   epi-dashboard [dashboard.pgm] [--theme light|dark] [--screenshot out.png]
+//!   epi-info epi-dashboard [dashboard.pgm] [--theme light|dark] [--screenshot out.png]
 
 mod cards;
 mod edit;
@@ -1301,9 +1299,8 @@ struct Args {
 
 impl Args {
 	/// Read the command line; anything that is not an option is the file.
-	fn read() -> Self {
+	fn read(mut args: impl Iterator<Item = String>) -> Self {
 		let mut o = Self::default();
-		let mut args = std::env::args().skip(1);
 		while let Some(a) = args.next() {
 			match a.as_str() {
 				"--map" => o.map = true,
@@ -1379,10 +1376,10 @@ fn add_first_map(app: &mut App, points: Option<(String, String)>) {
 	app.dirty = true;
 }
 
-fn main() -> eframe::Result {
+pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	let portable = epi_ui::portable::setup();
 	epi_ui::crash::install("dashboard");
-	let args = Args::read();
+	let args = Args::read(args);
 	let options = eframe::NativeOptions {
 		viewport: epi_ui::viewport()
 			.with_title("Dashboard — Epi Info Sieben")

@@ -1,7 +1,6 @@
-//! The Receive window: a program of its own beside Enter, so that receiving
-//! goes on while projects are opened, closed and worked in. It lists the
-//! projects others on the same Wi-Fi can send to, each with its key, and what
-//! came in.
+//! Receive runs in its own process so it can keep taking in records while
+//! people work in Enter. It lists the projects others on the same Wi-Fi
+//! can send to, each with its key, and what came in.
 
 use super::desk::{call_file, Desk, Only, Row, State};
 use crate::computers::settings::Settings;
@@ -203,11 +202,7 @@ impl Receive {
 			Press::Remove(path) => self.desk.remove(&path),
 			Press::Renew(path) => self.renewing = Some(path),
 			Press::Enter(path) => {
-				let started = epi_ui::launch::launch(
-					"epi-enter",
-					"Epi Info Enter",
-					&[path],
-				);
+				let started = epi_ui::launch::launch("epi-enter", &[path]);
 				self.problem = started.err();
 			}
 		}

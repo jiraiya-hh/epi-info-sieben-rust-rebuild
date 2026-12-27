@@ -7,10 +7,6 @@ license.workspace = true
 # egui 0.37 needs Rust 1.95+ (same egui as RustGIS).
 rust-version = "1.95"
 
-[[bin]]
-name = "epi-statcalc"
-path = "src/main.rs"
-
 [dependencies]
 base64 = "0.22"
 csv.workspace = true
@@ -24,6 +20,3 @@ tempfile = "3"
 
 [lints]
 workspace = true
-
-[target.'cfg(windows)'.build-dependencies]
-winresource = "0.1"

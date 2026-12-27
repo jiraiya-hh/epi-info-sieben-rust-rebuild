@@ -1,5 +1,3 @@
-// a window program on Windows: no console window beside it
-#![cfg_attr(windows, windows_subsystem = "windows")]
 //! StatCalc — Epi Info's calculator for summary data, rebuilt with egui.
 //!
 //! Replaces `StatCalc/` (WinForms + WPF menu). The menu lists the same eight
@@ -223,10 +221,9 @@ fn calculator_list(ui: &mut egui::Ui, current: &mut Calculator) {
 	}
 }
 
-fn main() -> eframe::Result {
+pub fn run(mut args: impl Iterator<Item = String>) -> eframe::Result {
 	let portable = epi_ui::portable::setup();
 	epi_ui::crash::install("statcalc");
-	let mut args = std::env::args().skip(1);
 	let mut shot = None;
 	let mut start = None;
 	let mut strata_example = false;

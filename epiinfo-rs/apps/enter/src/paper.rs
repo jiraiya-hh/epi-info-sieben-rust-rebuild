@@ -67,7 +67,6 @@ impl App {
 			|()| {
 				epi_ui::launch::launch_postgres(
 					"epi-dashboard",
-					"Epi Info Dashboard",
 					&[file.display().to_string()],
 					self.secret.as_deref(),
 				)

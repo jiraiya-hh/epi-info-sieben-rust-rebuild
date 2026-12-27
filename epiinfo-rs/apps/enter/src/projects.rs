@@ -285,7 +285,6 @@ impl App {
 		));
 		self.status = match epi_ui::launch::launch_postgres(
 			"epi-dashboard",
-			"Epi Info Dashboard",
 			&args,
 			self.secret.as_deref(),
 		) {

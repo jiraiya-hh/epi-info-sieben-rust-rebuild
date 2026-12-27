@@ -3,7 +3,7 @@
 //! The start window: one place to open every tool, as in Epi Info 7.
 //!
 //! Replaces `Epi.Windows.Menu` (the `EpiInfo.exe` main window). Each button
-//! starts the program beside this one, so a tool that fails never takes the
+//! starts a separate process, so a tool that fails never takes the
 //! others with it, and each can still be opened on its own.
 
 mod news;
@@ -18,9 +18,7 @@ use std::path::{Path, PathBuf};
 struct Tool {
 	title: &'static str,
 	what: &'static str,
-	exe: &'static str,
-	/// The macOS .app it lives in, beside this one.
-	mac_app: &'static str,
+	command: &'static str,
 	args: &'static [&'static str],
 }
 
@@ -31,56 +29,45 @@ const TOOLS: [Tool; 6] = [
 	Tool {
 		title: "Create Forms",
 		what: "Design questions, pages and checks for a form.",
-		exe: "epi-enter",
-		mac_app: "Epi Info Enter",
+		command: "epi-enter",
 		args: &["--design"],
 	},
 	Tool {
 		title: "Enter Data",
 		what: "Type records, browse them and search the data.",
-		exe: "epi-enter",
-		mac_app: "Epi Info Enter",
+		command: "epi-enter",
 		args: &[],
 	},
 	Tool {
 		title: "Classic Analysis",
 		what: "Run READ, FREQ, TABLES, MEANS and more.",
-		exe: "epi-analysis",
-		mac_app: "Epi Info Analysis",
+		command: "epi-analysis",
 		args: &[],
 	},
 	Tool {
 		title: "Visual Dashboard",
 		what: "Tables and charts as cards on one page.",
-		exe: "epi-dashboard",
-		mac_app: "Epi Info Dashboard",
+		command: "epi-dashboard",
 		args: &[],
 	},
 	Tool {
 		title: "Create Maps",
 		what: "Map data by area shading or by points.",
-		exe: "epi-dashboard",
-		mac_app: "Epi Info Dashboard",
+		command: "epi-dashboard",
 		args: &["--map"],
 	},
 	Tool {
 		title: "StatCalc",
 		what: "Sample size, summary tables and child growth.",
-		exe: "epi-statcalc",
-		mac_app: "Epi Info StatCalc",
+		command: "epi-statcalc",
 		args: &[],
 	},
 ];
 
 /// The window that takes in records from other computers. Not a tile: most
 /// people never need it.
-const RECEIVE: Tool = Tool {
-	title: "Receive",
-	what: "",
-	exe: "epi-enter",
-	mac_app: "Epi Info Enter",
-	args: &["--receiver"],
-};
+const RECEIVE: Tool =
+	Tool { title: "Receive", what: "", command: "epi-enter", args: &["--receiver"] };
 
 /// What the Credits window says (NOTICE has the full terms).
 const CREDITS: &[(&str, &str)] = &[
@@ -178,7 +165,7 @@ impl App {
 		}
 		// a tool already open (and no project to give it): don't start a
 		// second copy that hides behind the first
-		// by tool, not program: Maps shares Dashboard's
+		// Maps and Dashboard use the same command but need separate windows.
 		let key = t.title;
 		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
 		let open = self.children.iter_mut().find(|(running, _)| *running == key);
@@ -191,11 +178,9 @@ impl App {
 			self.started_at = Some(std::time::Instant::now());
 			return;
 		}
-		self.status = match epi_ui::launch::launch_child(t.exe, t.mac_app, &args) {
+		self.status = match epi_ui::launch::launch_child(t.command, &args) {
 			Ok(child) => {
-				if let Some(c) = child {
-					self.children.push((key, c));
-				}
+				self.children.push((key, child));
 				format!("Started {}. Its window opens in a moment.", t.title)
 			}
 			Err(e) => e,
@@ -747,10 +732,57 @@ fn footer_frame(ctx: &egui::Context) -> egui::Frame {
 		.fill(band_fill(&ctx.global_style().visuals))
 }
 
+/// What this program opens as: it holds the start window and the tools.
+#[derive(Debug, PartialEq)]
+enum Window {
+	Start,
+	Enter,
+	Analysis,
+	Dashboard,
+	StatCalc,
+}
+
+fn tool(name: &str) -> Option<Window> {
+	match name {
+		"epi-enter" => Some(Window::Enter),
+		"epi-analysis" => Some(Window::Analysis),
+		"epi-dashboard" => Some(Window::Dashboard),
+		"epi-statcalc" => Some(Window::StatCalc),
+		_ => None,
+	}
+}
+
+/// Which window to open, and the arguments left for it. The name of a link
+/// (epi-enter) selects the tool, else the first argument does. After a link,
+/// even a file called epi-enter is a file.
+fn dispatch(mut args: impl Iterator<Item = String>) -> (Window, impl Iterator<Item = String>) {
+	let program = args.next().unwrap_or_default();
+	let name = Path::new(&program).file_name().and_then(|s| s.to_str()).unwrap_or("");
+	let mut args = args.peekable();
+	if let Some(window) = tool(name.strip_suffix(".exe").unwrap_or(name)) {
+		return (window, args);
+	}
+	if let Some(window) = args.peek().and_then(|s| tool(s)) {
+		args.next();
+		return (window, args);
+	}
+	(Window::Start, args)
+}
+
 fn main() -> eframe::Result {
+	let (window, args) = dispatch(std::env::args());
+	match window {
+		Window::Enter => enter::run(args),
+		Window::Analysis => analysis::run(args),
+		Window::Dashboard => dashboard::run(args),
+		Window::StatCalc => statcalc::run(args),
+		Window::Start => start(args),
+	}
+}
+
+fn start(mut args: impl Iterator<Item = String>) -> eframe::Result {
 	let portable = epi_ui::portable::setup();
 	epi_ui::crash::install("launcher");
-	let mut args = std::env::args().skip(1);
 	let (mut shot, mut theme, mut credits) = (None, None, false);
 	let (mut about, mut prefs) = (false, false);
 	while let Some(a) = args.next() {
@@ -808,6 +840,44 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn link_takes_precedence_over_the_first_argument() {
+		for name in ["bin/epi-enter", "epi-enter.exe"] {
+			let args = [name, "epi-analysis", "--design"].map(String::from);
+			let (window, rest) = dispatch(args.into_iter());
+			assert_eq!(window, Window::Enter);
+			assert!(rest.eq(["epi-analysis", "--design"]));
+		}
+	}
+
+	#[test]
+	fn tool_name_leaves_the_file_and_options() {
+		for (name, expected) in [
+			("epi-enter", Window::Enter),
+			("epi-analysis", Window::Analysis),
+			("epi-dashboard", Window::Dashboard),
+			("epi-statcalc", Window::StatCalc),
+		] {
+			let args = ["EpiInfoSieben.exe", name, "my file", "--theme", "dark"];
+			let (window, rest) = dispatch(args.map(String::from).into_iter());
+			assert_eq!(window, expected);
+			assert!(rest.eq(["my file", "--theme", "dark"]));
+		}
+	}
+
+	#[test]
+	fn start_keeps_every_argument_unless_the_first_is_a_tool() {
+		for first in ["--options", "epi-enter.exe", "./epi-enter", "epi-enter.bak"] {
+			let args = ["epi-info", first, "epi-enter"].map(String::from);
+			let (window, rest) = dispatch(args.into_iter());
+			assert_eq!(window, Window::Start);
+			assert!(rest.eq([first, "epi-enter"]));
+		}
+		let (window, rest) = dispatch(["epi-info".to_string()].into_iter());
+		assert_eq!(window, Window::Start);
+		assert_eq!(rest.count(), 0);
+	}
 
 	/// A click on Help in the start window offers the same pages as the tools.
 	#[test]

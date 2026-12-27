@@ -1,104 +1,91 @@
-//! Start another of the programs, beside this one: the start window's
-//! buttons, and Enter's links to the Dashboard and maps (as Epi Info 7's
-//! Enter toolbar opens them).
+//! Starts a tool (Enter, Analysis, ...) from the start window or from another
+//! tool. Each runs in its own process, so closing one leaves the others alone.
 
 use std::path::Path;
+use std::process::{Child, Command, Stdio};
 
-/// Start a tool with these arguments. Looks beside this program first (the
-/// Windows folder, ~/.local/bin, a .app's own folder), then beside this
-/// .app on macOS (`mac_app`, e.g. "Epi Info Dashboard"), then the PATH.
-pub fn launch(exe: &str, mac_app: &str, args: &[String]) -> Result<(), String> {
-	launch_child(exe, mac_app, args).map(|_| ())
+/// Open a tool when the caller has no need to bring it forward later.
+pub fn launch(tool: &str, args: &[String]) -> Result<(), String> {
+	launch_child(tool, args).map(|_| ())
 }
 
-/// Launch a tool for a shared project. Supply the current password through
-/// the child's environment so the address can stay free of credentials.
-pub fn launch_postgres(
-	exe: &str,
-	mac_app: &str,
-	args: &[String],
-	password: Option<&str>,
-) -> Result<(), String> {
-	launch_with_password(exe, mac_app, args, password).map(|_| ())
+/// Supply the current password through the child's environment so the
+/// address can stay free of credentials.
+pub fn launch_postgres(tool: &str, args: &[String], password: Option<&str>) -> Result<(), String> {
+	launch_with_password(tool, args, password).map(|_| ())
 }
 
-/// As [`launch`], keeping the started process when there is one (not when
-/// macOS `open` starts it), so the caller can tell whether it still runs.
-pub fn launch_child(
-	exe: &str,
-	mac_app: &str,
-	args: &[String],
-) -> Result<Option<std::process::Child>, String> {
-	launch_with_password(exe, mac_app, args, None)
+/// Keep the child so the start window can tell whether it still runs.
+pub fn launch_child(tool: &str, args: &[String]) -> Result<Child, String> {
+	launch_with_password(tool, args, None)
 }
 
 /// Set for a child whose standard input is the line [`to_front`] writes on.
 pub(crate) const FRONT: &str = "EPI_INFO_FRONT";
 
 /// Ask a tool started by [`launch_child`] to bring its window forward.
-pub fn to_front(child: &mut std::process::Child) -> bool {
+pub fn to_front(child: &mut Child) -> bool {
 	use std::io::Write as _;
 	child.stdin.as_mut().is_some_and(|pipe| pipe.write_all(b"front\n").is_ok())
 }
 
-/// Start another of our programs: the one beside this program, on a Mac also
-/// the app beside this app, or else one on the PATH. The password goes through
-/// a pipe, never on the command line where others could see it.
+/// Always run this program. A Windows folder may still have old tool executables.
 fn launch_with_password(
-	exe: &str,
-	mac_app: &str,
+	tool: &str,
 	args: &[String],
 	password: Option<&str>,
-) -> Result<Option<std::process::Child>, String> {
+) -> Result<Child, String> {
 	let me = std::env::current_exe().map_err(|e| e.to_string())?;
-	let here = me.parent().map(Path::to_path_buf).unwrap_or_default();
-	let beside = here.join(format!("{exe}{}", std::env::consts::EXE_SUFFIX));
-	if beside.is_file() {
-		return spawn(
-			std::process::Command::new(&beside).args(args),
-			&beside.display().to_string(),
-			password,
-		);
-	}
-	if cfg!(target_os = "macos") {
-		// Some.app/Contents/MacOS/exe → the folder holding the .apps
-		if let Some(folder) = here.ancestors().nth(3) {
-			let app = folder.join(format!("{mac_app}.app"));
-			if app.is_dir() {
-				if password.is_some() {
-					let binary = app.join("Contents/MacOS").join(exe);
-					return spawn(
-						std::process::Command::new(binary).args(args),
-						mac_app,
-						password,
-					);
-				}
-				return spawn(
-					std::process::Command::new("open")
-						.arg("-n")
-						.arg("-a")
-						.arg(&app)
-						.arg("--args")
-						.args(args),
-					mac_app,
-					None,
-				);
-			}
-		}
-	}
-	spawn(std::process::Command::new(exe).args(args), exe, password)
+	// A bundle link in argv[0] would select the parent tool again.
+	#[cfg(target_os = "macos")]
+	let me = me.canonicalize().map_err(|e| e.to_string())?;
+	command(&me, tool, args, password)
+		.spawn()
+		.map_err(|e| format!("Could not start {tool}: {e}"))
 }
 
-fn spawn(
-	cmd: &mut std::process::Command,
-	name: &str,
-	password: Option<&str>,
-) -> Result<Option<std::process::Child>, String> {
+fn command(me: &Path, tool: &str, args: &[String], password: Option<&str>) -> Command {
+	#[cfg(target_os = "linux")]
+	let me = installed_path(me);
+	let mut cmd = Command::new(me);
+	cmd.arg(tool).args(args).env(FRONT, "1").stdin(Stdio::piped());
 	if let Some(password) = password {
 		cmd.env("PGPASSWORD", password);
 	}
-	cmd.env(FRONT, "1").stdin(std::process::Stdio::piped());
-	cmd.spawn().map(Some).map_err(|e| {
-		format!("Could not start {name}: {e}. Is it in the same folder as this program?")
-	})
+	cmd
+}
+
+/// After Update now, Linux marks the running copy as deleted. Start the
+/// replacement at the original path, even if the folder is not UTF-8.
+#[cfg(target_os = "linux")]
+fn installed_path(path: &Path) -> &Path {
+	use std::ffi::OsStr;
+	use std::os::unix::ffi::OsStrExt;
+
+	match path.as_os_str().as_bytes().strip_suffix(b" (deleted)") {
+		Some(name) => Path::new(OsStr::from_bytes(name)),
+		None => path,
+	}
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn update_replaces_the_running_program() {
+	let program = Path::new("/home/me (deleted)/bin/epi-info");
+	assert_eq!(installed_path(program), program);
+	assert_eq!(installed_path(Path::new("/home/me (deleted)/bin/epi-info (deleted)")), program);
+}
+
+#[test]
+fn child_gets_the_tool_and_file_but_no_password_on_the_command_line() {
+	use std::ffi::OsStr;
+
+	let me = Path::new("EpiInfoSieben.exe");
+	let args = ["--map".to_string(), "my project".to_string()];
+	let cmd = command(me, "epi-dashboard", &args, Some("secret"));
+	assert_eq!(cmd.get_program(), me);
+	assert!(cmd.get_args().eq(["epi-dashboard", "--map", "my project"]));
+	for (name, value) in [(FRONT, "1"), ("PGPASSWORD", "secret")] {
+		assert!(cmd.get_envs().any(|(k, v)| k == name && v == Some(OsStr::new(value))));
+	}
 }

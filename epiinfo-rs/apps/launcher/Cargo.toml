@@ -13,6 +13,10 @@ name = "epi-info"
 path = "src/main.rs"
 
 [dependencies]
+analysis = { path = "../analysis" }
+dashboard = { path = "../dashboard" }
+enter = { path = "../enter" }
+statcalc = { path = "../statcalc" }
 epi-ui.workspace = true
 epi-data.workspace = true
 serde_json.workspace = true

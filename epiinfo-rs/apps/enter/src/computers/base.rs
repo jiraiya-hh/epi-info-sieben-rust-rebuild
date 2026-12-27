@@ -144,7 +144,7 @@ impl App {
 				return receive::call(&settings);
 			}
 			let args = ["--receiver".to_string()];
-			epi_ui::launch::launch("epi-enter", "Epi Info Enter", &args)
+			epi_ui::launch::launch("epi-enter", &args)
 		});
 		if let Err(why) = shown {
 			self.status = why;

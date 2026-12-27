@@ -1,7 +1,7 @@
 # Epi Info rebuilt in Rust (epiinfo-rs/): test, then build the downloads.
 #   Windows: a portable zip (unzip and run, no install, no admin rights)
-#   macOS:   .app bundles (Apple chips and Intel in one build)
-#   Linux:   programs + menu entries + a per-user install script
+#   macOS:   one .app bundle (Apple chips and Intel in one build)
+#   Linux:   programs + menu entry + a per-user install script
 # Every push to rust-rebuild keeps the builds as workflow artifacts; a tag
 # v* (e.g. v0.1.0) also publishes them as a Release of this fork.
 name: epiinfo-rs
@@ -80,7 +80,7 @@ jobs:
         run: |
           cargo build --release --workspace --bins
           mkdir -p dist/EpiInfoSieben
-          for p in epi-enter epi-analysis epi-dashboard epi-statcalc epi; do cp "target/release/$p.exe" dist/EpiInfoSieben/; done
+          cp target/release/epi.exe dist/EpiInfoSieben/
           cp target/release/epi-info.exe dist/EpiInfoSieben/EpiInfoSieben.exe
           cp packaging/windows/portable.txt packaging/windows/README.txt dist/EpiInfoSieben/
           OUT=dist/EpiInfoSieben
@@ -96,7 +96,7 @@ jobs:
           cargo build --release --workspace --bins --target aarch64-apple-darwin
           cargo build --release --workspace --bins --target x86_64-apple-darwin
           mkdir -p dist/universal
-          for p in epi-info epi-enter epi-analysis epi-dashboard epi-statcalc epi; do
+          for p in epi-info epi; do
             lipo -create -output "dist/universal/$p" "target/aarch64-apple-darwin/release/$p" "target/x86_64-apple-darwin/release/$p"
           done
           sh packaging/macos/make-apps.sh dist/universal "dist/Epi Info Sieben" "$VERSION"
@@ -112,7 +112,7 @@ jobs:
         run: |
           cargo build --release --workspace --bins
           mkdir -p "dist/epiinfo-sieben-${VERSION}"
-          for p in epi-info epi-enter epi-analysis epi-dashboard epi-statcalc epi; do cp "target/release/$p" "dist/epiinfo-sieben-${VERSION}/"; done
+          cp target/release/epi-info target/release/epi "dist/epiinfo-sieben-${VERSION}/"
           cp packaging/linux/*.desktop packaging/linux/install.sh packaging/linux/README.txt "dist/epiinfo-sieben-${VERSION}/"
           cp -r packaging/linux/icons "dist/epiinfo-sieben-${VERSION}/"
           OUT="dist/epiinfo-sieben-${VERSION}"

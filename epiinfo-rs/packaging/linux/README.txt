@@ -12,13 +12,15 @@ Run ./install.sh to install for yourself (no root): the programs go to
 ./epi-info straight from this folder.
 
 epi-info opens the start window, with a button for each tool. Help has
-a manual with a first lesson. Each tool is also a program of its own:
+a manual with a first lesson. To open a tool directly from this folder, run
 
-  epi-enter      Make forms and enter data (Form Designer included)
-  epi-analysis   Analysis
-  epi-dashboard  Dashboard
-  epi-statcalc   StatCalc calculators
-  epi            The same analyses from the command line
+  ./epi-info epi-enter      Make forms and enter data (Form Designer included)
+  ./epi-info epi-analysis   Analysis
+  ./epi-info epi-dashboard  Dashboard
+  ./epi-info epi-statcalc   StatCalc calculators
+
+After installation, ~/.local/bin also has short links for these tools,
+for example ~/.local/bin/epi-enter. Use ./epi for command-line analysis.
 
 Your work is kept in ~/Documents/EpiInfo. Old Epi Info 7 projects (.mdb)
 open directly. Licence: Apache-2.0 (LICENSE); see NOTICE and

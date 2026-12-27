@@ -25,15 +25,18 @@ unchanged, as the specification.
 | `epi-map` | Boundary files, projection, street tiles | Epi Info Maps |
 | `epi-ui` | Fonts, display settings, the file window, portable mode | — |
 
-**Programs** (`apps/`)
+**Applications** (`apps/`)
 
-| Program | What it is |
+`epi-info` contains the start window and four tool libraries. Each tool
+opens in a separate process. `epi` is the command-line program.
+
+| Command and crate | What it is |
 |---|---|
 | `epi-info` (`launcher`) | The start window: a button per tool, recent projects, Help |
-| `epi-enter` (`enter`) | Enter, with the Form Designer built in |
-| `epi-analysis` (`analysis`) | Classic Analysis |
-| `epi-dashboard` (`dashboard`) | The Dashboard |
-| `epi-statcalc` (`statcalc`) | StatCalc and nutrition |
+| `epi-info epi-enter` (`enter`) | Enter, with the Form Designer built in |
+| `epi-info epi-analysis` (`analysis`) | Classic Analysis |
+| `epi-info epi-dashboard` (`dashboard`) | The Dashboard |
+| `epi-info epi-statcalc` (`statcalc`) | StatCalc and nutrition |
 | `epi` (`epi-cli`) | Analysis from the command line: `epi run program.pgm` |
 
 The windows use [egui](https://github.com/emilk/egui). Other folders:
@@ -70,11 +73,11 @@ Rust 1.85 or newer.
 ```bash
 cd epiinfo-rs
 cargo test
-cargo run -p launcher     # the start window
-cargo run -p enter        # Enter and the Form Designer
-cargo run -p analysis
-cargo run -p dashboard
-cargo run -p statcalc
+cargo run -p launcher                # the start window
+cargo run -p launcher -- epi-enter    # Enter and the Form Designer
+cargo run -p launcher -- epi-analysis
+cargo run -p launcher -- epi-dashboard
+cargo run -p launcher -- epi-statcalc
 ```
 
 On Ubuntu, with the packaged compiler:

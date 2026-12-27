@@ -10,15 +10,13 @@ https://www.cdc.gov/epiinfo
 
 Nothing to install. Unzip this folder anywhere (a USB stick, Desktop, a
 shared drive) and double-click EpiInfoSieben.exe. Its start window has a
-button for each tool, and Help has a manual with a first lesson. Each tool
-is also a program of its own:
+button for each tool, and Help has a manual with a first lesson.
+Enter, Analysis, Dashboard and StatCalc are all in EpiInfoSieben.exe.
+Use epi.exe for command-line analysis.
 
-  EpiInfoSieben.exe  The start window
-  epi-enter.exe      Make forms and enter data (Form Designer included)
-  epi-analysis.exe   Analysis: READ, FREQ, TABLES, MEANS, LOGISTIC, GRAPH, MAP…
-  epi-dashboard.exe  Dashboard: frequencies, tables, charts and maps, refreshed live
-  epi-statcalc.exe   StatCalc calculators
-  epi.exe            The same analyses from the command line
+If you unzipped this version over an older one, you can delete the old
+epi-enter.exe, epi-analysis.exe, epi-dashboard.exe and epi-statcalc.exe
+from this folder.
 
 Your work is kept in the Data folder here (see portable.txt). To move to
 another computer, copy the whole folder.

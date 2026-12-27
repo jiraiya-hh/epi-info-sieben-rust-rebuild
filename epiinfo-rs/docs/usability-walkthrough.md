@@ -6,7 +6,7 @@ The desktop produced 1920×1013 PNGs. The request to resize a review window was 
 
 ## A. Analysis · Cholera frequencies and cross-tabulation
 
-Screens: `/tmp/claude-1000/shots/r4-a-analysis.png`, `/tmp/claude-1000/shots/r4-a-tables.png`. Source: `apps/analysis/src/main.rs`, `dialogs.rs`.
+Screens: `/tmp/claude-1000/shots/r4-a-analysis.png`, `/tmp/claude-1000/shots/r4-a-tables.png`. Source: `apps/analysis/src/lib.rs`, `dialogs.rs`.
 
 | Step and first place to look | What happened | Problem | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Screens: `/tmp/claude-1000/shots/r4-a-analysis.png`, `/tmp/claude-1000/shots/r4-
 
 ## B. Enter · Save a new record after an impossible date
 
-Screen: `/tmp/claude-1000/shots/r4-b-entry.png`. Source: `apps/enter/src/main.rs`, `model.rs`.
+Screen: `/tmp/claude-1000/shots/r4-b-entry.png`. Source: `apps/enter/src/lib.rs`, `model.rs`.
 
 | Step and first place to look | What happened | Problem | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Screen: `/tmp/claude-1000/shots/r4-b-entry.png`. Source: `apps/enter/src/main.rs
 
 ## C. Designer · Add one text field
 
-Screens: `/tmp/claude-1000/shots/r4-c-designer.png`, `/tmp/claude-1000/shots/r4-c-picker.png`. Source: `apps/enter/src/main.rs`, `canvas.rs`, `design.rs`.
+Screens: `/tmp/claude-1000/shots/r4-c-designer.png`, `/tmp/claude-1000/shots/r4-c-picker.png`. Source: `apps/enter/src/lib.rs`, `canvas.rs`, `design.rs`.
 
 | Step and first place to look | What happened | Problem | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Screens: `/tmp/claude-1000/shots/r4-c-designer.png`, `/tmp/claude-1000/shots/r4-
 
 ## D. Dashboard · Epi curve, frequency, save and reopen
 
-Screen: `/tmp/claude-1000/shots/r4-d-dashboard.png`. Source: `apps/dashboard/src/main.rs`, `model.rs`.
+Screen: `/tmp/claude-1000/shots/r4-d-dashboard.png`. Source: `apps/dashboard/src/lib.rs`, `model.rs`.
 
 | Step and first place to look | What happened | Problem | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ Screen: `/tmp/claude-1000/shots/r4-d-dashboard.png`. Source: `apps/dashboard/src
 
 ## E. StatCalc · Four counts in a 2×2 table
 
-Screen: `/tmp/claude-1000/shots/r4-e-statcalc.png`. Source: `apps/statcalc/src/main.rs`, `two_by_two.rs`, `result_export.rs`.
+Screen: `/tmp/claude-1000/shots/r4-e-statcalc.png`. Source: `apps/statcalc/src/lib.rs`, `two_by_two.rs`, `result_export.rs`.
 
 | Step and first place to look | What happened | Problem | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Screen: `/tmp/claude-1000/shots/r4-e-statcalc.png`. Source: `apps/statcalc/src/m
 
 ## F. Analysis · Open an Excel-style CSV
 
-Screens: `/tmp/claude-1000/shots/r4-f-read.png`, `/tmp/claude-1000/shots/r4-f-csv.png`. Source: `apps/analysis/src/main.rs`, `dialogs.rs`.
+Screens: `/tmp/claude-1000/shots/r4-f-read.png`, `/tmp/claude-1000/shots/r4-f-csv.png`. Source: `apps/analysis/src/lib.rs`, `dialogs.rs`.
 
 | Step and first place to look | What happened | Problem | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
