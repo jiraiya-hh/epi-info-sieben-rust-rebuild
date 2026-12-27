@@ -142,7 +142,7 @@ impl App {
 			return;
 		}
 		if for_phones(file) {
-			self.notice = Some(tr("This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Link.").into());
+			self.notice = Some(tr("This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Collect.").into());
 			return;
 		}
 		let bytes = match read(file) {

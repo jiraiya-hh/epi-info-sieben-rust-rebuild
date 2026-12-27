@@ -410,7 +410,7 @@ impl Phones {
 		ui.label(if self.tailscale() {
 			tr("Tailscale: phones that are in your Tailscale network can send from anywhere with internet, encrypted. Keep this computer on and this window receiving.")
 		} else {
-			tr("The records are not encrypted on the way. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.")
+			tr("EpiInfoSieben Collect locks its records on the way; web pages and ODK Collect do not. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.")
 		});
 	}
 
@@ -642,11 +642,11 @@ fn foot_ui(ui: &mut egui::Ui, running: bool, by_file: bool) -> Press {
 
 /// How it goes with files.
 fn file_steps(ui: &mut egui::Ui) {
-	ui.label(tr("Each phone needs two free apps: ODK Collect and EpiInfoSieben Link."));
+	ui.label(tr("Each phone needs one free app: EpiInfoSieben Collect."));
 	ui.add_space(8.0);
 	for (icon, step) in [
 		(Icon::Forms, tr("1. Save the form for phones, and send this file to them once, by any messenger. It holds no records.")),
-		(Icon::Pencil, tr("2. They open it in EpiInfoSieben Link, and fill in the form without a network.")),
+		(Icon::Pencil, tr("2. They open it in EpiInfoSieben Collect, and fill in the form without a network.")),
 		(Icon::FileLock, tr("3. They send you a locked file with their records. Only this project can open it: Share → Open a received file…")),
 		(Icon::FileCheck, tr("4. You send back a receipt, so that they know what arrived.")),
 	] {
@@ -798,7 +798,7 @@ impl App {
 				.map_err(|e| e.to_string())
 		});
 		self.notice = Some(match saved {
-			Ok(()) => tr("Saved: {file}. Send it to the phones. They open it with the app EpiInfoSieben Link.")
+			Ok(()) => tr("Saved: {file}. Send it to the phones. They open it with the app EpiInfoSieben Collect.")
 				.replace("{file}", &file.display().to_string()),
 			Err(why) => why,
 		});

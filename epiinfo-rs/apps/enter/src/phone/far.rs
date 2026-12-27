@@ -292,7 +292,8 @@ mod tests {
 		let key = Key::read(KEY).unwrap();
 		let far = Far::start(&key, Leads::Phones(address), Reach::Here).unwrap();
 		let question = vec![7u8; 300_000];
-		let answer = far.runtime.block_on(async {
+		// the phone stays on the line until the guests are counted
+		let (answer, _phone, _line) = far.runtime.block_on(async {
 			let phone = Endpoint::builder(presets::Minimal)
 				.relay_mode(RelayMode::Disabled)
 				.bind()
@@ -303,7 +304,8 @@ mod tests {
 			let line = phone.connect(base, LINE).await.unwrap();
 			let (mut send, mut recv) = line.open_bi().await.unwrap();
 			send.write_all(&question).await.unwrap();
-			recv.read_to_end(1_000_000).await.unwrap()
+			let answer = recv.read_to_end(1_000_000).await.unwrap();
+			(answer, phone, line)
 		});
 		assert_eq!(answer, question);
 		assert_eq!(far.guests(), 1);

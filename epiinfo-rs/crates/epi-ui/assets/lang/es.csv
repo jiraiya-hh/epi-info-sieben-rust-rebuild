@@ -1342,7 +1342,7 @@ Stopped. {n} records received into {form}.,Detenido. {n} registros recibidos en 
 "The address is new since last time ({old}). On each phone that has the form already: in ODK Collect, open Settings, Project Management, Reconfigure with QR code, and scan this code. Do not add a second project.","La dirección cambió desde la última vez ({old}). En cada teléfono que ya tiene el formulario: en ODK Collect, abra la configuración, la gestión del proyecto, y reconfigure con este código QR. No agregue un segundo proyecto.",review
 The code to scan,El código para escanear,review
 The form's own check code does not run on the phone,El código de verificación propio del formulario no se ejecuta en el teléfono,review
-"The records are not encrypted on the way. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.","Los registros no van cifrados. Use su propia red Wi-Fi con contraseña, o el punto de acceso de esta computadora; nunca una red pública.",review
+"EpiInfoSieben Collect locks its records on the way; web pages and ODK Collect do not. Use your own Wi-Fi with a password, or this computer's hotspot; never a public one.","EpiInfoSieben Collect protege sus registros en el camino; las páginas web y ODK Collect no. Use su propia red Wi-Fi con contraseña, o el punto de acceso de esta computadora; nunca una pública.",review
 This computer's address,Dirección de esta computadora,review
 "Type this computer's address on the Wi-Fi, like 192.168.1.5","Escriba la dirección de esta computadora en la red Wi-Fi, como 192.168.1.5",review
 What is different on the phone,Qué es diferente en el teléfono,review
@@ -1549,15 +1549,15 @@ Same Wi-Fi,La misma Wi-Fi,review
 "Far away, with a file","Lejos, con un archivo",review
 From the phone to this computer,Del teléfono a esta computadora,review
 "Far away, straight over the internet (on trial)","Lejos, directamente por internet (en prueba)",review
-Each phone needs two free apps: ODK Collect and EpiInfoSieben Link.,Cada teléfono necesita dos aplicaciones gratuitas: ODK Collect y EpiInfoSieben Link.,review
+Each phone needs one free app: EpiInfoSieben Collect.,Cada teléfono necesita una aplicación gratuita: EpiInfoSieben Collect.,review
 "1. Save the form for phones, and send this file to them once, by any messenger. It holds no records.","1. Guarde el formulario para teléfonos y envíeles este archivo una vez, por cualquier mensajería. No contiene registros.",review
-"2. They open it in EpiInfoSieben Link, and fill in the form without a network.",2. Lo abren en EpiInfoSieben Link y rellenan el formulario sin red.,review
+"2. They open it in EpiInfoSieben Collect, and fill in the form without a network.",2. Lo abren en EpiInfoSieben Collect y rellenan el formulario sin red.,review
 3. They send you a locked file with their records. Only this project can open it: Share → Open a received file…,3. Le envían un archivo cerrado con sus registros. Solo este proyecto puede abrirlo: Compartir → Abrir un archivo recibido…,review
 "4. You send back a receipt, so that they know what arrived.","4. Usted devuelve un recibo, para que sepan qué llegó.",review
 Save the form for phones…,Guardar el formulario para teléfonos…,review
 Save the form for phones,Guardar el formulario para teléfonos,review
-Saved: {file}. Send it to the phones. They open it with the app EpiInfoSieben Link.,Guardado: {file}. Envíelo a los teléfonos. Lo abren con la aplicación EpiInfoSieben Link.,review
-"This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Link.",Este es un formulario para teléfonos. Envíelo a un teléfono y ábralo allí con la aplicación EpiInfoSieben Link.,review
+Saved: {file}. Send it to the phones. They open it with the app EpiInfoSieben Collect.,Guardado: {file}. Envíelo a los teléfonos. Lo abren con la aplicación EpiInfoSieben Collect.,review
+"This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Collect.",Este es un formulario para teléfonos. Envíelo a un teléfono y ábralo allí con la aplicación EpiInfoSieben Collect.,review
 Records from the phone of {place},Registros del teléfono de {place},review
 This is the first file from this phone. Do you know the person?,Este es el primer archivo de este teléfono. ¿Conoce a la persona?,review
 Form: {form},Formulario: {form},review
