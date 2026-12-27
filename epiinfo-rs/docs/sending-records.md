@@ -179,7 +179,8 @@ The phone can be in another town, and nobody needs to be online at the same
 time. Files travel, by any messenger or by email.
 
 The phone needs two free apps: **ODK Collect**, where you fill in the form, and
-**EpiInfoSieben Link**, which makes the locked file.
+**EpiInfoSieben Link**, which makes the locked file. A single app that does both
+is ready for trying out: see [One app instead of two](#one-app-instead-of-two-on-trial).
 
 | File | From → to | When |
 |---|---|---|
@@ -252,6 +253,27 @@ receiving**, and send the code to the phones, privately. On the phone, add the
 code in EpiInfoSieben Link under **Other way: straight to a computer…**, and add
 a project with the same code in ODK Collect. Both sides must be online at the
 same time.
+
+### One app instead of two (on trial)
+
+**EpiInfoSieben Collect** is made from ODK Collect, with the locked file inside.
+The base does the same as above. Try it with made-up records first: it is new,
+and has not been used on a real phone yet.
+
+1. On the phone, download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.1.0/sieben-collect.apk)
+   and open it. Android asks if you allow this: the app is not in a store.
+2. The base sends the form, a file that ends in `.sieben`. Tap it, or tap **Open a
+   file from the base** in the app.
+3. Tap **New record**, fill in, and tap **Save** at the end. **See or correct**
+   opens it again.
+4. Tap **Send** and choose your messenger. The first time, type your name or
+   place. After Send, a record cannot be corrected on the phone.
+5. The base sends a receipt. Open it the same way. The app shows how many records
+   the base has.
+
+If an answer is missing or wrong, Send says so. Correct the record, or send the
+rest. The app can stay on the phone beside the other two; each keeps its own
+records.
 
 ## 5. A server at the base
 

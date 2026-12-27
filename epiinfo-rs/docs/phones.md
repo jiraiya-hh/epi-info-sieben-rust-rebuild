@@ -65,6 +65,9 @@ The window lists what applies to the form at hand.
 - A record without a place in the form at the base is named there, left out of
   the receipt, and stays on the phone.
 - Tried on a virtual phone with Android 11 and ODK Collect 2026.4.1.
+- On trial: [EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect), one app in the place of both. It is made
+  from ODK Collect and has Link's Rust part inside (`phone-helper`, feature
+  `inside-collect`). The files are the same, so the base sees no difference.
 
 ## Straight over the internet, with EpiInfoSieben Link (on trial)
 
