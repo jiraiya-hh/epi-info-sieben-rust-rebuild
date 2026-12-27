@@ -173,6 +173,27 @@ Enter and turn off the computer.
 The records are not encrypted on this Wi-Fi. Use your own, with a password,
 never a public one.
 
+### iPhone, iPad, or any browser
+
+There is nothing to install. The form is a web page that the base computer
+gives. The device must stay on the base's Wi-Fi, and the base must be
+receiving.
+
+1. At the computer, click **Start receiving**, then **iPhone, iPad or any
+   browser**. Another code appears.
+2. On the device, join the same Wi-Fi. Scan the code with the camera and open
+   the link.
+3. Fill in the form. Press **Send**.
+4. Wait for **The base has it**. Only then is the record saved.
+
+If the base does not answer, your answers stay on the page. Press **Send**
+again; the record is still saved only once.
+
+Send each record before you close the page. The device keeps no copy. For a day
+without a network, use an Android phone with the app.
+
+The page cannot read the GPS. Type the two numbers, or leave them empty.
+
 ## 4. Phones far away
 
 The phone can be in another town, and nobody needs to be online at the same
@@ -358,6 +379,8 @@ and the password, to type under **Open a shared project on a server
 | You see | Do this |
 |---|---|
 | The phone cannot connect on the Wi-Fi | Check that both are on the same Wi-Fi. If they are, turn on the computer's hotspot and join that. |
+| The web page does not open, or the browser warns that it is not secure | Check the Wi-Fi first. The warning is right: the records are not encrypted. On your own Wi-Fi with a password you can go on. |
+| The web page says it is **out of date** | Scan the code on the base computer again. |
 | Windows asks if Enter may use the network | Allow private networks. |
 | Enter says the address is new | On each phone, in ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | EpiInfoSieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |

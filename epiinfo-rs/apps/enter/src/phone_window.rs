@@ -32,9 +32,10 @@ pub struct Phones {
 	server: Option<PhoneServer>,
 	/// The line for phones on other networks.
 	far: Option<Far>,
-	code: Option<egui::TextureHandle>,
-	/// What the code says, to save it as a picture.
-	code_text: String,
+	/// The codes to scan while receiving: for the app, and for a browser
+	/// (not for phones far away, which the page cannot reach).
+	app_code: Option<Code>,
+	page_code: Option<Code>,
 	error: Option<String>,
 	/// Phones know another address from last time.
 	moved_from: Option<String>,
@@ -46,6 +47,20 @@ pub struct Phones {
 	notes: Vec<(bool, String)>,
 }
 
+/// A code to scan: what it says, and its picture.
+struct Code {
+	text: String,
+	picture: egui::TextureHandle,
+}
+
+impl Code {
+	fn new(ctx: &egui::Context, text: String) -> Result<Code, String> {
+		let picture = code_picture(&text)?;
+		let look = egui::TextureOptions::NEAREST;
+		Ok(Code { picture: ctx.load_texture("phone-code", picture, look), text })
+	}
+}
+
 /// Kept between days, so that a code scanned once goes on working.
 #[derive(Debug, Clone, PartialEq)]
 struct Settings {
@@ -54,6 +69,8 @@ struct Settings {
 	address: Option<String>,
 	/// Phones come from other networks, with the helper app.
 	far: bool,
+	/// The code for a browser is shown, not the one for the app.
+	browser: bool,
 	key: Key,
 }
 
@@ -87,6 +104,7 @@ impl Settings {
 			port: port.unwrap_or(PORT),
 			address: text("address"),
 			far: saved["far"].as_bool().unwrap_or(false),
+			browser: saved["browser"].as_bool().unwrap_or(false),
 			key: match text("key") {
 				Some(key) => Key::read(&key).ok_or_else(|| damaged("the key"))?,
 				None => Key::new(),
@@ -102,6 +120,7 @@ impl Settings {
 			"port": self.port,
 			"address": self.address,
 			"far": self.far,
+			"browser": self.browser,
 			"key": self.key.secret(),
 		});
 		let folder = file.parent().unwrap_or(Path::new("."));
@@ -192,8 +211,8 @@ impl Phones {
 			start_now: false,
 			server: None,
 			far: None,
-			code: None,
-			code_text: String::new(),
+			app_code: None,
+			page_code: None,
 			error: None,
 			moved_from: None,
 			received: 0,
@@ -235,18 +254,23 @@ impl Phones {
 			let to = Leads::Phones((ip, port).into());
 			self.far = Some(Far::start(&self.settings.key, to, Reach::Internet)?);
 		}
-		self.code = Some(ctx.load_texture(
-			"phone-code",
-			code_picture(&text)?,
-			egui::TextureOptions::NEAREST,
-		));
-		self.code_text = text;
+		self.app_code = Some(Code::new(ctx, text)?);
+		self.page_code = if far { None } else { Some(Code::new(ctx, server.page())?) };
 		self.moved_from = self.settings.address.replace(url.clone()).filter(|a| *a != url);
-		self.settings
-			.save(&Settings::file()?)
-			.map_err(|e| format!("The phone settings could not be saved: {e}"))?;
+		self.save_settings()?;
 		self.server = Some(server);
 		Ok(())
+	}
+
+	fn save_settings(&self) -> Result<(), String> {
+		let saved = self.settings.save(&Settings::file()?);
+		saved.map_err(|e| format!("The phone settings could not be saved: {e}"))
+	}
+
+	/// The code on screen now.
+	fn code(&self) -> Option<&Code> {
+		let page = self.page_code.as_ref().filter(|_| self.settings.browser);
+		page.or(self.app_code.as_ref())
 	}
 
 	/// What the helper needs: the key, and where this computer is now, so
@@ -274,7 +298,8 @@ impl Phones {
 	fn stop(&mut self) {
 		self.far = None;
 		self.server = None;
-		self.code = None;
+		self.app_code = None;
+		self.page_code = None;
 	}
 
 	/// Take in what phones did since the last frame; true if a record came.
@@ -328,7 +353,7 @@ impl Phones {
 
 	/// Before starting: what this does, and the address.
 	fn ready_ui(&mut self, ui: &mut egui::Ui) {
-		ui.label(tr("Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer."));
+		ui.label(tr("Android phones fill in this form with the free app ODK Collect, also without a network, and send the records to this computer later. iPhones, iPads and others fill it in as a web page, on the same Wi-Fi."));
 		ui.add_space(8.0);
 		self.ways_ui(ui);
 		ui.add_space(8.0);
@@ -432,11 +457,15 @@ impl Phones {
 
 	/// While receiving: the code, and how to go on.
 	fn running_ui(&mut self, ui: &mut egui::Ui) {
+		if self.page_code.is_some() {
+			self.app_or_page_ui(ui);
+			ui.add_space(8.0);
+		}
 		ui.horizontal_top(|ui| {
-			if let Some(code) = &self.code {
-				ui.add(egui::Image::new(code)
+			if let Some(Code { picture, .. }) = self.code() {
+				ui.add(egui::Image::new(picture)
 					.fit_to_exact_size(even_size(
-						code.size()[0],
+						picture.size()[0],
 						ui.pixels_per_point(),
 					))
 					.alt_text(tr("The code to scan")));
@@ -458,7 +487,47 @@ impl Phones {
 		self.arrivals_ui(ui);
 	}
 
+	/// Which of the two codes to show. Both work all the time.
+	fn app_or_page_ui(&mut self, ui: &mut egui::Ui) {
+		let was = self.settings.browser;
+		ui.horizontal(|ui| {
+			for (browser, words) in [
+				(false, tr("Android, with the app")),
+				(true, tr("iPhone, iPad or any browser")),
+			] {
+				ui.selectable_value(&mut self.settings.browser, browser, words);
+			}
+		});
+		if self.settings.browser != was {
+			self.error = self.save_settings().err();
+		}
+	}
+
+	/// How it goes in a browser.
+	fn page_steps(&self, ui: &mut egui::Ui) {
+		for step in [
+			if self.tailscale() {
+				tr("1. Turn on Tailscale on the device.")
+			} else {
+				tr("1. Put the device on the same Wi-Fi.")
+			},
+			tr("2. Scan this code with its camera and open the link. There is nothing to install."),
+			tr("3. Fill in the form and press Send. “The base has it” means that it is saved here."),
+		] {
+			ui.label(step);
+			ui.add_space(4.0);
+		}
+		ui.label(tr("The device keeps no copy: send each record before closing the page. For work without a network, use an Android phone with the app."));
+		ui.add_space(4.0);
+		if let Some(code) = &self.page_code {
+			ui.add(egui::Label::new(&code.text).selectable(true));
+		}
+	}
+
 	fn steps_ui(&self, ui: &mut egui::Ui) {
+		if self.page_code.is_some() && self.settings.browser {
+			return self.page_steps(ui);
+		}
 		if let Some(old) = &self.moved_from {
 			let text = tr("The address is new since last time ({old}). On each phone that has the form already: in ODK Collect, open Settings, Project Management, Reconfigure with QR code, and scan this code. Do not add a second project.")
 				.replace("{old}", old);
@@ -623,7 +692,7 @@ impl App {
 	pub(super) fn phone_item(&mut self, ui: &mut egui::Ui) {
 		let can = self.entry.as_ref().is_some_and(|e| e.parent.is_none());
 		if ui.add_enabled(can, egui::Button::new(tr("Collect with phones…")))
-			.on_hover_text(tr("Fill in this form on Android phones and receive the records over Wi-Fi"))
+			.on_hover_text(tr("Fill in this form on phones and tablets, and receive the records here"))
 			.clicked()
 		{
 			self.open_phones();
@@ -727,7 +796,8 @@ impl App {
 	/// The place for the code's picture is chosen.
 	pub(super) fn save_phone_code(&mut self, file: &Path) {
 		let Some(phones) = &self.phones else { return };
-		self.status = match save_code(&phones.code_text, file) {
+		let Some(code) = phones.code() else { return };
+		self.status = match save_code(&code.text, file) {
 			Ok(()) => tr("Saved. Whoever has this picture can send records here: share it privately.").into(),
 			Err(e) => e,
 		};
@@ -760,7 +830,7 @@ mod tests {
 		let mut first = Settings::load(&file).unwrap();
 		assert_eq!((first.port, first.login.password.len()), (PORT, 12));
 		first.address = Some("http://10.0.0.2:8085".into());
-		first.far = true;
+		(first.far, first.browser) = (true, true);
 		first.save(&file).unwrap();
 		assert_eq!(Settings::load(&file).unwrap(), first);
 	}

@@ -145,6 +145,8 @@ records first. All the steps are in
   records straight into the open project.
 - Skips, limits, checks, calculated fields, photos and GPS go with the form. The
   window says what a phone cannot do.
+- iPhones, iPads and other devices fill in the form in their browser, on the same
+  Wi-Fi, with nothing to install.
 - A record sent twice is saved once. An ID used twice, or an age out of range,
   is saved and shown to you.
 - On the same Wi-Fi the records are not encrypted: use your own, with a password.

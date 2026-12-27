@@ -36,8 +36,7 @@ impl Project {
 	) -> Result<Received, DataError> {
 		let tx = self.db.begin()?;
 		let new = !self.has_record(form, gid)?;
-		let mut renamed = Vec::new();
-		if new {
+		let renamed = if new {
 			let (who, when) = (Some(who.to_string()), Some(now_text()));
 			let info = keep::SaveInfo {
 				status: 1,
@@ -48,12 +47,14 @@ impl Project {
 				last_time: when,
 			};
 			let mut values = values.to_vec();
-			renamed = self.make_unique(form, gid, &mut values)?;
+			let renamed = self.make_unique(form, gid, &mut values)?;
 			self.insert_copy(form, gid, &info)?;
 			self.write_values(form, gid, &values)?;
+			renamed
 		} else {
 			self.add_missing_pictures(form, gid, values)?;
-		}
+			self.renamed_before(form, gid, values)?
+		};
 		tx.commit()?;
 		Ok(Received { new, renamed })
 	}
@@ -75,6 +76,33 @@ impl Project {
 			}
 			if n > 1 {
 				renamed.push((name, sent.clone(), format!("{sent}-{n}")));
+			}
+		}
+		Ok(renamed)
+	}
+
+	/// The numbers `make_unique` added when this record first came: whoever
+	/// sends it again may not have heard of them.
+	fn renamed_before(
+		&self,
+		form: &Form,
+		gid: &str,
+		values: &[(String, FieldValue)],
+	) -> Result<Vec<(String, String, String)>, DataError> {
+		let stored = self.load(form, gid)?;
+		let mut renamed = Vec::new();
+		for (name, value) in values {
+			let unique = form.field(name).is_some_and(|f| f.def.unique);
+			let here = stored.iter().find(|(n, _)| n == name).map(|(_, v)| v);
+			let (true, FieldValue::Text(sent), Some(FieldValue::Text(saved))) =
+				(unique, value, here)
+			else {
+				continue;
+			};
+			let added =
+				saved.strip_prefix(sent.as_str()).and_then(|s| s.strip_prefix('-'));
+			if added.is_some_and(|n| n.parse::<u32>().is_ok()) {
+				renamed.push((name.clone(), sent.clone(), saved.clone()));
 			}
 		}
 		Ok(renamed)
@@ -139,6 +167,9 @@ mod tests {
 			let renamed = [("CaseID".into(), "B".into(), saved.to_string())];
 			assert_eq!(other, Received { new: true, renamed: renamed.to_vec() });
 			assert_eq!(p.load(&form, gid).unwrap()[0], text(saved));
+			// sent again by someone who did not hear the first answer
+			let again = p.receive_record(&form, gid, "phone", &[text("B")]).unwrap();
+			assert_eq!(again, Received { new: false, renamed: renamed.to_vec() });
 		}
 		// a record deleted here does not come back
 		p.set_deleted(&form, "g1", true).unwrap();
