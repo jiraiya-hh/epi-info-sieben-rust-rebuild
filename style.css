@@ -66,6 +66,8 @@ h1 { font-size: clamp(2.2rem, 4.2vw, 3.2rem); line-height: 1.1; margin: 16px 0 1
 .btn.primary { background: #1F4F9A; color: #fff; border-color: transparent; }
 .btn.primary .ver { font-weight: 400; opacity: .8; font-size: .9em; }
 .btn:hover { filter: brightness(1.06); }
+.btn[hidden] { display: none; }
+.get-note { margin: 12px 0 0; color: var(--ink2); font-size: .92rem; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; margin: 20px 0 0; list-style: none; color: var(--ink2); font-size: .92rem; }
 .facts li::before { content: "✓ "; color: #3E8E41; font-weight: 700; }
 .hero-shot { margin: 0; }

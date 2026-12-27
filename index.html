@@ -43,9 +43,11 @@
     <p class="lead"><strong>Epi Info 7, rebuilt in Rust.</strong> Design forms, enter records and analyse data, offline, on Windows, macOS and Linux.</p>
     <p class="sub">Made for public-health workers: outbreak teams, clinics and district offices. It opens your Epi Info 7 projects and runs their programs.</p>
     <div class="cta">
-      <a class="btn primary" href="#download">Download <span class="ver" data-version>latest</span></a>
-      <a class="btn" href="manual.html">Read the manual</a>
+      <a class="btn primary" id="get" href="#download">Download <span class="ver" data-version>latest</span></a>
+      <a class="btn" id="all" href="#download" hidden>All downloads</a>
     </div>
+    <p class="get-note" id="get-note" hidden></p>
+    <p class="get-note">New here? <a href="manual.html">Read the manual</a>.</p>
     <ul class="facts">
       <li>Works offline</li><li>No installer needed</li><li>Free, Apache 2.0</li>
     </ul>
@@ -146,6 +148,40 @@
 </footer>
 
 <script>
+// Which computer is this? The browser says so in its user agent. Android's
+// also says Linux, and an iPad calls itself a Mac but has a touch screen.
+function thisComputer(agent, touchPoints) {
+  if (/Android|iPhone|iPad|iPod/.test(agent)) return "phone";
+  if (/Macintosh/.test(agent)) return touchPoints > 1 ? "phone" : "macos";
+  if (/Windows/.test(agent)) return "windows";
+  return /Linux/.test(agent) && !/aarch64|armv/.test(agent) ? "linux" : "";
+}
+const KINDS = {
+  windows: ["Windows", "Unzip and run"],
+  macos: ["macOS", "Apple silicon and Intel"],
+  linux: ["Linux", "x86_64"],
+};
+
+// the first button offers the file for this computer; the others stay below
+function offer(version, assets) {
+  const note = document.getElementById("get-note");
+  const kind = thisComputer(navigator.userAgent, navigator.maxTouchPoints || 0);
+  if (kind === "phone") {
+    note.textContent = "For Windows, macOS and Linux computers. Open this page there to download.";
+    note.hidden = false;
+  }
+  const file = KINDS[kind] && assets.find(x => x.name.includes(kind));
+  if (!file) return;
+  const [name, hint] = KINDS[kind];
+  const get = document.getElementById("get");
+  get.textContent = "Download for " + name;
+  get.href = file.browser_download_url;
+  note.textContent = [version, megabytes(file), hint].join(" · ");
+  note.hidden = false;
+  document.getElementById("all").hidden = false;
+}
+const megabytes = file => Math.round(file.size / 1048576) + " MB";
+
 // fill the download cards from the latest release; the links work without it
 fetch("https://api.github.com/repos/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest")
   .then(r => r.ok ? r.json() : Promise.reject())
@@ -156,8 +192,9 @@ fetch("https://api.github.com/repos/jiraiya-hh/epi-info-sieben-rust-rebuild/rele
       const a = (rel.assets || []).find(x => x.name.includes(card.dataset.asset));
       if (!a) return;
       card.href = a.browser_download_url;
-      card.querySelector("[data-size]").textContent = Math.round(a.size / 1048576) + " MB";
+      card.querySelector("[data-size]").textContent = megabytes(a);
     });
+    offer(v, rel.assets || []);
   })
   .catch(() => {});
 </script>
