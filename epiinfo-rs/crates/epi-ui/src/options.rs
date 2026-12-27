@@ -63,10 +63,11 @@ const GUIDE: &str = include_str!("../../../apps/launcher/src/guide.html");
 const COMMANDS: &str = include_str!("../../../docs/commands.html");
 /// Made from docs/manual.md by docs/build-pages.sh, with its practice files.
 const MANUAL: &str = include_str!("../../../docs/manual.html");
-const PRACTICE: [(&str, &str); 3] = [
+const PRACTICE: [(&str, &str); 4] = [
 	("oswego.csv", include_str!("../../../docs/manual/oswego.csv")),
 	("linelist.csv", include_str!("../../../docs/manual/linelist.csv")),
 	("villages.csv", include_str!("../../../docs/manual/villages.csv")),
+	("stock.csv", include_str!("../../../docs/manual/stock.csv")),
 ];
 
 /// Write the manual with its practice files, the guide and the command

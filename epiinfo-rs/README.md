@@ -33,6 +33,8 @@ phone app stay as they are.
 - **Output says how a date was read** when it could be day first or month
   first: *01/12/2026 is read day first: 1 Dec 2026.*
 - **2026-12-01 works without quotes.** It means the same on every computer.
+- **In the manual:** a stock list with one row per item, its batches and expiry
+  dates side by side, and back to one row per batch (chapter 7).
 
 EpiInfoSieben Link for phones is still 0.2.1.
 

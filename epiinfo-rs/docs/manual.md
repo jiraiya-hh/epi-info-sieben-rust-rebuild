@@ -520,6 +520,68 @@ is 7 of 1,150, or 6 per 1,000. So Riverside is the place to visit first.
 Save the program. It is the record of every repair you made, and next week it
 cleans the new file in one click.
 
+### Try it: one row per item, or one row per batch
+
+A stock list often has a row for each batch, so the same medicine comes
+several times. That is right for adding up. For a printed list you may want
+one row per medicine, with its batches side by side. Download
+[stock.csv](manual/stock.csv), four medicines in seven batches, and run this
+in the same folder:
+
+```
+READ {stock.csv}
+SORT Item Expiry
+DEFINE Batch NUMERIC
+ASSIGN Batch = GROUPROWINDEX(Item)
+WRITE REPLACE "TEXT" {batches.csv} *
+SUMMARIZE Total::SUM(Qty) TO Totals STRATAVAR=Item
+RESHAPE WIDE Expiry BY Batch ID=Item
+WRITE REPLACE "TEXT" {dates.csv} *
+READ {batches.csv}
+RESHAPE WIDE Qty BY Batch ID=Item
+RELATE Totals Item::Item
+RELATE {dates.csv} Item::Item
+WRITE REPLACE "TEXT" {items.csv} Item Total Qty_1 Expiry_1 Qty_2 Expiry_2 Qty_3 Expiry_3
+```
+
+`GROUPROWINDEX` numbers the batches of each item, the nearest expiry first.
+`RESHAPE WIDE` turns one variable at a time into columns: first the dates,
+then the quantities. `RELATE` puts them side by side.
+
+| Item | Total | Qty_1 | Expiry_1 | Qty_2 | Expiry_2 | Qty_3 | Expiry_3 |
+|---|---|---|---|---|---|---|---|
+| Amoxicillin 500 mg | 420 | 120 | 28 Feb 2027 | 300 | 31 Aug 2027 | | |
+| ORS sachet | 1694 | 14 | 31 Jan 2027 | 680 | 31 Oct 2027 | 1000 | 31 May 2028 |
+| Paracetamol 500 mg | 2500 | 2500 | 31 Mar 2028 | | | | |
+| Zinc 20 mg | 90 | 90 | 30 Apr 2027 | | | | |
+
+And back again, one row per batch:
+
+```
+READ {items.csv}
+KEEP Item Expiry_1 Expiry_2 Expiry_3
+RESHAPE LONG Expiry_1 Expiry_2 Expiry_3 TO Column Expiry ID=Item
+DEFINE Batch NUMERIC
+ASSIGN Batch = TXTTONUM(SUBSTRING(Column, 8, 3))
+WRITE REPLACE "TEXT" {dates.csv} Item Batch Expiry
+READ {items.csv}
+KEEP Item Qty_1 Qty_2 Qty_3
+RESHAPE LONG Qty_1 Qty_2 Qty_3 TO Column Qty ID=Item
+DEFINE Batch NUMERIC
+ASSIGN Batch = TXTTONUM(SUBSTRING(Column, 5, 3))
+RELATE {dates.csv} Item::Item AND Batch::Batch
+SELECT Qty <> (.) OR Expiry <> (.)
+WRITE REPLACE "TEXT" {again.csv} Item Batch Qty Expiry
+```
+
+`SUBSTRING` takes the batch number from the end of the name, and `SELECT`
+leaves out the empty places. You have the seven batches again.
+
+With your own list, look first at the highest batch number: `FREQ Batch`. If
+an item has five batches, add `Qty_4 Expiry_4 Qty_5 Expiry_5`, or they are
+left out. Keep the long list as your working file. Totals, and what expires
+soon, are easier there.
+
 ### Make groups
 
 To turn ages into groups, choose **Variables → Recode**, or type:
