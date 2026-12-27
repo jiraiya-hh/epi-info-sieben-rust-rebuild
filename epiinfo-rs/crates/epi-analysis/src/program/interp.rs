@@ -18,6 +18,7 @@ mod stats;
 mod tidy;
 mod variables;
 mod vb_format;
+mod written;
 
 pub use eval::*;
 pub(super) use functions::excel_serial_date;
@@ -249,6 +250,8 @@ pub struct Session {
 	/// SET options.
 	pub settings: Settings,
 	pub display_date_order: epi_data::DateOrder,
+	/// The dates written in the program that runs.
+	written: written::Written,
 	/// The last READ (path, form), to read again when SET PROCESS changes.
 	last_read: Option<(String, Option<String>, Option<usize>)>,
 	/// The files (or patterns) the last combining READ named.
@@ -501,6 +504,7 @@ impl Session {
 	fn run_statements(&mut self, program: &[Located]) -> Result<(), RunError> {
 		let top_level = self.depth == 0;
 		if top_level {
+			self.written = written::Written::default();
 			self.writes = program
 				.iter()
 				.filter_map(|s| match &s.stmt {
@@ -533,6 +537,7 @@ impl Session {
 					starts.push((at, s.line));
 				}
 			}
+			self.check_dates(s)?;
 			let all = self.selection();
 			if let Err(mut error) = self.exec(s, &all) {
 				RunError::check_stop()?;

@@ -457,6 +457,10 @@ dates**, unless a date in the column settles it: 25/12/2026 can only be day
 first. When there is doubt, Output says how it read them. Compare two or
 three with the source before you draw a curve.
 
+In a program, write dates as 2026-12-01: `SELECT Onset >= 2026-12-01`. It
+means the same on every computer. If you write 12/01/2026, Output says how it
+was read, and a program that mixes both orders stops.
+
 ### Try it: a messy line list
 
 Practise on invented data first: 40 patients with watery diarrhoea, typed by

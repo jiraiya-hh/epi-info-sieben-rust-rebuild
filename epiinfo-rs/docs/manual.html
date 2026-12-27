@@ -767,6 +767,10 @@ and 2 May to others. Sieben reads such a column in the order set under
 settles it: 25/12/2026 can only be day first. When there is doubt,
 Output says how it read them. Compare two or three with the source
 before you draw a curve.</p>
+<p>In a program, write dates as 2026-12-01:
+<code>SELECT Onset &gt;= 2026-12-01</code>. It means the same on every
+computer. If you write 12/01/2026, Output says how it was read, and a
+program that mixes both orders stops.</p>
 <h3 id="try-it-a-messy-line-list">Try it: a messy line list</h3>
 <p>Practise on invented data first: 40 patients with watery diarrhoea,
 typed by several people. Download <a href="linelist.csv">linelist.csv</a> and <a href="villages.csv">villages.csv</a> into one folder. It takes about 15

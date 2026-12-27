@@ -92,6 +92,53 @@ pub enum DialogKind {
 pub struct Located {
 	pub line: usize,
 	pub stmt: Stmt,
+	/// The dates written in it as 12/01/2026, whose order must be known.
+	pub dates: Vec<WrittenDate>,
+}
+
+/// 12/01/2026 in a program.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WrittenDate {
+	pub text: String,
+	/// In quotes it is a date only when this variable holds dates.
+	pub compared_with: Option<String>,
+}
+
+impl WrittenDate {
+	/// The dates among the tokens of one statement.
+	fn all(toks: &[Token]) -> Vec<WrittenDate> {
+		(0..toks.len()).filter_map(|i| WrittenDate::at(toks, i)).collect()
+	}
+
+	fn at(toks: &[Token], i: usize) -> Option<WrittenDate> {
+		let Tok::Str(text) = &toks[i].tok else { return None };
+		if text.split('/').count() != 3 {
+			return None;
+		}
+		let written =
+			|compared_with| Some(WrittenDate { text: text.clone(), compared_with });
+		// "12/01/2026" <= Onset, or Onset >= "12/01/2026"
+		let name_beside = |op: Option<usize>, name: Option<usize>| {
+			let (op, name) = (toks.get(op?)?, toks.get(name?)?);
+			match (&op.tok, &name.tok) {
+				(Tok::Op("=" | "<>" | "<" | ">" | "<=" | ">="), Tok::Ident(n)) => {
+					Some(n.clone())
+				}
+				_ => None,
+			}
+		};
+		let before = (i.checked_sub(1), i.checked_sub(2));
+		// the lexer writes a date without quotes as TXTTODATE("…")
+		if let (Some(op), Some(name)) = before {
+			let function = matches!(&toks[name].tok, Tok::Ident(n) if n.eq_ignore_ascii_case("TXTTODATE"));
+			if function && toks[op].tok == Tok::Op("(") {
+				return written(None);
+			}
+		}
+		let name = name_beside(before.0, before.1)
+			.or_else(|| name_beside(Some(i + 1), Some(i + 2)))?;
+		written(Some(name))
+	}
 }
 
 /// DEFINE's lifetime: a working variable of the current data, one value for
@@ -817,7 +864,11 @@ impl Parser {
 		self.skip_newlines();
 		while self.peek().is_some() && !stop.iter().any(|s| self.is_kw(s)) {
 			let line = self.line();
-			out.push(Located { line, stmt: self.statement()? });
+			let start = self.pos;
+			let stmt = self.statement()?;
+			let end = self.pos.min(self.toks.len());
+			let dates = WrittenDate::all(&self.toks[start..end]);
+			out.push(Located { line, stmt, dates });
 			self.skip_newlines();
 		}
 		Ok(out)

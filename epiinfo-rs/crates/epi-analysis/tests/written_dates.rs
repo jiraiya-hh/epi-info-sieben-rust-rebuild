@@ -157,3 +157,62 @@ fn an_earlier_result_among_the_files_is_pointed_out() {
 	run(&mut s, "READ {a.csv} {b.csv}");
 	assert_eq!(s.output.matches("as many records").count(), 1);
 }
+
+const SEEN: &str = "Id,Seen\n1,2026-01-12\n2,2026-06-15\n3,2026-12-01\n4,2026-12-20\n";
+
+fn error(s: &mut Session, program: &str) -> String {
+	let error = s.run(&parse(program).unwrap()).unwrap_err();
+	format!("line {}: {}", error.line, error.message)
+}
+
+#[test]
+fn a_program_with_both_date_orders_is_stopped() {
+	let (_dir, mut s) = session(&[("d.csv", SEEN)]);
+	for select in [
+		"SELECT Seen >= 12/01/2026 AND Seen <= 12/31/2026",
+		"SELECT Seen >= \"12/01/2026\" AND Seen <= \"12/31/2026\"",
+		"SELECT \"12/01/2026\" <= Seen AND \"12/31/2026\" >= Seen",
+		"SELECT Seen >= 12/01/2026\nSELECT Seen <= 12/31/2026",
+	] {
+		let e = error(&mut s, &format!("READ {{d.csv}}\n{select}"));
+		assert!(e.contains("12/01/2026 is read day first (12 Jan 2026)"), "{e}");
+		assert!(e.contains("12/31/2026 is only a date month first"), "{e}");
+	}
+	// month first, the same program has one meaning
+	s.display_date_order = DateOrder::MonthDayYear;
+	run(&mut s, "READ {d.csv}\nSELECT Seen >= 12/01/2026 AND Seen <= 12/31/2026");
+	assert_eq!(s.selected, Some(vec![false, false, true, true]));
+}
+
+#[test]
+fn output_says_how_a_date_was_read() {
+	let (_dir, mut s) = session(&[("d.csv", SEEN)]);
+	run(&mut s, "READ {d.csv}\nSELECT Seen >= 01/12/2026 AND Seen <= 31/12/2026\nFREQ Id");
+	assert_eq!(s.selected, Some(vec![false, false, true, true]));
+	assert_eq!(s.output.matches("01/12/2026 is read day first: 1 Dec 2026.").count(), 1);
+	let before = s.output.len();
+	run(&mut s, "READ {d.csv}\nSELECT Seen >= 05/05/2026 AND Seen <= 12/31/2026");
+	assert_eq!(s.selected, Some(vec![false, true, true, true]));
+	assert!(!s.output[before..].contains("is read"), "only one meaning");
+}
+
+#[test]
+fn text_that_looks_like_a_date_is_left_alone() {
+	let (_dir, mut s) = session(&[("d.csv", "Code\n12/01/2026\nx\n12/31/2026\n")]);
+	run(&mut s, "READ {d.csv}\nSELECT Code = \"12/01/2026\" OR Code = \"12/31/2026\"");
+	assert_eq!(s.selected, Some(vec![true, false, true]));
+}
+
+#[test]
+fn year_month_day_needs_no_quotes() {
+	let (_dir, mut s) = session(&[("d.csv", SEEN)]);
+	run(&mut s, "READ {d.csv}\nSELECT Seen >= 2026-12-01 AND Seen <= 2026-12-31");
+	assert_eq!(s.selected, Some(vec![false, false, true, true]));
+	assert!(!s.output.contains("is read"));
+	run(
+		&mut s,
+		"SELECT\nDEFINE D DATEFORMAT\nASSIGN D = 2026-12-01\nDEFINE N NUMERIC\nASSIGN N = 2026-1-5\n",
+	);
+	assert_eq!(shown(&s, "D")[0], "2026-12-01");
+	assert_eq!(shown(&s, "N")[0], "2020", "still a subtraction");
+}

@@ -320,10 +320,23 @@ impl Lexer<'_> {
 	}
 }
 
+/// The length of a date such as 2026-12-01 at the start. Always two digits for
+/// month and day: 2026-1-5 stays a subtraction.
+fn iso_date_len(chars: &[char]) -> Option<usize> {
+	const LEN: usize = 10;
+	let text: String = chars.iter().take(LEN).collect();
+	let written = text.len() == LEN && epi_data::Date::parse(&text)?.to_string() == text;
+	let more = |c: &char| c.is_alphanumeric() || matches!(c, '-' | '.' | '_');
+	(written && !chars.get(LEN).is_some_and(more)).then_some(LEN)
+}
+
 /// The length of a written date at the start: 1-2 digits / 1-2 digits /
 /// 4 digits (31/01/2025, 1/8/2024), not followed by a digit or a slash, so
 /// a division such as 10/2/1000 / 2 is still arithmetic only when spaced.
 fn date_literal_len(chars: &[char]) -> Option<usize> {
+	if let Some(len) = iso_date_len(chars) {
+		return Some(len);
+	}
 	let digits = |from: usize| chars[from..].iter().take_while(|c| c.is_ascii_digit()).count();
 	let a = digits(0);
 	if !(1..=2).contains(&a) || chars.get(a) != Some(&'/') {
