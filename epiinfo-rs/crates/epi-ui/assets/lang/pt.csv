@@ -1320,9 +1320,11 @@ A phone took the form,Um telefone baixou o formulário,review
 Address,Endereço,review
 Collect with phones,Coletar com telefones,review
 Collect with phones…,Coletar com telefones…,review
+Fill in this form on Android phones and receive the records over Wi-Fi,Preencher este formulário em telefones Android e receber os registros por Wi-Fi,review
 If a phone cannot connect,Se um telefone não conseguir se conectar,review
 Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: use this computer's hotspot.,Ele está na mesma rede Wi-Fi? Algumas redes de visitantes separam telefones e computadores: use o ponto de acesso deste computador.,review
 "No network was found. Connect to the Wi-Fi, or turn on this computer's hotspot, and open this window again.","Nenhuma rede foi encontrada. Conecte-se ao Wi-Fi, ou ligue o ponto de acesso deste computador, e abra esta janela de novo.",review
+"Phones fill in this form with the free app ODK Collect, also without a network. Later they send the records to this computer.","Os telefones preenchem este formulário com o aplicativo gratuito ODK Collect, também sem rede. Depois enviam os registros para este computador.",review
 phone {id},telefone {id},review
 "Each phone needs two apps: ODK Collect and EpiInfoSieben Link. The records are encrypted on the way. While a phone takes the form or sends, it and this computer both need the internet, and this window must be receiving.","Cada telefone precisa de dois aplicativos: ODK Collect e EpiInfoSieben Link. Os registros vão criptografados. Enquanto um telefone baixa o formulário ou envia, ele e este computador precisam de internet, e esta janela deve estar recebendo.",review
 "If there is no direct way, they pass, still encrypted, through a public relay of the iroh project.","Se não houver um caminho direto, eles passam, ainda criptografados, por um retransmissor público do projeto iroh.",review
@@ -1563,32 +1565,3 @@ This is the first file from this phone. Do you know the person?,Este é o primei
 Form: {form},Formulário: {form},review
 Please look at these:,"Por favor, veja estes:",review
 The form of these records is not in this project.,O formulário destes registros não está neste projeto.,review
-"Fill in this form on phones and tablets, and receive the records here","Preencher este formulário em telefones e tablets, e receber os registros aqui",review
-"Android phones fill in this form with the free app ODK Collect, also without a network, and send the records to this computer later. iPhones, iPads and others fill it in as a web page, on the same Wi-Fi.","Os telefones Android preenchem este formulário com o aplicativo gratuito ODK Collect, também sem rede, e depois enviam os registros para este computador. iPhones, iPads e outros o preenchem como página web, na mesma rede Wi-Fi.",review
-"Android, with the app","Android, com o aplicativo",review
-"iPhone, iPad or any browser","iPhone, iPad ou qualquer navegador",review
-1. Turn on Tailscale on the device.,1. Ative o Tailscale no dispositivo.,review
-1. Put the device on the same Wi-Fi.,1. Conecte o dispositivo à mesma rede Wi-Fi.,review
-2. Scan this code with its camera and open the link. There is nothing to install.,2. Leia este código com a câmera e abra o link. Não há nada para instalar.,review
-3. Fill in the form and press Send. “The base has it” means that it is saved here.,3. Preencha o formulário e toque em Enviar. “A base recebeu” significa que está salvo aqui.,review
-"The device keeps no copy: send each record before closing the page. For work without a network, use an Android phone with the app.","O dispositivo não guarda cópia: envie cada registro antes de fechar a página. Para trabalhar sem rede, use um telefone Android com o aplicativo.",review
-This page is out of date. Scan the code on the base computer again.,Esta página não é mais válida. Leia de novo o código no computador da base.,review
-Stay on this Wi-Fi and press Send before you close this page. This device keeps no copy.,Fique nesta rede Wi-Fi e toque em Enviar antes de fechar esta página. Este dispositivo não guarda cópia.,review
-needed,necessário,review
-There are more. Type a few letters to find yours.,Há mais. Digite algumas letras para encontrar a sua.,review
-First answer “{question}”.,Primeiro responda “{question}”.,review
-"This page cannot read the GPS. Type the two numbers, such as 19.675 and 97.209.","Esta página não consegue ler o GPS. Digite os dois números, como 19.675 e 97.209.",review
-This needs an answer.,Falta uma resposta.,review
-This is not a whole answer yet.,Esta resposta ainda não está completa.,review
-"Type both numbers: latitude from -90 to 90, longitude from -180 to 180.","Digite os dois números: latitude de -90 a 90, longitude de -180 a 180.",review
-This picture could not be read. Choose another one.,Não foi possível ler esta imagem. Escolha outra.,review
-"The page was loaded again. Your answers are here, but choose the photo again.","A página foi carregada de novo. Suas respostas estão aqui, mas escolha a foto outra vez.",review
-Not sent yet. Answers to look at: {n},Ainda não enviado. Respostas para rever: {n},review
-Send,Enviar,review
-Sending…,Enviando…,review
-"The base did not answer. Your answers are still here. Check the Wi-Fi, ask that the base is receiving, and press Send again. The record will not be there twice.","A base não respondeu. Suas respostas continuam aqui. Verifique o Wi-Fi, pergunte se a base está recebendo e toque em Enviar de novo. O registro não ficará duas vezes.",review
-The base did not take the record: {why}. Your answers are still here.,A base não aceitou o registro: {why}. Suas respostas continuam aqui.,review
-The base has it.,A base recebeu.,review
-Your first try had arrived already. What you changed after it is not at the base: tell them.,Seu primeiro envio já tinha chegado. O que você mudou depois não está na base: avise-os.,review
-Records sent from this page: {n},Registros enviados desta página: {n},review
-The form could not be read.,Não foi possível ler o formulário.,review

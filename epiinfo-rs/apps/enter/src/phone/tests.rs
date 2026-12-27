@@ -414,23 +414,26 @@ fn rules_that_go_in_a_circle_are_refused_not_sent() {
 	assert!(phone.left_out.iter().any(|l| l.contains("depends on itself")), "{phone:?}");
 }
 
-/// The survey, and a second page with every other kind of field.
-fn everything(p: &mut Project) {
-	survey(p);
+/// EPI_PHONE_OUT: a form with every kind of field, for ODK Validate.
+#[test]
+fn a_form_with_everything_is_whole() {
+	let dir = Place::new();
+	let (mut p, _) = project(&dir);
+	survey(&mut p);
 	p.add_page("Visit", "Page <2> & \"more\"").unwrap();
-	field(p, "Head", Label);
-	add(p, "Again", Mirror, |d| d.mirror_of = Some("CaseID".into()));
-	add(p, "Team", LegalValues, |d| {
+	field(&mut p, "Head", Label);
+	add(&mut p, "Again", Mirror, |d| d.mirror_of = Some("CaseID".into()));
+	add(&mut p, "Team", LegalValues, |d| {
 		d.repeat_last = true;
 		d.choices = (1..=30).map(|k| format!("Team {k}")).collect();
 	});
-	field(p, "Phone", Phone);
-	field(p, "Notes", Multiline);
-	field(p, "ရွာ", Text);
-	field(p, "Seen", Date);
-	rule(p, "Seen", RuleKind::Default, "SYSTEMDATE");
-	rule(p, "Seen", RuleKind::Check, "Seen <= SYSTEMDATE AND Seen >= Onset");
-	add(p, "Medicines", Grid, |d| {
+	field(&mut p, "Phone", Phone);
+	field(&mut p, "Notes", Multiline);
+	field(&mut p, "ရွာ", Text);
+	field(&mut p, "Seen", Date);
+	rule(&mut p, "Seen", RuleKind::Default, "SYSTEMDATE");
+	rule(&mut p, "Seen", RuleKind::Check, "Seen <= SYSTEMDATE AND Seen >= Onset");
+	add(&mut p, "Medicines", Grid, |d| {
 		d.grid = vec![epi_data::project::GridColumn {
 			name: "Drug".into(),
 			text: "Drug".into(),
@@ -438,14 +441,6 @@ fn everything(p: &mut Project) {
 			choices: vec![],
 		}];
 	});
-}
-
-/// EPI_PHONE_OUT: a form with every kind of field, for ODK Validate.
-#[test]
-fn a_form_with_everything_is_whole() {
-	let dir = Place::new();
-	let (mut p, _) = project(&dir);
-	everything(&mut p);
 	let (_, phone) = as_phone(&p);
 	roxmltree::Document::parse(&phone.xml).unwrap();
 	let said = phone.left_out.join("\n");
@@ -542,80 +537,6 @@ fn a_phone_signs_in_takes_the_form_and_sends() {
 	assert!(large.starts_with("HTTP/1.1 413"), "{large}");
 	drop(server);
 	assert!(std::net::TcpStream::connect(url.trim_start_matches("http://")).is_err());
-}
-
-/// A device without the app: the address with the secret word is enough, and
-/// nothing is given or taken without it.
-#[test]
-fn a_browser_gets_the_page_and_sends() {
-	use super::server::Event;
-	let dir = Place::new();
-	let (mut p, path) = project(&dir);
-	survey(&mut p);
-	let server = serve(path);
-	let (url, page) = (server.url(), server.page());
-	let at = page.strip_prefix(&url).unwrap().to_string();
-	let get = |at: &str| raw(&url, format!("GET {at} HTTP/1.1\r\n\r\n").as_bytes());
-	for whole in [at.as_str(), at.trim_end_matches('/')] {
-		let html = get(whole);
-		assert!(html.starts_with("HTTP/1.1 200") && html.contains(&at), "{html}");
-	}
-	for part in ["page.css", "rules.js", "form.js", "page.js", "words.json"] {
-		assert!(get(&format!("{at}{part}")).starts_with("HTTP/1.1 200"), "{part}");
-	}
-	assert!(get(&format!("{at}form.xml")).contains("<h:title>Visit</h:title>"));
-	assert_eq!(server.events(), [Event::FormTaken]);
-
-	let post = |at: &str, answers: &str| {
-		let xml = sent(&p, FIRST, answers);
-		let body = format!("--b\r\nContent-Disposition: form-data; name=\"xml_submission_file\"; filename=\"record.xml\"\r\n\r\n{xml}\r\n--b--\r\n");
-		let head = format!("POST {at}submission?deviceID=ab12 HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=b\r\nContent-Length: {}\r\n\r\n", body.len());
-		raw(&url, (head + &body).as_bytes())
-	};
-	let old = post("/f/000000000000/", "<Age>7</Age>");
-	assert!(old.starts_with("HTTP/1.1 404") && old.contains("out of date"), "{old}");
-	assert!(get("/f/").starts_with("HTTP/1.1 404"));
-	assert!(server.events().is_empty());
-	let refused = post(&at, "<Gone>1</Gone>");
-	assert!(refused.starts_with("HTTP/1.1 400") && refused.contains("no longer"), "{refused}");
-	assert!(!p.has_records(&p.form("Visit").unwrap()).unwrap());
-	// the time as a browser writes it, without seconds
-	let onset = "<CaseID>A1</CaseID><Onset>2026-12-24T08:30</Onset><At>14:05</At>";
-	let saved = post(&at, onset);
-	assert!(saved.starts_with("HTTP/1.1 201") && saved.contains("\"new\":true"), "{saved}");
-	assert_eq!(shown(&p, FIRST, "Onset"), "2026-12-24 08:30");
-	assert_eq!(shown(&p, FIRST, "At"), "14:05");
-	assert!(post(&at, onset).contains("\"new\":false"));
-	assert_eq!(p.records(&p.form("Visit").unwrap()).unwrap().len(), 1);
-}
-
-/// A base for a browser tried by hand, with oracle/phone/try-page.js: the
-/// page's address is written into the folder that SIEBEN_PAGE names, and the
-/// base receives until the file "stop" is there.
-#[test]
-#[ignore = "needs a browser"]
-fn the_base_for_a_browser_by_hand() {
-	use super::server::Event;
-	let dir = PathBuf::from(std::env::var("SIEBEN_PAGE").unwrap());
-	let path = dir.join("base.db");
-	let mut p = Project::create(&path, "By hand").unwrap();
-	everything(&mut p);
-	let server = serve(path);
-	std::fs::write(dir.join("address"), server.page()).unwrap();
-	while !dir.join("stop").exists() {
-		for event in server.events() {
-			let Event::Arrived(a) = event else {
-				println!("{event:?}");
-				continue;
-			};
-			let form = p.form("Visit").unwrap();
-			for f in form.fields.iter().filter(|f| f.def.kind.has_data()) {
-				println!("{}={}", f.def.name, shown(&p, &a.id, &f.def.name));
-			}
-			println!("saved {} new={} {:?}", a.id, a.new, a.problems);
-		}
-		std::thread::sleep(std::time::Duration::from_millis(50));
-	}
 }
 
 /// The clinic register: lists that narrow each other, ages worked out.

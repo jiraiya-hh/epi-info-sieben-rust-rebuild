@@ -1,10 +1,8 @@
 //! The server ODK Collect talks to: it lists the form, gives it, and takes
 //! the records. Phones sign in with a password (digest: the password itself
-//! is never sent). Browsers get the form as a page (web.rs). The records are
-//! not encrypted on the way.
+//! is never sent). The records are not encrypted on the way.
 
 use super::receive::{Arrival, Attachment, Target};
-use super::web::{self, Asked};
 use super::xform::md5_hex;
 use epi_phone::http::{escaped, message, parts, phone_id, Connection, Request};
 use std::net::{IpAddr, SocketAddr, TcpListener};
@@ -37,8 +35,6 @@ pub enum Event {
 struct Shared {
 	target: Target,
 	login: Login,
-	/// Where the page for browsers is.
-	page: String,
 	address: SocketAddr,
 	nonces: Mutex<Vec<String>>,
 	events: Mutex<Vec<Event>>,
@@ -90,7 +86,6 @@ impl Server {
 		listener.set_nonblocking(true).map_err(|e| e.to_string())?;
 		let shared = Arc::new(Shared {
 			target,
-			page: web::place(&login),
 			login,
 			address,
 			nonces: Mutex::default(),
@@ -107,11 +102,6 @@ impl Server {
 
 	pub fn url(&self) -> String {
 		format!("http://{}", self.shared.address)
-	}
-
-	/// The address of the form as a page, with its secret word.
-	pub fn page(&self) -> String {
-		self.url() + &self.shared.page
 	}
 
 	/// What happened since the last call.
@@ -173,10 +163,6 @@ impl Shared {
 				return connection.answer(None, status, words, "", "")
 			}
 		};
-		let at = request.path().to_string();
-		if let Some(asked) = web::asked(&at, &self.page) {
-			return self.serve_page(connection, request, asked);
-		}
 		let signed_in = self.signed_in(&request);
 		let body = match connection.body(&mut request, signed_in) {
 			Ok(body) => body,
@@ -201,43 +187,6 @@ impl Shared {
 			_ => (404, "Nothing here".into(), message("Nothing here")),
 		};
 		connection.answer(Some(&request), status, &words, "", &body);
-	}
-
-	/// The page for browsers, its parts, and the records it sends.
-	fn serve_page(&self, mut connection: Connection, mut request: Request, asked: Asked) {
-		const JSON: &str = "application/json";
-		let known = asked != Asked::Unknown;
-		let body = match connection.body(&mut request, known) {
-			Ok(body) => body,
-			Err((status, why)) => {
-				let said = web::refusal(why);
-				return connection.page(&request, status, JSON, &said);
-			}
-		};
-		let Asked::Part(part) = asked else {
-			// a person reads the first, an open page the second
-			let (kind, said) = match request.method.as_str() {
-				"GET" => ("text/plain", web::out_of_date().to_string()),
-				_ => (JSON, web::refusal(web::out_of_date())),
-			};
-			return connection.page(&request, 404, kind, &said);
-		};
-		let (status, kind, text) = match (request.method.as_str(), part) {
-			("POST", "submission") => match self.take(&request, &body) {
-				Ok(arrival) => (201, JSON, web::receipt(&arrival)),
-				Err(e) => (400, JSON, web::refusal(&e)),
-			},
-			("GET", "form.xml") => match self.form(true) {
-				(200, _, xml) => (200, "text/xml", xml),
-				(status, why, _) => (status, JSON, web::refusal(&why)),
-			},
-			("GET" | "HEAD", part) => match web::part(part, &self.page) {
-				Some((kind, text)) => (200, kind, text),
-				None => (404, JSON, web::refusal("Nothing here")),
-			},
-			_ => (405, JSON, web::refusal("Nothing here")),
-		};
-		connection.page(&request, status, kind, &text);
 	}
 
 	fn form_list(&self) -> (u16, String, String) {
@@ -268,26 +217,23 @@ impl Shared {
 		}
 	}
 
-	/// 201 is answered only when the record is saved: on anything else the
-	/// phone keeps it and can send it again.
+	/// Take a record. 201 is answered only when it is saved: on anything
+	/// else the phone keeps it and can send it again.
 	fn submission(&self, request: &Request, body: &[u8]) -> (u16, String, String) {
-		match self.take(request, body) {
-			Ok(_) => (201, "Created".into(), message("Saved in Epi Info Sieben")),
-			Err(e) => (400, e.clone(), message(&e)),
-		}
-	}
-
-	/// Take a record, and tell the window.
-	fn take(&self, request: &Request, body: &[u8]) -> Result<Arrival, String> {
 		let saved = {
 			let _one = held(&self.saving);
 			self.save(request, body)
 		};
-		self.tell(match &saved {
-			Ok(arrival) => Event::Arrived(arrival.clone()),
-			Err(e) => Event::Refused(e.clone()),
-		});
-		saved
+		match saved {
+			Ok(arrival) => {
+				self.tell(Event::Arrived(arrival));
+				(201, "Created".into(), message("Saved in Epi Info Sieben"))
+			}
+			Err(e) => {
+				self.tell(Event::Refused(e.clone()));
+				(400, e.clone(), message(&e))
+			}
+		}
 	}
 
 	fn save(&self, request: &Request, body: &[u8]) -> Result<Arrival, String> {

@@ -195,20 +195,6 @@ impl Connection {
 		self.write(out.as_bytes());
 	}
 
-	/// Answer a browser: a page or a part of one. It is made anew each
-	/// time, may load nothing from elsewhere, and does not tell its address.
-	pub fn page(&mut self, request: &Request, status: u16, kind: &str, body: &str) {
-		let words = if status < 300 { "OK" } else { "Refused" };
-		let mut out = format!(
-			"HTTP/1.1 {status} {words}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; base-uri 'self'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",
-			body.len()
-		);
-		if request.method != "HEAD" {
-			out.push_str(body);
-		}
-		self.write(out.as_bytes());
-	}
-
 	/// A phone that has gone cannot be told anything; it will send again.
 	fn write(&mut self, bytes: &[u8]) {
 		if let Err(e) = self.stream.write_all(bytes) {
