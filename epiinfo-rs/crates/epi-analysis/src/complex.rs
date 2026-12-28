@@ -118,7 +118,11 @@ fn build(data: &Dataset, spec: &SurveySpec) -> Result<Built, SurveyError> {
 
 /// Levels of a variable over `rows`, in Epi Info order (Yes first for
 /// yes/no and 0/1), with labels; and each row's level.
-fn levels(c: &epi_data::Column, rows: &[usize]) -> (Vec<String>, Vec<Option<usize>>) {
+fn levels(
+	c: &epi_data::Column,
+	rows: &[usize],
+	ordered: bool,
+) -> (Vec<String>, Vec<Option<usize>>) {
 	let mut lv: Vec<(Key, usize)> = Vec::new();
 	for &i in rows {
 		let k = key(&c.data, i);
@@ -126,7 +130,11 @@ fn levels(c: &epi_data::Column, rows: &[usize]) -> (Vec<String>, Vec<Option<usiz
 			lv.push((k, i));
 		}
 	}
-	lv.sort_by(|a, b| a.0.cmp(&b.0));
+	if ordered {
+		lv.sort_by(|a, b| crate::values::compare(c, &a.0, &b.0));
+	} else {
+		lv.sort_by(|a, b| a.0.cmp(&b.0));
+	}
 	if yes_first(&c.data) {
 		lv.reverse();
 	}
@@ -180,7 +188,7 @@ pub fn cs_freq(
 ) -> Result<CsFreq, SurveyError> {
 	let c = data.column(var).ok_or_else(|| SurveyError::NoSuchVariable(var.into()))?;
 	let b = build(data, spec)?;
-	let (labels, cat) = levels(c, &b.rows);
+	let (labels, cat) = levels(c, &b.rows, true);
 	let all = vec![true; b.rows.len()];
 	let rows = freq(&cat, labels.len(), &all, &b.design(), confidence);
 	Ok(CsFreq {
@@ -221,8 +229,18 @@ pub fn cs_tables(
 	let oc = data.column(outcome).ok_or_else(|| SurveyError::NoSuchVariable(outcome.into()))?;
 	let b = build(data, spec)?;
 	let d = b.design();
-	let (elabels, ex) = levels(ec, &b.rows);
-	let (olabels, out) = levels(oc, &b.rows);
+	let mut exposure_levels = levels(ec, &b.rows, true);
+	let mut outcome_levels = levels(oc, &b.rows, true);
+	// As in TABLES, keep the direction of risk comparisons.
+	if exposure_levels.0.len() == 2
+		&& outcome_levels.0.len() == 2
+		&& (ec.text_order.is_some() || oc.text_order.is_some())
+	{
+		exposure_levels = levels(ec, &b.rows, false);
+		outcome_levels = levels(oc, &b.rows, false);
+	}
+	let (elabels, ex) = exposure_levels;
+	let (olabels, out) = outcome_levels;
 	let both: Vec<bool> =
 		(0..b.rows.len()).map(|r| ex[r].is_some() && out[r].is_some()).collect();
 	let mut rows: Vec<(String, Vec<FreqRow>)> = elabels
@@ -317,7 +335,7 @@ pub fn cs_means(
 			let bc = data
 				.column(bn)
 				.ok_or_else(|| SurveyError::NoSuchVariable(bn.into()))?;
-			let (labels, g) = levels(bc, &b.rows);
+			let (labels, g) = levels(bc, &b.rows, true);
 			let ok: Vec<bool> =
 				(0..y.len()).map(|r| has_y[r] && g[r].is_some()).collect();
 			let doms: Vec<Vec<bool>> = (0..labels.len())

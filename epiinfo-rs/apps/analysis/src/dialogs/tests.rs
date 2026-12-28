@@ -33,6 +33,7 @@ fn commands_are_written_as_epi_info_reads_them() {
 	let d = Dialog::Logistic(ModelD {
 		outcome: "ILL".into(),
 		terms: vec![("VANILLA".into(), false), ("AGEGROUP".into(), true)],
+		references: Default::default(),
 		extra: "VANILLA*SEX".into(),
 		match_var: String::new(),
 		confidence: 90,
@@ -397,4 +398,29 @@ fn correlation_needs_two_numbers() {
 	assert!(d.command().is_err());
 	d.vars.push("Last".into());
 	assert_eq!(d.command().unwrap(), "CORRELATE [First value] Last");
+}
+
+#[test]
+fn reference_choices_make_model_commands() {
+	let model = ModelD {
+		outcome: "y".into(),
+		terms: vec![("Region".into(), false), ("Code".into(), true)],
+		references: [("Region".into(), "East \"A\"".into()), ("Code".into(), "2".into())]
+			.into(),
+		confidence: 95,
+		..Default::default()
+	};
+	let cox = SurvD {
+		time: "Days".into(),
+		status: "Event".into(),
+		failure: "1".into(),
+		terms: model.terms.clone(),
+		references: model.references.clone(),
+		..Default::default()
+	};
+	for dialog in [Dialog::Regress(model.clone()), Dialog::Logistic(model), Dialog::Cox(cox)] {
+		let cmd = dialog.command().unwrap();
+		assert!(cmd.contains("(Region, REF=\"East \"\"A\"\"\") (Code, REF=2)"), "{cmd}");
+		epi_analysis::program::parse(&cmd).unwrap();
+	}
 }

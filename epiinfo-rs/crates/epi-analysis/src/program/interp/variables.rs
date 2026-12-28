@@ -140,7 +140,16 @@ impl Session {
 			})
 			.map_err(&fail)?);
 		}
+		let copy = match &expr {
+			Expr::Var(source) if d.column(name).is_none() => {
+				d.column(source).and_then(|c| c.text_order.clone())
+			}
+			_ => None,
+		};
 		self.store(name, vals).map_err(fail)?;
+		if copy.is_some() {
+			self.set_text_order(name, copy);
+		}
 		let more = notes.len().saturating_sub(10);
 		for message in notes.iter().take(10) {
 			self.say(format!("{name}: {message}\n"));
@@ -209,6 +218,7 @@ impl Session {
 		from: &str,
 		to: &str,
 		rules: &[(RecodeFrom, Expr)],
+		ordered: bool,
 	) -> Result<(), RunError> {
 		let fail = |message: String| RunError { line, message };
 		let d = self.data(line)?;
@@ -217,6 +227,7 @@ impl Session {
 			.ok_or_else(|| fail(format!("there is no variable called \"{from}\"")))?;
 		let sel = self.selection();
 		let same = from.eq_ignore_ascii_case(to);
+		let mut groups = ordered.then(|| vec![Vec::<String>::new(); rules.len() + 1]);
 		let mut vals: Vec<Option<Val>> = vec![None; d.rows()];
 		for i in 0..d.rows() {
 			if !(sel[i] && mask[i]) {
@@ -224,43 +235,33 @@ impl Session {
 			}
 			let v = value_of(&col.data, i);
 			let mut out = None;
-			for (lhs, rhs) in rules {
-				let hit = match lhs {
-					RecodeFrom::Else => !matches!(v, Val::Missing),
-					RecodeFrom::Value(e) => {
-						equal(&v, &eval(e, d, i).map_err(&fail)?)
-							.unwrap_or(false)
-					}
-					RecodeFrom::Range(lo, hi) => {
-						let ge = match lo {
-							Some(e) => compare(
-								&v,
-								&eval(e, d, i).map_err(&fail)?,
-							)
-							.is_some_and(|o| o.is_ge()),
-							None => !matches!(v, Val::Missing),
-						};
-						let le = match hi {
-							Some(e) => compare(
-								&v,
-								&eval(e, d, i).map_err(&fail)?,
-							)
-							.is_some_and(|o| o.is_le()),
-							None => !matches!(v, Val::Missing),
-						};
-						ge && le
-					}
-				};
-				if hit {
-					out = Some(eval(rhs, d, i).map_err(&fail)?);
-					break;
+			for (index, (lhs, rhs)) in rules.iter().enumerate() {
+				if !rule_matches(lhs, &v, d, i).map_err(fail)? {
+					continue;
 				}
+				let value = eval(rhs, d, i).map_err(fail)?;
+				if let Some(groups) = &mut groups {
+					note_group(groups, rules, index, &value);
+				}
+				out = Some(value);
+				break;
 			}
 			// Unmatched values stay as they were when recoding in place.
 			vals[i] = Some(out.unwrap_or(if same { v } else { Val::Missing }));
 		}
 		self.store(to, vals).map_err(fail)?;
+		self.set_text_order(to, groups.map(|g| rule_order(rules, g)));
 		Ok(())
+	}
+
+	fn set_text_order(&mut self, name: &str, order: Option<Vec<String>>) {
+		let data = self.data.as_mut().expect("store checked the dataset");
+		if let Some(c) = data.columns.iter_mut().find(|c| c.name.eq_ignore_ascii_case(name))
+		{
+			if matches!(c.data, ColumnData::Text(_)) {
+				c.text_order = order;
+			}
+		}
 	}
 
 	/// Hide command (one arm of `exec`).
@@ -414,11 +415,14 @@ impl Session {
 				.map_or(epi_data::Kind::Text, val_kind),
 		};
 		let data = build(kind, &merged).map_err(|e| format!("\"{name}\": {e}"))?;
-		let (labels, prompt) = existing.map(|c| (c.labels, c.prompt)).unwrap_or_default();
+		let (labels, prompt, text_order) =
+			existing.map(|c| (c.labels, c.prompt, c.text_order)).unwrap_or_default();
+		let text_order = text_order.filter(|_| matches!(data, ColumnData::Text(_)));
 		d.set_column(Column {
 			name: name.to_string(),
 			data,
 			labels,
+			text_order,
 			prompt,
 			dates: None,
 			repeats: None,
@@ -656,4 +660,51 @@ pub(super) fn build(kind: epi_data::Kind, vals: &[Val]) -> Result<ColumnData, St
 				.collect(),
 		),
 	})
+}
+
+fn rule_matches(lhs: &RecodeFrom, v: &Val, d: &Dataset, i: usize) -> Result<bool, String> {
+	Ok(match lhs {
+		RecodeFrom::Else => !matches!(v, Val::Missing),
+		RecodeFrom::Value(e) => equal(v, &eval(e, d, i)?).unwrap_or(false),
+		RecodeFrom::Range(lo, hi) => {
+			let ge = match lo {
+				Some(e) => compare(v, &eval(e, d, i)?).is_some_and(|o| o.is_ge()),
+				None => !matches!(v, Val::Missing),
+			};
+			let le = match hi {
+				Some(e) => compare(v, &eval(e, d, i)?).is_some_and(|o| o.is_le()),
+				None => !matches!(v, Val::Missing),
+			};
+			ge && le
+		}
+	})
+}
+
+/// The place of a rule's new value in the order: as written, ELSE last.
+fn rule_place(rules: &[(RecodeFrom, Expr)], index: usize) -> usize {
+	if matches!(rules[index].0, RecodeFrom::Else) {
+		rules.len()
+	} else {
+		index
+	}
+}
+
+/// Remember a text value that rule `index` made.
+fn note_group(groups: &mut [Vec<String>], rules: &[(RecodeFrom, Expr)], index: usize, value: &Val) {
+	let Val::Text(name) = value else { return };
+	let group = &mut groups[rule_place(rules, index)];
+	if !group.contains(name) {
+		group.push(name.clone());
+	}
+}
+
+// A literal keeps its place even if no record matched it on this run.
+fn rule_order(rules: &[(RecodeFrom, Expr)], mut groups: Vec<Vec<String>>) -> Vec<String> {
+	for (i, (_, rhs)) in rules.iter().enumerate() {
+		if let Expr::Str(name) = rhs {
+			groups[rule_place(rules, i)].push(name.clone());
+		}
+	}
+	let mut seen = std::collections::HashSet::new();
+	groups.into_iter().flatten().filter(|name| seen.insert(name.clone())).collect()
 }

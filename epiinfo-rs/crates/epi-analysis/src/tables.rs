@@ -56,7 +56,7 @@ impl std::fmt::Display for TablesError {
 impl std::error::Error for TablesError {}
 
 /// Distinct values of a column among `rows`, in table order, with labels.
-fn levels(data: &Dataset, var: &str, rows: &[usize], descending: bool) -> Vec<(Key, String)> {
+fn levels(data: &Dataset, var: &str, rows: &[usize]) -> Vec<(Key, String)> {
 	let col = data.column(var).expect("checked");
 	let mut out: Vec<(Key, String)> = Vec::new();
 	for (n, &i) in rows.iter().enumerate() {
@@ -68,10 +68,7 @@ fn levels(data: &Dataset, var: &str, rows: &[usize], descending: bool) -> Vec<(K
 			out.push((k, col.label(i).unwrap_or_default()));
 		}
 	}
-	out.sort_by(|a, b| a.0.cmp(&b.0));
-	if descending {
-		out.reverse();
-	}
+	out.sort_by(|a, b| crate::values::compare(col, &a.0, &b.0));
 	out
 }
 
@@ -121,22 +118,21 @@ fn table_levels(
 	outcome: &str,
 	complete: &[usize],
 ) -> (Levels, Levels) {
-	let e_asc = levels(data, exposure, complete, false);
-	let o_asc = levels(data, outcome, complete, false);
+	let mut e_asc = levels(data, exposure, complete);
+	let mut o_asc = levels(data, outcome, complete);
 	let two_by_two = e_asc.len() == 2 && o_asc.len() == 2;
-	let ecol = &data.column(exposure).expect("checked").data;
-	let ocol = &data.column(outcome).expect("checked").data;
-	let e = if two_by_two && yes_first(ecol) {
-		levels(data, exposure, complete, true)
-	} else {
-		e_asc
-	};
-	let o = if two_by_two && yes_first(ocol) {
-		levels(data, outcome, complete, true)
-	} else {
-		o_asc
-	};
-	(e, o)
+	// Changing either axis of a 2 by 2 table can reverse a risk or odds ratio.
+	if two_by_two {
+		e_asc.sort_by(|a, b| a.0.cmp(&b.0));
+		o_asc.sort_by(|a, b| a.0.cmp(&b.0));
+	}
+	if two_by_two && yes_first(&data.column(exposure).expect("checked").data) {
+		e_asc.reverse();
+	}
+	if two_by_two && yes_first(&data.column(outcome).expect("checked").data) {
+		o_asc.reverse();
+	}
+	(e_asc, o_asc)
 }
 
 fn count(
@@ -206,7 +202,7 @@ pub fn crosstab_strata(
 		is_complete[i] = true;
 	}
 	let mut strata = Vec::new();
-	for (sk, label) in levels(data, strata_var, &with_stratum, false) {
+	for (sk, label) in levels(data, strata_var, &with_stratum) {
 		if cancel::requested() {
 			return Err(TablesError::Stopped);
 		}

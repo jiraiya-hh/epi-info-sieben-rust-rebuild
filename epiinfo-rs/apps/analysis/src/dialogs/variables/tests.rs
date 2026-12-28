@@ -93,7 +93,7 @@ fn dialogs_write_the_commands_users_type() {
 			other: String::new(),
 			..Default::default()
 		})),
-		Ok("RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND".into())
+		Ok("RECODE Age TO AgeGroup ORDER=ON\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND".into())
 	);
 	assert_eq!(
 		cmd(VarDialog::Delete(Delete {
@@ -232,7 +232,7 @@ fn coded_vars() -> Vars {
 			Column::new("Flag", YesNo(vec![Some(true), Some(false), None])),
 		],
 	};
-	crate::vars_of(&data)
+	crate::vars_of(&data, &vec![true; data.rows()])
 }
 
 #[test]
@@ -252,7 +252,8 @@ fn recode_names_all_values_and_keeps_one_type() {
 		form.names[0].name = first.into();
 		form.names[1].name = second.into();
 		let cmd = form.command(&[]).unwrap();
-		assert_eq!(cmd, format!("RECODE {source} TO {source}Name\n  {rules}\nEND"));
+		let order = if rules.contains("= \"") { " ORDER=ON" } else { "" };
+		assert_eq!(cmd, format!("RECODE {source} TO {source}Name{order}\n  {rules}\nEND"));
 		epi_analysis::program::parse(&cmd).unwrap();
 	}
 }
@@ -281,14 +282,27 @@ fn recode_keeps_ranges_for_many_or_labelled_numbers() {
 		)],
 	};
 	let mut form = Recode { source: "Score".into(), ..Default::default() };
-	form.change_source(&crate::vars_of(&scores(13)));
+	form.change_source(&crate::vars_of(&scores(13), &[true; 13]));
 	assert_eq!(form.result, "ScoreGroup");
 	assert!(form.names.is_empty());
 	let mut data = scores(12);
-	form.change_source(&crate::vars_of(&data));
+	form.change_source(&crate::vars_of(&data, &vec![true; data.rows()]));
 	assert_eq!(form.result, "ScoreName");
 	assert_eq!(form.names.len(), 12);
 	data.columns[0].labels = Some(ValueLabels(vec![("1".into(), "One".into())]));
-	form.change_source(&crate::vars_of(&data));
+	form.change_source(&crate::vars_of(&data, &vec![true; data.rows()]));
 	assert!(form.names.is_empty());
+}
+
+#[test]
+fn groups_to_compare_with_come_from_the_selected_records() {
+	use epi_data::{Column, ColumnData, Dataset};
+	let values = ["Low", "Middle", "High"].map(|v| Some(v.to_string()));
+	let mut column = Column::new("Level", ColumnData::Text(values.to_vec()));
+	column.text_order = Some(vec!["Low".into(), "Middle".into(), "High".into()]);
+	let data = Dataset { columns: vec![column] };
+	let all = crate::vars_of(&data, &[true; 3]);
+	assert_eq!(all.groups["Level"], ["Low", "Middle", "High"]);
+	let some = crate::vars_of(&data, &[false, true, true]);
+	assert_eq!(some.groups["Level"], ["Middle", "High"]);
 }

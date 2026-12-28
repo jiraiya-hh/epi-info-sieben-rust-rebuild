@@ -12,9 +12,10 @@ pub(super) fn value_of(c: &ColumnData, i: usize) -> Val {
 	}
 }
 
-pub(super) fn order_key(c: &ColumnData, a: usize, b: usize) -> std::cmp::Ordering {
+pub(super) fn order_key(c: &Column, a: usize, b: usize) -> std::cmp::Ordering {
 	use std::cmp::Ordering::*;
-	match (value_of(c, a), value_of(c, b)) {
+	match (value_of(&c.data, a), value_of(&c.data, b)) {
+		(Val::Text(x), Val::Text(y)) if c.text_order.is_some() => c.compare_text(&x, &y),
 		(Val::Missing, Val::Missing) => Equal,
 		(Val::Missing, _) => Less,
 		(_, Val::Missing) => Greater,

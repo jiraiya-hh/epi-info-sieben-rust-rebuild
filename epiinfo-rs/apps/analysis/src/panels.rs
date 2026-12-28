@@ -44,7 +44,7 @@ impl App {
 						data.rows(),
 						data.columns.len()
 					);
-					(vars_of(data), status, preview)
+					(vars_of(data, &vec![true; data.rows()]), status, preview)
 				})
 				.map_err(|e| format!("Could not read it: {e}"));
 			let _ = tx.send(preview);
@@ -255,12 +255,25 @@ pub(super) fn first_values(c: &epi_data::Column, rows: usize) -> Vec<String> {
 	v
 }
 
-/// Variables and their first distinct values, for the dialogs.
-pub(super) fn vars_of(d: &epi_data::Dataset) -> Vars {
+/// Variables and their first distinct values, for the dialogs. The groups to
+/// compare with come from the `selected` records only, as in the model.
+pub(super) fn vars_of(d: &epi_data::Dataset, selected: &[bool]) -> Vars {
+	let rows: Vec<usize> = (0..d.rows()).filter(|&i| selected[i]).collect();
 	let mut vars = Vars::default();
 	for c in &d.columns {
 		vars.list.push(variable_of(c));
 		vars.values.push((c.name.clone(), first_values(c, d.rows())));
+		if matches!(c.data, epi_data::ColumnData::Text(_) | epi_data::ColumnData::Number(_))
+		{
+			let groups = epi_analysis::model::comparison_groups(
+				c,
+				&rows,
+				dialogs::MOST_VALUES,
+			);
+			if groups.len() >= 2 {
+				vars.groups.insert(c.name.clone(), groups);
+			}
+		}
 		if let Some(codes) = epi_analysis::codes::values(c) {
 			let codes = codes.iter().map(ToString::to_string).collect();
 			vars.codes.insert(c.name.clone(), codes);
@@ -300,7 +313,11 @@ fn recode_values(c: &epi_data::Column) -> Option<Vec<String>> {
 					return None;
 				}
 			}
-			values.sort();
+			if c.text_order.is_some() {
+				values.sort_by(|a, b| c.compare_text(a, b));
+			} else {
+				values.sort();
+			}
 		}
 		_ => return None,
 	}

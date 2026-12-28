@@ -77,8 +77,10 @@ pub fn summarize(
 	if let Some(group) = group {
 		let mut sorted: Vec<_> =
 			overall.iter().map(|&row| (key(&group.data, row), row)).collect();
-		sorted.sort_by(|a, b| a.0.cmp(&b.0));
-		for rows in sorted.chunk_by(|a, b| a.0.cmp(&b.0).is_eq()) {
+		sorted.sort_by(|a, b| crate::values::compare(group, &a.0, &b.0));
+		for rows in
+			sorted.chunk_by(|a, b| crate::values::compare(group, &a.0, &b.0).is_eq())
+		{
 			columns.push(group.label_in(rows[0].1, order).unwrap_or_default());
 			indices.push(rows.iter().map(|(_, row)| *row).collect::<Vec<_>>());
 		}
@@ -169,10 +171,10 @@ fn category_counts(col: &Column, indices: &[Vec<usize>]) -> Vec<(String, Vec<u64
 		}
 	}
 	let mut counts: Vec<_> = counts.into_iter().collect();
-	// Keep label order for text and Yes/No, but order numeric codes by stored value.
-	if col.data.kind() == Kind::Number {
+	// Ordinary text and Yes/No keep their previous label order.
+	if col.data.kind() == Kind::Number || col.text_order.is_some() {
 		counts.sort_by(|(_, (a, _)), (_, (b, _))| {
-			key(&col.data, *a).cmp(&key(&col.data, *b))
+			crate::values::compare(col, &key(&col.data, *a), &key(&col.data, *b))
 		});
 	}
 	counts.into_iter().map(|((label, _), (_, counts))| (label, counts)).collect()

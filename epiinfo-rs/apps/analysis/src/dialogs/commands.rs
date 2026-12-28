@@ -74,12 +74,19 @@ pub(super) fn means_command(d: &MeansD) -> Result<String, String> {
 	Ok(format!("{base}{strata}{}{checks}", d.survey.options()))
 }
 
+fn model_term(name: &str, cat: bool, refs: &References) -> String {
+	epi_analysis::model::ModelVar {
+		name: name.into(),
+		discrete: cat,
+		reference: refs.get(name).cloned(),
+	}
+	.command()
+}
+
 pub(super) fn model_command(cmd: &str, d: &ModelD) -> Result<String, String> {
 	need(&d.outcome, "the outcome")?;
 	let mut terms: Vec<String> =
-		d.terms.iter()
-			.map(|(v, cat)| if *cat { format!("({})", q(v)) } else { q(v) })
-			.collect();
+		d.terms.iter().map(|(v, cat)| model_term(v, *cat, &d.references)).collect();
 	terms.extend(d.extra.split_whitespace().map(str::to_string));
 	if terms.is_empty() {
 		return Err("choose at least one term".into());
@@ -128,7 +135,7 @@ pub(super) fn cox_command(d: &SurvD) -> Result<String, String> {
 	if d.terms.is_empty() && d.extended.is_empty() {
 		return Err("choose at least one term".into());
 	}
-	let var = |v: &str, cat: bool| if cat { format!("({})", q(v)) } else { q(v) };
+	let var = |v: &str, cat: bool| model_term(v, cat, &d.references);
 	let mut terms: Vec<String> = d.terms.iter().map(|(v, cat)| var(v, *cat)).collect();
 	terms.extend(d.extended.iter().map(|(v, cat, f)| format!("{} :{f}:", var(v, *cat))));
 	let w = if d.weight.is_empty() {

@@ -165,6 +165,7 @@ pub(super) fn terms(
 	ui: &mut egui::Ui,
 	id: &str,
 	chosen: &mut Vec<(String, bool)>,
+	references: &mut References,
 	vars: &Vars,
 	exclude: &str,
 ) {
@@ -216,7 +217,7 @@ pub(super) fn terms(
 		ui,
 		|ui| {
 			egui::Grid::new(format!("{id}-grid"))
-				.num_columns(2)
+				.num_columns(3)
 				.max_col_width(300.0)
 				.show(ui, |ui| {
 					ui.style_mut().wrap_mode =
@@ -225,40 +226,72 @@ pub(super) fn terms(
 						.iter()
 						.filter(|v| v.name != exclude && v.matches(&find))
 					{
-						let n = &var.name;
-						let pos = chosen.iter().position(|(c, _)| c == n);
-						let mut on = pos.is_some();
-						if prompt_hover(
-							ui.checkbox(&mut on, var.label(ui)),
-							var.prompt.as_deref(),
-						)
-						.changed()
-						{
-							toggle(
-								chosen,
-								on,
-								n,
-								names,
-								|| (n.clone(), false),
-								|(c, _)| c.as_str(),
-							);
-						}
-						if let Some(i) =
-							chosen.iter().position(|(c, _)| c == n)
-						{
-							ui.checkbox(&mut chosen[i].1, tr("categories"))
-							.on_hover_text(tr(
-							"Treat this number as categories: (VAR)",
-						));
-						} else {
-							ui.label("");
-						}
+						term_row(ui, var, names, chosen, references, vars);
 						ui.end_row();
 					}
 				});
 		},
 	);
 	ask_about_codes(ui, chosen, vars);
+}
+
+fn term_row(
+	ui: &mut egui::Ui,
+	var: &Variable,
+	names: &[&Variable],
+	chosen: &mut Vec<(String, bool)>,
+	refs: &mut References,
+	vars: &Vars,
+) {
+	let name = &var.name;
+	let mut on = chosen.iter().any(|(v, _)| v == name);
+	if prompt_hover(ui.checkbox(&mut on, var.label(ui)), var.prompt.as_deref()).changed() {
+		toggle(chosen, on, name, names, || (name.clone(), false), |(v, _)| v.as_str());
+	}
+	let Some((_, cat)) = chosen.iter_mut().find(|(v, _)| v == name) else {
+		refs.remove(name);
+		ui.label("");
+		ui.label("");
+		return;
+	};
+	// text is always groups, so there is nothing to ask
+	let text = var.kind == "text";
+	if text {
+		ui.label("");
+	} else {
+		ui.checkbox(cat, tr("categories"))
+			.on_hover_text(tr("Treat this number as categories: (VAR)"));
+	}
+	let eligible = text || (*cat && numeric(var.kind));
+	let Some(groups) =
+		vars.groups.get(name).filter(|g| eligible && (2..=MOST_VALUES).contains(&g.len()))
+	else {
+		refs.remove(name);
+		ui.label("");
+		return;
+	};
+	ui.horizontal(|ui| {
+		ui.label(tr("Compare with"));
+		let mut selected = refs.get(name).unwrap_or(&groups[0]).clone();
+		egui::ComboBox::from_id_salt(("reference", name))
+			.width(135.)
+			.truncate()
+			.selected_text(&selected)
+			.show_ui(ui, |ui| {
+				for group in groups {
+					ui.selectable_value(
+						&mut selected,
+						group.clone(),
+						group.as_str(),
+					);
+				}
+			});
+		if selected == groups[0] {
+			refs.remove(name);
+		} else {
+			refs.insert(name.clone(), selected);
+		}
+	});
 }
 
 /// Ask about ticked numbers that look like codes. The user decides: ticking

@@ -19,6 +19,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `CLEANTEXT x TO y` | `stringr::str_squish()` with `dplyr::recode()` | Gives each word one spelling and applies your corrections. |
 | `DEFINE` + `ASSIGN` | `dplyr::mutate()` | Define a variable and fill it with a calculation. |
 | `RECODE` | `dplyr::case_when()` / `cut()` | Assign new values using rules or ranges. |
+| `RECODE … ORDER=ON` and `(Region, REF="East")` | `factor()` and `relevel()` | Keep text groups in rule order and pick the comparison group. |
 | `SELECT` | `dplyr::filter()` | Use only records that meet a condition. |
 | `SORT` | `dplyr::arrange()` | Set the record order. |
 | `KEEP` / `DROP` | `dplyr::select()` | Keep or remove variables from the working data. |

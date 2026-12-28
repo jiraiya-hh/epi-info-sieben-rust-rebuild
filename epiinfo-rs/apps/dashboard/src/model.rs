@@ -314,20 +314,7 @@ pub fn names_in(text: &str) -> Vec<String> {
 /// Regression terms as typed: AGE (GROUP) VANILLA*SEX.
 fn terms_text(terms: &[epi_analysis::TermSpec]) -> String {
 	terms.iter()
-		.map(|t| {
-			t.vars.iter()
-				.map(
-					|(v, cat)| {
-						if *cat {
-							format!("({})", name_ref(v))
-						} else {
-							name_ref(v)
-						}
-					},
-				)
-				.collect::<Vec<_>>()
-				.join("*")
-		})
+		.map(|t| t.vars.iter().map(|v| v.command()).collect::<Vec<_>>().join("*"))
 		.collect::<Vec<_>>()
 		.join(" ")
 }

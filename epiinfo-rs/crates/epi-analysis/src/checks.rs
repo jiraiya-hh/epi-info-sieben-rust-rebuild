@@ -166,9 +166,10 @@ impl Model<'_> {
 
 	/// The variable of a term that is one variable alone, as the data names it.
 	fn single(&self, term: &TermSpec) -> Option<(&epi_data::Column, bool)> {
-		let [(name, discrete)] = &term.vars[..] else { return None };
-		let column = self.data.column(name)?;
-		Some((column, is_categorical(column, &self.d.rows, *discrete)))
+		let [var] = &term.vars[..] else { return None };
+		let column = self.data.column(&var.name)?;
+		let discrete = var.grouped(self.terms);
+		Some((column, is_categorical(column, &self.d.rows, discrete)))
 	}
 
 	/// Each term tested given the others. In a model with products a main
@@ -227,7 +228,7 @@ impl Model<'_> {
 
 	fn holds_product(&self, a: &str, b: &str) -> bool {
 		let holds = |t: &TermSpec, name: &str| {
-			t.vars.iter().any(|(v, _)| v.eq_ignore_ascii_case(name))
+			t.vars.iter().any(|v| v.name.eq_ignore_ascii_case(name))
 		};
 		self.terms.iter().any(|t| holds(t, a) && holds(t, b))
 	}
@@ -256,7 +257,8 @@ impl Model<'_> {
 				.collect();
 			let found = checks::adjusted_means(self.y, &self.d.x, &rows, confidence);
 			let Some((means, pairs)) = found else { continue };
-			let levels = level_names(column, &self.d.rows)?;
+			let reference = crate::model::reference(self.terms, &column.name)?;
+			let levels = level_names(column, &self.d.rows, reference)?;
 			out.push(Adjusted { variable: column.name.clone(), levels, means, pairs });
 		}
 		Ok(out)

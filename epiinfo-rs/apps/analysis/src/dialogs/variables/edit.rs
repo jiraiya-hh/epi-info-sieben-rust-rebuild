@@ -306,14 +306,11 @@ impl CommandForm for Recode {
 		let source = need(source, "Choose a variable")?;
 		let result = need(result, "Type a name for the new variable")?;
 		if !names.is_empty() {
-			let rules = name_rules(names)?;
-			return Ok(format!(
-				"RECODE {} TO {}\n{rules}\nEND",
-				q(&source),
-				q(&result)
-			));
+			let (rules, text) = name_rules(names)?;
+			return Ok(recode_command(&source, &result, &rules, text));
 		}
 		let mut lines = Vec::new();
+		let mut text = false;
 		for [from, to, value] in rows {
 			let (from, to, value) = (from.trim(), to.trim(), value.trim());
 			if from.is_empty() && to.is_empty() && value.is_empty() {
@@ -336,15 +333,19 @@ impl CommandForm for Recode {
 					recode_bound(to, "HIVALUE")
 				)
 			};
-			lines.push(format!("  {range} = {}", recode_value(value)));
+			let value = recode_value(value);
+			text |= value.starts_with('"');
+			lines.push(format!("  {range} = {value}"));
 		}
 		if lines.is_empty() {
 			return Err(tr("Fill in at least one row").into());
 		}
 		if !other.trim().is_empty() {
-			lines.push(format!("  ELSE = {}", recode_value(other.trim())));
+			let value = recode_value(other.trim());
+			text |= value.starts_with('"');
+			lines.push(format!("  ELSE = {value}"));
 		}
-		Ok(format!("RECODE {} TO {}\n{}\nEND", q(&source), q(&result), lines.join("\n")))
+		Ok(recode_command(&source, &result, &lines.join("\n"), text))
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
@@ -365,10 +366,18 @@ impl CommandForm for Recode {
 		} else {
 			self.name_values(ui, chosen);
 		}
+		if self.command(&[]).is_ok_and(|c| c.contains(" ORDER=ON")) {
+			hint(ui, "Tables and graphs keep this order.");
+		}
 		ui.label(tr("New variable"));
 		ui.text_edit_singleline(&mut self.result);
 		ui.end_row();
 	}
+}
+
+fn recode_command(source: &str, result: &str, rules: &str, text: bool) -> String {
+	let order = if text { " ORDER=ON" } else { "" };
+	format!("RECODE {} TO {}{order}\n{rules}\nEND", q(source), q(result))
 }
 
 /// One value of the variable, and the name typed for it.
@@ -387,7 +396,7 @@ fn quote_value(value: &str) -> String {
 /// One line of RECODE for each value. A value without a name keeps its own, so
 /// that none turns into missing. The new variable holds numbers only when every
 /// name is a number.
-fn name_rules(names: &[ValueName]) -> Result<String, String> {
+fn name_rules(names: &[ValueName]) -> Result<(String, bool), String> {
 	if names.iter().all(|row| row.name.trim().is_empty()) {
 		return Err(tr("Type at least one name.").into());
 	}
@@ -417,7 +426,7 @@ fn name_rules(names: &[ValueName]) -> Result<String, String> {
 		};
 		rules.push(format!("  {} = {value}", row.literal));
 	}
-	Ok(rules.join("\n"))
+	Ok((rules.join("\n"), numbers.is_none()))
 }
 
 impl Recode {

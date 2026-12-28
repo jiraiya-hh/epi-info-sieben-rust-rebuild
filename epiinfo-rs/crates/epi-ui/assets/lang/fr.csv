@@ -1619,3 +1619,5 @@ Name each value,Nommez chaque valeur,review
 Type at least one name.,Saisissez au moins un nom.,review
 Recode needs each value on one line.,"Pour recoder, chaque valeur doit tenir sur une ligne.",review
 Leave a box empty to keep its value. Use the same name twice to join values.,Laissez une case vide pour garder sa valeur. Répétez le même nom pour regrouper des valeurs.,review
+Compare with,Comparer à,review
+Tables and graphs keep this order.,Les tableaux et les graphiques gardent cet ordre.,review

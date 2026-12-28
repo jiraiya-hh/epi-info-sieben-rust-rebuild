@@ -128,7 +128,7 @@ fn split(
 			levels.push((k, i));
 		}
 	}
-	levels.sort_by(|a, b| a.0.cmp(&b.0));
+	levels.sort_by(|a, b| crate::values::compare(c, &a.0, &b.0));
 	// Yes/No (and 0/1): Yes first, as in TABLES
 	if crate::values::yes_first(&c.data) {
 		levels.reverse();
@@ -419,7 +419,7 @@ pub fn columns(
 				levels.push((k, i));
 			}
 		}
-		levels.sort_by(|a, b| a.0.cmp(&b.0));
+		levels.sort_by(|a, b| crate::values::compare(c, &a.0, &b.0));
 		if crate::values::yes_first(&c.data) {
 			levels.reverse();
 		}
@@ -527,7 +527,7 @@ fn box_group(name: String, mut values: Vec<f64>) -> epi_graph::BoxGroup {
 
 /// The values of a number by group (all under the variable's own name
 /// without `by`), and how many records miss either.
-type Samples = std::collections::BTreeMap<String, Vec<f64>>;
+type Samples = Vec<(String, Vec<f64>)>;
 
 fn samples(data: &Dataset, var: &str, by: Option<&str>) -> Result<(Samples, u64), GraphError> {
 	let column = |name: &str| {
@@ -537,7 +537,7 @@ fn samples(data: &Dataset, var: &str, by: Option<&str>) -> Result<(Samples, u64)
 		return Err(GraphError::NotNumeric(var.into()));
 	};
 	let group = by.map(column).transpose()?;
-	let mut samples = Samples::new();
+	let mut samples = std::collections::BTreeMap::<String, Vec<f64>>::new();
 	let mut missing = 0;
 	for (i, value) in numbers.iter().enumerate() {
 		let label = group.map_or_else(|| Some(var.into()), |g| g.label(i));
@@ -549,6 +549,10 @@ fn samples(data: &Dataset, var: &str, by: Option<&str>) -> Result<(Samples, u64)
 	}
 	if samples.is_empty() {
 		return Err(GraphError::NoData);
+	}
+	let mut samples: Samples = samples.into_iter().collect();
+	if let Some(c) = group.filter(|c| c.text_order.is_some()) {
+		samples.sort_by(|a, b| c.compare_text(&a.0, &b.0));
 	}
 	Ok((samples, missing))
 }

@@ -138,7 +138,7 @@ impl App {
 				matches!(
 					cmd.stmt,
 					Stmt::Freq { .. }
-						| Stmt::Select(_) | Stmt::Sort { .. } | Stmt::Tables(
+						| Stmt::Sort { .. } | Stmt::Tables(
 						epi_analysis::program::TablesSpec { .. }
 					) | Stmt::Means { .. }
 				)
@@ -149,7 +149,10 @@ impl App {
 		std::thread::spawn(move || {
 			let result = session.run(&program);
 			let elapsed = started.elapsed();
-			let vars = cached.or_else(|| session.data.as_ref().map(vars_of));
+			let vars = cached.or_else(|| {
+				let data = session.data.as_ref()?;
+				Some(vars_of(data, &session.selection()))
+			});
 			let _ = dtx.send(RunResult { session, result, vars, elapsed });
 			if let Some(c) = wake {
 				c.request_repaint();

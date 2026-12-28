@@ -33,12 +33,12 @@ pub fn values(column: &Column) -> Option<Vec<f64>> {
 /// `table`: for TABLE1. A model needs no brackets for two values.
 pub(crate) fn note<'a>(
 	data: &Dataset,
-	vars: impl Iterator<Item = &'a (String, bool)>,
+	vars: impl Iterator<Item = (&'a String, bool)>,
 	table: bool,
 ) -> Option<String> {
 	let mut names = Vec::new();
 	for (name, grouped) in vars {
-		if *grouped {
+		if grouped {
 			continue;
 		}
 		let Some(col) = data.column(name) else { continue };

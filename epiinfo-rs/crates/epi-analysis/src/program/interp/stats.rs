@@ -332,7 +332,9 @@ impl Session {
 		if let Some(tables) = &mut self.frequency_output {
 			tables.push(output);
 		}
-		if let Some(note) = crate::codes::note(&data, vars.iter(), true) {
+		if let Some(note) =
+			crate::codes::note(&data, vars.iter().map(|(v, g)| (v, *g)), true)
+		{
 			self.say(note);
 		}
 		Ok(())
@@ -678,7 +680,11 @@ impl Session {
 
 	/// Below a model: ask about plain terms that look like codes.
 	fn model_codes(&mut self, data: &Dataset, terms: &[crate::TermSpec]) {
-		let plain = terms.iter().filter(|t| t.vars.len() == 1).flat_map(|t| &t.vars);
+		let plain = terms
+			.iter()
+			.filter(|t| t.vars.len() == 1)
+			.flat_map(|t| &t.vars)
+			.map(|v| (&v.name, v.grouped(terms)));
 		if let Some(note) = crate::codes::note(data, plain, false) {
 			self.say(note);
 		}

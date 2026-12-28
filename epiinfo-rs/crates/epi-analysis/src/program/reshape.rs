@@ -41,6 +41,9 @@ pub(super) fn long(
 	if columns.iter().all(|col| col.labels == columns[0].labels) {
 		value.labels = columns[0].labels.clone();
 	}
+	if columns.iter().all(|col| col.text_order == columns[0].text_order) {
+		value.text_order = columns[0].text_order.clone();
+	}
 	out.columns.push(value);
 	Ok(out)
 }

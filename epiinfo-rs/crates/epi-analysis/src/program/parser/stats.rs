@@ -89,12 +89,7 @@ impl Parser {
 					});
 				}
 				None => {
-					let mut parts = vec![self.base_term()?];
-					while self.is_op("*") {
-						self.pos += 1;
-						parts.push(self.base_term()?);
-					}
-					terms.push(crate::TermSpec { vars: parts });
+					terms.push(self.model_term()?);
 				}
 			}
 		}
@@ -125,6 +120,51 @@ impl Parser {
 				intercept,
 			})
 		})
+	}
+
+	pub(super) fn model_term(&mut self) -> Result<crate::TermSpec, ParseError> {
+		let mut vars = vec![self.model_var()?];
+		while self.is_op("*") {
+			self.pos += 1;
+			vars.push(self.model_var()?);
+		}
+		Ok(crate::TermSpec { vars })
+	}
+
+	fn model_var(&mut self) -> Result<crate::model::ModelVar, ParseError> {
+		let discrete = self.is_op("(");
+		self.pos += usize::from(discrete);
+		let name = self.ident("a variable")?;
+		let reference = if discrete && self.is_op(",") {
+			self.pos += 1;
+			if !self.is_kw("REF") {
+				return Err(self.err("Use REF to choose the comparison group."));
+			}
+			self.pos += 1;
+			self.expect_op("=")?;
+			Some(self.reference_value()?)
+		} else {
+			None
+		};
+		if discrete {
+			self.expect_op(")")?;
+		}
+		Ok(crate::model::ModelVar { name, discrete, reference })
+	}
+
+	fn reference_value(&mut self) -> Result<String, ParseError> {
+		let error = "Give the comparison group, for example REF=2 or REF=\"Diploma\".";
+		match self.next() {
+			Some(Tok::Yes) => Ok("Yes".into()),
+			Some(Tok::No) => Ok("No".into()),
+			Some(Tok::Str(s) | Tok::Ident(s)) => Ok(s),
+			Some(Tok::Num(n)) => Ok(epi_data::number_text(n)),
+			Some(Tok::Op("-")) => match self.next() {
+				Some(Tok::Num(n)) => Ok(epi_data::number_text(-n)),
+				_ => Err(self.err(error)),
+			},
+			_ => Err(self.err(error)),
+		}
 	}
 
 	/// The failure value after a status variable: (1), ("dead"), (+), (-)
@@ -290,7 +330,7 @@ impl Parser {
 			if self.at_eol() {
 				return Err(self.err("COXPH needs '*' and the status variable after the terms, e.g. COXPH TIME = AGE * DIED (1)"));
 			}
-			terms.push(crate::TermSpec { vars: vec![self.base_term()?] });
+			terms.push(crate::TermSpec { vars: vec![self.model_var()?] });
 			// AGE :LN(STIME): — a time function (extended Cox model)
 			time_fns.push(if self.is_op(":") {
 				self.pos += 1;
@@ -410,6 +450,15 @@ impl Parser {
 			&& !self.is_kw("PVALUE")
 		{
 			let grouped = self.is_op("(");
+			if grouped
+				&& matches!(
+					self.toks.get(self.pos + 2).map(|t| &t.tok),
+					Some(Tok::Op(","))
+				) {
+				return Err(
+					self.err("TABLE1 counts groups. Use REF only in a model.")
+				);
+			}
 			vars.push(self.base_term().map_err(|e| {
 				if grouped {
 					let message = "Put one name in each pair of brackets, as in (A) (B).";

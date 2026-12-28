@@ -140,7 +140,9 @@ pub(crate) fn grouped(
 			None => groups.push((k, label, vec![x])),
 		}
 	}
-	groups.sort_by(|a, b| a.0.cmp(&b.0));
+	if let Some(c) = by_col {
+		groups.sort_by(|a, b| crate::values::compare(c, &a.0, &b.0));
+	}
 	Ok(Grouped {
 		variable: col.name.clone(),
 		by: by_col.map(|c| c.name.clone()),

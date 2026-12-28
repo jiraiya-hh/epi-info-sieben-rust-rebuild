@@ -152,7 +152,7 @@ pub(super) fn predictors(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars) {
 	ui.label(egui::RichText::new(title).heading().size(15.0));
 	let note = tr("\"categories\" treats a number as groups");
 	ui.label(egui::RichText::new(note).small().weak());
-	terms(ui, "lr-terms", &mut d.terms, vars, &d.outcome);
+	terms(ui, "lr-terms", &mut d.terms, &mut d.references, vars, &d.outcome);
 	ui.add_space(epi_ui::fonts::SPACE_S);
 }
 
@@ -496,7 +496,7 @@ pub(super) fn write_rows(ui: &mut egui::Ui, d: &mut WriteD, vars: &Vars) {
 pub(super) fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	ui.add_space(4.0);
 	ui.label(egui::RichText::new(tr("Predictors: tick one or more")).heading().size(15.0));
-	terms(ui, "cox-terms", &mut d.terms, vars, &d.time);
+	terms(ui, "cox-terms", &mut d.terms, &mut d.references, vars, &d.time);
 	ui.add_space(4.0);
 	ui.horizontal(|ui| {
 		ui.label(tr("Stratify by"));

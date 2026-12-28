@@ -103,9 +103,11 @@ fn categorical_tests(
 		if term.vars.len() != 1 {
 			continue;
 		}
-		let (name, discrete) = &term.vars[0];
+		let var = &term.vars[0];
+		let name = &var.name;
+		let discrete = var.grouped(terms);
 		let column = data.column(name).expect("design checked");
-		if !is_categorical(column, &d.rows, *discrete) {
+		if !is_categorical(column, &d.rows, discrete) {
 			continue;
 		}
 		let reduced = reduced_fit(index, d, y, weights, intercept)?;

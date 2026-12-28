@@ -126,7 +126,8 @@ pub fn summarize(d: &Dataset, aggs: &[Aggregate], strata: &[String]) -> Result<D
 	rows.sort_by(|&a, &b| {
 		keys(a).iter()
 			.zip(keys(b).iter())
-			.map(|(x, y)| x.cmp(y))
+			.zip(&scols)
+			.map(|((x, y), c)| crate::values::compare(c, x, y))
 			.find(|o| o.is_ne())
 			.unwrap_or(std::cmp::Ordering::Equal)
 			.then(a.cmp(&b))
@@ -353,6 +354,7 @@ pub fn merge(
 				name: c.name.clone(),
 				data: empty_like(&c.data, n),
 				labels: c.labels.clone(),
+				text_order: c.text_order.clone(),
 				prompt: c.prompt.clone(),
 				dates: None,
 				repeats: None,

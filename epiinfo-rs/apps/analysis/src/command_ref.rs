@@ -14,7 +14,7 @@ fn difference(name: &str) -> &str {
 		"DEFINE" => "Permanent variables live in permanent-variables.json.",
 		"DELETE" | "UNDELETE" => "On read-only sources, changes last for the session.",
 		"DIALOG" => "Input masks are ignored. DBVIEWS lists project forms.",
-		"RECODE" => "For a short list, name each value. An empty box keeps the old value. Give values the same name to join them.",
+		"RECODE" => "For a short list, name each value. An empty box keeps the old value. Give values the same name to join them. ORDER=ON keeps text groups in rule order. WRITE saves the names but not their order.",
 		"TABLE1" => "Write (Education) to count each code. TABLE1 summarises the selected records without weights. BY adds group columns and drops records with a missing group. Numbers show mean (SD) by default or median [Q1, Q3] with STATISTIC=MEDIAN. Dates show median [Q1, Q3]. Category percentages use non-missing values. PVALUE uses Welch’s t-test for two means, one-way ANOVA for more than two means, and Kruskal–Wallis for medians and dates. For categories it uses Fisher’s exact test if any expected count is below 5 and Pearson’s chi-square without continuity correction otherwise. If Fisher’s test exceeds its work limit, TABLE1 shows the chi-square p-value with a footnote.",
 		"KEEP" | "DROP" => "Use * to match any part of a variable name. READ restores the source variables. At least one variable must remain.",
 		"RENAME" => "Choose a name that is unused in the current dataset. READ restores the original names.",
@@ -34,16 +34,16 @@ fn difference(name: &str) -> &str {
 		"SET" => "STATISTICS changes the detail shown by FREQ and TABLES. SET TIMING = ON shows elapsed time after each command. SET TIMING = OFF hides it (the default).",
 		"TYPEOUT" => "Text styles appear in saved HTML. The window shows plain text.",
 		"WRITE" => "Access files are read-only. Write to CSV, Excel, SQLite or PostgreSQL.",
-		"COXPH" => "Write (Education) to compare groups when numbers are codes. Time functions such as AGE :LN(STIME): fit an extended Cox model.",
+		"COXPH" => "Write (Education) for groups or (Education, REF=2) to compare with group 2. By default the first group is the reference. Time functions such as AGE :LN(STIME): fit an extended Cox model.",
 		"FREQ" => "Code tables show labels by default.",
 		"MAP (areas)" => "For rates, use COUNT or SUM with POPULATION=\"attr\", where attr is a population field in the boundary file. PER sets the scale (100, 1000, 10000 or 100000, with 1000 as the default). SMOOTH applies global empirical Bayes smoothing. Choose POPULATION or DENOMINATOR.",
 		"MAP (points)" => "Add FACILITIES={facilities.csv} RADIUS=2 to draw a 2 km ring around each facility and count records inside each ring. Choose FACILITIES or RADIUSGROUP.",
 		"CLUSTERS" => "Cases can link through other cases. MINCASES defaults to 2.",
 		"NEAREST" => "The facility name output and name field are optional.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
-		"LOGISTIC" => "Write (Education) to compare groups when numbers are codes. With NOINTERCEPT, the first categorical predictor keeps every level.",
-		"REGRESS" => "Write (Education) to compare groups when numbers are codes. CHECKS=ON draws the six plots of R's plot(lm(), which = 1:6) and tests what the model assumes; it does not work with WEIGHTVAR or NOINTERCEPT. With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215) for up to 20,000 records.",
-		"LOGISTIC (matched)" => "Handles more than one case in a matched set.",
+		"LOGISTIC" => "Write (Education) for groups or (Education, REF=2) to compare with group 2. By default the first group is the reference. With NOINTERCEPT, the first categorical predictor keeps every level.",
+		"REGRESS" => "Write (Education) for groups or (Education, REF=2) to compare with group 2. By default the first group is the reference. CHECKS=ON draws the six plots of R's plot(lm(), which = 1:6) and tests what the model assumes; it does not work with WEIGHTVAR or NOINTERCEPT. With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215) for up to 20,000 records.",
+		"LOGISTIC (matched)" => "Handles more than one case in a matched set. REF chooses the comparison group.",
 		_ => SAME,
 	}
 }
@@ -207,7 +207,7 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 		),
 		"TABLES" => (
 			"TABLES exposure outcome [STRATAVAR=variable] [WEIGHTVAR=variable] [PSUVAR=variable] [EXACT=ON]",
-			"Missing strata are skipped. Fisher and chi-square p-values can differ. When the adjusted exact calculation would exceed 320 million convolution pairs, the report gives Mantel–Haenszel limits and a note.",
+			"A 2 by 2 table keeps its usual order so ORDER=ON cannot reverse a risk or odds ratio. Missing strata are skipped. Fisher and chi-square p-values can differ. When the adjusted exact calculation would exceed 320 million convolution pairs, the report gives Mantel–Haenszel limits and a note.",
 			"Sieben reports Cramér's V and adds EXACT=ON to request the exact adjusted limits even when the work limit is exceeded.",
 		),
 		"MERGE" => (

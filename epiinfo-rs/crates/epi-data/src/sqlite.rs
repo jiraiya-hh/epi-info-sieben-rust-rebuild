@@ -413,6 +413,7 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 			name: f.name.clone(),
 			data: convert(f.kind, vals),
 			labels: f.labels.clone(),
+			text_order: None,
 			prompt: f.prompt.clone(),
 			dates: None,
 			repeats: None,

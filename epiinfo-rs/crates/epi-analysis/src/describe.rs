@@ -90,8 +90,8 @@ fn plural_suffix(count: usize) -> &'static str {
 
 fn group_rows(col: &Column, order: DateOrder) -> Vec<(String, Vec<usize>)> {
 	let mut keyed: Vec<_> = (0..col.data.len()).map(|row| (key(&col.data, row), row)).collect();
-	keyed.sort_by(|a, b| a.0.cmp(&b.0));
-	keyed.chunk_by(|a, b| a.0 == b.0 || a.0.cmp(&b.0).is_eq())
+	keyed.sort_by(|a, b| crate::values::compare(col, &a.0, &b.0));
+	keyed.chunk_by(|a, b| a.0 == b.0 || crate::values::compare(col, &a.0, &b.0).is_eq())
 		.map(|group| {
 			let first = group[0].1;
 			let label =

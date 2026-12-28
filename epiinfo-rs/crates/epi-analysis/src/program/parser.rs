@@ -248,6 +248,7 @@ pub enum Stmt {
 		from: String,
 		to: String,
 		rules: Vec<(RecodeFrom, Expr)>,
+		ordered: bool,
 	},
 	/// `weight`: WEIGHTVAR without PSUVAR (frequency weights)
 	Freq {
@@ -715,6 +716,17 @@ pub fn parse(src: &str) -> Result<Vec<Located>, ParseError> {
 		return Err(p.err_at(t.line, format!("unexpected {}", describe(&t.tok))));
 	}
 	Ok(stmts)
+}
+
+/// One predictor, including any interaction and comparison group.
+pub(crate) fn parse_term(src: &str) -> Result<crate::TermSpec, ParseError> {
+	let mut p = Parser { toks: lex(src)?, joins: Vec::new(), pos: 0 };
+	let term = p.model_term()?;
+	p.skip_newlines();
+	if p.peek().is_some() {
+		return Err(p.err("Expected one model term."));
+	}
+	Ok(term)
 }
 
 /// Parse a single condition or value, e.g. `Ill = (+) AND Age >= 12`

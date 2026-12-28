@@ -803,8 +803,8 @@ impl Session {
 			If { cond, then, otherwise } => {
 				self.cmd_if(line, mask, cond, then, otherwise)?
 			}
-			Recode { from, to, rules } => {
-				self.cmd_recode(line, mask, from, to, rules)?
+			Recode { from, to, rules, ordered } => {
+				self.cmd_recode(line, mask, from, to, rules, *ordered)?
 			}
 			Freq { vars, except, strata, weight } => {
 				self.cmd_freq(line, vars, except, strata, weight)?
@@ -1016,7 +1016,7 @@ impl Session {
 		let mut order: Vec<usize> = (0..d.rows()).collect();
 		order.sort_by(|&a, &b| {
 			for (c, desc) in &cols {
-				let o = order_key(&c.data, a, b);
+				let o = order_key(c, a, b);
 				let o = if *desc { o.reverse() } else { o };
 				if o.is_ne() {
 					return o;

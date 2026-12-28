@@ -123,7 +123,7 @@ pub fn kmsurvival(
 					levels.push((k, i));
 				}
 			}
-			levels.sort_by(|a, b| a.0.cmp(&b.0));
+			levels.sort_by(|a, b| crate::values::compare(g, &a.0, &b.0));
 			let gi = rows
 				.iter()
 				.map(|&i| {

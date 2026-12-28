@@ -776,6 +776,7 @@ impl Parser {
 		}
 		self.pos += 1;
 		let to = self.ident("the new variable")?;
+		let ordered = self.recode_order()?;
 		self.skip_newlines();
 		let mut rules = Vec::new();
 		while !self.is_kw("END") {
@@ -793,7 +794,33 @@ impl Parser {
 		}
 		self.pos += 1; // END
 		self.end_line()?;
-		Ok(Stmt::Recode { from, to, rules })
+		Ok(Stmt::Recode { from, to, rules, ordered })
+	}
+
+	// Inline rules may start immediately after the target name.
+	fn recode_order(&mut self) -> Result<bool, ParseError> {
+		let mut ordered = false;
+		if self.is_kw("ORDER") {
+			self.pos += 1;
+			if !self.is_op("=") {
+				return Err(self.err("Use ORDER=ON or ORDER=OFF."));
+			}
+			self.pos += 1;
+			ordered = self.is_kw("ON");
+			if !ordered && !self.is_kw("OFF") {
+				return Err(self.err("Use ORDER=ON or ORDER=OFF."));
+			}
+			self.pos += 1;
+		}
+		let option = matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(_)))
+			&& matches!(
+				self.toks.get(self.pos + 1).map(|t| &t.tok),
+				Some(Tok::Op("="))
+			);
+		if option && !self.is_kw("ELSE") {
+			return Err(self.err("Use only ORDER=ON or ORDER=OFF after the new name."));
+		}
+		Ok(ordered)
 	}
 
 	/// LIST (one arm of `statement`).

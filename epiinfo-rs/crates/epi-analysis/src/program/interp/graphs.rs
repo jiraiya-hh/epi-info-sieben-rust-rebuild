@@ -535,7 +535,11 @@ pub(super) fn graph_strata(
 		.column(sv)
 		.ok_or_else(|| fail(format!("there is no variable called \"{sv}\"")))?;
 	let mut values: Vec<String> = (0..cur.rows()).filter_map(|i| c.label(i)).collect();
-	values.sort();
+	if c.text_order.is_some() {
+		values.sort_by(|a, b| c.compare_text(a, b));
+	} else {
+		values.sort();
+	}
 	values.dedup();
 	Ok(values
 		.into_iter()

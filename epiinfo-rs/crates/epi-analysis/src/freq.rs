@@ -104,7 +104,7 @@ pub(crate) fn freq_rows(
 	if groups.is_empty() {
 		return Err(FreqError::NoData(col.name.clone()));
 	}
-	groups.sort_by(|a, b| a.0.cmp(&b.0));
+	groups.sort_by(|a, b| crate::values::compare(col, &a.0, &b.0));
 
 	let total: u64 = groups.iter().map(|g| g.2).sum();
 	let mut cum = 0u64;

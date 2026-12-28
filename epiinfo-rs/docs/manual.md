@@ -765,6 +765,7 @@ Ask in this order. Each answer shapes the next question.
 | Which cause remains when I allow for the others? | `LOGISTIC ILL = VANILLA CHOCOLATE` | Advanced Statistics → Logistic Regression |
 | What goes in the report? | `TABLE1 AGE SEX BY ILL` | Statistics → Table 1 |
 | Is a number only a code, such as 1 = Drug A? | `TABLE1 (Regimen)` counts each code | Statistics → Table 1. **Variables → Recode** gives each code a name |
+| Which group should I compare with? | `REGRESS Score = (Region, REF="East")` | Choose Compare with. Recode keeps text groups in rule order with `ORDER=ON`. |
 
 **To look at some records only,** use `SELECT`. It stays on until you
 cancel it, and forgetting that is the commonest mistake in Analysis.

@@ -182,6 +182,8 @@ pub struct Column {
 	pub prompt: Option<String>,
 	/// Labels for coded values, when the source defines them.
 	pub labels: Option<ValueLabels>,
+	/// Text groups in RECODE rule order. Other values follow alphabetically.
+	pub text_order: Option<Vec<String>>,
 	/// How dates written 05/02/2026 were read, when the person should know.
 	pub dates: Option<DateNote>,
 	/// The file's own heading, when an earlier column had it too and this
@@ -190,6 +192,19 @@ pub struct Column {
 }
 
 impl Column {
+	/// Compare text groups by rule position, then by spelling for later additions.
+	pub fn compare_text(&self, a: &str, b: &str) -> std::cmp::Ordering {
+		let rank = |value: &str| {
+			self.text_order
+				.as_ref()
+				.and_then(|names| names.iter().position(|n| n == value))
+				.unwrap_or(usize::MAX)
+		};
+		rank(a).cmp(&rank(b))
+			.then_with(|| a.to_lowercase().cmp(&b.to_lowercase()))
+			.then_with(|| a.cmp(b))
+	}
+
 	/// The values at `rows`, in that order, with the same name and labels.
 	pub fn take_rows(&self, rows: &[usize]) -> Column {
 		fn pick<T: Clone>(v: &[T], rows: &[usize]) -> Vec<T> {
@@ -205,6 +220,7 @@ impl Column {
 		Column {
 			name: self.name.clone(),
 			labels: self.labels.clone(),
+			text_order: self.text_order.clone(),
 			prompt: self.prompt.clone(),
 			dates: None,
 			repeats: None,
@@ -217,6 +233,7 @@ impl Column {
 			name: name.into(),
 			data,
 			labels: None,
+			text_order: None,
 			prompt: None,
 			dates: None,
 			repeats: None,
@@ -306,6 +323,7 @@ impl Dataset {
 				.map(|c| Column {
 					name: c.name.clone(),
 					labels: c.labels.clone(),
+					text_order: c.text_order.clone(),
 					prompt: c.prompt.clone(),
 					dates: None,
 					repeats: None,

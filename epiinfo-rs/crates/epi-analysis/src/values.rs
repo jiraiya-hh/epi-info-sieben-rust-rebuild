@@ -27,6 +27,14 @@ impl Key {
 	}
 }
 
+/// Keep equality based on stored values. Only the sort order can change.
+pub(crate) fn compare(c: &epi_data::Column, a: &Key, b: &Key) -> Ordering {
+	if let (Some(_), Key::Text(a), Key::Text(b)) = (&c.text_order, a, b) {
+		return c.compare_text(a, b);
+	}
+	a.cmp(b)
+}
+
 /// The sort/group key of row `i`: missing, a number (yes/no as 1/0, dates
 /// as day numbers) or text.
 pub(crate) fn key(data: &ColumnData, i: usize) -> Key {
