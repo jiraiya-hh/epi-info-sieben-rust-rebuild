@@ -78,14 +78,6 @@ fn dialogs_write_the_commands_users_type() {
 		Ok("ASSIGN Age = Age + 1".into())
 	);
 	assert_eq!(
-		cmd(VarDialog::ChangeType(ChangeType {
-			source: "Weight kg".into(),
-			result: String::new(),
-			replace: true
-		})),
-		Ok("DEFINE [Weight kg_new] NUMERIC\nASSIGN [Weight kg_new] = TXTTONUM([Weight kg])\nDROP [Weight kg]\nRENAME [Weight kg_new] TO [Weight kg]".into())
-	);
-	assert_eq!(
 		cmd(VarDialog::Recode(Recode {
 			source: "Age".into(),
 			result: "AgeGroup".into(),
@@ -149,8 +141,11 @@ fn generated_commands_parse() {
 			VarDialog::Delete(Delete { condition, .. }) => {
 				*condition = "Age < 0".into()
 			}
-			VarDialog::ChangeType(ChangeType { source, .. }) => {
-				*source = "Onset Date".into()
+			VarDialog::ChangeType(form) => {
+				form.source = "Onset Date".into();
+				form.change_source(&vars());
+				form.target = Some(change_type::Target::Number);
+				form.result = "Day".into();
 			}
 			VarDialog::Recode(Recode { source, result, rows, .. }) => {
 				(*source, *result) = ("Age".into(), "G".into());

@@ -1,5 +1,12 @@
 //! Epi Info's Analysis command language: lexer, parser and interpreter.
 
+/// Read a number exactly as TXTTONUM does, including in the dialog preview.
+/// Rust also reads the words "nan" and "inf"; in a data file they are not
+/// measurements, so they are missing here.
+pub fn text_to_number(text: &str) -> Option<f64> {
+	text.trim().parse().ok().filter(|n: &f64| n.is_finite())
+}
+
 mod age;
 mod clean;
 pub mod interp;

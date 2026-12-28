@@ -525,7 +525,7 @@ them. Nothing you do there changes the data.
 | One wrong value in one record | **Clean → Change a value** |
 | Column names that are long or awkward to type | **Clean → Clean names** |
 | A title or a legend above the table | **Read data**: set **Headings are in row** (Relate, Merge and the Dashboard have the same box) |
-| Numbers that count as text | **Variables → Change type** |
+| Read values as numbers, text, yes/no, dates or groups | **Variables → Change type** |
 | Empty rows and columns | **Clean → Remove empty records and variables** |
 
 **Check your dates.** 05/02/2026 is 5 February to some and 2 May to others.

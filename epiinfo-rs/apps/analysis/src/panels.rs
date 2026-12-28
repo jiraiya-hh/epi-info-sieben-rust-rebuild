@@ -103,7 +103,8 @@ impl App {
 				written_command(
 					ui,
 					&cmd,
-					matches!(d, Dialog::CleanText(_) | Dialog::Trim(_)),
+					matches!(d, Dialog::CleanText(_) | Dialog::Trim(_))
+						|| d.title() == dialogs::variables::CHANGE_TYPE,
 				);
 				ui.horizontal(|ui| {
 					let ok = cmd.is_ok();
@@ -259,8 +260,11 @@ pub(super) fn first_values(c: &epi_data::Column, rows: usize) -> Vec<String> {
 /// compare with come from the `selected` records only, as in the model.
 pub(super) fn vars_of(d: &epi_data::Dataset, selected: &[bool]) -> Vars {
 	let rows: Vec<usize> = (0..d.rows()).filter(|&i| selected[i]).collect();
-	let mut vars = Vars::default();
+	let mut vars = Vars { partial: rows.len() != d.rows(), ..Default::default() };
 	for c in &d.columns {
+		if let Some(preview) = dialogs::variables::Preview::new(c, &rows) {
+			vars.previews.insert(c.name.clone(), preview);
+		}
 		vars.list.push(variable_of(c));
 		vars.values.push((c.name.clone(), first_values(c, d.rows())));
 		if matches!(c.data, epi_data::ColumnData::Text(_) | epi_data::ColumnData::Number(_))
@@ -756,7 +760,11 @@ pub(super) fn command_menus(
 		command_group(ui, (&common_commands(), COMMON_BREAKS), dialog, insert);
 	});
 	for (group, cmds) in COMMANDS.iter().filter(|(g, _)| !MORE_GROUPS.contains(g)) {
-		let breaks = if *group == "Statistics" { STATISTICS_BREAKS } else { &[] };
+		let breaks = match *group {
+			"Statistics" => STATISTICS_BREAKS,
+			"Variables" => VARIABLES_BREAKS,
+			_ => &[],
+		};
 		ui.menu_button(tr(group), |ui| {
 			command_group(ui, (cmds, breaks), dialog, insert);
 		});

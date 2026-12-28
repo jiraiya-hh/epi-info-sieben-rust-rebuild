@@ -10,6 +10,12 @@ fn statistics_menu_follows_the_work_and_new_badges_match_tree_rows() {
 	let compare = ["TABLES", "MATCH", "MEANS", "TTEST", "CORRELATE"];
 	assert_eq!(labels, [&describe[..], &compare[..]].concat());
 	assert!(STATISTICS_BREAKS.iter().all(|b| labels.contains(b)));
+	let variables: Vec<_> = menu("Variables").iter().map(|c| c.0).collect();
+	assert_eq!(
+		variables,
+		["DISPLAY", "Change type", "RECODE", "DEFINE", "ASSIGN", "RENAME", "KEEP", "DROP"]
+	);
+	assert_eq!(VARIABLES_BREAKS, &["DEFINE", "RENAME"]);
 	assert!(COMMON_BREAKS.iter().all(|b| COMMON.contains(b)));
 	for (label, _) in NOT_IN_EPI_INFO_7 {
 		assert_eq!(

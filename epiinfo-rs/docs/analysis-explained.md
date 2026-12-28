@@ -93,6 +93,7 @@ close Analysis.
 
 | Command | What it does | Example | In R |
 |---|---|---|---|
+| **Change type** | Check values before making a new variable. | **Variables → Change type → Number** | `as.numeric()`, `as.character()`, `as.logical()`, `as.Date()`, `factor()` |
 | **DEFINE** | Creates a new, empty variable. Give it a type: `NUMERIC`, `TEXTINPUT`, `YN` or `DATEFORMAT`. | `DEFINE AgeMonths NUMERIC` | a new column |
 | **ASSIGN** | Fills a variable from a calculation. | `ASSIGN AgeMonths = AGE * 12` | `mutate()` |
 | **RECODE** | Turns values into groups, such as ages into age bands. | see below | `cut()`, `case_when()` |

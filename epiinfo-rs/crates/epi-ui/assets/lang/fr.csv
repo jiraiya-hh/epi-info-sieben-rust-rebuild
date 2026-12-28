@@ -1101,7 +1101,6 @@ Brings back records marked as deleted.,Restaure les enregistrements marqués com
 "Marks records as deleted: they are left out, and Undelete brings them back.","Marque les enregistrements comme supprimés : ils sont exclus, et Undelete les restaure.",review
 Read it as,Le lire comme,review
 Replace the old variable (same name),Remplacer l'ancienne variable (même nom),review
-Values that cannot be read (such as - or Not done) become missing.,Les valeurs illisibles (comme - ou Not done) deviennent manquantes.,review
 From – to = new value,De – à = nouvelle valeur,review
 lowest,plus bas,review
 highest,plus haut,review
@@ -1241,10 +1240,7 @@ add columns,ajouter des colonnes,review
 add or update records,ajouter ou mettre à jour des enregistrements,review
 Hide or Undefine,Masquer ou supprimer des variables,review
 Round the result,Arrondir le résultat,review
-Text to read as numbers,Texte à lire comme des nombres,review
-"For dates, use Clean → Clean dates.","Pour les dates, utilisez Nettoyage → Nettoyer les dates.",review
 "A calculation: + - * / ( ), or functions such as YEARS(DOB, VisitDate).","Un calcul : + - * / ( ), ou des fonctions comme YEARS(DOB, VisitDate).",review
-Read a text column as numbers.,Lire une colonne de texte comme des nombres.,review
 Use row {n},Utiliser la ligne {n},review
 Put the records of several files with the same columns into one table.,Réunir dans un seul tableau les enregistrements de plusieurs fichiers ayant les mêmes colonnes.,review
 Standard list,Liste de référence,check
@@ -1621,3 +1617,22 @@ Recode needs each value on one line.,"Pour recoder, chaque valeur doit tenir sur
 Leave a box empty to keep its value. Use the same name twice to join values.,Laissez une case vide pour garder sa valeur. Répétez le même nom pour regrouper des valeurs.,review
 Compare with,Comparer à,review
 Tables and graphs keep this order.,Les tableaux et les graphiques gardent cet ordre.,review
+Now:,Actuellement :,review
+date and time,date et heure,review
+Change to:,Convertir en :,review
+Groups,Groupes,review
+{read} of {total} values can be read.,{read} valeurs sur {total} sont lisibles.,review
+Cannot be read: {values},Valeurs illisibles : {values},review
+and {n} more,et {n} autres,review
+They become missing in the new variable.,Ces valeurs seront manquantes dans la nouvelle variable.,review
+Yes/No needs a variable with few values. Use Recode.,Oui/Non nécessite une variable avec peu de valeurs. Utilisez Recoder.,review
+Select all records before replacing a variable.,Sélectionnez tous les enregistrements avant de remplacer une variable.,review
+No values to convert.,Aucune valeur à convertir.,review
+"Choose Yes, No or Missing for each value.","Choisissez Oui, Non ou Manquant pour chaque valeur.",review
+Choose a new type.,Choisissez un nouveau type.,review
+Use a new name when the variable contains *.,Utilisez un nouveau nom si la variable contient *.,review
+"Yes = 1, No = 0. Missing stays missing.","Oui = 1, Non = 0. Les valeurs manquantes le restent.",review
+"The text will contain the number, not its label.",Le texte contiendra le nombre et non son libellé.,review
+Every value is kept as it is shown.,Chaque valeur est conservée telle qu’elle est affichée.,review
+"Read a variable as number, text, yes/no, date or groups.","Lire une variable sous forme de nombre, texte, oui/non, date ou groupes.",review
+RECODE cannot write this value.,RECODE ne peut pas écrire cette valeur.,review

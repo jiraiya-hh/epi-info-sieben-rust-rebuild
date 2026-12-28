@@ -61,7 +61,8 @@ pub(crate) fn is_missing(s: &str) -> bool {
 	matches!(s, "" | "NA" | "." | "(.)")
 }
 
-fn yes_no(s: &str) -> Option<bool> {
+/// Yes and no words accepted when reading text data.
+pub fn yes_no(s: &str) -> Option<bool> {
 	match s.to_ascii_lowercase().as_str() {
 		"yes" | "true" | "y" => Some(true),
 		"no" | "false" | "n" => Some(false),

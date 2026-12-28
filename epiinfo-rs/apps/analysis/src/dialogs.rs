@@ -34,6 +34,8 @@ pub const MOST_NUMBERS: usize = 12;
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
 	pub list: Vec<Variable>,
+	pub(crate) previews: std::collections::BTreeMap<String, variables::Preview>,
+	pub(crate) partial: bool,
 	/// The values of numbers that may be codes for groups.
 	pub codes: std::collections::BTreeMap<String, Vec<String>>,
 	pub groups: std::collections::BTreeMap<String, Vec<String>>,

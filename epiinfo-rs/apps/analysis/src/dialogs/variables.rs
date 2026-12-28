@@ -4,11 +4,14 @@
 //! program shows what ran).
 
 use super::{any, checklist, egui, propose, q, tr, variable_combo, Vars};
+use change_type::ChangeType;
+pub(crate) use change_type::Preview;
 use clean_date::CleanDate;
-use edit::{Assign, ChangeType, CleanAge, Define, Delete, If, Pick, Recode, Rename};
+use edit::{Assign, CleanAge, Define, Delete, If, Pick, Recode, Rename};
 use maps::{Clusters, MapAreas, MapPoints, Nearest};
 use tables::{Match, Reshape, Table1};
 
+mod change_type;
 mod clean_date;
 mod edit;
 mod maps;
@@ -88,9 +91,7 @@ impl VarDialog {
 				all: true,
 				..Default::default()
 			}),
-			CHANGE_TYPE => {
-				Self::ChangeType(ChangeType { replace: true, ..Default::default() })
-			}
+			CHANGE_TYPE => Self::ChangeType(ChangeType::default()),
 			"RECODE" => Self::Recode(Recode {
 				rows: vec![Default::default(); 2],
 				..Default::default()
@@ -176,6 +177,11 @@ impl VarDialog {
 
 	pub(super) fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		self.form_mut().ui(ui, vars);
+		if let Self::ChangeType(form) = self {
+			if let Some(dialog) = form.next_dialog(vars) {
+				*self = dialog;
+			}
+		}
 	}
 
 	pub fn take_browse(&mut self) -> Option<Browse> {

@@ -18,6 +18,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `CLEANDATE x TO y` | `janitor::convert_to_date()` | Reads typed dates and Excel day numbers mixed in one column. `FIRSTYEAR=1927` reads 93 as 1993 and 26 as 2026. `BEFORE=` checks them beside a later date. |
 | `CLEANTEXT x TO y` | `stringr::str_squish()` with `dplyr::recode()` | Gives each word one spelling and applies your corrections. |
 | `DEFINE` + `ASSIGN` | `dplyr::mutate()` | Define a variable and fill it with a calculation. |
+| **Variables → Change type** | `as.numeric()`, `as.character()`, `as.logical()`, `as.Date()`, `factor()` | Check values first. Date opens Clean dates. Groups opens Recode. |
 | `RECODE` | `dplyr::case_when()` / `cut()` | Assign new values using rules or ranges. |
 | `RECODE … ORDER=ON` and `(Region, REF="East")` | `factor()` and `relevel()` | Keep text groups in rule order and pick the comparison group. |
 | `SELECT` | `dplyr::filter()` | Use only records that meet a condition. |

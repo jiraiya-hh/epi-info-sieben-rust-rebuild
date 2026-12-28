@@ -11,6 +11,7 @@ const ADDED: &str = "Added in Sieben";
 fn difference(name: &str) -> &str {
 	match name {
 		"ASSIGN" => "The epidemic-week and ID objects are built in. Other Windows DLL calls are unavailable.",
+		"Change type" => "Check the values before converting. Date opens Clean dates. Groups opens Recode.",
 		"DEFINE" => "Permanent variables live in permanent-variables.json.",
 		"DELETE" | "UNDELETE" => "On read-only sources, changes last for the session.",
 		"DIALOG" => "Input masks are ignored. DBVIEWS lists project forms.",
@@ -101,6 +102,7 @@ fn r_line(label: &str) -> String {
 		"DUPLICATES" => "janitor::get_dupes().",
 		"EXCELDATE" => "janitor::excel_numeric_to_date().",
 		"ROUND" => "janitor::round_half_up() uses the same midpoint rule. Base R round() rounds halves to even, so round(2.5) gives 2.",
+		"Change type" => "as.numeric(), as.character(), as.logical(), as.Date(), factor().",
 		"DEFINE" | "ASSIGN" => "dplyr::mutate().",
 		"RECODE" => "dplyr::case_when() or cut().",
 		"SELECT" => "dplyr::filter().",
@@ -347,7 +349,7 @@ fn reference() -> String {
 	for (group, commands) in COMMANDS {
 		table(&mut html, group, "Command");
 		for &(label, description, example, _) in *commands {
-			if matches!(label, "EXCELDATE" | "Change type") {
+			if label == "EXCELDATE" {
 				continue; // Documented under functions.
 			}
 			let page = pages.get(guide_name(label, group)).copied();

@@ -277,7 +277,7 @@ pub(super) fn call_text(c: &Call) -> Result<Option<Val>, String> {
 		}
 		"TXTTONUM" => {
 			c.argc(1)?;
-			show(&a[0]).trim().parse::<f64>().map_or(Val::Missing, Val::Num)
+			crate::program::text_to_number(&show(&a[0])).map_or(Val::Missing, Val::Num)
 		}
 		_ => return Ok(None),
 	}))

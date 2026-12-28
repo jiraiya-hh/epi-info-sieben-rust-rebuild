@@ -1101,7 +1101,6 @@ Brings back records marked as deleted.,Recupera os registros marcados como exclu
 "Marks records as deleted: they are left out, and Undelete brings them back.","Marca os registros como excluídos: ficam de fora, e Undelete os recupera.",review
 Read it as,Lê-la como,review
 Replace the old variable (same name),Substituir a variável antiga (mesmo nome),review
-Values that cannot be read (such as - or Not done) become missing.,Valores que não podem ser lidos (como - ou Not done) ficam ausentes.,review
 From – to = new value,De – até = novo valor,review
 lowest,mínimo,review
 highest,máximo,review
@@ -1241,10 +1240,7 @@ add columns,adicionar colunas,review
 add or update records,adicionar ou atualizar registros,review
 Hide or Undefine,Ocultar ou remover variáveis,review
 Round the result,Arredondar o resultado,review
-Text to read as numbers,Texto a ler como números,review
-"For dates, use Clean → Clean dates.","Para datas, use Limpeza → Limpar datas.",review
 "A calculation: + - * / ( ), or functions such as YEARS(DOB, VisitDate).","Um cálculo: + - * / ( ), ou funções como YEARS(DOB, VisitDate).",review
-Read a text column as numbers.,Ler uma coluna de texto como números.,review
 Use row {n},Usar a linha {n},review
 Put the records of several files with the same columns into one table.,Reunir em uma só tabela os registros de vários arquivos com as mesmas colunas.,review
 Standard list,Lista padrão,check
@@ -1621,3 +1617,22 @@ Recode needs each value on one line.,"Para recodificar, cada valor deve ocupar u
 Leave a box empty to keep its value. Use the same name twice to join values.,Deixe a caixa vazia para manter o valor. Repita o nome para juntar valores.,review
 Compare with,Comparar com,review
 Tables and graphs keep this order.,As tabelas e os gráficos mantêm esta ordem.,review
+Now:,Agora:,review
+date and time,data e hora,review
+Change to:,Mudar para:,review
+Groups,Grupos,review
+{read} of {total} values can be read.,É possível ler {read} de {total} valores.,review
+Cannot be read: {values},Não é possível ler: {values},review
+and {n} more,e mais {n},review
+They become missing in the new variable.,Esses valores ficarão ausentes na nova variável.,review
+Yes/No needs a variable with few values. Use Recode.,Sim/Não requer uma variável com poucos valores. Use Recodificar.,review
+Select all records before replacing a variable.,Selecione todos os registros antes de substituir uma variável.,review
+No values to convert.,Não há valores para converter.,review
+"Choose Yes, No or Missing for each value.","Escolha Sim, Não ou Ausente para cada valor.",review
+Choose a new type.,Escolha um novo tipo.,review
+Use a new name when the variable contains *.,Use um novo nome se a variável contiver *.,review
+"Yes = 1, No = 0. Missing stays missing.","Sim = 1, Não = 0. Valores ausentes continuam ausentes.",review
+"The text will contain the number, not its label.","O texto conterá o número, não o rótulo.",review
+Every value is kept as it is shown.,Cada valor é mantido como aparece.,review
+"Read a variable as number, text, yes/no, date or groups.","Ler uma variável como número, texto, sim/não, data ou grupos.",review
+RECODE cannot write this value.,RECODE não pode escrever este valor.,review

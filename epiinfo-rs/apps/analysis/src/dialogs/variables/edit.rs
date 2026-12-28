@@ -232,57 +232,6 @@ impl CommandForm for Delete {
 	}
 }
 
-/// Read a text column as numbers, into a new variable or in place of the
-/// old one. Dates have their own dialog, Clean dates.
-#[derive(Debug, Clone, Default)]
-pub struct ChangeType {
-	pub(super) source: String,
-	pub(super) result: String,
-	pub(super) replace: bool,
-}
-
-impl CommandForm for ChangeType {
-	fn title(&self) -> &'static str {
-		CHANGE_TYPE
-	}
-
-	fn command(&self, known: &[String]) -> Result<String, String> {
-		let Self { source, result, replace } = self;
-		let source = need(source, "Choose the variable to change")?;
-		let new = if *replace {
-			format!("{}_new", source.trim())
-		} else {
-			let r = need(result, "Type a name for the new variable")?;
-			exists(known, &r)?;
-			r
-		};
-		let (new, src) = (q(&new), q(&source));
-		let mut c = format!("DEFINE {new} NUMERIC\nASSIGN {new} = TXTTONUM({src})");
-		if *replace {
-			c.push_str(&format!("\nDROP {src}\nRENAME {new} TO {src}"));
-		}
-		Ok(c)
-	}
-
-	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { source, result, replace } = self;
-		ui.label(tr("Text to read as numbers"));
-		variable_combo(ui, "change-source", source, &vars.names(any), false);
-		ui.end_row();
-		ui.label("");
-		ui.checkbox(replace, tr("Replace the old variable (same name)"));
-		ui.end_row();
-		if !*replace {
-			ui.label(tr("New variable"));
-			ui.text_edit_singleline(result);
-			ui.end_row();
-		}
-		preview_change(ui, vars, source);
-		hint(ui, "Values that cannot be read (such as - or Not done) become missing.");
-		hint(ui, "For dates, use Clean → Clean dates.");
-	}
-}
-
 /// RECODE: a name for each value, or ranges into groups.
 #[derive(Debug, Clone, Default)]
 pub struct Recode {
@@ -389,7 +338,7 @@ pub(super) struct ValueName {
 	pub(super) name: String,
 }
 
-fn quote_value(value: &str) -> String {
+pub(super) fn quote_value(value: &str) -> String {
 	format!("\"{}\"", value.replace('"', "\"\""))
 }
 
@@ -704,26 +653,4 @@ fn insert_variable(ui: &mut egui::Ui, text: &mut String, vars: &Vars) {
 			}
 		});
 	});
-}
-
-/// How the first values would read ("12.5 → 12.5"), and which would become
-/// missing.
-fn preview_change(ui: &mut egui::Ui, vars: &Vars, source: &str) {
-	let values = vars.values_of(source.trim());
-	if values.is_empty() {
-		return;
-	}
-	ui.label(tr("First values"));
-	ui.vertical(|ui| {
-		for v in values.iter().take(6) {
-			let read = match v.trim().parse::<f64>() {
-				Ok(number) => number.to_string(),
-				Err(_) => tr("missing").to_string(),
-			};
-			ui.label(egui::RichText::new(format!("{v}  →  {read}"))
-				.monospace()
-				.small());
-		}
-	});
-	ui.end_row();
 }

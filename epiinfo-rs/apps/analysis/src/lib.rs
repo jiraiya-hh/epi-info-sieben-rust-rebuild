@@ -125,14 +125,14 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 	(
 		"Variables",
 		&[
+			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
+			(dialogs::variables::CHANGE_TYPE, "Read a variable as number, text, yes/no, date or groups.", "DEFINE WeightKg NUMERIC\nASSIGN WeightKg = TXTTONUM(WeightText)", "DEFINE <new_variable> NUMERIC\nASSIGN <new_variable> = TXTTONUM(<variable>)"),
+			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
 			("DEFINE", "Create a variable.", "DEFINE Adult NUMERIC", "DEFINE <new_variable> NUMERIC"),
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
-			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
-			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
+			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
 			("KEEP", "Keep only the specified variables.", "KEEP Age Sex ILL\nKEEP Temp_*", "KEEP <variables>"),
 			("DROP", "Remove the specified variables.", "DROP Email HomePhone\nDROP *_D0", "DROP <variables>"),
-			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
-			(dialogs::variables::CHANGE_TYPE, "Read a text column as numbers.", "DEFINE WeightKg NUMERIC\nASSIGN WeightKg = TXTTONUM(WeightText)", "DEFINE <new_variable> NUMERIC\nASSIGN <new_variable> = TXTTONUM(<variable>)"),
 		],
 	),
 	(
@@ -892,6 +892,8 @@ const COMMON: [&str; 12] = [
 
 /// Where a thin line parts the Common menu: look, prepare, compare, save.
 const COMMON_BREAKS: &[&str] = &["CLEANTEXT", "TABLES", "WRITE"];
+
+const VARIABLES_BREAKS: &[&str] = &["DEFINE", "RENAME"];
 
 /// Where a thin line parts the Statistics menu: describe, compare
 /// proportions, compare means, relate numbers.
