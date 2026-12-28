@@ -20,6 +20,38 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.11.0
+
+Say what your codes mean once, and tables, graphs and models follow. Projects,
+forms and records stay as they are.
+
+- **The start page only picks a tool.** "Open a project…" and "Receive
+  records…" are gone from it. Both are in Enter: Open, and then "Open the
+  Receive window" in the project.
+- **Recode lists the values** of a variable with few of them. You type a name
+  beside each: 1 = Secondary, 2 = Diploma. Ages and other long lists still use
+  ranges.
+- **Groups keep their order.** Tables, graphs and models show the groups in the
+  order of your rules, not of the alphabet. The Recode window does this for
+  you. In a program, write `ORDER=ON`; programs without it work as before. A 2
+  by 2 table keeps its usual order, so a risk ratio never turns around. A saved
+  file keeps the names, but not the order.
+- **Compare with:** Linear, Logistic and Cox regression let you choose the
+  comparison group. In a program, write `(Education, REF=2)`.
+- **Change type is one window** for number, text, yes/no, date and groups. It
+  says how many values can be read, and which cannot, before anything changes.
+  It makes a new variable unless you ask it to replace the old one.
+- **Table 1 counts codes** written in brackets: `TABLE1 Age (Education)`. The
+  window ticks this for numbers with 2 to 5 whole values. Untick it if the
+  number is a real count.
+- **A note under Table 1 and the models** asks about numbers that look like
+  codes. You decide.
+- **Variables menu in the order of the work:** see the variables and set their
+  type, then make new ones, then tidy up.
+- **`TXTTONUM`** now makes the words "nan" and "inf" missing. It read them as
+  numbers before.
+- **Compared with R:** the models match `factor()` and `relevel()`.
+
 ## Release notes for 0.10.0
 
 Check what a test assumes, beside its result, and find the right test sooner. Projects, forms and
