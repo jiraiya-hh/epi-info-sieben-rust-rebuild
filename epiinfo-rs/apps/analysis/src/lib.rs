@@ -76,7 +76,7 @@ const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Unhide", "Not in Epi Info 7 — added in Sieben. Restores variables to wildcard output."),
 	("Box Plot", ADDED_IN_SIEBEN),
 	("Normal Q-Q", ADDED_IN_SIEBEN),
-	("T-Test", "Not in Epi Info 7 — added in Sieben. Compares paired measurements."),
+	("T-Test", "Not in Epi Info 7 — added in Sieben. One window for two groups (it writes MEANS) and for paired measurements (TTEST)."),
 	("Nearest", ADDED_IN_SIEBEN),
 	("Space-time clusters", ADDED_IN_SIEBEN),
 	("Map (Points)", "Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rings or facility buffers."),
@@ -128,7 +128,6 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("ASSIGN", "Set a variable from a calculation.", "ASSIGN AgeInMonths = Age * 12", "ASSIGN <new_variable> = <variable> * 2"),
 			("RECODE", "Group values into new categories.", "RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND", "RECODE <variable> TO <new_group>\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND"),
 			("DISPLAY", "Show the variables in the dataset.", "DISPLAY DBVARIABLES", "DISPLAY DBVARIABLES"),
-			("DESCRIBE", "Summarise every variable: missing values, spread and top values.", "DESCRIBE *\nDESCRIBE Age Weight BY Sex", "DESCRIBE *"),
 			("KEEP", "Keep only the specified variables.", "KEEP Age Sex ILL\nKEEP Temp_*", "KEEP <variables>"),
 			("DROP", "Remove the specified variables.", "DROP Email HomePhone\nDROP *_D0", "DROP <variables>"),
 			("RENAME", "Give a variable a new name.", "RENAME FeverTemp TO Fever", "RENAME <variable> TO <new_name>"),
@@ -171,11 +170,12 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 		&[
 			("LIST", "Show the records and their values.", "LIST *", "LIST *"),
 			("FREQ", "Count the records for each value.", "FREQ Age", "FREQ <variable>"),
-			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
-			("MEANS", "Compare group averages. Add CHECKS=ON to see what the comparison assumes, and what to use instead.", "MEANS Age Sex", "MEANS <variable> GROUP"),
-			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
+			("DESCRIBE", "Summarise every variable: missing values, spread and top values.", "DESCRIBE *\nDESCRIBE Age Weight BY Sex", "DESCRIBE *"),
 			("TABLE1", "Summarise selected variables in a Table 1.", "TABLE1 Age Sex Occupation FeverTemp BY ILL\nTABLE1 Age Sex BY ILL STATISTIC=MEDIAN PVALUE", "TABLE1 <variable> BY <group>"),
+			("SUMMARIZE", "Write summary counts to a table.", "SUMMARIZE N::COUNT() TO Summary", "SUMMARIZE N::COUNT() TO Summary"),
+			("TABLES", "Compare an exposure with an outcome.", "TABLES Milk Ill", "TABLES <exposure> OUTCOME"),
 			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
+			("MEANS", "Compare group averages. Add CHECKS=ON to see what the comparison assumes, and what to use instead.", "MEANS Age Sex", "MEANS <variable> GROUP"),
 			("TTEST", "Compare two measurements on the same records. Add CHECKS=ON to see what the test assumes, and what to use instead.", "TTEST Before After", "TTEST <first> <second>"),
 		],
 	),
@@ -873,19 +873,26 @@ const MORE_GROUPS: &[&str] =
 /// The "Common" menu: what a first look at an outbreak needs, in the order
 /// of the work, after Read data. Each is also in its own menu.
 const COMMON: [&str; 12] = [
+	"LIST",
+	"FREQ",
 	"CLEANTEXT",
 	"CLEANDATE",
 	"DEFINE",
 	"ASSIGN",
 	"RECODE",
 	"SELECT",
-	"LIST",
-	"FREQ",
 	"TABLES",
 	"MEANS",
 	"GRAPH Epi Curve",
 	"WRITE",
 ];
+
+/// Where a thin line parts the Common menu: look, prepare, compare, save.
+const COMMON_BREAKS: &[&str] = &["CLEANTEXT", "TABLES", "WRITE"];
+
+/// Where a thin line parts the Statistics menu: describe, compare
+/// proportions, compare means.
+const STATISTICS_BREAKS: &[&str] = &["TABLES", "MEANS"];
 
 /// The commands of the "Common" menu.
 fn common_commands() -> Vec<Command<'static>> {

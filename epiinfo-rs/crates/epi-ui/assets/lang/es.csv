@@ -1598,3 +1598,19 @@ Open in EpiInfoSieben Collect,Abrir en EpiInfoSieben Collect,review
 Get the app (needs internet),Obtener la aplicación (necesita internet),review
 "Fill in here, without the app","Rellenar aquí, sin la aplicación",review
 "Check the assumptions, and show what to use instead",Comprobar los supuestos y mostrar qué usar en su lugar,review
+Compare,Comparar,review
+Two separate groups,Dos grupos separados,review
+The same people twice,Las mismas personas dos veces,review
+e.g. the weight of men and women,p. ej. el peso de hombres y mujeres,review
+"e.g. before and after treatment. Also for other pairs: one record holds both numbers.","p. ej. antes y después del tratamiento. También para otros pares: un registro tiene los dos números.",review
+{by} has one group only: there is nothing to compare.,{by} tiene un solo grupo: no hay nada que comparar.,review
+"{by} has {n} groups. This runs an ANOVA, not a t-test.
+To compare two groups, use Select first.","{by} tiene {n} grupos. Esto hace un ANOVA, no una prueba t.
+Para comparar dos grupos, use primero Seleccionar.",review
+"overview, missing values","resumen, valores faltantes",review
+exposure and outcome,exposición y resultado,review
+matched case-control,casos y controles pareados,review
+"compare groups, ANOVA","comparar grupos, ANOVA",review
+"two groups, or paired","dos grupos, o pareada",review
+number outcome,resultado numérico,review
+yes/no outcome,resultado sí/no,review

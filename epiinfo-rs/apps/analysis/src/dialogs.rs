@@ -6,6 +6,7 @@
 mod commands;
 mod pickers;
 mod rows;
+pub mod ttest;
 
 use commands::*;
 pub(crate) use pickers::*;
@@ -20,11 +21,15 @@ pub mod variables;
 use eframe::egui;
 use epi_ui::lang::tr;
 
+/// The most distinct values kept for each variable.
+pub const MOST_VALUES: usize = 30;
+
 /// What the dialogs know about the current dataset.
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
 	pub list: Vec<Variable>,
-	/// Distinct shown values per variable (first 30), for failure values.
+	/// Distinct shown values per variable (the first [`MOST_VALUES`]), for
+	/// failure values and to count groups.
 	pub values: Vec<(String, Vec<String>)>,
 }
 
@@ -423,12 +428,8 @@ pub enum Dialog {
 	},
 	Tables(TablesD),
 	Means(MeansD),
-	/// TTEST: two measurements on the same records.
-	TTest {
-		first: String,
-		second: String,
-		checks: bool,
-	},
+	/// Two groups (MEANS), or two measurements on the same records (TTEST).
+	TTest(ttest::TTestD),
 	Logistic(ModelD),
 	Regress(ModelD),
 	Km(SurvD),
@@ -495,11 +496,7 @@ impl Dialog {
 			"FREQ" => Dialog::Freq(FreqD::default()),
 			"TABLES" => Dialog::Tables(TablesD::default()),
 			"MEANS" => Dialog::Means(MeansD::default()),
-			"TTEST" => Dialog::TTest {
-				first: String::new(),
-				second: String::new(),
-				checks: false,
-			},
+			"TTEST" => Dialog::TTest(ttest::TTestD::default()),
 			"LOGISTIC" | "LOGISTIC (matched)" => {
 				Dialog::Logistic(ModelD { confidence: 95, ..Default::default() })
 			}
@@ -551,7 +548,7 @@ impl Dialog {
 			Dialog::Freq(_) => "FREQ: frequencies",
 			Dialog::Tables(_) => "TABLES: cross-tabulation",
 			Dialog::Means(_) => "MEANS",
-			Dialog::TTest { .. } => "TTEST: paired t-test",
+			Dialog::TTest(_) => "T-Test: compare two means",
 			Dialog::Logistic(_) => "LOGISTIC: logistic regression",
 			Dialog::Regress(_) => "REGRESS: linear regression",
 			Dialog::Km(_) => "KMSURVIVAL: Kaplan-Meier",
@@ -605,12 +602,7 @@ impl Dialog {
 			Dialog::Freq(d) => freq_command(d),
 			Dialog::Tables(d) => tables_command(d),
 			Dialog::Means(d) => means_command(d),
-			Dialog::TTest { first, second, checks } => {
-				let checks = if *checks { " CHECKS=ON" } else { "" };
-				need(first, "the first measurement")?;
-				need(second, "the second measurement")?;
-				Ok(format!("TTEST {} {}{checks}", q(first), q(second)))
-			}
+			Dialog::TTest(d) => d.command(),
 			Dialog::Logistic(d) | Dialog::Regress(d) => model_command(
 				if matches!(self, Dialog::Logistic(_)) {
 					"LOGISTIC"
@@ -695,13 +687,12 @@ impl Dialog {
 				}
 				Dialog::Tables(d) => tables_rows(ui, d, vars),
 				Dialog::Means(d) => means_rows(ui, d, vars),
-				Dialog::TTest { first, second, checks } => {
-					ttest_rows(ui, first, second, checks, vars)
-				}
+				Dialog::TTest(d) => d.rows(ui, vars),
 				Dialog::Logistic(d) | Dialog::Regress(d) => {
-					model_rows(ui, d, vars, outcome_kind, regress);
+					outcome_row(ui, d, vars, outcome_kind);
 				}
-				Dialog::Km(d) | Dialog::Cox(d) => survival_rows(ui, d, vars),
+				Dialog::Km(d) => km_rows(ui, d, vars),
+				Dialog::Cox(d) => survival_rows(ui, d, vars),
 				Dialog::Graph(d) => graph_rows(ui, d, vars),
 				Dialog::Select(d) => select_rows(ui, d, vars),
 				Dialog::Sort(d) => {
@@ -732,52 +723,20 @@ impl Dialog {
 		self.model_extras(ui, vars);
 	}
 
-	/// What only some models ask for: the curves' group, the predictors, and the
-	/// matched sets of a logistic regression.
+	/// The rest of a model below its outcome: first the predictors, then the
+	/// options, so that the model is complete before its options.
 	fn model_extras(&mut self, ui: &mut egui::Ui, vars: &Vars) {
 		match self {
-			Dialog::Km(d) => {
-				ui.add_space(4.0);
-				ui.horizontal(|ui| {
-					ui.label(tr("Group (curves)"));
-					variable_combo(
-						ui,
-						"km-group",
-						&mut d.group,
-						&vars.names(any),
-						false,
-					);
-				});
-			}
 			Dialog::Cox(d) => cox_terms(ui, d, vars),
-			Dialog::Logistic(d) | Dialog::Regress(d) => {
-				ui.add_space(4.0);
-				ui.label(egui::RichText::new(tr("Predictors: tick one or more (several = multiple regression)")).heading().size(15.0));
-				ui.label(egui::RichText::new(tr(
-					"\"categories\" treats a number as groups",
-				))
-				.small()
-				.weak());
-				terms(ui, "lr-terms", &mut d.terms, &vars.names(any), &d.outcome);
+			Dialog::Logistic(d) => {
+				predictors(ui, d, vars);
+				model_options(ui, d, vars, false);
+			}
+			Dialog::Regress(d) => {
+				predictors(ui, d, vars);
+				model_options(ui, d, vars, true);
 			}
 			_ => {}
-		}
-		if let Dialog::Logistic(d) = self {
-			ui.add_space(4.0);
-			ui.horizontal(|ui| {
-				ui.label(tr("Matched sets (MATCHVAR)"));
-				variable_combo(
-					ui,
-					"lr-match",
-					&mut d.match_var,
-					&vars.names(any),
-					true,
-				);
-			})
-			.response
-			.on_hover_text(tr(
-				"For matched case-control data: conditional logistic regression",
-			));
 		}
 	}
 }

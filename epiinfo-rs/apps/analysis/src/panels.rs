@@ -247,7 +247,7 @@ pub(super) fn first_values(c: &epi_data::Column, rows: usize) -> Vec<String> {
 			continue;
 		}
 		v.push(l);
-		if v.len() >= 30 {
+		if v.len() >= dialogs::MOST_VALUES {
 			break;
 		}
 	}
@@ -696,10 +696,13 @@ pub(super) fn command_menus(
 	}
 	ui.add_space(epi_ui::fonts::SPACE_S);
 	ui.menu_button(tr("Common"), |ui| {
-		command_group(ui, &common_commands(), dialog, insert);
+		command_group(ui, (&common_commands(), COMMON_BREAKS), dialog, insert);
 	});
 	for (group, cmds) in COMMANDS.iter().filter(|(g, _)| !MORE_GROUPS.contains(g)) {
-		ui.menu_button(tr(group), |ui| command_group(ui, cmds, dialog, insert));
+		let breaks = if *group == "Statistics" { STATISTICS_BREAKS } else { &[] };
+		ui.menu_button(tr(group), |ui| {
+			command_group(ui, (cmds, breaks), dialog, insert);
+		});
 	}
 	ui.menu_button(tr("More"), |ui| {
 		for (i, (group, cmds)) in
@@ -709,7 +712,7 @@ pub(super) fn command_menus(
 				ui.separator();
 			}
 			ui.label(egui::RichText::new(tr(group)).strong());
-			command_group(ui, cmds, dialog, insert);
+			command_group(ui, (cmds, &[]), dialog, insert);
 		}
 	});
 }
@@ -780,16 +783,19 @@ pub(super) fn in_menu(label: &str) -> bool {
 }
 
 /// One command menu: a click opens the command's dialog, or inserts its
-/// template when it has none. Commands Sieben adds carry a NEW mark;
+/// template when it has none. A thin line stands above each of `breaks`. Commands Sieben adds carry a NEW mark;
 /// Epi Info 7 commands Sieben extends say so in their hover help.
 pub(super) fn command_group(
 	ui: &mut egui::Ui,
-	cmds: &[Command<'_>],
+	(cmds, breaks): (&[Command<'_>], &[&str]),
 	dialog: &mut Option<Dialog>,
 	insert: &mut Option<(String, bool)>,
 ) {
 	ui.set_min_width(240.0);
 	for (label, help, example, template) in cmds.iter().filter(|c| in_menu(c.0)) {
+		if breaks.contains(label) {
+			ui.separator();
+		}
 		let name = tree_name(label);
 		let note = NOT_IN_EPI_INFO_7.iter().find(|(n, _)| *n == name).map(|(_, h)| *h);
 		let added = note.is_some_and(|h| h.starts_with(ADDED_IN_SIEBEN));
@@ -819,6 +825,13 @@ pub(super) fn command_group(
 /// what it does.
 fn purpose(label: &str) -> &'static str {
 	match label {
+		"DESCRIBE" => tr("overview, missing values"),
+		"TABLES" => tr("exposure and outcome"),
+		"MATCH" => tr("matched case-control"),
+		"MEANS" => tr("compare groups, ANOVA"),
+		"TTEST" => tr("two groups, or paired"),
+		"REGRESS" => tr("number outcome"),
+		"LOGISTIC" => tr("yes/no outcome"),
 		"RELATE" => tr("add columns"),
 		"MERGE" => tr("add or update records"),
 		"HEADER" => tr("title of a part"),

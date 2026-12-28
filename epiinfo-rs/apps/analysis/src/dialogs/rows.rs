@@ -108,25 +108,8 @@ pub(super) fn tables_rows(ui: &mut egui::Ui, d: &mut TablesD, vars: &Vars) {
 	}
 }
 
-/// TTest dialog: the two measurements, numbers only.
-pub(super) fn ttest_rows(
-	ui: &mut egui::Ui,
-	first: &mut String,
-	second: &mut String,
-	checks: &mut bool,
-	vars: &Vars,
-) {
-	ui.label(tr("First measurement"));
-	variable_combo(ui, "tt-first", first, &vars.names(numeric), false);
-	ui.end_row();
-	ui.label(tr("Second measurement"));
-	variable_combo(ui, "tt-second", second, &vars.names(numeric), false);
-	ui.end_row();
-	checks_row(ui, checks);
-}
-
 /// The offer to check what a method assumes.
-fn checks_row(ui: &mut egui::Ui, checks: &mut bool) {
+pub(super) fn checks_row(ui: &mut egui::Ui, checks: &mut bool) {
 	ui.label("");
 	ui.checkbox(checks, tr("Check the assumptions, and show what to use instead"));
 	ui.end_row();
@@ -150,36 +133,71 @@ pub(super) fn means_rows(ui: &mut egui::Ui, d: &mut MeansD, vars: &Vars) {
 	}
 }
 
-/// Logistic / Regress dialog: its rows.
-pub(super) fn model_rows(
+/// Logistic / Regress dialog: the outcome.
+pub(super) fn outcome_row(
 	ui: &mut egui::Ui,
 	d: &mut ModelD,
 	vars: &Vars,
 	outcome_kind: fn(&str) -> bool,
-	regress: bool,
 ) {
 	ui.label(tr("Outcome"));
 	variable_combo(ui, "lr-out", &mut d.outcome, &vars.names(outcome_kind), false);
 	ui.end_row();
-	ui.label(tr("More terms"));
-	ui.add(egui::TextEdit::singleline(&mut d.extra)
-		.hint_text(tr("interactions, e.g. VANILLA*SEX")));
-	ui.end_row();
-	ui.label(tr("Confidence %"));
-	ui.add(egui::DragValue::new(&mut d.confidence).range(50..=99));
-	ui.end_row();
-	weight_row(ui, "lr-weight", &mut d.weight, vars);
-	if regress {
-		ui.label("");
-		ui.checkbox(&mut d.residuals, tr("Residual plots (Q-Q, fitted vs residuals)"));
-		ui.end_row();
-		if d.weight.is_empty() {
-			checks_row(ui, &mut d.checks);
-		}
-	}
 }
 
-/// Km / Cox dialog: its rows.
+/// Logistic / Regress dialog: the predictors.
+pub(super) fn predictors(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars) {
+	ui.add_space(4.0);
+	let title = tr("Predictors: tick one or more (several = multiple regression)");
+	ui.label(egui::RichText::new(title).heading().size(15.0));
+	let note = tr("\"categories\" treats a number as groups");
+	ui.label(egui::RichText::new(note).small().weak());
+	terms(ui, "lr-terms", &mut d.terms, &vars.names(any), &d.outcome);
+	ui.add_space(epi_ui::fonts::SPACE_S);
+}
+
+/// Logistic / Regress dialog: what follows the predictors.
+pub(super) fn model_options(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars, regress: bool) {
+	egui::Grid::new("model-options").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+		ui.label(tr("More terms"));
+		ui.add(egui::TextEdit::singleline(&mut d.extra)
+			.hint_text(tr("interactions, e.g. VANILLA*SEX")));
+		ui.end_row();
+		if !regress {
+			ui.label(tr("Matched sets (MATCHVAR)")).on_hover_text(tr(
+				"For matched case-control data: conditional logistic regression",
+			));
+			variable_combo(ui, "lr-match", &mut d.match_var, &vars.names(any), true);
+			ui.end_row();
+		}
+		weight_row(ui, "lr-weight", &mut d.weight, vars);
+		ui.label(tr("Confidence %"));
+		ui.add(egui::DragValue::new(&mut d.confidence).range(50..=99));
+		ui.end_row();
+		if regress && d.weight.is_empty() {
+			checks_row(ui, &mut d.checks);
+		} else if regress {
+			// the checks do not work with weights; the two plots do
+			ui.label("");
+			ui.checkbox(
+				&mut d.residuals,
+				tr("Residual plots (Q-Q, fitted vs residuals)"),
+			);
+			ui.end_row();
+		}
+	});
+}
+
+/// Km dialog: its rows.
+pub(super) fn km_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
+	survival_rows(ui, d, vars);
+	ui.label(tr("Group (curves)"));
+	variable_combo(ui, "km-group", &mut d.group, &vars.names(any), false);
+	ui.end_row();
+	weight_row(ui, "s-weight", &mut d.weight, vars);
+}
+
+/// Km / Cox dialog: the time and the event.
 pub(super) fn survival_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	ui.label(tr("Time"));
 	variable_combo(ui, "s-time", &mut d.time, &vars.names(numeric), false);
@@ -200,7 +218,6 @@ pub(super) fn survival_rows(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 		}
 	});
 	ui.end_row();
-	weight_row(ui, "s-weight", &mut d.weight, vars);
 }
 
 /// Which weekday weekly bars start on, so that they are epi weeks.
@@ -481,6 +498,11 @@ pub(super) fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	ui.label(egui::RichText::new(tr("Predictors: tick one or more")).heading().size(15.0));
 	terms(ui, "cox-terms", &mut d.terms, &vars.names(any), &d.time);
 	ui.add_space(4.0);
+	ui.horizontal(|ui| {
+		ui.label(tr("Stratify by"));
+		variable_combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
+	});
+	ui.add_space(4.0);
 	ui.label(tr("Extended terms (a term times a function of time)"))
 	.on_hover_text(tr("For hazards that change over time: the term is multiplied by the function at each failure time. The function may use only the time variable."));
 	let mut remove = None;
@@ -520,9 +542,9 @@ pub(super) fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 			d.ext_fn.clear();
 		}
 	});
+	ui.add_space(4.0);
 	ui.horizontal(|ui| {
-		ui.label(tr("Stratify by"));
-		variable_combo(ui, "cox-strata", &mut d.strata, &vars.names(any), true);
+		weight_row(ui, "s-weight", &mut d.weight, vars);
 	});
 }
 

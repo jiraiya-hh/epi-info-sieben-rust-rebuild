@@ -111,10 +111,7 @@ fn assert_other_command_syntax() {
 	g.kind = "Pie";
 	assert!(!Dialog::Graph(g).command().unwrap().contains("XTITLE"));
 	let t = Dialog::for_command("TTEST").unwrap();
-	assert!(t.command().is_err(), "both measurements are needed");
-	let t = Dialog::TTest { first: "BEFORE".into(), second: "AFTER".into(), checks: true };
-	assert_eq!(t.command().unwrap(), "TTEST BEFORE AFTER CHECKS=ON");
-	epi_analysis::program::parse(&t.command().unwrap()).unwrap();
+	assert!(t.command().is_err(), "the kind of t-test is asked first");
 	let d = Dialog::Graph(GraphD {
 		kind: "Scatter",
 		var: "AGE".into(),
@@ -361,4 +358,33 @@ fn the_read_dialog_finds_the_heading_row() {
 		assert!(start.elapsed().as_secs() < 20, "no answer");
 		std::thread::sleep(std::time::Duration::from_millis(5));
 	}
+}
+
+#[test]
+fn one_t_test_window_writes_both_kinds() {
+	use super::ttest::{groups_note, Kind, TTestD};
+	let mut d = TTestD {
+		var: "WEIGHT".into(),
+		by: "SEX".into(),
+		first: "BEFORE".into(),
+		..Default::default()
+	};
+	assert!(d.command().is_err(), "neither kind is chosen for the user");
+	d.kind = Some(Kind::Groups);
+	assert_eq!(d.command().unwrap(), "MEANS WEIGHT SEX");
+	// the same command as the Means window writes
+	let means = MeansD { var: "WEIGHT".into(), by: "SEX".into(), ..Default::default() };
+	assert_eq!(Dialog::Means(means).command(), d.command());
+	d.kind = Some(Kind::Paired);
+	assert!(d.command().is_err(), "both measurements are needed");
+	d.second = "AFTER".into();
+	d.checks = true;
+	assert_eq!(d.command().unwrap(), "TTEST BEFORE AFTER CHECKS=ON");
+	epi_analysis::program::parse(&d.command().unwrap()).unwrap();
+
+	assert_eq!(groups_note("SEX", 2), None);
+	assert_eq!(groups_note("SEX", 0), None, "values not known");
+	assert!(groups_note("SEX", 1).unwrap().contains("nothing to compare"));
+	assert!(groups_note("Village", 4).unwrap().starts_with("Village has 4 groups"));
+	assert!(groups_note("ID", MOST_VALUES).unwrap().starts_with("ID has 30+ groups"));
 }

@@ -2,11 +2,15 @@ use super::running::{block_to_show, first_new_line};
 use super::*;
 
 #[test]
-fn describe_follows_display_and_new_badges_match_tree_rows() {
-	let (_, variables) = COMMANDS.iter().find(|(group, _)| *group == "Variables").unwrap();
-	let display = variables.iter().position(|command| command.0 == "DISPLAY").unwrap();
-	let (label, _, _, template) = variables[display + 1];
-	assert_eq!((tree_name(label), template), ("Describe", "DESCRIBE *"));
+fn statistics_menu_follows_the_work_and_new_badges_match_tree_rows() {
+	let menu = |name: &str| COMMANDS.iter().find(|(group, _)| *group == name).unwrap().1;
+	let labels: Vec<&str> = menu("Statistics").iter().map(|c| c.0).collect();
+	// describe, then compare proportions, then compare means
+	let describe = ["LIST", "FREQ", "DESCRIBE", "TABLE1", "SUMMARIZE"];
+	let compare = ["TABLES", "MATCH", "MEANS", "TTEST"];
+	assert_eq!(labels, [&describe[..], &compare[..]].concat());
+	assert!(STATISTICS_BREAKS.iter().all(|b| labels.contains(b)));
+	assert!(COMMON_BREAKS.iter().all(|b| COMMON.contains(b)));
 	for (label, _) in NOT_IN_EPI_INFO_7 {
 		assert_eq!(
 			COMMANDS.iter()

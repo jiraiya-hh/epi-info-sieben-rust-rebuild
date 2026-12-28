@@ -758,7 +758,8 @@ Ask in this order. Each answer shapes the next question.
 | When? | `GRAPH DATEONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"` | Graphs → Epi Curve |
 | Where? | `MAP …` | Maps |
 | Is this group different? | `TABLES VANILLA ILL` | Statistics → Tables |
-| Is the average different? | `MEANS AGE ILL` | Statistics → Means |
+| Is the average different? | `MEANS AGE ILL` | Statistics → Means, or T-Test for two groups |
+| Did it change in the same people? | `TTEST Before After` | Statistics → T-Test, **The same people twice** |
 | Does it hold in men and in women? | `TABLES VANILLA ILL STRATAVAR=SEX` | Statistics → Tables, **Stratify by** |
 | Which cause remains when I allow for the others? | `LOGISTIC ILL = VANILLA CHOCOLATE` | Advanced Statistics → Logistic Regression |
 | What goes in the report? | `TABLE1 AGE SEX BY ILL` | Statistics → Table 1 |
