@@ -409,7 +409,15 @@ impl Parser {
 			&& !self.is_kw("BY") && !self.is_kw("STATISTIC")
 			&& !self.is_kw("PVALUE")
 		{
-			vars.push(self.ident("a variable name")?);
+			let grouped = self.is_op("(");
+			vars.push(self.base_term().map_err(|e| {
+				if grouped {
+					let message = "Put one name in each pair of brackets, as in (A) (B).";
+					self.err_at(line, message.into())
+				} else {
+					e
+				}
+			})?);
 		}
 		if vars.is_empty() {
 			return Err(self.err_at(line, "TABLE1 needs at least one variable".into()));

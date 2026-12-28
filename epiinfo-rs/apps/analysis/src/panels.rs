@@ -257,14 +257,54 @@ pub(super) fn first_values(c: &epi_data::Column, rows: usize) -> Vec<String> {
 
 /// Variables and their first distinct values, for the dialogs.
 pub(super) fn vars_of(d: &epi_data::Dataset) -> Vars {
-	Vars {
-		list: d.columns.iter().map(variable_of).collect(),
-		values: d
-			.columns
-			.iter()
-			.map(|c| (c.name.clone(), first_values(c, d.rows())))
-			.collect(),
+	let mut vars = Vars::default();
+	for c in &d.columns {
+		vars.list.push(variable_of(c));
+		vars.values.push((c.name.clone(), first_values(c, d.rows())));
+		if let Some(codes) = epi_analysis::codes::values(c) {
+			let codes = codes.iter().map(ToString::to_string).collect();
+			vars.codes.insert(c.name.clone(), codes);
+		}
+		if let Some(values) = recode_values(c) {
+			vars.recode.insert(c.name.clone(), values);
+		}
 	}
+	vars
+}
+
+/// Every value of a variable that has few of them, for Recode to list. None
+/// when ranges suit it better, such as an age, or when its values have labels.
+fn recode_values(c: &epi_data::Column) -> Option<Vec<String>> {
+	use epi_data::ColumnData::*;
+	let mut values = Vec::new();
+	match &c.data {
+		Number(v) if c.labels.is_none() => {
+			let mut numbers = Vec::new();
+			for &n in v.iter().flatten() {
+				if !numbers.contains(&n) {
+					numbers.push(n);
+				}
+				if numbers.len() > dialogs::MOST_NUMBERS || !n.is_finite() {
+					return None;
+				}
+			}
+			numbers.sort_by(f64::total_cmp);
+			values = numbers.iter().map(ToString::to_string).collect();
+		}
+		Text(_) | YesNo(_) => {
+			for value in (0..c.data.len()).filter_map(|i| c.data.display(i)) {
+				if !values.contains(&value) {
+					values.push(value);
+				}
+				if values.len() >= dialogs::MOST_VALUES {
+					return None;
+				}
+			}
+			values.sort();
+		}
+		_ => return None,
+	}
+	(!values.is_empty()).then_some(values)
 }
 
 pub(super) fn variable_of(column: &epi_data::Column) -> Variable {

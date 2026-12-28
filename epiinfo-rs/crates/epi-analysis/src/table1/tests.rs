@@ -30,7 +30,7 @@ fn oracle_data() -> Dataset {
 #[test]
 fn summaries_match_r_oracle() {
 	let expected = include_str!("../../../../oracle/table1_expected.tsv");
-	let vars = ["Age".into(), "Sex".into(), "Visit".into()];
+	let vars = ["Age", "Sex", "Visit"].map(|s| (s.to_string(), false));
 	for (i, section) in expected.split("# ").filter(|s| !s.is_empty()).enumerate() {
 		let table = summarize(
 			&oracle_data(),
@@ -69,7 +69,7 @@ fn summaries_match_r_oracle() {
 fn without_by_includes_all_records_and_omits_unneeded_missing_rows() {
 	let table = summarize(
 		&oracle_data(),
-		&["Ill".into()],
+		&[("Ill".into(), false)],
 		None,
 		false,
 		false,
@@ -80,7 +80,7 @@ fn without_by_includes_all_records_and_omits_unneeded_missing_rows() {
 	assert_eq!(table.rows[0].cells, ["13"]);
 	let table = summarize(
 		&oracle_data(),
-		&["Ill".into()],
+		&[("Ill".into(), false)],
 		Some("Ill"),
 		false,
 		false,
@@ -137,4 +137,86 @@ fn table1_uses_chi_square_when_fisher_exceeds_work_limit() {
 	assert_eq!(output.tail, note);
 	assert!(output.html_table().contains(&format!("<p>{note}</p>")));
 	assert!(session.output.contains(note));
+}
+
+#[test]
+fn grouped_numbers_count_like_text_in_number_order() {
+	let data = Dataset {
+		columns: vec![
+			Column::new("Code", Number(vec![Some(10.), Some(2.), None, Some(2.)])),
+			Column::new(
+				"Word",
+				Text(vec![
+					Some("10".into()),
+					Some("2".into()),
+					None,
+					Some("2".into()),
+				]),
+			),
+		],
+	};
+	let table = summarize(
+		&data,
+		&[("Code".into(), true), ("Word".into(), false)],
+		None,
+		false,
+		false,
+		DateOrder::YearMonthDay,
+	)
+	.unwrap();
+	let rows = &table.rows;
+	assert_eq!(rows[2].label, "2");
+	assert_eq!(rows[3].label, "10");
+	assert_eq!(rows[2].cells, rows[7].cells);
+	assert_eq!(rows[3].cells, rows[6].cells);
+	assert_eq!(rows[4].cells, rows[8].cells);
+	assert!(summarize(
+		&oracle_data(),
+		&[("Visit".into(), true)],
+		None,
+		false,
+		false,
+		DateOrder::YearMonthDay
+	)
+	.unwrap_err()
+	.contains("date"));
+}
+
+fn output(source: &str) -> String {
+	let mut session = crate::program::Session::new(std::env::temp_dir());
+	let numbers = |name: &str, v: &[i32]| {
+		Column::new(name, Number(v.iter().map(|&n| Some(f64::from(n))).collect()))
+	};
+	session.data = Some(Dataset {
+		columns: vec![
+			numbers("Education", &[1, 2, 3, 2, 3, 1, 3, 2, 1, 3, 1, 2]),
+			numbers("Sex", &[0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0]),
+			numbers("Days", &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+		],
+	});
+	session.run(&crate::program::parse(source).unwrap()).unwrap();
+	session.output
+}
+
+#[test]
+fn hints_only_for_plain_codes_in_selected_records() {
+	let table = output("TABLE1 Education Sex Days");
+	assert!(table.contains("write (Education) (Sex) to count each value."));
+	assert_eq!(table.matches("codes for groups").count(), 1);
+	assert!(!output("TABLE1 (Education) (Sex) Days").contains("codes for groups"));
+	assert!(output("SELECT Days <= 4\nTABLE1 Days").contains("write (Days)"));
+	for cmd in [
+		"REGRESS Days = Education",
+		"LOGISTIC Sex = Education",
+		"COXPH Days = Education * Sex (1)",
+	] {
+		assert!(output(cmd).contains("write (Education) to compare the groups."), "{cmd}");
+	}
+	for cmd in [
+		"REGRESS Days = (Education)",
+		"REGRESS Days = Sex",
+		"SELECT Education < 3\nREGRESS Days = Education",
+	] {
+		assert!(!output(cmd).contains("codes for groups"), "{cmd}");
+	}
 }

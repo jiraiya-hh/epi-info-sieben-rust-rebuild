@@ -6,6 +6,8 @@ use super::*;
 #[derive(Debug, Clone, Default)]
 pub struct Table1 {
 	pub(super) vars: Vec<String>,
+	/// The numbers that look like codes: count each value, or not.
+	pub(super) grouped: std::collections::BTreeMap<String, bool>,
 	pub(super) by: String,
 	pub(super) median: bool,
 	pub(super) pvalue: bool,
@@ -17,11 +19,22 @@ impl CommandForm for Table1 {
 	}
 
 	fn command(&self, _known: &[String]) -> Result<String, String> {
-		let Self { vars: chosen, by, median, pvalue } = self;
+		let Self { vars: chosen, grouped, by, median, pvalue } = self;
 		if chosen.is_empty() {
 			return Err(tr("Choose at least one variable").into());
 		}
-		let mut c = format!("TABLE1 {}", names_list(chosen));
+		let names = chosen
+			.iter()
+			.map(|v| {
+				let name = q(v);
+				if grouped.get(v) == Some(&true) {
+					format!("({name})")
+				} else {
+					name
+				}
+			})
+			.collect::<Vec<_>>();
+		let mut c = format!("TABLE1 {}", names.join(" "));
 		if !by.trim().is_empty() {
 			c.push_str(&format!(" BY {}", q(by.trim())));
 		}
@@ -35,10 +48,11 @@ impl CommandForm for Table1 {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { vars: chosen, by, median, pvalue } = self;
+		let Self { vars: chosen, grouped, by, median, pvalue } = self;
 		ui.label(tr("Variables"));
 		checklist(ui, "table1-vars", chosen, &vars.names(any));
 		ui.end_row();
+		code_boxes(ui, chosen, grouped, vars);
 		ui.label(tr("Columns by"));
 		variable_combo(ui, "table1-by", by, &vars.names(any), true);
 		ui.end_row();
@@ -51,6 +65,33 @@ impl CommandForm for Table1 {
 			ui.end_row();
 		}
 	}
+}
+
+/// Ask which chosen numbers are codes. They start ticked, as in R's gtsummary:
+/// the mean of a code says nothing.
+fn code_boxes(
+	ui: &mut egui::Ui,
+	chosen: &[String],
+	grouped: &mut std::collections::BTreeMap<String, bool>,
+	vars: &Vars,
+) {
+	grouped.retain(|v, _| chosen.contains(v) && vars.codes.contains_key(v));
+	for name in chosen.iter().filter(|v| vars.codes.contains_key(*v)) {
+		grouped.entry(name.clone()).or_insert(true);
+	}
+	if grouped.is_empty() {
+		return;
+	}
+	ui.label("");
+	ui.vertical(|ui| {
+		ui.label(tr("Codes for groups? Ticked ones are counted, not averaged."));
+		for name in chosen {
+			let Some(on) = grouped.get_mut(name) else { continue };
+			let values = vars.codes[name].join(", ");
+			ui.checkbox(on, format!("{name} ({values})"));
+		}
+	});
+	ui.end_row();
 }
 
 /// MATCH: matched pairs or sets.

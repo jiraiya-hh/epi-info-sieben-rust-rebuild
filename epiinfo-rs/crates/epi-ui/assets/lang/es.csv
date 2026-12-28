@@ -1080,7 +1080,7 @@ Choose or type the variable to set,Elija o escriba la variable que desea asignar
 Type the calculation,Escriba el cálculo,review
 "Type which records, e.g. Age < 0","Indique qué registros, p. ej. Age < 0",review
 Choose the variable to change,Elija la variable que desea cambiar,review
-Choose the variable to group,Elija la variable que desea agrupar,review
+Choose a variable,Elija una variable,review
 Each row needs a range (or one value) and its new value,Cada fila necesita un intervalo (o un valor) y su nuevo valor,review
 Fill in at least one row,Complete al menos una fila,review
 Choose the exposure,Elija la exposición,review
@@ -1102,8 +1102,6 @@ Brings back records marked as deleted.,Recupera los registros marcados como elim
 Read it as,Leerla como,review
 Replace the old variable (same name),Reemplazar la variable anterior (mismo nombre),review
 Values that cannot be read (such as - or Not done) become missing.,Los valores que no se pueden leer (como - o Not done) quedan como faltantes.,review
-Group,Agrupar,review
-Into new variable,En la nueva variable,review
 From – to = new value,Desde – hasta = nuevo valor,review
 lowest,mínimo,review
 highest,máximo,review
@@ -1615,3 +1613,9 @@ two or more numbers,dos o más números,review
 Choose at least two numbers.,Elija al menos dos números.,review
 See whether two or more numbers move together.,Vea si dos o más números varían juntos.,review
 Not in Epi Info 7 — added in Sieben. Pearson and Spearman for two or more numbers.,No está en Epi Info 7 — añadido en Sieben. Pearson y Spearman para dos o más números.,review
+"Codes for groups? Ticked ones are counted, not averaged.",¿Códigos de grupos? Se cuentan los marcados sin calcular su media.,review
+"{name} holds {values}. If these are codes for groups, tick categories.","{name} contiene {values}. Si son códigos de grupos, marque categorías.",review
+Name each value,Nombre cada valor,review
+Type at least one name.,Escriba al menos un nombre.,review
+Recode needs each value on one line.,"Para recodificar, cada valor debe ocupar una sola línea.",review
+Leave a box empty to keep its value. Use the same name twice to join values.,Deje una casilla vacía para conservar su valor. Repita el nombre para unir valores.,review

@@ -2,10 +2,10 @@ use super::*;
 
 #[test]
 fn parses_table1_and_rejects_bad_options() {
-	let program = parse("TABLE1 Age Sex BY Ill STATISTIC=MEDIAN").unwrap();
+	let program = parse("TABLE1 Age (Sex) BY Ill STATISTIC=MEDIAN").unwrap();
 	assert!(
 		matches!(&program[0].stmt, Stmt::Table1 { vars, by: Some(by), median: true, pvalue: false }
-			if vars == &["Age", "Sex"] && by == "Ill")
+			if vars == &[("Age".to_string(), false), ("Sex".to_string(), true)] && by == "Ill")
 	);
 	for source in [
 		"TABLE1 Age BY Ill PVALUE STATISTIC=MEDIAN",
@@ -23,6 +23,9 @@ fn parses_table1_and_rejects_bad_options() {
 		"TABLE1 Age STATISTIC=MODE",
 		"TABLE1 Age STATISTIC MEDIAN",
 		"TABLE1 *",
+		"TABLE1 ()",
+		"TABLE1 (A B)",
+		"TABLE1 (A",
 	] {
 		assert!(parse(bad).is_err(), "{bad}");
 	}

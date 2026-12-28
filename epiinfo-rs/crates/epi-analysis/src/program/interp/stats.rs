@@ -300,12 +300,13 @@ impl Session {
 	pub(super) fn cmd_table1(
 		&mut self,
 		line: usize,
-		vars: &[String],
+		vars: &[(String, bool)],
 		by: Option<&str>,
 		median: bool,
 		pvalue: bool,
 	) -> Result<(), RunError> {
-		let names: Vec<_> = vars.iter().map(|v| Some(v.as_str())).chain([by]).collect();
+		let names: Vec<_> =
+			vars.iter().map(|(v, _)| Some(v.as_str())).chain([by]).collect();
 		let data = self.current_of(line, &names)?;
 		let table = crate::table1::summarize(
 			&data,
@@ -330,6 +331,9 @@ impl Session {
 		output.range.end = self.output.len();
 		if let Some(tables) = &mut self.frequency_output {
 			tables.push(output);
+		}
+		if let Some(note) = crate::codes::note(&data, vars.iter(), true) {
+			self.say(note);
 		}
 		Ok(())
 	}
@@ -515,6 +519,7 @@ impl Session {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
 		self.say(report::logistic(&r, *confidence));
+		self.model_codes(&cur, terms);
 		Ok(())
 	}
 
@@ -584,6 +589,7 @@ impl Session {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
 		self.say(report::coxph(&r, *confidence));
+		self.model_codes(&cur, terms);
 		Ok(())
 	}
 
@@ -646,6 +652,7 @@ impl Session {
 			self.say(format!("\n  (WEIGHTVAR={w}: frequency weights)"));
 		}
 		self.say(report::regress(&r, *confidence));
+		self.model_codes(&cur, terms);
 		let plain = weight.is_none() && intercept;
 		if checks && !plain {
 			self.say("  CHECKS=ON does not work with WEIGHTVAR or NOINTERCEPT.\n");
@@ -667,6 +674,14 @@ impl Session {
 			self.draw_residuals(&r, weight.is_some());
 		}
 		Ok(())
+	}
+
+	/// Below a model: ask about plain terms that look like codes.
+	fn model_codes(&mut self, data: &Dataset, terms: &[crate::TermSpec]) {
+		let plain = terms.iter().filter(|t| t.vars.len() == 1).flat_map(|t| &t.vars);
+		if let Some(note) = crate::codes::note(data, plain, false) {
+			self.say(note);
+		}
 	}
 
 	pub(super) fn draw_residuals(&mut self, result: &crate::RegressResult, weighted: bool) {

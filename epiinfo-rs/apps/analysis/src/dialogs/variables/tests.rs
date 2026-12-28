@@ -28,6 +28,7 @@ fn vars() -> Vars {
 	Vars {
 		list: vec![v("Age", "number"), v("Onset Date", "text"), v("ILL", "yes/no")],
 		values: vec![("Onset Date".into(), vec!["18-Dec-17".into(), "-".into()])],
+		..Default::default()
 	}
 }
 
@@ -90,6 +91,7 @@ fn dialogs_write_the_commands_users_type() {
 			result: "AgeGroup".into(),
 			rows: vec![["".into(), "14".into(), "Child".into()], ["15".into(), "".into(), "Adult".into()], Default::default()],
 			other: String::new(),
+			..Default::default()
 		})),
 		Ok("RECODE Age TO AgeGroup\n  LOVALUE - 14 = \"Child\"\n  15 - HIVALUE = \"Adult\"\nEND".into())
 	);
@@ -114,7 +116,8 @@ fn dialogs_write_the_commands_users_type() {
 			vars: vec!["Age".into()],
 			by: "ILL".into(),
 			median: true,
-			pvalue: true
+			pvalue: true,
+			..Default::default()
 		})),
 		Ok("TABLE1 Age BY ILL STATISTIC=MEDIAN PVALUE".into())
 	);
@@ -218,4 +221,74 @@ fn every_dialog_draws() {
 		out.textures_delta.clear();
 		assert!(!out.shapes.is_empty(), "{label}");
 	}
+}
+
+fn coded_vars() -> Vars {
+	use epi_data::{Column, ColumnData::*, Dataset};
+	let data = Dataset {
+		columns: vec![
+			Column::new("Code", Number(vec![Some(10.), Some(2.), Some(2.)])),
+			Column::new("Word", Text(vec![Some("A".into()), Some("B".into()), None])),
+			Column::new("Flag", YesNo(vec![Some(true), Some(false), None])),
+		],
+	};
+	crate::vars_of(&data)
+}
+
+#[test]
+fn recode_names_all_values_and_keeps_one_type() {
+	let vars = coded_vars();
+	let mut form = Recode::default();
+	for (source, first, second, rules) in [
+		("Code", "Two", "", "2 = \"Two\"\n  10 = \"10\""),
+		("Word", "North", "North", "\"A\" = \"North\"\n  \"B\" = \"North\""),
+		("Flag", "0", "1", "(-) = 0\n  (+) = 1"),
+		("Code", "1", "", "2 = 1\n  10 = 10"),
+		("Word", "A\"B", "", "\"A\" = \"A\"\"B\"\n  \"B\" = \"B\""),
+	] {
+		form.source = source.into();
+		form.change_source(&vars);
+		assert!(form.command(&[]).is_err());
+		form.names[0].name = first.into();
+		form.names[1].name = second.into();
+		let cmd = form.command(&[]).unwrap();
+		assert_eq!(cmd, format!("RECODE {source} TO {source}Name\n  {rules}\nEND"));
+		epi_analysis::program::parse(&cmd).unwrap();
+	}
+}
+
+#[test]
+fn table_counts_codes_until_unticked() {
+	let vars = coded_vars();
+	let mut form = Table1 { vars: vec!["Code".into(), "Word".into()], ..Default::default() };
+	let ctx = egui::Context::default();
+	let mut out = ctx.run_ui(Default::default(), |ui| {
+		egui::Grid::new("table").show(ui, |ui| form.ui(ui, &vars));
+	});
+	out.textures_delta.clear();
+	assert_eq!(form.command(&[]).unwrap(), "TABLE1 (Code) Word");
+	form.grouped.insert("Code".into(), false);
+	assert_eq!(form.command(&[]).unwrap(), "TABLE1 Code Word");
+}
+
+#[test]
+fn recode_keeps_ranges_for_many_or_labelled_numbers() {
+	use epi_data::{Column, ColumnData::Number, Dataset, ValueLabels};
+	let scores = |most: i32| Dataset {
+		columns: vec![Column::new(
+			"Score",
+			Number((1..=most).map(|i| Some(f64::from(i))).collect()),
+		)],
+	};
+	let mut form = Recode { source: "Score".into(), ..Default::default() };
+	form.change_source(&crate::vars_of(&scores(13)));
+	assert_eq!(form.result, "ScoreGroup");
+	assert!(form.names.is_empty());
+	let mut data = scores(12);
+	form.change_source(&crate::vars_of(&data));
+	assert_eq!(form.result, "ScoreName");
+	assert_eq!(form.names.len(), 12);
+	data.columns[0].labels = Some(ValueLabels(vec![("1".into(), "One".into())]));
+	form.change_source(&crate::vars_of(&data));
+	assert!(form.names.is_empty());
 }

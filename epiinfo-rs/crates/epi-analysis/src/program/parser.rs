@@ -269,7 +269,8 @@ pub enum Stmt {
 		checks: bool,
 	},
 	Table1 {
-		vars: Vec<String>,
+		/// True for a name in brackets: count each value.
+		vars: Vec<(String, bool)>,
 		by: Option<String>,
 		median: bool,
 		pvalue: bool,

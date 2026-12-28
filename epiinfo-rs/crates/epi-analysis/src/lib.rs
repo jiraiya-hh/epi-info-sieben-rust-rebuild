@@ -3,6 +3,7 @@
 
 mod case_clusters;
 pub mod checks;
+pub mod codes;
 pub mod combine;
 pub mod complex;
 mod correlate;

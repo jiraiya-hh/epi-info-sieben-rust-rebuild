@@ -60,7 +60,7 @@ impl Row {
 /// A record with `by` missing is left out.
 pub fn summarize(
 	data: &Dataset,
-	vars: &[String],
+	vars: &[(String, bool)],
 	by: Option<&str>,
 	median: bool,
 	pvalue: bool,
@@ -90,14 +90,19 @@ pub fn summarize(
 		"N",
 		indices.iter().map(|group| group.len().to_string()).collect(),
 	)];
-	for name in vars {
+	for (name, grouped) in vars {
 		let col = column(name)?;
 		let missing: Vec<_> = indices
 			.iter()
 			.map(|group| group.iter().filter(|&&row| col.data.is_missing(row)).count())
 			.collect();
 		match col.data.kind() {
-			Kind::Text | Kind::YesNo => {
+			Kind::Date | Kind::DateTime if *grouped => {
+				return Err(format!(
+					"{name} is a date. Write its name without brackets."
+				));
+			}
+			kind if *grouped || matches!(kind, Kind::Text | Kind::YesNo) => {
 				categorical(&mut rows, col, &indices, &missing, pvalue)
 			}
 			kind => rows.push(numeric_row(col, &indices, kind, median, pvalue, order)),
@@ -147,8 +152,34 @@ fn numeric_row(
 	row
 }
 
-/// Add a variable's rows for text and yes/no: n (%) of each value, with the
-/// percentage among those not missing.
+/// Each value's label, and how many records each group has of it.
+fn category_counts(col: &Column, indices: &[Vec<usize>]) -> Vec<(String, Vec<u64>)> {
+	let mut counts = BTreeMap::new();
+	for (i, group) in indices.iter().enumerate() {
+		for &row in group {
+			let value = match &col.data {
+				epi_data::ColumnData::Number(v) => v[row].map(|n| n.to_string()),
+				_ => col.data.display(row),
+			};
+			if let (Some(value), Some(label)) = (value, col.label(row)) {
+				counts.entry((label, value))
+					.or_insert_with(|| (row, vec![0; indices.len()]))
+					.1[i] += 1;
+			}
+		}
+	}
+	let mut counts: Vec<_> = counts.into_iter().collect();
+	// Keep label order for text and Yes/No, but order numeric codes by stored value.
+	if col.data.kind() == Kind::Number {
+		counts.sort_by(|(_, (a, _)), (_, (b, _))| {
+			key(&col.data, *a).cmp(&key(&col.data, *b))
+		});
+	}
+	counts.into_iter().map(|((label, _), (_, counts))| (label, counts)).collect()
+}
+
+/// Add a variable's rows as n (%) of each value, with the percentage among
+/// those not missing.
 fn categorical(
 	rows: &mut Vec<Row>,
 	col: &Column,
@@ -156,28 +187,19 @@ fn categorical(
 	missing: &[usize],
 	pvalue: bool,
 ) {
-	let mut counts = BTreeMap::new();
-	for (i, group) in indices.iter().enumerate() {
-		for &row in group {
-			if let (Some(value), Some(label)) = (col.data.display(row), col.label(row))
-			{
-				counts.entry((label, value))
-					.or_insert_with(|| vec![0; indices.len()])[i] += 1;
-			}
-		}
-	}
+	let counts = category_counts(col, indices);
 	let mut header = Row::new(&col.name, &col.name, vec![String::new(); indices.len()]);
 	if pvalue {
 		let groups: Vec<_> =
 			(0..indices.len() - 1).filter(|&i| indices[i].len() > missing[i]).collect();
 		let counts: Vec<Vec<_>> = counts
-			.values()
-			.map(|row| groups.iter().map(|&i| row[i]).collect())
+			.iter()
+			.map(|(_, row)| groups.iter().map(|&i| row[i]).collect())
 			.collect();
 		(header.pvalue, header.fisher_fallback) = categorical_p(&counts);
 	}
 	rows.push(header);
-	for ((label, _), counts) in counts {
+	for (label, counts) in counts {
 		let cells = counts
 			.iter()
 			.enumerate()

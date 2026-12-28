@@ -25,10 +25,17 @@ use epi_ui::lang::tr;
 /// The most distinct values kept for each variable.
 pub const MOST_VALUES: usize = 30;
 
+/// The most different numbers that Recode lists one by one; more need ranges.
+pub const MOST_NUMBERS: usize = 12;
+
 /// What the dialogs know about the current dataset.
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
 	pub list: Vec<Variable>,
+	/// The values of numbers that may be codes for groups.
+	pub codes: std::collections::BTreeMap<String, Vec<String>>,
+	/// All the values of variables with few of them, for Recode to list.
+	pub recode: std::collections::BTreeMap<String, Vec<String>>,
 	/// Distinct shown values per variable (the first [`MOST_VALUES`]), for
 	/// failure values and to count groups.
 	pub values: Vec<(String, Vec<String>)>,

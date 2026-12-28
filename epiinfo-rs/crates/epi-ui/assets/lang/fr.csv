@@ -1080,7 +1080,7 @@ Choose or type the variable to set,Choisissez ou tapez la variable à remplir,re
 Type the calculation,Tapez le calcul,review
 "Type which records, e.g. Age < 0","Indiquez quels enregistrements, p. ex. Age < 0",review
 Choose the variable to change,Choisissez la variable à changer,review
-Choose the variable to group,Choisissez la variable à regrouper,review
+Choose a variable,Choisissez une variable,review
 Each row needs a range (or one value) and its new value,Chaque ligne demande un intervalle (ou une valeur) et sa nouvelle valeur,review
 Fill in at least one row,Remplissez au moins une ligne,review
 Choose the exposure,Choisissez l'exposition,review
@@ -1102,8 +1102,6 @@ Brings back records marked as deleted.,Restaure les enregistrements marqués com
 Read it as,Le lire comme,review
 Replace the old variable (same name),Remplacer l'ancienne variable (même nom),review
 Values that cannot be read (such as - or Not done) become missing.,Les valeurs illisibles (comme - ou Not done) deviennent manquantes.,review
-Group,Regrouper,review
-Into new variable,Dans la nouvelle variable,review
 From – to = new value,De – à = nouvelle valeur,review
 lowest,plus bas,review
 highest,plus haut,review
@@ -1615,3 +1613,9 @@ two or more numbers,deux nombres ou plus,review
 Choose at least two numbers.,Choisissez au moins deux nombres.,review
 See whether two or more numbers move together.,Voir si deux nombres ou plus varient ensemble.,review
 Not in Epi Info 7 — added in Sieben. Pearson and Spearman for two or more numbers.,Absent d’Epi Info 7 — ajouté dans Sieben. Pearson et Spearman pour deux nombres ou plus.,review
+"Codes for groups? Ticked ones are counted, not averaged.",Des codes de groupes ? Les valeurs cochées sont comptées sans calculer leur moyenne.,review
+"{name} holds {values}. If these are codes for groups, tick categories.","{name} contient {values}. Si ce sont des codes de groupes, cochez catégories.",review
+Name each value,Nommez chaque valeur,review
+Type at least one name.,Saisissez au moins un nom.,review
+Recode needs each value on one line.,"Pour recoder, chaque valeur doit tenir sur une ligne.",review
+Leave a box empty to keep its value. Use the same name twice to join values.,Laissez une case vide pour garder sa valeur. Répétez le même nom pour regrouper des valeurs.,review

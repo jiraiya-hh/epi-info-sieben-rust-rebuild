@@ -283,13 +283,17 @@ impl CommandForm for ChangeType {
 	}
 }
 
-/// RECODE: ranges or single values into groups.
+/// RECODE: a name for each value, or ranges into groups.
 #[derive(Debug, Clone, Default)]
 pub struct Recode {
 	pub(super) source: String,
 	pub(super) result: String,
 	pub(super) rows: Vec<[String; 3]>,
 	pub(super) other: String,
+	/// The name last proposed, so that a typed one is left alone.
+	pub(super) proposed: String,
+	/// One for each value; empty when the variable needs ranges.
+	pub(super) names: Vec<ValueName>,
 }
 
 impl CommandForm for Recode {
@@ -298,9 +302,17 @@ impl CommandForm for Recode {
 	}
 
 	fn command(&self, _known: &[String]) -> Result<String, String> {
-		let Self { source, result, rows, other } = self;
-		let source = need(source, "Choose the variable to group")?;
+		let Self { source, result, rows, other, names, .. } = self;
+		let source = need(source, "Choose a variable")?;
 		let result = need(result, "Type a name for the new variable")?;
+		if !names.is_empty() {
+			let rules = name_rules(names)?;
+			return Ok(format!(
+				"RECODE {} TO {}\n{rules}\nEND",
+				q(&source),
+				q(&result)
+			));
+		}
 		let mut lines = Vec::new();
 		for [from, to, value] in rows {
 			let (from, to, value) = (from.trim(), to.trim(), value.trim());
@@ -336,13 +348,140 @@ impl CommandForm for Recode {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { source, result, rows, other } = self;
-		ui.label(tr("Group"));
-		variable_combo(ui, "recode-source", source, &vars.names(any), false);
+		let before = self.source.clone();
+		ui.label(tr("Variable"));
+		variable_combo(ui, "recode-source", &mut self.source, &vars.names(any), false);
 		ui.end_row();
-		ui.label(tr("Into new variable"));
-		ui.add(egui::TextEdit::singleline(result).hint_text("AgeGroup"));
+		let chosen = self.source != before;
+		if chosen {
+			self.change_source(vars);
+		}
+		// what to ask next depends on the variable
+		if self.source.is_empty() {
+			return;
+		}
+		if self.names.is_empty() {
+			self.ranges(ui);
+		} else {
+			self.name_values(ui, chosen);
+		}
+		ui.label(tr("New variable"));
+		ui.text_edit_singleline(&mut self.result);
 		ui.end_row();
+	}
+}
+
+/// One value of the variable, and the name typed for it.
+#[derive(Debug, Clone)]
+pub(super) struct ValueName {
+	value: String,
+	/// The value as RECODE reads it: 1, "M" or (+).
+	literal: String,
+	pub(super) name: String,
+}
+
+fn quote_value(value: &str) -> String {
+	format!("\"{}\"", value.replace('"', "\"\""))
+}
+
+/// One line of RECODE for each value. A value without a name keeps its own, so
+/// that none turns into missing. The new variable holds numbers only when every
+/// name is a number.
+fn name_rules(names: &[ValueName]) -> Result<String, String> {
+	if names.iter().all(|row| row.name.trim().is_empty()) {
+		return Err(tr("Type at least one name.").into());
+	}
+	let values = names
+		.iter()
+		.map(|row| {
+			let name = row.name.trim();
+			if name.is_empty() {
+				row.value.as_str()
+			} else {
+				name
+			}
+		})
+		.collect::<Vec<_>>();
+	let numbers = values
+		.iter()
+		.map(|v| v.parse::<f64>().ok().filter(|x| x.is_finite()))
+		.collect::<Option<Vec<_>>>();
+	let mut rules = Vec::new();
+	for (i, row) in names.iter().enumerate() {
+		if row.value.contains(['\r', '\n']) || values[i].contains(['\r', '\n']) {
+			return Err(tr("Recode needs each value on one line.").into());
+		}
+		let value = match &numbers {
+			Some(v) => v[i].to_string(),
+			None => quote_value(values[i]),
+		};
+		rules.push(format!("  {} = {value}", row.literal));
+	}
+	Ok(rules.join("\n"))
+}
+
+impl Recode {
+	pub(super) fn change_source(&mut self, vars: &Vars) {
+		self.rows = vec![Default::default(); 2];
+		self.other.clear();
+		self.names.clear();
+		let kind = vars.list.iter().find(|v| v.name == self.source).map(|v| v.kind);
+		if let Some(values) = vars.recode.get(&self.source) {
+			for value in values {
+				let literal = match kind {
+					Some("number") => value.clone(),
+					Some("yes/no") if value == "Yes" => "(+)".into(),
+					Some("yes/no") => "(-)".into(),
+					_ => quote_value(value),
+				};
+				self.names.push(ValueName {
+					value: value.clone(),
+					literal,
+					name: String::new(),
+				});
+			}
+		}
+		let ending = if self.names.is_empty() { "Group" } else { "Name" };
+		propose(&mut self.result, &mut self.proposed, &self.source, ending);
+	}
+
+	/// A name for each value; a long list scrolls. `chosen`: the variable was
+	/// chosen just now, so the first name can be typed at once.
+	fn name_values(&mut self, ui: &mut egui::Ui, chosen: bool) {
+		ui.label(tr("Name each value"));
+		ui.vertical(|ui| {
+			ui.set_width(300.0);
+			if self.names.len() <= 8 {
+				return self.name_boxes(ui, chosen);
+			}
+			let scroll = egui::ScrollArea::vertical().id_salt("recode-names");
+			scroll.min_scrolled_height(260.0).max_height(260.0).show(ui, |ui| {
+				ui.vertical(|ui| self.name_boxes(ui, chosen));
+			});
+		});
+		ui.end_row();
+		hint(ui, "Leave a box empty to keep its value. Use the same name twice to join values.");
+	}
+
+	fn name_boxes(&mut self, ui: &mut egui::Ui, chosen: bool) {
+		egui::Grid::new("value-names").min_col_width(0.0).show(ui, |ui| {
+			for (i, row) in self.names.iter_mut().enumerate() {
+				ui.label(&row.value);
+				ui.label("=");
+				let name = egui::TextEdit::singleline(&mut row.name)
+					.hint_text(row.value.as_str())
+					.min_size(egui::vec2(160.0, 0.0));
+				let name = ui.add(name);
+				if chosen && i == 0 {
+					name.request_focus();
+				}
+				ui.end_row();
+			}
+		});
+	}
+
+	fn ranges(&mut self, ui: &mut egui::Ui) {
+		let Self { rows, other, .. } = self;
 		ui.label(tr("From – to = new value"));
 		ui.vertical(|ui| {
 			for (k, [from, to, value]) in rows.iter_mut().enumerate() {

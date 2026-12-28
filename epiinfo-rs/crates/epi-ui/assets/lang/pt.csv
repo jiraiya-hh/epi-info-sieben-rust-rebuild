@@ -1080,7 +1080,7 @@ Choose or type the variable to set,Escolha ou digite a variável a preencher,rev
 Type the calculation,Digite o cálculo,review
 "Type which records, e.g. Age < 0","Indique quais registros, p. ex. Age < 0",review
 Choose the variable to change,Escolha a variável a mudar,review
-Choose the variable to group,Escolha a variável a agrupar,review
+Choose a variable,Escolha uma variável,review
 Each row needs a range (or one value) and its new value,Cada linha precisa de um intervalo (ou um valor) e seu novo valor,review
 Fill in at least one row,Preencha pelo menos uma linha,review
 Choose the exposure,Escolha a exposição,review
@@ -1102,8 +1102,6 @@ Brings back records marked as deleted.,Recupera os registros marcados como exclu
 Read it as,Lê-la como,review
 Replace the old variable (same name),Substituir a variável antiga (mesmo nome),review
 Values that cannot be read (such as - or Not done) become missing.,Valores que não podem ser lidos (como - ou Not done) ficam ausentes.,review
-Group,Agrupar,review
-Into new variable,Na nova variável,review
 From – to = new value,De – até = novo valor,review
 lowest,mínimo,review
 highest,máximo,review
@@ -1615,3 +1613,9 @@ two or more numbers,dois ou mais números,review
 Choose at least two numbers.,Escolha pelo menos dois números.,review
 See whether two or more numbers move together.,Veja se dois ou mais números variam juntos.,review
 Not in Epi Info 7 — added in Sieben. Pearson and Spearman for two or more numbers.,Não consta no Epi Info 7 — adicionado no Sieben. Pearson e Spearman para dois ou mais números.,review
+"Codes for groups? Ticked ones are counted, not averaged.",Códigos de grupos? Os marcados são contados sem calcular a média.,review
+"{name} holds {values}. If these are codes for groups, tick categories.","{name} contém {values}. Se forem códigos de grupos, marque categorias.",review
+Name each value,Dê um nome a cada valor,review
+Type at least one name.,Digite pelo menos um nome.,review
+Recode needs each value on one line.,"Para recodificar, cada valor deve ocupar uma só linha.",review
+Leave a box empty to keep its value. Use the same name twice to join values.,Deixe a caixa vazia para manter o valor. Repita o nome para juntar valores.,review

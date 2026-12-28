@@ -165,9 +165,10 @@ pub(super) fn terms(
 	ui: &mut egui::Ui,
 	id: &str,
 	chosen: &mut Vec<(String, bool)>,
-	names: &[&Variable],
+	vars: &Vars,
 	exclude: &str,
 ) {
+	let names = &vars.names(any);
 	if names.is_empty() {
 		let mut text = chosen
 			.iter()
@@ -257,4 +258,22 @@ pub(super) fn terms(
 				});
 		},
 	);
+	ask_about_codes(ui, chosen, vars);
+}
+
+/// Ask about ticked numbers that look like codes. The user decides: ticking
+/// "categories" changes the model.
+fn ask_about_codes(ui: &mut egui::Ui, chosen: &[(String, bool)], vars: &Vars) {
+	for (name, grouped) in chosen.iter() {
+		if *grouped {
+			continue;
+		}
+		let Some(values) = vars.codes.get(name).filter(|v| v.len() >= 3) else { continue };
+		let hint = tr(
+			"{name} holds {values}. If these are codes for groups, tick categories.",
+		)
+		.replace("{name}", name)
+		.replace("{values}", &values.join(", "));
+		ui.label(egui::RichText::new(hint).small());
+	}
 }
