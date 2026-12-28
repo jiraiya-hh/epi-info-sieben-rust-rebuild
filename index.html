@@ -109,6 +109,7 @@
 
 <section id="download" class="wrap">
   <h2>Download <span class="mono" data-version></span></h2>
+  <p class="released" data-released hidden></p>
   <p class="section-lead">Unzip and run. No installer, no internet needed after download.</p>
   <div class="grid three">
     <a class="card dl" data-asset="windows" href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest">
@@ -125,7 +126,7 @@
   <p>An Android phone uses our free app, EpiInfoSieben Collect. Scan the code that Enter shows, fill in records without a network, then send them on the same Wi-Fi, or as a locked file from far away. An iPhone or iPad scans the same code with its camera and fills in a web page.</p>
   <div class="grid two">
     <a class="card dl" href="https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.1/sieben-collect.apk">
-      <h3>EpiInfoSieben Collect</h3><p>Android app (.apk) · on trial</p><p class="small">Open the file on the phone. Android asks if you allow it: the app is not in a store. Start with made-up records.</p><span class="size">24 MB</span>
+      <h3>EpiInfoSieben Collect</h3><p>Android app (.apk) · on trial</p><p class="small">Open the file on the phone. Android asks if you allow it: the app is not in a store. Start with made-up records.</p><p class="released">Version 0.2.1 · released 28 December 2026</p><span class="size">24 MB</span>
     </a>
     <a class="card dl" href="https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/blob/rust-rebuild/epiinfo-rs/docs/sending-records.md">
       <h3>How to send records</h3><p>From phones and from other computers</p><p class="small">Step by step: what the base does, and what the others do.</p>
@@ -183,12 +184,26 @@ function offer(version, assets) {
 }
 const megabytes = file => Math.round(file.size / 1048576) + " MB";
 
+// "Released 28 December 2026, 14:06 GMT+7", in the reader's own time
+function released(published) {
+  const when = new Date(published || NaN);
+  if (isNaN(when)) return;
+  const text = when.toLocaleString("en-GB", {
+    day: "numeric", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+  }).replace(" at ", ", ");
+  const line = document.querySelector("[data-released]");
+  line.textContent = "Released " + text;
+  line.hidden = false;
+}
+
 // fill the download cards from the latest release; the links work without it
 fetch("https://api.github.com/repos/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest")
   .then(r => r.ok ? r.json() : Promise.reject())
   .then(rel => {
     const v = rel.tag_name || "";
     document.querySelectorAll("[data-version]").forEach(e => e.textContent = v);
+    released(rel.published_at);
     document.querySelectorAll("[data-asset]").forEach(card => {
       const a = (rel.assets || []).find(x => x.name.includes(card.dataset.asset));
       if (!a) return;
