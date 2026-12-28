@@ -64,11 +64,6 @@ const TOOLS: [Tool; 6] = [
 	},
 ];
 
-/// The window that takes in records from other computers. Not a tile: most
-/// people never need it.
-const RECEIVE: Tool =
-	Tool { title: "Receive", what: "", command: "epi-enter", args: &["--receiver"] };
-
 /// What the Credits window says (NOTICE has the full terms).
 const CREDITS: &[(&str, &str)] = &[
 	(
@@ -104,7 +99,6 @@ struct App {
 	started_at: Option<std::time::Instant>,
 	/// The tools this window started while they run.
 	children: Vec<(&'static str, std::process::Child)>,
-	files: epi_ui::files::FileWindow,
 	shot: Option<epi_ui::shot::Shot>,
 	/// The Credits window is open.
 	credits: bool,
@@ -148,7 +142,6 @@ impl App {
 			status: String::new(),
 			started_at: None,
 			children: Vec::new(),
-			files: Default::default(),
 			shot: shot.map(epi_ui::shot::Shot::new),
 			credits: false,
 			news: Default::default(),
@@ -158,18 +151,15 @@ impl App {
 		}
 	}
 
-	fn start(&mut self, t: &Tool, file: Option<&Path>) {
-		let mut args: Vec<String> = t.args.iter().map(|a| a.to_string()).collect();
-		if let Some(f) = file {
-			args.push(f.display().to_string());
-		}
-		// a tool already open (and no project to give it): don't start a
-		// second copy that hides behind the first
+	fn start(&mut self, t: &Tool) {
+		let args: Vec<String> = t.args.iter().map(|a| a.to_string()).collect();
+		// a tool already open: don't start a second copy that hides behind
+		// the first
 		// Maps and Dashboard use the same command but need separate windows.
 		let key = t.title;
 		self.children.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
 		let open = self.children.iter_mut().find(|(running, _)| *running == key);
-		if let Some((_, child)) = open.filter(|_| file.is_none()) {
+		if let Some((_, child)) = open {
 			epi_ui::launch::to_front(child);
 			self.status = format!(
 				"{} is already open; its window comes to the front.",
@@ -316,7 +306,8 @@ impl App {
 		}
 	}
 
-	/// The start page: the title and the tools.
+	/// The start page: the title and the tools. It is only for picking a tool;
+	/// what is done with a project belongs inside the tool.
 	fn home(&mut self, ui: &mut egui::Ui) {
 		// one centred column: the band's label, then two tiles
 		let col = ui.available_width().min(HOME_MAX);
@@ -327,28 +318,6 @@ impl App {
 				ui.set_width(col);
 				self.home_column(ui);
 			});
-		});
-	}
-
-	/// "Open a project…", level with the middle of the name, not its top.
-	fn open_button(&mut self, ui: &mut egui::Ui) {
-		const TYPES: (&str, &[&str]) = (
-			"Epi Info project (.db, .mdb, .accdb, .prj)",
-			&["db", "mdb", "accdb", "prj"],
-		);
-		let name = ui.text_style_height(&egui::TextStyle::Heading);
-		let lift = ((name - ui.spacing().interact_size.y) / 2.0).max(0.0);
-		ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
-			ui.add_space(lift);
-			let open = ui.button(tr("Open a project…")).on_hover_text(tr("Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data"));
-			if open.clicked() {
-				let start = epi_ui::files::start_dir("");
-				self.files.show(ui.ctx(), "open", "Open a project", start, TYPES, None);
-			}
-			let receive = ui.button(tr("Receive records…")).on_hover_text(tr("Take in records that others send from their computers"));
-			if receive.clicked() {
-				self.start(&RECEIVE, None);
-			}
 		});
 	}
 
@@ -370,10 +339,6 @@ impl App {
 				))
 				.size(epi_ui::fonts::SMALL)
 				.weak());
-			});
-			// top right, level with the name
-			ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-				self.open_button(ui);
 			});
 		});
 		ui.add_space(if short { 8.0 } else { epi_ui::fonts::SPACE_XL });
@@ -473,7 +438,7 @@ impl App {
 		let rect = egui::Rect::from_x_y_ranges(across, top..=ui.cursor().top());
 		ui.painter().set(behind, egui::Shape::rect_filled(rect, 0.0, band));
 		if let Some(t) = picked {
-			self.start(t, None);
+			self.start(t);
 		}
 	}
 
@@ -670,7 +635,7 @@ impl eframe::App for App {
 		epi_ui::lifecycle::close_shortcuts(ctx);
 	}
 
-	fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+	fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
 		epi_ui::options::windows_with(ui.ctx(), true, |ui| self.news.check_ui(ui));
 		epi_ui::report::bar(ui, "launcher");
 		let ctx = ui.ctx().clone();
@@ -688,10 +653,6 @@ impl eframe::App for App {
 			} else {
 				ctx.request_repaint_after(left);
 			}
-		}
-		self.files.set_parent(frame);
-		if let Some((_, f)) = self.files.take() {
-			self.start(&TOOLS[1], Some(&f));
 		}
 
 		egui::Panel::bottom("status")
@@ -1010,7 +971,6 @@ mod tests {
 				"Classic Analysis",
 				"Visual Dashboard",
 				"Independent rebuild — not made or supported by CDC.",
-				"Open a project…",
 			];
 			if !required.contains(&label) {
 				continue;
@@ -1023,7 +983,7 @@ mod tests {
 				shape.clip_rect
 			);
 		}
-		assert_eq!(seen, 8, "every tool, the note and Open a project… in view");
+		assert_eq!(seen, 7, "every tool and the note in view");
 	}
 
 	/// Larger text on a small laptop (1366 x 768) leaves about 720 x 520
@@ -1069,7 +1029,7 @@ mod tests {
 	}
 
 	#[test]
-	fn compact_launcher_keeps_project_button_and_tool_titles_in_view() {
+	fn compact_launcher_keeps_tool_titles_in_view() {
 		let ctx = egui::Context::default();
 		epi_ui::fonts::install(&ctx);
 		let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 420.0));
@@ -1090,8 +1050,7 @@ mod tests {
 		frame().textures_delta.clear();
 		let mut output = frame();
 		output.textures_delta.clear();
-		for label in ["Open a project…", "Receive records…", "StatCalc", "Visual Dashboard"]
-		{
+		for label in ["StatCalc", "Visual Dashboard"] {
 			let (rect, clip) = output
 				.shapes
 				.iter()

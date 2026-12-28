@@ -32,8 +32,6 @@ User manual,Manuel de l'utilisateur,review
 User guide,Guide de l'utilisateur,review
 Report a problem,Signaler un problème,review
 Recent projects,Projets récents,EI7
-Open a project…,Ouvrir un projet…,review
-"Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data","Choisissez un projet (.db) ou un ancien projet Epi Info (.mdb, .accdb, .prj) pour saisir des données",review
 "None yet. Projects you open in Enter, Analysis or the Dashboard appear here.","Aucun pour l'instant. Les projets ouverts dans Enter, Analysis ou le Dashboard apparaissent ici.",review
 Try the sample project,Essayer le projet d'exemple,review
 Opens a small demo project in Enter Data,Ouvre un petit projet de démonstration dans Saisir des données,review
@@ -1449,7 +1447,6 @@ Open the Receive window,Ouvrir la fenêtre Recevoir,review
 Show the Receive window,Montrer la fenêtre Recevoir,review
 The Receive window is closed: other computers cannot send now.,La fenêtre Recevoir est fermée : les autres ordinateurs ne peuvent pas envoyer maintenant.,review
 Receive,Recevoir,review
-Receive records…,Recevoir des enregistrements…,review
 Receiving. Records since this window was opened: {count},Réception en cours. Enregistrements depuis l'ouverture de cette fenêtre : {count},review
 Records to check: {count}. Open the project in Enter to decide.,Enregistrements à vérifier : {count}. Ouvrez le projet dans Enter pour décider.,review
 Remove from this list,Retirer de cette liste,review
@@ -1458,7 +1455,6 @@ Someone else changed these rows meanwhile. Save again to keep yours,Quelqu'un d'
 Someone else changed this to “{value}” meanwhile. Save again to keep yours,Quelqu'un d'autre a changé ceci en « {value} » entre-temps. Enregistrez de nouveau pour garder votre réponse,review
 Stop receiving?,Arrêter de recevoir ?,review
 Stopped,Arrêté,review
-Take in records that others send from their computers,Recevoir les enregistrements que d'autres envoient de leur ordinateur,review
 The file is not there. Was it moved or renamed?,Le fichier n'est pas là. A-t-il été déplacé ou renommé ?,review
 The key could not be made,La clé n'a pas pu être créée,review
 "The old key stops working. Send the new one to everyone: in Enter they choose Paste a new key…, and their records stay.","L'ancienne clé ne marche plus. Envoyez la nouvelle à tous : dans Enter ils choisissent Coller une nouvelle clé…, et leurs enregistrements restent.",review

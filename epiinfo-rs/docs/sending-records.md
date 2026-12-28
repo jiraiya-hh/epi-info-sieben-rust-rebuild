@@ -61,8 +61,8 @@ with the other, and try again. Or send a file.
 
 **The Receive window**
 
-- Open it with **Receive records…** on the start page. It goes on with the same
-  projects as before. You can minimise it and work in Enter.
+- Open the project in Enter and click **Open the Receive window**. It goes on
+  with the same projects as before. You can minimise it and work in Enter.
 - It says what came in, from whom, and for which project.
 - **Stop** ends receiving for one project. **Start receiving** begins again,
   with the same key.

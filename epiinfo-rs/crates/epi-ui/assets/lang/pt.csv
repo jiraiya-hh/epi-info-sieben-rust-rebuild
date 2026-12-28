@@ -32,8 +32,6 @@ User manual,Manual do usuário,review
 User guide,Guia do usuário,review
 Report a problem,Relatar um problema,review
 Recent projects,Projetos recentes,EI7
-Open a project…,Abrir um projeto…,review
-"Choose a project (.db) or an old Epi Info project (.mdb, .accdb, .prj) to enter data","Escolha um projeto (.db) ou um projeto antigo do Epi Info (.mdb, .accdb, .prj) para gravar dados",review
 "None yet. Projects you open in Enter, Analysis or the Dashboard appear here.","Nenhum ainda. Os projetos abertos no Enter, no Analysis ou no Dashboard aparecem aqui.",review
 Try the sample project,Experimentar o projeto de exemplo,review
 Opens a small demo project in Enter Data,Abre um pequeno projeto de demonstração em Gravar dados,review
@@ -1449,7 +1447,6 @@ Open the Receive window,Abrir a janela Receber,review
 Show the Receive window,Mostrar a janela Receber,review
 The Receive window is closed: other computers cannot send now.,A janela Receber está fechada: outros computadores não podem enviar agora.,review
 Receive,Receber,review
-Receive records…,Receber registros…,review
 Receiving. Records since this window was opened: {count},Recebendo. Registros desde que esta janela foi aberta: {count},review
 Records to check: {count}. Open the project in Enter to decide.,Registros a verificar: {count}. Abra o projeto no Enter para decidir.,review
 Remove from this list,Retirar desta lista,review
@@ -1458,7 +1455,6 @@ Someone else changed these rows meanwhile. Save again to keep yours,Outra pessoa
 Someone else changed this to “{value}” meanwhile. Save again to keep yours,Outra pessoa mudou isto para “{value}” enquanto isso. Salve outra vez para manter o seu,review
 Stop receiving?,Parar de receber?,review
 Stopped,Parado,review
-Take in records that others send from their computers,Receber os registros que outros enviam dos seus computadores,review
 The file is not there. Was it moved or renamed?,O arquivo não está lá. Foi movido ou renomeado?,review
 The key could not be made,Não foi possível criar a chave,review
 "The old key stops working. Send the new one to everyone: in Enter they choose Paste a new key…, and their records stay.","A chave antiga deixa de funcionar. Envie a nova a todos: no Enter eles escolhem Colar uma chave nova…, e os registros deles ficam.",review

@@ -124,6 +124,13 @@ results bit for bit before and after (`f64::to_bits`).
 9. If the user has to do something new, say so in `docs/manual.md` (how to
    do the work) or `guide.html` (what each button does).
 
+## What belongs on a screen
+
+- **The start page is only for picking a tool.** Opening a project, receiving
+  records and other work belong inside the tool that does them.
+- One main action on a screen. Each extra button makes every choice slower, so
+  a new one needs a reason, and a better place is often one step further in.
+
 ## Coding style
 
 We follow the [Linux kernel coding
