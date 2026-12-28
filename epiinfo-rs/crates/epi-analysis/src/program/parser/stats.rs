@@ -537,6 +537,33 @@ impl Parser {
 		Ok((vars, opts))
 	}
 
+	/// CORRELATE: names only. A weight is refused, so that nobody believes it
+	/// was used.
+	pub(super) fn correlate(&mut self) -> Result<Stmt, ParseError> {
+		let line = self.line();
+		let (vars, opts) = self.vars_and_options()?;
+		if !opts.is_empty() {
+			return Err(self.err_at(
+				line,
+				"CORRELATE does not accept weights or other options.".into(),
+			));
+		}
+		if vars.len() < 2 || vars.iter().any(|v| v == "*") {
+			return Err(self.err_at(
+				line,
+				"CORRELATE needs at least two named variables.".into(),
+			));
+		}
+		for (i, name) in vars.iter().enumerate() {
+			if vars[..i].iter().any(|v| v.eq_ignore_ascii_case(name)) {
+				return Err(
+					self.err_at(line, format!("CORRELATE lists {name} twice."))
+				);
+			}
+		}
+		Ok(Stmt::Correlate(vars))
+	}
+
 	pub(super) fn ttest(&mut self) -> Result<Stmt, ParseError> {
 		let first = self.ident("the first paired variable")?;
 		let second = self.ident("the second paired variable")?;

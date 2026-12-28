@@ -388,3 +388,13 @@ fn one_t_test_window_writes_both_kinds() {
 	assert!(groups_note("Village", 4).unwrap().starts_with("Village has 4 groups"));
 	assert!(groups_note("ID", MOST_VALUES).unwrap().starts_with("ID has 30+ groups"));
 }
+
+#[test]
+fn correlation_needs_two_numbers() {
+	let mut d = super::correlate::CorrelateD::default();
+	assert!(d.command().is_err());
+	d.vars.push("First value".into());
+	assert!(d.command().is_err());
+	d.vars.push("Last".into());
+	assert_eq!(d.command().unwrap(), "CORRELATE [First value] Last");
+}

@@ -3,6 +3,7 @@
 
 mod attack;
 mod checks;
+pub(crate) mod correlate;
 mod frequency;
 mod mean_tables;
 mod models;

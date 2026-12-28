@@ -744,6 +744,7 @@ pub(super) fn tree_name(label: &str) -> &str {
 		"TABLES" => "Tables",
 		"MEANS" => "Means",
 		"TTEST" => "T-Test",
+		"CORRELATE" => "Correlation",
 		"REMOVE EMPTY" => "Remove empty records and variables",
 		"DUPLICATES" => "Find duplicates",
 		"CLEANNAMES" => "Clean names",
@@ -783,8 +784,9 @@ pub(super) fn in_menu(label: &str) -> bool {
 }
 
 /// One command menu: a click opens the command's dialog, or inserts its
-/// template when it has none. A thin line stands above each of `breaks`. Commands Sieben adds carry a NEW mark;
-/// Epi Info 7 commands Sieben extends say so in their hover help.
+/// template when it has none. A thin line stands above each of `breaks`.
+/// Commands Sieben adds carry a NEW mark; Epi Info 7 commands Sieben extends
+/// say so in their hover help.
 pub(super) fn command_group(
 	ui: &mut egui::Ui,
 	(cmds, breaks): (&[Command<'_>], &[&str]),
@@ -830,6 +832,7 @@ fn purpose(label: &str) -> &'static str {
 		"MATCH" => tr("matched case-control"),
 		"MEANS" => tr("compare groups, ANOVA"),
 		"TTEST" => tr("two groups, or paired"),
+		"CORRELATE" => tr("two or more numbers"),
 		"REGRESS" => tr("number outcome"),
 		"LOGISTIC" => tr("yes/no outcome"),
 		"RELATE" => tr("add columns"),

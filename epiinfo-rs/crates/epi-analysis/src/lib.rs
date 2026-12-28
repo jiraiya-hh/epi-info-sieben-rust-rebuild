@@ -5,6 +5,7 @@ mod case_clusters;
 pub mod checks;
 pub mod combine;
 pub mod complex;
+mod correlate;
 pub mod coxph;
 pub mod describe;
 pub mod facilities;

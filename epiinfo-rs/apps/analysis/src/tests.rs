@@ -5,9 +5,9 @@ use super::*;
 fn statistics_menu_follows_the_work_and_new_badges_match_tree_rows() {
 	let menu = |name: &str| COMMANDS.iter().find(|(group, _)| *group == name).unwrap().1;
 	let labels: Vec<&str> = menu("Statistics").iter().map(|c| c.0).collect();
-	// describe, then compare proportions, then compare means
+	// describe, compare proportions, compare means, then relate numbers
 	let describe = ["LIST", "FREQ", "DESCRIBE", "TABLE1", "SUMMARIZE"];
-	let compare = ["TABLES", "MATCH", "MEANS", "TTEST"];
+	let compare = ["TABLES", "MATCH", "MEANS", "TTEST", "CORRELATE"];
 	assert_eq!(labels, [&describe[..], &compare[..]].concat());
 	assert!(STATISTICS_BREAKS.iter().all(|b| labels.contains(b)));
 	assert!(COMMON_BREAKS.iter().all(|b| COMMON.contains(b)));

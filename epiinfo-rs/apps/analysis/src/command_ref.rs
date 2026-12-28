@@ -24,6 +24,7 @@ fn difference(name: &str) -> &str {
 		"KMSURVIVAL" => "OUTTABLE saves the life table.",
 		"MEANS" => "OUTTABLE saves group summaries. ANOVA output includes eta-squared. CHECKS=ON adds Levene, Welch and Games–Howell, and two plots.",
 		"TTEST" => "Reports the paired mean difference with its 95% CI and Cohen's dz. CHECKS=ON adds Shapiro–Wilk, the Wilcoxon signed-rank test and a plot.",
+		"CORRELATE" => "Pearson and Spearman use complete records for each pair. Two variables also give a scatter plot.",
 		"ROUTEOUT" => "To keep results by hand, click Save report… above Output. ROUTEOUT is for a saved program that writes its results to the same file each time, such as a weekly report. A new READ does not end it, as it does in Epi Info 7: use CLOSEOUT.",
 		"CLOSEOUT" => "Ends ROUTEOUT. A new READ does not.",
 		"QUIT" => "The Analysis window stays open.",
@@ -110,6 +111,7 @@ fn r_line(label: &str) -> String {
 		"FREQ" => "dplyr::count() or table().",
 		"TABLES" => "table() with chisq.test(), or epitools for measures such as risk ratios.",
 		"MEANS" => "dplyr::group_by() then summarise(mean(…)), t.test() or aov().",
+		"CORRELATE" => "cor.test().",
 		"DESCRIBE" => "skimr::skim().",
 		"TABLE1" => "gtsummary::tbl_summary().",
 		"REGRESS" => "lm().",
@@ -354,8 +356,8 @@ fn reference() -> String {
 						label,
 						"HEADER" | "MATCH"
 							| "MAP (areas)" | "MAP (points)" | "NEAREST"
-							| "CLUSTERS" | "TTEST" | "DESCRIBE" | "TABLE1"
-							| "RESHAPE" | "KEEP" | "DROP" | "RENAME"
+							| "CLUSTERS" | "TTEST" | "CORRELATE" | "DESCRIBE"
+							| "TABLE1" | "RESHAPE" | "KEEP" | "DROP" | "RENAME"
 							| "Combine files" | "CLEANNAMES" | "DUPLICATES"
 							| "REMOVE EMPTY" | "Change type" | "CLEANAGE"
 							| "CLEANDATE" | "CLEANTEXT" | "Trim and capitals"

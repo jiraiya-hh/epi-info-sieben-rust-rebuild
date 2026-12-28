@@ -13,6 +13,7 @@ for (line in readLines(args[1])) {
   a <- anova(fit); fs <- summary(fit)$fstatistic
   cor_t <- function(r, n) { tt <- sqrt((n - 2) * r^2 / (1 - r^2)); c(r, tt, 2 * pt(-tt, n - 2)) }
   cors <- if (ncol(m) == 2) c(cor_t(cor(d$x1, d$y), nrow(d)), cor_t(cor(d$x1, d$y, method = "spearman"), nrow(d))) else rep(NaN, 6)
+  if (ncol(m) == 2) cors[6] <- suppressWarnings(cor.test(d$x1, d$y, method = "spearman"))$p.value
   g <- c(summary(fit)$r.squared, sum(a$`Sum Sq`[-nrow(a)]), fs[1], pf(fs[1], fs[2], fs[3], lower.tail = FALSE),
          deviance(fit), sum((d$y - mean(d$y))^2), cors)
   cat(line, "|", paste(f(t(t)), collapse = ","), "|", paste(f(g), collapse = ","), "\n", sep = "")

@@ -1,6 +1,7 @@
 //! Regression and survival results as text.
 
 use super::*;
+use epi_stats::correlation::Method;
 
 /// LOGISTIC output: the odds-ratio table, convergence, and the score and
 /// likelihood-ratio tests, as in Epi Info's "Unconditional Logistic Regression".
@@ -249,6 +250,14 @@ fn correlations(o: &mut String, r: &RegressResult, confidence: f64) {
 			)
 			.unwrap();
 		}
+		// without ties p does not come from the t beside it
+		o.push_str(match sp.method {
+			Method::Exact => "  (Spearman's p is exact, not from t. R: cor.test)\n",
+			Method::Series => {
+				"  (Spearman's p is nearly exact, not from t. R: cor.test)\n"
+			}
+			Method::T => "",
+		});
 	}
 	let limits = f.pearson.and_then(|c| {
 		// total df is one less than the (weighted) number of records

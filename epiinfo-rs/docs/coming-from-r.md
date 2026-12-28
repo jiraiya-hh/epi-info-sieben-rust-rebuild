@@ -45,6 +45,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `FREQ` | `dplyr::count()` / `table()` | Count records by value and show percentages. |
 | `TABLES` | `table()` with `chisq.test()` / `epitools` | Cross-tabulate variables and show tests or risk estimates. |
 | `MEANS` | `dplyr::group_by()` then `summarise(mean(...))`, `t.test()` or `aov()` | Summarise numeric values and compare group means. |
+| `CORRELATE` | `cor.test()` | Compare each pair of numbers with Pearson and Spearman. |
 | `DESCRIBE` | `skimr::skim()` | Inspect variables and count missing values. |
 | `TABLE1` | `gtsummary::tbl_summary()` | Build a summary table overall and by group. |
 | `REGRESS` | `lm()` | Fit a linear regression. |

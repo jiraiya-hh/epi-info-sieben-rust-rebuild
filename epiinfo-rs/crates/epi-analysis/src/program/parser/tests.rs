@@ -77,9 +77,11 @@ TABLES VANILLA ILL
 MEANS AGE ILL
 MISSINGCOMMAND /* not yet */
 TYPEOUT "Done"
+CORRELATE A B C
 "#;
 	let p = parse(src).unwrap();
-	assert_eq!(p.len(), 11);
+	assert_eq!(p.len(), 12);
+	assert!(matches!(&p[11].stmt, Stmt::Correlate(v) if v.len() == 3));
 	assert!(
 		matches!(&p[0].stmt, Stmt::Read { path, what: Some(w), .. } if path == "Sample.mdb" && w == "Oswego")
 	);

@@ -426,6 +426,36 @@ impl Session {
 		Ok(())
 	}
 
+	/// CORRELATE: the table, and for one pair its scatter plot.
+	pub(super) fn cmd_correlate(
+		&mut self,
+		line: usize,
+		vars: &[String],
+	) -> Result<(), RunError> {
+		let fail = |message| RunError { line, message };
+		let names: Vec<_> = vars.iter().map(|v| Some(v.as_str())).collect();
+		let cur = self.current_of(line, &names)?;
+		let columns = vars
+			.iter()
+			.map(|name| crate::correlate::numbers(&cur, name))
+			.collect::<Result<Vec<_>, _>>()
+			.map_err(fail)?;
+		let mut rows = Vec::new();
+		for (i, a) in columns.iter().enumerate() {
+			for b in &columns[i + 1..] {
+				RunError::check_stop()?;
+				rows.push(crate::correlate::row(a, b));
+			}
+		}
+		self.say(report::correlate::correlate(&rows, cur.rows()));
+		if vars.len() == 2 && rows[0].pair.n > 0 {
+			let (chart, _) = crate::graph::scatter(&cur, &vars[0], &vars[1])
+				.map_err(|e| fail(e.to_string()))?;
+			self.add_graph(chart);
+		}
+		Ok(())
+	}
+
 	pub(super) fn cmd_ttest(
 		&mut self,
 		line: usize,

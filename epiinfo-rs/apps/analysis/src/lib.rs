@@ -77,6 +77,7 @@ const NOT_IN_EPI_INFO_7: &[(&str, &str)] = &[
 	("Box Plot", ADDED_IN_SIEBEN),
 	("Normal Q-Q", ADDED_IN_SIEBEN),
 	("T-Test", "Not in Epi Info 7 — added in Sieben. One window for two groups (it writes MEANS) and for paired measurements (TTEST)."),
+	("Correlation", "Not in Epi Info 7 — added in Sieben. Pearson and Spearman for two or more numbers."),
 	("Nearest", ADDED_IN_SIEBEN),
 	("Space-time clusters", ADDED_IN_SIEBEN),
 	("Map (Points)", "Not in Epi Info 7 — added in Sieben. Plots coordinates with optional group rings or facility buffers."),
@@ -177,6 +178,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("MATCH", "Analyse matched cases and controls.", "MATCH Milk Ill MATCHVAR = Pair", "MATCH <exposure> <case> MATCHVAR = <matched_set>"),
 			("MEANS", "Compare group averages. Add CHECKS=ON to see what the comparison assumes, and what to use instead.", "MEANS Age Sex", "MEANS <variable> GROUP"),
 			("TTEST", "Compare two measurements on the same records. Add CHECKS=ON to see what the test assumes, and what to use instead.", "TTEST Before After", "TTEST <first> <second>"),
+			("CORRELATE", "See whether two or more numbers move together.", "CORRELATE Age Weight", "CORRELATE <first> <second>"),
 		],
 	),
 	(
@@ -562,18 +564,19 @@ fn needs_data(stmt: &epi_analysis::program::Stmt) -> bool {
 			| Assign { .. } | If { .. }
 			| Recode { .. } | Freq { .. }
 			| Tables { .. } | Means { .. }
-			| CsFreq { .. } | CsTables { .. }
-			| CsMeans { .. } | Logistic { .. }
-			| KmSurvival { .. } | Graph(_)
-			| Display { .. } | Hide { .. }
-			| MapAreas { .. } | MapPoints { .. }
-			| Match { .. } | Delete { .. }
-			| Undelete(_) | Summarize { .. }
-			| Merge { .. } | Relate { .. }
-			| CleanDate { .. } | CleanText { .. }
-			| Write { .. } | CoxPh { .. }
-			| Regress { .. } | List { .. }
-			| Sort { .. } | Table1 { .. }
+			| Correlate(_) | CsFreq { .. }
+			| CsTables { .. } | CsMeans { .. }
+			| Logistic { .. } | KmSurvival { .. }
+			| Graph(_) | Display { .. }
+			| Hide { .. } | MapAreas { .. }
+			| MapPoints { .. } | Match { .. }
+			| Delete { .. } | Undelete(_)
+			| Summarize { .. } | Merge { .. }
+			| Relate { .. } | CleanDate { .. }
+			| CleanText { .. } | Write { .. }
+			| CoxPh { .. } | Regress { .. }
+			| List { .. } | Sort { .. }
+			| Table1 { .. }
 	)
 }
 
@@ -891,8 +894,8 @@ const COMMON: [&str; 12] = [
 const COMMON_BREAKS: &[&str] = &["CLEANTEXT", "TABLES", "WRITE"];
 
 /// Where a thin line parts the Statistics menu: describe, compare
-/// proportions, compare means.
-const STATISTICS_BREAKS: &[&str] = &["TABLES", "MEANS"];
+/// proportions, compare means, relate numbers.
+const STATISTICS_BREAKS: &[&str] = &["TABLES", "MEANS", "CORRELATE"];
 
 /// The commands of the "Common" menu.
 fn common_commands() -> Vec<Command<'static>> {

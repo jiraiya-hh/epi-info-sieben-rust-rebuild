@@ -1614,3 +1614,8 @@ matched case-control,casos y controles pareados,review
 "two groups, or paired","dos grupos, o pareada",review
 number outcome,resultado numérico,review
 yes/no outcome,resultado sí/no,review
+Correlation,Correlación,review
+two or more numbers,dos o más números,review
+Choose at least two numbers.,Elija al menos dos números.,review
+See whether two or more numbers move together.,Vea si dos o más números varían juntos.,review
+Not in Epi Info 7 — added in Sieben. Pearson and Spearman for two or more numbers.,No está en Epi Info 7 — añadido en Sieben. Pearson y Spearman para dos o más números.,review

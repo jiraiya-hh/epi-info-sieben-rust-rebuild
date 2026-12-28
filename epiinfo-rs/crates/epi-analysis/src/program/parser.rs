@@ -279,6 +279,8 @@ pub enum Stmt {
 		vars: Vec<String>,
 		by: Option<String>,
 	},
+	/// CORRELATE var1 var2 …: Pearson and Spearman for every pair.
+	Correlate(Vec<String>),
 	/// Paired t-test and effect size for two measurements on the same records.
 	TTest {
 		first: String,
@@ -962,6 +964,7 @@ impl Parser {
 			"MEANS" => self.analysis(line, "MEANS"),
 			"DESCRIBE" => self.parse_describe(),
 			"TABLE1" => self.parse_table1(),
+			"CORRELATE" => self.correlate(),
 			"TTEST" => self.ttest(),
 			"LOGISTIC" => self.model(line, "LOGISTIC"),
 			"REGRESS" => self.model(line, "REGRESS"),

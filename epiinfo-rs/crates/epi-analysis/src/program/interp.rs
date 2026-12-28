@@ -835,7 +835,9 @@ impl Session {
 			| List { .. }
 			| Sort { .. }
 			| CancelSort => self.exec_dataset_statement(s)?,
-			Means { .. } | TTest { .. } => self.exec_means_statement(s)?,
+			Means { .. } | TTest { .. } | Correlate(_) => {
+				self.exec_means_statement(s)?
+			}
 			Logistic(spec) => self.cmd_logistic(line, spec)?,
 			KmSurvival(spec) => self.cmd_km_survival(line, spec)?,
 			Graph(g) => self.cmd_graph(line, g)?,
@@ -876,7 +878,8 @@ impl Session {
 		Ok(())
 	}
 
-	/// The commands of [`Self::exec_statement`] that compare means.
+	/// The commands of [`Self::exec_statement`] that compare means
+	/// or relate numbers.
 	fn exec_means_statement(&mut self, s: &Located) -> Result<(), RunError> {
 		match &s.stmt {
 			Stmt::Means { var, by, weight, strata, out, checks } => {
@@ -885,7 +888,8 @@ impl Session {
 			Stmt::TTest { first, second, checks } => {
 				self.cmd_ttest(s.line, first, second, *checks)
 			}
-			_ => unreachable!("only MEANS and TTEST come here"),
+			Stmt::Correlate(vars) => self.cmd_correlate(s.line, vars),
+			_ => unreachable!("only MEANS, TTEST and CORRELATE come here"),
 		}
 	}
 
@@ -1055,6 +1059,7 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Describe { .. } => "DESCRIBE",
 		Stmt::Table1 { .. } => "TABLE1",
 		Stmt::TTest { .. } => "TTEST",
+		Stmt::Correlate(_) => "CORRELATE",
 		Stmt::CsFreq { .. } => "FREQ",
 		Stmt::CsTables { .. } => "TABLES",
 		Stmt::CsMeans { .. } => "MEANS",

@@ -1614,3 +1614,8 @@ matched case-control,cas-témoins appariés,review
 "two groups, or paired","deux groupes, ou apparié",review
 number outcome,résultat numérique,review
 yes/no outcome,résultat oui/non,review
+Correlation,Corrélation,review
+two or more numbers,deux nombres ou plus,review
+Choose at least two numbers.,Choisissez au moins deux nombres.,review
+See whether two or more numbers move together.,Voir si deux nombres ou plus varient ensemble.,review
+Not in Epi Info 7 — added in Sieben. Pearson and Spearman for two or more numbers.,Absent d’Epi Info 7 — ajouté dans Sieben. Pearson et Spearman pour deux nombres ou plus.,review

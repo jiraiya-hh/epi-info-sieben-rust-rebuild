@@ -4,6 +4,7 @@
 //! it is tested without a window.
 
 mod commands;
+pub mod correlate;
 mod pickers;
 mod rows;
 pub mod ttest;
@@ -430,6 +431,7 @@ pub enum Dialog {
 	Means(MeansD),
 	/// Two groups (MEANS), or two measurements on the same records (TTEST).
 	TTest(ttest::TTestD),
+	Correlate(correlate::CorrelateD),
 	Logistic(ModelD),
 	Regress(ModelD),
 	Km(SurvD),
@@ -497,6 +499,7 @@ impl Dialog {
 			"TABLES" => Dialog::Tables(TablesD::default()),
 			"MEANS" => Dialog::Means(MeansD::default()),
 			"TTEST" => Dialog::TTest(ttest::TTestD::default()),
+			"CORRELATE" => Dialog::Correlate(correlate::CorrelateD::default()),
 			"LOGISTIC" | "LOGISTIC (matched)" => {
 				Dialog::Logistic(ModelD { confidence: 95, ..Default::default() })
 			}
@@ -549,6 +552,7 @@ impl Dialog {
 			Dialog::Tables(_) => "TABLES: cross-tabulation",
 			Dialog::Means(_) => "MEANS",
 			Dialog::TTest(_) => "T-Test: compare two means",
+			Dialog::Correlate(_) => "Correlation",
 			Dialog::Logistic(_) => "LOGISTIC: logistic regression",
 			Dialog::Regress(_) => "REGRESS: linear regression",
 			Dialog::Km(_) => "KMSURVIVAL: Kaplan-Meier",
@@ -603,6 +607,7 @@ impl Dialog {
 			Dialog::Tables(d) => tables_command(d),
 			Dialog::Means(d) => means_command(d),
 			Dialog::TTest(d) => d.command(),
+			Dialog::Correlate(d) => d.command(),
 			Dialog::Logistic(d) | Dialog::Regress(d) => model_command(
 				if matches!(self, Dialog::Logistic(_)) {
 					"LOGISTIC"
@@ -688,6 +693,7 @@ impl Dialog {
 				Dialog::Tables(d) => tables_rows(ui, d, vars),
 				Dialog::Means(d) => means_rows(ui, d, vars),
 				Dialog::TTest(d) => d.rows(ui, vars),
+				Dialog::Correlate(d) => d.rows(ui, vars),
 				Dialog::Logistic(d) | Dialog::Regress(d) => {
 					outcome_row(ui, d, vars, outcome_kind);
 				}

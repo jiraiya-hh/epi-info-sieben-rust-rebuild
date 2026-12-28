@@ -3,7 +3,7 @@
 //! Replaces `StatisticsRepository/EILinearRegression.vb`: for each term the
 //! coefficient with confidence limits, its SE, the F-test (= t², 1 and
 //! residual df) and p; r²; the analysis-of-variance table; and with a single
-//! predictor, Pearson's and Spearman's correlation with t-tests.
+//! predictor, Pearson's and Spearman's correlation.
 //!
 //! Solved by Householder QR rather than CDC's normal equations, which lose
 //! precision when terms are nearly collinear. The limits use the t quantile
@@ -25,6 +25,7 @@ pub struct LinearTerm {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Correlation {
+	pub method: crate::correlation::Method,
 	pub r: f64,
 	pub t: f64,
 	pub p: f64,
@@ -273,7 +274,7 @@ pub fn linear_fit(
 		let w: Vec<f64> = (0..n).map(wt).collect();
 		(
 			Some(correlation(&xs, y, &w)),
-			Some(correlation(&ranks(&xs, &w), &ranks(y, &w), &w)),
+			Some(crate::correlation::spearman(&xs, y, &w, weights.is_some())),
 		)
 	} else {
 		(None, None)
@@ -343,7 +344,7 @@ fn householder(
 
 /// Pearson's r (frequency weights `w`) with t = r·√((N−2)/(1−r²)), df
 /// N − 2, N = Σw.
-fn correlation(x: &[f64], y: &[f64], w: &[f64]) -> Correlation {
+pub(crate) fn correlation(x: &[f64], y: &[f64], w: &[f64]) -> Correlation {
 	let n: f64 = w.iter().sum();
 	let mx = x.iter().zip(w).map(|(a, w)| a * w).sum::<f64>() / n;
 	let my = y.iter().zip(w).map(|(b, w)| b * w).sum::<f64>() / n;
@@ -353,9 +354,9 @@ fn correlation(x: &[f64], y: &[f64], w: &[f64]) -> Correlation {
 		sxx += w[i] * (x[i] - mx).powi(2);
 		syy += w[i] * (y[i] - my).powi(2);
 	}
-	let r = sxy / (sxx * syy).sqrt();
+	let r = (sxy / (sxx * syy).sqrt()).clamp(-1., 1.);
 	let t = ((n - 2.0) * r * r / (1.0 - r * r)).sqrt();
-	Correlation { r, t, p: t_two_sided(t, n - 2.0) }
+	Correlation { method: crate::correlation::Method::T, r, t, p: t_two_sided(t, n - 2.0) }
 }
 
 fn quantile_type7(sorted: &[f64], probability: f64) -> f64 {
@@ -379,7 +380,7 @@ impl SplitMix64 {
 
 /// Mid-ranks with frequency weights `w`: a tie group of total weight W
 /// after C ranked records gets C + (W + 1)/2 (1..n with weights all 1).
-fn ranks(v: &[f64], w: &[f64]) -> Vec<f64> {
+pub(crate) fn ranks(v: &[f64], w: &[f64]) -> Vec<f64> {
 	let mut idx: Vec<usize> = (0..v.len()).collect();
 	idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
 	let mut out = vec![0.0; v.len()];
