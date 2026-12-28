@@ -20,6 +20,42 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.10.0
+
+Check what a test assumes, beside its result, and find the right test sooner. Projects, forms and
+records stay as they are.
+
+- **A new checkbox** in Means, the paired t-test and Regression: "Check the
+  assumptions, and show what to use instead". In a program, write `CHECKS=ON`.
+  Sieben shows the checks and the other test. You choose.
+- **Means:** equal spread (Levene), normal residuals, Welch's ANOVA and
+  Games–Howell pairs.
+- **Paired t-test:** normal differences and the Wilcoxon signed-rank test.
+- **Regression:** the six plots of R's `plot(model, which = 1:6)`, normal
+  residuals, even spread, equal slopes, the records that move the result most,
+  adjusted means and robust limits (HC3).
+- **Statistics menu in the order of the work:** describe, then compare
+  proportions, then compare means, then relate numbers. Describe is here now, not under Variables.
+- **T-Test asks one question first:** two separate groups, or the same people
+  twice. For two groups it writes `MEANS`, which has that t-test.
+- **Correlation is new,** last in Statistics: `CORRELATE Age Weight`. Pearson
+  with its interval, Spearman, and a scatter plot for two numbers.
+- **Spearman's p-value corrected** in Linear Regression. With few records and no
+  ties it was only approximate, and usually too small: with 5 records it could
+  say 0.04 where the exact answer is 0.08. It is now the same as R's
+  `cor.test()`. If you reported such a p-value, run the analysis again.
+- **Regression and survival windows** ask for the whole model first, then the
+  options. **Common** starts with List and Frequencies.
+- **More in the ordinary output:** Cohen's d, the confidence interval of
+  Pearson's r, adjusted R-squared and the smallest expected count.
+- **Compared with R:** the new numbers match R's.
+- **Not with weights:** the checks do not work with a weight, a regression
+  without a constant or a cluster survey. Sieben says so.
+- **Phones far away:** the steps in Enter now name one app, EpiInfoSieben
+  Collect.
+
+EpiInfoSieben Link for phones is still 0.2.1.
+
 ## Release notes for 0.9.0
 
 One code for all phones on the same Wi-Fi. Projects, records and results stay as
