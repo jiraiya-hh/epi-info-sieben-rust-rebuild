@@ -776,7 +776,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> eframe::Result {
 		}
 	}
 	let options = eframe::NativeOptions {
-		viewport: epi_ui::viewport()
+		viewport: epi_ui::tool_viewport(epi_ui::Tool::Classic)
 			.with_title("Analysis — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([900.0, 600.0]),

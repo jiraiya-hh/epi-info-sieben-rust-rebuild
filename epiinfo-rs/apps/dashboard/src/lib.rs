@@ -1380,8 +1380,9 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	let portable = epi_ui::portable::setup();
 	epi_ui::crash::install("dashboard");
 	let args = Args::read(args);
+	let tool = if args.map { epi_ui::Tool::Maps } else { epi_ui::Tool::Dashboard };
 	let options = eframe::NativeOptions {
-		viewport: epi_ui::viewport()
+		viewport: epi_ui::tool_viewport(tool)
 			.with_title("Dashboard — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),

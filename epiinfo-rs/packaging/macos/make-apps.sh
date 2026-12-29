@@ -29,6 +29,13 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSAppNapIsDisabled</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Epi Info Sieben uses the Wi-Fi to take a form from the base computer and to send it your records.</string>
 </dict></plist>
 PLIST
+# Without a paid certificate, but over the whole app: the compiler signs only
+# the program, and macOS keeps permissions by the signature. Only a Mac can.
+if command -v codesign >/dev/null; then
+  codesign --force --sign - "$app"
+  codesign --verify --strict "$app"
+fi
 cp "$bin/epi" "$out/epi"
