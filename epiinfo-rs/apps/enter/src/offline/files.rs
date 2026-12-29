@@ -656,11 +656,23 @@ mod tests {
 				.unwrap();
 			return;
 		}
+		let phones = dir.join("Household-for-phones.sieben");
+		if !phones.exists() {
+			let form = "Household".to_string();
+			let target = crate::phone::receive::Target { project: path.clone(), form };
+			std::fs::write(phones, target.form_file().unwrap()).unwrap();
+		}
 		let mut base = open(&path);
 		for file in std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()) {
 			let name = file.file_name().unwrap().to_string_lossy().to_string();
 			if name.starts_with("records") {
-				println!("{name}: {} new", give(&mut base, &file));
+				base.open_received(&file);
+				if let Some(Step::Phone { file, look }) = base.offline.file.take() {
+					println!("{name}: {} new, from a phone", look.new);
+					base.add_phone_records(&file);
+				} else {
+					println!("{name}: {} new", give(&mut base, &file));
+				}
 				base.save_receipt(
 					&dir.join(name.replacen("records", "receipt", 1)),
 				);
