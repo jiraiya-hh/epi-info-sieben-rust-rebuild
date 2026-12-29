@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make docs/manual.html and docs/coming-from-r.html from their .md files
+# Make docs/manual.html, language.html and coming-from-r.html from their .md files
 # (needs pandoc). With a checkout of the gh-pages branch as argument, also put
 # the documents on the website:
 #   docs/build-pages.sh [path/to/gh-pages]
@@ -45,6 +45,11 @@ sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
 		--metadata pagetitle="Epi Info Sieben: user manual" \
 		--metadata lang=en -H "$style" -o manual.html
 
+sed -e 's|(manual\.md)|(manual.html)|g' -e 's|(manual/\([a-z]*\.csv\))|(\1)|g' language.md |
+	pandoc -f gfm -t html5 -s --embed-resources --no-highlight \
+		--metadata pagetitle="The Epi Info language" \
+		--metadata lang=en -H "$style" -o language.html
+
 # the R page takes the look of the guide; a row with one bold cell is a heading
 {
 	echo '<!doctype html>'
@@ -69,11 +74,11 @@ grep -q "the start window of $version\.$" brand/README.md || {
 }
 cp brand/start-window-light.png brand/start-window-dark.png "$site/img/"
 cp form-designer.png analysis-window.png dashboard.png statcalc.png map-johnsnow.png "$site/img/"
-home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
+home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="language.html">Language</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
 cp manual/*.csv "$site/"
 mkdir -p "$site/pictures"
 cp pictures/*.svg "$site/pictures/"
-for page in manual commands coming-from-r; do
+for page in manual language commands coming-from-r; do
 	sed "s|<body>|<body>$home|" "$page.html" > "$site/$page.html"
 done
 sed -e "s|<body>|<body>$home|" -e 's|\.\./\.\./\.\./docs/||g' \

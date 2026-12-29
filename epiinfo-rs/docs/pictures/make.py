@@ -194,5 +194,123 @@ def beside():
     save("beside", 286, "Quantities and dates are put side by side, linked by the item", parts)
 
 
-for draw in (work, ways, files, day, key, number, turn, beside):
+def box(x, y, w, h, fill, stroke="#C9D2E0"):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="{stroke}"/>'
+
+
+def code(words, x, y, size=15, bold=False, anchor="middle"):
+    return text(words, x, y, size, bold, anchor=anchor).replace("<text ", "<text font-family=\"'Noto Sans Mono', Consolas, monospace\" ", 1)
+
+
+def down(x, y1, y2):
+    return (
+        f'<path d="M{x} {y1}V{y2}m-7 -9l7 9l7 -9" fill="none" stroke="{QUIET}" '
+        'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    )
+
+
+PEOPLE = [("1", "M 10"), ("2", "F 40"), ("3", "M 70"), ("4", "F ?"), ("5", "M 30"), ("6", "F 65")]
+
+
+def person(number, x, y, kept, r=17):
+    """A person: coloured when kept, an empty ring when left out."""
+    if kept:
+        return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{BLUE}"/>' + text(number, x, y + 5, 15, True, "#fff")
+    ring = f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff" stroke="#C9D2E0" stroke-width="2"/>'
+    return ring + text(number, x, y + 5, 15, colour="#8A94A6")
+
+
+def program():
+    parts = [text("These change the open table", 380, 30, 16, True), box(24, 42, 712, 92, "#fff")]
+    for i, (word, says) in enumerate([("READ", "opens it"), ("SELECT", "chooses records"), ("DEFINE, ASSIGN", "add a variable")]):
+        x = 143 + i * 237
+        parts += [box(x - 100, 58, 200, 60, ["#D6E6FB", "#D9F0DC", "#FFF0C2"][i]), code(word, x, 84, 15, True), text(says, x, 106, 14)]
+        if i:
+            parts.append(arrow(x - 133, x - 104, 88))
+    for i, (word, says) in enumerate([("LIST", "shows it"), ("FREQ", "counts"), ("TABLES", "compares"), ("GRAPH", "draws")]):
+        x = 113 + i * 178
+        parts += [down(x, 138, 172), box(x - 72, 178, 144, 58, "#FBE6DB"), code(word, x, 203, 15, True), text(says, x, 224, 14)]
+    parts.append(text("These report on it, and leave it as it is", 380, 264, 16, True))
+    save("program", 280, "One table is open; READ, SELECT, DEFINE and ASSIGN change it; LIST, FREQ, TABLES and GRAPH report on it", parts)
+
+
+def command():
+    pieces = [
+        ("TABLES", 24, 120, "#D6E6FB", "What to do", "make a table"),
+        ("VANILLA", 160, 130, "#D9F0DC", "Exposure", "what they ate"),
+        ("ILL", 306, 100, "#D9F0DC", "Outcome", "what happened"),
+        ("STRATAVAR", 422, 150, "#FFF0C2", "Option", "a table for each"),
+        ("=", 576, 34, "#fff", "", ""),
+        ("SEX", 614, 122, "#FFF0C2", "Its value", "sex"),
+    ]
+    parts = []
+    for word, x, w, fill, title, says in pieces:
+        parts += [box(x, 34, w, 48, fill), code(word, x + w / 2, 64, 18, True)]
+        if title:
+            parts += [down(x + w / 2, 88, 112), text(title, x + w / 2, 136, 15, True), text(says, x + w / 2, 157, 14, colour=QUIET)]
+    save("command", 178, "TABLES says what to do, VANILLA and ILL are the variables, STRATAVAR=SEX is an option", parts)
+
+
+def logic():
+    rows = [
+        ("Sex = \"F\"", {"2", "4", "6"}),
+        ("Age &gt; 30", {"2", "3", "6"}),
+        ("Sex = \"F\" AND Age &gt; 30", {"2", "6"}),
+        ("Sex = \"F\" OR Age &gt; 30", {"2", "3", "4", "6"}),
+        ("NOT Age &gt; 30", {"1", "4", "5"}),
+    ]
+    parts = [text("Sex, age", 24, 36, 14, colour=QUIET, anchor="start")]
+    parts += [text(label, 330 + i * 60, 36, 14, colour=QUIET) for i, (_, label) in enumerate(PEOPLE)]
+    for r, (condition, kept) in enumerate(rows):
+        y = 70 + r * 46
+        if r in (2, 4):
+            parts.append(f'<path d="M24 {y - 23}H736" stroke="#C9D2E0"/>')
+        parts.append(code(condition, 24, y + 5, 15, r > 1, "start"))
+        parts += [person(n, 330 + i * 60, y, n in kept) for i, (n, _) in enumerate(PEOPLE)]
+        parts.append(text(f"{len(kept)} kept", 736, y + 5, 14, colour=QUIET, anchor="end"))
+    parts.append(text("Person 4 has no age: not over 30, so NOT lets them in.", 24, 304, 14, colour=QUIET, anchor="start"))
+    save("logic", 322, "Which of six people each condition keeps: AND keeps 2, OR keeps 4, NOT lets in the person without an age", parts)
+
+
+def select():
+    steps = [("READ", "123456"), ("SELECT Sex = \"F\"", "246"), ("SELECT Age &gt; 50", "6"), ("SELECT", "123456")]
+    parts = []
+    for r, (word, kept) in enumerate(steps):
+        y = 36 + r * 50
+        parts.append(code(word, 24, y + 5, 15, True, "start"))
+        parts += [person(n, 330 + i * 60, y, n in kept) for i, (n, _) in enumerate(PEOPLE)]
+        parts.append(text(f"{len(kept)} of 6", 736, y + 5, 14, colour=QUIET, anchor="end"))
+    save("select", 222, "Six people, then the three women, then the one over 50, then all six again", parts)
+
+
+def decide():
+    parts = [
+        '<path d="M250 24L400 84L250 144L100 84Z" fill="#D6E6FB" stroke="#C9D2E0"/>',
+        text("IF", 250, 66, 14, True), code("Age &gt;= 15", 250, 90, 16, True), text("?", 250, 112, 14, True),
+        arrow(406, 496, 84), text("yes", 450, 74, 15, True, GREEN),
+        box(504, 54, 232, 60, "#D9F0DC"), text("THEN", 620, 78, 13, True, QUIET), text("Adult", 620, 101, 16, True),
+        down(250, 150, 188), text("no", 236, 174, 15, True, ORANGE, "end"), text("or missing", 264, 174, 15, True, ORANGE, "start"),
+        box(134, 194, 232, 60, "#FBE6DB"), text("ELSE", 250, 218, 13, True, QUIET), text("Child", 250, 241, 16, True),
+        text("A person without an age", 404, 218, 14, colour=QUIET, anchor="start"),
+        text("lands here too.", 404, 238, 14, colour=QUIET, anchor="start"),
+    ]
+    save("if", 274, "Is the age 15 or more? Yes goes to THEN; no and missing both go to ELSE", parts)
+
+
+def recode():
+    def at(age):
+        return 40 + age * 8
+    bands = [(0, 15, "#D6E6FB", "Child", "LOVALUE - 14"), (15, 60, "#D9F0DC", "Adult", "15 - 59"), (60, 85, "#FFF0C2", "Older", "60 - HIVALUE")]
+    parts = []
+    for a, b, fill, name, rule in bands:
+        middle = (at(a) + at(b)) / 2
+        parts += [box(at(a) + 1, 58, at(b) - at(a) - 2, 48, fill), text(name, middle, 88, 16, True), code(rule, middle, 40, 14)]
+    for age in (10, 30, 40, 65, 70):
+        number = {10: "1", 30: "5", 40: "2", 65: "6", 70: "3"}[age]
+        parts += [person(number, at(age), 138, True, 15), text(age, at(age), 174, 14, colour=QUIET)]
+    parts += [text("Age", 24, 174, 14, True, QUIET, "start"), text("Person 4 has no age and stays missing.", 736, 204, 14, colour=QUIET, anchor="end")]
+    save("recode", 222, "Ages up to 14 become Child, 15 to 59 Adult, 60 and over Older", parts)
+
+
+for draw in (work, ways, files, day, key, number, turn, beside, program, command, logic, select, decide, recode):
     draw()

@@ -1,0 +1,7 @@
+ID,Age,Sex,Town,Ill,Onset,Visit
+1,10,M,North Hill,Yes,2026-03-02,2026-03-04
+2,40,F,North Hill,Yes,2026-03-03,2026-03-08
+3,70,M,South Bay,No,,
+4,,F,South Bay,Yes,2026-03-05,2026-03-06
+5,30,M,north hill,,,
+6,65,F,,No,,

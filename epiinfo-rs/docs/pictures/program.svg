@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" role="img" aria-label="One table is open; READ, SELECT, DEFINE and ASSIGN change it; LIST, FREQ, TABLES and GRAPH report on it" font-family="'Noto Sans', 'Segoe UI', system-ui, sans-serif">
+<!-- made by make.py; icons: Lucide, ISC licence -->
+<rect width="760" height="280" rx="12" fill="#F4F7FB"/>
+<text x="380" y="30" font-size="16" font-weight="700" fill="#1B2330" text-anchor="middle">These change the open table</text>
+<rect x="24" y="42" width="712" height="92" rx="8" fill="#fff" stroke="#C9D2E0"/>
+<rect x="43" y="58" width="200" height="60" rx="8" fill="#D6E6FB" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="143" y="84" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">READ</text>
+<text x="143" y="106" font-size="14" fill="#1B2330" text-anchor="middle">opens it</text>
+<rect x="280" y="58" width="200" height="60" rx="8" fill="#D9F0DC" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="380" y="84" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">SELECT</text>
+<text x="380" y="106" font-size="14" fill="#1B2330" text-anchor="middle">chooses records</text>
+<path d="M247 88H276m-9 -7l9 7l-9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="517" y="58" width="200" height="60" rx="8" fill="#FFF0C2" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="617" y="84" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">DEFINE, ASSIGN</text>
+<text x="617" y="106" font-size="14" fill="#1B2330" text-anchor="middle">add a variable</text>
+<path d="M484 88H513m-9 -7l9 7l-9 7" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M113 138V172m-7 -9l7 9l7 -9" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="41" y="178" width="144" height="58" rx="8" fill="#FBE6DB" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="113" y="203" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">LIST</text>
+<text x="113" y="224" font-size="14" fill="#1B2330" text-anchor="middle">shows it</text>
+<path d="M291 138V172m-7 -9l7 9l7 -9" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="219" y="178" width="144" height="58" rx="8" fill="#FBE6DB" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="291" y="203" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">FREQ</text>
+<text x="291" y="224" font-size="14" fill="#1B2330" text-anchor="middle">counts</text>
+<path d="M469 138V172m-7 -9l7 9l7 -9" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="397" y="178" width="144" height="58" rx="8" fill="#FBE6DB" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="469" y="203" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">TABLES</text>
+<text x="469" y="224" font-size="14" fill="#1B2330" text-anchor="middle">compares</text>
+<path d="M647 138V172m-7 -9l7 9l7 -9" fill="none" stroke="#5A6475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="575" y="178" width="144" height="58" rx="8" fill="#FBE6DB" stroke="#C9D2E0"/>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="647" y="203" font-size="15" font-weight="700" fill="#1B2330" text-anchor="middle">GRAPH</text>
+<text x="647" y="224" font-size="14" fill="#1B2330" text-anchor="middle">draws</text>
+<text x="380" y="264" font-size="16" font-weight="700" fill="#1B2330" text-anchor="middle">These report on it, and leave it as it is</text>
+</svg>

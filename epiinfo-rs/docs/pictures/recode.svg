@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 222" width="760" height="222" role="img" aria-label="Ages up to 14 become Child, 15 to 59 Adult, 60 and over Older" font-family="'Noto Sans', 'Segoe UI', system-ui, sans-serif">
+<!-- made by make.py; icons: Lucide, ISC licence -->
+<rect width="760" height="222" rx="12" fill="#F4F7FB"/>
+<rect x="41" y="58" width="118" height="48" rx="8" fill="#D6E6FB" stroke="#C9D2E0"/>
+<text x="100.0" y="88" font-size="16" font-weight="700" fill="#1B2330" text-anchor="middle">Child</text>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="100.0" y="40" font-size="14" fill="#1B2330" text-anchor="middle">LOVALUE - 14</text>
+<rect x="161" y="58" width="358" height="48" rx="8" fill="#D9F0DC" stroke="#C9D2E0"/>
+<text x="340.0" y="88" font-size="16" font-weight="700" fill="#1B2330" text-anchor="middle">Adult</text>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="340.0" y="40" font-size="14" fill="#1B2330" text-anchor="middle">15 - 59</text>
+<rect x="521" y="58" width="198" height="48" rx="8" fill="#FFF0C2" stroke="#C9D2E0"/>
+<text x="620.0" y="88" font-size="16" font-weight="700" fill="#1B2330" text-anchor="middle">Older</text>
+<text font-family="'Noto Sans Mono', Consolas, monospace" x="620.0" y="40" font-size="14" fill="#1B2330" text-anchor="middle">60 - HIVALUE</text>
+<circle cx="120" cy="138" r="15" fill="#1F4F9A"/><text x="120" y="143" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="120" y="174" font-size="14" fill="#5A6475" text-anchor="middle">10</text>
+<circle cx="280" cy="138" r="15" fill="#1F4F9A"/><text x="280" y="143" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<text x="280" y="174" font-size="14" fill="#5A6475" text-anchor="middle">30</text>
+<circle cx="360" cy="138" r="15" fill="#1F4F9A"/><text x="360" y="143" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="360" y="174" font-size="14" fill="#5A6475" text-anchor="middle">40</text>
+<circle cx="560" cy="138" r="15" fill="#1F4F9A"/><text x="560" y="143" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<text x="560" y="174" font-size="14" fill="#5A6475" text-anchor="middle">65</text>
+<circle cx="600" cy="138" r="15" fill="#1F4F9A"/><text x="600" y="143" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="600" y="174" font-size="14" fill="#5A6475" text-anchor="middle">70</text>
+<text x="24" y="174" font-size="14" font-weight="700" fill="#5A6475" text-anchor="start">Age</text>
+<text x="736" y="204" font-size="14" fill="#5A6475" text-anchor="end">Person 4 has no age and stays missing.</text>
+</svg>
