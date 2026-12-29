@@ -771,8 +771,9 @@ recodes such as age groups; growth charts.
 nutritional anthropometry: z-scores and percentiles of one child by WHO 2006,
 WHO 2007, CDC 2000 or NCHS.
 
-Left out on purpose, since this is a local, offline tool: web surveys;
-an Android app of our own (Enter works with ODK Collect); server databases other than PostgreSQL (read REDCap's CSV
+Left out on purpose, since this is a local, offline tool: web surveys
+over the internet (phones use EpiInfoSieben Collect, or a page on the same
+Wi-Fi); server databases other than PostgreSQL (read REDCap's CSV
 export); writing Access files (they are read; new data goes to SQLite,
 CSV or Excel); Windows DLL calls.
 

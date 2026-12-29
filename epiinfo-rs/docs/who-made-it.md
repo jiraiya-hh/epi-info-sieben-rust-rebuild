@@ -17,7 +17,7 @@ practitioner, not a programmer, set the direction and made every decision
 that mattered: rebuild Epi Info 7 rather
 than invent something new; keep it independent of CDC and say so plainly;
 local and offline first; simple, fast data entry; what is in scope and what
-is left out (Web Survey and Android); how the WHO growth tables ship; the
+is left out (Web Survey); how the WHO growth tables ship; the
 name; the look ("simple and clean"); when to release. The owner also tested
 the programs by hand, sent screenshots of anything that looked wrong, and
 asked the questions a field user would ask. Many features — the clinic
@@ -26,20 +26,23 @@ those questions.
 
 **Claude** (Anthropic's Claude Opus 5.5, then Opus 5.6, in Claude Code) built most of the
 program: the statistics, Analysis, Enter and the Form Designer, the
-Dashboard, maps, packaging, and Epi Info 7's check code. Later it acted as
+Dashboard, maps, packaging, and Epi Info 7's check code. It also built the
+sending of records between computers and phones, and the phone app
+[EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect),
+which is made from ODK Collect. It also acted as
 lead and reviewer: it planned work, answered the other agents' questions, reviewed
 each batch before merging, and published releases.
 
 **Codex** (OpenAI's Codex; mostly the GPT-6.2-Astra model, with
 GPT-6.2-Sol for its first fix) joined as a second reviewer and then became the
-main executor when Claude's usage ran low. It fixed the bugs found in
+main executor. It fixed the bugs found in
 review, and built the offline country maps, nutritional anthropometry, the
 clinic template, the readable interface and later commands. It also reviewed
 Claude's work and sometimes corrected it.
 
 **DeepSeek** (DeepSeek's `deepseek-v4-pro` model, run through
 CodeWhale inside Paseo) took about twenty
-Analysis jobs in December 2026, while Claude's usage was low. It worked
+Analysis jobs in December 2026. It worked
 from short written briefs: reading Epi Info 7 `.prj` and `.accdb`
 projects, RUNPGM, GOTO, IF/THEN/ELSE blocks, DEFINE scopes, SET levels,
 TYPEOUT styles, DIALOG, DISPLAY, EXECUTE, PRINTOUT, DELETE, and an audit of
@@ -47,8 +50,7 @@ the user guide's chapter 13. DeepSeek could edit files but not run
 commands, so Claude ran the tests, reviewed each change and committed it.
 
 **Kimi** (Moonshot AI's `k3.1-pro` model, run through Paseo) was the main
-executor in mid-December 2026, while Codex waited for its usage limit to
-reset. Like DeepSeek, it worked from short written briefs, and Claude
+executor in mid-December 2026. Like DeepSeek, it worked from short written briefs, and Claude
 reviewed its commits. It built:
 
 - in Analysis: normal Q-Q plots and the Shapiro-Wilk test, Tukey's HSD,
@@ -61,8 +63,6 @@ reviewed its commits. It built:
   rings around clinics, and the rate, combined-frequency and
   aberration-detection cards.
 
-When its usage ran out part-way through a job, Claude finished it.
-
 **Gemini** (Google's AI) drew the pictures with the owner: the little egret
 that is the app icon, and the one-line egret that writes "epi". It wrote no
 code.
@@ -73,8 +73,7 @@ Through it:
 
 - each agent worked in its own **git worktree**, so neither could break the
   other's work or the main branch;
-- **schedules** started Codex again when its usage limit reset, overnight if
-  needed;
+- **schedules** started an agent at a set time, overnight if needed;
 - **heartbeats** woke Claude at set times to resume or check work;
 - **permission requests** came to Claude or the owner before anything
   outside the agent's own folder was touched;
@@ -84,8 +83,8 @@ Through it:
   - `paseo-committee` — two agents from different families (here Claude
     and Codex) plan the same problem independently, with no edits allowed;
     the lead then reconciles their answers. We used it to plan the
-    stabilisation release and the offline maps (the Claude member was
-    stopped part-way to save usage, so Codex's plan was used);
+    stabilisation release and the offline maps (only Codex finished its plan, so
+    that plan was used);
   - `paseo-handoff` — pass a task from one agent to another with its
     context, as when Codex took over from Claude;
   - `paseo-advisor` — ask a second agent for an outside opinion;
@@ -137,6 +136,8 @@ One piece at a time, each tested before the next.
 | 7 | Downloads and the start window | Builds for Windows, macOS and Linux on every push |
 | 8 | Clean-up | Kernel style throughout; `clippy` from 171 warnings to none |
 | 9 | Field test fixes | A Mac tester's report on real Epi Info 7 data (EColi) |
+| 10 | Checks of what a test assumes, for linear, logistic and Cox models | R, number by number |
+| 11 | Records from phones and other computers | A real phone and a Mac sent records to a laptop; every answer compared |
 
 ## How the work ran
 
@@ -172,19 +173,24 @@ from Epi Info 7 are listed in the [README](../README.md#where-results-differ-fro
   checked cases work; they cannot show there are no bugs.
 - **Not validated for clinical or programme use.** No health authority,
   and not CDC, has reviewed it. Check important results another way.
-- **Field testing is thin.** The owner on Linux and one tester on a Mac,
-  who checked the numbers on Epi Info 7's EColi project. The Windows build
+- **Field testing is thin.** The owner on Linux; one tester on a Mac, who
+  checked the numbers on Epi Info 7's EColi project, sent records to another
+  computer and gave a fix for the Mac; and one tester with a phone. These
+  trials had a handful of made-up records. The Windows build
   has been built, not used in the field. The speed comparison with Epi Info
   7 has not been measured yet.
-- **Not all of Epi Info 7.** Web Survey, Android and GEOCODE (an online
-  service) are left out on purpose.
+- **Not all of Epi Info 7.** Two parts work in another way, still on trial:
+  - *Android*: phones use our own app, EpiInfoSieben Collect, not CDC's.
+  - *Web Survey*: a phone or computer on the same Wi-Fi can fill in the form
+    in its browser. There is no survey over the open internet. This page has
+    not been tried on an iPhone yet.
+
+  GEOCODE is left out on purpose, because it needs an online service. Type the
+  coordinates or pick the place on the map.
 - **Translations need a native reader.** The Spanish, French and Portuguese
   wording that Epi Info 7 does not have is our own, and no native speaker
   has checked it.
-- **Reviews were sometimes sampled** to save usage, not complete readings of
-  every line.
-- **Work paused** whenever an agent hit its usage limit; schedules resumed
-  it. Screenshot checks could not run while the screen was locked.
+- **Reviews were sometimes sampled**, not complete readings of every line.
 - **The WHO growth tables** ship under WHO's terms for non-commercial
   public-health use, not under Apache-2.0 (see `WHO-NOTICE.txt`).
 

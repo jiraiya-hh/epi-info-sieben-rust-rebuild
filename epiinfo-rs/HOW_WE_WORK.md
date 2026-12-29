@@ -115,8 +115,8 @@ In order of value to a field team:
 3. **Whatever field teams report.** A report with steps to repeat is worth
    more than a feature we imagine.
 
-Left out on purpose: Web Survey and the Android companion, since this is a
-local tool. The plan for 0.1.5 to 0.1.10 is kept in
+Left out on purpose: Web Survey, since this is a local tool. Phones use our
+own app, EpiInfoSieben Collect, in place of CDC's Android app. The plan for 0.1.5 to 0.1.10 is kept in
 [docs/next-version.md](docs/next-version.md).
 
 ## 5. Rules for anyone working on it

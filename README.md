@@ -73,8 +73,9 @@ result differs from Epi Info 7, the
 [list of differences](epiinfo-rs/README.md#where-results-differ-from-epi-info-7)
 says why.
 
-Left out on purpose: Web Survey and the Android companion. This is a local,
-offline tool.
+Phones work, on trial: Android with our own app, EpiInfoSieben Collect, and
+iPhones through a page in the browser on the same Wi-Fi. Surveys over the open
+internet (Web Survey) are left out on purpose: this is a local, offline tool.
 
 ## Credits
 
