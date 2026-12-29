@@ -266,7 +266,7 @@ The phone needs one free app,
 
 **On the phone, once**
 
-1. Download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.1/sieben-collect.apk)
+1. Download [sieben-collect.apk](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases/download/v0.2.2/sieben-collect.apk)
    and open it. Android asks if you allow this: the app is not in a store.
 2. Tap the form file from the base, or tap **Open a file from the base** in the
    app.
