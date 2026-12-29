@@ -1,5 +1,5 @@
 //! Relate the glm diagnostics to the terms and record numbers in Analysis.
-use crate::model::{design_full, is_categorical};
+use crate::model::design_full;
 use crate::program::LogisticSpec;
 use epi_graph::{Chart, Kind, ResidualMarks};
 use epi_stats::logistic_checks::{checks, Checks};
@@ -32,23 +32,10 @@ pub(crate) fn calculate(
 	let d = design_full(data, &spec.outcome, &spec.terms, &[], spec.intercept)
 		.map_err(|e| e.to_string())?;
 	let y = crate::regress::outcome_values(&d).map_err(|e| e.to_string())?;
-	let mut numbers = Vec::new();
-	for (j, &term) in d.term_of.iter().enumerate() {
-		let [v] = &spec.terms[term].vars[..] else { continue };
-		let col = data.column(&v.name).expect("checked by design");
-		if matches!(col.data, epi_data::ColumnData::Number(_))
-			&& !is_categorical(col, &d.rows, v.grouped(&spec.terms))
-		{
-			numbers.push(j);
-		}
-	}
+	let numbers = d.numeric_terms(data, &spec.terms);
 	let stats = checks(&y, &d.x, &d.term_of, &numbers, spec.intercept)
 		.ok_or("The working model could not be fitted.")?;
-	let terms = spec
-		.terms
-		.iter()
-		.map(|t| t.vars.iter().map(|v| v.name.as_str()).collect::<Vec<_>>().join("*"))
-		.collect();
+	let terms = crate::model::term_names(&spec.terms);
 	Ok(LogisticChecks {
 		terms,
 		columns: d.names,

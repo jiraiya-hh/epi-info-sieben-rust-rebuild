@@ -155,6 +155,29 @@ pub(crate) struct Design<'a> {
 	pub note: Option<String>,
 }
 
+impl Design<'_> {
+	/// Columns to check for curvature in a logistic or Cox model.
+	pub(crate) fn numeric_terms(&self, data: &Dataset, terms: &[TermSpec]) -> Vec<usize> {
+		let mut numbers = Vec::new();
+		for (j, &term) in self.term_of.iter().enumerate() {
+			let [v] = &terms[term].vars[..] else { continue };
+			let col = data.column(&v.name).expect("checked by design");
+			if matches!(col.data, epi_data::ColumnData::Number(_))
+				&& !is_categorical(col, &self.rows, v.grouped(terms))
+			{
+				numbers.push(j);
+			}
+		}
+		numbers
+	}
+}
+
+pub(crate) fn term_names(terms: &[TermSpec]) -> Vec<String> {
+	terms.iter()
+		.map(|t| t.vars.iter().map(|v| v.name.as_str()).collect::<Vec<_>>().join("*"))
+		.collect()
+}
+
 /// Frequency weights for the design's rows (WEIGHTVAR); a record missing its
 /// weight was already left out (the weight is one of the design's extras).
 pub(crate) fn row_weights(

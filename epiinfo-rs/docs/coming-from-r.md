@@ -54,7 +54,8 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `LOGISTIC` | `glm(..., family = binomial)` | Model the odds of a binary outcome. |
 | `LOGISTIC … CHECKS=ON` | `car::residualPlots()`, `car::vif()`, `hatvalues()`, `cooks.distance()`, `pROC::auc()` | Check an unmatched, unweighted model, including Hosmer–Lemeshow with up to ten groups. |
 | `KMSURVIVAL` | `survival::survfit()` | Estimate Kaplan–Meier survival curves. |
-| `COXPH` | `survival::coxph()` | Fit a Cox proportional hazards model. |
+| `COXPH` | `survival::coxph(..., ties = "breslow")` | Fit a Cox proportional hazards model. |
+| `COXPH … CHECKS=ON` | `survival::cox.zph()`, `car::vif()`, `residuals(fit, type = "dfbetas")` | Check the model and plot scaled Schoenfeld residuals. Strata are allowed, weights and time functions are not. |
 | **Plot and map** | | |
 | `GRAPH` | `ggplot2` | Plot data, for example as an epidemic curve or box plot. |
 | `MAP … HOTSPOTS` | `spdep::localG()` | Look for clusters of high and low values in nearby areas. |

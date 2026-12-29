@@ -9,6 +9,8 @@
 
 use crate::dist::{chi2_sf, normal_quantile};
 
+pub mod cox_checks;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct KmRow {
 	pub time: f64,

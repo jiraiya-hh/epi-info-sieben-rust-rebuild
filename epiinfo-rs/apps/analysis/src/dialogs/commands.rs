@@ -143,8 +143,13 @@ pub(super) fn cox_command(d: &SurvD) -> Result<String, String> {
 	} else {
 		format!(" WEIGHTVAR={}", q(&d.weight))
 	};
+	let checks = if d.checks && d.weight.is_empty() && d.extended.is_empty() {
+		" CHECKS=ON"
+	} else {
+		""
+	};
 	Ok(format!(
-		"COXPH {} = {} * {} {}{}{w}",
+		"COXPH {} = {} * {} {}{}{w}{checks}",
 		q(&d.time),
 		terms.join(" "),
 		q(&d.status),

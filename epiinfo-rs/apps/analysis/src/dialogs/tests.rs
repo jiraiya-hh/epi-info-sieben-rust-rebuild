@@ -65,7 +65,11 @@ fn commands_are_written_as_epi_info_reads_them() {
 		strata: "SITE".into(),
 		..Default::default()
 	});
-	assert_eq!(d.command().unwrap(), "COXPH T = (CLINIC) * DIED (+) STRATAVAR=SITE");
+	let plain = "COXPH T = (CLINIC) * DIED (+) STRATAVAR=SITE";
+	assert_eq!(d.command().unwrap(), plain);
+	let Dialog::Cox(mut model) = d else { panic!() };
+	model.checks = true;
+	assert_eq!(Dialog::Cox(model).command().unwrap(), format!("{plain} CHECKS=ON"));
 	let d = Dialog::Cox(SurvD {
 		time: "T".into(),
 		status: "DIED".into(),

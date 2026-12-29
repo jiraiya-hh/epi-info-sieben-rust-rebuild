@@ -795,6 +795,7 @@ the window:
 MEANS Weight Clinic CHECKS=ON
 REGRESS Weight = Age (Clinic) CHECKS=ON
 LOGISTIC Ill = Age Clinic CHECKS=ON
+COXPH Days = Age Arm * Event (1) CHECKS=ON
 ```
 
 Look at the plots first, then at the tests. Output says how to read each one,
@@ -808,6 +809,12 @@ that overlap and records that pull the fit. The two plots show average errors
 and how much each record matters. Hosmer–Lemeshow checks how well the
 probabilities fit. The area under the ROC curve shows how well the model
 tells the outcomes apart. These checks need a model without matching or weights.
+
+For Cox regression, look for a change in each effect over time. A small
+p-value or a slope in the red line suggests a change. If the variable is
+not the exposure, try `STRATAVAR`. To model a changing effect of age, keep
+`Age` and add `Age :LN(Days):` when `Days` is the time variable. Run the
+checks before adding time functions and without weights.
 
 **An association is not a cause.** The program finds the first. You argue
 the second.
@@ -910,7 +917,7 @@ Sieben added. Epi Info 7 does not know it. These are the main additions:
 | `NEAREST` `CLUSTERS` | distance, and cases close in place and time |
 | `GRAPHTYPE="Box Plot"` `GRAPHTYPE="Normal Q-Q"` | in `GRAPH`: two more graphs |
 | `TRIM` `PROPERCASE` `REPLACE` `DMY` `ADDMONTHS` | functions for text and dates |
-| `CHECKS=ON` | in `MEANS`, `TTEST`, `REGRESS` and `LOGISTIC`: check what the test assumes |
+| `CHECKS=ON` | in `MEANS`, `TTEST`, `REGRESS`, `LOGISTIC` and `COXPH`: check what the test assumes |
 | `ORDER=ON` | in `RECODE`: keep the groups in your order |
 | `REF=` | in a model: the group to compare with |
 | `EXACT=ON` | in `TABLES`: exact results for large tables in layers |

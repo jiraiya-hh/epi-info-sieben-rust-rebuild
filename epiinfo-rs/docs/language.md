@@ -94,6 +94,11 @@ names of variables: `freq ill` is `FREQ Ill`.
 | `*` in a text after `LIKE` | any letters, or none | `SELECT Town LIKE "North*"` |
 | `*` first on a line | a note; it does not run | `* Women only` |
 
+A space ends a name. If a heading in your file is `Blood group`, `FREQ Blood
+group` asks for two variables, and Sieben finds neither. Write `[Blood group]`.
+To be rid of the brackets, change the name once:
+`RENAME [Blood group] TO BloodGroup`.
+
 ## 4. The kinds of values
 
 | Kind | In `DEFINE` | You write | Such as |
@@ -424,6 +429,7 @@ for lines left out here; sections 5 and 6 show them whole.
 | `LOGISTIC Ill = Vanilla Age` | what explains a yes or no? |
 | `KMSURVIVAL Days = Arm * Event (1)` | how long until it happens, group by group? |
 | `COXPH Days = Age Arm * Event (1)` | what makes it happen sooner? |
+| `COXPH Days = Age Arm * Event (1) CHECKS=ON` **+** | Add `CHECKS=ON` to a model or a comparison to see what it assumes. |
 
 ### Graphs and maps
 

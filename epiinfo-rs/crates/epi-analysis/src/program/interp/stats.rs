@@ -598,6 +598,7 @@ impl Session {
 	/// CoxPh command (one arm of `exec`).
 	pub(super) fn cmd_cox_ph(&mut self, line: usize, spec: &CoxPhSpec) -> Result<(), RunError> {
 		let CoxPhSpec {
+			checks,
 			time,
 			terms,
 			time_fns,
@@ -609,17 +610,17 @@ impl Session {
 		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
-		let r = crate::coxph::coxph_with_notes(
+		let (r, diagnostics) = crate::coxph::fit(
 			&cur,
 			time,
-			terms,
-			time_fns,
+			(terms, time_fns),
 			(status, failure),
 			crate::CoxOptions {
 				strata,
 				weight: weight.as_deref(),
 				confidence: *confidence,
 			},
+			*checks,
 			|note| self.say(note),
 		)
 		.map_err(|e| fail(e.to_string()))?;
@@ -631,6 +632,13 @@ impl Session {
 		}
 		self.say(report::coxph(&r, *confidence));
 		self.model_codes(&cur, terms);
+		if let Some(output) = diagnostics {
+			RunError::check_stop()?;
+			self.say(output.text);
+			for chart in output.plots {
+				self.add_graph(chart);
+			}
+		}
 		Ok(())
 	}
 

@@ -558,6 +558,7 @@ pub struct KmSurvivalSpec {
 /// COXPH settings: the fields of [`Stmt::CoxPh`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoxPhSpec {
+	pub checks: bool,
 	pub time: String,
 	pub terms: Vec<crate::TermSpec>,
 	pub time_fns: Vec<Option<crate::TimeFunction>>,

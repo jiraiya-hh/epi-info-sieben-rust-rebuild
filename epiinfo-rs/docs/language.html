@@ -368,6 +368,11 @@ the names of variables: <code>freq ill</code> is
 </tr>
 </tbody>
 </table>
+<p>A space ends a name. If a heading in your file is
+<code>Blood group</code>, <code>FREQ Blood group</code> asks for two
+variables, and Sieben finds neither. Write <code>[Blood group]</code>.
+To be rid of the brackets, change the name once:
+<code>RENAME [Blood group] TO BloodGroup</code>.</p>
 <h2 id="4-the-kinds-of-values">4. The kinds of values</h2>
 <table>
 <thead>
@@ -1083,6 +1088,12 @@ match</td>
 <tr>
 <td><code>COXPH Days = Age Arm * Event (1)</code></td>
 <td>what makes it happen sooner?</td>
+</tr>
+<tr>
+<td><code>COXPH Days = Age Arm * Event (1) CHECKS=ON</code>
+<strong>+</strong></td>
+<td>Add <code>CHECKS=ON</code> to a model or a comparison to see what it
+assumes.</td>
 </tr>
 </tbody>
 </table>

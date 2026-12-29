@@ -546,6 +546,12 @@ pub(super) fn cox_terms(ui: &mut egui::Ui, d: &mut SurvD, vars: &Vars) {
 	ui.horizontal(|ui| {
 		weight_row(ui, "s-weight", &mut d.weight, vars);
 	});
+	if d.weight.is_empty() && d.extended.is_empty() {
+		ui.checkbox(
+			&mut d.checks,
+			tr("Check the assumptions, and show what to use instead"),
+		);
+	}
 }
 
 /// Weight and complex sample design: without a PSU the weight counts

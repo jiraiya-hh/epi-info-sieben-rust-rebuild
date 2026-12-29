@@ -7,6 +7,7 @@ pub mod codes;
 pub mod combine;
 pub mod complex;
 mod correlate;
+mod cox_checks;
 pub mod coxph;
 pub mod describe;
 pub mod facilities;

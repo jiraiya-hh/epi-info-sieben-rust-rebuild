@@ -1291,7 +1291,8 @@ regression each assume something about the data. Add
 in the window:</p>
 <pre><code>MEANS Weight Clinic CHECKS=ON
 REGRESS Weight = Age (Clinic) CHECKS=ON
-LOGISTIC Ill = Age Clinic CHECKS=ON</code></pre>
+LOGISTIC Ill = Age Clinic CHECKS=ON
+COXPH Days = Age Arm * Event (1) CHECKS=ON</code></pre>
 <p>Look at the plots first, then at the tests. Output says how to read
 each one, and what to use if an assumption looks wrong. A large p-value
 does not prove that the assumption holds. For a linear regression you
@@ -1304,6 +1305,12 @@ show average errors and how much each record matters. Hosmer–Lemeshow
 checks how well the probabilities fit. The area under the ROC curve
 shows how well the model tells the outcomes apart. These checks need a
 model without matching or weights.</p>
+<p>For Cox regression, look for a change in each effect over time. A
+small p-value or a slope in the red line suggests a change. If the
+variable is not the exposure, try <code>STRATAVAR</code>. To model a
+changing effect of age, keep <code>Age</code> and add
+<code>Age :LN(Days):</code> when <code>Days</code> is the time variable.
+Run the checks before adding time functions and without weights.</p>
 <p><strong>An association is not a cause.</strong> The program finds the
 first. You argue the second.</p>
 <p>Every number is checked against CDC&#39;s code and against R. Where
@@ -1507,8 +1514,9 @@ These are the main additions:</p>
 </tr>
 <tr>
 <td><code>CHECKS=ON</code></td>
-<td>in <code>MEANS</code>, <code>TTEST</code>, <code>REGRESS</code> and
-<code>LOGISTIC</code>: check what the test assumes</td>
+<td>in <code>MEANS</code>, <code>TTEST</code>, <code>REGRESS</code>,
+<code>LOGISTIC</code> and <code>COXPH</code>: check what the test
+assumes</td>
 </tr>
 <tr>
 <td><code>ORDER=ON</code></td>

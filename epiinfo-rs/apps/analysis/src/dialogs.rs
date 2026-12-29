@@ -261,6 +261,7 @@ pub struct ModelD {
 
 #[derive(Debug, Clone, Default)]
 pub struct SurvD {
+	pub checks: bool,
 	pub time: String,
 	/// KMSURVIVAL: the group; COXPH: unused (terms instead).
 	pub group: String,

@@ -3,7 +3,7 @@
 use super::*;
 use crate::checks::{Adjusted, GroupChecks, PairChecks, RegressChecks, SlopeCheck, TermCheck};
 use crate::logistic_checks::LogisticChecks;
-use epi_stats::checks::{FTest, Pair, RobustTerm};
+use epi_stats::checks::{ChiTest, FTest, Gvif, Pair, RobustTerm};
 use epi_stats::normality::Shapiro;
 
 const HEAD: &str = "\n  Checks: look at the plots below first, then at these numbers";
@@ -345,31 +345,36 @@ pub fn logistic_checks(c: &LogisticChecks) -> String {
 
 fn logit_terms(o: &mut String, c: &LogisticChecks) {
 	let s = &c.stats;
-	if !s.curvature.is_empty() {
-		writeln!(o, "\n  Straight line on the log odds, test of adding a square").unwrap();
-		for &(j, t) in &s.curvature {
-			let name = &c.columns[j];
-			match t {
-				Some(t) => line(
-					o,
-					name,
-					&format!("chi-square(1) = {}", num(t.chi2)),
-					t.p,
-				),
-				None => none(o, name),
-			}
-		}
-		writeln!(o, "  A small p suggests a bend. Try groups with RECODE or add a square.")
-			.unwrap();
-	}
-	if c.terms.len() < 2 {
+	curvature(o, "log odds", &c.columns, &s.curvature);
+	vifs(o, &c.terms, s.inflation.as_deref(), c.intercept);
+}
+
+fn curvature(o: &mut String, scale: &str, columns: &[String], tests: &[(usize, Option<ChiTest>)]) {
+	if tests.is_empty() {
 		return;
 	}
-	let Some(vif) = &s.inflation else { return none(o, "VIF") };
+	writeln!(o, "\n  Straight line on the {scale}, test of adding a square").unwrap();
+	for &(j, t) in tests {
+		chi_line(o, &columns[j], t);
+	}
+	writeln!(o, "  A small p suggests a bend. Try groups with RECODE or add a square.")
+		.unwrap();
+}
+
+fn chi_line(o: &mut String, name: &str, t: Option<ChiTest>) {
+	let Some(t) = t else { return none(o, name) };
+	line(o, name, &format!("chi-square({}) = {}", df(t.df), num(t.chi2)), t.p);
+}
+
+fn vifs(o: &mut String, terms: &[String], vif: Option<&[Gvif]>, intercept: bool) {
+	if terms.len() < 2 {
+		return;
+	}
+	let Some(vif) = vif else { return none(o, "VIF") };
 	let groups = vif.iter().any(|g| g.df > 1);
 	writeln!(o, "\n  Do predictors say the same thing?").unwrap();
 	for g in vif {
-		let name = &c.terms[g.term];
+		let name = &terms[g.term];
 		if groups {
 			let adjusted = g.gvif.powf(0.5 / g.df as f64);
 			writeln!(
@@ -383,7 +388,7 @@ fn logit_terms(o: &mut String, c: &LogisticChecks) {
 			writeln!(o, "  {name}   VIF = {:.4}", g.gvif).unwrap();
 		}
 	}
-	if !c.intercept {
+	if !intercept {
 		writeln!(o, "  Without a constant these values can mislead.").unwrap();
 	}
 	writeln!(o, "  Large values mean less precise estimates. Check for overlapping terms.")
@@ -418,4 +423,69 @@ fn logit_fit(o: &mut String, s: &epi_stats::logistic_checks::Checks) {
 		"  (R: glm, car::residualPlots, car::vif, cooks.distance, hatvalues, pROC::auc)"
 	)
 	.unwrap();
+}
+
+/// COXPH … CHECKS=ON. A factor has one score test but several DFBETAS.
+pub(crate) fn cox_checks(
+	s: &epi_stats::survival::cox_checks::Checks,
+	terms: &[String],
+	d: &crate::model::Design<'_>,
+) -> String {
+	let mut o = String::from("\n  Checks for Cox regression\n");
+	writeln!(
+		o,
+		"\n  {} events, {} coefficients. Events per coefficient = {}",
+		s.events,
+		d.names.len(),
+		num(s.per_coefficient)
+	)
+	.unwrap();
+	if s.per_coefficient < 10. {
+		writeln!(o, "  Below 10, estimates can be unstable. Consider fewer terms.")
+			.unwrap();
+	}
+	writeln!(o, "  Ten per coefficient is a guide, not a rule.").unwrap();
+	writeln!(o, "\n  Proportional hazards (R: survival::cox.zph, KM time, Breslow ties)")
+		.unwrap();
+	for (i, &test) in s.proportional.iter().enumerate() {
+		let name = terms.get(i).map_or("GLOBAL", String::as_str);
+		chi_line(&mut o, name, test);
+	}
+	writeln!(
+		o,
+		"  A small p suggests that the effect changes over time. If the variable\n  \
+		is not the exposure, try STRATAVAR. To model a change over time, add\n  \
+		a term such as Age :LN(Days): when Days is the time variable."
+	)
+	.unwrap();
+	curvature(&mut o, "log hazard", &d.names, &s.curvature);
+	vifs(&mut o, terms, s.vif.as_deref(), false);
+	writeln!(o, "\n  Records that move a coefficient most (DFBETAS)").unwrap();
+	for &(i, j, change) in &s.influence {
+		writeln!(o, "  Record {}   {}   {change:.4}", d.rows[i] + 1, d.names[j]).unwrap();
+	}
+	writeln!(
+		o,
+		"  A large change in either direction calls for checking the record and\n  \
+		comparing the fit with and without it."
+	)
+	.unwrap();
+	let limit = epi_stats::survival::cox_checks::MAX_PLOTS;
+	if !s.plots.is_empty() {
+		writeln!(
+			o,
+			"\n  A level red line suggests a steady effect. Check any trend over time."
+		)
+		.unwrap();
+	}
+	if terms.len() > limit {
+		writeln!(o, "  Plots are limited to the first {limit} terms.").unwrap();
+	}
+	for (i, name) in terms.iter().take(limit).enumerate() {
+		if !s.plots.iter().any(|(j, _)| *j == i) {
+			writeln!(o, "  Could not fit the smooth line for {name}. Plot omitted.")
+				.unwrap();
+		}
+	}
+	o
 }

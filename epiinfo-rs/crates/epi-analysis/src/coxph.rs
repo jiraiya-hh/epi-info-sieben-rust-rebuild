@@ -96,8 +96,22 @@ pub fn coxph_with_notes(
 	time_fns: &[Option<TimeFunction>],
 	(status, failure): (&str, &str),
 	options: CoxOptions<'_>,
-	mut note: impl FnMut(String),
+	note: impl FnMut(String),
 ) -> Result<CoxResult, ModelError> {
+	let model = (terms, time_fns);
+	fit(data, time, model, (status, failure), options, false, note).map(|(r, _)| r)
+}
+
+/// Run diagnostics on the very same complete records and coding as the fit.
+pub(crate) fn fit(
+	data: &epi_data::Dataset,
+	time: &str,
+	(terms, time_fns): (&[TermSpec], &[Option<TimeFunction>]),
+	(status, failure): (&str, &str),
+	options: CoxOptions<'_>,
+	checks: bool,
+	mut note: impl FnMut(String),
+) -> Result<(CoxResult, Option<crate::cox_checks::Output>), ModelError> {
 	let CoxOptions { strata, weight, confidence } = options;
 	if let Some(text) = crate::report::event_weight_note(status, weight, true) {
 		note(text);
@@ -144,14 +158,26 @@ pub fn coxph_with_notes(
 		g_dyn,
 	)
 	.map_err(ModelError::Fit)?;
-	Ok(CoxResult {
+	let checks = checks.then(|| {
+		let model = epi_stats::survival::cox_checks::Model {
+			time: &t,
+			event: &ev,
+			x: &d.x,
+			strata: idx.as_deref(),
+			term_of: &d.term_of,
+			fit: &fit,
+		};
+		crate::cox_checks::calculate(data, terms, &d, model, w.is_some(), gtab.is_some())
+	});
+	let result = CoxResult {
 		time: tc.name.clone(),
 		status: sc.name.clone(),
 		strata: cols.iter().map(|c| c.name.clone()).collect(),
 		fit,
 		failures,
 		missing: d.missing,
-	})
+	};
+	Ok((result, checks))
 }
 
 fn strata_indices(

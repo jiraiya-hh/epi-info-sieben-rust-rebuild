@@ -188,7 +188,7 @@ const COMMANDS: &[(&str, &[Command<'_>])] = &[
 			("LOGISTIC", "Model the odds of an outcome. Add CHECKS=ON to check the fit and see two plots.", "LOGISTIC Ill = Milk Age", "LOGISTIC OUTCOME = <exposure> <variable>"),
 			("LOGISTIC (matched)", "Model the odds within matched sets.", "LOGISTIC Ill = Milk MATCHVAR=Pair", "LOGISTIC <case> = <exposure> MATCHVAR=<matched_set>"),
 			("KMSURVIVAL", "Estimate survival over time by group.", "KMSURVIVAL Days = Sex * Event (1)", "KMSURVIVAL TIME = GROUP * STATUS (1)"),
-			("COXPH", "Model the hazard of an event over time.", "COXPH Days = Age * Event (1)", "COXPH TIME = TERM * STATUS (1)"),
+			("COXPH", "Model the hazard of an event over time. Add CHECKS=ON to see whether effects change over time.", "COXPH Days = Age * Event (1)", "COXPH TIME = TERM * STATUS (1)"),
 		],
 	),
 	(

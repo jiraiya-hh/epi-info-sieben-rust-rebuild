@@ -358,7 +358,9 @@ impl Parser {
 		let status = self.ident("the status (censoring) variable")?;
 		let failure = self.failure_value("COXPH")?;
 		let (mut strata, mut confidence, mut weight) = (Vec::new(), 0.95, None);
-		const OPTS: [&str; 9] = [
+		let mut checks = false;
+		const OPTS: [&str; 10] = [
+			"CHECKS",
 			"STRATAVAR",
 			"PVALUE",
 			"WEIGHTVAR",
@@ -376,6 +378,8 @@ impl Parser {
 				while !self.at_eol() && !OPTS.iter().any(|o| self.is_kw(o)) {
 					strata.push(self.ident("a stratum variable")?);
 				}
+			} else if self.is_kw("CHECKS") {
+				checks = self.checks_option()?;
 			} else if self.is_kw("PVALUE") {
 				self.pos += 2;
 				let Some(Tok::Num(v)) = self.next() else {
@@ -401,6 +405,7 @@ impl Parser {
 			return Err(self.err_at(line, "COXPH needs at least one term".into()));
 		}
 		Ok(Stmt::CoxPh(CoxPhSpec {
+			checks,
 			time,
 			terms,
 			time_fns,
