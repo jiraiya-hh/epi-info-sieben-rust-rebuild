@@ -99,6 +99,10 @@ each tool. Not looked at: Cmd-Tab, and the Receive window.
 It opened Find; it should make the window full screen. This is mended in
 `full_screen_key` (`apps/enter/src/lib.rs`), but nobody has tried it on a Mac.
 
+**Tried on macOS 27.3.1:** in Enter, Ctrl-Cmd-F makes the window full screen,
+the same keys bring it back, and Cmd-F still opens Find. Only Enter has the
+key; the other tools were not tried.
+
 ## Send it back
 
 - One commit for each point, with a message that says what was seen and why
