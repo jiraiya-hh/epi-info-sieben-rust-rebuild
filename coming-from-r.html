@@ -73,8 +73,10 @@ td, th { vertical-align: top; } tbody th { background: var(--note); }
  <tr> <td><code>TABLE1</code></td> <td><code>gtsummary::tbl_summary()</code></td> <td>Build a summary table overall and by group.</td> </tr>
  <tr> <td><code>REGRESS</code></td> <td><code>lm()</code></td> <td>Fit a linear regression.</td> </tr>
  <tr> <td><code>LOGISTIC</code></td> <td><code>glm(..., family = binomial)</code></td> <td>Model the odds of a binary outcome.</td> </tr>
+ <tr> <td><code>LOGISTIC … CHECKS=ON</code></td> <td><code>car::residualPlots()</code>, <code>car::vif()</code>, <code>hatvalues()</code>, <code>cooks.distance()</code>, <code>pROC::auc()</code></td> <td>Check an unmatched, unweighted model, including Hosmer–Lemeshow with up to ten groups.</td> </tr>
  <tr> <td><code>KMSURVIVAL</code></td> <td><code>survival::survfit()</code></td> <td>Estimate Kaplan–Meier survival curves.</td> </tr>
- <tr> <td><code>COXPH</code></td> <td><code>survival::coxph()</code></td> <td>Fit a Cox proportional hazards model.</td> </tr>
+ <tr> <td><code>COXPH</code></td> <td><code>survival::coxph(..., ties = "breslow")</code></td> <td>Fit a Cox proportional hazards model.</td> </tr>
+ <tr> <td><code>COXPH … CHECKS=ON</code></td> <td><code>survival::cox.zph()</code>, <code>car::vif()</code>, <code>residuals(fit, type = "dfbetas")</code></td> <td>Check the model and plot scaled Schoenfeld residuals. Strata are allowed, weights and time functions are not.</td> </tr>
  <tr><th colspan="3">Plot and map</th></tr>
  <tr> <td><code>GRAPH</code></td> <td><code>ggplot2</code></td> <td>Plot data, for example as an epidemic curve or box plot.</td> </tr>
  <tr> <td><code>MAP … HOTSPOTS</code></td> <td><code>spdep::localG()</code></td> <td>Look for clusters of high and low values in nearby areas.</td> </tr>
