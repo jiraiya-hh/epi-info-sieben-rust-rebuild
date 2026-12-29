@@ -499,13 +499,15 @@ impl Session {
 			}
 		}
 		error.message.push('.');
-		if let Some(column) = closest {
-			error.message.push_str(&format!(" Did you mean \"{column}\"?"));
-		} else if let [column] = prefixes.as_slice() {
+		let only = (prefixes.len() == 1).then(|| prefixes[0]);
+		if let Some(column) = closest.or(only) {
+			let column = super::name_ref(column);
 			error.message.push_str(&format!(" Did you mean {column}?"));
 		}
 		error.message.push_str(" The variables now are: ");
-		error.message.push_str(&names[..names.len().min(8)].join(", "));
+		let shown: Vec<_> =
+			names.iter().take(8).map(|name| super::name_ref(name)).collect();
+		error.message.push_str(&shown.join(", "));
 		if names.len() > 8 {
 			error.message.push_str(&format!(", and {} more", names.len() - 8));
 		}

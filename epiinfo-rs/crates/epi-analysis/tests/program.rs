@@ -874,8 +874,10 @@ fn unknown_variable_names_the_current_columns_and_the_closest_match() {
 	for name in ["Column", "CoLuMNx"] {
 		let cmd = parse(&format!("FREQ {name}")).unwrap();
 		let error = session.run(&cmd).unwrap_err();
-		assert_eq!(error.message, format!("there is no variable called \"{name}\". Did you mean \"Colum\"? The variables now are: Count, Colum, Egg Salad Total, Age, Place, Day, Group, Score, and 2 more."));
+		assert_eq!(error.message, format!("there is no variable called \"{name}\". Did you mean Colum? The variables now are: Count, Colum, [Egg Salad Total], Age, Place, Day, Group, Score, and 2 more."));
 	}
+	let error = session.run(&parse("FREQ Egg Salad Total").unwrap()).unwrap_err();
+	assert!(error.message.contains("Did you mean [Egg Salad Total]?"), "{error}");
 	let error = session.run(&parse("KEEP Count Age\nFREQ Unknown").unwrap()).unwrap_err();
 	assert_eq!(
 		error.message,
