@@ -49,11 +49,24 @@ platforms.
 
 ## How the data flows
 
+```mermaid
+flowchart TD
+  others["Phones, other computers"] --> enter["<b>Enter</b><br/>forms and records"]
+  enter --> project[("<b>Project</b><br/>.db file or server")]
+  project --> analysis["<b>Analysis, Dashboard</b><br/>tables, charts, maps"]
+  files["CSV, Excel, Epi Info 7"] --> analysis
+  analysis --> stats["<b>epi-stats</b><br/>all the statistics"]
+  statcalc["<b>StatCalc</b><br/>quick answers"] --> stats
+
+  classDef tool fill:#1F4F9A,stroke:#1F4F9A,color:#ffffff
+  classDef core fill:#E4EDF8,stroke:#1F4F9A,color:#1B2330
+  classDef from fill:#ffffff,stroke:#8A94A3,color:#1B2330
+  class enter,analysis,statcalc tool
+  class project,stats core
+  class others,files from
 ```
-Form Designer → Enter → project (.db file, or a PostgreSQL server)
-                              ↓
-               Analysis · Dashboard → report (one web page)
-```
+
+Blue: the tools people open. White: where records come from.
 
 A **project** is an Epi Info 7 database. Each form has its meta rows
 (`metaViews`, `metaPages`, `metaFields`), a base table of records and one
