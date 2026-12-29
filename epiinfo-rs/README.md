@@ -44,6 +44,12 @@ stay as they are.
 - **From the Mac test:** Return saves the name of the place, and a click beside
   the box keeps it. A new record starts at the first question. Ctrl+Cmd+F is
   full screen on a Mac.
+- **"The base was not found" says more.** A firewall can keep the others out.
+  The Receive window now says where to look on Windows, Mac and Linux, and the
+  guide has the steps, [also without an
+  administrator](docs/sending-records.md#when-a-firewall-keeps-the-others-out).
+- **The key is shorter** when the base also runs Docker or a virtual machine:
+  addresses that nobody else can reach are left out. Old keys still work.
 - **Still make backups.** Records that were typed at the base itself are in no
   form file. [What to do when the base is lost](docs/sending-records.md#if-the-base-computer-is-lost).
 

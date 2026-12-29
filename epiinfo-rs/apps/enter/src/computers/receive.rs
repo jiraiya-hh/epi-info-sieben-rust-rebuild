@@ -3,6 +3,7 @@
 //! can send to, each with its key, and what came in.
 
 use super::desk::{call_file, Desk, Only, Row, State};
+use super::firewall;
 use crate::computers::settings::Settings;
 use crate::phone::far::Reach;
 use crate::tr;
@@ -165,6 +166,13 @@ impl Receive {
 		egui::CollapsingHeader::new(tr("How others connect"))
 			.default_open(self.desk.rows.is_empty())
 			.show(ui, how_ui);
+		if let Some(port) = self.desk.port() {
+			ui.collapsing(tr("If others cannot connect"), |ui| {
+				ui.label(tr("Are both computers on the same Wi-Fi? Some guest networks keep them apart: use this computer's hotspot."));
+				ui.add_space(4.0);
+				firewall::help_ui(ui, port);
+			});
+		}
 		self.news_ui(ui);
 	}
 
@@ -176,6 +184,7 @@ impl Receive {
 			tr("Nothing is received now.")
 		});
 		ui.weak(tr("Keep this window open and the computer awake. You can minimise the window and work in Enter."));
+		firewall::before_windows_asks(ui);
 	}
 
 	fn news_ui(&self, ui: &mut egui::Ui) {

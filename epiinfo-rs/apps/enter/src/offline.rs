@@ -9,6 +9,7 @@ mod words;
 pub(crate) use spare::For;
 
 use super::{record_import, tr, App};
+use crate::computers::firewall::not_found_hint;
 use crate::computers::line::OLD_KEY;
 use eframe::egui;
 use epi_data::project::base::BaseAddress;
@@ -202,6 +203,7 @@ impl App {
 		let count = self.offline.counts.pending;
 		if self.offline.unreachable && self.offline.key().is_some() {
 			ui.label(with_count("The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there? Your {count} records are safe on this computer.", count));
+			ui.label(not_found_hint());
 			ui.horizontal(|ui| self.new_key_button(ui));
 			if self.offline.by_file {
 				ui.label(tr("Are you far away? Click Make a file for the base… instead."));
@@ -480,7 +482,10 @@ impl App {
 
 pub fn offline_error(error: &DataError) -> String {
 	match error {
-		DataError::ServerNotReachable => tr("The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there?").into(),
+		DataError::ServerNotReachable => {
+			let wifi = tr("The base was not found on this Wi-Fi. Are both computers on the same Wi-Fi, and is the Receive window open there?");
+			format!("{wifi}\n\n{}", not_found_hint())
+		}
 		DataError::GridTableMissing(grid) => {
 			tr(DataError::GRID_TABLE_MISSING).replace("{grid}", grid)
 		}

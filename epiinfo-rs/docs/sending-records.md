@@ -57,7 +57,8 @@ projects.
 The records go straight from one computer to the other. They are encrypted on
 the way and do not leave your network. If the two computers cannot find each
 other, some routers keep guests apart: turn on one computer's hotspot, join it
-with the other, and try again. Or send a file.
+with the other, and try again. If that does not help, look at
+[the firewall](#when-a-firewall-keeps-the-others-out). Or send a file.
 
 **The Receive window**
 
@@ -458,15 +459,50 @@ the file, nothing waits on the line.
 | The phone cannot connect on the Wi-Fi | Check that both are on the same Wi-Fi. If they are, turn on the computer's hotspot and join that. |
 | The web page does not open, or the browser warns that it is not secure | Check the Wi-Fi first. The warning is right: the records are not encrypted. On your own Wi-Fi with a password you can go on. |
 | A phone says the code is **out of date** | Scan the code on the base computer again. |
-| Windows asks if Enter may use the network | Allow private networks. |
+| Windows asks if Enter may use the network | Allow private networks. If you clicked Cancel, or are not an administrator, see [below](#when-a-firewall-keeps-the-others-out). |
 | Enter says the address is new | Scan the code again with each phone. In the original ODK Collect: **Settings → Project Management → Reconfigure with QR code**. Scan the new code. Do not add a second project. The finished records are in the first. |
 | EpiInfoSieben Link says **Not found** | Check the phone's internet. Then ask the base if it is receiving. |
 | Enter refuses a record from a phone | The record stays on the phone. Read the reason in Enter before you try again. |
-| Enter says **The base was not found** | Keep entering records. Check that both computers are on the same Wi-Fi and the Receive window is open there. Far away, make a file instead. |
+| Enter says **The base was not found** | Keep entering records. Check that both computers are on the same Wi-Fi and the Receive window is open there. Then look at [the firewall](#when-a-firewall-keeps-the-others-out). Far away, make a file instead. |
 | Enter says **This key does not open a project at the base now** | Ask the base to start receiving for your project. If it made a new key, ask for it. Click **Paste a new key…**. Your records stay. |
 | Enter says a file **was locked for another project** | Open the project it was made for, then the file. Or the file was damaged on the way: ask for it again. |
 | Enter says **Someone else changed this** | The field was changed here and there. Read the other answer. Save again to keep yours, or type theirs. |
 | A change to the form could alter saved answers | Stop. Call the base before you send. |
+
+### When a firewall keeps the others out
+
+A firewall guards a computer against others on the network. At the base it can
+also keep out the people who send you records. Enter cannot see this: the
+Receive window says **Ready**, and the others read **The base was not found**.
+The Receive window says where to look, under **If others cannot connect**.
+
+**The base runs Windows.** The first time you receive, Windows asks if Epi Info
+Sieben may use the network. Allow private networks. If somebody clicked Cancel,
+Windows does not ask again. If you are not an administrator, Windows blocks the
+program whatever you click. An administrator can put it right:
+
+1. Open **Windows Security → Firewall & network protection → Allow an app
+   through firewall**. Click **Change settings**.
+2. Tick **Epi Info Sieben**, and **Private** beside it. If it is not in the
+   list, add it with **Allow another app…**.
+3. In **Settings → Network & internet**, open your Wi-Fi. Choose **Private
+   network**. Do this only for a Wi-Fi you trust.
+
+Windows remembers the folder of the program. If you unzip a new version into
+another folder, it may ask again.
+
+**The base is a Mac.** Open **System Settings → Network → Firewall →
+Options…** and allow Epi Info Sieben.
+
+**The base runs Linux.** If a firewall is on, let in the UDP port that the
+Receive window names.
+
+**The computer that sends is a Mac.** Open **System Settings → Privacy &
+Security → Local Network**. Epi Info Sieben must be switched on.
+
+**No administrator?** Use [a file](#2-computers-far-away), also on the same
+Wi-Fi. It needs no permission. Phones can [send a file](#4-phones-far-away)
+too.
 
 ## Five habits
 

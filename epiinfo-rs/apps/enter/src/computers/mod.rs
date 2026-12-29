@@ -7,6 +7,7 @@
 
 pub mod base;
 pub mod desk;
+pub mod firewall;
 pub mod join;
 pub mod key;
 pub mod line;

@@ -481,6 +481,7 @@ impl Phones {
 		ui.collapsing(tr("If a phone cannot connect"), |ui| {
 			ui.label(tr("Is it on the same Wi-Fi? Some guest networks keep phones and computers apart: use this computer's hotspot."));
 			ui.label(tr("Windows asks once if Enter may use the network: allow private networks."));
+			crate::computers::firewall::help_for_phones(ui);
 		});
 		ui.separator();
 		self.arrivals_ui(ui);

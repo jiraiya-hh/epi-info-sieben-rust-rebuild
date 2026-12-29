@@ -158,6 +158,15 @@ impl Desk {
 		self.rows.iter().any(|row| matches!(row.state, State::On(_)))
 	}
 
+	/// Where the others knock, while something is received.
+	pub fn port(&self) -> Option<u16> {
+		let keys = self.rows.iter().filter_map(|row| match &row.state {
+			State::On(key) => Invitation::read(key),
+			_ => None,
+		});
+		keys.flat_map(|key| key.at).map(|at| at.port()).next()
+	}
+
 	fn read_settings(&mut self) {
 		let settings = match Settings::load(&self.settings) {
 			Ok(settings) => settings,

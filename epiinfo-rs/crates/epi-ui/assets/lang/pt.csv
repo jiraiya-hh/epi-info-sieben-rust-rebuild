@@ -1691,3 +1691,13 @@ Changed,Alterados,review
 You decide,Você decide,review
 Here already,Já estão aqui,review
 Nothing to save yet,Ainda não há nada para salvar,review
+"Windows may be keeping them out. Open Windows Security, then Firewall & network protection, then Allow an app through firewall. Tick Epi Info Sieben, and Private beside it.","O Windows pode estar bloqueando os outros. Abra Segurança do Windows, depois Firewall e proteção de rede, depois Permitir um aplicativo pelo firewall. Marque Epi Info Sieben, e Privada ao lado.",review
+"In the Windows settings of this Wi-Fi, the network must be Private, not Public.","Nas configurações do Windows desta rede Wi-Fi, a rede deve ser Privada, não Pública.",review
+Both need an administrator. Nobody there? Let the others send files instead: that needs no permission.,As duas coisas precisam de um administrador. Não há nenhum? Os outros podem enviar arquivos: isso não precisa de permissão.,review
+"Is the firewall of this Mac on? Open System Settings, then Network, then Firewall, then Options, and allow Epi Info Sieben.","O firewall deste Mac está ligado? Abra Ajustes do Sistema, depois Rede, depois Firewall, depois Opções, e permita Epi Info Sieben.",review
+"In System Settings, open Privacy & Security, then Local Network. Epi Info Sieben must be switched on.","Em Ajustes do Sistema, abra Privacidade e Segurança, depois Rede Local. Epi Info Sieben deve estar ligado.",review
+Is a firewall on? It must let in UDP port {port}.,Há um firewall ligado? Ele deve deixar entrar a porta UDP {port}.,review
+"If both are right, a firewall at the base may block it. The Receive window there says what to do.","Se as duas coisas estão certas, um firewall na base pode estar bloqueando. A janela Receber de lá diz o que fazer.",review
+"On this Mac, look in System Settings, then Privacy & Security, then Local Network: Epi Info Sieben must be switched on.","Neste Mac, veja em Ajustes do Sistema, depois Privacidade e Segurança, depois Rede Local: Epi Info Sieben deve estar ligado.",review
+If others cannot connect,Se os outros não conseguem conectar,review
+Are both computers on the same Wi-Fi? Some guest networks keep them apart: use this computer's hotspot.,Os dois computadores estão na mesma rede Wi-Fi? Algumas redes de visitantes os separam: use o ponto de acesso deste computador.,review
