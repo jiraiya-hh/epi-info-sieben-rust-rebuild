@@ -176,13 +176,14 @@ pub(super) fn name_dialog(ui: &mut egui::Ui, name: &mut String) -> record_import
 	ui.label(tr("The base sees this name on the records you send. You type it once."));
 	ui.add_space(8.0);
 	let field = ui.text_edit_singleline(name);
+	let ready = !name.trim().is_empty();
+	// before the field takes the cursor back, which forgets that it left
+	if ready && field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+		return record_import::Action::Apply;
+	}
 	if ui.memory(|m| m.focused().is_none()) {
 		field.request_focus();
 	}
 	ui.add_space(16.0);
-	let ready = !name.trim().is_empty();
-	if ready && field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-		return record_import::Action::Apply;
-	}
 	ui.horizontal(|ui| record_import::apply_buttons(ui, ready, tr("Save"))).inner
 }

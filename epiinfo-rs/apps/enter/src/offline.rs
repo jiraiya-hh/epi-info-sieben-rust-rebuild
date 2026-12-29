@@ -299,7 +299,8 @@ impl App {
 					.inner
 			},
 		);
-		if modal.should_close() {
+		// a click beside the window must not lose what was typed; Escape closes it
+		if modal.should_close() && !modal.backdrop_response.clicked() {
 			return;
 		}
 		match modal.inner {

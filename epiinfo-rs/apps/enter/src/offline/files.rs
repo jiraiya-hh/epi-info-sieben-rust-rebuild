@@ -612,6 +612,62 @@ mod tests {
 		new
 	}
 
+	/// The base's part when two real computers are tried, in the folder that
+	/// SIEBEN_BY_HAND names: first it makes the project and the form file;
+	/// from then on it takes records*.sieben and answers with receipts.
+	/// The password comes from SIEBEN_WORDS.
+	#[test]
+	#[ignore = "needs another computer"]
+	fn the_base_for_two_computers_by_hand() {
+		let dir = PathBuf::from(std::env::var("SIEBEN_BY_HAND").unwrap());
+		let path = dir.join("base.db");
+		if !path.exists() {
+			let mut project = Project::create(&path, "Two computers").unwrap();
+			let page = project.add_form("Household").unwrap().pages[0].page_id;
+			let choice = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+			let mut fields = vec![
+				FieldDef::new("HouseID", "House number", FieldType::Text),
+				FieldDef::new("Village", "Village", FieldType::Text),
+				FieldDef::new("VisitDate", "Date of visit", FieldType::Date),
+				FieldDef::new("Age", "Age in years", FieldType::Number),
+				FieldDef::new("Sex", "Sex", FieldType::LegalValues),
+				FieldDef::new(
+					"Ill",
+					"Diarrhoea in the last 7 days?",
+					FieldType::YesNo,
+				),
+				FieldDef::new(
+					"Water",
+					"Where does the water come from?",
+					FieldType::LegalValues,
+				),
+				FieldDef::new("Notes", "Notes", FieldType::Multiline),
+			];
+			fields[0].required = true;
+			(fields[3].lower, fields[3].upper) = (Some("0".into()), Some("110".into()));
+			fields[4].choices = choice(&["Female", "Male"]);
+			fields[6].choices = choice(&["Well", "River", "Tap", "Rain"]);
+			for field in &fields {
+				project.add_field("Household", page, field).unwrap();
+			}
+			let words = std::env::var("SIEBEN_WORDS").unwrap();
+			project.set_base_password(&words).unwrap();
+			project.save_form_file("Household", &dir.join("Household-for-others.db"))
+				.unwrap();
+			return;
+		}
+		let mut base = open(&path);
+		for file in std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()) {
+			let name = file.file_name().unwrap().to_string_lossy().to_string();
+			if name.starts_with("records") {
+				println!("{name}: {} new", give(&mut base, &file));
+				base.save_receipt(
+					&dir.join(name.replacen("records", "receipt", 1)),
+				);
+			}
+		}
+	}
+
 	#[test]
 	fn a_place_becomes_part_of_a_file_name() {
 		assert!(file_name("records", "North/2").starts_with("records-North-2_20"));

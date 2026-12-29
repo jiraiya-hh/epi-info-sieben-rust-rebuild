@@ -214,6 +214,10 @@ pub(super) fn become_dialog(ui: &mut egui::Ui, become_base: &mut Become) -> Acti
 	let field = ui.add(egui::TextEdit::singleline(&mut become_base.words)
 		.desired_width(f32::INFINITY)
 		.hint_text(tr("The password from the paper")));
+	let ready = long_enough(&become_base.words);
+	if ready && field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+		return Action::Apply;
+	}
 	if ui.memory(|m| m.focused().is_none()) {
 		field.request_focus();
 	}
@@ -221,7 +225,6 @@ pub(super) fn become_dialog(ui: &mut egui::Ui, become_base: &mut Become) -> Acti
 	ui.add_space(8.0);
 	ui.label(egui::RichText::new(tr("Is the old base still working? Then cancel: two bases would each have only a part of the records.")).small().weak());
 	ui.add_space(16.0);
-	let ready = long_enough(&become_base.words);
 	ui.horizontal(|ui| {
 		crate::record_import::apply_buttons(ui, ready, tr("Choose where to save…"))
 	})

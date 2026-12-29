@@ -114,7 +114,7 @@ fn a_household_reaches_the_base_whole_and_once() {
 	assert_eq!(stored(&base, &id).grids["Doses"].len(), 2);
 	assert_eq!(north.offline_status().unwrap().pending, 0);
 	let who = base.first_saved_by(&base.form("Members").unwrap(), &id).unwrap();
-	assert!(who.unwrap().starts_with("North: "));
+	assert_eq!(who.unwrap(), "from North");
 	assert_eq!(send(&base, &dir, &north), SendCounts::default());
 
 	change(&mut north, &id, "again");

@@ -313,7 +313,7 @@ mod tests {
 		let mut out = ctx.run_ui(Default::default(), |ui| app.record_bar(ui));
 		out.textures_delta.clear();
 		let (_, who) = app.sender.clone().unwrap();
-		assert!(who.starts_with("North: "), "{who}");
+		assert_eq!(who, "from North");
 
 		drop(app);
 		let admin = Db::postgres(&format!("{endpoint}postgres")).unwrap();

@@ -213,7 +213,7 @@ impl Project {
 			if !send::write_record(
 				self,
 				&current_form,
-				&format!("{}: {}", conflict.clinic, logon()),
+				&send::sender(&conflict.clinic),
 				&conflict.id,
 				current.as_ref(),
 				&attempt,

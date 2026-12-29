@@ -674,6 +674,7 @@ impl App {
 
 	/// Keyboard shortcuts: save, new, next, previous, find.
 	fn keys(&mut self, ctx: &egui::Context, message_open: bool) {
+		full_screen_key(ctx);
 		let (save, new, next, prev, find) = ctx.input_mut(|i| {
 			(
 				i.consume_key(egui::Modifiers::COMMAND, egui::Key::S),
@@ -687,10 +688,10 @@ impl App {
 			self.toggle_find();
 		}
 		if !message_open && save {
-			self.act("Saved", Entry::save);
+			self.save_key();
 		}
 		if !message_open && new {
-			self.act("New record", |e| e.go(Position::New));
+			self.new_record();
 		}
 		if !message_open && next {
 			self.act("Next record", Entry::next);
@@ -698,6 +699,15 @@ impl App {
 		if !message_open && prev {
 			self.act("Previous record", Entry::previous);
 		}
+	}
+}
+
+/// Ctrl+Cmd+F is the Mac's own key for full screen, not Find.
+fn full_screen_key(ctx: &egui::Context) {
+	let keys = egui::Modifiers::MAC_CMD | egui::Modifiers::CTRL;
+	if cfg!(target_os = "macos") && ctx.input_mut(|i| i.consume_key(keys, egui::Key::F)) {
+		let now = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+		ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!now));
 	}
 }
 
@@ -837,8 +847,9 @@ impl App {
 		if let (Mode::Design, Some(e)) = (self.mode, self.entry.as_mut()) {
 			checkcode_window::show(&ctx, e, &mut self.designer);
 		}
-		self.cc_events(&ctx);
+		// first, so that a GOTO in the check code has the last word
 		self.jump_to_problem(&ctx);
+		self.cc_events(&ctx);
 		self.cc_dialog_window(&ctx);
 		self.cc_ask_window(&ctx);
 		self.track_recovery();

@@ -6,8 +6,7 @@ use super::{
 };
 use crate::db::{Db, Tx, Val};
 use crate::project::{
-	grid_table, keep::SaveInfo, logon, new_guid, now_text, q, records, Form, Project,
-	StoredField,
+	grid_table, keep::SaveInfo, new_guid, now_text, q, records, Form, Project, StoredField,
 };
 use crate::{vals, DataError};
 use std::collections::BTreeMap;
@@ -99,7 +98,7 @@ pub(super) fn write_rows(
 	if conflicts && !server.db.has_table("SiebenConflicts")? {
 		server.db.batch(CONFLICTS)?;
 	}
-	let who = sender(sent.source);
+	let who = sender(&sent.source.copy_name);
 	for (row, attempt) in sent.rows.iter().zip(sent.attempted) {
 		let (action, id) = (row.action(), &row.pending.id);
 		match action {
@@ -242,10 +241,10 @@ fn form_of<'a>(forms: &'a [Form], row: &PreviewRow) -> Result<&'a Form, DataErro
 		.ok_or_else(|| DataError::Format(format!("no form {name}")))
 }
 
-/// Who the base sees as the one who saved a record: the clinic's name, then
-/// the user of its computer.
-fn sender(source: &OfflineSource) -> String {
-	format!("{}: {}", source.copy_name, logon())
+/// Who the base sees as the one who saved a record: only the place. The name
+/// of an account on a computer is often a person's, and nobody is asked for it.
+pub(super) fn sender(place: &str) -> String {
+	format!("from {place}")
 }
 
 pub(super) fn write_record(

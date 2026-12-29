@@ -38,6 +38,12 @@ stay as they are.
   list, adds them together, and saves the receipts in one folder.
 - **Map in Enter** appears only when the form asks for a latitude and a
   longitude. For other maps, use Create Maps on the start page.
+- **Only the place name goes with the records.** Before, the base also saw the
+  name of a computer account beside it. New project files and form files no
+  longer hold the folder they were made in.
+- **From the Mac test:** Return saves the name of the place, and a click beside
+  the box keeps it. A new record starts at the first question. Ctrl+Cmd+F is
+  full screen on a Mac.
 - **Still make backups.** Records that were typed at the base itself are in no
   form file. [What to do when the base is lost](docs/sending-records.md#if-the-base-computer-is-lost).
 

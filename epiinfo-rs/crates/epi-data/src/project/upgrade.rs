@@ -48,11 +48,8 @@ impl Project {
 				project.db.batch(offline::SETTINGS)?;
 				project.db.batch(offline::CONFLICTS)?;
 			}
-			let location = if local {
-				path.parent().map(|p| p.display().to_string()).unwrap_or_default()
-			} else {
-				"PostgreSQL".into()
-			};
+			// not the folder: it names the account, and project files travel
+			let location = if local { "" } else { "PostgreSQL" };
 			project.db.exec(
 				"INSERT INTO metaDbInfo VALUES (?1, ?2, ?3, '7.2 (Epi Info Rust rebuild)', 0)",
 				&vals![format!("{{{}}}", new_guid().to_uppercase()), location, name],

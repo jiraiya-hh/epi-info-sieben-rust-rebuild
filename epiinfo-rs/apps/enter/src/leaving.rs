@@ -61,6 +61,27 @@ impl App {
 		}
 	}
 
+	/// A new record starts at its first question, wherever the cursor was.
+	pub(super) fn new_record(&mut self) {
+		self.act("New record", |e| e.go(Position::New));
+		let Some(e) = self.entry.as_ref().filter(|e| e.at == Position::New) else { return };
+		let page = e.form.pages.get(e.page).map(|page| page.page_id);
+		self.jump = e.form.fields.iter().position(|field| {
+			Some(field.page_id) == page
+				&& field.def.kind.has_data() && !field.def.read_only
+		});
+	}
+
+	/// Ctrl+S. On an empty new record nothing is saved, and it says so.
+	pub(super) fn save_key(&mut self) {
+		let empty = |e: &Entry| e.at == Position::New && !e.changed();
+		if self.entry.as_ref().is_some_and(empty) {
+			self.status = tr("Nothing to save yet").into();
+		} else {
+			self.act("Saved", Entry::save);
+		}
+	}
+
 	/// A save was refused: say which fields and why, and go to the first one
 	/// (it may be on another page), so the form never just seems stuck.
 	pub(super) fn not_saved(&mut self) -> String {

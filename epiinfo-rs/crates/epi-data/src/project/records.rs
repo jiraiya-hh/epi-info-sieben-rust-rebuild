@@ -267,8 +267,8 @@ impl Project {
 		Ok(())
 	}
 
-	/// Who saved a record first: a user name, "phone" and its ID, or a
-	/// clinic's name and its user.
+	/// Who saved a record first: a user name, "phone" and its ID, or
+	/// "from" and a place (before 0.12.1 the place, ": " and a user name).
 	pub fn first_saved_by(
 		&self,
 		form: &Form,

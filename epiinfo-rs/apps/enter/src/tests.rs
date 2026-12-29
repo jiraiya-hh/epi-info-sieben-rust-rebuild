@@ -1159,3 +1159,20 @@ fn designer_with_templates_and_a_sheet_draws() {
 	}
 	assert!(app.designer.sheet.is_some());
 }
+
+/// From the Mac tester's report on 0.12.0: a new record starts at the first
+/// question, and an empty one is not "saved".
+#[test]
+fn a_new_record_starts_at_the_first_question() {
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("demo.db");
+	model::create_demo(&path).unwrap();
+	let mut app = App::new(Some(path.display().to_string()), Some("Outbreak".into()), None);
+	app.new_record();
+	let first = app.jump.expect("the cursor goes to a question");
+	let form = &app.entry.as_ref().unwrap().form;
+	let asks = |i: usize| form.fields[i].def.kind.has_data() && !form.fields[i].def.read_only;
+	assert!(asks(first) && !(0..first).any(asks));
+	app.save_key();
+	assert_eq!(app.status, "Nothing to save yet");
+}

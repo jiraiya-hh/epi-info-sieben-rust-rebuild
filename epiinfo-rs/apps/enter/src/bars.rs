@@ -375,7 +375,7 @@ impl App {
 				.on_hover_text(tr("New record (Ctrl+N)"))
 				.clicked()
 			{
-				self.act("New record", |e| e.go(Position::New));
+				self.new_record();
 			}
 			ui.separator();
 			self.record_navigation(ui, &pos, n);
@@ -457,7 +457,7 @@ impl App {
 			self.sender = Some((id, who));
 		}
 		let Some((_, who)) = &self.sender else { return };
-		if who.starts_with("phone ") || who.contains(": ") {
+		if let Some(who) = place_of(who) {
 			let text = tr("From {who}").replace("{who}", who);
 			ui.label(egui::RichText::new(text).weak());
 		}
@@ -508,4 +508,21 @@ impl App {
 			ui.close();
 		}
 	}
+}
+
+/// Where a record came from, when it came from others: "phone 5ae8", or a
+/// place. Older records have the name of an account after the place.
+fn place_of(who: &str) -> Option<&str> {
+	if who.starts_with("phone ") {
+		return Some(who);
+	}
+	who.strip_prefix("from ").or_else(|| who.split_once(": ").map(|(place, _)| place))
+}
+
+#[test]
+fn only_the_place_is_shown() {
+	assert_eq!(place_of("from North"), Some("North"));
+	assert_eq!(place_of("North: someone"), Some("North"));
+	assert_eq!(place_of("phone 5ae8"), Some("phone 5ae8"));
+	assert_eq!(place_of("someone"), None);
 }
