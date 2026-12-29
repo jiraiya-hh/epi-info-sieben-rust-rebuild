@@ -1299,6 +1299,172 @@ Sieben differs from Epi Info 7, the <a href="https://github.com/jiraiya-hh/epi-i
 of differences</a> gives both numbers and the reason.</p>
 <p><strong>To take the data to Excel,</strong> choose <strong>Data →
 Write (Export)</strong> and <strong>Excel file (.xlsx)</strong>.</p>
+<h3 id="read-and-write-a-command">Read and write a command</h3>
+<p>Each command window shows the command it writes. Read a few, and you
+will soon type your own. The language is Epi Info 7&#39;s, with
+additions.</p>
+<p>A command says what to do, then to which variables, then how:</p>
+<pre><code>KMSURVIVAL Days = Arm * Event (1)</code></pre>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KMSURVIVAL</code></td>
+<td>what to do: draw survival curves</td>
+</tr>
+<tr>
+<td><code>Days</code></td>
+<td>the result you study: here, the time</td>
+</tr>
+<tr>
+<td><code>= Arm</code></td>
+<td>what may explain it: here, the groups to compare</td>
+</tr>
+<tr>
+<td><code>* Event (1)</code></td>
+<td>who had the event: here, those with the value 1</td>
+</tr>
+</tbody>
+</table>
+<p>Other models read the same way.
+<code>LOGISTIC ILL = VANILLA AGE</code> asks whether vanilla and age
+explain the illness.</p>
+<table>
+<thead>
+<tr>
+<th>Sign</th>
+<th>Use it for</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{ }</code></td>
+<td>a file</td>
+<td><code>READ {clinic.csv}</code></td>
+</tr>
+<tr>
+<td><code>&quot; &quot;</code></td>
+<td>words and names of groups</td>
+<td><code>SELECT Town = &quot;North&quot;</code></td>
+</tr>
+<tr>
+<td><code>[ ]</code></td>
+<td>a variable with a space or a sign in its name</td>
+<td><code>FREQ [Blood group]</code></td>
+</tr>
+<tr>
+<td><code>( )</code></td>
+<td>in a model or Table 1: this number is a code for groups</td>
+<td><code>REGRESS Weight = (Clinic)</code></td>
+</tr>
+<tr>
+<td><code>*</code> between two</td>
+<td>a pair: in a model, whether they act together</td>
+<td><code>REGRESS Weight = Age Sex Age*Sex</code></td>
+</tr>
+<tr>
+<td><code>*</code> alone</td>
+<td>everything</td>
+<td><code>LIST *</code></td>
+</tr>
+<tr>
+<td><code>*</code> at the start of a line</td>
+<td>a note to yourself; it does not run</td>
+<td><code>* Adults only</code></td>
+</tr>
+<tr>
+<td><code>NAME=value</code></td>
+<td>an option, at the end</td>
+<td><code>TABLES Milk Ill STRATAVAR=Sex</code></td>
+</tr>
+<tr>
+<td><code>END</code></td>
+<td>the end of <code>IF</code> or <code>RECODE</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Write one command on a line. Capitals do not matter in commands and
+variable names. Order does: <code>DEFINE</code> a variable before you
+<code>ASSIGN</code> to it.</p>
+<p><strong>If you share a program with someone who uses Epi Info
+7,</strong> leave out what Sieben added. Epi Info 7 does not know it.
+These are the main additions:</p>
+<table>
+<thead>
+<tr>
+<th>Added in Sieben</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TABLE1</code> <code>DESCRIBE</code> <code>TTEST</code>
+<code>CORRELATE</code></td>
+<td>tables and tests</td>
+</tr>
+<tr>
+<td><code>CLEANNAMES</code> <code>CLEANTEXT</code>
+<code>CLEANDATE</code> <code>CLEANAGE</code> <code>DUPLICATES</code>
+<code>REMOVE EMPTY</code></td>
+<td>clean the data</td>
+</tr>
+<tr>
+<td><code>RESHAPE</code> <code>KEEP</code> <code>DROP</code>
+<code>RENAME</code> <code>HIDE</code> <code>UNHIDE</code></td>
+<td>arrange the variables</td>
+</tr>
+<tr>
+<td><code>NEAREST</code> <code>CLUSTERS</code></td>
+<td>distance, and cases close in place and time</td>
+</tr>
+<tr>
+<td><code>GRAPHTYPE=&quot;Box Plot&quot;</code>
+<code>GRAPHTYPE=&quot;Normal Q-Q&quot;</code></td>
+<td>in <code>GRAPH</code>: two more graphs</td>
+</tr>
+<tr>
+<td><code>TRIM</code> <code>PROPERCASE</code> <code>REPLACE</code>
+<code>DMY</code> <code>ADDMONTHS</code></td>
+<td>functions for text and dates</td>
+</tr>
+<tr>
+<td><code>CHECKS=ON</code></td>
+<td>in <code>MEANS</code>, <code>TTEST</code> and <code>REGRESS</code>:
+check what the test assumes</td>
+</tr>
+<tr>
+<td><code>ORDER=ON</code></td>
+<td>in <code>RECODE</code>: keep the groups in your order</td>
+</tr>
+<tr>
+<td><code>REF=</code></td>
+<td>in a model: the group to compare with</td>
+</tr>
+<tr>
+<td><code>EXACT=ON</code></td>
+<td>in <code>TABLES</code>: exact results for large tables in
+layers</td>
+</tr>
+<tr>
+<td><code>HEADER=</code> <code>SOURCE=</code> <code>FILL</code>
+<code>PROBLEMS=</code></td>
+<td>in <code>READ</code>: awkward files, and several files at once</td>
+</tr>
+<tr>
+<td><code>ONCE</code> <code>UNIQUE</code> <code>FOUND=</code></td>
+<td>in <code>RELATE</code>: keys that repeat or do not match</td>
+</tr>
+</tbody>
+</table>
+<p>The menus mark an added command <strong>NEW</strong>. The <a href="commands.html">command reference</a> lists every addition. For the
+rest, it gives the page in CDC&#39;s user guide.</p>
 <h2 id="9-make-a-dashboard-and-a-map">9. Make a dashboard and a map</h2>
 <p>A dashboard shows many results at once and follows the data as it
 grows.</p>
@@ -1386,7 +1552,9 @@ work in</td>
 </tr>
 <tr>
 <td>A program (<code>.pgm</code>)</td>
-<td><strong>Open program…</strong>, then <strong>Run all</strong></td>
+<td><strong>Open program…</strong>, then <strong>Run all</strong>. To
+send one back, see <a href="#read-and-write-a-command">Read and write a
+command</a></td>
 </tr>
 <tr>
 <td>A dashboard (<code>.cvs7</code>) or map (<code>.map7</code>)</td>
