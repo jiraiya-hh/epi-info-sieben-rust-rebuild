@@ -849,7 +849,7 @@ and variables. Run the commands in order: `DEFINE` a variable before you
 `ASSIGN` to it.
 
 **If you share a program with someone who uses Epi Info 7,** leave out what
-Sieben added. Epi Info 7 does not know it.
+Sieben added. Epi Info 7 does not know it. These are the main additions:
 
 | Added in Sieben | What it does |
 |---|---|
@@ -857,6 +857,8 @@ Sieben added. Epi Info 7 does not know it.
 | `CLEANNAMES` `CLEANTEXT` `CLEANDATE` `CLEANAGE` `DUPLICATES` `REMOVE EMPTY` | clean the data |
 | `RESHAPE` `KEEP` `DROP` `RENAME` `HIDE` `UNHIDE` | arrange the variables |
 | `NEAREST` `CLUSTERS` | distance, and cases close in place and time |
+| `GRAPHTYPE="Box Plot"` `GRAPHTYPE="Normal Q-Q"` | in `GRAPH`: two more graphs |
+| `TRIM` `PROPERCASE` `REPLACE` `DMY` `ADDMONTHS` | functions for text and dates |
 | `CHECKS=ON` | in `MEANS`, `TTEST` and `REGRESS`: check what the test assumes |
 | `ORDER=ON` | in `RECODE`: keep the groups in your order |
 | `REF=` | in a model: the group to compare with |
@@ -865,8 +867,8 @@ Sieben added. Epi Info 7 does not know it.
 | `ONCE` `UNIQUE` `FOUND=` | in `RELATE`: keys that repeat or do not match |
 
 The menus mark an added command **NEW**. The
-[command reference](commands.html) says *Added in Sieben* beside it, and gives
-the page of CDC's user guide for the rest.
+[command reference](commands.html) has them all, functions too: it says *Added in Sieben*
+beside each, and gives the page of CDC's user guide for the rest.
 
 ## 9. Make a dashboard and a map
 
