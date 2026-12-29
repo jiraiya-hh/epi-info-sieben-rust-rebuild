@@ -605,6 +605,44 @@ fn a_wide_result_follows_its_scroll_bar() {
 	assert!(moves, "no scroll bar found under the result");
 }
 
+#[test]
+fn reshape_centres_after_the_grid_has_measured_its_columns() {
+	let ctx = egui::Context::default();
+	epi_ui::fonts::install(&ctx);
+	ctx.set_zoom_factor(1.0);
+	let mut app = App::new(None, None);
+	let names = ["Site", "Day1", "Day2", "Day3", "Day4", "Day5", "Day6"];
+	for name in names {
+		app.vars.list.push(dialogs::Variable {
+			name: name.into(),
+			kind: "number",
+			prompt: None,
+		});
+	}
+	app.dialog = Dialog::for_command("RESHAPE");
+	let id = egui::Id::unique(("dialog", tr("Reshape")));
+	let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+	let target = screen.center() - egui::vec2(0.0, 40.0);
+	for frame in 0..6 {
+		let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+		let mut out = ctx.run_ui(input, |ui| app.dialog_window(ui.ctx()));
+		out.textures_delta.clear();
+		if frame >= 3 {
+			let rect = ctx.memory(|m| m.area_rect(id)).unwrap();
+			assert!(rect.center().distance(target) < 2.0, "frame {frame}: {rect:?}");
+		}
+	}
+	let small = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 500.0));
+	for frame in 0..6 {
+		let input = egui::RawInput { screen_rect: Some(small), ..Default::default() };
+		let mut out = ctx.run_ui(input, |ui| app.dialog_window(ui.ctx()));
+		out.textures_delta.clear();
+		if frame >= 3 {
+			assert_eq!(out.platform_output.num_completed_passes, 1);
+		}
+	}
+}
+
 /// "Number the records" adds the numbers, runs, and leaves the window open.
 #[test]
 fn change_a_value_can_number_the_records() {

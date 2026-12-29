@@ -219,31 +219,27 @@ impl App {
 	pub(super) fn dialog_box(&mut self, ctx: &egui::Context) {
 		let Some(a) = &mut self.asking else { return };
 		let mut done: Option<Option<String>> = None;
-		egui::Window::new(a.ask.title.clone())
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-			.show(ctx, |ui| {
-				ui.label(&a.ask.prompt);
-				ui.add_space(6.0);
-				let (answered, enter) = ask_body(ui, a, &mut self.files);
-				if answered.is_some() {
-					done = answered;
+		epi_ui::dialog(ctx, a.ask.title.clone(), |ui| {
+			ui.label(&a.ask.prompt);
+			ui.add_space(6.0);
+			let (answered, enter) = ask_body(ui, a, &mut self.files);
+			if answered.is_some() {
+				done = answered;
+			}
+			ui.add_space(6.0);
+			ui.horizontal(|ui| {
+				if !matches!(a.ask.kind, AskKind::YesNo)
+					&& (ui.button(tr("OK")).clicked() || enter)
+				{
+					done = Some(Some(a.answer.clone()));
 				}
-				ui.add_space(6.0);
-				ui.horizontal(|ui| {
-					if !matches!(a.ask.kind, AskKind::YesNo)
-						&& (ui.button(tr("OK")).clicked() || enter)
-					{
-						done = Some(Some(a.answer.clone()));
-					}
-					if !matches!(a.ask.kind, AskKind::Message)
-						&& ui.button(tr("Cancel")).clicked()
-					{
-						done = Some(None);
-					}
-				});
+				if !matches!(a.ask.kind, AskKind::Message)
+					&& ui.button(tr("Cancel")).clicked()
+				{
+					done = Some(None);
+				}
 			});
+		});
 		if let Some(answer) = done {
 			let a = self.asking.take().expect("asking");
 			let _ = a.reply.send(answer);

@@ -196,20 +196,16 @@ fn save(e: &mut Entry, editor: &mut Editor) -> bool {
 
 fn close_prompt(ctx: &egui::Context, e: &mut Entry, editor: &mut Editor) -> bool {
 	let (mut save_now, mut discard, mut cancel) = (false, false, false);
-	egui::Window::new(tr("Check Code not saved"))
-		.collapsible(false)
-		.resizable(false)
-		.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-		.show(ctx, |ui| {
-			ui.label(tr("Save your Check Code changes before closing?"));
-			ui.add_space(8.0);
-			ui.horizontal(|ui| {
-				save_now = ui.button(tr("Save")).clicked();
-				discard = ui.button(tr("Don't save")).clicked();
-				cancel = ui.button(tr("Keep editing")).clicked()
-					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-			});
+	epi_ui::dialog(ctx, tr("Check Code not saved"), |ui| {
+		ui.label(tr("Save your Check Code changes before closing?"));
+		ui.add_space(8.0);
+		ui.horizontal(|ui| {
+			save_now = ui.button(tr("Save")).clicked();
+			discard = ui.button(tr("Don't save")).clicked();
+			cancel = ui.button(tr("Keep editing")).clicked()
+				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 		});
+	});
 	if cancel {
 		editor.ask_close = false;
 	}

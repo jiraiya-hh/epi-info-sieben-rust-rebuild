@@ -60,73 +60,62 @@ impl App {
 	pub(super) fn dialog_window(&mut self, ctx: &egui::Context) {
 		let Some(mut d) = self.dialog.take() else { return };
 		let (mut keep, mut insert, mut run) = (true, false, false);
-		egui::Window::new(tr(d.title()))
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				if self.vars.list.is_empty() && d.needs_data() {
-					ui.label(
-						egui::RichText::new(
-							tr("No data yet: READ a file and run, or type variable names."),
-						)
-						.weak(),
-					);
-					ui.add_space(4.0);
+		epi_ui::dialog(ctx, tr(d.title()), |ui| {
+			if self.vars.list.is_empty() && d.needs_data() {
+				ui.label(egui::RichText::new(tr(
+					"No data yet: READ a file and run, or type variable names.",
+				))
+				.weak());
+				ui.add_space(4.0);
+			}
+			let base = self.base_dir();
+			match &mut d {
+				Dialog::Change(change) => change.ui(ui, self.session.as_ref()),
+				Dialog::CleanText(text) => text.ui(ui, self.session.as_ref()),
+				Dialog::Trim(trim) => trim.ui(ui, self.session.as_ref()),
+				Dialog::Join(join) => join.ui(ui, &base, &self.vars),
+				Dialog::Stack(stack) => {
+					// OK stays on screen however long the lists are
+					let room = ctx.content_rect().height() - 260.0;
+					egui::ScrollArea::vertical()
+						.id_salt("combine-body")
+						.max_height(room.max(160.0))
+						.show(ui, |ui| {
+							stack.ui(ui, &mut self.files, &base)
+						});
 				}
-				let base = self.base_dir();
-				match &mut d {
-					Dialog::Change(change) => {
-						change.ui(ui, self.session.as_ref())
-					}
-					Dialog::CleanText(text) => {
-						text.ui(ui, self.session.as_ref())
-					}
-					Dialog::Trim(trim) => trim.ui(ui, self.session.as_ref()),
-					Dialog::Join(join) => join.ui(ui, &base, &self.vars),
-					Dialog::Stack(stack) => {
-						// OK stays on screen however long the lists are
-						let room = ctx.content_rect().height() - 260.0;
-						egui::ScrollArea::vertical()
-							.id_salt("combine-body")
-							.max_height(room.max(160.0))
-							.show(ui, |ui| {
-								stack.ui(ui, &mut self.files, &base)
-							});
-					}
-					_ => d.ui(ui, &self.vars),
+				_ => d.ui(ui, &self.vars),
+			}
+			self.dialog_picker(ui.ctx(), &mut d);
+			ui.add_space(8.0);
+			ui.separator();
+			let cmd = d.command();
+			written_command(
+				ui,
+				&cmd,
+				matches!(d, Dialog::CleanText(_) | Dialog::Trim(_))
+					|| d.title() == dialogs::variables::CHANGE_TYPE,
+			);
+			ui.horizontal(|ui| {
+				let ok = cmd.is_ok();
+				let stack = matches!(d, Dialog::Stack(_));
+				if !stack
+					&& ui.add_enabled(ok, egui::Button::new("Insert")).clicked()
+				{
+					insert = true;
 				}
-				self.dialog_picker(ui.ctx(), &mut d);
-				ui.add_space(8.0);
-				ui.separator();
-				let cmd = d.command();
-				written_command(
-					ui,
-					&cmd,
-					matches!(d, Dialog::CleanText(_) | Dialog::Trim(_))
-						|| d.title() == dialogs::variables::CHANGE_TYPE,
-				);
-				ui.horizontal(|ui| {
-					let ok = cmd.is_ok();
-					let stack = matches!(d, Dialog::Stack(_));
-					if !stack
-						&& ui.add_enabled(ok, egui::Button::new("Insert"))
-							.clicked()
-					{
-						insert = true;
-					}
-					let action = if stack { tr("OK") } else { "Insert & Run" };
-					if ui.add_enabled(ok, egui::Button::new(action)).clicked() {
-						insert = true;
-						run = true;
-					}
-					if ui.button(tr("Cancel")).clicked()
-						|| ui.input(|i| i.key_pressed(egui::Key::Escape))
-					{
-						keep = false;
-					}
-				});
+				let action = if stack { tr("OK") } else { "Insert & Run" };
+				if ui.add_enabled(ok, egui::Button::new(action)).clicked() {
+					insert = true;
+					run = true;
+				}
+				if ui.button(tr("Cancel")).clicked()
+					|| ui.input(|i| i.key_pressed(egui::Key::Escape))
+				{
+					keep = false;
+				}
 			});
+		});
 		if matches!(&d, Dialog::Read(read) if read.several) {
 			self.dialog = Dialog::for_command(stack_dialog::LABEL);
 			return;

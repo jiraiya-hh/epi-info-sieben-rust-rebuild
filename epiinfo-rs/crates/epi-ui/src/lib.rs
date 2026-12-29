@@ -2,6 +2,8 @@
 //! mode, the recent-projects list, launching, settings and crash logs.
 
 pub mod crash;
+mod dialog;
+pub use dialog::dialog;
 pub mod files;
 pub mod fonts;
 pub mod form_fonts;

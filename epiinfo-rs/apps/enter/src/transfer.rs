@@ -130,25 +130,26 @@ impl App {
 			ask.path.file_name()
 				.map(|n| n.to_string_lossy().to_string())
 				.unwrap_or_default();
-		egui::Window::new("Bring in records")
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				ui.set_max_width(520.0);
-				ui.label(format!("From {name}. Nothing has changed yet."));
-				ui.add_space(6.0);
-				ui.radio_value(&mut ask.update, true, "Add new records and update changed ones (the copy saved last wins)");
-				ui.label(egui::RichText::new(merge_counts(&ask.both)).small().weak());
-				ui.add_space(4.0);
-				ui.radio_value(&mut ask.update, false, "Add new records only (leave the ones here as they are)");
-				ui.label(egui::RichText::new(merge_counts(&ask.new_only)).small().weak());
-				ui.add_space(8.0);
-				ui.horizontal(|ui| {
-					apply = ui.button(tr("Bring in")).clicked();
-					cancel = ui.button(tr("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
-				});
+		epi_ui::dialog(ctx, "Bring in records", |ui| {
+			ui.set_max_width(520.0);
+			ui.label(format!("From {name}. Nothing has changed yet."));
+			ui.add_space(6.0);
+			ui.radio_value(&mut ask.update, true, "Add new records and update changed ones (the copy saved last wins)");
+			ui.label(egui::RichText::new(merge_counts(&ask.both)).small().weak());
+			ui.add_space(4.0);
+			ui.radio_value(
+				&mut ask.update,
+				false,
+				"Add new records only (leave the ones here as they are)",
+			);
+			ui.label(egui::RichText::new(merge_counts(&ask.new_only)).small().weak());
+			ui.add_space(8.0);
+			ui.horizontal(|ui| {
+				apply = ui.button(tr("Bring in")).clicked();
+				cancel = ui.button(tr("Cancel")).clicked()
+					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 			});
+		});
 		if cancel {
 			self.merge_ask = None;
 		}
@@ -330,17 +331,13 @@ Backup file: {}",
 	pub(super) fn notice_window(&mut self, ctx: &egui::Context) {
 		let Some(text) = self.notice.clone() else { return };
 		let mut ok = false;
-		egui::Window::new("Done")
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				ui.set_max_width(480.0);
-				ui.label(text);
-				ui.add_space(8.0);
-				ok = ui.button(tr("OK")).clicked()
-					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-			});
+		epi_ui::dialog(ctx, "Done", |ui| {
+			ui.set_max_width(480.0);
+			ui.label(text);
+			ui.add_space(8.0);
+			ok = ui.button(tr("OK")).clicked()
+				|| ui.input(|i| i.key_pressed(egui::Key::Escape));
+		});
 		if ok {
 			self.notice = None;
 		}

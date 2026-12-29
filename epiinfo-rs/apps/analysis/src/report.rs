@@ -294,31 +294,27 @@ impl App {
 	pub(super) fn report_window(&mut self, ctx: &egui::Context) {
 		let Some(mut report) = self.save_as.take() else { return };
 		let (mut keep, mut save) = (true, false);
-		egui::Window::new(tr("Save report"))
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				egui::Grid::new("report-grid")
-					.num_columns(2)
-					.spacing([12.0, 8.0])
-					.show(ui, |ui| report.rows(ui));
-				ui.weak(tr("Your own text: use Output > Note in the program, or add it in Word."));
-				if report.file(&self.base_dir()).exists() {
-					ui.colored_label(
-						ui.visuals().warn_fg_color,
-						tr("A file with this name exists and will be replaced."),
-					);
-				}
-				ui.add_space(6.0);
-				ui.horizontal(|ui| {
-					let named = !report.path.trim().is_empty();
-					let button = egui::Button::new(tr("Save"));
-					save = ui.add_enabled(named, button).clicked();
-					let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-					keep = !(ui.button(tr("Cancel")).clicked() || escape);
-				});
+		epi_ui::dialog(ctx, tr("Save report"), |ui| {
+			egui::Grid::new("report-grid")
+				.num_columns(2)
+				.spacing([12.0, 8.0])
+				.show(ui, |ui| report.rows(ui));
+			ui.weak(tr("Your own text: use Output > Note in the program, or add it in Word."));
+			if report.file(&self.base_dir()).exists() {
+				ui.colored_label(
+					ui.visuals().warn_fg_color,
+					tr("A file with this name exists and will be replaced."),
+				);
+			}
+			ui.add_space(6.0);
+			ui.horizontal(|ui| {
+				let named = !report.path.trim().is_empty();
+				let button = egui::Button::new(tr("Save"));
+				save = ui.add_enabled(named, button).clicked();
+				let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+				keep = !(ui.button(tr("Cancel")).clicked() || escape);
 			});
+		});
 		if std::mem::take(&mut report.browse) {
 			let (_, label, ending) = Format::ALL[Format::ALL
 				.iter()

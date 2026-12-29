@@ -128,31 +128,25 @@ impl App {
 			Leave::Design => "designing the form".to_string(),
 		};
 		let (mut save, mut drop, mut cancel) = (false, false, false);
-		egui::Window::new("This record is not saved")
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				ui.set_max_width(440.0);
-				ui.label(format!("Save this record before {where_to}?"));
-				if self.status.starts_with("Not saved")
-					|| self.status.starts_with("Could not save")
-				{
-					ui.colored_label(ui.visuals().error_fg_color, &self.status);
-				}
-				ui.add_space(8.0);
-				ui.horizontal(|ui| {
-					save = ui.button(tr("Save")).clicked();
-					drop = ui
-						.button(tr("Don't save"))
-						.on_hover_text(
-							"Leave the record as it was last saved",
-						)
-						.clicked();
-					cancel = ui.button(tr("Cancel")).clicked()
-						|| ui.input(|i| i.key_pressed(egui::Key::Escape));
-				});
+		epi_ui::dialog(ctx, "This record is not saved", |ui| {
+			ui.set_max_width(440.0);
+			ui.label(format!("Save this record before {where_to}?"));
+			if self.status.starts_with("Not saved")
+				|| self.status.starts_with("Could not save")
+			{
+				ui.colored_label(ui.visuals().error_fg_color, &self.status);
+			}
+			ui.add_space(8.0);
+			ui.horizontal(|ui| {
+				save = ui.button(tr("Save")).clicked();
+				drop = ui
+					.button(tr("Don't save"))
+					.on_hover_text("Leave the record as it was last saved")
+					.clicked();
+				cancel = ui.button(tr("Cancel")).clicked()
+					|| ui.input(|i| i.key_pressed(egui::Key::Escape));
 			});
+		});
 		if cancel {
 			self.leaving = None;
 			return;
@@ -185,37 +179,28 @@ impl App {
 		let Some(c) = self.confirm.clone() else { return };
 		let (mut yes, mut no) = (false, false);
 		let unsaved = matches!(c, Confirm::Unsaved(_));
-		egui::Window::new(if unsaved { "Not saved" } else { "Delete for good?" })
-			.collapsible(false)
-			.resizable(false)
-			.anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
-			.show(ctx, |ui| {
-				ui.set_max_width(420.0);
-				ui.label(c.text());
-				ui.add_space(8.0);
-				ui.horizontal(|ui| {
-					if ui.button(egui::RichText::new(if unsaved {
-						"Close without saving"
-					} else {
-						"Delete for good"
-					})
-					.color(ui.visuals().error_fg_color))
-						.clicked()
-					{
-						yes = true;
-					}
-					if ui.button(if unsaved {
-						"Keep editing"
-					} else {
-						"Cancel"
-					})
-					.clicked() || ui
-						.input(|i| i.key_pressed(egui::Key::Escape))
-					{
-						no = true;
-					}
-				});
+		epi_ui::dialog(ctx, if unsaved { "Not saved" } else { "Delete for good?" }, |ui| {
+			ui.set_max_width(420.0);
+			ui.label(c.text());
+			ui.add_space(8.0);
+			ui.horizontal(|ui| {
+				if ui.button(egui::RichText::new(if unsaved {
+					"Close without saving"
+				} else {
+					"Delete for good"
+				})
+				.color(ui.visuals().error_fg_color))
+					.clicked()
+				{
+					yes = true;
+				}
+				if ui.button(if unsaved { "Keep editing" } else { "Cancel" })
+					.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape))
+				{
+					no = true;
+				}
 			});
+		});
 		if no {
 			self.confirm = None;
 		}
