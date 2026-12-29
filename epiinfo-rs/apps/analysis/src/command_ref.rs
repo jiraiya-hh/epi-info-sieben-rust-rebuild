@@ -339,7 +339,7 @@ fn functions(html: &mut String) {
 /// It fails when a command has no page in docs/chapter-13.md.
 fn reference() -> String {
 	let style = GUIDE.split_once("<style>").unwrap().1.split_once("</style>").unwrap().0;
-	let mut html = format!("<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Classic Analysis reference · Epi Info Sieben</title><style>{style}pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }} td, th {{ vertical-align: top; }}\n</style><h1>Classic Analysis reference</h1>\n<p>Commands and functions work as they do in Epi Info 7. The page number opens the same command in CDC's Epi Info 7 user guide. Where Sieben differs, the last column says how.</p>\n");
+	let mut html = format!("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Classic Analysis reference · Epi Info Sieben</title><style>{style}pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }} td, th {{ vertical-align: top; }}\n</style></head><body><h1>Classic Analysis reference</h1>\n<p>Commands and functions work as they do in Epi Info 7. The page number opens the same command in CDC's Epi Info 7 user guide. Where Sieben differs, the last column says how.</p>\n");
 	let mut pages = std::collections::HashMap::new();
 	for line in CH13.lines().filter(|line| line.starts_with("| 13-")) {
 		let mut cells = line.trim_matches('|').split('|').map(str::trim);
@@ -394,7 +394,7 @@ fn reference() -> String {
 		html.push_str("</tbody></table>\n");
 	}
 	functions(&mut html);
-	html.push_str("</html>\n");
+	html.push_str("</body></html>\n");
 	html
 }
 

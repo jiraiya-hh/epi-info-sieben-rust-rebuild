@@ -1,6 +1,7 @@
 #!/bin/sh
-# Make docs/manual.html from docs/manual.md (needs pandoc). With a checkout of
-# the gh-pages branch as argument, also put the documents on the website:
+# Make docs/manual.html and docs/coming-from-r.html from their .md files
+# (needs pandoc). With a checkout of the gh-pages branch as argument, also put
+# the documents on the website:
 #   docs/build-pages.sh [path/to/gh-pages]
 set -eu
 site=${1:+$(cd "$1" && pwd)}
@@ -14,6 +15,7 @@ cat > "$style" <<'CSS'
 <style>
 :root { color-scheme: light dark; --ink: #1B2330; --bg: #fff; --tint: #F4F7FB; --line: #d9dfe8; --blue: #1F4F9A; }
 @media (prefers-color-scheme: dark) { :root { --ink: #E6EAF0; --bg: #111318; --tint: #1C1F26; --line: #333a46; --blue: #A8D6FF; } }
+html { background: var(--bg); }
 body { font-family: "Segoe UI", "Noto Sans", "Noto Sans Myanmar", system-ui, sans-serif; color: var(--ink); background: var(--bg); max-width: 760px; margin: 32px auto; padding: 0 20px; line-height: 1.6; font-size: 17px; }
 h1 { font-size: 30px; line-height: 1.2; color: var(--blue); }
 h2 { font-size: 23px; margin-top: 56px; color: var(--blue); }
@@ -23,7 +25,7 @@ img { max-width: 100%; height: auto; }
 code { background: var(--tint); padding: 1px 5px; border-radius: 4px; font-size: 15px; }
 pre { background: var(--tint); padding: 12px 16px; border-radius: 6px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
-blockquote { background: var(--tint); border-left: 3px solid var(--blue); margin: 24px 0; padding: 8px 16px; font-size: 15px; }
+blockquote { color: inherit; background: var(--tint); border-left: 3px solid var(--blue); margin: 24px 0; padding: 8px 16px; font-size: 15px; }
 table { border-collapse: collapse; margin: 16px 0; display: block; overflow-x: auto; }
 td, th { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; font-size: 15px; }
 th { background: var(--tint); }
@@ -42,6 +44,20 @@ sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
 	pandoc -f gfm -t html5 -s --embed-resources --no-highlight \
 		--metadata pagetitle="Epi Info Sieben: user manual" \
 		--metadata lang=en -H "$style" -o manual.html
+
+# the R page takes the look of the guide; a row with one bold cell is a heading
+{
+	echo '<!doctype html>'
+	echo '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+	echo '<title>Coming from R · Epi Info Sieben</title>'
+	sed -n '/^<style>/,/^<\/style>/p' ../apps/launcher/src/guide.html | sed 's|</style>.*||'
+	echo 'td, th { vertical-align: top; } tbody th { background: var(--note); }'
+	echo '</style></head><body>'
+	pandoc -f gfm -t html5 --no-highlight coming-from-r.md | tr '\n' ' ' | sed -E \
+		-e 's|<tr>\s*<td[^>]*><strong>([^<]*)</strong></td>\s*<td[^>]*></td>\s*<td[^>]*></td>\s*</tr>|<tr><th colspan="3">\1</th></tr>|g' \
+		-e 's|</tr>|</tr>\n|g'
+	echo '</body></html>'
+} > coming-from-r.html
 
 [ -n "$site" ] || exit 0
 home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
