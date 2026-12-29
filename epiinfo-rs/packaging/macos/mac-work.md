@@ -17,7 +17,7 @@ sh packaging/macos/build-here.sh
 open "target/mac/Epi Info Sieben.app"
 ```
 
-Read `DEVELOPING.md` first, above all "What belongs on a screen" and "Coding
+Read `developing.md` first, above all "What belongs on a screen" and "Coding
 style".
 
 ## 1. The base is not found on the Wi-Fi (first)

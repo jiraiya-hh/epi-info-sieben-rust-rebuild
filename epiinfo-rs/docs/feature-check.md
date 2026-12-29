@@ -195,4 +195,4 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       a project on the stick opens.
 - [ ] macOS download: from Downloads and from Applications; all launcher
       buttons; Intel if available.
-- [ ] Speed on Windows next to Epi Info 7 (protocol in DEVELOPING.md).
+- [ ] Speed on Windows next to Epi Info 7 (protocol in developing.md).

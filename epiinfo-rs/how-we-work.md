@@ -72,7 +72,7 @@ people maintaining code for a long time.
 The tools hold us to it: `rustfmt` sets the layout and `clippy` warns about
 long or deeply nested functions. New code must add no
 `clippy` warnings. The details are in
-[DEVELOPING.md](DEVELOPING.md#coding-style).
+[developing.md](developing.md#coding-style).
 
 The same care goes into the numbers. A wrong number in an outbreak report
 is worse than a missing one, so every result is checked three ways:
@@ -109,7 +109,7 @@ looking, not guessing.
 In order of value to a field team:
 
 1. **Testing on real machines.** Windows laptops in particular, and the
-   speed comparison with Epi Info 7 (DEVELOPING.md).
+   speed comparison with Epi Info 7 (developing.md).
 2. **Translations checked by native speakers.** Spanish, French and
    Portuguese are there, but most of the newer text has had no such check.
 3. **Whatever field teams report.** A report with steps to repeat is worth

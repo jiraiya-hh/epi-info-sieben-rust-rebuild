@@ -95,7 +95,7 @@ internet (Web Survey) are left out on purpose: this is a local, offline tool.
 
 Full terms: [NOTICE](epiinfo-rs/NOTICE).
 
-[Release notes](epiinfo-rs/README.md) · [Feature check](epiinfo-rs/docs/feature-check.md) · [Developer guide](epiinfo-rs/DEVELOPING.md) · [How we work](epiinfo-rs/HOW_WE_WORK.md) · [Who made it](epiinfo-rs/docs/who-made-it.md)
+[Release notes](epiinfo-rs/README.md) · [Feature check](epiinfo-rs/docs/feature-check.md) · [Developer guide](epiinfo-rs/developing.md) · [How we work](epiinfo-rs/how-we-work.md) · [Who made it](epiinfo-rs/docs/who-made-it.md)
 
 
 The Rust rebuild lives in `epiinfo-rs/`. CDC’s original source is in `cdc-epi-info-7/` for reference. Its original README follows.

@@ -66,7 +66,7 @@ fn steps(system: System) -> Vec<&'static str> {
 
 /// Added when the base was not found: what the Wi-Fi alone does not explain.
 /// macOS can hold the program back although the permission shows as on
-/// (packaging/macos/MAC-WORK.md).
+/// (packaging/macos/mac-work.md).
 pub fn not_found_hint() -> String {
 	let base = tr("If both are right, a firewall at the base may block it. The Receive window there says what to do.");
 	match HERE {

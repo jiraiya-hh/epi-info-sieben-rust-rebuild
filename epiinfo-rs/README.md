@@ -17,8 +17,8 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
   and the [command reference](https://jiraiya-hh.github.io/epi-info-sieben-rust-rebuild/commands.html).
   Both are also under Help, offline.
 - **Check it:** [docs/feature-check.md](docs/feature-check.md), tool by tool.
-- **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
-  [HOW_WE_WORK.md](HOW_WE_WORK.md).
+- **Work on it:** [developing.md](developing.md) and
+  [how-we-work.md](how-we-work.md).
 
 ## Release notes for 0.12.1
 

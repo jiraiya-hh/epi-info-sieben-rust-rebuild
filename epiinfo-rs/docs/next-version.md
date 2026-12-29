@@ -22,7 +22,7 @@ Done since 0.1.9 (not released yet; notes drafted in the README):
   ([benchmark](../benchmarks/large/README.md)).
 - Fisher's exact test (M x N) repeatable to the last bit.
 - Loose ends from the 0.1.4 reviews: see section 4.
-- Code style: rustfmt and clippy, no warnings ([DEVELOPING](../DEVELOPING.md#coding-style)).
+- Code style: rustfmt and clippy, no warnings ([developing](../developing.md#coding-style)).
 
 Before the next release: the owner's feature check of every tool.
 
@@ -32,7 +32,7 @@ Still open:
   navigation on a large project. The READ dialog reads the file to list
   its variables (in the background), then READ reads it again.
 - Needs real machines: the Windows and macOS downloads, and the Windows
-  speed comparison (protocol in DEVELOPING.md); see the Mac follow-up below.
+  speed comparison (protocol in developing.md); see the Mac follow-up below.
 - Later: section 5.
 
 The sections below are the plan for 0.1.5 and later, kept as the

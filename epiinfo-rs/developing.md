@@ -6,7 +6,7 @@ this work comes from.
 
 This guide is for anyone who wants to work on the code: where things are,
 how to build and test, how to add a feature, and how we write. Why we work
-this way is in [HOW_WE_WORK.md](HOW_WE_WORK.md).
+this way is in [how-we-work.md](how-we-work.md).
 
 ## What is where
 
@@ -235,6 +235,9 @@ version, and the last full release stays "Latest".
 - **Linux:** the programs, a menu entry and `install.sh`.
 
 ## Documents and the website
+
+Name a document in small letters with hyphens: `who-made-it.md`. Only the names
+that GitHub or a licence expects stay in capitals: `README`, `LICENSE`, `NOTICE`.
 
 - `docs/manual.md` is the user manual. `docs/build-pages.sh` turns it into
   `docs/manual.html`, which Help opens. Run it after every edit.

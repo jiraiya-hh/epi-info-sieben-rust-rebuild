@@ -141,7 +141,7 @@ One piece at a time, each tested before the next.
 
 ## How the work ran
 
-1. **Plan.** A short written plan per batch (`HOW_WE_WORK.md`,
+1. **Plan.** A short written plan per batch (`how-we-work.md`,
    `docs/next-version.md`, `docs/anthstat.md`), measured against the
    Epi Info 7 user guide chapter by chapter.
 2. **Build in small commits.** One task per commit, in a separate worktree.
@@ -163,7 +163,7 @@ intent; CDC's C# and VB.NET in `cdc-epi-info-7/` were the specification for
 exact behaviour. The principles (tools for health workers without an IT
 background, the form designs the database, check code protects the data,
 the tools work as one, every number checked) are set out in
-[HOW_WE_WORK.md](../HOW_WE_WORK.md#1-how-it-runs-epi-infos-way); differences
+[how-we-work.md](../how-we-work.md#1-how-it-runs-epi-infos-way); differences
 from Epi Info 7 are listed in the [README](../README.md#where-results-differ-from-epi-info-7).
 
 ## Limits
