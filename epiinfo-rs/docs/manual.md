@@ -838,12 +838,55 @@ vanilla and age explain the illness.
 | `( )` | in a model or Table 1: this number is a code for groups | `REGRESS Weight = (Clinic)` |
 | `*` between two | a pair: in a model, whether they act together | `REGRESS Weight = Age Sex Age*Sex` |
 | `*` alone | everything | `LIST *` |
+| `*` inside `" "`, after `LIKE` | any letters, or none | `SELECT Town LIKE "North*"` |
 | `*` at the start of a line | a note to yourself; it does not run | `* Adults only` |
 | `NAME=value` | an option, at the end | `TABLES Milk Ill STRATAVAR=Sex` |
 | `END` | the end of `IF` or `RECODE` | |
 
 Write one command on a line. Capitals do not matter in commands and variable
 names. Order does: `DEFINE` a variable before you `ASSIGN` to it.
+
+#### Find a word inside a text: LIKE
+
+`=` wants the whole text. `LIKE` is content with a part of it. Put a `*` where
+any other letters may stand.
+
+| Write | It finds | Such as |
+|---|---|---|
+| `Column LIKE "Bev*"` | starts with Bev | Beverage Eat Yes |
+| `Column LIKE "*Yes"` | ends with Yes | Egg Salad Eat Yes |
+| `Column LIKE "*Salad*"` | has Salad anywhere | Egg Salad Eat No |
+| `Code LIKE "A?"` | A and one more letter or digit | A1, but not A12 |
+
+Capitals do not matter: `"*yes"` finds Yes too. The sign is `*`, not the `%`
+of SQL.
+
+Use it wherever a condition stands. To keep some records:
+
+```
+SELECT Town LIKE "North*"
+```
+
+To make groups from the words in a text:
+
+```
+DEFINE Food TEXTINPUT
+IF Column LIKE "Bev*" THEN
+  ASSIGN Food = "Beverage"
+ELSE
+  ASSIGN Food = "Egg salad"
+END
+```
+
+To make a Yes/No variable in one line, Yes when the text ends with Yes:
+
+```
+DEFINE Ate YN
+ASSIGN Ate = Column LIKE "*Yes"
+```
+
+**Look for empty texts first.** An empty text is not like anything, so here it
+becomes No, not missing. `SELECT Column = (.)` shows the empty ones.
 
 **If you share a program with someone who uses Epi Info 7,** leave out what
 Sieben added. Epi Info 7 does not know it. These are the main additions:
