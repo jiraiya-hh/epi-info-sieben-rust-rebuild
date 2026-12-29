@@ -48,6 +48,7 @@ pub fn help_for_phones(ui: &mut egui::Ui) {
 	}
 }
 
+/// `system` is not read here, so that the tests can look at each of them.
 fn steps(system: System) -> Vec<&'static str> {
 	match system {
 		System::Windows => vec![
@@ -57,17 +58,19 @@ fn steps(system: System) -> Vec<&'static str> {
 		],
 		System::Mac => vec![
 			tr("Is the firewall of this Mac on? Open System Settings, then Network, then Firewall, then Options, and allow Epi Info Sieben."),
-			tr("In System Settings, open Privacy & Security, then Local Network. Epi Info Sieben must be switched on."),
+			tr("In System Settings, open Privacy & Security, then Local Network. Epi Info Sieben must be switched on. If it is on already, switch it off and on again."),
 		],
 		System::Linux => vec![tr("Is a firewall on? It must let in UDP port {port}.")],
 	}
 }
 
 /// Added when the base was not found: what the Wi-Fi alone does not explain.
+/// macOS can hold the program back although the permission shows as on
+/// (packaging/macos/MAC-WORK.md).
 pub fn not_found_hint() -> String {
 	let base = tr("If both are right, a firewall at the base may block it. The Receive window there says what to do.");
 	match HERE {
-		System::Mac => format!("{base} {}", tr("On this Mac, look in System Settings, then Privacy & Security, then Local Network: Epi Info Sieben must be switched on.")),
+		System::Mac => format!("{base} {}", tr("On this Mac, open System Settings, then Privacy & Security, then Local Network. Epi Info Sieben must be switched on. If it is on already, switch it off and on again.")),
 		_ => base.to_string(),
 	}
 }

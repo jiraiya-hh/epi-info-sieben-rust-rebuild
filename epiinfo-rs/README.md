@@ -48,6 +48,9 @@ stay as they are.
   The Receive window now says where to look on Windows, Mac and Linux, and the
   guide has the steps, [also without an
   administrator](docs/sending-records.md#when-a-firewall-keeps-the-others-out).
+- **On a Mac** each tool has its own picture in the Dock, and macOS says why Epi
+  Info Sieben asks for the local network.
+- **"Records sent" is no longer cut off** after sending.
 - **The key is shorter** when the base also runs Docker or a virtual machine:
   addresses that nobody else can reach are left out. Old keys still work.
 - **Still make backups.** Records that were typed at the base itself are in no

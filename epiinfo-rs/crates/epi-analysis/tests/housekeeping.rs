@@ -268,10 +268,14 @@ fn routeout_header_typeout_runpgm_quit() {
 	assert!(e.contains("more than 10"), "{e}");
 }
 
+/// The program that opens a file or an address on this desktop.
+#[cfg(unix)]
+const OPENER: &str = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+
 #[cfg(unix)]
 #[test]
 fn printout_opens_current_output_and_named_files_in_browser() {
-	// A child test process gets a fake xdg-open. No browser runs.
+	// A child test process gets a fake opener. No browser runs.
 	if let Some(dir) = std::env::var_os("EPI_TEST_PRINT_DIR") {
 		let dir = PathBuf::from(dir);
 		let mut s = epi_analysis::program::Session::new(dir);
@@ -281,7 +285,7 @@ fn printout_opens_current_output_and_named_files_in_browser() {
 	let temp = tmp();
 	let dir = temp.path();
 	std::fs::write(dir.join("sample.txt"), "Named report").unwrap();
-	let opener = dir.join("xdg-open");
+	let opener = dir.join(OPENER);
 	write_script(
 		&opener,
 		"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_PRINT_DIR/opened\"\n",
@@ -357,7 +361,7 @@ fn execute_runs_only_the_approved_target() {
 #[test]
 fn execute_opens_urls_with_the_desktop_opener() {
 	use epi_analysis::program::Asker;
-	// A child test process gets a fake xdg-open. No browser or mail client runs.
+	// A child test process gets a fake opener. No browser or mail client runs.
 	if let Some(dir) = std::env::var_os("EPI_TEST_OPENER_DIR") {
 		let dir = PathBuf::from(dir);
 		let mut s = epi_analysis::program::Session::new(dir);
@@ -367,7 +371,7 @@ fn execute_opens_urls_with_the_desktop_opener() {
 	}
 	let temp = tmp();
 	let dir = temp.path();
-	let opener = dir.join("xdg-open");
+	let opener = dir.join(OPENER);
 	write_script(
 		&opener,
 		"#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$EPI_TEST_OPENER_DIR/opened\"\n",

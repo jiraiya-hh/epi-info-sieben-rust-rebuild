@@ -498,7 +498,9 @@ Options…** and allow Epi Info Sieben.
 Receive window names.
 
 **The computer that sends is a Mac.** Open **System Settings → Privacy &
-Security → Local Network**. Epi Info Sieben must be switched on.
+Security → Local Network**. Epi Info Sieben must be switched on. If it is on
+already, switch it off and on again: macOS sometimes shows it as on and still
+holds the program back.
 
 **No administrator?** Use [a file](#2-computers-far-away), also on the same
 Wi-Fi. It needs no permission. Phones can [send a file](#4-phones-far-away)

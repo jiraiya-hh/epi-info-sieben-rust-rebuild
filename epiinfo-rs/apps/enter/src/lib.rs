@@ -787,7 +787,7 @@ impl App {
 		self.keys(&ctx, message_open);
 		self.dropped_picture(&ctx, message_open);
 
-		egui::Panel::top("top").show(ui, |ui| {
+		epi_ui::strip::show(ui, egui::Panel::top("top"), |ui| {
 			ui.add_space(6.0);
 			self.top_bar(ui);
 			ui.add_space(4.0);
@@ -815,7 +815,7 @@ impl App {
 		for problem in problems {
 			self.add_status(&problem);
 		}
-		egui::Panel::bottom("status").show(ui, |ui| {
+		epi_ui::strip::show(ui, egui::Panel::bottom("status"), |ui| {
 			ui.label(egui::RichText::new(&self.status).weak());
 		});
 		if let Some(a) = self.designer.ask.take() {
@@ -935,12 +935,12 @@ fn screenshot_find(app: &mut App, query: Option<&str>) {
 }
 
 fn enter_window_options(
-	tool: epi_ui::Tool,
+	tool: epi_ui::dock::Tool,
 	persist_window: bool,
 	persistence_path: Option<PathBuf>,
 ) -> eframe::NativeOptions {
 	eframe::NativeOptions {
-		viewport: epi_ui::tool_viewport(tool)
+		viewport: epi_ui::dock::viewport(tool)
 			.with_title("Enter — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),
@@ -1099,7 +1099,7 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	if args.receiver {
 		return computers::receive::run(args.theme, args.screenshot);
 	}
-	let tool = if args.design { epi_ui::Tool::Forms } else { epi_ui::Tool::Enter };
+	let tool = if args.design { epi_ui::dock::Tool::Forms } else { epi_ui::dock::Tool::Enter };
 	let options = enter_window_options(
 		tool,
 		args.screenshot.is_none(),

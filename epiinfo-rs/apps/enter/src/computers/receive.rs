@@ -47,7 +47,7 @@ pub fn run(
 	};
 	let portable = epi_ui::portable::setup();
 	let options = eframe::NativeOptions {
-		viewport: epi_ui::tool_viewport(epi_ui::Tool::Receive)
+		viewport: epi_ui::dock::viewport(epi_ui::dock::Tool::Receive)
 			.with_title("Receive — Epi Info Sieben")
 			.with_inner_size([760.0, 620.0])
 			.with_min_inner_size([560.0, 400.0]),

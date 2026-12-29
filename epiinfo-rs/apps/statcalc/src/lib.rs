@@ -251,7 +251,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> eframe::Result {
 		}
 	}
 	let options = eframe::NativeOptions {
-		viewport: epi_ui::tool_viewport(epi_ui::Tool::StatCalc)
+		viewport: epi_ui::dock::viewport(epi_ui::dock::Tool::StatCalc)
 			.with_title("StatCalc — Epi Info Sieben")
 			.with_inner_size([1200.0, 750.0])
 			.with_min_inner_size([820.0, 580.0]),

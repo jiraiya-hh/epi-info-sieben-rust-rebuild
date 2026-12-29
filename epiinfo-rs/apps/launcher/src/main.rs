@@ -198,7 +198,12 @@ impl App {
 	}
 
 	/// The bottom bar: keep long status text whole by giving it its own line.
+	/// It is as small as the words on the tiles, because the tiles come first.
 	fn status_bar(&mut self, ui: &mut egui::Ui) {
+		let small = egui::TextStyle::Small.resolve(ui.style());
+		let styles = &mut ui.style_mut().text_styles;
+		styles.insert(egui::TextStyle::Body, small.clone());
+		styles.insert(egui::TextStyle::Button, small);
 		// one line: the buttons on the right, the note shortened (…) to fit;
 		// only a very narrow window stacks them
 		if ui.available_width() < 480.0 {
