@@ -1375,6 +1375,11 @@ explain the illness.</p>
 <td><code>LIST *</code></td>
 </tr>
 <tr>
+<td><code>*</code> inside <code>&quot; &quot;</code>, after <code>LIKE</code></td>
+<td>any letters, or none</td>
+<td><code>SELECT Town LIKE &quot;North*&quot;</code></td>
+</tr>
+<tr>
 <td><code>*</code> at the start of a line</td>
 <td>a note to yourself; it does not run</td>
 <td><code>* Adults only</code></td>
@@ -1394,6 +1399,60 @@ explain the illness.</p>
 <p>Write one command on a line. Capitals do not matter in commands and
 variable names. Order does: <code>DEFINE</code> a variable before you
 <code>ASSIGN</code> to it.</p>
+<h4 id="find-a-word-inside-a-text-like">Find a word inside a text:
+LIKE</h4>
+<p><code>=</code> wants the whole text. <code>LIKE</code> is content
+with a part of it. Put a <code>*</code> where any other letters may
+stand.</p>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It finds</th>
+<th>Such as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Column LIKE &quot;Bev*&quot;</code></td>
+<td>starts with Bev</td>
+<td>Beverage Eat Yes</td>
+</tr>
+<tr>
+<td><code>Column LIKE &quot;*Yes&quot;</code></td>
+<td>ends with Yes</td>
+<td>Egg Salad Eat Yes</td>
+</tr>
+<tr>
+<td><code>Column LIKE &quot;*Salad*&quot;</code></td>
+<td>has Salad anywhere</td>
+<td>Egg Salad Eat No</td>
+</tr>
+<tr>
+<td><code>Code LIKE &quot;A?&quot;</code></td>
+<td>A and one more letter or digit</td>
+<td>A1, but not A12</td>
+</tr>
+</tbody>
+</table>
+<p>Capitals do not matter: <code>&quot;*yes&quot;</code> finds Yes too. The sign
+is <code>*</code>, not the <code>%</code> of SQL.</p>
+<p>Use it wherever a condition stands. To keep some records:</p>
+<pre><code>SELECT Town LIKE &quot;North*&quot;</code></pre>
+<p>To make groups from the words in a text:</p>
+<pre><code>DEFINE Food TEXTINPUT
+IF Column LIKE &quot;Bev*&quot; THEN
+  ASSIGN Food = &quot;Beverage&quot;
+ELSE
+  ASSIGN Food = &quot;Egg salad&quot;
+END</code></pre>
+<p>To make a Yes/No variable in one line, Yes when the text ends with
+Yes:</p>
+<pre><code>DEFINE Ate YN
+ASSIGN Ate = Column LIKE &quot;*Yes&quot;</code></pre>
+<p><strong>Look for empty texts first.</strong> An empty text is not
+like anything, so here it becomes No, not missing.
+<code>SELECT Column = (.)</code> shows the empty ones.</p>
 <p><strong>If you share a program with someone who uses Epi Info
 7,</strong> leave out what Sieben added. Epi Info 7 does not know it.
 These are the main additions:</p>
