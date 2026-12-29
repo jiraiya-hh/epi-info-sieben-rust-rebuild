@@ -56,6 +56,13 @@ stay as they are.
 - **Still make backups.** Records that were typed at the base itself are in no
   form file. [What to do when the base is lost](docs/sending-records.md#if-the-base-computer-is-lost).
 
+**Tried on real devices:** records from a Mac and a phone far away, by file, and
+from a Mac on the same Wi-Fi. **Not tried yet on two real computers:** the spare
+base and Send everything again. Try them with made-up records first. A Windows
+computer as the base on a Wi-Fi is not tried either.
+
+EpiInfoSieben Link for phones is still 0.2.1.
+
 ## Release notes for 0.12.0
 
 Check a logistic or Cox model beside its result, see why a condition keeps
