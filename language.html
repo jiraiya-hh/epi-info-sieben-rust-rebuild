@@ -200,7 +200,8 @@ see the <a href="manual.html">manual</a>. For every option, see the <a href="com
 <p><strong>On this page:</strong> <a href="#1-how-a-program-runs">How a
 program runs</a> · <a href="#2-read-a-command">Read a command</a> · <a href="#3-the-signs">Signs</a> · <a href="#4-the-kinds-of-values">Values</a> · <a href="#5-logic">Logic</a>
 · <a href="#6-make-variables">Make variables</a> · <a href="#7-functions">Functions</a> · <a href="#8-all-the-commands">All
-commands</a> · <a href="#9-a-whole-program">A whole program</a> · <a href="#10-when-it-goes-wrong">When it goes wrong</a></p>
+commands</a> · <a href="#9-a-whole-program">A whole program</a> · <a href="#10-send-a-program-to-epi-info-7">Send a program to Epi Info 7</a>
+· <a href="#11-when-it-goes-wrong">When it goes wrong</a></p>
 <p>The examples use six made-up people, in <a href="people.csv">people.csv</a>:</p>
 <table>
 <thead>
@@ -308,6 +309,9 @@ by&quot;:</p>
 <p>Survival adds who had the event. The number in brackets is the code
 for yes:</p>
 <pre><code>KMSURVIVAL Days = Arm * Event (1)</code></pre>
+<p>Here <code>Days</code> is the time. Compare the groups in
+<code>Arm</code>. The curve counts an event when <code>Event</code> is
+1.</p>
 <p>Write one command on a line. Capitals do not matter in commands or in
 the names of variables: <code>freq ill</code> is
 <code>FREQ Ill</code>.</p>
@@ -333,13 +337,18 @@ the names of variables: <code>freq ill</code> is
 </tr>
 <tr>
 <td><code>[ ]</code></td>
-<td>a name with a space in it</td>
+<td>a name with a space or a sign in it</td>
 <td><code>FREQ [Blood group]</code></td>
 </tr>
 <tr>
 <td><code>( )</code></td>
 <td>what to work out first</td>
 <td><code>SELECT (Age &lt; 15 OR Age &gt; 60) AND Ill = (+)</code></td>
+</tr>
+<tr>
+<td><code>( )</code> around a code</td>
+<td>count groups in Table 1 or compare groups in a model</td>
+<td><code>REGRESS Weight = (Clinic)</code></td>
 </tr>
 <tr>
 <td><code>(+)</code> <code>(-)</code> <code>(.)</code></td>
@@ -354,7 +363,8 @@ the names of variables: <code>freq ill</code> is
 <tr>
 <td><code>*</code> between two</td>
 <td>in a graph: by; in a model: do they act together?</td>
-<td><code>GRAPH Onset * Sex</code></td>
+<td><code>GRAPH Onset * Sex</code> or
+<code>REGRESS Weight = Age Sex Age*Sex</code></td>
 </tr>
 <tr>
 <td><code>*</code> in a text after <code>LIKE</code></td>
@@ -365,6 +375,16 @@ the names of variables: <code>freq ill</code> is
 <td><code>*</code> first on a line</td>
 <td>a note; it does not run</td>
 <td><code>* Women only</code></td>
+</tr>
+<tr>
+<td><code>NAME=value</code></td>
+<td>an option at the end</td>
+<td><code>TABLES Milk Ill STRATAVAR=Sex</code></td>
+</tr>
+<tr>
+<td><code>END</code></td>
+<td>finish an <code>IF</code> or a <code>RECODE</code></td>
+<td></td>
 </tr>
 </tbody>
 </table>
@@ -672,6 +692,7 @@ a part.</strong> Capitals do not matter to either.</p>
 </tr>
 </tbody>
 </table>
+<p>For more, see <a href="#find-a-word-inside-a-text-like">LIKE</a>.</p>
 <p><strong>One <code>SELECT</code> adds to the last.</strong></p>
 <p><img role="img" aria-label="Each SELECT narrows the one before; SELECT alone brings everyone back" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMjIyIiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjIyMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJTaXggcGVvcGxlLCB0aGVuIHRoZSB0aHJlZSB3b21lbiwgdGhlbiB0aGUgb25lIG92ZXIgNTAsIHRoZW4gYWxsIHNpeCBhZ2FpbiIgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMnLCAnU2Vnb2UgVUknLCBzeXN0ZW0tdWksIHNhbnMtc2VyaWYiPgo8IS0tIG1hZGUgYnkgbWFrZS5weTsgaWNvbnM6IEx1Y2lkZSwgSVNDIGxpY2VuY2UgLS0+CjxyZWN0IHdpZHRoPSI3NjAiIGhlaWdodD0iMjIyIiByeD0iMTIiIGZpbGw9IiNGNEY3RkIiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjI0IiB5PSI0MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5SRUFEPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMzAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzMzAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4xPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzOTAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzOTAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4yPC90ZXh0Pgo8Y2lyY2xlIGN4PSI0NTAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI0NTAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1MTAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj40PC90ZXh0Pgo8Y2lyY2xlIGN4PSI1NzAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1NzAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj41PC90ZXh0Pgo8Y2lyY2xlIGN4PSI2MzAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI2MzAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjQxIiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0iZW5kIj42IG9mIDY8L3RleHQ+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIyNCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJzdGFydCI+U0VMRUNUIFNleCA9ICJGIjwvdGV4dD4KPGNpcmNsZSBjeD0iMzMwIiBjeT0iODYiIHI9IjE3IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNDOUQyRTAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjMzMCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9Ijg2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjM5MCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjI8L3RleHQ+CjxjaXJjbGUgY3g9IjQ1MCIgY3k9Ijg2IiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0NTAiIHk9IjkxIiBmb250LXNpemU9IjE1IiBmaWxsPSIjOEE5NEE2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSI4NiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1MTAiIHk9IjkxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj40PC90ZXh0Pgo8Y2lyY2xlIGN4PSI1NzAiIGN5PSI4NiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTcwIiB5PSI5MSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjMwIiBjeT0iODYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNjMwIiB5PSI5MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NjwvdGV4dD4KPHRleHQgeD0iNzM2IiB5PSI5MSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+MyBvZiA2PC90ZXh0Pgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iMjQiIHk9IjE0MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5TRUxFQ1QgQWdlICZndDsgNTA8L3RleHQ+CjxjaXJjbGUgY3g9IjMzMCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzMwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzkwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjI8L3RleHQ+CjxjaXJjbGUgY3g9IjQ1MCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNDUwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjM8L3RleHQ+CjxjaXJjbGUgY3g9IjUxMCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTEwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQ8L3RleHQ+CjxjaXJjbGUgY3g9IjU3MCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTcwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjU8L3RleHQ+CjxjaXJjbGUgY3g9IjYzMCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI2MzAiIHk9IjE0MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NjwvdGV4dD4KPHRleHQgeD0iNzM2IiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJlbmQiPjEgb2YgNjwvdGV4dD4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjI0IiB5PSIxOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJzdGFydCI+U0VMRUNUPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMzAiIGN5PSIxODYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iMzMwIiB5PSIxOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9IjE4NiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzOTAiIHk9IjE5MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPGNpcmNsZSBjeD0iNDUwIiBjeT0iMTg2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjQ1MCIgeT0iMTkxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSIxODYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNTEwIiB5PSIxOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQ8L3RleHQ+CjxjaXJjbGUgY3g9IjU3MCIgY3k9IjE4NiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1NzAiIHk9IjE5MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjMwIiBjeT0iMTg2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjYzMCIgeT0iMTkxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjE5MSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+NiBvZiA2PC90ZXh0Pgo8L3N2Zz4K" alt="Each SELECT narrows the one before; SELECT alone brings everyone back" /></p>
 <pre class="epi"><code>SELECT Sex = &quot;F&quot;
@@ -680,6 +701,131 @@ SELECT</code></pre>
 <p>The first keeps three people. The second keeps one of those three.
 <code>SELECT</code> alone brings all six back. Read the line in the
 output after each one: it says how many records are left.</p>
+<h3 id="find-a-word-inside-a-text-like">Find a word inside a text:
+LIKE</h3>
+<p>People in one town have Legionnaires&#39; disease, a pneumonia caught by
+breathing in fine drops of water. Where does it come from? The team took
+eight water samples. The laboratory typed each result as a sentence.
+This outbreak is invented; the file is <a href="water.csv">water.csv</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th>Place</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W1</td>
+<td>Hotel cooling tower</td>
+<td>Legionella pneumophila serogroup 1</td>
+</tr>
+<tr>
+<td>W2</td>
+<td>Hotel shower 204</td>
+<td>Legionella pneumophila serogroup 1</td>
+</tr>
+<tr>
+<td>W3</td>
+<td>Hotel shower 310</td>
+<td>Legionella pneumophila serogroup 10</td>
+</tr>
+<tr>
+<td>W4</td>
+<td>Hotel pool</td>
+<td>No Legionella found</td>
+</tr>
+<tr>
+<td>W5</td>
+<td>Market fountain</td>
+<td>No Legionella found</td>
+</tr>
+<tr>
+<td>W6</td>
+<td>Market cooling tower</td>
+<td>Legionella anisa</td>
+</tr>
+<tr>
+<td>W7</td>
+<td>Town hall tap</td>
+<td></td>
+</tr>
+<tr>
+<td>W10</td>
+<td>School shower</td>
+<td>No Legionella found</td>
+</tr>
+</tbody>
+</table>
+<p><code>=</code> wants the whole text. <code>LIKE</code> is content
+with a part. Put a <code>*</code> where any other letters may stand, and
+a <code>?</code> for exactly one.</p>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It finds</th>
+<th>Samples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Result LIKE &quot;Legionella*&quot;</code></td>
+<td>starts with Legionella</td>
+<td>W1, W2, W3, W6</td>
+</tr>
+<tr>
+<td><code>Result LIKE &quot;*serogroup 1&quot;</code></td>
+<td>ends with serogroup 1, so not 10</td>
+<td>W1, W2</td>
+</tr>
+<tr>
+<td><code>Place LIKE &quot;*tower*&quot;</code></td>
+<td>has tower anywhere</td>
+<td>W1, W6</td>
+</tr>
+<tr>
+<td><code>Sample LIKE &quot;W?&quot;</code></td>
+<td>W and one more letter or digit, so not W10</td>
+<td>W1, W2, W3, W4, W5, W6, W7</td>
+</tr>
+<tr>
+<td><code>Result LIKE &quot;*Legionella*&quot;</code></td>
+<td>has Legionella anywhere</td>
+<td>W1, W2, W3, W4, W5, W6, W10</td>
+</tr>
+</tbody>
+</table>
+<p>Look at the last line. It also finds &quot;<strong>No</strong> Legionella
+found&quot;. Read what your pattern caught before you count it.</p>
+<p>Capitals do not matter: <code>&quot;legionella*&quot;</code> finds the same
+four. The sign is <code>*</code>, not the <code>%</code> of SQL.</p>
+<p>Use <code>LIKE</code> wherever a condition stands. To keep some
+records:</p>
+<pre class="epi"><code>READ {water.csv}
+SELECT Result LIKE &quot;Legionella*&quot;
+LIST Sample Place Result</code></pre>
+<p>To make groups from the words in a text:</p>
+<pre class="epi"><code>READ {water.csv}
+DEFINE Site TEXTINPUT
+IF Place LIKE &quot;Hotel*&quot; THEN
+  ASSIGN Site = &quot;Hotel&quot;
+ELSE
+  ASSIGN Site = &quot;Elsewhere&quot;
+END
+FREQ Site</code></pre>
+<p>To make a Yes/No variable:</p>
+<pre class="epi"><code>READ {water.csv}
+DEFINE Found YN
+IF Result &lt;&gt; (.) THEN
+  ASSIGN Found = Result LIKE &quot;Legionella*&quot;
+END
+FREQ Found</code></pre>
+<p>Four of seven have Legionella. Why seven? The result of W7 has not
+come back. An empty text is not like anything, so without the
+<code>IF</code> it would count as No. A test that is not finished is not
+a negative test.</p>
 <h2 id="6-make-variables">6. Make variables</h2>
 <p>First <code>DEFINE</code> a variable, then fill it.
 <code>DEFINE</code> gives the name and the kind.</p>
@@ -1065,6 +1211,16 @@ match</td>
 </tr>
 </tbody>
 </table>
+<h3 id="when-a-number-is-a-code">When a number is a code</h3>
+<p>If 1 means Drug A, an average of treatment codes tells you nothing.
+<code>TABLE1 (Regimen)</code> counts each code. Give the codes names
+with <strong>Variables → Recode</strong>. In <code>RECODE</code>,
+<code>ORDER=ON</code> <strong>+</strong> keeps text groups in the order
+of your rules.</p>
+<p>In a model, put a group variable in brackets. To compare each region
+with East, choose <strong>Compare with</strong> and pick East. The
+option is <code>REF=</code> <strong>+</strong>.</p>
+<pre><code>REGRESS Score = (Region, REF=&quot;East&quot;)</code></pre>
 <h3 id="models">Models</h3>
 <table>
 <thead>
@@ -1190,7 +1346,81 @@ TABLES VANILLA ILL STRATAVAR=AgeBand</code></pre>
 <p>It is a good shape for any program: open, look, choose, make, answer.
 The notes say <strong>why</strong>. In six months you will thank
 yourself for them.</p>
-<h2 id="10-when-it-goes-wrong">10. When it goes wrong</h2>
+<h2 id="10-send-a-program-to-epi-info-7">10. Send a program to Epi Info
+7</h2>
+<p>Leave these additions out of a program that must run in Epi Info
+7.</p>
+<table>
+<thead>
+<tr>
+<th>Added in Sieben</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TABLE1</code> <code>DESCRIBE</code> <code>TTEST</code>
+<code>CORRELATE</code></td>
+<td>tables and tests</td>
+</tr>
+<tr>
+<td><code>CLEANNAMES</code> <code>CLEANTEXT</code>
+<code>CLEANDATE</code> <code>CLEANAGE</code> <code>DUPLICATES</code>
+<code>REMOVE EMPTY</code></td>
+<td>clean the data</td>
+</tr>
+<tr>
+<td><code>RESHAPE</code> <code>KEEP</code> <code>DROP</code>
+<code>RENAME</code> <code>HIDE</code> <code>UNHIDE</code></td>
+<td>arrange the variables</td>
+</tr>
+<tr>
+<td><code>NEAREST</code> <code>CLUSTERS</code></td>
+<td>distance, and cases close in place and time</td>
+</tr>
+<tr>
+<td><code>GRAPHTYPE=&quot;Box Plot&quot;</code>
+<code>GRAPHTYPE=&quot;Normal Q-Q&quot;</code></td>
+<td>in <code>GRAPH</code>: two more graphs</td>
+</tr>
+<tr>
+<td><code>TRIM</code> <code>PROPERCASE</code> <code>REPLACE</code>
+<code>DMY</code> <code>ADDMONTHS</code></td>
+<td>functions for text and dates</td>
+</tr>
+<tr>
+<td><code>CHECKS=ON</code></td>
+<td>in <code>MEANS</code>, <code>TTEST</code>, <code>REGRESS</code>,
+<code>LOGISTIC</code> and <code>COXPH</code>: check what the test
+assumes</td>
+</tr>
+<tr>
+<td><code>ORDER=ON</code></td>
+<td>in <code>RECODE</code>: keep the groups in your order</td>
+</tr>
+<tr>
+<td><code>REF=</code></td>
+<td>in a model: the group to compare with</td>
+</tr>
+<tr>
+<td><code>EXACT=ON</code></td>
+<td>in <code>TABLES</code>: exact results for large tables in
+layers</td>
+</tr>
+<tr>
+<td><code>HEADER=</code> <code>SOURCE=</code> <code>FILL</code>
+<code>PROBLEMS=</code></td>
+<td>in <code>READ</code>: awkward files, and several files at once</td>
+</tr>
+<tr>
+<td><code>ONCE</code> <code>UNIQUE</code> <code>FOUND=</code></td>
+<td>in <code>RELATE</code>: keys that repeat or do not match</td>
+</tr>
+</tbody>
+</table>
+<p>The menus mark an added command <strong>NEW</strong>. The <a href="commands.html">command reference</a> lists every addition. For the
+rest, it gives the page in CDC&#39;s user guide.</p>
+<h2 id="11-when-it-goes-wrong">11. When it goes wrong</h2>
 <p>Sieben stops at the first mistake, and names the line. What ran
 before it is still there.</p>
 <table>
