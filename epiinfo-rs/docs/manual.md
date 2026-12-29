@@ -811,9 +811,8 @@ file (.xlsx)**.
 
 ### Read and write a command
 
-Every window writes a command, and shows it to you before it runs. Read a few
-and you can soon type your own. The language is Epi Info 7's, with some
-additions.
+Each command window shows the command it writes. Read a few, and you will soon
+type your own. The language is Epi Info 7's, with additions.
 
 A command says what to do, then to which variables, then how:
 
@@ -828,9 +827,8 @@ KMSURVIVAL Days = Arm * Event (1)
 | `= Arm` | what may explain it: here, the groups to compare |
 | `* Event (1)` | who had the event: here, those with the value 1 |
 
-The other models read the same way: the result, then `=`, then what may explain
-it. `LOGISTIC ILL = VANILLA AGE` asks whether vanilla and age explain the
-illness.
+Other models read the same way. `LOGISTIC ILL = VANILLA AGE` asks whether
+vanilla and age explain the illness.
 
 | Sign | Use it for | Example |
 |---|---|---|
@@ -844,9 +842,8 @@ illness.
 | `NAME=value` | an option, at the end | `TABLES Milk Ill STRATAVAR=Sex` |
 | `END` | the end of `IF` or `RECODE` | |
 
-Write one command on a line. Capitals do not matter in the names of commands
-and variables. Run the commands in order: `DEFINE` a variable before you
-`ASSIGN` to it.
+Write one command on a line. Capitals do not matter in commands and variable
+names. Order does: `DEFINE` a variable before you `ASSIGN` to it.
 
 **If you share a program with someone who uses Epi Info 7,** leave out what
 Sieben added. Epi Info 7 does not know it. These are the main additions:
@@ -866,9 +863,8 @@ Sieben added. Epi Info 7 does not know it. These are the main additions:
 | `HEADER=` `SOURCE=` `FILL` `PROBLEMS=` | in `READ`: awkward files, and several files at once |
 | `ONCE` `UNIQUE` `FOUND=` | in `RELATE`: keys that repeat or do not match |
 
-The menus mark an added command **NEW**. The
-[command reference](commands.html) has them all, functions too: it says *Added in Sieben*
-beside each, and gives the page of CDC's user guide for the rest.
+The menus mark an added command **NEW**. The [command reference](commands.html)
+lists every addition. For the rest, it gives the page in CDC's user guide.
 
 ## 9. Make a dashboard and a map
 
