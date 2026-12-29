@@ -8,6 +8,7 @@
 //! a variable that was never DEFINEd creates it (Epi Info stops instead).
 
 mod display;
+mod doubts;
 mod eval;
 mod files;
 mod functions;
@@ -1029,9 +1030,10 @@ impl Session {
 			}
 		}
 		let n = sel.iter().filter(|x| **x).count();
+		let note = doubts::condition_note(e, d);
 		self.selected = Some(sel);
 		self.conditions.push(e.clone());
-		self.say(format!("\n  SELECT: {n} of {} records\n", self.rows()));
+		self.say(format!("\n  SELECT: {n} of {} records\n{note}", self.rows()));
 		Ok(())
 	}
 

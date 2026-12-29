@@ -186,6 +186,10 @@ impl Session {
 			let note = (!otherwise.is_empty())
 				.then(|| missing_note(cond, d, &f_mask))
 				.flatten();
+			let doubt = doubts::condition_note(cond, d);
+			if !doubt.is_empty() {
+				self.say(doubt);
+			}
 			if let Some(note) = note {
 				self.say(note);
 			}

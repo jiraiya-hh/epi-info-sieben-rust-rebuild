@@ -114,7 +114,7 @@ text. If a column of numbers came in as text, change it with **Variables →
 Change type**.
 
 **Yes/No is not text.** For a Yes/No variable write `Ill = (+)`. If you write
-`Ill = "Yes"`, no record matches.
+`Ill = "Yes"`, no record matches, and Sieben says so in a note.
 
 **Dates have an order problem.** `04/03/2026` is 4 March to one reader and
 April 3 to another. `YMD`, `DMY` and `MDY` say which.
@@ -214,10 +214,10 @@ The last two differ by person 5, who gave no answer.
 | Condition | Keeps ID | |
 |---|---|---|
 | `SELECT Age = 10 OR Age = 40` | 1, 2 | right |
-| `SELECT Age = 10 OR 40` | 1, 2, 3, 4, 5, 6 | wrong, and no error |
+| `SELECT Age = 10 OR 40` | 1, 2, 3, 4, 5, 6 | wrong: a note, not an error |
 
 In the second line `40` stands alone. It is not zero, so it counts as yes, for
-everyone.
+everyone. Sieben runs the line as written, but asks: `Did you mean Age = 40?`
 
 **`=` wants the whole text; `LIKE` wants a part.** Capitals do not matter to
 either.
@@ -492,7 +492,7 @@ still there.
 |---|---|---|
 | there is no variable called "Column" | the name is spelt otherwise, or a command above changed the names | look at the list of variables on the left |
 | "Ate" already exists | you ran `DEFINE` twice | use **Run all**: it starts afresh |
-| `SELECT: 0 of 6 records` | nobody passed | is it Yes/No? Then write `(+)`, not `"Yes"` |
+| `SELECT: 0 of 6 records` | nobody passed | read the note below it, if there is one. Is it Yes/No? Then write `(+)`, not `"Yes"` |
 | more records than you hoped | `OR` without brackets, or `NOT` let the missing in | read [Logic](#5-logic) again |
 
 **Run all** opens the file again and runs every line. **Run selection** goes on
