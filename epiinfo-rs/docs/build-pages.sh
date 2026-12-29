@@ -61,13 +61,14 @@ sed -e 's|(\.\./apps/launcher/src/guide\.html)|(guide.html)|' \
 
 [ -n "$site" ] || exit 0
 
-# the start window shows its version, so an old picture would mislead
+# all pictures are taken together; the start window's version tells their age
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -1)
 grep -q "the start window of $version\.$" brand/README.md || {
 	echo "Take the start window pictures again: they are not of $version." >&2
 	exit 1
 }
 cp brand/start-window-light.png brand/start-window-dark.png "$site/img/"
+cp form-designer.png analysis-window.png dashboard.png statcalc.png map-johnsnow.png "$site/img/"
 home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
 cp manual/*.csv "$site/"
 mkdir -p "$site/pictures"

@@ -737,7 +737,7 @@ Enter and the Form Designer, on the demo form:
 
 StatCalc:
 
-![StatCalc, Tables (2 x 2)](docs/statcalc-2x2.png)
+![StatCalc, Tables (2 x 2)](docs/statcalc.png)
 
 The windows use Selawik (Microsoft's open-source font with Segoe UI's look, SIL Open Font License), with Noto Sans for signs Selawik lacks and Noto Sans Myanmar for Burmese; all three are bundled. Additional scripts use system fonts where available.
 

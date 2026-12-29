@@ -130,7 +130,8 @@ impl TwoByTwoPanel {
 
 		let multi = self.strata.len() > 1;
 		let mut remove = None;
-		egui::ScrollArea::horizontal().auto_shrink([false, true]).show(ui, |ui| {
+		let entry = egui::ScrollArea::horizontal().id_salt("strata");
+		entry.auto_shrink([false, true]).show(ui, |ui| {
 			for (k, cells) in self.strata.iter_mut().enumerate() {
 				if k > 0 {
 					ui.add_space(SPACE_L);
@@ -155,6 +156,7 @@ impl TwoByTwoPanel {
 		export.buttons(ui);
 		ui.add_space(SPACE);
 		let area = egui::ScrollArea::horizontal()
+			.id_salt("results")
 			.auto_shrink([false, true])
 			.show(ui, |ui| ui.scope(|ui| self.show_results(ui)));
 		export.menu(
