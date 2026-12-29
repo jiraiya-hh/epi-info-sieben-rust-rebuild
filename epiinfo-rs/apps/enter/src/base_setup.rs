@@ -247,8 +247,10 @@ mod tests {
 		let entry = app.entry.as_ref().unwrap();
 		assert!(entry.project.is_shared(), "{}", app.status);
 
-		let file = dir.join("clinic.db");
 		let address = format!("postgresql://{role}@127.0.0.1:{port}/{database}");
+		two_people_enter_at_once(&address);
+
+		let file = dir.join("clinic.db");
 		let way = WayToBase { address: &address, password: "secret" };
 		entry.project.save_clinic_file("Cases", &file, &way).unwrap();
 		let mut clinic = App::new(Some(file.display().to_string()), None, None);
@@ -264,8 +266,8 @@ mod tests {
 
 		app.open_project(None);
 		let entry = app.entry.as_mut().unwrap();
-		assert_eq!(entry.records.len(), 1);
-		entry.go(Position::Record(0)).unwrap();
+		assert_eq!(entry.records.len(), 5);
+		entry.go(Position::Record(4)).unwrap();
 		app.recent.clear();
 		let ctx = egui::Context::default();
 		let mut out = ctx.run_ui(Default::default(), |ui| app.record_bar(ui));
@@ -278,5 +280,26 @@ mod tests {
 		admin.batch(&format!("DROP DATABASE {database} WITH (FORCE)")).unwrap();
 		admin.batch(&format!("DROP ROLE {role}")).unwrap();
 		std::fs::remove_dir_all(&dir).unwrap();
+	}
+
+	/// With the login for others, straight into the base's project.
+	fn two_people_enter_at_once(address: &str) {
+		let open = || {
+			let mut app = App::new(None, None, None);
+			app.path = address.into();
+			app.secret = Some("secret".into());
+			app.open_project(None);
+			assert!(app.entry.is_some(), "{}", app.status);
+			app
+		};
+		let mut people = [open(), open()];
+		for age in ["30", "31"] {
+			for person in &mut people {
+				let entry = person.entry.as_mut().unwrap();
+				entry.buf[0] = age.into();
+				entry.save().unwrap();
+				entry.go(Position::New).unwrap();
+			}
+		}
 	}
 }

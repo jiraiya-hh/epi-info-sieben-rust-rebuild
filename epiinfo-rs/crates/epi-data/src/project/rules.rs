@@ -3,7 +3,12 @@
 use super::*;
 
 impl Project {
+	/// PostgreSQL refuses even CREATE TABLE IF NOT EXISTS to a login that may
+	/// only enter records, so ask first.
 	pub(super) fn ensure_rules(&self) -> Result<(), DataError> {
+		if self.db.has_table("metaRules")? {
+			return Ok(());
+		}
 		self.db.batch(RULES)
 	}
 
@@ -23,7 +28,9 @@ impl Project {
 
 	/// The form's check-code rules, in field order.
 	pub fn rules(&self, form: &Form) -> Result<Vec<Rule>, DataError> {
-		self.ensure_rules()?;
+		if !self.db.has_table("metaRules")? {
+			return Ok(Vec::new());
+		}
 		let mut v: Vec<Rule> = self
 			.db
 			.rows("SELECT FieldName, Kind, Expression, COALESCE(Message, '') FROM metaRules WHERE ViewId = ?1", &vals![form.view_id])?

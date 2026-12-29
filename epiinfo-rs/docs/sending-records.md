@@ -341,6 +341,17 @@ All computers must reach the server: on one network, or in one Tailscale
 network. PostgreSQL must be open to that network, and the window says what to
 change.
 
+For Tailscale and a database called `cholera_survey`, the changes are these two.
+Restart PostgreSQL after them.
+
+| File | Line |
+|---|---|
+| `postgresql.conf` | `listen_addresses = '*'` |
+| `pg_hba.conf`, at the end | `host cholera_survey team 100.64.0.0/10 scram-sha-256` |
+
+The second line lets in one login, `team`, to one database, from your Tailscale
+network only.
+
 ### Set up the other computer, once
 
 1. Save the file from the base on that computer.
@@ -386,6 +397,10 @@ it. Forms that are not linked need a file each.
 Someone with steady internet can do without it: give them the project address
 and the password, to type under **Open a shared project on a server
 (PostgreSQL)** in Enter.
+
+Typing straight into the server needs a line that holds. If it drops, a record
+you had not saved is lost: open the project again and type it once more. With
+the file, nothing waits on the line.
 
 ## When something goes wrong
 
