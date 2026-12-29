@@ -1,65 +1,51 @@
 # Epi Info Sieben: user manual
 
-This manual shows you how to do the work, from the first form to the final
-report. Start with the lesson in part 2. It takes about half an hour and
-uses a real outbreak.
-
-![Ask, record, bring together, find out, show](pictures/work.svg)
-
-For one button or one command, look it up in the
-[guide](../apps/launcher/src/guide.html) or the
-[command reference](commands.html). Both are also under **Help** in every
-tool, and work offline.
+Epi Info Sieben is a free, offline rebuild of Epi Info 7. This manual
+follows an investigation from the question you ask to the report you send.
 
 > **Independent project, not CDC.** Epi Info Sieben is an independent
 > rebuild of Epi Info 7. CDC has not made, reviewed or endorsed it. Please
 > do not contact CDC about it. Epi Info™ is a trademark of CDC. CDC's own
 > program is at <https://www.cdc.gov/epiinfo>.
 
+- **New here?** Start with [part 2](#2-a-first-lesson-who-got-ill-and-why). Allow about half an hour.
+- **Already have a data file?** Open it in [part 6](#6-get-the-data-ready).
+- **Coming from Epi Info 7?** See [part 9](#9-move-from-epi-info-7).
+
+![Ask, record, bring together, find out, show](pictures/work.svg)
+
 **Contents**
 
 1. [Install it](#1-install-it)
 2. [A first lesson: who got ill, and why?](#2-a-first-lesson-who-got-ill-and-why)
-3. [Make a form](#3-make-a-form)
-4. [Enter records](#4-enter-records)
-5. [Keep the data safe](#5-keep-the-data-safe)
-6. [Bring the records together](#6-bring-the-records-together)
-7. [Clean the data](#7-clean-the-data)
-8. [Analyse it](#8-analyse-it)
-9. [Make a dashboard and a map](#9-make-a-dashboard-and-a-map)
-10. [Plan a sample](#10-plan-a-sample)
-11. [Move from Epi Info 7](#11-move-from-epi-info-7)
-12. [When something goes wrong](#12-when-something-goes-wrong)
-13. [Quick reference](#13-quick-reference)
+3. [Plan](#3-plan)
+4. [Make the form](#4-make-the-form)
+5. [Collect](#5-collect)
+6. [Get the data ready](#6-get-the-data-ready)
+7. [Find the answer](#7-find-the-answer)
+8. [Report and share](#8-report-and-share)
+
+**Look it up**
+
+9. [Move from Epi Info 7](#9-move-from-epi-info-7)
+10. [When something goes wrong](#10-when-something-goes-wrong)
+11. [Quick reference](#11-quick-reference)
+12. [Worked example: rows into columns, and back](#12-worked-example-rows-into-columns-and-back)
 
 ## 1. Install it
 
-Get the file for your computer from the
-[download page](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest).
-After that you need no internet.
+Download the [file for your computer](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/releases/latest).
+You can then work offline.
 
-**Windows.** Unzip the folder anywhere, even on a USB stick. Double-click
-`EpiInfoSieben.exe`. If Windows says it protected your PC, click **More
-info**, then **Run anyway**. Your work is kept in the `Data` folder beside
-the programs. To move to another computer, copy the whole folder.
+**Windows.** Unzip anywhere, even on a USB stick. Double-click `EpiInfoSieben.exe`.
+If Windows says it protected your PC, click **More info**, then **Run anyway**.
+Your work is in `Data` beside the programs. To move it, copy the whole folder.
 
-**Mac.** Unzip, and drag **Epi Info Sieben** into Applications. The first
-time, macOS blocks it. Click **Done**, open **System Settings → Privacy &
-Security**, scroll down and click **Open Anyway**. You do this once.
+**Mac.** Unzip and drag **Epi Info Sieben** into Applications. The first time macOS blocks it,
+click **Done**. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
 
-**Linux.** Unpack the file and run `./install.sh`. Epi Info Sieben appears
-in your applications menu.
-
-On Mac and Linux your work is kept in `Documents/EpiInfo`.
-
-**To update,** close every Sieben window and replace the programs with the
-new ones. On Windows, keep your old `Data` folder: copy it into the new
-folder before you start.
-
-Sieben can tell you when a new version is out. It asks you once, in the start
-window. Say **Yes** and it looks once a day. It sends nothing about you or
-your data, and you decide when to update. To change your answer, open
-**Tools → Options**.
+**Linux.** Unpack and run `./install.sh`. Open Epi Info Sieben from your applications menu.
+On Mac and Linux your work is in `Documents/EpiInfo`.
 
 ### The start window
 
@@ -74,9 +60,13 @@ your data, and you decide when to update. To change your answer, open
 | **Create Maps** | shade areas and plot cases |
 | **StatCalc** | calculate from numbers you already have |
 
-Before you start, open **Display** and check two things: the **text size**,
-and **Typing dates**. If you write 5 February as 05/02/2026, choose
-DD/MM/YYYY.
+How do you write 5 February? For 05/02/2026, choose DD/MM/YYYY under **Display → Typing dates**.
+Check the **text size** under **Display** too. Every tool has an offline guide and command reference under **Help**.
+
+**Updates.** The start window asks once about updates. Choose **Yes** for a daily check.
+It sends nothing about you or your data. Change your answer under **Tools → Options**.
+To update, close all Sieben windows and replace the programs. On Windows, copy the old `Data` folder
+into the new folder before you start.
 
 ## 2. A first lesson: who got ill, and why?
 
@@ -236,42 +226,56 @@ the report. Gordis lists the usual steps of an investigation in Box 2.2
     graph: finish it there, or copy from it into your own report. **Web page**
     is one file to send or print.
 
-To have your own words in the report every week, put them in the program:
-**More → Heading** for the title of a part, **More → Note** for a paragraph.
-The first heading becomes the report's title.
+## 3. Plan
 
-> **If you know Epi Info 7:** RouteOut, in its Output list, sent results to a
-> file you named. **Save report…** now does this, so RouteOut is not in the
-> menu. The ROUTEOUT command still works in programs: use it when a saved
-> program should write the same file each week without a click.
+Which village should the team visit first? Several clinics have seen patients with watery diarrhoea.
+Write the question down. *Which village has the most patients in proportion to its population?*
 
-You have done an outbreak analysis. The rest of this manual does the same
-with your own data.
+**Whom will you count?** Agree on the symptoms, dates and area that define a case.
+Use the same rules at every clinic. Count patients by home village and find each village's population.
+A large village has a head start if you compare counts alone.
 
-## 3. Make a form
+**What does one row stand for?** Here, one patient. A patient who returns tomorrow still counts once.
+To follow treatment, keep a separate row for each visit with the same patient number.
 
-Write the questions on paper first. Ask only what you will use.
+**Do you need names and phone numbers?** Leave them out unless you need them for follow-up.
+Write the questions on paper, including where the patient lives and when the illness began.
 
-### Start a project
+### How many people do you need?
 
-1. Click **Create Forms**.
-2. Under **New project**, type a **Name**, such as `Cholera survey`.
-3. Beside **Start with**, choose **Blank form**. (**Clinic** gives you
-   patients with visits, ready to change.)
-4. Name the **First form**, such as `Cases`. Click **Create**.
+Count every case you can find. For a survey, you can ask a sample.
+How many people would you need to estimate vaccination coverage to within 5 percentage points?
 
-A project is one file. It holds your forms and their records.
+1. Click **StatCalc**, then **Population survey**.
+2. Set **Population size**, **Expected frequency** of 50% and **Margin of error** of 5%.
+3. Read the 95% line. For a large population the answer is 384.
 
-### Add the questions
+Use 50% if unsure. It gives the largest sample. If you sample villages, then people within them,
+raise the **design effect** because neighbours resemble each other. Allow for absences and refusals.
 
-Click **+ Add field**. Choose the type, type the question and press
-**Enter**. The program names the field for you, and is ready for the next.
+The other tabs work out samples for cohort and case-control studies, 2×2 tables, trends and matched pairs.
 
-Pick the type with care. It decides what you can analyse later.
+**Before you go on**
+
+- You know who counts as a case and which populations to compare.
+- You know what one row means and why you need each question.
+
+## 4. Make the form
+
+How will you count patients by village? Give the village its own field and a list of village names.
+If ten people type a name, you get ten spellings.
+Start a project, the file that holds your forms and records.
+
+1. Click **Create Forms**. Under **New project**, type a **Name**, such as `Cholera survey`.
+2. Beside **Start with**, choose **Blank form**. **Clinic** gives you patients with visits, ready to change.
+3. Name the **First form**, such as `Cases`. Click **Create**.
+
+Click **+ Add field**. Choose the type, type the question and press **Enter**.
+Sieben names the field. The type determines what you can analyse.
 
 | You ask | Type |
 |---|---|
-| Name, or anything in words | Text |
+| An answer in words | Text |
 | Age, weight, temperature | Number |
 | Date of onset | Date |
 | Ill? Vaccinated? | Yes/No |
@@ -279,96 +283,66 @@ Pick the type with care. It decides what you can analyse later.
 | Patient number | Text (uppercase), with **Required** and **Unique** ticked |
 | A heading | Label / title |
 
-Use a list wherever you can. If ten people type a village name, you get
-ten spellings.
-
-Drag a question to move it. **Ctrl+D** copies one (**⌘D** on a Mac).
-**Ctrl+Z** takes back a change to the layout.
+Drag to move a question. **Ctrl+D** copies it (**⌘D** on a Mac). **Ctrl+Z** undoes a layout change.
 
 ### Give every person a number
 
-Names are spelled in two ways, and two people share one name. A number does
-neither. Ask for it first, and tick **Required** and **Unique**: Enter then
-refuses a number that is already used.
+Two patients can share a name. Ask for their number first. On the patient form, **Required** and
+**Unique** rule out blanks and repeats. Give each team its own letter, as in A001 and B001.
 
-If several teams collect, give each its own letter: A001 for one, B001 for the
-other. Then two patients never get the same number.
-
-This number is the **key**. Write it on the laboratory slip and on the visit
-form too. Later it is the only thing that tells you they belong to the same
-person.
+Copy that number to the laboratory slip and every visit form. It is the **key** linking them to the patient.
+Allow it to repeat on the visit form.
 
 ### Stop mistakes before they happen
 
 Double-click a question to open **Properties**.
 
-- **Required**: the record cannot be saved without it.
-- **Min and Max**, or **Earliest and Latest** for a date: an age of 230 is
-  refused.
-- **Rules → Show only if**: ask about pregnancy only when Sex is female.
-- **Rules → Check**: onset may not be later than the interview.
+- Set **Min and Max** to rule out an age of 230. For dates, use **Earliest and Latest**.
+- Use **Rules → Show only if** to ask about pregnancy only when Sex is female.
+- Use **Rules → Check** to prevent an onset after the interview.
 
-Epi Info 7 calls this check code. For more than the rules give you, click
-**Check Code…**.
+Epi Info 7 calls this check code. For more complex rules, click **Check Code…**.
 
-### Try it before you trust it
+### Try three records
 
-Click **Preview** and fill the form in as a tired person would. Then click
-**Enter data**, enter three made-up records, and analyse them. If you
-cannot answer your question from three records, three hundred will not help.
-Delete them when you are done.
+Click **Preview** and try to enter a wrong answer. Then click **Enter data**, enter three
+made-up records and analyse them. If the form leaves out the village, three hundred records will not help.
+Delete the practice records. For paper copies, use **More → Print → Blank form** in **Enter Data**.
 
-For work without a computer, open **Enter Data** and choose **More → Print
-→ Blank form**.
+**Before you go on**
 
-## 4. Enter records
+- The patient form refuses a repeated number.
+- You have counted the practice patients by village and deleted their records.
 
-Open **Enter Data**, click **Open…** and choose the project.
+## 5. Collect
 
-Type the answer, press **Tab**, type the next. You need no mouse. When the
-page is full, press **Ctrl+S** to save and **Ctrl+N** for a new record. On a
-Mac, use **⌘** for **Ctrl**.
+### Before the first real record
 
-- **Dates.** Type them the way you chose under **Display → Typing dates**.
-  The program shows the date in words, such as *10 Dec 2026*. Look at it.
-- **Red text** means the answer cannot be right. The message says why.
-  Nothing is saved until you fix it.
-- **Beside Save** you read *Saved*, *Not saved yet*, or which field to fix.
-- **Unknown?** Leave it empty. Do not type 99 or "unknown" in a number
-  field, or it will count in your averages.
+What if you lose the laptop? Lock it with a password and turn on disk encryption (BitLocker, FileVault or LUKS).
+Anyone with a copy of the project file can read it. The file itself is not encrypted.
+**Back up every day.** In Enter, choose **More → Back up project…**. Save the copy on a USB stick away from the laptop.
 
-**To find a record,** press **Ctrl+F**. Type part of a name between stars:
-`*heart*`. For either of two names: `Smith OR Doe`. For a number: `<10`.
+### Enter records
 
-**To delete a record,** click **Delete**. It is marked, not lost, and
-**Undelete** brings it back.
+Open **Enter Data**, click **Open…** and choose the project. Press **Tab** after each answer,
+**Ctrl+S** to save and **Ctrl+N** for a new record. On a Mac use **⌘** for **Ctrl**.
 
-If the computer stops, open the form again. Sieben offers you the record
-you were typing.
+- Type dates as set under **Display → Typing dates**. Check the words shown, such as *10 Dec 2026*.
+- Leave unknown answers empty. Never type "unknown" or 99 in a number field. A 99 counts in the average.
+- Check beside **Save** for *Saved*, *Not saved yet* or a field to fix. Red errors prevent saving.
 
-## 5. Keep the data safe
+Press **Ctrl+F** to find a record. Try `*heart*` for part of a word, `OR` for alternatives or `<10`
+for a number below 10. **Delete** marks a record. **Undelete** brings it back.
+If the computer stops, reopen the form. Sieben offers you the record you were typing.
 
-One file holds your survey. Three habits protect it.
+### Bring the records together
 
-1. **Back up every day.** Choose **More → Back up project…** and save the
-   copy on a USB stick, not on the same laptop.
-2. **Lock the computer.** A project file is not encrypted: anyone who has
-   the file can read the names in it. Set a password on the computer and
-   turn on disk encryption (BitLocker, FileVault or LUKS).
-3. **Send less.** Before you share data, leave out names and phone numbers.
-   In Analysis, `DROP NAME PHONE` does it before you export. **Share →
-   Package for transport (.edp7)…** makes an encrypted file and lets you
-   leave fields out. Send its password another way.
-
-## 6. Bring the records together
-
-Nobody needs a network to enter records. Later, all records go to one
-computer: the **base**.
+Choose one computer to hold all the records. This is the **base**. Try sending made-up records first.
 
 ![Computers and phones send records to the base, over Wi-Fi or in a locked file](pictures/ways.svg)
 
-Everything here starts from **Share** in Enter. Try it with made-up records
-before the real work.
+Start under **Share** in Enter. The others can work offline. With either computer method below,
+you cannot send forms with pictures and the others cannot delete records.
 
 ### Computers on the same Wi-Fi
 
@@ -376,202 +350,90 @@ before the real work.
    computers…** and click **Start receiving**.
 2. Click **Copy the key**. Give it to the others privately.
 3. At the other computer, click **Get a form over this Wi-Fi…** and paste the
-   key. You do this once.
-4. Enter records anywhere. Back on the Wi-Fi, click **Send on this Wi-Fi**.
-   The Receive window must be open at the base.
+   key. Click **Connect**, choose the form, type your place and click
+   **Take the form and open it**. Do this once.
+4. Enter records anywhere. Back on the Wi-Fi, keep the Receive window open
+   at the base. On the other computer, click **Send on this Wi-Fi**, check
+   the counts and click **Back up and send**.
 
 ### Computers far away
 
 ![The form goes to the others, the locked records come back, then the receipt goes out](pictures/files.svg)
 
-Send the files by email, messenger or USB stick. Only the base can open the
-records.
+Send files by email, messenger or USB stick. Only the base can open the records.
 
 1. At the base, choose **Share → Collect with other computers…** and click
-   **Save the form file…**. Send it to the others, once. They open it with
-   **Open a received file…**.
+   **Save the form file…**. Send it to the others once, and again whenever the form
+   changes. They open it with **Open a received file…**.
 2. The others click **Make a file for the base…** and send it.
 3. At the base, choose **Share → Open a received file…** and click **Add to
    this project**. Then click **Save the receipt…** and send it back.
+4. The others choose **Open a received file…** to open the receipt. The
+   next file includes every record the base has yet to confirm.
 
-If a file is lost, nothing is lost. The next one holds every record the base
-has not confirmed.
-
-The first time, Enter shows a password. Write it on paper, and keep the paper
-away from the base computer. If that computer is lost, another one can go on in
-its place: [what to do then](sending-records.md#if-the-base-computer-is-lost).
+The first time you save the form file, Enter shows a password. Write it on
+paper. Keep it away from the base and never send it with the file. Keep a copy of the form
+file too. You need both [if you lose the base](sending-records.md#if-the-base-computer-is-lost).
 
 ### Phones
 
 ![Morning: the phone takes the form. All day: no network needed. Evening: it sends the records](pictures/day.svg)
 
-Android phones fill in your form with our free app
-[EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases)
-(on trial: start with made-up records).
+On Android use the free [EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect/releases)
+app. Both the app and the browser page are on trial. Start with made-up records.
 
-1. In the morning, open the form in Enter. Choose **Share → Collect with
-   phones…**, then **Start receiving**.
-2. Put each phone on the same Wi-Fi. In the app, press **Scan the base's
-   code**. The form is now on the phone.
+1. In the morning, open the form in Enter. Choose **Share → Collect with phones…**, then **Start receiving**.
+2. Join the same Wi-Fi on each phone. In the app press **Scan the base's code** to take the form.
 3. Collect all day. You can close Enter and turn off the laptop.
-4. In the evening, on the same Wi-Fi, click **Start receiving** again. On
-   each phone, press **Send** and wait for **The base has it**.
+4. In the evening, on the same Wi-Fi, click **Start receiving** again. On each phone, press **Send**
+   and wait for **The base has it**.
 
-Look at the records the window marks: an age out of range, or an ID used
-twice. Do not remove questions while phones are out. If the window says the
-address is new, scan the code again with each phone.
+Check marked records for repeated IDs or ages out of range. Do not remove questions while phones
+are out. If the address changes, scan again on every phone. Check the records at the base before clearing a phone.
 
-An iPhone, an iPad or a computer can scan the same code with its camera and fill
-in the form as a web page. Send each record at once: the page keeps no copy. The
-page does not lock the records on the way, so use your own Wi-Fi with a
-password.
+**Using a browser?** Scan the same code on an iPhone, iPad or computer. Stay on the base's Wi-Fi
+with the base receiving. Send each record and wait for **The base has it** before closing the page.
+It keeps no copy and sends without encryption. Use your own Wi-Fi with a password.
 
-Phones that stay far away send locked files, as computers do, with the same app.
-[Sending records to the base](sending-records.md) has every
-step, and what to do when something goes wrong.
+Distant Android phones can send locked files. See [Sending records to the base](sending-records.md)
+for the steps, form changes and connection problems.
 
 ### Two laptops, one survey
 
-Give each a copy of the same project. At the end of the day, open one and
-choose **More → Bring in records…**. Records come in once, however often you
-repeat it. If both laptops changed the same record, the one saved last wins.
+Give each a copy of the same project. At day's end, open one and choose **More → Bring in records…**.
+Repeating this adds no duplicates. If both changed a record, the one saved last wins.
 
-### Files from several places
+**Before you go on**
 
-Two jobs look alike but are not.
+- The number received at the base agrees with the number sent.
+- You have checked the records Enter marked and backed up the base.
 
-**Same questions, different places.** Each clinic sends the same columns.
-Put the rows under each other:
+## 6. Get the data ready
 
-1. In Analysis choose **Data → Combine files**.
-2. Click **Add files…** or **Add a folder…**.
-3. Tick **Add a column with the file name** and call it `Clinic`.
-4. Click **Check**. It lists each file with its count and names any column
-   that differs. Click **OK**.
+### Try it with a messy line list
 
-One line does the same, and works again next week:
+How many patients did the clinics see? The last row says 40. Count that row too and you get 41.
 
-```
-READ {clinic_*.csv} SOURCE=Clinic
-```
+Save [linelist.csv](manual/linelist.csv) and
+[villages.csv](manual/villages.csv) in one folder.
+These invented records cover patients with watery diarrhoea. Allow about 15 minutes.
+Open **Classic Analysis**. Keep the originals unchanged. Save each repair as a command.
+For your own file, start with **Read data…** or [combine files from several clinics](#several-clinics-one-table).
 
-A clinic name or report month above the headings, empty rows, totals and
-remarks such as "Prepared by" are left out. Output names each total and
-remark with its row number, so look through them once.
-
-Check the count before you go on: it should equal the sum of the files.
-Save the combined file in another folder. Otherwise next week's run could
-read it as one more clinic.
-
-**Same people, different facts.** One file has the patients, another the
-villages or the laboratory results. Link them by a **key**: a column that both
-files have, with the same values.
-
-![Patients and laboratory results are linked by the ID they share](pictures/key.svg)
-
-A01 has two tests, so A01 comes twice. A03 has none, so the test is missing.
-Four rows, but still three patients: count patients before you link.
-
-Before you link, ask three questions:
-
-1. **Is the key filled in for everyone?** `FREQ PatientID` shows the empty ones.
-2. **Is it unique where it must be?** `DUPLICATES PatientID` lists the numbers
-   used twice.
-3. **Is it written the same way in both files?** To Sieben, `A01`, `A 01`,
-   `A-01` and `A1` are four patients. Capitals do not matter.
-
-No single column will do? Use two, such as village and house number:
-`RELATE {houses.csv} Village::Village AND House::House`.
-
-Then choose **Data → Relate**.
-
-```
-READ {patients.csv}
-RELATE {villages.csv} VillageID::VillageID ONCE FOUND=Covered
-```
-
-`ONCE` keeps one record for each patient, even when the village list has
-several rows for one village (one for each hamlet, for example). `FOUND`
-adds a Yes/No variable: is this patient's village on the list?
-
-Output lists the names that found no match, the most frequent first, and
-the names on the list that no patient has. Compare the two. A name spelled
-in two ways is in both: correct it with **Clean → Clean text**, then link
-again.
-
-## 7. Clean the data
-
-Never change the original file. Write each repair as a command. Then you
-can show what you did, and do it again.
-
-Look first:
-
-```
-DISPLAY DBVARIABLES
-DESCRIBE *
-DUPLICATES PatientID VisitDate
-```
-
-These show the type of each variable, how many values are missing, and
-which records appear twice. To look around yourself, click **View data** at the
-top: the records open in your browser, where you can sort, filter and search
-them. Nothing you do there changes the data.
-
-| You see | Do this |
-|---|---|
-| Dates that count as text, or came out as `45514` | **Clean → Clean dates** |
-| Years with two digits, such as 09-28-93 | **Clean → Clean dates**, tick **Read years with two digits** and check the years |
-| An onset after the visit | **Clean → Clean dates**, with **Must not be after** |
-| Extra spaces from Excel, or capitals written every way, in many columns | **Clean → Trim and capitals** |
-| `M`, `m` and `Male`, or a village spelled two ways | **Clean → Clean text** |
-| Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
-| "Record 9 looks like a total" | **Data → Delete Records**, so it is not counted as a person |
-| One wrong value in one record | **Clean → Change a value** |
-| Column names that are long or awkward to type | **Clean → Clean names** |
-| A title or a legend above the table | **Read data**: set **Headings are in row** (Relate, Merge and the Dashboard have the same box) |
-| Read values as numbers, text, yes/no, dates or groups | **Variables → Change type** |
-| Empty rows and columns | **Clean → Remove empty records and variables** |
-
-**Check your dates.** 05/02/2026 is 5 February to some and 2 May to others.
-Sieben reads such a column in the order set under **Display → Typing
-dates**, unless a date in the column settles it: 25/12/2026 can only be day
-first. When there is doubt, Output says how it read them. Compare two or
-three with the source before you draw a curve.
-
-In a program, write dates as 2026-12-01: `SELECT Onset >= 2026-12-01`. It
-means the same on every computer. If you write 12/01/2026, Output says how it
-was read, and a program that mixes both orders stops.
-
-### Try it: a messy line list
-
-Practise on invented data first: 40 patients with watery diarrhoea, typed by
-several people. Download [linelist.csv](manual/linelist.csv) and
-[villages.csv](manual/villages.csv) into one folder. It takes about 15
-minutes.
-
-1. **Read data…**, choose `linelist.csv`. The table has a title above it, and
-   Sieben has found the headings in row 3. Click **Insert & Run**. Output
-   says two things: the onset dates are still text, and record 41 is a
-   total, not a patient.
-2. **Clean → Clean names**, **Insert & Run**. `Date of onset` becomes
-   `DateOfOnset`.
-3. **Data → Delete Records**, type `PatientID = "Total"`. The file itself is
-   not changed. 40 records are left.
-4. **Clean → Clean text**, choose `HomeVillage` and call the new variable
-   `Village`. `riverside` and `RIVERSIDE` are already made the same. Click
-   the three suggestions (`Riverside?`, `Hilltop?`, `Lakeview?`), and type a
-   dot beside `??`: nobody knows that village. If you have a list of the right
-   names, choose it under **Standard list** (here `villages.csv`, column
-   `Village`): the names it does not have come first.
-5. **Clean → Clean text** again for `Sex`: write `F` beside `Female` and `M`
-   beside `male`.
-6. **Clean → Clean ages** for `Age`. "8 months" becomes 0.67 years. "unknown"
-   becomes missing.
-7. **Clean → Clean dates**, choose `DateOfOnset` and call the new variable
-   `Onset`. Under **Must not be after** choose `DateOfVisit`, because nobody
-   visits a clinic before falling ill. Leave **At most** at 14 days, so that a
-   wrong year is seen. Tick **Swap day and month where only
-   that fits**.
+1. **Read data…**, choose `linelist.csv`. The table has a title above it.
+   Sieben has found the headings in row 3. Click **Insert & Run**.
+   Output says the onset dates are text and record 41 is a total.
+2. **Clean → Clean names**, **Insert & Run**. `Date of onset` becomes `DateOfOnset`.
+3. **Data → Delete Records**, type `PatientID = "Total"`. The file stays unchanged. You have 40 patients.
+4. **Clean → Clean text**, choose `HomeVillage` and name the new variable `Village`. Sieben already
+   treats `riverside` and `RIVERSIDE` alike. Click `Riverside?`, `Hilltop?` and `Lakeview?`. Type a dot
+   beside `??`: nobody knows that village. If you have a list of the right names, choose it under
+   **Standard list** (here `villages.csv`, column `Village`). Names it does not have come first.
+5. **Clean → Clean text** again for `Sex`. Write `F` beside `Female` and `M` beside `male`.
+6. **Clean → Clean ages** for `Age`. "8 months" becomes 0.67 years. "unknown" becomes missing.
+7. **Clean → Clean dates**, choose `DateOfOnset` and call the new variable `Onset`. Under **Must not be after**
+   choose `DateOfVisit` because the visit was for this illness. Leave **At most** at 14 days to catch
+   a wrong year. Tick **Swap day and month where only that fits**.
 
 Output ends with the records to check:
 
@@ -582,26 +444,415 @@ Output ends with the records to check:
 | P022 | 08/03/2024 | 10/03/2025 | A year too early: probably a typing mistake |
 | P035 | 31/02/2025 | 14/03/2025 | No such day: now missing |
 
-Sieben does not guess the last two. You look in the clinic register. Say it
-shows 8 March 2025 for P022, and nothing for P035.
+Check the last two in the clinic register. Suppose it shows 8 March 2025 for P022 and nothing for P035.
 
-8. **Clean → Change a value**: find `P022`, choose `Onset`, type the date.
-9. **Data → Relate**, choose `villages.csv`, with `Village` as the key on both
-   sides. Riverside is there twice, once for each hamlet, so keep **Link each
-   record once**. Output names Palm Grove: a patient's village that is not on
-   the list.
-10. **Graphs → Epi Curve** for `Onset`, and **Statistics → Frequencies** for
-    `Village`.
+8. **Clean → Change a value**. Find `P022`, choose `Onset` and type the date.
+9. **Data → Relate** looks up each village and puts its population beside the patient.
+   Choose `villages.csv` with `Village` as the key on both sides. Keep **Link each record once**
+   because Riverside appears twice, once per hamlet. Output names Palm Grove, missing from the list.
+10. **Graphs → Epi Curve** for `Onset` and **Statistics → Frequencies** for `Village`.
 
-You should find 39 onsets from 4 to 17 March, most of them from 6 to 10
-March. Riverside has the most patients (17). Is that because it is big?
-Divide by the population: 17 of 820 people is 21 per 1,000. In Old Market it
-is 7 of 1,150, or 6 per 1,000. So Riverside is the place to visit first.
+Expect 40 patients and 39 dates of onset. Click **Save as…** beside the program.
+Keep the results for [part 7](#7-find-the-answer). Here is how to prepare your own files.
 
-Save the program. It is the record of every repair you made, and next week it
-cleans the new file in one click.
+### Several clinics, one table
 
-### Try it: rows into columns, and back
+Do the files have the same questions about different people? Put the rows
+under each other before you clean them. That way you make each repair once.
+
+1. In Analysis choose **Data → Combine files**.
+2. Click **Add files…** or **Add a folder…**.
+3. Tick **Add a column with the file name** and call it `Clinic`.
+4. Click **Check**. It lists each file with its count and names any column
+   that differs. Click **OK**.
+
+One line does the same, and works again next week: `READ {clinic_*.csv} SOURCE=Clinic`.
+It takes every file whose name begins with `clinic_`.
+
+Sieben skips clinic names and months above the headings, empty rows, totals and remarks such as
+"Prepared by". Check the row numbers of skipped totals and remarks in Output.
+The count should equal the sum of the clinic counts. Save the result in another folder or next week's run
+could count it as another clinic.
+
+### Look first, then repair
+
+Click **View data** at the top. Sort, filter and search in your browser
+without changing the data. Check the types of the variables and the gaps.
+For a file with one row per patient per visit date, look for repeated pairs.
+
+```
+DISPLAY DBVARIABLES
+DESCRIBE *
+DUPLICATES PatientID VisitDate
+```
+
+| You see | Do this |
+|---|---|
+| Dates that count as text, or came out as `45514` | **Clean → Clean dates** |
+| Years with two digits, such as 09-28-93 | **Clean → Clean dates**, tick **Read years with two digits** and check the years |
+| An onset after the visit | **Clean → Clean dates**, with **Must not be after** |
+| Extra spaces from Excel, or capitals written every way, in many columns | **Clean → Trim and capitals** |
+| `M`, `m` and `Male`, or a village spelt two ways | **Clean → Clean text** |
+| Ages such as `8 MONTH` or `1yr 3months` | **Clean → Clean ages** |
+| "Record 9 looks like a total" | **Data → Delete Records**, so it is not counted as a person |
+| One wrong value in one record | **Clean → Change a value** |
+| Column names that are long or awkward to type | **Clean → Clean names** |
+| A title or a legend above the table | **Read data**: set **Headings are in row** (Relate, Merge and the Dashboard have the same box) |
+| Read values as numbers, text, yes/no, dates or groups | **Variables → Change type** |
+| Empty rows and columns | **Clean → Remove empty records and variables** |
+
+**Check your dates.** Is 05/02/2026 5 February or 2 May? Sieben follows **Display → Typing dates**
+unless another date in the column settles it. For example, 25/12/2026 must be day first.
+Check the note in Output and compare a few dates with the source before drawing a curve.
+
+In a program, write dates as 2026-12-01: `SELECT Onset >= 2026-12-01`. It means the same on every
+computer. If you write 12/01/2026, Output says how it was read. A program that mixes both orders stops.
+
+### Link two files
+
+![Patients and laboratory results are linked by the ID they share](pictures/key.svg)
+
+How many patients? A01 has two tests and appears twice. A03 has none and stays with a missing result.
+Four rows, three patients. Count patients before linking. Check the **key** the files share.
+
+1. **Is it filled in?** `FREQ PatientID` shows the gaps.
+2. **Is it unique where it must be?** `DUPLICATES PatientID` lists repeats.
+3. **Is it written the same way?** `A01`, `A 01`, `A-01` and `A1` are four different patients
+   to Sieben. Capitals do not matter.
+
+Open the patient file. Choose **Data → Relate**, pick the other file and select the key in each.
+Compare unmatched names in Output. If a village appears under two spellings, check the source,
+correct it with **Clean → Clean text** and link again.
+
+No single column will do? Use two: `RELATE {houses.csv} Village::Village AND House::House`.
+For the choice between `RELATE` and `MERGE`, see [Analysis explained](analysis-explained.md), section 4.
+
+Need one row per patient with visits side by side?
+[Part 12](#12-worked-example-rows-into-columns-and-back) turns rows into columns and back.
+
+### Make groups
+
+To turn ages into groups, choose **Variables → Recode**, or type:
+
+```
+RECODE AGE TO AgeGroup
+	LOVALUE - 14 = "0-14"
+	15 - 44 = "15-44"
+	45 - HIVALUE = "45+"
+END
+FREQ AgeGroup
+```
+
+Use whole years here. An age of 14.5 falls between groups and becomes missing. If cleaning gives you
+fractions of a year, [take the whole years](language.html#recode-make-groups) before grouping. Check the total.
+
+**A missing value is not a No.** In `IF Age >= 15 THEN … ELSE …`, a missing age goes to ELSE,
+as in Epi Info 7. Output gives the count. Make a separate group or run `SELECT Age <> (.)` first.
+Run `SELECT` alone afterwards to bring everyone back.
+
+**Before you go on**
+
+- You can explain changes in the count and have checked doubtful dates and unmatched keys.
+- You have the originals and a program that repeats your repairs.
+
+## 7. Find the answer
+
+Riverside has 17 patients and Old Market has 7. Is Riverside worse off, or just bigger?
+Divide each count by the village population and multiply by 1,000.
+
+| Village | Patients | Population | Patients per 1,000 |
+|---|---:|---:|---:|
+| Riverside | 17 | 820 | 21 |
+| Hilltop | 9 | 640 | 14 |
+| Lakeview | 5 | 430 | 12 |
+| Old Market | 7 | 1,150 | 6 |
+| Green Valley | 0 | 510 | 0 |
+
+Riverside is worse off. It has fewer people than Old Market and more than three times the rate. Visit it first.
+Two patients are in no row: one village is unknown, and Palm Grove is not on the list.
+
+Where does 820 come from? The list gives it for both hamlets of Riverside. It is the whole village, so do
+not add them. A wrong denominator misleads as surely as a wrong count.
+
+### How many, who and when?
+
+Make age groups from the cleaned age, as in [Make groups](#make-groups). Then use
+**Statistics → Frequencies** to describe the 40 patients by sex and age group. Check how many have no age.
+
+In **Graphs → Epi Curve** for `Onset` you see 39 onsets from 4 to 17 March, most from 6 to 10 March. P035 has no onset date but still counts as a patient.
+
+### Where would a map help?
+
+Use the table for this study. The practice files have no coordinates or boundaries.
+For your own data, click **Create Maps**, then **Open data…**.
+
+- **Where are the cases?** With latitude and longitude, cases appear at once. A numbered circle
+  splits as you zoom in. Dots show only the numerator.
+- **Where is the rate high?** Choose **Shaded areas**, supply a boundary file (`.shp`, `.geojson` or
+  `.kml`) and give the variable naming each area. Under **Shade by** choose **Rate per population**.
+  The boundary file must hold the population of each area.
+
+Drag to move, turn the wheel to zoom and point to read a value. **Whole map** takes you back.
+**Street map** needs the internet the first time. To watch the outbreak grow, choose a **Time field**
+such as onset under **Map settings**, then press ▶ under the map.
+
+**Save picture…** keeps the legend and scale for your report. **Save** keeps the map for reuse.
+
+### Was one group more likely to fall ill?
+
+The line list has only patients. Who ate the food and stayed well? For that you need the people
+in `oswego.csv`. Reopen the program from part 2 with **Open program…** and click **Run all**.
+
+In **Statistics → Tables**, put exposure first and outcome second. In the 2×2 table from
+`TABLES VANILLA ILL`, 43 of 54 who ate vanilla fell ill, against 3 of 21 who did not.
+
+Use the **risk ratio** here and in a cohort with known numbers at risk in both groups.
+Use the **odds ratio** in a case-control study. A ratio of 1 means no difference.
+Read the confidence interval before the p-value. It shows how large or small the effect
+could be. For small cells, follow the advice in Output to use exact results.
+
+### Could something else explain it?
+
+Did chocolate protect people? Compare chocolate eaters with the others among those who ate vanilla.
+Repeat for those who skipped vanilla. With **Stratify by**, the apparent protection disappears.
+To check the vanilla result separately in men and women, run `TABLES VANILLA ILL STRATAVAR=SEX`.
+
+To allow for several factors at once with a Yes/No outcome, choose **Advanced Statistics → Logistic Regression**.
+In `LOGISTIC ILL = VANILLA CHOCOLATE` the outcome comes first. You compare the odds of illness
+for each food while allowing for the other.
+
+Do patients weigh less in one clinic than in another? Compare the averages, but look at the data first:
+a few extreme weights can pull an average. In **Statistics → Means**, tick **Check the assumptions**, or
+run `MEANS Weight Clinic CHECKS=ON`. Look at the plots before the tests. Output says how to read each one,
+and what to use if an assumption looks wrong. A large p-value does not prove that it holds.
+
+Regression has the same box. Logistic checks need a model without matching or weights. Run Cox checks
+without weights. For more, see [Analysis explained](analysis-explained.md), section 8.
+
+### Look at some people only
+
+How many of the children at the supper fell ill? Use `SELECT` to keep those under 15.
+
+```
+SELECT AGE < 15
+FREQ ILL
+SELECT
+```
+
+Seven of 15. The last line, `SELECT` alone, brings everyone back. Forget it and your next table is still
+about children. It is the commonest mistake in Analysis.
+
+### Read your own command
+
+Find the line from step 10 of the Oswego lesson in the Program area.
+
+```
+TABLES CHOCOLATE ILL STRATAVAR=VANILLA
+```
+
+Make tables (`TABLES`). Compare those who ate chocolate with those who did not (`CHOCOLATE`).
+Count who fell ill (`ILL`). Do this separately for those who ate vanilla and those who did not
+(`STRATAVAR=VANILLA`). For signs and conditions, see [The Epi Info language](language.html).
+
+**An association is not a cause.** The table points to vanilla. It cannot tell you what happened in the kitchen.
+
+**Before you go on**
+
+- You know who is in each denominator and who is missing.
+- You have cleared any unwanted selection.
+- You can say what the data leave unanswered.
+
+## 8. Report and share
+
+What should the team do next? Lead with the decision. Give counts and rates, then say what might change your advice.
+
+> Visit Riverside first. We saw 17 patients among 820 residents there (21 per 1,000),
+> compared with 7 among 1,150 in Old Market (6 per 1,000). Hilltop comes next, with 14 per 1,000.
+> We counted only people who came to the clinics. Ask in the villages who fell ill and stayed home.
+
+### What belongs in the report?
+
+Show who was in each group. In Oswego, **Statistics → Table 1** or `TABLE1 AGE SEX BY ILL`
+describes those who fell ill and those who stayed well.
+
+Click **Save report…** above Output. Give a title and your name. Choose **Word** to finish the document
+or **Web page** for one file to send or print.
+
+To include your words every week, use **More → Heading** for a heading and **More → Note** for a paragraph
+in the program. The first heading becomes the report title.
+
+For the records themselves, choose **Data → Write (Export)** and **Excel file (.xlsx)**.
+
+### How will you repeat it next week?
+
+Click **Save as…** beside the program. Next week use **Open program…**, check the input file
+and click **Run all**. Check the counts and revise the finding.
+
+To watch the count and curve together as records come in, make a dashboard.
+
+1. Click **Visual Dashboard**, then **Open data…** and choose the project or file.
+2. Click **Add card**. Choose **Frequency**, **Epi curve** or **Table** and pick the variables.
+3. Drag a card by its title to move it or by a corner to resize it.
+4. To see one district, use the filter at the top. It applies to every card.
+5. Click **Save** to keep the dashboard or **Save as web page** to share it.
+
+Tick **every 30 s** to follow data entry live.
+
+### Before you share
+
+Leave out names and phone numbers. For columns called `NAME` and `PHONE`, run `DROP NAME PHONE`
+in Analysis before export. Check the copy you will send. A dot on a map can still point to a house.
+
+In Enter, **Share → Package for transport (.edp7)…** lets you omit fields and makes an encrypted file.
+Send the password another way.
+
+**Before you go on**
+
+- The report gives the numbers, their limits and the next step.
+- You can repeat the analysis.
+- You have removed names, phone numbers and exact places, and checked that what is left does not point
+  to someone. An age, a village and a date can be enough.
+
+## 9. Move from Epi Info 7
+
+Can you keep your files? Yes. Sieben leaves the originals unchanged. Compare record counts after import.
+Keep the old program until you have done a full round of work in the new one.
+
+| You have | Do this |
+|---|---|
+| A project (`.prj`, `.mdb`) to go on with | **Enter Data → Choose and import…** makes a copy to work in |
+| A project you only want to analyse | **Read data…** in Analysis opens it as it is |
+| A program (`.pgm`) | **Open program…**, then **Run all** |
+| A dashboard (`.cvs7`) or map (`.map7`) | **Open dashboard…** in the Dashboard |
+| A form template (`.xml`) | **Templates** in Create Forms |
+| A data package (`.edp7`) | **Share → Receive a data package (.edp7)…** in Enter |
+
+Read the message above an imported dashboard. It names missing gadgets and cards that count
+differently, for example if the gadget used weights. Web surveys are left out.
+In place of the old Android app, use EpiInfoSieben Collect (on trial, [section 5](#5-collect)).
+
+**Will an old program give the same answer?** Check the order in each 2×2 table.
+Sieben puts text Yes before No unless you set the order. This can reverse a risk or odds ratio.
+
+**Where is RouteOut?** It was in the Output list. Use **Save report…** now.
+`ROUTEOUT` still works in a program that writes the same file each week.
+
+Before sending a program back, remove additions Epi Info 7 does not know. Look for **NEW** in the menus
+and the table in [The Epi Info language, section 10](language.html#10-send-a-program-to-epi-info-7).
+
+Every number is checked against CDC's code and against R.
+The [list of differences](../README.md#where-results-differ-from-epi-info-7)
+gives both results and the reason when Sieben differs from Epi Info 7.
+
+## 10. When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| The Mac says the app cannot be opened | See [part 1](#1-install-it). **Open Anyway** appears only after you have tried to open the app. |
+| Windows says it protected your PC | **More info**, then **Run anyway**. |
+| A record will not save | Click the message beside **Save**. It takes you to the field. |
+| The count is too small | A `SELECT` may still be on. Type `SELECT` alone and run it. |
+| The count is too large | A combined file may sit among its own inputs, or a key repeats in **Relate**. Read the notes in Output. |
+| Dates are wrong or count as text | Set **Display → Typing dates**, and read the file again. The note under READ says what happened. |
+| A variable is not found | Check its spelling in **Variables**. After `READ`, variables you defined are gone. |
+| A run takes too long | Click **Stop**. Try the command on fewer records with `SELECT`. |
+| The window closed while you worked | Open it again. Enter and Analysis offer your unsaved work. |
+
+Still stuck?
+[Open an issue](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/issues).
+Say what you did, what you expected and what happened. Give the version
+from **Help → About**. Issues are public: never attach real patient data.
+
+## 11. Quick reference
+
+**Keys**
+
+| Key (use ⌘ on a Mac) | Where | Does |
+|---|---|---|
+| Tab | Enter | next question |
+| Ctrl+S | Enter | save |
+| Ctrl+N | Enter | new record |
+| Ctrl+F | Enter | find |
+| Page Up, Page Down | Enter | previous, next record |
+| Ctrl+D | Form Designer | copy the question |
+| Ctrl+Z, Ctrl+Y | Form Designer | undo, redo |
+| Ctrl+O | Analysis | read data |
+| Ctrl+Enter | Analysis | run all |
+
+**Signs in conditions**
+
+| Write | Means |
+|---|---|
+| `(+)` | Yes |
+| `(-)` | No |
+| `(.)` | missing |
+| `<>` | not equal |
+| `[GPS Lat]` | a name with a space or a sign in it |
+| `AND` `OR` `NOT` | combine conditions |
+
+**Words**
+
+| Word | Means |
+|---|---|
+| Project | one file with your forms and records |
+| Form | a set of questions; it becomes a table |
+| Field, variable | one question in Enter, one column in Analysis |
+| Record | one person, visit or household; one row |
+| Program | a saved list of commands (`.pgm`) |
+| Check code | rules that run while you type |
+
+**Words of an outbreak** (pages in [Gordis](#sources))
+
+| Word | Means |
+|---|---|
+| Attack rate | the ill, divided by everyone at risk (p. 32) |
+| Food-specific attack rate | the attack rate among those who ate that food (p. 32) |
+| Common-vehicle outbreak | the cases share one contaminated source (p. 26) |
+| Epidemic curve | a graph of when each case began (p. 30) |
+| Incubation period | the time from infection to the first symptoms (p. 29) |
+| Primary case | someone who fell ill from the source itself (p. 33) |
+| Secondary case | someone who caught it from a primary case (p. 33) |
+| Secondary attack rate | the attack rate among susceptible people exposed only to a primary case (p. 33) |
+| Cross-tabulation | the attack rates for two exposures, seen together (pp. 39–40) |
+
+**Counts and comparisons**
+
+| Question | Command | Menu |
+|---|---|---|
+| How many? | `FREQ ILL` | Statistics → Frequencies |
+| Who? | `FREQ SEX AgeGroup` | Statistics → Frequencies |
+| When? | `GRAPH DATEONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"` | Graphs → Epi Curve |
+| Where? | `MAP …` | Maps |
+| Is this group different? | `TABLES VANILLA ILL` | Statistics → Tables |
+| Does it hold in men and in women? | `TABLES VANILLA ILL STRATAVAR=SEX` | Statistics → Tables, **Stratify by** |
+| Which cause remains when I allow for the others? | `LOGISTIC ILL = VANILLA CHOCOLATE` | Advanced Statistics → Logistic Regression |
+| What goes in the report? | `TABLE1 AGE SEX BY ILL` | Statistics → Table 1 |
+| Is the average different? | `MEANS AGE ILL` | Statistics → Means, or T-Test for two groups |
+| Did it change in the same people? | `TTEST Before After` | Statistics → T-Test, **The same people twice** |
+| Do two numbers move together? | `CORRELATE Age Weight` | Statistics → Correlation |
+
+**Read more**
+
+- [Guide](../apps/launcher/src/guide.html): every tool, feature by feature
+- [Command reference](commands.html): every command, with an example
+- [The Epi Info language](language.html): signs, conditions and programs
+- [Analysis explained](analysis-explained.md): what each statistic means
+- [Coming from R](coming-from-r.md): commands beside their R functions
+
+### Sources
+
+The outbreak words in this manual follow:
+
+> Celentano DD, Szklo M, Farag YMK. *Gordis Epidemiology*. 7th ed.
+> Philadelphia: Elsevier; 2025. Chapter 2, The Dynamics of Disease
+> Transmission, pp. 26–40. ISBN 978-0-323-87775-6.
+
+The explanations are in our own words, and any mistake in them is ours. The
+authors and publisher have not reviewed or endorsed Epi Info Sieben. The
+Oswego data come from CDC's Epi Info 7 sample project; the results are our
+own, checked in R.
+
+## 12. Worked example: rows into columns, and back
 
 A stock list often has a row for each batch, so the same medicine comes
 several times. That is right for adding up. For a printed list you may want
@@ -730,382 +981,3 @@ READ {months.csv}
 RESHAPE LONG Jan Feb Mar TO Month Cases ID=Clinic
 LIST Clinic Month Cases
 ```
-
-### Make groups
-
-To turn ages into groups, choose **Variables → Recode**, or type:
-
-```
-RECODE AGE TO AgeGroup
-	LOVALUE - 14 = "0-14"
-	15 - 44 = "15-44"
-	45 - HIVALUE = "45+"
-END
-FREQ AgeGroup
-```
-
-This works for ages in whole years. An age of 14.5 falls between two groups
-and stays missing, so check that the total is still complete.
-
-**A missing value is not a No.** In `IF Age >= 15 THEN … ELSE …`, a person
-with no age goes to ELSE, as in Epi Info 7. Output tells you how many. Keep
-them out with `SELECT Age <> (.)` first, or give them a group of their own.
-
-## 8. Analyse it
-
-Ask in this order. Each answer shapes the next question.
-
-| Question | Command | Menu |
-|---|---|---|
-| How many? | `FREQ ILL` | Statistics → Frequencies |
-| Who? | `FREQ SEX AgeGroup` | Statistics → Frequencies |
-| When? | `GRAPH DATEONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"` | Graphs → Epi Curve |
-| Where? | `MAP …` | Maps |
-| Is this group different? | `TABLES VANILLA ILL` | Statistics → Tables |
-| Is the average different? | `MEANS AGE ILL` | Statistics → Means, or T-Test for two groups |
-| Did it change in the same people? | `TTEST Before After` | Statistics → T-Test, **The same people twice** |
-| Do two numbers move together? | `CORRELATE Age Weight` | Statistics → Correlation |
-| Does it hold in men and in women? | `TABLES VANILLA ILL STRATAVAR=SEX` | Statistics → Tables, **Stratify by** |
-| Which cause remains when I allow for the others? | `LOGISTIC ILL = VANILLA CHOCOLATE` | Advanced Statistics → Logistic Regression |
-| What goes in the report? | `TABLE1 AGE SEX BY ILL` | Statistics → Table 1 |
-| Is a number only a code, such as 1 = Drug A? | `TABLE1 (Regimen)` counts each code | Statistics → Table 1. **Variables → Recode** gives each code a name |
-| Which group should I compare with? | `REGRESS Score = (Region, REF="East")` | Choose Compare with. Recode keeps text groups in rule order with `ORDER=ON`. |
-
-**To look at some records only,** use `SELECT`. It stays on until you
-cancel it, and forgetting that is the commonest mistake in Analysis.
-
-```
-SELECT AGE < 5
-FREQ ILL
-SELECT
-```
-
-`SELECT` alone brings everyone back.
-
-**Reading a 2×2 table.** In a cohort or an outbreak where you know everyone
-who was exposed, use the *risk ratio*. In a case-control study, use the *odds
-ratio*. A ratio of 1 means no difference. Read the interval before the
-p-value: it shows how large or small the effect could be. If a cell is
-small, Sieben tells you to use the exact results.
-
-In 2×2 tables, Sieben now puts text Yes before No unless you set the order,
-so an old program can give a risk or odds ratio in the opposite direction.
-
-**Check what a test assumes.** A t-test, an ANOVA and a regression each assume
-something about the data. Add `CHECKS=ON`, or tick **Check the assumptions** in
-the window:
-
-```
-MEANS Weight Clinic CHECKS=ON
-REGRESS Weight = Age (Clinic) CHECKS=ON
-LOGISTIC Ill = Age Clinic CHECKS=ON
-COXPH Days = Age Arm * Event (1) CHECKS=ON
-```
-
-Look at the plots first, then at the tests. Output says how to read each one,
-and what to use if an assumption looks wrong. A large p-value does not prove that
-the assumption holds. For a linear regression you get the six plots that R draws,
-adjusted means, and a test of whether a number acts alike in every group.
-
-For ordinary logistic regression, check that there are enough events and
-that no predictor splits the outcomes perfectly. Look for curves, predictors
-that overlap and records that pull the fit. The two plots show average errors
-and how much each record matters. Hosmer–Lemeshow checks how well the
-probabilities fit. The area under the ROC curve shows how well the model
-tells the outcomes apart. These checks need a model without matching or weights.
-
-For Cox regression, look for a change in each effect over time. A small
-p-value or a slope in the red line suggests a change. If the variable is
-not the exposure, try `STRATAVAR`. To model a changing effect of age, keep
-`Age` and add `Age :LN(Days):` when `Days` is the time variable. Run the
-checks before adding time functions and without weights.
-
-**An association is not a cause.** The program finds the first. You argue
-the second.
-
-Every number is checked against CDC's code and against R. Where Sieben
-differs from Epi Info 7, the
-[list of differences](../README.md#where-results-differ-from-epi-info-7)
-gives both numbers and the reason.
-
-**To take the data to Excel,** choose **Data → Write (Export)** and **Excel
-file (.xlsx)**.
-
-### Read and write a command
-
-Each command window shows the command it writes. Read a few, and you will soon
-type your own. The language is Epi Info 7's, with additions.
-
-A command says what to do, then to which variables, then how:
-
-```
-KMSURVIVAL Days = Arm * Event (1)
-```
-
-| Part | Means |
-|---|---|
-| `KMSURVIVAL` | what to do: draw survival curves |
-| `Days` | the result you study: here, the time |
-| `= Arm` | what may explain it: here, the groups to compare |
-| `* Event (1)` | who had the event: here, those with the value 1 |
-
-Other models read the same way. `LOGISTIC ILL = VANILLA AGE` asks whether
-vanilla and age explain the illness.
-
-| Sign | Use it for | Example |
-|---|---|---|
-| `{ }` | a file | `READ {clinic.csv}` |
-| `" "` | words and names of groups | `SELECT Town = "North"` |
-| `[ ]` | a variable with a space or a sign in its name | `FREQ [Blood group]` |
-| `( )` | in a model or Table 1: this number is a code for groups | `REGRESS Weight = (Clinic)` |
-| `*` between two | a pair: in a model, whether they act together | `REGRESS Weight = Age Sex Age*Sex` |
-| `*` alone | everything | `LIST *` |
-| `*` inside `" "`, after `LIKE` | any letters, or none | `SELECT Town LIKE "North*"` |
-| `*` at the start of a line | a note to yourself; it does not run | `* Adults only` |
-| `NAME=value` | an option, at the end | `TABLES Milk Ill STRATAVAR=Sex` |
-| `END` | the end of `IF` or `RECODE` | |
-
-Write one command on a line. Capitals do not matter in commands and variable
-names. Order does: `DEFINE` a variable before you `ASSIGN` to it.
-
-#### Find a word inside a text: LIKE
-
-`=` wants the whole text. `LIKE` is content with a part of it. Put a `*` where
-any other letters may stand.
-
-| Write | It finds | Such as |
-|---|---|---|
-| `Column LIKE "Bev*"` | starts with Bev | Beverage Eat Yes |
-| `Column LIKE "*Yes"` | ends with Yes | Egg Salad Eat Yes |
-| `Column LIKE "*Salad*"` | has Salad anywhere | Egg Salad Eat No |
-| `Code LIKE "A?"` | A and one more letter or digit | A1, but not A12 |
-
-Capitals do not matter: `"*yes"` finds Yes too. The sign is `*`, not the `%`
-of SQL.
-
-Use it wherever a condition stands. To keep some records:
-
-```
-SELECT Town LIKE "North*"
-```
-
-To make groups from the words in a text:
-
-```
-DEFINE Food TEXTINPUT
-IF Column LIKE "Bev*" THEN
-  ASSIGN Food = "Beverage"
-ELSE
-  ASSIGN Food = "Egg salad"
-END
-```
-
-To make a Yes/No variable in one line, Yes when the text ends with Yes:
-
-```
-DEFINE Ate YN
-ASSIGN Ate = Column LIKE "*Yes"
-```
-
-**Look for empty texts first.** An empty text is not like anything, so here it
-becomes No, not missing. `SELECT Column = (.)` shows the empty ones.
-
-**If you share a program with someone who uses Epi Info 7,** leave out what
-Sieben added. Epi Info 7 does not know it. These are the main additions:
-
-| Added in Sieben | What it does |
-|---|---|
-| `TABLE1` `DESCRIBE` `TTEST` `CORRELATE` | tables and tests |
-| `CLEANNAMES` `CLEANTEXT` `CLEANDATE` `CLEANAGE` `DUPLICATES` `REMOVE EMPTY` | clean the data |
-| `RESHAPE` `KEEP` `DROP` `RENAME` `HIDE` `UNHIDE` | arrange the variables |
-| `NEAREST` `CLUSTERS` | distance, and cases close in place and time |
-| `GRAPHTYPE="Box Plot"` `GRAPHTYPE="Normal Q-Q"` | in `GRAPH`: two more graphs |
-| `TRIM` `PROPERCASE` `REPLACE` `DMY` `ADDMONTHS` | functions for text and dates |
-| `CHECKS=ON` | in `MEANS`, `TTEST`, `REGRESS`, `LOGISTIC` and `COXPH`: check what the test assumes |
-| `ORDER=ON` | in `RECODE`: keep the groups in your order |
-| `REF=` | in a model: the group to compare with |
-| `EXACT=ON` | in `TABLES`: exact results for large tables in layers |
-| `HEADER=` `SOURCE=` `FILL` `PROBLEMS=` | in `READ`: awkward files, and several files at once |
-| `ONCE` `UNIQUE` `FOUND=` | in `RELATE`: keys that repeat or do not match |
-
-The menus mark an added command **NEW**. The [command reference](commands.html)
-lists every addition. For the rest, it gives the page in CDC's user guide.
-
-## 9. Make a dashboard and a map
-
-A dashboard shows many results at once and follows the data as it grows.
-
-1. Click **Visual Dashboard**, then **Open data…**, and choose the project
-   or file.
-2. Click **Add card** and choose **Frequency**, **Epi curve**, **Table** or
-   another. Pick the variables.
-3. Drag a card by its title to move it, by its corner to resize it.
-4. To look at one district only, use the filter at the top. It applies to
-   every card.
-5. Click **Save** to keep the dashboard (the first time it asks where), or
-   **Save as web page** to share it.
-
-Tick **every 30 s** and it follows data entry live.
-
-**To map cases,** click **Create Maps**, then **Open data…**. If your records
-have latitude and longitude, the cases are on the map at once. To shade
-districts, choose **Shaded areas** and give a boundary file (`.shp`,
-`.geojson` or `.kml`) and the variable that names each area.
-
-- **Move and zoom:** drag the map, and turn the mouse wheel. A circle with a
-  number is that many cases; it splits as you go closer. **Whole map** goes
-  back.
-- **Read it:** point at an area or a case.
-- **Street map** puts streets under the cases. It needs the internet the
-  first time.
-- **See it grow:** under **Map settings**, choose a **Time field** such as the
-  date of onset, then press ▶ under the map.
-- **Save picture…** keeps the map as you see it, with its legend and scale,
-  for a report. **Save** keeps the map itself, to open again with new data.
-
-A map on a dashboard has a **Big map** button that does the same. For work
-that needs a full GIS, use QGIS or RustGIS (both free), and bring the areas
-back as a `.geojson` file.
-
-A map answers *where?* But dots show only the cases, the numerator, and the
-biggest town has the most cases of everything. To compare places you also
-need the people at risk, the denominator. Choose **Shaded areas**, and under
-**Shade by** choose **Rate per population**. The boundary file must hold the
-population of each area.
-
-A dot on a map can point to a house. Before you share a map, make sure
-nobody can be found on it.
-
-## 10. Plan a sample
-
-StatCalc answers questions that need no data file.
-
-How many people must you ask to estimate a coverage of about half, within 5
-points?
-
-1. Click **StatCalc**, then **Population survey**.
-2. Set the **Population size**, an **Expected frequency** of 50% and a
-   **Margin of error** of 5%.
-3. Read the 95% line: 384 for a large population.
-
-If you do not know what to expect, use 50%. It gives the largest sample. If
-you sample villages and then people within them, raise the **design
-effect**, because neighbours resemble each other. Add some for people who
-are out or refuse.
-
-The other tabs work out samples for cohort and case-control studies, 2×2
-tables, trends and matched pairs.
-
-## 11. Move from Epi Info 7
-
-Your files come with you, and the originals are never changed.
-
-| You have | Do this |
-|---|---|
-| A project (`.prj`, `.mdb`) to go on with | **Enter Data → Choose and import…** makes a copy to work in |
-| A project you only want to analyse | **Read data…** in Analysis opens it as it is |
-| A program (`.pgm`) | **Open program…**, then **Run all**. To send one back, see [Read and write a command](#read-and-write-a-command) |
-| A dashboard (`.cvs7`) or map (`.map7`) | **Open dashboard…** in the Dashboard |
-| A form template (`.xml`) | **Templates** in Create Forms |
-| A data package (`.edp7`) | **Share → Receive a data package (.edp7)…** in Enter |
-
-After opening a dashboard, read the message at the top. It names each gadget
-that has no card, and each card that counts differently from the gadget, such
-as one that was weighted.
-
-After an import, compare the number of records with Epi Info 7. Keep the
-old program until you have done one full round of work in the new one.
-
-Web surveys are left out. Sieben is a tool for one computer, or a few on one
-network. In place of the old Android app, use EpiInfoSieben Collect (section 5).
-
-## 12. When something goes wrong
-
-| What you see | What to do |
-|---|---|
-| The Mac says the app cannot be opened | See part 1. **Open Anyway** appears only after you have tried to open the app. |
-| Windows says it protected your PC | **More info**, then **Run anyway**. |
-| A record will not save | Click the message beside **Save**. It takes you to the field. |
-| The count is too small | A `SELECT` is still on. Type `SELECT` alone and run it. |
-| The count is too large | A combined file may sit among its own inputs, or a key repeats in **Relate**. Read the notes in Output. |
-| Dates are wrong or count as text | Set **Display → Typing dates**, and read the file again. The note under READ says what happened. |
-| A variable is not found | Check its spelling in **Variables**. After `READ`, variables you defined are gone. |
-| A run takes too long | Click **Stop**. Try the command on fewer records with `SELECT`. |
-| The window closed while you worked | Open it again. Enter and Analysis offer your unsaved work. |
-
-Still stuck?
-[Open an issue](https://github.com/jiraiya-hh/epi-info-sieben-rust-rebuild/issues).
-Say what you did, what you expected and what happened. Give the version
-from **Help → About**. Issues are public: never attach real patient data.
-
-## 13. Quick reference
-
-**Keys**
-
-| Key (use ⌘ on a Mac) | Where | Does |
-|---|---|---|
-| Tab | Enter | next question |
-| Ctrl+S | Enter | save |
-| Ctrl+N | Enter | new record |
-| Ctrl+F | Enter | find |
-| Page Up, Page Down | Enter | previous, next record |
-| Ctrl+D | Form Designer | copy the question |
-| Ctrl+Z, Ctrl+Y | Form Designer | undo, redo |
-| Ctrl+O | Analysis | read data |
-| Ctrl+Enter | Analysis | run all |
-
-**Signs in conditions**
-
-| Write | Means |
-|---|---|
-| `(+)` | Yes |
-| `(-)` | No |
-| `(.)` | missing |
-| `<>` | not equal |
-| `[GPS Lat]` | a name with a space or a sign in it |
-| `AND` `OR` `NOT` | combine conditions |
-
-**Words**
-
-| Word | Means |
-|---|---|
-| Project | one file with your forms and records |
-| Form | a set of questions; it becomes a table |
-| Field, variable | one question in Enter, one column in Analysis |
-| Record | one person, visit or household; one row |
-| Program | a saved list of commands (`.pgm`) |
-| Check code | rules that run while you type |
-
-**Words of an outbreak** (pages in [Gordis](#sources))
-
-| Word | Means |
-|---|---|
-| Attack rate | the ill, divided by everyone at risk (p. 32) |
-| Food-specific attack rate | the attack rate among those who ate that food (p. 32) |
-| Common-vehicle outbreak | the cases share one contaminated source (p. 26) |
-| Epidemic curve | a graph of when each case began (p. 30) |
-| Incubation period | the time from infection to the first symptoms (p. 29) |
-| Primary case | someone who fell ill from the source itself (p. 33) |
-| Secondary case | someone who caught it from a primary case (p. 33) |
-| Secondary attack rate | the attack rate among susceptible people exposed only to a primary case (p. 33) |
-| Cross-tabulation | the attack rates for two exposures, seen together (pp. 39–40) |
-
-**Read more**
-
-- [Guide](../apps/launcher/src/guide.html): every tool, feature by feature
-- [Command reference](commands.html): every command, with an example
-- [Analysis explained](analysis-explained.md): what each statistic means
-- [Coming from R](coming-from-r.md): commands beside their R functions
-
-### Sources
-
-The outbreak words in this manual follow:
-
-> Celentano DD, Szklo M, Farag YMK. *Gordis Epidemiology*. 7th ed.
-> Philadelphia: Elsevier; 2025. Chapter 2, The Dynamics of Disease
-> Transmission, pp. 26–40. ISBN 978-0-323-87775-6.
-
-The explanations are in our own words, and any mistake in them is ours. The
-authors and publisher have not reviewed or endorsed Epi Info Sieben. The
-Oswego data come from CDC's Epi Info 7 sample project; the results are our
-own, checked in R.

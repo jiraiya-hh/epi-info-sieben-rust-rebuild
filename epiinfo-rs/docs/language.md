@@ -15,7 +15,8 @@ every option, see the [command reference](commands.html).
 [Values](#4-the-kinds-of-values) · [Logic](#5-logic) ·
 [Make variables](#6-make-variables) · [Functions](#7-functions) ·
 [All commands](#8-all-the-commands) · [A whole program](#9-a-whole-program) ·
-[When it goes wrong](#10-when-it-goes-wrong)
+[Send a program to Epi Info 7](#10-send-a-program-to-epi-info-7) ·
+[When it goes wrong](#11-when-it-goes-wrong)
 
 The examples use six made-up people, in [people.csv](manual/people.csv):
 
@@ -77,6 +78,9 @@ Survival adds who had the event. The number in brackets is the code for yes:
 KMSURVIVAL Days = Arm * Event (1)
 ```
 
+Here `Days` is the time. Compare the groups in `Arm`. The curve counts an
+event when `Event` is 1.
+
 Write one command on a line. Capitals do not matter in commands or in the
 names of variables: `freq ill` is `FREQ Ill`.
 
@@ -86,13 +90,16 @@ names of variables: `freq ill` is `FREQ Ill`.
 |---|---|---|
 | `{ }` | a file | `READ {people.csv}` |
 | `" "` | a text | `SELECT Town = "South Bay"` |
-| `[ ]` | a name with a space in it | `FREQ [Blood group]` |
+| `[ ]` | a name with a space or a sign in it | `FREQ [Blood group]` |
 | `( )` | what to work out first | `SELECT (Age < 15 OR Age > 60) AND Ill = (+)` |
+| `( )` around a code | count groups in Table 1 or compare groups in a model | `REGRESS Weight = (Clinic)` |
 | `(+)` `(-)` `(.)` | yes, no, missing | `SELECT Ill = (+)` |
 | `*` alone | everything | `LIST *` |
-| `*` between two | in a graph: by; in a model: do they act together? | `GRAPH Onset * Sex` |
+| `*` between two | in a graph: by; in a model: do they act together? | `GRAPH Onset * Sex` or `REGRESS Weight = Age Sex Age*Sex` |
 | `*` in a text after `LIKE` | any letters, or none | `SELECT Town LIKE "North*"` |
 | `*` first on a line | a note; it does not run | `* Women only` |
+| `NAME=value` | an option at the end | `TABLES Milk Ill STRATAVAR=Sex` |
+| `END` | finish an `IF` or a `RECODE` | |
 
 A space ends a name. If a heading in your file is `Blood group`, `FREQ Blood
 group` asks for two variables, and Sieben finds neither. Write `[Blood group]`.
@@ -228,6 +235,42 @@ either.
 | `SELECT Town = "North"` | none |
 | `SELECT Town LIKE "North*"` | 1, 2, 5 |
 | `SELECT Town LIKE "*Bay"` | 3, 4 |
+
+Use `*` for any number of letters, even none. SQL uses `%` here.
+Use `?` for one character. For example, in a file of food questions
+you can search the headings after turning them into a variable called `Column`.
+
+| Write | It finds | Such as |
+|---|---|---|
+| `Column LIKE "Bev*"` | starts with Bev | Beverage Eat Yes |
+| `Column LIKE "*Yes"` | ends with Yes | Egg Salad Eat Yes |
+| `Column LIKE "*Salad*"` | has Salad anywhere | Egg Salad Eat No |
+| `Code LIKE "A?"` | A and one more letter or digit | A1, but not A12 |
+
+You can use `LIKE` wherever a condition goes. Check for empty text first
+with `SELECT Column = (.)`, then run `SELECT` alone to bring everyone back.
+An empty text fails the test. It would go to the `ELSE` group below.
+
+If every entry is either a beverage or egg salad, group the answers like this.
+
+```
+DEFINE Food TEXTINPUT
+IF Column LIKE "Bev*" THEN
+  ASSIGN Food = "Beverage"
+ELSE
+  ASSIGN Food = "Egg salad"
+END
+```
+
+To record whether the text ends with Yes, use the condition in `ASSIGN`.
+
+```
+DEFINE Ate YN
+ASSIGN Ate = Column LIKE "*Yes"
+```
+
+Here an empty text becomes No. To leave it missing, check for a gap
+first as in [IF](#if-decide).
 
 **One `SELECT` adds to the last.**
 
@@ -421,6 +464,20 @@ for lines left out here; sections 5 and 6 show them whole.
 | `TTEST Before After` **+** | did the same people change? |
 | `CORRELATE Age Weight` **+** | do two numbers move together? |
 
+### When a number is a code
+
+If 1 means Drug A, an average of treatment codes tells you nothing.
+`TABLE1 (Regimen)` counts each code. Give the codes names with
+**Variables → Recode**. In `RECODE`, `ORDER=ON` **+** keeps text groups
+in the order of your rules.
+
+In a model, put a group variable in brackets. To compare each region
+with East, choose **Compare with** and pick East. The option is `REF=` **+**.
+
+```
+REGRESS Score = (Region, REF="East")
+```
+
 ### Models
 
 | Write | It answers |
@@ -483,7 +540,29 @@ TABLES VANILLA ILL STRATAVAR=AgeBand
 It is a good shape for any program: open, look, choose, make, answer. The notes
 say **why**. In six months you will thank yourself for them.
 
-## 10. When it goes wrong
+## 10. Send a program to Epi Info 7
+
+Leave these additions out of a program that must run in Epi Info 7.
+
+| Added in Sieben | What it does |
+|---|---|
+| `TABLE1` `DESCRIBE` `TTEST` `CORRELATE` | tables and tests |
+| `CLEANNAMES` `CLEANTEXT` `CLEANDATE` `CLEANAGE` `DUPLICATES` `REMOVE EMPTY` | clean the data |
+| `RESHAPE` `KEEP` `DROP` `RENAME` `HIDE` `UNHIDE` | arrange the variables |
+| `NEAREST` `CLUSTERS` | distance, and cases close in place and time |
+| `GRAPHTYPE="Box Plot"` `GRAPHTYPE="Normal Q-Q"` | in `GRAPH`: two more graphs |
+| `TRIM` `PROPERCASE` `REPLACE` `DMY` `ADDMONTHS` | functions for text and dates |
+| `CHECKS=ON` | in `MEANS`, `TTEST`, `REGRESS`, `LOGISTIC` and `COXPH`: check what the test assumes |
+| `ORDER=ON` | in `RECODE`: keep the groups in your order |
+| `REF=` | in a model: the group to compare with |
+| `EXACT=ON` | in `TABLES`: exact results for large tables in layers |
+| `HEADER=` `SOURCE=` `FILL` `PROBLEMS=` | in `READ`: awkward files, and several files at once |
+| `ONCE` `UNIQUE` `FOUND=` | in `RELATE`: keys that repeat or do not match |
+
+The menus mark an added command **NEW**. The [command reference](commands.html)
+lists every addition. For the rest, it gives the page in CDC's user guide.
+
+## 11. When it goes wrong
 
 Sieben stops at the first mistake, and names the line. What ran before it is
 still there.

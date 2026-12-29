@@ -61,13 +61,17 @@ pub fn guide_items(ui: &mut egui::Ui) -> Option<String> {
 
 const GUIDE: &str = include_str!("../../../apps/launcher/src/guide.html");
 const COMMANDS: &str = include_str!("../../../docs/commands.html");
-/// Made from docs/manual.md by docs/build-pages.sh, with its practice files.
+/// Made from docs/manual.md by docs/build-pages.sh.
 const MANUAL: &str = include_str!("../../../docs/manual.html");
-const PRACTICE: [(&str, &str); 4] = [
+/// The Epi Info language: the manual links to it.
+const LANGUAGE: &str = include_str!("../../../docs/language.html");
+/// The practice files of the manual and of the language page.
+const PRACTICE: [(&str, &str); 5] = [
 	("oswego.csv", include_str!("../../../docs/manual/oswego.csv")),
 	("linelist.csv", include_str!("../../../docs/manual/linelist.csv")),
 	("villages.csv", include_str!("../../../docs/manual/villages.csv")),
 	("stock.csv", include_str!("../../../docs/manual/stock.csv")),
+	("people.csv", include_str!("../../../docs/manual/people.csv")),
 ];
 
 /// The guide's pictures; the manual carries its own. Drawn by make.py there.
@@ -78,14 +82,15 @@ const PICTURES: [(&str, &str); 4] = [
 	("key.svg", include_str!("../../../docs/pictures/key.svg")),
 ];
 
-/// Write the manual with its practice files, the guide and the command
-/// reference beside each other, so the links between them work offline.
+/// Write the manual with its practice files, the language page, the guide and
+/// the command reference beside each other, so the links between them work offline.
 fn write_guides(dir: &std::path::Path) -> std::io::Result<()> {
 	std::fs::create_dir_all(dir)?;
 	let guide = GUIDE.replace("../../../docs/", "");
 	std::fs::write(dir.join("commands.html"), COMMANDS)?;
 	std::fs::write(dir.join("guide.html"), guide)?;
 	std::fs::write(dir.join("manual.html"), MANUAL)?;
+	std::fs::write(dir.join("language.html"), LANGUAGE)?;
 	let pictures = dir.join("pictures");
 	std::fs::create_dir_all(&pictures)?;
 	PICTURES.iter().try_for_each(|(name, text)| std::fs::write(pictures.join(name), text))?;
@@ -301,7 +306,7 @@ mod tests {
 	fn help_pages_link_to_each_other_offline() {
 		let dir = std::env::temp_dir().join(format!("sieben-help-{}", std::process::id()));
 		super::write_guides(&dir).unwrap();
-		for page in ["manual.html", "guide.html", "commands.html"] {
+		for page in ["manual.html", "language.html", "guide.html", "commands.html"] {
 			let text = std::fs::read_to_string(dir.join(page)).unwrap();
 			let named = ["href=\"", "src=\""].map(|mark| text.split(mark).skip(1));
 			for link in named.into_iter().flatten().filter_map(|t| t.split('"').next())

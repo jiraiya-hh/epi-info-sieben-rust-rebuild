@@ -218,8 +218,9 @@ record. You can close Enter and turn off the computer.
 
 ### iPhone, iPad, or any browser
 
-There is no app to install. Scan the same code with the camera and open the
-link. The form is a web page that the base computer gives.
+The browser page is on trial. Try it with made-up records first. Scan the
+same code with the camera and open the link. The base supplies the form.
+There is no app to install.
 
 Fill it in, press **Send**, and wait for **The base has it**. Send each record
 before you close the page: the device keeps no copy. The device must stay on the

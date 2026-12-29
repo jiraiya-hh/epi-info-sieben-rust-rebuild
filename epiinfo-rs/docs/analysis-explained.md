@@ -173,9 +173,38 @@ the other file replace yours for the matching records. Where the ID needs
 two columns (village and household number), join them with AND:
 `MERGE {visits.csv} Village::Village AND HH::HH`.
 
-**MERGE or RELATE?** MERGE when the other file has at most one row per ID
-(one lab result per case). RELATE when it has many (several visits per
-patient), so each patient is not copied once per visit.
+### How many rows will a link give me?
+
+Use `MERGE` to update records when the other file has at most one row per
+ID. Use `RELATE` to see the results beside each patient without changing
+either file. Count patients first. A patient with two tests appears twice
+in the linked table. A patient with no test stays once with a missing result.
+`MATCHING` leaves patients without a match out.
+
+If a house number is unique only within a village, match both columns
+with `RELATE {houses.csv} Village::Village AND House::House`.
+
+Suppose the village list has a row per hamlet, but you need just the
+village population for each patient. This example needs two files with
+`VillageID`. The manual's practice files use village names instead.
+
+```
+READ {patients.csv}
+RELATE {villages.csv} VillageID::VillageID ONCE FOUND=Covered
+```
+
+- `ONCE` links each patient row once. It leaves out fields that differ
+  between rows for the same village. Check that the population really
+  is the village total before using it.
+- If you expect just one row per village, use `UNIQUE` instead. It stops
+  if a key repeats in the other file.
+- `FOUND=Covered` makes `Covered` Yes if the village was on the list
+  and No otherwise.
+
+Output lists unmatched keys from the patient file, most frequent first,
+and keys from the other file that no patient has. When linking by village
+name, look for the same place spelt two ways. Check the source, correct
+the spelling with **Clean → Clean text** and link again.
 
 ## 5. Save and report
 
@@ -259,6 +288,40 @@ The outcome goes on the left of `=`. In Oswego, vanilla ice cream keeps an
 odds ratio of 22.5 after adjusting for age. REGRESS runs on the
 BabyBloodPressure form; KMSURVIVAL and COXPH on LEUKEM2, where placebo
 patients relapse 4.5 times as fast as those on 6-MP.
+
+### Can I trust this comparison?
+
+Tick **Check the assumptions** or add `CHECKS=ON`. Look at the plots first,
+then at the tests. Output suggests what to use if an assumption looks wrong.
+A large p-value does not prove that it holds.
+
+**Comparing averages.** To compare weight across clinics, run
+`MEANS Weight Clinic CHECKS=ON`. Check how much the weights vary within
+each clinic before you read the t-test or ANOVA.
+
+**Linear regression.** To allow for age, run
+`REGRESS Weight = Age (Clinic) CHECKS=ON`. Look at the six plots for
+patterns in the errors and for records that pull the fitted line towards
+them. Check whether the slope for age is the same in each clinic before
+you use the adjusted means. If the slopes differ, the difference between
+clinics depends on the age you choose.
+
+**Logistic regression.** For example, `LOGISTIC Ill = Age Clinic CHECKS=ON`.
+
+For ordinary logistic regression, check that there are enough events and
+that no predictor splits the outcomes perfectly. Look for curves, predictors
+that overlap and records that pull the fit. The two plots show average errors
+and how much each record matters. Hosmer–Lemeshow checks how well the
+probabilities fit. The area under the ROC curve shows how well the model
+tells the outcomes apart. These checks need a model without matching or weights.
+
+**Cox regression.** For example, `COXPH Days = Age Arm * Event (1) CHECKS=ON`.
+
+Look for a change in each effect over time. A small
+p-value or a slope in the red line suggests a change. If the variable is
+not the exposure, try `STRATAVAR`. To model a changing effect of age, keep
+`Age` and add `Age :LN(Days):` when `Days` is the time variable. Run the
+checks before adding time functions and without weights.
 
 ## 9. Graphs and maps
 
@@ -351,6 +414,12 @@ MAP POINTS Latitude Longitude
 ```
 
 Add `* Variable` to colour the points by group: `MAP POINTS Latitude Longitude * Deceased`.
+
+### When you need more than the dashboard map
+
+Click **Big map** on a dashboard map to work with it in detail. For a full
+geographic information system, use QGIS or RustGIS (both free) and bring
+the areas back as a `.geojson` file.
 
 ## Where to go next
 
