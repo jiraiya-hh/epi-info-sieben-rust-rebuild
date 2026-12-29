@@ -280,11 +280,36 @@ fn correlations(o: &mut String, r: &RegressResult, confidence: f64) {
 	}
 }
 
+pub(crate) fn singleton_note(group: &str) -> String {
+	format!("\n  Note: Each group has only one record. Is {group} an ID?\n  \
+		 Choose the variable that names the groups, such as which treatment people had.\n")
+}
+
+/// Zero weights remove rows in Kaplan-Meier but only remove their weight in Cox.
+pub fn event_weight_note(status: &str, weight: Option<&str>, cox: bool) -> Option<String> {
+	if !weight?.eq_ignore_ascii_case(status) {
+		return None;
+	}
+	let zero = if cox {
+		"Records with 0 have no weight in the fit."
+	} else {
+		"Records with 0 are left out."
+	};
+	Some(format!("\n  Note: {status} is both the event and the weight. {zero}\n  \
+		 If 0 means censored and 1 means the event, no censored records count.\n  \
+		 Take the weight away unless you mean it.\n"))
+}
+
 /// KMSURVIVAL output: a survival table per group, median survival, then the
 /// log-rank and Wilcoxon tests.
 pub fn kmsurvival(r: &KmResult, confidence: f64) -> String {
 	let mut o = String::new();
 	let pct = format!("{:.0}%", confidence * 100.0);
+	if let Some(group) = &r.group {
+		if r.groups.len() >= 3 && r.groups.iter().all(|(_, curve)| curve.n == 1.0) {
+			o.push_str(&singleton_note(group));
+		}
+	}
 	let by = r.group.as_deref().map(|g| format!(" by {g}")).unwrap_or_default();
 	writeln!(o, "\n  Kaplan-Meier Survival: {}{by}", r.time).unwrap();
 	let f = |v: f64| if v.is_nan() { "-".to_string() } else { format!("{v:.4}") };

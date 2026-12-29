@@ -542,6 +542,9 @@ impl Session {
 		if let Some(n) = weight_note(before, weight, cur.rows()) {
 			self.say(n);
 		}
+		if let Some(note) = report::event_weight_note(status, weight.as_deref(), false) {
+			self.say(note);
+		}
 		let r = crate::kmsurvival(&cur, time, Some(group), status, failure, 0.95)
 			.map_err(|e| fail(e.to_string()))?;
 		self.say(report::kmsurvival(&r, 0.95));
@@ -572,18 +575,18 @@ impl Session {
 		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
-		let r = crate::coxph_extended(
+		let r = crate::coxph::coxph_with_notes(
 			&cur,
 			time,
 			terms,
 			time_fns,
-			status,
-			failure,
+			(status, failure),
 			crate::CoxOptions {
 				strata,
 				weight: weight.as_deref(),
 				confidence: *confidence,
 			},
+			|note| self.say(note),
 		)
 		.map_err(|e| fail(e.to_string()))?;
 		if time_fns.iter().any(Option::is_some) {

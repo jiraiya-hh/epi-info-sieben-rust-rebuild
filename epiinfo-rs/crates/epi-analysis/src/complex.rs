@@ -7,7 +7,7 @@
 //! stratum or the weight, or with a weight ≤ 0, are left out of the design;
 //! records missing an analysis variable are left out of that analysis.
 
-use crate::values::{key, yes_first, Key};
+use crate::values::{key, Key, TableAxis};
 use epi_data::{ColumnData, Dataset};
 use epi_stats::survey::{
 	freq, mean, mean_difference, two_by_two, Design, Estimate, FreqRow, TwoByTwoSurvey,
@@ -118,31 +118,27 @@ fn build(data: &Dataset, spec: &SurveySpec) -> Result<Built, SurveyError> {
 
 /// Levels of a variable over `rows`, in Epi Info order (Yes first for
 /// yes/no and 0/1), with labels; and each row's level.
-fn levels(
-	c: &epi_data::Column,
-	rows: &[usize],
-	ordered: bool,
-) -> (Vec<String>, Vec<Option<usize>>) {
+fn levels(axis: TableAxis<'_>, rows: &[usize], ordered: bool) -> (Vec<String>, Vec<Option<usize>>) {
 	let mut lv: Vec<(Key, usize)> = Vec::new();
 	for &i in rows {
-		let k = key(&c.data, i);
+		let k = axis.key(i);
 		if k != Key::Missing && !lv.iter().any(|(l, _)| *l == k) {
 			lv.push((k, i));
 		}
 	}
 	if ordered {
-		lv.sort_by(|a, b| crate::values::compare(c, &a.0, &b.0));
+		lv.sort_by(|a, b| crate::values::compare(axis.column, &a.0, &b.0));
 	} else {
 		lv.sort_by(|a, b| a.0.cmp(&b.0));
 	}
-	if yes_first(&c.data) {
+	if axis.reverse(true) {
 		lv.reverse();
 	}
 	let of = rows.iter().map(|&i| {
-		let k = key(&c.data, i);
+		let k = axis.key(i);
 		lv.iter().position(|(l, _)| *l == k)
 	});
-	(lv.iter().map(|(_, r)| c.label(*r).unwrap_or_default()).collect(), of.collect())
+	(lv.iter().map(|(_, r)| axis.label(*r)).collect(), of.collect())
 }
 
 /// Facts about the design shown with every result.
@@ -188,7 +184,7 @@ pub fn cs_freq(
 ) -> Result<CsFreq, SurveyError> {
 	let c = data.column(var).ok_or_else(|| SurveyError::NoSuchVariable(var.into()))?;
 	let b = build(data, spec)?;
-	let (labels, cat) = levels(c, &b.rows, true);
+	let (labels, cat) = levels(TableAxis::stored(c), &b.rows, true);
 	let all = vec![true; b.rows.len()];
 	let rows = freq(&cat, labels.len(), &all, &b.design(), confidence);
 	Ok(CsFreq {
@@ -229,15 +225,16 @@ pub fn cs_tables(
 	let oc = data.column(outcome).ok_or_else(|| SurveyError::NoSuchVariable(outcome.into()))?;
 	let b = build(data, spec)?;
 	let d = b.design();
-	let mut exposure_levels = levels(ec, &b.rows, true);
-	let mut outcome_levels = levels(oc, &b.rows, true);
+	let (exposure_axis, outcome_axis) = (TableAxis::new(ec), TableAxis::new(oc));
+	let mut exposure_levels = levels(exposure_axis, &b.rows, true);
+	let mut outcome_levels = levels(outcome_axis, &b.rows, true);
 	// As in TABLES, keep the direction of risk comparisons.
 	if exposure_levels.0.len() == 2
 		&& outcome_levels.0.len() == 2
 		&& (ec.text_order.is_some() || oc.text_order.is_some())
 	{
-		exposure_levels = levels(ec, &b.rows, false);
-		outcome_levels = levels(oc, &b.rows, false);
+		exposure_levels = levels(exposure_axis, &b.rows, false);
+		outcome_levels = levels(outcome_axis, &b.rows, false);
 	}
 	let (elabels, ex) = exposure_levels;
 	let (olabels, out) = outcome_levels;
@@ -335,7 +332,7 @@ pub fn cs_means(
 			let bc = data
 				.column(bn)
 				.ok_or_else(|| SurveyError::NoSuchVariable(bn.into()))?;
-			let (labels, g) = levels(bc, &b.rows, true);
+			let (labels, g) = levels(TableAxis::stored(bc), &b.rows, true);
 			let ok: Vec<bool> =
 				(0..y.len()).map(|r| has_y[r] && g[r].is_some()).collect();
 			let doms: Vec<Vec<bool>> = (0..labels.len())

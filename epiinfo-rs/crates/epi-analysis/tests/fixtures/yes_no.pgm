@@ -1,0 +1,13 @@
+READ {yes_no.csv}
+RENAME Ate TO Food
+RENAME Ill TO Sick
+RECODE Food TO Ate
+ (+) = "Yes"
+ (-) = "No"
+END
+RECODE Sick TO Ill
+ (+) = "Yes"
+ (-) = "No"
+END
+SET PERCENTS=OFF
+TABLES Ate Ill

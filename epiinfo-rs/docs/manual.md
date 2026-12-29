@@ -784,6 +784,9 @@ ratio*. A ratio of 1 means no difference. Read the interval before the
 p-value: it shows how large or small the effect could be. If a cell is
 small, Sieben tells you to use the exact results.
 
+In 2×2 tables, Sieben now puts text Yes before No unless you set the order,
+so an old program can give a risk or odds ratio in the opposite direction.
+
 **Check what a test assumes.** A t-test, an ANOVA and a regression each assume
 something about the data. Add `CHECKS=ON`, or tick **Check the assumptions** in
 the window:

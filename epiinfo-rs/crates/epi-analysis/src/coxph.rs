@@ -85,7 +85,23 @@ pub fn coxph_extended(
 	failure: &str,
 	options: CoxOptions<'_>,
 ) -> Result<CoxResult, ModelError> {
+	coxph_with_notes(data, time, terms, time_fns, (status, failure), options, |_| {})
+}
+
+/// Report singleton strata before fitting, even if the fit then fails.
+pub fn coxph_with_notes(
+	data: &epi_data::Dataset,
+	time: &str,
+	terms: &[TermSpec],
+	time_fns: &[Option<TimeFunction>],
+	(status, failure): (&str, &str),
+	options: CoxOptions<'_>,
+	mut note: impl FnMut(String),
+) -> Result<CoxResult, ModelError> {
 	let CoxOptions { strata, weight, confidence } = options;
+	if let Some(text) = crate::report::event_weight_note(status, weight, true) {
+		note(text);
+	}
 	let mut extra: Vec<&str> = vec![status];
 	extra.extend(strata.iter().map(String::as_str));
 	extra.extend(weight);
@@ -104,18 +120,7 @@ pub fn coxph_extended(
 	}
 	let cols: Vec<&epi_data::Column> =
 		strata.iter().map(|s| data.column(s).expect("checked by design")).collect();
-	let idx: Option<Vec<usize>> = (!cols.is_empty()).then(|| {
-		let mut seen: Vec<Vec<Key>> = Vec::new();
-		d.rows.iter()
-			.map(|&i| {
-				let k: Vec<Key> = cols.iter().map(|c| key(&c.data, i)).collect();
-				seen.iter().position(|s| *s == k).unwrap_or_else(|| {
-					seen.push(k);
-					seen.len() - 1
-				})
-			})
-			.collect()
-	});
+	let idx = strata_indices(&cols, &d.rows, note);
 	let mut names = d.names.clone();
 	let gtab = time_function_table(&tc.name, &t, &ev, &d.term_of, time_fns, &mut names)?;
 	let g = gtab.as_ref().map(|tab| {
@@ -147,6 +152,40 @@ pub fn coxph_extended(
 		failures,
 		missing: d.missing,
 	})
+}
+
+fn strata_indices(
+	cols: &[&epi_data::Column],
+	rows: &[usize],
+	mut note: impl FnMut(String),
+) -> Option<Vec<usize>> {
+	if cols.is_empty() {
+		return None;
+	}
+	let mut seen: Vec<Vec<Key>> = Vec::new();
+	let indices = rows
+		.iter()
+		.map(|&i| {
+			let k: Vec<Key> = cols.iter().map(|c| key(&c.data, i)).collect();
+			seen.iter().position(|s| *s == k).unwrap_or_else(|| {
+				seen.push(k);
+				seen.len() - 1
+			})
+		})
+		.collect();
+	if seen.len() >= 3 && seen.len() == rows.len() {
+		if let [col] = cols {
+			note(crate::report::singleton_note(&col.name));
+		} else {
+			let names = cols.iter().map(|c| c.name.as_str()).collect::<Vec<_>>();
+			note(format!(
+				"\n  Note: Each group defined by {} has only one record.\n  \
+				 Check the variables that name the groups.\n",
+				names.join(", ")
+			));
+		}
+	}
+	Some(indices)
 }
 
 /// A failure time and each design column's multiplier at that time.

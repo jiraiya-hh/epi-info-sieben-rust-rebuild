@@ -516,6 +516,10 @@ fn km_cmd(args: &[String]) -> ExitCode {
 			return ExitCode::from(1);
 		}
 	};
+	let weight = COUNT_WEIGHT.get().map(String::as_str);
+	if let Some(note) = report::event_weight_note(status, weight, false) {
+		print!("{note}");
+	}
 	match epi_analysis::kmsurvival(&data, time, by.as_deref(), status, failure, 0.95) {
 		Ok(r) => {
 			print!("{}", report::kmsurvival(&r, 0.95));
@@ -567,17 +571,18 @@ fn cox_cmd(args: &[String]) -> ExitCode {
 			return ExitCode::from(1);
 		}
 	};
-	match epi_analysis::coxph_weighted(
+	match epi_analysis::coxph::coxph_with_notes(
 		&data,
 		time,
 		&terms,
-		status,
-		failure,
+		&[],
+		(status, failure),
 		epi_analysis::CoxOptions {
 			strata: &strata,
 			weight: weight.as_deref(),
 			confidence: conf,
 		},
+		|note| print!("{note}"),
 	) {
 		Ok(r) => {
 			print!("{}", report::coxph(&r, conf));

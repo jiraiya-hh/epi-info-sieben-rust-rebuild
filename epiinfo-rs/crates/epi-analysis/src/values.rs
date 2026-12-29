@@ -60,3 +60,61 @@ pub(crate) fn yes_first(data: &ColumnData) -> bool {
 		_ => false,
 	}
 }
+
+/// TABLES counts different spellings of Yes and No together only when the
+/// whole column uses those two words. Other commands keep the stored keys.
+#[derive(Clone, Copy)]
+pub(crate) struct TableAxis<'a> {
+	pub column: &'a epi_data::Column,
+	words: Option<&'a [Option<String>]>,
+}
+
+fn answer(text: &str) -> Option<bool> {
+	let word = text.trim();
+	if word.eq_ignore_ascii_case("yes") {
+		Some(true)
+	} else if word.eq_ignore_ascii_case("no") {
+		Some(false)
+	} else {
+		None
+	}
+}
+
+impl<'a> TableAxis<'a> {
+	pub fn stored(column: &'a epi_data::Column) -> Self {
+		Self { column, words: None }
+	}
+
+	pub fn new(column: &'a epi_data::Column) -> Self {
+		let ColumnData::Text(v) = &column.data else { return Self::stored(column) };
+		let words = v.iter().flatten().all(|s| answer(s).is_some()).then_some(v.as_slice());
+		Self { column, words }
+	}
+
+	pub fn key(self, i: usize) -> Key {
+		let Some(words) = self.words else { return key(&self.column.data, i) };
+		match words[i].as_deref().and_then(answer) {
+			Some(true) => Key::Num(1.0),
+			Some(false) => Key::Num(0.0),
+			None => Key::Missing,
+		}
+	}
+
+	pub fn label(self, i: usize) -> String {
+		if self.words.is_some() && self.column.labels.is_none() {
+			return if self.key(i) == Key::Num(1.0) { "Yes" } else { "No" }.into();
+		}
+		self.column.label(i).unwrap_or_default()
+	}
+
+	/// Ascending puts No first. A rule order for text answers takes priority.
+	pub fn reverse(self, binary_first: bool) -> bool {
+		if self.words.is_none() {
+			return binary_first && yes_first(&self.column.data);
+		}
+		if let Some(order) = &self.column.text_order {
+			return order.iter().find_map(|s| answer(s)).unwrap_or(false);
+		}
+		binary_first
+	}
+}

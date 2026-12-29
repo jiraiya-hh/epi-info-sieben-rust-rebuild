@@ -259,3 +259,30 @@ fn the_heading_row_is_kept() {
 	assert!(d.to_program().contains("READ {a.csv} HEADER=2\n"), "{}", d.to_program());
 	assert_eq!(d.run(dir.path()).unwrap().total, 2);
 }
+
+#[test]
+fn table_card_with_text_answers_matches_the_cli_table() {
+	let dir = tests_dir().join("fixtures");
+	let data = epi_data::open(&dir.join("yes_no.csv"), None).unwrap();
+	let mut table = epi_analysis::crosstab(&data, "Ate", "Ill", None).unwrap();
+	table.exposure = "Food".into();
+	table.outcome = "Sick".into();
+	let text = |name: &str, expr: &str| Recode {
+		name: name.into(),
+		how: How::Expression,
+		expr: expr.into(),
+		numeric: false,
+		..Default::default()
+	};
+	let dash = Dashboard {
+		source: "yes_no.csv".into(),
+		recodes: vec![text("Food", "Ate"), text("Sick", "Ill")],
+		cards: vec![Card { a: "Food".into(), b: "Sick".into(), ..Card::new(Kind::Table) }],
+		..Default::default()
+	};
+	let result = dash.run(&dir).unwrap();
+	assert_eq!(result.recode_errors, [None, None]);
+	let show = epi_analysis::report::Show { percents: true, ..Default::default() };
+	let expected = epi_analysis::report::crosstab_with(&table, show);
+	assert_eq!(result.cards[0].text, expected.trim_matches('\n'));
+}

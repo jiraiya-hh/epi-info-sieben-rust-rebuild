@@ -8,7 +8,7 @@
 //! variable is ordered Yes first, so cell a = exposed with the outcome;
 //! otherwise values are in ascending order. Value labels are shown.
 
-use crate::values::{key, yes_first, Key};
+use crate::values::{key, Key, TableAxis};
 use epi_data::Dataset;
 use epi_stats::cancel;
 use epi_stats::mxn::{fisher, pearson, FisherResult, PearsonResult};
@@ -56,19 +56,18 @@ impl std::fmt::Display for TablesError {
 impl std::error::Error for TablesError {}
 
 /// Distinct values of a column among `rows`, in table order, with labels.
-fn levels(data: &Dataset, var: &str, rows: &[usize]) -> Vec<(Key, String)> {
-	let col = data.column(var).expect("checked");
+fn levels(axis: TableAxis<'_>, rows: &[usize]) -> Levels {
 	let mut out: Vec<(Key, String)> = Vec::new();
 	for (n, &i) in rows.iter().enumerate() {
 		if cancel::checkpoint(n) {
 			break;
 		}
-		let k = key(&col.data, i);
+		let k = axis.key(i);
 		if !out.iter().any(|(o, _)| *o == k) {
-			out.push((k, col.label(i).unwrap_or_default()));
+			out.push((k, axis.label(i)));
 		}
 	}
-	out.sort_by(|a, b| crate::values::compare(col, &a.0, &b.0));
+	out.sort_by(|a, b| crate::values::compare(axis.column, &a.0, &b.0));
 	out
 }
 
@@ -83,8 +82,10 @@ pub fn crosstab(
 	let all: Vec<usize> = (0..data.rows()).collect();
 	let rows = rows.unwrap_or(&all);
 	let complete = complete_rows(data, exposure, outcome, rows)?;
-	let (e, o) = table_levels(data, exposure, outcome, &complete);
-	Ok(count(data, exposure, outcome, &complete, (rows.len() - complete.len()) as u64, &e, &o))
+	let ex = TableAxis::new(data.column(exposure).expect("checked"));
+	let out = TableAxis::new(data.column(outcome).expect("checked"));
+	let (e, o) = table_levels(ex, out, &complete);
+	Ok(count(ex, out, &complete, (rows.len() - complete.len()) as u64, &e, &o))
 }
 
 /// Records in `rows` with both variables present.
@@ -112,46 +113,38 @@ fn complete_rows(
 type Levels = Vec<(Key, String)>;
 
 /// Row and column values in table order: Yes first only when the table is 2 x 2.
-fn table_levels(
-	data: &Dataset,
-	exposure: &str,
-	outcome: &str,
-	complete: &[usize],
-) -> (Levels, Levels) {
-	let mut e_asc = levels(data, exposure, complete);
-	let mut o_asc = levels(data, outcome, complete);
+fn table_levels(ex: TableAxis<'_>, out: TableAxis<'_>, complete: &[usize]) -> (Levels, Levels) {
+	let mut e_asc = levels(ex, complete);
+	let mut o_asc = levels(out, complete);
 	let two_by_two = e_asc.len() == 2 && o_asc.len() == 2;
 	// Changing either axis of a 2 by 2 table can reverse a risk or odds ratio.
 	if two_by_two {
 		e_asc.sort_by(|a, b| a.0.cmp(&b.0));
 		o_asc.sort_by(|a, b| a.0.cmp(&b.0));
 	}
-	if two_by_two && yes_first(&data.column(exposure).expect("checked").data) {
+	if ex.reverse(two_by_two) {
 		e_asc.reverse();
 	}
-	if two_by_two && yes_first(&data.column(outcome).expect("checked").data) {
+	if out.reverse(two_by_two) {
 		o_asc.reverse();
 	}
 	(e_asc, o_asc)
 }
 
 fn count(
-	data: &Dataset,
-	exposure: &str,
-	outcome: &str,
+	ex: TableAxis<'_>,
+	out: TableAxis<'_>,
 	complete: &[usize],
 	missing: u64,
 	e: &[(Key, String)],
 	o: &[(Key, String)],
 ) -> CrossTab {
-	let ecol = data.column(exposure).expect("checked");
-	let ocol = data.column(outcome).expect("checked");
 	let mut counts = vec![vec![0u64; o.len()]; e.len()];
 	for (n, &i) in complete.iter().enumerate() {
 		if cancel::checkpoint(n) {
 			break;
 		}
-		let (ek, ok) = (key(&ecol.data, i), key(&ocol.data, i));
+		let (ek, ok) = (ex.key(i), out.key(i));
 		if let (Some(r), Some(c)) =
 			(e.iter().position(|(k, _)| *k == ek), o.iter().position(|(k, _)| *k == ok))
 		{
@@ -159,8 +152,8 @@ fn count(
 		}
 	}
 	CrossTab {
-		exposure: ecol.name.clone(),
-		outcome: ocol.name.clone(),
+		exposure: ex.column.name.clone(),
+		outcome: out.column.name.clone(),
 		row_labels: e.iter().map(|(_, l)| l.clone()).collect(),
 		col_labels: o.iter().map(|(_, l)| l.clone()).collect(),
 		counts,
@@ -196,13 +189,15 @@ pub fn crosstab_strata(
 		.collect();
 	let strata_missing = (data.rows() - with_stratum.len()) as u64;
 	let complete = complete_rows(data, exposure, outcome, &with_stratum)?;
-	let (e, o) = table_levels(data, exposure, outcome, &complete);
+	let ex = TableAxis::new(data.column(exposure).expect("checked"));
+	let out = TableAxis::new(data.column(outcome).expect("checked"));
+	let (e, o) = table_levels(ex, out, &complete);
 	let mut is_complete = vec![false; data.rows()];
 	for i in complete {
 		is_complete[i] = true;
 	}
 	let mut strata = Vec::new();
-	for (sk, label) in levels(data, strata_var, &with_stratum) {
+	for (sk, label) in levels(TableAxis::stored(scol), &with_stratum) {
 		if cancel::requested() {
 			return Err(TablesError::Stopped);
 		}
@@ -217,7 +212,7 @@ pub fn crosstab_strata(
 		let comp: Vec<usize> =
 			in_stratum.iter().copied().filter(|&i| is_complete[i]).collect();
 		let missing = (in_stratum.len() - comp.len()) as u64;
-		strata.push((label, count(data, exposure, outcome, &comp, missing, &e, &o)));
+		strata.push((label, count(ex, out, &comp, missing, &e, &o)));
 	}
 	if cancel::requested() {
 		return Err(TablesError::Stopped);
