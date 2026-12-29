@@ -294,7 +294,7 @@ pub fn signed_rank(differences: &[f64]) -> Option<SignedRank> {
 	p.is_finite().then_some(SignedRank { v, p, exact, used, zeros })
 }
 
-fn dot(a: &[f64], b: &[f64]) -> f64 {
+pub(crate) fn dot(a: &[f64], b: &[f64]) -> f64 {
 	a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
@@ -308,7 +308,7 @@ fn subtract(a: &[f64], b: &[f64]) -> Vec<f64> {
 
 // Modified Gram-Schmidt with a second pass to remove roundoff along earlier
 // directions. Store Q and R by column. Reject numerically aliased columns.
-fn orthogonalize(v: &mut [f64], q: &[Vec<f64>]) -> Option<Vec<f64>> {
+pub(crate) fn orthogonalize(v: &mut [f64], q: &[Vec<f64>]) -> Option<Vec<f64>> {
 	let initial = norm(v);
 	let mut r = vec![0.; q.len()];
 	for _ in 0..2 {
@@ -485,9 +485,7 @@ impl Fit {
 	}
 }
 
-/// Unweighted lm with an implicit intercept. cooks.distance and HC3 both need
-/// deletion of every row to be defined. At unit leverage return empty cooks
-/// and no robust terms, preserving the BP test and never shifting row indices.
+/// Unit leverage prevents HC3 but leaves the other records' Cook distances defined.
 pub fn model_checks(
 	y: &[f64],
 	x: &[Vec<f64>],
@@ -506,26 +504,24 @@ pub fn model_checks(
 	let mut standardized = Vec::new();
 	for (i, e) in fit.residuals.iter().enumerate() {
 		let h = q.iter().map(|col| col[i].powi(2)).sum::<f64>();
-		leverage.push(h);
-		if 1. - h <= 1e-10 {
+		if h > 1. - 10. * f64::EPSILON {
+			leverage.push(1.);
+			cooks.push(f64::NAN);
 			standardized.push(f64::NAN);
 			continue;
 		}
+		leverage.push(h);
 		// rstandard uses the full model variance, unlike rstudent.
 		let z = e / fit.mse.sqrt() / (1. - h).sqrt();
 		standardized.push(z);
-		cooks.push(z * z * h / (1. - h) / q.len() as f64);
+		let cook = z * z * h / (1. - h) / q.len() as f64;
+		if !cook.is_finite() {
+			return None;
+		}
+		cooks.push(cook);
 		deleted.push(e / (1. - h));
 	}
-	if !finite(&cooks) {
-		return None;
-	}
-	let robust = if deleted.len() == y.len() {
-		fit.robust(names, &deleted)
-	} else {
-		cooks.clear();
-		None
-	};
+	let robust = (deleted.len() == y.len()).then(|| fit.robust(names, &deleted)).flatten();
 	Some(ModelChecks { breusch_pagan, cooks, leverage, standardized, robust })
 }
 
@@ -548,20 +544,23 @@ pub fn gvif(x: &[Vec<f64>], term_of: &[usize]) -> Option<Vec<Gvif>> {
 	if term_of.len() != design.origin.len() {
 		return None;
 	}
+	let rows = (0..term_of.len()).map(|j| design.coefficient(j)).collect::<Option<_>>()?;
+	inflation(rows, term_of)
+}
+
+/// Rows of the inverse triangular factor give coefficient covariances by dot product.
+pub(crate) fn inflation(mut rows: Vec<Vec<f64>>, term_of: &[usize]) -> Option<Vec<Gvif>> {
 	let mut terms = term_of.to_vec();
 	terms.sort_unstable();
 	terms.dedup();
-	if terms.len() < 2 {
+	if terms.len() < 2 || rows.len() != term_of.len() {
 		return None;
 	}
-	let mut rows = Vec::new();
-	for j in 0..term_of.len() {
-		let mut w = design.coefficient(j)?;
-		let size = norm(&w);
-		for v in &mut w {
+	for w in &mut rows {
+		let size = norm(w);
+		for v in w {
 			*v /= size;
 		}
-		rows.push(w);
 	}
 	let all = log_det(rows.iter().cloned())?;
 	let mut result = Vec::new();

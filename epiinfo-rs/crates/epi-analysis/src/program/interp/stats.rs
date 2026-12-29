@@ -489,8 +489,15 @@ impl Session {
 		line: usize,
 		spec: &LogisticSpec,
 	) -> Result<(), RunError> {
-		let LogisticSpec { outcome, terms, confidence, match_var, weight, intercept } =
-			spec;
+		let LogisticSpec {
+			outcome,
+			terms,
+			confidence,
+			match_var,
+			weight,
+			intercept,
+			checks,
+		} = spec;
 		let fail = |message: String| RunError { line, message };
 		let cur = self.current(line)?;
 		let r = match (match_var, weight) {
@@ -524,6 +531,33 @@ impl Session {
 		}
 		self.say(report::logistic(&r, *confidence));
 		self.model_codes(&cur, terms);
+		if *checks {
+			self.logistic_checks(&cur, spec)?;
+		}
+		Ok(())
+	}
+
+	fn logistic_checks(&mut self, data: &Dataset, spec: &LogisticSpec) -> Result<(), RunError> {
+		if spec.match_var.is_some() || spec.weight.is_some() {
+			self.say("\n  Checks are for ordinary logistic regression \
+				without MATCHVAR or WEIGHTVAR.\n");
+			return Ok(());
+		}
+		let result = crate::logistic_checks::calculate(data, spec);
+		RunError::check_stop()?;
+		let c = match result {
+			Ok(c) => c,
+			Err(e) => {
+				self.say(format!(
+					"\n  Logistic regression checks unavailable. {e}\n"
+				));
+				return Ok(());
+			}
+		};
+		self.say(report::logistic_checks(&c));
+		for chart in c.plots {
+			self.add_graph(chart);
+		}
 		Ok(())
 	}
 

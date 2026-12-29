@@ -95,7 +95,7 @@ pub(super) fn model_command(cmd: &str, d: &ModelD) -> Result<String, String> {
 	if cmd == "LOGISTIC" && !d.match_var.is_empty() {
 		s.push_str(&format!(" MATCHVAR={}", q(&d.match_var)));
 	}
-	if cmd == "REGRESS" && d.checks && d.weight.is_empty() {
+	if d.checks && d.weight.is_empty() && (cmd == "REGRESS" || d.match_var.is_empty()) {
 		s.push_str(" CHECKS=ON");
 	} else if cmd == "REGRESS" && d.residuals {
 		s.push_str(" RESIDUALS");

@@ -13,7 +13,7 @@ use epi_stats::linear::{linear, partial_f, PartialF};
 use epi_stats::normality::{shapiro, Shapiro};
 
 /// How many of the most influential records are named.
-const INFLUENTIAL: usize = 3;
+pub(crate) const INFLUENTIAL: usize = 3;
 
 /// The assumptions of an ANOVA or a two-sample t-test.
 pub struct GroupChecks {
@@ -109,6 +109,7 @@ pub struct Adjusted {
 pub struct RegressChecks {
 	pub normality: Option<Shapiro>,
 	pub model: Option<ModelChecks>,
+	pub unit_leverage: Vec<usize>,
 	/// (record number in the data, Cook's distance), the largest first.
 	pub influential: Vec<(usize, f64)>,
 	pub terms: Vec<TermCheck>,
@@ -131,18 +132,31 @@ pub fn regress_checks(
 	let mut influential: Vec<(usize, f64)> = model
 		.iter()
 		.flat_map(|m| d.rows.iter().zip(&m.cooks).map(|(row, cook)| (row + 1, *cook)))
+		.filter(|(_, cook)| cook.is_finite())
 		.collect();
 	influential.sort_by(|a, b| b.1.total_cmp(&a.1));
 	influential.truncate(INFLUENTIAL);
+	let unit_leverage = model
+		.iter()
+		.flat_map(|m| d.rows.iter().zip(&m.leverage))
+		.filter_map(|(row, &h)| (h == 1.).then_some(row + 1))
+		.collect();
 	let context = Model { data, terms, d: &d, y: &y, result };
 	let plots = match &model {
 		Some(m) => crate::residual_plots::six_plots(result, m, &d.rows),
-		None => result.residual_plots().into(),
+		None => result
+			.residual_plots()
+			.into_iter()
+			.filter(
+				|p| !matches!(&p.kind, epi_graph::Kind::Scatter {points, ..} if points.is_empty()),
+			)
+			.collect(),
 	};
 	Ok(RegressChecks {
 		plots,
 		normality: shapiro(&result.residuals),
 		model,
+		unit_leverage,
 		influential,
 		terms: context.terms()?,
 		slopes: context.slopes(outcome)?,

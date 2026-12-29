@@ -255,7 +255,7 @@ pub struct ModelD {
 	pub weight: String,
 	/// REGRESS: draw the residual plots (Q-Q among them).
 	pub residuals: bool,
-	/// REGRESS: CHECKS=ON, which draws the residual plots too.
+	/// REGRESS and LOGISTIC can show checks and plots.
 	pub checks: bool,
 }
 

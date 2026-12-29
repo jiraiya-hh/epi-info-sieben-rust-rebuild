@@ -18,7 +18,8 @@ pub(crate) fn six_plots(r: &RegressResult, m: &ModelChecks, rows: &[usize]) -> V
 	let used: Vec<usize> = (0..rows.len()).filter(|&i| m.standardized[i].is_finite()).collect();
 	let pick = |v: &[f64]| -> Vec<f64> { used.iter().map(|&i| v[i]).collect() };
 	let names: Vec<String> = used.iter().map(|&i| (rows[i] + 1).to_string()).collect();
-	let (fitted, raw) = (pick(&r.fitted), pick(&r.residuals));
+	let all: Vec<String> = rows.iter().map(|i| (i + 1).to_string()).collect();
+	let fitted = pick(&r.fitted);
 	let standardized = pick(&m.standardized);
 	let root: Vec<f64> = standardized.iter().map(|s| s.abs().sqrt()).collect();
 	let level = Some((0.0, 0.0));
@@ -26,9 +27,9 @@ pub(crate) fn six_plots(r: &RegressResult, m: &ModelChecks, rows: &[usize]) -> V
 		plot(
 			("1. Residuals vs fitted", "Fitted"),
 			"Residual",
-			(&fitted, &raw),
+			(&r.fitted, &r.residuals),
 			level,
-			(&names, &raw),
+			(&all, &r.residuals),
 		),
 		quantile_plot(&standardized, &names),
 		plot(
@@ -39,7 +40,7 @@ pub(crate) fn six_plots(r: &RegressResult, m: &ModelChecks, rows: &[usize]) -> V
 			(&names, &root),
 		),
 	];
-	if m.cooks.len() == rows.len() {
+	if !used.is_empty() {
 		let records: Vec<f64> = used.iter().map(|&i| (rows[i] + 1) as f64).collect();
 		let single = Single {
 			records,
@@ -51,6 +52,7 @@ pub(crate) fn six_plots(r: &RegressResult, m: &ModelChecks, rows: &[usize]) -> V
 		};
 		plots.extend(single.plots());
 	}
+	plots.retain(|p| !matches!(&p.kind, Kind::Residuals {points, ..} if points.is_empty()));
 	plots
 }
 
@@ -69,17 +71,7 @@ impl Single {
 	fn plots(&self) -> [Chart; 3] {
 		let level = Some((0.0, 0.0));
 		let named = (&self.names[..], &self.cooks[..]);
-		let mut distance = plot(
-			("4. Cook's distance", "Record number"),
-			"Cook's distance",
-			(&self.records, &self.cooks),
-			level,
-			named,
-		);
-		if let Kind::Residuals { marks, .. } = &mut distance.kind {
-			marks.smooth.clear();
-			marks.stems = true;
-		}
+		let distance = cook_plot("4. Cook's distance", &self.records, &self.cooks);
 		let mut residuals = plot(
 			(
 				"5. Residuals vs leverage (dashed: Cook's distance 0.5 and 1)",
@@ -112,6 +104,19 @@ impl Single {
 			marks.limits = [1.0, 2.0, 3.0].map(line).into();
 		}
 		[distance, residuals, both]
+	}
+}
+
+pub(crate) fn cook_plot(title: &str, records: &[f64], cooks: &[f64]) -> Chart {
+	let points: Vec<_> = records.iter().copied().zip(cooks.iter().copied()).collect();
+	let named =
+		largest(cooks).into_iter().map(|i| (records[i].to_string(), points[i])).collect();
+	let marks = ResidualMarks { named, stems: true, ..Default::default() };
+	Chart {
+		title: title.into(),
+		x_title: "Record number".into(),
+		y_title: "Cook's distance".into(),
+		kind: Kind::Residuals { line: Some((0., 0.)), points, marks },
 	}
 }
 

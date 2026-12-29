@@ -174,7 +174,7 @@ pub(super) fn model_options(ui: &mut egui::Ui, d: &mut ModelD, vars: &Vars, regr
 		ui.label(tr("Confidence %"));
 		ui.add(egui::DragValue::new(&mut d.confidence).range(50..=99));
 		ui.end_row();
-		if regress && d.weight.is_empty() {
+		if d.weight.is_empty() && (regress || d.match_var.is_empty()) {
 			checks_row(ui, &mut d.checks);
 		} else if regress {
 			// the checks do not work with weights; the two plots do

@@ -13,6 +13,7 @@ pub mod exact;
 pub mod freq;
 pub mod linear;
 pub mod logistic;
+pub mod logistic_checks;
 pub mod lowess;
 pub mod matched;
 pub mod means;

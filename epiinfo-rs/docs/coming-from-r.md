@@ -52,6 +52,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `TABLE1` | `gtsummary::tbl_summary()` | Build a summary table overall and by group. |
 | `REGRESS` | `lm()` | Fit a linear regression. |
 | `LOGISTIC` | `glm(..., family = binomial)` | Model the odds of a binary outcome. |
+| `LOGISTIC … CHECKS=ON` | `car::residualPlots()`, `car::vif()`, `hatvalues()`, `cooks.distance()`, `pROC::auc()` | Check an unmatched, unweighted model, including Hosmer–Lemeshow with up to ten groups. |
 | `KMSURVIVAL` | `survival::survfit()` | Estimate Kaplan–Meier survival curves. |
 | `COXPH` | `survival::coxph()` | Fit a Cox proportional hazards model. |
 | **Plot and map** | | |

@@ -238,11 +238,21 @@ pub fn nice_range(lo: f64, hi: f64, target: usize) -> (f64, f64, f64) {
 	((lo / step).floor() * step, step, (hi / step).ceil() * step)
 }
 
+/// Two decimals, and more where two would give neighbours on an axis the same
+/// number: 0.005, 0.01, 0.015 or 1.025, 1.05.
 fn fmt_tick(v: f64) -> String {
 	if (v - v.round()).abs() < 1e-9 {
 		format!("{}", v.round() as i64)
 	} else {
-		let s = format!("{v:.2}");
+		let thousandths = v * 1000.0;
+		let decimals = if v.abs() < 1.0 {
+			2 + (-v.abs().log10()).floor().clamp(0.0, 9.0) as usize + 1
+		} else if (thousandths - thousandths.round()).abs() < 1e-6 {
+			3
+		} else {
+			2
+		};
+		let s = format!("{v:.decimals$}");
 		s.trim_end_matches('0').trim_end_matches('.').to_string()
 	}
 }
@@ -1088,5 +1098,22 @@ mod b64 {
 		assert_eq!(super::base64(b"f"), "Zg==");
 		assert_eq!(super::base64(b"fo"), "Zm8=");
 		assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
+	}
+}
+
+#[cfg(test)]
+mod tick_tests {
+	use super::fmt_tick;
+
+	#[test]
+	fn neighbours_on_an_axis_differ() {
+		let ticks = |step: f64| {
+			(1..5).map(|i| fmt_tick(f64::from(i) * step)).collect::<Vec<_>>()
+		};
+		assert_eq!(ticks(0.005), ["0.005", "0.01", "0.015", "0.02"]);
+		assert_eq!(ticks(0.025), ["0.025", "0.05", "0.075", "0.1"]);
+		assert_eq!(ticks(0.00025), ["0.00025", "0.0005", "0.00075", "0.001"]);
+		assert_eq!(ticks(0.2), ["0.2", "0.4", "0.6", "0.8"]);
+		assert_eq!([1.025, 12.3456, 40.0].map(fmt_tick), ["1.025", "12.35", "40"]);
 	}
 }

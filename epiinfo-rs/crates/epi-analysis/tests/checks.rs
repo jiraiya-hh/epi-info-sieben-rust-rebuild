@@ -143,7 +143,82 @@ fn checks_say_when_they_do_not_work() {
 	assert!(parse("MEANS Age CHECKS=ON").is_err(), "needs groups");
 	assert!(parse("MEANS Age Sex PSUVAR=Village CHECKS=ON").is_err());
 	assert!(parse("REGRESS Y = X CHECKS=MAYBE").is_err());
-	// LOGISTIC names an option it does not know, instead of running without it
-	let s = session("logistic", "LOGISTIC Fever = Age CHECKS=ON");
-	assert!(s.output.contains("CHECKS"), "{}", s.output);
+	assert!(parse("LOGISTIC Fever = Age CHECKS=MAYBE").is_err());
+}
+
+#[test]
+fn leverage_one_only_excludes_the_record_from_plots_that_divide_by_one_minus_h() {
+	let csv = "y,g\n2,A\n5,A\n3,A\n4,B\n7,B\n5,B\n8,C\n";
+	let data = epi_data::csv_reader::read_csv(csv.as_bytes()).unwrap();
+	let terms = [TermSpec::parse("g")];
+	let fit = regress(&data, "y", &terms, 0.95).unwrap();
+	let c = regress_checks(&data, "y", &terms, &fit, 0.95).unwrap();
+	let m = c.model.as_ref().unwrap();
+	// hatvalues, rstandard and cooks.distance of lm(y ~ g) in R.
+	let z = [-1.0690449676496983, 1.336306209562122, -0.2672612419124242];
+	let cook = [0.1904761904761908, 0.2976190476190475, 0.01190476190476188];
+	for i in 0..6 {
+		assert!((m.leverage[i] - 1. / 3.).abs() < 1e-12);
+		assert!((m.standardized[i] - z[i % 3]).abs() < 1e-12);
+		assert!((m.cooks[i] - cook[i % 3]).abs() < 1e-12);
+	}
+	assert_eq!(c.plots.len(), 6);
+	for (i, chart) in c.plots.iter().enumerate() {
+		let Kind::Residuals { points, .. } = &chart.kind else { panic!() };
+		assert_eq!(points.len(), if i == 0 { 7 } else { 6 });
+	}
+	assert!(epi_analysis::report::regress_checks(&c, 0.95).contains("leverage 1 (7)"));
+}
+
+#[test]
+fn logistic_checks_are_optional_and_leave_the_fit_alone() {
+	let base = "LOGISTIC Fever = Age Clinic";
+	let plain = session("plain_logit", base);
+	let off = session("plain_logit", &format!("{base} CHECKS=OFF"));
+	assert_eq!(plain.output, off.output);
+	assert!(off.graphs.is_empty());
+	let on = session("plain_logit", &format!("{base} CHECKS=ON"));
+	assert!(on.output.starts_with(&plain.output), "{}", on.output);
+	for label in [
+		"per coefficient",
+		"Straight line",
+		"GVIF",
+		"Highest leverage",
+		"Cook's distance",
+		"Hosmer–Lemeshow",
+		"ROC curve",
+	] {
+		assert!(on.output.contains(label), "{label}\n{}", on.output);
+	}
+	assert_eq!(on.output.matches("chi-square(1) =").count(), 1);
+	assert_eq!(on.graphs.len(), 2);
+	for chart in &on.graphs {
+		let svg = epi_graph::svg(chart, epi_graph::Theme::Light, 700., 420.);
+		assert!(!svg.contains("NaN"));
+	}
+}
+
+#[test]
+fn logistic_warns_about_perfect_splits_and_small_counts() {
+	let mut s = Session::default();
+	let csv = "y,x\n0,0\n0,0\n1,1\n0,0\n1,1\n1,1\n";
+	s.data = Some(epi_data::csv_reader::read_csv(csv.as_bytes()).unwrap());
+	s.run(&parse("LOGISTIC y = x CHECKS=ON").unwrap()).unwrap();
+	assert!(s.output.contains("Below 10"), "{}", s.output);
+	assert!(s.output.contains("Separation: x"), "{}", s.output);
+	assert!(!s.output.contains("adding a square"));
+	assert!(s.output.contains("Hosmer–Lemeshow unavailable"));
+}
+
+#[test]
+fn no_ordinary_checks_for_matching_or_weights() {
+	let mut s = Session::new(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests"));
+	let cmd = "READ {matched_data.csv}\nLOGISTIC CASE = DIET WEIGHT MATCHVAR=PAIR CHECKS=ON";
+	s.run(&parse(cmd).unwrap()).unwrap();
+	let w = session("weighted_logit", "LOGISTIC Fever = Age WEIGHTVAR=Age CHECKS=ON");
+	for run in [s, w] {
+		assert!(run.output.contains("ordinary logistic regression"), "{}", run.output);
+		assert!(run.output.contains("Odds Ratio") && run.graphs.is_empty());
+	}
+	assert!(parse("LOGISTIC y = x PSUVAR=site CHECKS=ON").is_err());
 }

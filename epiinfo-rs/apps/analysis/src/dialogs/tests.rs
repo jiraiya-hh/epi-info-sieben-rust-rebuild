@@ -45,6 +45,10 @@ fn commands_are_written_as_epi_info_reads_them() {
 		d.command().unwrap(),
 		"LOGISTIC ILL = VANILLA (AGEGROUP) VANILLA*SEX PVALUE=90%"
 	);
+	let Dialog::Logistic(mut model) = d else { panic!() };
+	model.checks = true;
+	let command = Dialog::Logistic(model).command().unwrap();
+	assert!(command.ends_with(" CHECKS=ON PVALUE=90%"));
 	let d = Dialog::Km(SurvD {
 		time: "SURVTIME".into(),
 		group: "TREATMENT".into(),

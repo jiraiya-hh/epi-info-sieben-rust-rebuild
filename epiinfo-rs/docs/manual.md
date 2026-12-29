@@ -794,12 +794,20 @@ the window:
 ```
 MEANS Weight Clinic CHECKS=ON
 REGRESS Weight = Age (Clinic) CHECKS=ON
+LOGISTIC Ill = Age Clinic CHECKS=ON
 ```
 
 Look at the plots first, then at the tests. Output says how to read each one,
 and what to use if an assumption looks wrong. A large p-value does not prove that
-the assumption holds. For a regression you get the six plots that R draws,
+the assumption holds. For a linear regression you get the six plots that R draws,
 adjusted means, and a test of whether a number acts alike in every group.
+
+For ordinary logistic regression, check that there are enough events and
+that no predictor splits the outcomes perfectly. Look for curves, predictors
+that overlap and records that pull the fit. The two plots show average errors
+and how much each record matters. Hosmer–Lemeshow checks how well the
+probabilities fit. The area under the ROC curve shows how well the model
+tells the outcomes apart. These checks need a model without matching or weights.
 
 **An association is not a cause.** The program finds the first. You argue
 the second.
@@ -902,7 +910,7 @@ Sieben added. Epi Info 7 does not know it. These are the main additions:
 | `NEAREST` `CLUSTERS` | distance, and cases close in place and time |
 | `GRAPHTYPE="Box Plot"` `GRAPHTYPE="Normal Q-Q"` | in `GRAPH`: two more graphs |
 | `TRIM` `PROPERCASE` `REPLACE` `DMY` `ADDMONTHS` | functions for text and dates |
-| `CHECKS=ON` | in `MEANS`, `TTEST` and `REGRESS`: check what the test assumes |
+| `CHECKS=ON` | in `MEANS`, `TTEST`, `REGRESS` and `LOGISTIC`: check what the test assumes |
 | `ORDER=ON` | in `RECODE`: keep the groups in your order |
 | `REF=` | in a model: the group to compare with |
 | `EXACT=ON` | in `TABLES`: exact results for large tables in layers |

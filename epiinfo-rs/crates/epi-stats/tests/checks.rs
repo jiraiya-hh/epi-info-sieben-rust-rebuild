@@ -185,7 +185,7 @@ fn invalid_models_and_unit_leverage() {
 	assert!(model_checks(&[1.; 5], &x, &names[..1], 0.95).is_none());
 	assert!(adjusted_means(&y, &x, &[vec![], vec![1.]], 0.95).is_none());
 	let m = model_checks(&y, &x, &names[..1], 0.95).unwrap();
-	assert!(m.robust.is_none() && m.cooks.is_empty());
+	assert!(m.robust.is_none() && m.cooks[4].is_nan());
 	assert!(m.standardized[4].is_nan());
 	assert!((m.leverage[4] - 1.).abs() < 1e-10);
 	assert!(m.standardized[..4].iter().all(|z| z.is_finite()));

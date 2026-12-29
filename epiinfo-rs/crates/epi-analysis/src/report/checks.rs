@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::checks::{Adjusted, GroupChecks, PairChecks, RegressChecks, SlopeCheck, TermCheck};
+use crate::logistic_checks::LogisticChecks;
 use epi_stats::checks::{FTest, Pair, RobustTerm};
 use epi_stats::normality::Shapiro;
 
@@ -148,7 +149,21 @@ pub fn regress_checks(c: &RegressChecks, confidence: f64) -> String {
 	if let Some(robust) = c.model.as_ref().and_then(|m| m.robust.as_ref()) {
 		robust_table(&mut o, robust, &pct);
 	}
-	writeln!(o, "{PLOTS}").unwrap();
+	if c.plots.len() == 6 {
+		writeln!(o, "{PLOTS}").unwrap();
+	} else {
+		writeln!(o, "\n  Plots available: {}", c.plots.len()).unwrap();
+	}
+	if !c.unit_leverage.is_empty() {
+		let rows: Vec<_> = c.unit_leverage.iter().map(usize::to_string).collect();
+		writeln!(
+			o,
+			"  Records with leverage 1 ({}) are left out of plots 2 to 6\n  \
+			because they determine their own fitted values.",
+			rows.join(", ")
+		)
+		.unwrap();
+	}
 	writeln!(o, "{FOOT}").unwrap();
 	o
 }
@@ -272,4 +287,135 @@ fn robust_table(o: &mut String, terms: &[RobustTerm], pct: &str) {
 		)
 		.unwrap();
 	}
+}
+
+/// LOGISTIC … CHECKS=ON.
+pub fn logistic_checks(c: &LogisticChecks) -> String {
+	let s = &c.stats;
+	let mut o = String::from("\n  Checks for logistic regression\n");
+	let other = s.fitted.len() - s.events;
+	writeln!(
+		o,
+		"\n  {} events, {other} non-events, {} coefficients without the constant.",
+		s.events, s.coefficients
+	)
+	.unwrap();
+	writeln!(
+		o,
+		"  Events per coefficient (using the smaller count) = {}",
+		num(s.per_coefficient)
+	)
+	.unwrap();
+	if s.per_coefficient < 10. {
+		writeln!(o, "  Below 10, estimates can be unstable. Consider fewer terms.")
+			.unwrap();
+	}
+	writeln!(o, "  Ten per coefficient is a guide, not a rule.").unwrap();
+	if let Some(j) = s.separator {
+		writeln!(o, "\n  Separation: {} splits the outcomes perfectly.", c.columns[j])
+			.unwrap();
+	} else if s.separated {
+		writeln!(o, "\n  Separation: the model splits the outcomes perfectly.").unwrap();
+	} else {
+		writeln!(o, "\n  No perfect split found.").unwrap();
+	}
+	if s.extreme {
+		writeln!(o, "  Some fitted probabilities are numerically 0 or 1.").unwrap();
+	}
+	if !s.converged {
+		writeln!(o, "  The fit used for these checks did not converge.").unwrap();
+	}
+	if s.separated || s.extreme || !s.converged {
+		writeln!(o, "  Odds ratios may be unreliable. Check the coding and sparse groups.")
+			.unwrap();
+	}
+	logit_terms(&mut o, c);
+	if c.cooks.is_empty() {
+		none(&mut o, "Cook's distance");
+	} else {
+		influential(&mut o, &c.cooks);
+	}
+	let list: Vec<_> = c.leverage.iter().map(|(i, h)| format!("{i} ({h:.4})")).collect();
+	writeln!(o, "  Highest leverage (unusual predictors): {}", list.join(", ")).unwrap();
+	writeln!(o, "  Check records that stand far above the rest before changing anything.")
+		.unwrap();
+	logit_fit(&mut o, s);
+	o
+}
+
+fn logit_terms(o: &mut String, c: &LogisticChecks) {
+	let s = &c.stats;
+	if !s.curvature.is_empty() {
+		writeln!(o, "\n  Straight line on the log odds, test of adding a square").unwrap();
+		for &(j, t) in &s.curvature {
+			let name = &c.columns[j];
+			match t {
+				Some(t) => line(
+					o,
+					name,
+					&format!("chi-square(1) = {}", num(t.chi2)),
+					t.p,
+				),
+				None => none(o, name),
+			}
+		}
+		writeln!(o, "  A small p suggests a bend. Try groups with RECODE or add a square.")
+			.unwrap();
+	}
+	if c.terms.len() < 2 {
+		return;
+	}
+	let Some(vif) = &s.inflation else { return none(o, "VIF") };
+	let groups = vif.iter().any(|g| g.df > 1);
+	writeln!(o, "\n  Do predictors say the same thing?").unwrap();
+	for g in vif {
+		let name = &c.terms[g.term];
+		if groups {
+			let adjusted = g.gvif.powf(0.5 / g.df as f64);
+			writeln!(
+				o,
+				"  {name}   GVIF = {:.4}   df = {}   \
+				GVIF^(1/(2 df)) = {adjusted:.4}",
+				g.gvif, g.df
+			)
+			.unwrap();
+		} else {
+			writeln!(o, "  {name}   VIF = {:.4}", g.gvif).unwrap();
+		}
+	}
+	if !c.intercept {
+		writeln!(o, "  Without a constant these values can mislead.").unwrap();
+	}
+	writeln!(o, "  Large values mean less precise estimates. Check for overlapping terms.")
+		.unwrap();
+}
+
+fn logit_fit(o: &mut String, s: &epi_stats::logistic_checks::Checks) {
+	writeln!(o, "\n  Do fitted probabilities agree with what happened?").unwrap();
+	if let Some(t) = s.calibration {
+		let stat = format!("chi-square({}) = {}", df(t.df), num(t.chi2));
+		line(o, &format!("Hosmer–Lemeshow ({} groups)", df(t.df + 2.)), &stat, t.p);
+		writeln!(
+			o,
+			"  A small p suggests a poor fit. The test is weak in small samples\n  \
+			and can be too strict in very large ones."
+		)
+		.unwrap();
+	} else {
+		writeln!(
+			o,
+			"  Hosmer–Lemeshow unavailable with so few distinct probability groups."
+		)
+		.unwrap();
+	}
+	writeln!(o, "  If mean residuals show a pattern away from zero, review the model.")
+		.unwrap();
+	writeln!(o, "  Area under the ROC curve = {}", num(s.auc)).unwrap();
+	writeln!(o, "  Near 0.5 the model barely tells the outcomes apart. Review the predictors.")
+		.unwrap();
+	writeln!(
+		o,
+		"  (R: glm, car::residualPlots, car::vif, cooks.distance, hatvalues, pROC::auc)"
+	)
+	.unwrap();
 }

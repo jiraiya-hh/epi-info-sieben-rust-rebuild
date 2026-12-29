@@ -15,6 +15,7 @@ pub mod graph;
 pub mod hotspots;
 pub mod kmsurvival;
 pub mod logistic;
+pub mod logistic_checks;
 pub mod map;
 pub mod map_extras;
 pub mod matched;

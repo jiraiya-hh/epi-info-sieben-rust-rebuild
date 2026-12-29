@@ -42,7 +42,7 @@ fn difference(name: &str) -> &str {
 		"CLUSTERS" => "Cases can link through other cases. MINCASES defaults to 2.",
 		"NEAREST" => "The facility name output and name field are optional.",
 		"MATCH" => "Shows exact and mid-p values and keeps zero or infinite odds ratios.",
-		"LOGISTIC" => "Write (Education) for groups or (Education, REF=2) to compare with group 2. By default the first group is the reference. With NOINTERCEPT, the first categorical predictor keeps every level.",
+		"LOGISTIC" => "Write (Education) for groups or (Education, REF=2) to compare with group 2. By default the first group is the reference. CHECKS=ON checks event counts, separation, curvature, overlap between predictors, influential records, fit and the area under the ROC curve. It draws mean residuals and Cook’s distance. Use it without MATCHVAR or WEIGHTVAR. With NOINTERCEPT, the first categorical predictor keeps every level.",
 		"REGRESS" => "Write (Education) for groups or (Education, REF=2) to compare with group 2. By default the first group is the reference. CHECKS=ON draws the six plots of R's plot(lm(), which = 1:6) and tests what the model assumes; it does not work with WEIGHTVAR or NOINTERCEPT. With NOINTERCEPT, the first categorical predictor keeps every level. One-predictor output includes a Spearman bootstrap CI (2,000 resamples, seed 20261215) for up to 20,000 records.",
 		"LOGISTIC (matched)" => "Handles more than one case in a matched set. REF chooses the comparison group.",
 		_ => SAME,

@@ -20,7 +20,7 @@ pub struct NormalQq {
 }
 
 /// R's type-7 quantile of already sorted values.
-fn quantile7(sorted: &[f64], p: f64) -> f64 {
+pub(crate) fn quantile7(sorted: &[f64], p: f64) -> f64 {
 	let h = (sorted.len() - 1) as f64 * p;
 	let lo = h.floor() as usize;
 	let g = h - lo as f64;

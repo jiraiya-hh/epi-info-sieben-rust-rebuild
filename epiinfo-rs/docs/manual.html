@@ -1290,12 +1290,20 @@ regression each assume something about the data. Add
 <code>CHECKS=ON</code>, or tick <strong>Check the assumptions</strong>
 in the window:</p>
 <pre><code>MEANS Weight Clinic CHECKS=ON
-REGRESS Weight = Age (Clinic) CHECKS=ON</code></pre>
+REGRESS Weight = Age (Clinic) CHECKS=ON
+LOGISTIC Ill = Age Clinic CHECKS=ON</code></pre>
 <p>Look at the plots first, then at the tests. Output says how to read
 each one, and what to use if an assumption looks wrong. A large p-value
-does not prove that the assumption holds. For a regression you get the
-six plots that R draws, adjusted means, and a test of whether a number
-acts alike in every group.</p>
+does not prove that the assumption holds. For a linear regression you
+get the six plots that R draws, adjusted means, and a test of whether a
+number acts alike in every group.</p>
+<p>For ordinary logistic regression, check that there are enough events
+and that no predictor splits the outcomes perfectly. Look for curves,
+predictors that overlap and records that pull the fit. The two plots
+show average errors and how much each record matters. Hosmer–Lemeshow
+checks how well the probabilities fit. The area under the ROC curve
+shows how well the model tells the outcomes apart. These checks need a
+model without matching or weights.</p>
 <p><strong>An association is not a cause.</strong> The program finds the
 first. You argue the second.</p>
 <p>Every number is checked against CDC&#39;s code and against R. Where
@@ -1499,8 +1507,8 @@ These are the main additions:</p>
 </tr>
 <tr>
 <td><code>CHECKS=ON</code></td>
-<td>in <code>MEANS</code>, <code>TTEST</code> and <code>REGRESS</code>:
-check what the test assumes</td>
+<td>in <code>MEANS</code>, <code>TTEST</code>, <code>REGRESS</code> and
+<code>LOGISTIC</code>: check what the test assumes</td>
 </tr>
 <tr>
 <td><code>ORDER=ON</code></td>

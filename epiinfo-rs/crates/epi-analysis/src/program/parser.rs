@@ -535,6 +535,7 @@ pub struct WriteSpec {
 /// LOGISTIC settings: the fields of [`Stmt::Logistic`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct LogisticSpec {
+	pub checks: bool,
 	pub outcome: String,
 	pub terms: Vec<crate::TermSpec>,
 	pub confidence: f64,

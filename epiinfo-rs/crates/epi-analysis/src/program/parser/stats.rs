@@ -3,9 +3,10 @@
 use super::*;
 
 impl Parser {
-	pub(super) fn model_option(&self) -> Option<&'static str> {
+	fn model_option(&self, cmd: &str) -> Option<&'static str> {
 		[
 			"PVALUE",
+			"PSUVAR",
 			"CHECKS",
 			"NOINTERCEPT",
 			"MATCHVAR",
@@ -15,12 +16,13 @@ impl Parser {
 		]
 		.into_iter()
 		.find(|o| {
+			let assignment = matches!(
+				self.toks.get(self.pos + 1),
+				Some(Token { tok: Tok::Op("="), .. })
+			);
 			self.is_kw(o)
-				&& (*o == "NOINTERCEPT"
-					|| matches!(
-						self.toks.get(self.pos + 1),
-						Some(Token { tok: Tok::Op("="), .. })
-					))
+				&& (*o == "NOINTERCEPT" || assignment)
+				&& (*o != "PSUVAR" || cmd == "LOGISTIC")
 		})
 	}
 
@@ -41,14 +43,17 @@ impl Parser {
 				residuals = true;
 				continue;
 			}
-			let opt = self.model_option();
+			let opt = self.model_option(cmd);
 			match opt {
 				Some("NOINTERCEPT") if matches!(cmd, "LOGISTIC" | "REGRESS") => {
 					self.pos += 1;
 					intercept = false;
 				}
-				Some("CHECKS") if cmd == "REGRESS" => {
-					checks = self.checks_option()?
+				Some("CHECKS") => checks = self.checks_option()?,
+				Some("PSUVAR") => {
+					return Err(self
+						.err("LOGISTIC cannot fit complex samples. \
+						Checks are for ordinary logistic regression only."));
 				}
 				Some("PVALUE") => {
 					self.pos += 2;
@@ -112,6 +117,7 @@ impl Parser {
 			}
 		} else {
 			Stmt::Logistic(LogisticSpec {
+				checks,
 				outcome,
 				terms,
 				confidence,
