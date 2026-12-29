@@ -27,23 +27,44 @@ impl App {
 			ui.close();
 			self.ask_clinic_file(String::new());
 		}
+		if ui.add_enabled(can, egui::Button::new(tr("Address for others…")))
+			.on_hover_text(tr(
+				"For someone with a steady connection, who types straight into this project",
+			))
+			.clicked()
+		{
+			ui.close();
+			self.ask_address();
+		}
+	}
+
+	/// The open project's address for others, or why there is none.
+	fn base_address(&mut self) -> Option<BaseAddress> {
+		let entry = self.entry.as_ref()?;
+		let (base, message) = match entry.project.clinic_address() {
+			Ok(Some(base)) => (Some(base), String::new()),
+			Ok(None) => {
+				let why = "This shared project was not set up as a base for other computers.";
+				(None, tr(why).into())
+			}
+			Err(error) => (None, tr(&error.to_string()).into()),
+		};
+		self.offline.message = message;
+		base
+	}
+
+	fn ask_address(&mut self) {
+		if let Some(base) = self.base_address() {
+			self.offline.dialog = Some(Dialog::Address(base));
+		}
 	}
 
 	/// Ask for the clinic password, then where to save the file.
 	pub(crate) fn ask_clinic_file(&mut self, password: String) {
-		let Some(entry) = &self.entry else { return };
-		self.offline.message = match entry.project.clinic_address() {
-			Ok(Some(base)) => {
-				let file = ClinicFile { base, password };
-				self.offline.dialog = Some(Dialog::ClinicFile(file));
-				String::new()
-			}
-			Ok(None) => tr(
-				"This shared project was not set up as a base for other computers.",
-			)
-			.into(),
-			Err(error) => tr(&error.to_string()).into(),
-		};
+		if let Some(base) = self.base_address() {
+			let file = ClinicFile { base, password };
+			self.offline.dialog = Some(Dialog::ClinicFile(file));
+		}
 	}
 
 	pub(super) fn choose_clinic_file(&mut self, ctx: &egui::Context, file: ClinicFile) {
@@ -127,11 +148,26 @@ pub(super) fn file_dialog(
 		ui.colored_label(ui.visuals().error_fg_color, message);
 	}
 	ui.add_space(16.0);
-	base_setup::show_address(ui, &file.base);
+	base_setup::show_address(ui, &mut file.base);
 	ui.add_space(16.0);
-	let ready = file.base.has_network_address;
+	let ready = !file.base.ways.is_empty();
 	ui.horizontal(|ui| record_import::apply_buttons(ui, ready, tr("Choose where to save…")))
 		.inner
+}
+
+pub(super) fn address_dialog(ui: &mut egui::Ui, base: &mut BaseAddress) -> record_import::Action {
+	ui.heading(tr("Address for others"));
+	ui.add_space(8.0);
+	ui.label(tr("In Enter, they open “Open a shared project on a server”, paste this address and type the password for others."));
+	ui.add_space(16.0);
+	base_setup::show_address(ui, base);
+	ui.add_space(8.0);
+	ui.label(egui::RichText::new(tr("The password for others is the one you chose when you set up the base. Sieben cannot show it again.")).small().weak());
+	ui.add_space(16.0);
+	match ui.button(tr("Close")).clicked() {
+		true => record_import::Action::Cancel,
+		false => record_import::Action::KeepOpen,
+	}
 }
 
 pub(super) fn name_dialog(ui: &mut egui::Ui, name: &mut String) -> record_import::Action {

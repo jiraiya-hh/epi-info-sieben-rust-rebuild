@@ -6,6 +6,7 @@ mod files;
 use super::{record_import, tr, App};
 use crate::computers::line::OLD_KEY;
 use eframe::egui;
+use epi_data::project::base::BaseAddress;
 use epi_data::project::offline::{
 	LocalCopy, OfflineSource, OfflineStatus, SendCounts, SendOutcome, SendPreview,
 };
@@ -49,6 +50,7 @@ enum Dialog {
 	Conflicts(conflicts::Reports),
 	Hours(String),
 	ClinicFile(clinic_file::ClinicFile),
+	Address(BaseAddress),
 	Name(String),
 }
 
@@ -204,28 +206,31 @@ impl App {
 		}
 	}
 
+	/// The records that both the base and someone else changed.
+	fn conflicts_window(&mut self, ctx: &egui::Context, mut reports: conflicts::Reports) {
+		let modal = egui::Modal::new(egui::Id::unique("offline-conflicts"))
+			.show(ctx, |ui| conflicts::show(ui, &mut reports, &self.offline.message));
+		if modal.should_close() {
+			return;
+		}
+		match modal.inner {
+			conflicts::Decision::Close => {}
+			conflicts::Decision::Wait => {
+				self.offline.dialog = Some(Dialog::Conflicts(reports));
+			}
+			conflicts::Decision::Resolve(index, use_clinic) => {
+				self.resolve_report(reports.row(index), use_clinic);
+			}
+		}
+	}
+
 	/// The open window about working offline, and what follows from its answer.
 	pub(super) fn offline_window(&mut self, ctx: &egui::Context) {
 		self.asking_window(ctx);
 		self.file_window(ctx);
 		let Some(mut dialog) = self.offline.dialog.take() else { return };
-		if let Dialog::Conflicts(reports) = &mut dialog {
-			let modal = egui::Modal::new(egui::Id::unique("offline-conflicts"))
-				.show(ctx, |ui| {
-					conflicts::show(ui, reports, &self.offline.message)
-				});
-			if !modal.should_close() {
-				match modal.inner {
-					conflicts::Decision::Close => {}
-					conflicts::Decision::Wait => {
-						self.offline.dialog = Some(dialog)
-					}
-					conflicts::Decision::Resolve(index, use_clinic) => {
-						self.resolve_report(reports.row(index), use_clinic)
-					}
-				}
-			}
-			return;
+		if let Dialog::Conflicts(reports) = dialog {
+			return self.conflicts_window(ctx, reports);
 		}
 		let modal = egui::Modal::new(egui::Id::unique("offline-copy-and-send")).show(
 			ctx,
@@ -261,6 +266,11 @@ impl App {
 									&self.offline.message,
 								)
 							}
+							Dialog::Address(base) => {
+								clinic_file::address_dialog(
+									ui, base,
+								)
+							}
 							Dialog::Name(name) => {
 								clinic_file::name_dialog(ui, name)
 							}
@@ -288,6 +298,7 @@ impl App {
 				Dialog::Preview(preview) => self.apply_offline_send(&preview),
 				Dialog::ClinicFile(file) => self.choose_clinic_file(ctx, file),
 				Dialog::Name(name) => self.name_clinic(name),
+				Dialog::Address(_) => {}
 				Dialog::Hours(hours) => {
 					let Some(entry) = &self.entry else { return };
 					match entry.project.set_sending_hours(&hours) {

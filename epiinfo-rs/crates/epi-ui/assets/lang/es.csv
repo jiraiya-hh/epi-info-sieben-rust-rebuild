@@ -1040,9 +1040,6 @@ This base is already set up.,La base ya está configurada.,review
 The base project was created.,Se creó el proyecto de la base.,review
 Address to give to others,Dirección para dar a los demás,review
 Project address,Dirección del proyecto,review
-"In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so others can connect.","En postgresql.conf, agregue la dirección de red de la base a listen_addresses y reinicie PostgreSQL para que los demás puedan conectarse.",review
-"In pg_hba.conf, allow the login for others and the database from their network with scram-sha-256, then reload PostgreSQL so they can sign in.","En pg_hba.conf, permita el usuario para los demás y la base de datos desde su red con scram-sha-256 y recargue PostgreSQL para que puedan iniciar sesión.",review
-"For a LAN address, enable SSL in PostgreSQL or use Tailscale.","Para una dirección de red local, active SSL en PostgreSQL o use Tailscale.",review
 Enter a PostgreSQL port between 1 and 65535.,Introduzca un puerto de PostgreSQL entre 1 y 65535.,review
 "This database already exists. Use a new database name, or the login for others already set up for this base.",Esta base de datos ya existe. Use otro nombre o el usuario para los demás ya configurado para esta base.,review
 Set up the base on the computer where PostgreSQL runs.,Configure la base en el equipo que ejecuta PostgreSQL.,review
@@ -1637,3 +1634,15 @@ Use a new name when the variable contains *.,Use un nombre nuevo si la variable 
 Every value is kept as it is shown.,Cada valor se conserva tal como se muestra.,review
 "Read a variable as number, text, yes/no, date or groups.","Leer una variable como número, texto, sí/no, fecha o grupos.",review
 RECODE cannot write this value.,RECODE no puede escribir este valor.,review
+Where are the others?,¿Dónde están los demás?,review
+"Anywhere, with Tailscale on their computer","En cualquier lugar, con Tailscale en su computadora",review
+On the same Wi-Fi or network as this computer,En la misma Wi-Fi o red que esta computadora,review
+Once: let the others in,Una vez: permitir la entrada a los demás,review
+"Someone who knows this server adds these lines, then restarts PostgreSQL.",Alguien que conoce este servidor agrega estas líneas y luego reinicia PostgreSQL.,review
+In postgresql.conf:,En postgresql.conf:,review
+At the end of pg_hba.conf:,Al final de pg_hba.conf:,review
+Address for others…,Dirección para los demás…,review
+"For someone with a steady connection, who types straight into this project","Para alguien con una conexión estable, que escribe directamente en este proyecto",review
+Address for others,Dirección para los demás,review
+"In Enter, they open “Open a shared project on a server”, paste this address and type the password for others.","En Enter, abren «Abrir un proyecto compartido en un servidor», pegan esta dirección y escriben la contraseña para los demás.",review
+The password for others is the one you chose when you set up the base. Sieben cannot show it again.,La contraseña para los demás es la que eligió al configurar la base. Sieben no puede mostrarla de nuevo.,review

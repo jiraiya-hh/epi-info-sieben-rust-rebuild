@@ -20,6 +20,41 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.12.0
+
+Check a logistic or Cox model beside its result, see why a condition keeps
+everyone or nobody, and open a shared project from any computer. Projects,
+forms and records stay as they are.
+
+- **Shared project on a PostgreSQL server:** the login for others could not
+  open it. PostgreSQL said "permission denied". Now it works. Sending records
+  with a file was not affected.
+- **Address for others…** is new in the Share menu of a shared project. Choose
+  the same Wi-Fi, or anywhere with Tailscale. The window also has the lines
+  that open PostgreSQL to the others, ready to copy. Each new project gets a
+  login of its own.
+- **Logistic and Cox regression check their assumptions** too. Tick "Check the
+  assumptions, and show what to use instead", or write `CHECKS=ON`. Logistic:
+  fit, straight lines, overlap and influence. Cox: whether an effect stays the
+  same over time, with a plot for each variable. Both compared with R.
+- **A note under Select and If** when a condition seldom means what it says:
+  `Age = 10 OR 40` keeps everyone, and `Ill = "Yes"` on a Yes/No variable keeps
+  nobody. The result is the same as before; the note says what to write.
+- **An error shows its command** above it, on the screen and in the saved
+  report. A wrong name gets the list of variables, and often "Did you mean".
+- **Command windows can be moved,** to see the output behind them.
+- **2 by 2 tables of text put Yes before No.** For Yes/No written as text, the
+  odds ratio and risk ratio can now turn the other way round (2 instead of
+  0.5). If you go on with an old program, compare its tables with your earlier
+  report. True Yes/No variables stay as they were.
+- **Kaplan–Meier and Cox** say so when the group is an ID, or when the weight
+  is the event.
+- **Linear regression** draws all six plots when a group has one record.
+- **Small numbers on a graph's axis** are no longer rounded to the same number.
+- **New manual: The Epi Info language,** its words and its logic, in pictures.
+
+EpiInfoSieben Link for phones is still 0.2.1.
+
 ## Release notes for 0.11.0
 
 Say what your codes mean once, and tables, graphs and models follow. Projects,

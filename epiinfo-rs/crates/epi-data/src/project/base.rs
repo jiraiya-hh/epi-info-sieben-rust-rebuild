@@ -6,7 +6,7 @@ use super::{q, Project};
 use crate::db::Db;
 use crate::postgres_security::{is_tailscale_ip, stored_address};
 use crate::{vals, DataError};
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use std::net::IpAddr;
 use std::path::Path;
 
@@ -23,11 +23,43 @@ pub struct BaseSetup<'a> {
 }
 
 pub struct BaseAddress {
+	/// The address of the chosen way.
 	pub address: String,
+	/// Empty when this computer is on no network.
+	pub ways: Vec<Way>,
+	pub chosen: usize,
 	pub already_set_up: bool,
 	pub loopback_only: bool,
+}
+
+/// One way for others to reach the base.
+pub struct Way {
+	pub address: String,
+	pub tailscale: bool,
 	pub needs_tls: bool,
-	pub has_network_address: bool,
+	/// The line of pg_hba.conf that lets the others in this way.
+	pub access: String,
+}
+
+impl BaseAddress {
+	pub fn choose(&mut self, way: usize) {
+		if let Some(chosen) = self.ways.get(way) {
+			self.address.clone_from(&chosen.address);
+			self.chosen = way;
+		}
+	}
+
+	pub fn way(&self) -> Option<&Way> {
+		self.ways.get(self.chosen)
+	}
+}
+
+/// `samenet` is every address on the server's own network. A Tailscale
+/// address is a network of one, so its whole range is written out.
+fn access_line(database: &str, login: &str, tailscale: bool) -> String {
+	let (kind, from) =
+		if tailscale { ("host", "100.64.0.0/10") } else { ("hostssl", "samenet") };
+	format!("{kind} {} {} {from} scram-sha-256", q(database), q(login))
 }
 
 /// This computer's IPv4 addresses that others can reach, the one it uses
@@ -270,7 +302,8 @@ fn config(address: &str) -> Result<postgres::Config, DataError> {
 }
 
 fn escaped(value: &str) -> String {
-	utf8_percent_encode(value, NON_ALPHANUMERIC).to_string()
+	const SIGNS: &AsciiSet = &NON_ALPHANUMERIC.remove(b'_').remove(b'-');
+	utf8_percent_encode(value, SIGNS).to_string()
 }
 
 fn address(host: &str, port: u16, user: &str, database: &str) -> String {
@@ -285,18 +318,27 @@ fn base_address(
 	port: u16,
 	already_set_up: bool,
 ) -> Result<BaseAddress, DataError> {
-	let network = interfaces::network_address();
-	let host = network.map_or_else(|| "127.0.0.1".to_string(), |ip| ip.to_string());
 	let listening = admin.value("SHOW listen_addresses", &[])?.text().unwrap_or_default();
-	let loopback_only = listening.split(',').all(is_local_host);
-	let ssl = admin.value("SHOW ssl", &[])?.text();
+	let ssl = admin.value("SHOW ssl", &[])?.text().as_deref() == Some("on");
+	let at = |host: &str| stored_address(&address(host, port, clinic, database));
+	let ways: Vec<_> = interfaces::ways()
+		.into_iter()
+		.map(|ip| {
+			let tailscale = is_tailscale_ip(ip);
+			Way {
+				address: at(&ip.to_string()),
+				tailscale,
+				needs_tls: !tailscale && !ssl,
+				access: access_line(database, clinic, tailscale),
+			}
+		})
+		.collect();
 	Ok(BaseAddress {
-		address: stored_address(&address(&host, port, clinic, database)),
+		address: ways.first().map_or_else(|| at("127.0.0.1"), |way| way.address.clone()),
+		ways,
+		chosen: 0,
 		already_set_up,
-		loopback_only,
-		needs_tls: network.is_some_and(|ip| !is_tailscale_ip(ip))
-			&& ssl.as_deref() != Some("on"),
-		has_network_address: network.is_some(),
+		loopback_only: listening.split(',').all(is_local_host),
 	})
 }
 

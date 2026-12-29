@@ -1,7 +1,19 @@
 use crate::postgres_security::is_tailscale_ip;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-pub(super) fn network_address() -> Option<IpAddr> {
+/// Where others can reach this computer: Tailscale first, then its network.
+pub(super) fn ways() -> Vec<IpAddr> {
+	let all = reachable_ipv4();
+	let tailscale = all.iter().find(|ip| is_tailscale_ip(**ip));
+	let network = all.iter().find(|ip| !is_tailscale_ip(**ip));
+	let mut found: Vec<_> = tailscale.into_iter().chain(network).copied().collect();
+	if found.is_empty() {
+		found.extend(network_address());
+	}
+	found
+}
+
+fn network_address() -> Option<IpAddr> {
 	let addresses = interface_addresses();
 	addresses
 		.into_iter()

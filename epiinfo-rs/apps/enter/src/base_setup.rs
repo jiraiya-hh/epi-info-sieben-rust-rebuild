@@ -88,7 +88,10 @@ impl App {
 
 impl SetupDialog {
 	pub fn for_project(name: &str) -> Self {
-		Self::new(&database_name(name))
+		// 63 letters is the most PostgreSQL keeps of a name
+		let database: String = database_name(name).chars().take(58).collect();
+		let clinic = format!("{database}_team");
+		SetupDialog { clinic, ..Self::new(&database) }
 	}
 
 	fn new(database: &str) -> Self {
@@ -178,25 +181,49 @@ fn show_result(ui: &mut egui::Ui, result: &BaseAddress) -> Press {
 	.inner
 }
 
-/// The address clinics use, and what still keeps them from reaching it.
-pub(super) fn show_address(ui: &mut egui::Ui, base: &BaseAddress) {
+/// The address others use, and what still keeps them from reaching it.
+pub(super) fn show_address(ui: &mut egui::Ui, base: &mut BaseAddress) {
+	if base.ways.len() > 1 {
+		ui.label(tr("Where are the others?"));
+		let mut chosen = base.chosen;
+		for (i, way) in base.ways.iter().enumerate() {
+			let place = match way.tailscale {
+				true => tr("Anywhere, with Tailscale on their computer"),
+				false => tr("On the same Wi-Fi or network as this computer"),
+			};
+			ui.radio_value(&mut chosen, i, place);
+		}
+		base.choose(chosen);
+		ui.add_space(8.0);
+	}
+	let Some(way) = base.way() else {
+		ui.label(tr("Connect this computer to the others’ network and open this window again to get its address."));
+		return;
+	};
 	ui.label(tr("Address to give to others"));
+	copied(ui, &base.address);
+	ui.add_space(8.0);
+	egui::CollapsingHeader::new(tr("Once: let the others in"))
+		.default_open(base.loopback_only || way.needs_tls)
+		.show(ui, |ui| {
+			ui.label(tr("Someone who knows this server adds these lines, then restarts PostgreSQL."));
+			ui.label(tr("In postgresql.conf:"));
+			copied(ui, "listen_addresses = '*'");
+			if way.needs_tls {
+				copied(ui, "ssl = on");
+			}
+			ui.label(tr("At the end of pg_hba.conf:"));
+			copied(ui, &way.access);
+		});
+}
+
+fn copied(ui: &mut egui::Ui, text: &str) {
 	ui.horizontal_wrapped(|ui| {
-		ui.monospace(&base.address);
+		ui.monospace(text);
 		if ui.button(tr("Copy")).clicked() {
-			ui.ctx().copy_text(base.address.clone());
+			ui.ctx().copy_text(text.to_owned());
 		}
 	});
-	let mut hint = |needed: bool, text: &str| {
-		if needed {
-			ui.add_space(8.0);
-			ui.label(text);
-		}
-	};
-	hint(!base.has_network_address, tr("Connect this computer to the others’ network and open this window again to get its address."));
-	hint(base.loopback_only, tr("In postgresql.conf, add the base’s network address to listen_addresses and restart PostgreSQL so others can connect."));
-	hint(base.loopback_only, tr("In pg_hba.conf, allow the login for others and the database from their network with scram-sha-256, then reload PostgreSQL so they can sign in."));
-	hint(base.needs_tls, tr("For a LAN address, enable SSL in PostgreSQL or use Tailscale."));
 }
 
 #[cfg(test)]
@@ -209,11 +236,17 @@ mod tests {
 	#[test]
 	fn database_names_are_plain() {
 		assert_eq!(database_name("Cholera survey-2026"), "cholera_survey_2026");
+		// a login of its own for each project: the server refuses a second "team"
+		let setup = SetupDialog::for_project(&"Cholera survey ".repeat(9));
+		assert!(setup.clinic.starts_with("cholera_survey_")
+			&& setup.clinic.ends_with("_team"));
+		assert_eq!(setup.clinic.len(), 63);
 	}
 
 	/// The whole way in the window: share a project, save the clinic file,
 	/// open it, name the clinic, enter a record and send it. Needs a server
-	/// on this computer that EPI_PG names with its host and port.
+	/// on this computer that EPI_PG names with its host and port; EPI_PG_NET
+	/// says that it also lets others in over the network.
 	#[test]
 	fn a_shared_project_reaches_a_clinic_and_its_record_comes_back() {
 		let Ok(endpoint) = std::env::var("EPI_PG") else { return };
@@ -247,6 +280,13 @@ mod tests {
 		let entry = app.entry.as_ref().unwrap();
 		assert!(entry.project.is_shared(), "{}", app.status);
 
+		// the address in the window, by every way this computer has
+		let base = entry.project.clinic_address().unwrap().unwrap();
+		let mut sent = 5;
+		for way in base.ways.iter().filter(|_| std::env::var("EPI_PG_NET").is_ok()) {
+			two_people_enter_at_once(&way.address);
+			sent += 4;
+		}
 		let address = format!("postgresql://{role}@127.0.0.1:{port}/{database}");
 		two_people_enter_at_once(&address);
 
@@ -266,8 +306,8 @@ mod tests {
 
 		app.open_project(None);
 		let entry = app.entry.as_mut().unwrap();
-		assert_eq!(entry.records.len(), 5);
-		entry.go(Position::Record(4)).unwrap();
+		assert_eq!(entry.records.len(), sent);
+		entry.go(Position::Record(sent - 1)).unwrap();
 		app.recent.clear();
 		let ctx = egui::Context::default();
 		let mut out = ctx.run_ui(Default::default(), |ui| app.record_bar(ui));
@@ -296,9 +336,9 @@ mod tests {
 		for age in ["30", "31"] {
 			for person in &mut people {
 				let entry = person.entry.as_mut().unwrap();
+				entry.go(Position::New).unwrap();
 				entry.buf[0] = age.into();
 				entry.save().unwrap();
-				entry.go(Position::New).unwrap();
 			}
 		}
 	}

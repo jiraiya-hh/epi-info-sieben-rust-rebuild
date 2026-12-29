@@ -341,16 +341,23 @@ All computers must reach the server: on one network, or in one Tailscale
 network. PostgreSQL must be open to that network, and the window says what to
 change.
 
-For Tailscale and a database called `cholera_survey`, the changes are these two.
-Restart PostgreSQL after them.
+The window has the lines under **Once: let the others in**, ready to copy. They
+let in one login, to one database, and nobody else.
 
-| File | Line |
-|---|---|
-| `postgresql.conf` | `listen_addresses = '*'` |
-| `pg_hba.conf`, at the end | `host cholera_survey team 100.64.0.0/10 scram-sha-256` |
+### Same Wi-Fi, or anywhere
 
-The second line lets in one login, `team`, to one database, from your Tailscale
-network only.
+The window asks where the others are.
+
+| The others are | They need | The address begins |
+|---|---|---|
+| on the same Wi-Fi or office network | nothing more | `192.168.`, `10.` or `172.` |
+| anywhere, on any internet | Tailscale, signed in to your network | `100.` |
+
+The address on a Wi-Fi can change when the router restarts. A Tailscale address
+stays.
+
+To see the address again, open the shared project and choose **Share → Address
+for others…**.
 
 ### Set up the other computer, once
 
@@ -394,8 +401,8 @@ then **Back up and update**. Your records stay.
 
 It does not work for forms with pictures, and nobody can delete records in
 it. Forms that are not linked need a file each.
-Someone with steady internet can do without it: give them the project address
-and the password, to type under **Open a shared project on a server
+Someone with a steady connection can do without it: give them the address from
+**Share → Address for others…** and the password, to type under **Open a shared project on a server
 (PostgreSQL)** in Enter.
 
 Typing straight into the server needs a line that holds. If it drops, a record
