@@ -935,11 +935,12 @@ fn screenshot_find(app: &mut App, query: Option<&str>) {
 }
 
 fn enter_window_options(
+	tool: epi_ui::Tool,
 	persist_window: bool,
 	persistence_path: Option<PathBuf>,
 ) -> eframe::NativeOptions {
 	eframe::NativeOptions {
-		viewport: epi_ui::viewport()
+		viewport: epi_ui::tool_viewport(tool)
 			.with_title("Enter — Epi Info Sieben")
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),
@@ -1098,7 +1099,9 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	if args.receiver {
 		return computers::receive::run(args.theme, args.screenshot);
 	}
+	let tool = if args.design { epi_ui::Tool::Forms } else { epi_ui::Tool::Enter };
 	let options = enter_window_options(
+		tool,
 		args.screenshot.is_none(),
 		epi_ui::portable::settings(&portable, "enter"),
 	);

@@ -33,6 +33,52 @@ pub fn viewport() -> eframe::egui::ViewportBuilder {
 		.with_app_id("epi-info")
 }
 
+/// The windows that have a picture of their own in the Dock.
+#[derive(Clone, Copy, Debug)]
+pub enum Tool {
+	Forms,
+	Enter,
+	Receive,
+	Classic,
+	Dashboard,
+	Maps,
+	StatCalc,
+}
+
+impl Tool {
+	fn png(self) -> &'static [u8] {
+		macro_rules! png {
+			($name:literal) => {
+				include_bytes!(concat!("../assets/dock-icons/", $name, ".png"))
+			};
+		}
+		match self {
+			Self::Forms => png!("forms"),
+			Self::Enter => png!("enter"),
+			Self::Receive => png!("receive"),
+			Self::Classic => png!("classic"),
+			Self::Dashboard => png!("dashboard"),
+			Self::Maps => png!("maps"),
+			Self::StatCalc => png!("statcalc"),
+		}
+	}
+}
+
+/// A tool's window. Each is a program of its own, and the Mac gives each a
+/// place in the Dock and in Cmd-Tab: there it shows its symbol from the start
+/// window instead of the egret, so they can be told apart. Elsewhere the
+/// desktop keeps them together under the egret.
+pub fn tool_viewport(tool: Tool) -> eframe::egui::ViewportBuilder {
+	let window = viewport();
+	if !cfg!(target_os = "macos") {
+		return window;
+	}
+	match eframe::icon_data::from_png_bytes(tool.png()) {
+		Ok(icon) => window.with_icon(std::sync::Arc::new(icon)),
+		Err(_) => window,
+	}
+}
+
 /// The one-line egret that writes "epi" (drawn by the owner with Gemini),
 /// `height` points tall, in the theme's title colour. The picture is a white
 /// mask; the tint gives it its colour, so it reads in light and dark themes
@@ -285,5 +331,19 @@ pub fn report(
 	}
 	if !tail.is_empty() {
 		ui.monospace(tail.trim());
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::Tool;
+
+	#[test]
+	fn every_tool_has_a_dock_picture() {
+		use Tool::{Classic, Dashboard, Enter, Forms, Maps, Receive, StatCalc};
+		for tool in [Forms, Enter, Receive, Classic, Dashboard, Maps, StatCalc] {
+			let icon = eframe::icon_data::from_png_bytes(tool.png()).unwrap();
+			assert_eq!((icon.width, icon.height), (256, 256), "{tool:?}");
+		}
 	}
 }

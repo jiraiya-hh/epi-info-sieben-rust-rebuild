@@ -88,6 +88,12 @@ times, all named Epi Info Sieben. Wanted: each window can be told apart in
 the Dock and in Cmd-Tab, or there is one icon for all. Propose the simplest
 way before building a big one.
 
+**Tried:** each tool gives its window its own picture (`tool_viewport` in
+`crates/epi-ui/src/lib.rs`), the symbol and colour it has on the start window.
+With all six tools open the Dock showed the egret and six different pictures.
+The name under each is still Epi Info Sieben: that needs an app bundle for
+each tool. Not looked at: Cmd-Tab, and the Receive window.
+
 ## 3. Ctrl-Cmd-F
 
 It opened Find; it should make the window full screen. This is mended in
