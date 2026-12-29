@@ -23,7 +23,7 @@ details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; 
 summary { cursor: pointer; font-weight: 600; }
 
 td, th { vertical-align: top; } tbody th { background: var(--note); }
-</style></head><body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>
+</style></head><body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="language.html">Language</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>
 <h1 id="coming-from-r">Coming from R</h1> <p>Use this table to find the Classic Analysis command for a task you do in R.</p> <table> <thead> <tr> <th>Sieben</th> <th>R</th> <th>What it does</th> </tr>
  </thead> <tbody> <tr><th colspan="3">Read and combine data</th></tr>
  <tr> <td><code>READ</code> with <code>*</code> or <code>SOURCE=</code></td> <td><code>dplyr::bind_rows()</code> / <code>purrr::map_dfr(.id = ...)</code></td> <td>Stack files without a key and optionally record the source filename.</td> </tr>

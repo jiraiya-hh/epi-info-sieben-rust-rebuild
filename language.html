@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>The Epi Info language</title>
+  <style>
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+font-size: 12pt;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style>
+:root { color-scheme: light dark; --ink: #1B2330; --bg: #fff; --tint: #F4F7FB; --line: #d9dfe8; --blue: #1F4F9A; }
+@media (prefers-color-scheme: dark) { :root { --ink: #E6EAF0; --bg: #111318; --tint: #1C1F26; --line: #333a46; --blue: #A8D6FF; } }
+html { background: var(--bg); }
+body { font-family: "Segoe UI", "Noto Sans", "Noto Sans Myanmar", system-ui, sans-serif; color: var(--ink); background: var(--bg); max-width: 760px; margin: 32px auto; padding: 0 20px; line-height: 1.6; font-size: 17px; }
+h1 { font-size: 30px; line-height: 1.2; color: var(--blue); }
+h2 { font-size: 23px; margin-top: 56px; color: var(--blue); }
+h3 { font-size: 18px; margin: 32px 0 8px; }
+a { color: var(--blue); }
+img { max-width: 100%; height: auto; }
+code { background: var(--tint); padding: 1px 5px; border-radius: 4px; font-size: 15px; }
+pre { background: var(--tint); padding: 12px 16px; border-radius: 6px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+blockquote { color: inherit; background: var(--tint); border-left: 3px solid var(--blue); margin: 24px 0; padding: 8px 16px; font-size: 15px; }
+table { border-collapse: collapse; margin: 16px 0; display: block; overflow-x: auto; }
+td, th { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; font-size: 15px; }
+th { background: var(--tint); }
+li { margin: 4px 0; }
+@media print { body { max-width: none; font-size: 11pt; } h2 { break-after: avoid; } table, pre { break-inside: avoid; } }
+</style>
+</head>
+<body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="language.html">Language</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>
+<h1 id="the-epi-info-language">The Epi Info language</h1>
+<p>How to read it, write it, and think in it.</p>
+<p>You can do all your work in Sieben by clicking. But each window
+writes a command, and the commands make a program. If you can read the
+program, you can check your work, repeat it next month, and send it to
+someone else.</p>
+<p>The language is Epi Info 7&#39;s, with additions. A <strong>+</strong>
+marks what Sieben added: Epi Info 7 does not know it. For the clicks,
+see the <a href="manual.html">manual</a>. For every option, see the <a href="commands.html">command reference</a>.</p>
+<p><strong>On this page:</strong> <a href="#1-how-a-program-runs">How a
+program runs</a> · <a href="#2-read-a-command">Read a command</a> · <a href="#3-the-signs">Signs</a> · <a href="#4-the-kinds-of-values">Values</a> · <a href="#5-logic">Logic</a>
+· <a href="#6-make-variables">Make variables</a> · <a href="#7-functions">Functions</a> · <a href="#8-all-the-commands">All
+commands</a> · <a href="#9-a-whole-program">A whole program</a> · <a href="#10-when-it-goes-wrong">When it goes wrong</a></p>
+<p>The examples use six made-up people, in <a href="people.csv">people.csv</a>:</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Age</th>
+<th>Sex</th>
+<th>Town</th>
+<th>Ill</th>
+<th>Onset</th>
+<th>Visit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>10</td>
+<td>M</td>
+<td>North Hill</td>
+<td>Yes</td>
+<td>2 March 2026</td>
+<td>4 March 2026</td>
+</tr>
+<tr>
+<td>2</td>
+<td>40</td>
+<td>F</td>
+<td>North Hill</td>
+<td>Yes</td>
+<td>3 March 2026</td>
+<td>8 March 2026</td>
+</tr>
+<tr>
+<td>3</td>
+<td>70</td>
+<td>M</td>
+<td>South Bay</td>
+<td>No</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td></td>
+<td>F</td>
+<td>South Bay</td>
+<td>Yes</td>
+<td>5 March 2026</td>
+<td>6 March 2026</td>
+</tr>
+<tr>
+<td>5</td>
+<td>30</td>
+<td>M</td>
+<td>north hill</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>65</td>
+<td>F</td>
+<td></td>
+<td>No</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Look at the gaps. Person 4 has no age, person 5 does not say whether
+they were ill, and person 6 has no town. Real data has gaps too, and
+most mistakes in logic begin there.</p>
+<h2 id="1-how-a-program-runs">1. How a program runs</h2>
+<p><img role="img" aria-label="One table is open; each command changes it or reports on it" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMjgwIiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjI4MCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJPbmUgdGFibGUgaXMgb3BlbjsgUkVBRCwgU0VMRUNULCBERUZJTkUgYW5kIEFTU0lHTiBjaGFuZ2UgaXQ7IExJU1QsIEZSRVEsIFRBQkxFUyBhbmQgR1JBUEggcmVwb3J0IG9uIGl0IiBmb250LWZhbWlseT0iJ05vdG8gU2FucycsICdTZWdvZSBVSScsIHN5c3RlbS11aSwgc2Fucy1zZXJpZiI+CjwhLS0gbWFkZSBieSBtYWtlLnB5OyBpY29uczogTHVjaWRlLCBJU0MgbGljZW5jZSAtLT4KPHJlY3Qgd2lkdGg9Ijc2MCIgaGVpZ2h0PSIyODAiIHJ4PSIxMiIgZmlsbD0iI0Y0RjdGQiIvPgo8dGV4dCB4PSIzODAiIHk9IjMwIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5UaGVzZSBjaGFuZ2UgdGhlIG9wZW4gdGFibGU8L3RleHQ+CjxyZWN0IHg9IjI0IiB5PSI0MiIgd2lkdGg9IjcxMiIgaGVpZ2h0PSI5MiIgcng9IjgiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIvPgo8cmVjdCB4PSI0MyIgeT0iNTgiIHdpZHRoPSIyMDAiIGhlaWdodD0iNjAiIHJ4PSI4IiBmaWxsPSIjRDZFNkZCIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjE0MyIgeT0iODQiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlJFQUQ8L3RleHQ+Cjx0ZXh0IHg9IjE0MyIgeT0iMTA2IiBmb250LXNpemU9IjE0IiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5vcGVucyBpdDwvdGV4dD4KPHJlY3QgeD0iMjgwIiB5PSI1OCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI2MCIgcng9IjgiIGZpbGw9IiNEOUYwREMiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iMzgwIiB5PSI4NCIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+U0VMRUNUPC90ZXh0Pgo8dGV4dCB4PSIzODAiIHk9IjEwNiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+Y2hvb3NlcyByZWNvcmRzPC90ZXh0Pgo8cGF0aCBkPSJNMjQ3IDg4SDI3Nm0tOSAtN2w5IDdsLTkgNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUE2NDc1IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxyZWN0IHg9IjUxNyIgeT0iNTgiIHdpZHRoPSIyMDAiIGhlaWdodD0iNjAiIHJ4PSI4IiBmaWxsPSIjRkZGMEMyIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjYxNyIgeT0iODQiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkRFRklORSwgQVNTSUdOPC90ZXh0Pgo8dGV4dCB4PSI2MTciIHk9IjEwNiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+YWRkIGEgdmFyaWFibGU8L3RleHQ+CjxwYXRoIGQ9Ik00ODQgODhINTEzbS05IC03bDkgN2wtOSA3IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QTY0NzUiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPHBhdGggZD0iTTExMyAxMzhWMTcybS03IC05bDcgOWw3IC05IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QTY0NzUiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPHJlY3QgeD0iNDEiIHk9IjE3OCIgd2lkdGg9IjE0NCIgaGVpZ2h0PSI1OCIgcng9IjgiIGZpbGw9IiNGQkU2REIiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iMTEzIiB5PSIyMDMiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkxJU1Q8L3RleHQ+Cjx0ZXh0IHg9IjExMyIgeT0iMjI0IiBmb250LXNpemU9IjE0IiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5zaG93cyBpdDwvdGV4dD4KPHBhdGggZD0iTTI5MSAxMzhWMTcybS03IC05bDcgOWw3IC05IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QTY0NzUiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPHJlY3QgeD0iMjE5IiB5PSIxNzgiIHdpZHRoPSIxNDQiIGhlaWdodD0iNTgiIHJ4PSI4IiBmaWxsPSIjRkJFNkRCIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjI5MSIgeT0iMjAzIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5GUkVRPC90ZXh0Pgo8dGV4dCB4PSIyOTEiIHk9IjIyNCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+Y291bnRzPC90ZXh0Pgo8cGF0aCBkPSJNNDY5IDEzOFYxNzJtLTcgLTlsNyA5bDcgLTkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVBNjQ3NSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cmVjdCB4PSIzOTciIHk9IjE3OCIgd2lkdGg9IjE0NCIgaGVpZ2h0PSI1OCIgcng9IjgiIGZpbGw9IiNGQkU2REIiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iNDY5IiB5PSIyMDMiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlRBQkxFUzwvdGV4dD4KPHRleHQgeD0iNDY5IiB5PSIyMjQiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPmNvbXBhcmVzPC90ZXh0Pgo8cGF0aCBkPSJNNjQ3IDEzOFYxNzJtLTcgLTlsNyA5bDcgLTkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVBNjQ3NSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cmVjdCB4PSI1NzUiIHk9IjE3OCIgd2lkdGg9IjE0NCIgaGVpZ2h0PSI1OCIgcng9IjgiIGZpbGw9IiNGQkU2REIiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iNjQ3IiB5PSIyMDMiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkdSQVBIPC90ZXh0Pgo8dGV4dCB4PSI2NDciIHk9IjIyNCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+ZHJhd3M8L3RleHQ+Cjx0ZXh0IHg9IjM4MCIgeT0iMjY0IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5UaGVzZSByZXBvcnQgb24gaXQsIGFuZCBsZWF2ZSBpdCBhcyBpdCBpczwvdGV4dD4KPC9zdmc+Cg==" alt="One table is open; each command changes it or reports on it" /></p>
+<p>A program is a list of orders. Sieben follows them from top to
+bottom.</p>
+<p><strong>One table is open at a time.</strong> <code>READ</code> opens
+it. Every command after that works on it, so you never name the data
+again.</p>
+<p>Some commands <strong>change</strong> the open table:
+<code>SELECT</code>, <code>DEFINE</code>, <code>ASSIGN</code>. Others
+<strong>report</strong> on it and leave it alone: <code>LIST</code>,
+<code>FREQ</code>, <code>TABLES</code>.</p>
+<pre class="epi"><code>READ {people.csv}
+SELECT Sex = &quot;F&quot;
+FREQ Ill</code></pre>
+<p>Order matters. Here <code>FREQ</code> counts the three women, because
+<code>SELECT</code> came first.</p>
+<p>Your CSV or Excel file stays as it was. To keep a changed table,
+<code>WRITE</code> it to a new file.</p>
+<h2 id="2-read-a-command">2. Read a command</h2>
+<p><img role="img" aria-label="A command: what to do, to which variables, and how" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMTc4IiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjE3OCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJUQUJMRVMgc2F5cyB3aGF0IHRvIGRvLCBWQU5JTExBIGFuZCBJTEwgYXJlIHRoZSB2YXJpYWJsZXMsIFNUUkFUQVZBUj1TRVggaXMgYW4gb3B0aW9uIiBmb250LWZhbWlseT0iJ05vdG8gU2FucycsICdTZWdvZSBVSScsIHN5c3RlbS11aSwgc2Fucy1zZXJpZiI+CjwhLS0gbWFkZSBieSBtYWtlLnB5OyBpY29uczogTHVjaWRlLCBJU0MgbGljZW5jZSAtLT4KPHJlY3Qgd2lkdGg9Ijc2MCIgaGVpZ2h0PSIxNzgiIHJ4PSIxMiIgZmlsbD0iI0Y0RjdGQiIvPgo8cmVjdCB4PSIyNCIgeT0iMzQiIHdpZHRoPSIxMjAiIGhlaWdodD0iNDgiIHJ4PSI4IiBmaWxsPSIjRDZFNkZCIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9Ijg0LjAiIHk9IjY0IiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5UQUJMRVM8L3RleHQ+CjxwYXRoIGQ9Ik04NC4wIDg4VjExMm0tNyAtOWw3IDlsNyAtOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUE2NDc1IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjx0ZXh0IHg9Ijg0LjAiIHk9IjEzNiIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+V2hhdCB0byBkbzwvdGV4dD4KPHRleHQgeD0iODQuMCIgeT0iMTU3IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5tYWtlIGEgdGFibGU8L3RleHQ+CjxyZWN0IHg9IjE2MCIgeT0iMzQiIHdpZHRoPSIxMzAiIGhlaWdodD0iNDgiIHJ4PSI4IiBmaWxsPSIjRDlGMERDIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjIyNS4wIiB5PSI2NCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+VkFOSUxMQTwvdGV4dD4KPHBhdGggZD0iTTIyNS4wIDg4VjExMm0tNyAtOWw3IDlsNyAtOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUE2NDc1IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjx0ZXh0IHg9IjIyNS4wIiB5PSIxMzYiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkV4cG9zdXJlPC90ZXh0Pgo8dGV4dCB4PSIyMjUuMCIgeT0iMTU3IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj53aGF0IHRoZXkgYXRlPC90ZXh0Pgo8cmVjdCB4PSIzMDYiIHk9IjM0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQ4IiByeD0iOCIgZmlsbD0iI0Q5RjBEQyIgc3Ryb2tlPSIjQzlEMkUwIi8+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIzNTYuMCIgeT0iNjQiIGZvbnQtc2l6ZT0iMTgiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPklMTDwvdGV4dD4KPHBhdGggZD0iTTM1Ni4wIDg4VjExMm0tNyAtOWw3IDlsNyAtOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUE2NDc1IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjx0ZXh0IHg9IjM1Ni4wIiB5PSIxMzYiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPk91dGNvbWU8L3RleHQ+Cjx0ZXh0IHg9IjM1Ni4wIiB5PSIxNTciIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPndoYXQgaGFwcGVuZWQ8L3RleHQ+CjxyZWN0IHg9IjQyMiIgeT0iMzQiIHdpZHRoPSIxNTAiIGhlaWdodD0iNDgiIHJ4PSI4IiBmaWxsPSIjRkZGMEMyIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjQ5Ny4wIiB5PSI2NCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+U1RSQVRBVkFSPC90ZXh0Pgo8cGF0aCBkPSJNNDk3LjAgODhWMTEybS03IC05bDcgOWw3IC05IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QTY0NzUiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPHRleHQgeD0iNDk3LjAiIHk9IjEzNiIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+T3B0aW9uPC90ZXh0Pgo8dGV4dCB4PSI0OTcuMCIgeT0iMTU3IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5hIHRhYmxlIGZvciBlYWNoPC90ZXh0Pgo8cmVjdCB4PSI1NzYiIHk9IjM0IiB3aWR0aD0iMzQiIGhlaWdodD0iNDgiIHJ4PSI4IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjU5My4wIiB5PSI2NCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+PTwvdGV4dD4KPHJlY3QgeD0iNjE0IiB5PSIzNCIgd2lkdGg9IjEyMiIgaGVpZ2h0PSI0OCIgcng9IjgiIGZpbGw9IiNGRkYwQzIiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iNjc1LjAiIHk9IjY0IiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5TRVg8L3RleHQ+CjxwYXRoIGQ9Ik02NzUuMCA4OFYxMTJtLTcgLTlsNyA5bDcgLTkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVBNjQ3NSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8dGV4dCB4PSI2NzUuMCIgeT0iMTM2IiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5JdHMgdmFsdWU8L3RleHQ+Cjx0ZXh0IHg9IjY3NS4wIiB5PSIxNTciIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPnNleDwvdGV4dD4KPC9zdmc+Cg==" alt="A command: what to do, to which variables, and how" /></p>
+<p>Most commands have the same three parts:</p>
+<ol type="1">
+<li><strong>What to do.</strong> The first word.</li>
+<li><strong>To which variables.</strong> For a table: the exposure
+first, then the outcome.</li>
+<li><strong>How.</strong> The options, last. Each is
+<code>NAME=value</code>.</li>
+</ol>
+<p>Models put the outcome first. Read <code>=</code> as &quot;is explained
+by&quot;:</p>
+<pre><code>LOGISTIC Ill = Vanilla Age</code></pre>
+<p>Survival adds who had the event. The number in brackets is the code
+for yes:</p>
+<pre><code>KMSURVIVAL Days = Arm * Event (1)</code></pre>
+<p>Write one command on a line. Capitals do not matter in commands or in
+the names of variables: <code>freq ill</code> is
+<code>FREQ Ill</code>.</p>
+<h2 id="3-the-signs">3. The signs</h2>
+<table>
+<thead>
+<tr>
+<th>Sign</th>
+<th>Use it for</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{ }</code></td>
+<td>a file</td>
+<td><code>READ {people.csv}</code></td>
+</tr>
+<tr>
+<td><code>&quot; &quot;</code></td>
+<td>a text</td>
+<td><code>SELECT Town = &quot;South Bay&quot;</code></td>
+</tr>
+<tr>
+<td><code>[ ]</code></td>
+<td>a name with a space in it</td>
+<td><code>FREQ [Blood group]</code></td>
+</tr>
+<tr>
+<td><code>( )</code></td>
+<td>what to work out first</td>
+<td><code>SELECT (Age &lt; 15 OR Age &gt; 60) AND Ill = (+)</code></td>
+</tr>
+<tr>
+<td><code>(+)</code> <code>(-)</code> <code>(.)</code></td>
+<td>yes, no, missing</td>
+<td><code>SELECT Ill = (+)</code></td>
+</tr>
+<tr>
+<td><code>*</code> alone</td>
+<td>everything</td>
+<td><code>LIST *</code></td>
+</tr>
+<tr>
+<td><code>*</code> between two</td>
+<td>in a graph: by; in a model: do they act together?</td>
+<td><code>GRAPH Onset * Sex</code></td>
+</tr>
+<tr>
+<td><code>*</code> in a text after <code>LIKE</code></td>
+<td>any letters, or none</td>
+<td><code>SELECT Town LIKE &quot;North*&quot;</code></td>
+</tr>
+<tr>
+<td><code>*</code> first on a line</td>
+<td>a note; it does not run</td>
+<td><code>* Women only</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-the-kinds-of-values">4. The kinds of values</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>In <code>DEFINE</code></th>
+<th>You write</th>
+<th>Such as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number</td>
+<td><code>NUMERIC</code></td>
+<td>digits, with a point</td>
+<td><code>37.5</code></td>
+</tr>
+<tr>
+<td>Text</td>
+<td><code>TEXTINPUT</code></td>
+<td>in quotes</td>
+<td><code>&quot;North Hill&quot;</code></td>
+</tr>
+<tr>
+<td>Yes/No</td>
+<td><code>YN</code></td>
+<td>a sign in brackets</td>
+<td><code>(+)</code> or <code>(-)</code></td>
+</tr>
+<tr>
+<td>Date</td>
+<td><code>DATEFORMAT</code></td>
+<td>a function reads it safely</td>
+<td><code>YMD(&quot;2026-03-05&quot;)</code> <strong>+</strong></td>
+</tr>
+<tr>
+<td>Missing</td>
+<td>any kind</td>
+<td>a point in brackets</td>
+<td><code>(.)</code></td>
+</tr>
+</tbody>
+</table>
+<p>The kind decides what you may do. You can take the mean of a number,
+not of a text. If a column of numbers came in as text, change it with
+<strong>Variables → Change type</strong>.</p>
+<p><strong>Yes/No is not text.</strong> For a Yes/No variable write
+<code>Ill = (+)</code>. If you write <code>Ill = &quot;Yes&quot;</code>, no record
+matches.</p>
+<p><strong>Dates have an order problem.</strong> <code>04/03/2026</code>
+is 4 March to one reader and April 3 to another. <code>YMD</code>,
+<code>DMY</code> and <code>MDY</code> say which.</p>
+<h2 id="5-logic">5. Logic</h2>
+<p>A condition is a question with the answer yes or no. Sieben asks it
+of each record in turn.</p>
+<h3 id="compare">Compare</h3>
+<table>
+<thead>
+<tr>
+<th>Sign</th>
+<th>Asks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>=</code></td>
+<td>is it the same?</td>
+</tr>
+<tr>
+<td><code>&lt;&gt;</code></td>
+<td>is it different?</td>
+</tr>
+<tr>
+<td><code>&lt;</code> <code>&lt;=</code></td>
+<td>is it less? less or the same?</td>
+</tr>
+<tr>
+<td><code>&gt;</code> <code>&gt;=</code></td>
+<td>is it more? more or the same?</td>
+</tr>
+<tr>
+<td><code>LIKE</code></td>
+<td>does the text fit the pattern?</td>
+</tr>
+</tbody>
+</table>
+<p><code>&gt;</code> leaves out the number itself and <code>&gt;=</code>
+keeps it. <code>Age &gt; 15</code> drops the 15-year-olds.</p>
+<h3 id="join-and-or-not">Join: AND, OR, NOT</h3>
+<p><img role="img" aria-label="Six people: who is kept by each condition" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMzIyIiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjMyMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJXaGljaCBvZiBzaXggcGVvcGxlIGVhY2ggY29uZGl0aW9uIGtlZXBzOiBBTkQga2VlcHMgMiwgT1Iga2VlcHMgNCwgTk9UIGxldHMgaW4gdGhlIHBlcnNvbiB3aXRob3V0IGFuIGFnZSIgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMnLCAnU2Vnb2UgVUknLCBzeXN0ZW0tdWksIHNhbnMtc2VyaWYiPgo8IS0tIG1hZGUgYnkgbWFrZS5weTsgaWNvbnM6IEx1Y2lkZSwgSVNDIGxpY2VuY2UgLS0+CjxyZWN0IHdpZHRoPSI3NjAiIGhlaWdodD0iMzIyIiByeD0iMTIiIGZpbGw9IiNGNEY3RkIiLz4KPHRleHQgeD0iMjQiIHk9IjM2IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ic3RhcnQiPlNleCwgYWdlPC90ZXh0Pgo8dGV4dCB4PSIzMzAiIHk9IjM2IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5NIDEwPC90ZXh0Pgo8dGV4dCB4PSIzOTAiIHk9IjM2IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5GIDQwPC90ZXh0Pgo8dGV4dCB4PSI0NTAiIHk9IjM2IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5NIDcwPC90ZXh0Pgo8dGV4dCB4PSI1MTAiIHk9IjM2IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5GID88L3RleHQ+Cjx0ZXh0IHg9IjU3MCIgeT0iMzYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPk0gMzA8L3RleHQ+Cjx0ZXh0IHg9IjYzMCIgeT0iMzYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkYgNjU8L3RleHQ+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIyNCIgeT0iNzUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJzdGFydCI+U2V4ID0gIkYiPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMzAiIGN5PSI3MCIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzMwIiB5PSI3NSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MTwvdGV4dD4KPGNpcmNsZSBjeD0iMzkwIiBjeT0iNzAiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iMzkwIiB5PSI3NSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPGNpcmNsZSBjeD0iNDUwIiBjeT0iNzAiIHI9IjE3IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNDOUQyRTAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjQ1MCIgeT0iNzUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjM8L3RleHQ+CjxjaXJjbGUgY3g9IjUxMCIgY3k9IjcwIiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjUxMCIgeT0iNzUiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQ8L3RleHQ+CjxjaXJjbGUgY3g9IjU3MCIgY3k9IjcwIiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI1NzAiIHk9Ijc1IiBmb250LXNpemU9IjE1IiBmaWxsPSIjOEE5NEE2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj41PC90ZXh0Pgo8Y2lyY2xlIGN4PSI2MzAiIGN5PSI3MCIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI2MzAiIHk9Ijc1IiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9Ijc1IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0iZW5kIj4zIGtlcHQ8L3RleHQ+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIyNCIgeT0iMTIxIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ic3RhcnQiPkFnZSAmZ3Q7IDMwPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMzAiIGN5PSIxMTYiIHI9IjE3IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNDOUQyRTAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjMzMCIgeT0iMTIxIiBmb250LXNpemU9IjE1IiBmaWxsPSIjOEE5NEE2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4xPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzOTAiIGN5PSIxMTYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iMzkwIiB5PSIxMjEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjI8L3RleHQ+CjxjaXJjbGUgY3g9IjQ1MCIgY3k9IjExNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI0NTAiIHk9IjEyMSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MzwvdGV4dD4KPGNpcmNsZSBjeD0iNTEwIiBjeT0iMTE2IiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI1MTAiIHk9IjEyMSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NDwvdGV4dD4KPGNpcmNsZSBjeD0iNTcwIiBjeT0iMTE2IiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI1NzAiIHk9IjEyMSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjMwIiBjeT0iMTE2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjYzMCIgeT0iMTIxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjEyMSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+MyBrZXB0PC90ZXh0Pgo8cGF0aCBkPSJNMjQgMTM5SDczNiIgc3Ryb2tlPSIjQzlEMkUwIi8+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIyNCIgeT0iMTY3IiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ic3RhcnQiPlNleCA9ICJGIiBBTkQgQWdlICZndDsgMzA8L3RleHQ+CjxjaXJjbGUgY3g9IjMzMCIgY3k9IjE2MiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzMwIiB5PSIxNjciIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9IjE2MiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzOTAiIHk9IjE2NyIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPGNpcmNsZSBjeD0iNDUwIiBjeT0iMTYyIiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0NTAiIHk9IjE2NyIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MzwvdGV4dD4KPGNpcmNsZSBjeD0iNTEwIiBjeT0iMTYyIiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI1MTAiIHk9IjE2NyIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NDwvdGV4dD4KPGNpcmNsZSBjeD0iNTcwIiBjeT0iMTYyIiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI1NzAiIHk9IjE2NyIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjMwIiBjeT0iMTYyIiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjYzMCIgeT0iMTY3IiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjE2NyIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+MiBrZXB0PC90ZXh0Pgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iMjQiIHk9IjIxMyIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5TZXggPSAiRiIgT1IgQWdlICZndDsgMzA8L3RleHQ+CjxjaXJjbGUgY3g9IjMzMCIgY3k9IjIwOCIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzMwIiB5PSIyMTMiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9IjIwOCIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzOTAiIHk9IjIxMyIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPGNpcmNsZSBjeD0iNDUwIiBjeT0iMjA4IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjQ1MCIgeT0iMjEzIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSIyMDgiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNTEwIiB5PSIyMTMiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQ8L3RleHQ+CjxjaXJjbGUgY3g9IjU3MCIgY3k9IjIwOCIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTcwIiB5PSIyMTMiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjU8L3RleHQ+CjxjaXJjbGUgY3g9IjYzMCIgY3k9IjIwOCIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI2MzAiIHk9IjIxMyIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NjwvdGV4dD4KPHRleHQgeD0iNzM2IiB5PSIyMTMiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJlbmQiPjQga2VwdDwvdGV4dD4KPHBhdGggZD0iTTI0IDIzMUg3MzYiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iMjQiIHk9IjI1OSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5OT1QgQWdlICZndDsgMzA8L3RleHQ+CjxjaXJjbGUgY3g9IjMzMCIgY3k9IjI1NCIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzMzAiIHk9IjI1OSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MTwvdGV4dD4KPGNpcmNsZSBjeD0iMzkwIiBjeT0iMjU0IiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSIzOTAiIHk9IjI1OSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPGNpcmNsZSBjeD0iNDUwIiBjeT0iMjU0IiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0NTAiIHk9IjI1OSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MzwvdGV4dD4KPGNpcmNsZSBjeD0iNTEwIiBjeT0iMjU0IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjUxMCIgeT0iMjU5IiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj40PC90ZXh0Pgo8Y2lyY2xlIGN4PSI1NzAiIGN5PSIyNTQiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNTcwIiB5PSIyNTkiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjU8L3RleHQ+CjxjaXJjbGUgY3g9IjYzMCIgY3k9IjI1NCIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNjMwIiB5PSIyNTkiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjY8L3RleHQ+Cjx0ZXh0IHg9IjczNiIgeT0iMjU5IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0iZW5kIj4zIGtlcHQ8L3RleHQ+Cjx0ZXh0IHg9IjI0IiB5PSIzMDQiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJzdGFydCI+UGVyc29uIDQgaGFzIG5vIGFnZTogbm90IG92ZXIgMzAsIHNvIE5PVCBsZXRzIHRoZW0gaW4uPC90ZXh0Pgo8L3N2Zz4K" alt="Six people: who is kept by each condition" /></p>
+<ul>
+<li><strong>AND</strong> keeps those who pass both. It makes the group
+<strong>smaller</strong>.</li>
+<li><strong>OR</strong> keeps those who pass one, or both. It makes the
+group <strong>bigger</strong>.</li>
+<li><strong>NOT</strong> turns the answer round.</li>
+</ul>
+<p>In speech we say &quot;the women <strong>and</strong> the men&quot;. In logic
+that is <code>OR</code>: no one person is both.</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Keeps ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Sex = &quot;F&quot;</code></td>
+<td>2, 4, 6</td>
+</tr>
+<tr>
+<td><code>SELECT Age &gt; 30</code></td>
+<td>2, 3, 6</td>
+</tr>
+<tr>
+<td><code>SELECT Sex = &quot;F&quot; AND Age &gt; 30</code></td>
+<td>2, 6</td>
+</tr>
+<tr>
+<td><code>SELECT Sex = &quot;F&quot; OR Age &gt; 30</code></td>
+<td>2, 3, 4, 6</td>
+</tr>
+<tr>
+<td><code>SELECT NOT Sex = &quot;F&quot;</code></td>
+<td>1, 3, 5</td>
+</tr>
+<tr>
+<td><code>SELECT Sex = &quot;F&quot; XOR Age &gt; 30</code></td>
+<td>3, 4</td>
+</tr>
+</tbody>
+</table>
+<p><code>XOR</code> is rare: one or the other, but not both.</p>
+<h3 id="brackets-first">Brackets first</h3>
+<p>Sieben works out what is in brackets, then <code>NOT</code>, then
+<code>AND</code>, then <code>OR</code>. So these two differ:</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Read it as</th>
+<th>Keeps ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Sex = &quot;F&quot; OR Sex = &quot;M&quot; AND Age &gt; 60</code></td>
+<td>all women, and men over 60</td>
+<td>2, 3, 4, 6</td>
+</tr>
+<tr>
+<td><code>SELECT (Sex = &quot;F&quot; OR Sex = &quot;M&quot;) AND Age &gt; 60</code></td>
+<td>anyone over 60</td>
+<td>3, 6</td>
+</tr>
+</tbody>
+</table>
+<p>When you mix <code>AND</code> with <code>OR</code>, use brackets.
+They cost nothing, and the next reader will not have to guess.</p>
+<h3 id="missing-values">Missing values</h3>
+<p>This is where careful people go wrong. A missing age is not over 30.
+It is not under 60 either. It fails both questions:</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Keeps ID</th>
+<th>Person 4, no age</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Age &gt; 30</code></td>
+<td>2, 3, 6</td>
+<td>out</td>
+</tr>
+<tr>
+<td><code>SELECT Age &lt; 60</code></td>
+<td>1, 2, 5</td>
+<td>out</td>
+</tr>
+<tr>
+<td><code>SELECT NOT Age &gt; 30</code></td>
+<td>1, 4, 5</td>
+<td><strong>in</strong></td>
+</tr>
+<tr>
+<td><code>SELECT Age &lt;&gt; 40</code></td>
+<td>1, 3, 4, 5, 6</td>
+<td><strong>in</strong></td>
+</tr>
+</tbody>
+</table>
+<p>So <code>NOT Age &gt; 30</code> is not the same as
+<code>Age &lt;= 30</code>. The first keeps the people whose age you do
+not know.</p>
+<p>Two rules keep you safe. Say what you want, not what you do not want.
+And look for the gaps before you begin:</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Keeps ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Age = (.)</code></td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>SELECT Age &lt;&gt; (.)</code></td>
+<td>1, 2, 3, 5, 6</td>
+</tr>
+<tr>
+<td><code>SELECT Ill = (-)</code></td>
+<td>3, 6</td>
+</tr>
+<tr>
+<td><code>SELECT Ill &lt;&gt; (+)</code></td>
+<td>3, 5, 6</td>
+</tr>
+</tbody>
+</table>
+<p>The last two differ by person 5, who gave no answer.</p>
+<h3 id="four-traps">Four traps</h3>
+<p><strong>A range needs the name twice.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Keeps ID</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Age &gt;= 10 AND Age &lt;= 40</code></td>
+<td>1, 2, 5</td>
+<td>right</td>
+</tr>
+</tbody>
+</table>
+<p><code>10 &lt;= Age &lt;= 40</code> is how we write it on paper.
+Sieben stops with an error.</p>
+<p><strong>So does a list.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Keeps ID</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Age = 10 OR Age = 40</code></td>
+<td>1, 2</td>
+<td>right</td>
+</tr>
+<tr>
+<td><code>SELECT Age = 10 OR 40</code></td>
+<td>1, 2, 3, 4, 5, 6</td>
+<td>wrong, and no error</td>
+</tr>
+</tbody>
+</table>
+<p>In the second line <code>40</code> stands alone. It is not zero, so
+it counts as yes, for everyone.</p>
+<p><strong><code>=</code> wants the whole text; <code>LIKE</code> wants
+a part.</strong> Capitals do not matter to either.</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Keeps ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Town = &quot;North Hill&quot;</code></td>
+<td>1, 2, 5</td>
+</tr>
+<tr>
+<td><code>SELECT Town = &quot;North&quot;</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>SELECT Town LIKE &quot;North*&quot;</code></td>
+<td>1, 2, 5</td>
+</tr>
+<tr>
+<td><code>SELECT Town LIKE &quot;*Bay&quot;</code></td>
+<td>3, 4</td>
+</tr>
+</tbody>
+</table>
+<p><strong>One <code>SELECT</code> adds to the last.</strong></p>
+<p><img role="img" aria-label="Each SELECT narrows the one before; SELECT alone brings everyone back" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMjIyIiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjIyMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJTaXggcGVvcGxlLCB0aGVuIHRoZSB0aHJlZSB3b21lbiwgdGhlbiB0aGUgb25lIG92ZXIgNTAsIHRoZW4gYWxsIHNpeCBhZ2FpbiIgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMnLCAnU2Vnb2UgVUknLCBzeXN0ZW0tdWksIHNhbnMtc2VyaWYiPgo8IS0tIG1hZGUgYnkgbWFrZS5weTsgaWNvbnM6IEx1Y2lkZSwgSVNDIGxpY2VuY2UgLS0+CjxyZWN0IHdpZHRoPSI3NjAiIGhlaWdodD0iMjIyIiByeD0iMTIiIGZpbGw9IiNGNEY3RkIiLz4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjI0IiB5PSI0MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5SRUFEPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMzAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzMzAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4xPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzOTAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzOTAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4yPC90ZXh0Pgo8Y2lyY2xlIGN4PSI0NTAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI0NTAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1MTAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj40PC90ZXh0Pgo8Y2lyY2xlIGN4PSI1NzAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1NzAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj41PC90ZXh0Pgo8Y2lyY2xlIGN4PSI2MzAiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI2MzAiIHk9IjQxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjQxIiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0iZW5kIj42IG9mIDY8L3RleHQ+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIyNCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJzdGFydCI+U0VMRUNUIFNleCA9ICJGIjwvdGV4dD4KPGNpcmNsZSBjeD0iMzMwIiBjeT0iODYiIHI9IjE3IiBmaWxsPSIjZmZmIiBzdHJva2U9IiNDOUQyRTAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHg9IjMzMCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9Ijg2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjM5MCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjI8L3RleHQ+CjxjaXJjbGUgY3g9IjQ1MCIgY3k9Ijg2IiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjQzlEMkUwIiBzdHJva2Utd2lkdGg9IjIiLz48dGV4dCB4PSI0NTAiIHk9IjkxIiBmb250LXNpemU9IjE1IiBmaWxsPSIjOEE5NEE2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSI4NiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1MTAiIHk9IjkxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj40PC90ZXh0Pgo8Y2lyY2xlIGN4PSI1NzAiIGN5PSI4NiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTcwIiB5PSI5MSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzhBOTRBNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjMwIiBjeT0iODYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNjMwIiB5PSI5MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NjwvdGV4dD4KPHRleHQgeD0iNzM2IiB5PSI5MSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+MyBvZiA2PC90ZXh0Pgo8dGV4dCBmb250LWZhbWlseT0iJ05vdG8gU2FucyBNb25vJywgQ29uc29sYXMsIG1vbm9zcGFjZSIgeD0iMjQiIHk9IjE0MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5TRUxFQ1QgQWdlICZndDsgNTA8L3RleHQ+CjxjaXJjbGUgY3g9IjMzMCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzMwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iMzkwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjI8L3RleHQ+CjxjaXJjbGUgY3g9IjQ1MCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNDUwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjM8L3RleHQ+CjxjaXJjbGUgY3g9IjUxMCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTEwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQ8L3RleHQ+CjxjaXJjbGUgY3g9IjU3MCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI0M5RDJFMCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHRleHQgeD0iNTcwIiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiM4QTk0QTYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjU8L3RleHQ+CjxjaXJjbGUgY3g9IjYzMCIgY3k9IjEzNiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI2MzAiIHk9IjE0MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NjwvdGV4dD4KPHRleHQgeD0iNzM2IiB5PSIxNDEiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJlbmQiPjEgb2YgNjwvdGV4dD4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjI0IiB5PSIxOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJzdGFydCI+U0VMRUNUPC90ZXh0Pgo8Y2lyY2xlIGN4PSIzMzAiIGN5PSIxODYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iMzMwIiB5PSIxOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+CjxjaXJjbGUgY3g9IjM5MCIgY3k9IjE4NiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzOTAiIHk9IjE5MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPGNpcmNsZSBjeD0iNDUwIiBjeT0iMTg2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjQ1MCIgeT0iMTkxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1MTAiIGN5PSIxODYiIHI9IjE3IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNTEwIiB5PSIxOTEiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQ8L3RleHQ+CjxjaXJjbGUgY3g9IjU3MCIgY3k9IjE4NiIgcj0iMTciIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSI1NzAiIHk9IjE5MSIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjMwIiBjeT0iMTg2IiByPSIxNyIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjYzMCIgeT0iMTkxIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42PC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjE5MSIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+NiBvZiA2PC90ZXh0Pgo8L3N2Zz4K" alt="Each SELECT narrows the one before; SELECT alone brings everyone back" /></p>
+<pre class="epi"><code>SELECT Sex = &quot;F&quot;
+SELECT Age &gt; 50
+SELECT</code></pre>
+<p>The first keeps three people. The second keeps one of those three.
+<code>SELECT</code> alone brings all six back. Read the line in the
+output after each one: it says how many records are left.</p>
+<h2 id="6-make-variables">6. Make variables</h2>
+<p>First <code>DEFINE</code> a variable, then fill it.
+<code>DEFINE</code> gives the name and the kind.</p>
+<h3 id="assign-calculate">ASSIGN: calculate</h3>
+<pre class="epi"><code>DEFINE AgeMonths NUMERIC
+ASSIGN AgeMonths = Age * 12</code></pre>
+<p><code>+ - * /</code> do what you expect, and <code>^</code> is &quot;to
+the power of&quot;. <code>*</code> and <code>/</code> come before
+<code>+</code> and <code>-</code>. <code>&amp;</code> joins texts. If
+one part is missing, the answer to a sum is missing.</p>
+<p>A condition has the answer yes or no, so it can fill a Yes/No
+variable:</p>
+<pre class="epi"><code>DEFINE FromNorth YN
+ASSIGN FromNorth = Town LIKE &quot;North*&quot;</code></pre>
+<p>Person 6 has no town, and gets No. If that is not what you want, use
+<code>IF</code>.</p>
+<h3 id="if-decide">IF: decide</h3>
+<p><img role="img" aria-label="IF asks once; yes goes to THEN, no and missing go to ELSE" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMjc0IiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjI3NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJJcyB0aGUgYWdlIDE1IG9yIG1vcmU/IFllcyBnb2VzIHRvIFRIRU47IG5vIGFuZCBtaXNzaW5nIGJvdGggZ28gdG8gRUxTRSIgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMnLCAnU2Vnb2UgVUknLCBzeXN0ZW0tdWksIHNhbnMtc2VyaWYiPgo8IS0tIG1hZGUgYnkgbWFrZS5weTsgaWNvbnM6IEx1Y2lkZSwgSVNDIGxpY2VuY2UgLS0+CjxyZWN0IHdpZHRoPSI3NjAiIGhlaWdodD0iMjc0IiByeD0iMTIiIGZpbGw9IiNGNEY3RkIiLz4KPHBhdGggZD0iTTI1MCAyNEw0MDAgODRMMjUwIDE0NEwxMDAgODRaIiBmaWxsPSIjRDZFNkZCIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgeD0iMjUwIiB5PSI2NiIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+SUY8L3RleHQ+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIyNTAiIHk9IjkwIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5BZ2UgJmd0Oz0gMTU8L3RleHQ+Cjx0ZXh0IHg9IjI1MCIgeT0iMTEyIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4/PC90ZXh0Pgo8cGF0aCBkPSJNNDA2IDg0SDQ5Nm0tOSAtN2w5IDdsLTkgNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUE2NDc1IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjx0ZXh0IHg9IjQ1MCIgeT0iNzQiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMzRThFNDEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPnllczwvdGV4dD4KPHJlY3QgeD0iNTA0IiB5PSI1NCIgd2lkdGg9IjIzMiIgaGVpZ2h0PSI2MCIgcng9IjgiIGZpbGw9IiNEOUYwREMiIHN0cm9rZT0iI0M5RDJFMCIvPgo8dGV4dCB4PSI2MjAiIHk9Ijc4IiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5USEVOPC90ZXh0Pgo8dGV4dCB4PSI2MjAiIHk9IjEwMSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+QWR1bHQ8L3RleHQ+CjxwYXRoIGQ9Ik0yNTAgMTUwVjE4OG0tNyAtOWw3IDlsNyAtOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUE2NDc1IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjx0ZXh0IHg9IjIzNiIgeT0iMTc0IiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjRDA1QTIyIiB0ZXh0LWFuY2hvcj0iZW5kIj5ubzwvdGV4dD4KPHRleHQgeD0iMjY0IiB5PSIxNzQiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNEMDVBMjIiIHRleHQtYW5jaG9yPSJzdGFydCI+b3IgbWlzc2luZzwvdGV4dD4KPHJlY3QgeD0iMTM0IiB5PSIxOTQiIHdpZHRoPSIyMzIiIGhlaWdodD0iNjAiIHJ4PSI4IiBmaWxsPSIjRkJFNkRCIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgeD0iMjUwIiB5PSIyMTgiIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkVMU0U8L3RleHQ+Cjx0ZXh0IHg9IjI1MCIgeT0iMjQxIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5DaGlsZDwvdGV4dD4KPHRleHQgeD0iNDA0IiB5PSIyMTgiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJzdGFydCI+QSBwZXJzb24gd2l0aG91dCBhbiBhZ2U8L3RleHQ+Cjx0ZXh0IHg9IjQwNCIgeT0iMjM4IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ic3RhcnQiPmxhbmRzIGhlcmUgdG9vLjwvdGV4dD4KPC9zdmc+Cg==" alt="IF asks once; yes goes to THEN, no and missing go to ELSE" /></p>
+<pre class="epi"><code>DEFINE AgeGroup TEXTINPUT
+IF Age &gt;= 15 THEN
+  ASSIGN AgeGroup = &quot;Adult&quot;
+ELSE
+  ASSIGN AgeGroup = &quot;Child&quot;
+END</code></pre>
+<p>Person 4 has no age, so they fail the question and become a
+<strong>child</strong>. Ask about the gap first:</p>
+<pre class="epi"><code>DEFINE AgeGroup TEXTINPUT
+IF Age &lt;&gt; (.) THEN
+  IF Age &gt;= 15 THEN
+    ASSIGN AgeGroup = &quot;Adult&quot;
+  ELSE
+    ASSIGN AgeGroup = &quot;Child&quot;
+  END
+END</code></pre>
+<p>Now person 4 stays missing. Each <code>IF</code> needs its own
+<code>END</code>. The spaces at the start of a line are for you: they
+show what belongs inside.</p>
+<h3 id="recode-make-groups">RECODE: make groups</h3>
+<p><img role="img" aria-label="RECODE cuts the ages into groups" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgMjIyIiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjIyMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJBZ2VzIHVwIHRvIDE0IGJlY29tZSBDaGlsZCwgMTUgdG8gNTkgQWR1bHQsIDYwIGFuZCBvdmVyIE9sZGVyIiBmb250LWZhbWlseT0iJ05vdG8gU2FucycsICdTZWdvZSBVSScsIHN5c3RlbS11aSwgc2Fucy1zZXJpZiI+CjwhLS0gbWFkZSBieSBtYWtlLnB5OyBpY29uczogTHVjaWRlLCBJU0MgbGljZW5jZSAtLT4KPHJlY3Qgd2lkdGg9Ijc2MCIgaGVpZ2h0PSIyMjIiIHJ4PSIxMiIgZmlsbD0iI0Y0RjdGQiIvPgo8cmVjdCB4PSI0MSIgeT0iNTgiIHdpZHRoPSIxMTgiIGhlaWdodD0iNDgiIHJ4PSI4IiBmaWxsPSIjRDZFNkZCIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgeD0iMTAwLjAiIHk9Ijg4IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5DaGlsZDwvdGV4dD4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjEwMC4wIiB5PSI0MCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+TE9WQUxVRSAtIDE0PC90ZXh0Pgo8cmVjdCB4PSIxNjEiIHk9IjU4IiB3aWR0aD0iMzU4IiBoZWlnaHQ9IjQ4IiByeD0iOCIgZmlsbD0iI0Q5RjBEQyIgc3Ryb2tlPSIjQzlEMkUwIi8+Cjx0ZXh0IHg9IjM0MC4wIiB5PSI4OCIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+QWR1bHQ8L3RleHQ+Cjx0ZXh0IGZvbnQtZmFtaWx5PSInTm90byBTYW5zIE1vbm8nLCBDb25zb2xhcywgbW9ub3NwYWNlIiB4PSIzNDAuMCIgeT0iNDAiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiMxQjIzMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE1IC0gNTk8L3RleHQ+CjxyZWN0IHg9IjUyMSIgeT0iNTgiIHdpZHRoPSIxOTgiIGhlaWdodD0iNDgiIHJ4PSI4IiBmaWxsPSIjRkZGMEMyIiBzdHJva2U9IiNDOUQyRTAiLz4KPHRleHQgeD0iNjIwLjAiIHk9Ijg4IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMUIyMzMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5PbGRlcjwvdGV4dD4KPHRleHQgZm9udC1mYW1pbHk9IidOb3RvIFNhbnMgTW9ubycsIENvbnNvbGFzLCBtb25vc3BhY2UiIHg9IjYyMC4wIiB5PSI0MCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzFCMjMzMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NjAgLSBISVZBTFVFPC90ZXh0Pgo8Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMzgiIHI9IjE1IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iMTIwIiB5PSIxNDMiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjE8L3RleHQ+Cjx0ZXh0IHg9IjEyMCIgeT0iMTc0IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4xMDwvdGV4dD4KPGNpcmNsZSBjeD0iMjgwIiBjeT0iMTM4IiByPSIxNSIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjI4MCIgeT0iMTQzIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj41PC90ZXh0Pgo8dGV4dCB4PSIyODAiIHk9IjE3NCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MzA8L3RleHQ+CjxjaXJjbGUgY3g9IjM2MCIgY3k9IjEzOCIgcj0iMTUiIGZpbGw9IiMxRjRGOUEiLz48dGV4dCB4PSIzNjAiIHk9IjE0MyIgZm9udC1zaXplPSIxNSIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+MjwvdGV4dD4KPHRleHQgeD0iMzYwIiB5PSIxNzQiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjQwPC90ZXh0Pgo8Y2lyY2xlIGN4PSI1NjAiIGN5PSIxMzgiIHI9IjE1IiBmaWxsPSIjMUY0RjlBIi8+PHRleHQgeD0iNTYwIiB5PSIxNDMiIGZvbnQtc2l6ZT0iMTUiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjY8L3RleHQ+Cjx0ZXh0IHg9IjU2MCIgeT0iMTc0IiBmb250LXNpemU9IjE0IiBmaWxsPSIjNUE2NDc1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj42NTwvdGV4dD4KPGNpcmNsZSBjeD0iNjAwIiBjeT0iMTM4IiByPSIxNSIgZmlsbD0iIzFGNEY5QSIvPjx0ZXh0IHg9IjYwMCIgeT0iMTQzIiBmb250LXNpemU9IjE1IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4zPC90ZXh0Pgo8dGV4dCB4PSI2MDAiIHk9IjE3NCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+NzA8L3RleHQ+Cjx0ZXh0IHg9IjI0IiB5PSIxNzQiIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiM1QTY0NzUiIHRleHQtYW5jaG9yPSJzdGFydCI+QWdlPC90ZXh0Pgo8dGV4dCB4PSI3MzYiIHk9IjIwNCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzVBNjQ3NSIgdGV4dC1hbmNob3I9ImVuZCI+UGVyc29uIDQgaGFzIG5vIGFnZSBhbmQgc3RheXMgbWlzc2luZy48L3RleHQ+Cjwvc3ZnPgo=" alt="RECODE cuts the ages into groups" /></p>
+<p>For more than two groups, <code>RECODE</code> is shorter than
+<code>IF</code>:</p>
+<pre class="epi"><code>RECODE Age TO AgeBand
+  LOVALUE - 14 = &quot;Child&quot;
+  15 - 59 = &quot;Adult&quot;
+  60 - HIVALUE = &quot;Older&quot;
+END</code></pre>
+<p><code>LOVALUE</code> is the lowest value there is, and
+<code>HIVALUE</code> the highest. A missing age stays missing.</p>
+<p>Leave no hole between the groups. An age of 14.5 is in neither of the
+first two, and becomes missing. If you have such ages, take off the part
+after the point first, with <code>TRUNC(Age)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a sum, a difference, a joined text</td>
+<td><code>ASSIGN</code></td>
+</tr>
+<tr>
+<td>two groups, or a condition on several variables</td>
+<td><code>IF</code></td>
+</tr>
+<tr>
+<td>three groups or more from one variable</td>
+<td><code>RECODE</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-functions">7. Functions</h2>
+<p>A function takes what is in the brackets and gives one value back.
+Use it wherever a value may stand.</p>
+<pre class="epi"><code>DEFINE Delay NUMERIC
+ASSIGN Delay = DAYS(Onset, Visit)
+MEANS Delay</code></pre>
+<p><code>DAYS(Onset, Visit)</code> counts from the first date to the
+second.</p>
+<table>
+<thead>
+<tr>
+<th>For</th>
+<th>Function</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Time between two dates</strong></td>
+<td><code>DAYS</code> <code>MONTHS</code> <code>YEARS</code>
+<code>HOURS</code> <code>MINUTES</code> <code>SECONDS</code></td>
+<td><code>DAYS(Onset, Visit)</code>: whole days</td>
+</tr>
+<tr>
+<td><strong>Part of a date</strong></td>
+<td><code>DAY</code> <code>MONTH</code> <code>YEAR</code>
+<code>HOUR</code>, <code>WEEKDAY</code> <strong>+</strong>
+<code>QUARTER</code> <strong>+</strong></td>
+<td><code>MONTH(Onset)</code>: 1 to 12</td>
+</tr>
+<tr>
+<td><strong>Week of the epidemic</strong></td>
+<td><code>EPIWEEK</code></td>
+<td><code>EPIWEEK(Onset)</code></td>
+</tr>
+<tr>
+<td><strong>Move a date</strong></td>
+<td><code>Onset + 7</code>, <code>ADDMONTHS</code>
+<strong>+</strong></td>
+<td><code>ADDMONTHS(Onset, 1)</code>: a month later</td>
+</tr>
+<tr>
+<td><strong>First day of the week or month</strong></td>
+<td><code>FLOORDATE</code> <strong>+</strong></td>
+<td><code>FLOORDATE(Onset, &quot;month&quot;)</code></td>
+</tr>
+<tr>
+<td><strong>Text to a date</strong></td>
+<td><code>YMD</code> <code>DMY</code> <code>MDY</code>
+<strong>+</strong>, <code>TXTTODATE</code></td>
+<td><code>DMY(&quot;05/03/2026&quot;)</code>: 5 March 2026</td>
+</tr>
+<tr>
+<td><strong>Today</strong></td>
+<td><code>SYSTEMDATE</code></td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Round</strong></td>
+<td><code>ROUND</code> <code>TRUNC</code></td>
+<td><code>ROUND(37.46, 1)</code>: 37.5; <code>TRUNC(37.9)</code>:
+37</td>
+</tr>
+<tr>
+<td><strong>Mathematics</strong></td>
+<td><code>ABS</code> <code>EXP</code> <code>LN</code> <code>LOG</code>
+<code>SQRT</code></td>
+<td><code>LN</code> is the natural log, <code>LOG</code> to base 10</td>
+</tr>
+<tr>
+<td><strong>Text to a number</strong></td>
+<td><code>TXTTONUM</code></td>
+<td><code>TXTTONUM(&quot;12.5&quot;)</code>: 12.5</td>
+</tr>
+<tr>
+<td><strong>Tidy a text</strong></td>
+<td><code>UPPERCASE</code>, <code>TRIM</code> <strong>+</strong>
+<code>PROPERCASE</code> <strong>+</strong> <code>REPLACE</code>
+<strong>+</strong></td>
+<td><code>PROPERCASE(&quot;north hill&quot;)</code>: North Hill</td>
+</tr>
+<tr>
+<td><strong>Part of a text</strong></td>
+<td><code>SUBSTRING</code></td>
+<td><code>SUBSTRING(&quot;North Hill&quot;, 1, 5)</code>: North</td>
+</tr>
+<tr>
+<td><strong>Find in a text</strong></td>
+<td><code>FINDTEXT</code></td>
+<td><code>FINDTEXT(&quot;Hill&quot;, Town)</code>: where it starts, 0 if
+absent</td>
+</tr>
+<tr>
+<td><strong>Number to a text</strong></td>
+<td><code>FORMAT</code></td>
+<td><code>FORMAT(37.5, &quot;0.00&quot;)</code>: 37.50</td>
+</tr>
+<tr>
+<td><strong>The row before</strong></td>
+<td><code>LAGVALUE</code></td>
+<td><code>LAGVALUE(Visit)</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-all-the-commands">8. All the commands</h2>
+<p>Words in CAPITALS are the language. The rest are yours to change.
+<code>…</code> stands for lines left out here; sections 5 and 6 show
+them whole.</p>
+<h3 id="open-join-and-save">Open, join and save</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>READ {file.csv}</code></td>
+<td>opens a file: CSV, Excel, Access or a project</td>
+</tr>
+<tr>
+<td><code>READ {project.db}:Form</code></td>
+<td>opens one form of a project</td>
+</tr>
+<tr>
+<td><code>RELATE {lab.csv} ID::CaseID</code></td>
+<td>adds the <strong>columns</strong> of another table, where the keys
+match</td>
+</tr>
+<tr>
+<td><code>MERGE {more.csv} ID::ID</code></td>
+<td>adds or updates <strong>records</strong> from another table</td>
+</tr>
+<tr>
+<td><code>READ {clinic_*.csv} SOURCE=Clinic</code>
+<strong>+</strong></td>
+<td>puts the files of several places under one another</td>
+</tr>
+<tr>
+<td><code>WRITE REPLACE &quot;Text&quot; {out.csv} *</code></td>
+<td>saves the open table as a new file</td>
+</tr>
+<tr>
+<td><code>DELETE Age &lt; 0</code> · <code>UNDELETE *</code></td>
+<td>marks records as deleted; takes the marks away</td>
+</tr>
+<tr>
+<td><code>RESHAPE LONG Jan Feb TO Month Cases ID=Clinic</code>
+<strong>+</strong></td>
+<td>turns columns into rows</td>
+</tr>
+<tr>
+<td><code>RESHAPE WIDE Cases BY Month ID=Clinic</code>
+<strong>+</strong></td>
+<td>turns rows into columns</td>
+</tr>
+</tbody>
+</table>
+<h3 id="choose-and-order-records">Choose and order records</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT Age &gt;= 15</code></td>
+<td>keeps the records that pass</td>
+</tr>
+<tr>
+<td><code>SELECT</code></td>
+<td>brings them all back</td>
+</tr>
+<tr>
+<td><code>SORT Age</code> · <code>CANCEL SORT</code></td>
+<td>orders the records; puts them back</td>
+</tr>
+<tr>
+<td><code>IF … THEN … ELSE … END</code></td>
+<td>runs commands only where the condition is true</td>
+</tr>
+</tbody>
+</table>
+<h3 id="make-and-arrange-variables">Make and arrange variables</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DISPLAY DBVARIABLES</code></td>
+<td>lists the variables and their kinds</td>
+</tr>
+<tr>
+<td><code>DEFINE Adult YN</code> · <code>UNDEFINE Adult</code></td>
+<td>makes a variable; takes it away</td>
+</tr>
+<tr>
+<td><code>ASSIGN Adult = Age &gt;= 15</code></td>
+<td>fills it</td>
+</tr>
+<tr>
+<td><code>RECODE Age TO AgeBand … END</code></td>
+<td>makes groups</td>
+</tr>
+<tr>
+<td><code>RENAME FeverTemp TO Fever</code> <strong>+</strong></td>
+<td>gives a new name</td>
+</tr>
+<tr>
+<td><code>KEEP ID Age Sex</code> · <code>DROP Phone</code>
+<strong>+</strong></td>
+<td>keeps only these; removes these</td>
+</tr>
+</tbody>
+</table>
+<h3 id="clean">Clean</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CLEANNAMES</code> <strong>+</strong></td>
+<td>writes all the names of variables one way</td>
+</tr>
+<tr>
+<td><code>CLEANTEXT Sex TO SexClean … END</code> <strong>+</strong></td>
+<td>gives each word one spelling</td>
+</tr>
+<tr>
+<td><code>CLEANDATE Onset TO OnsetDate</code> <strong>+</strong></td>
+<td>reads typed dates</td>
+</tr>
+<tr>
+<td><code>CLEANAGE AgeText TO AgeYears</code> <strong>+</strong></td>
+<td>reads ages such as &quot;8 months&quot;</td>
+</tr>
+<tr>
+<td><code>DUPLICATES PatientID</code> <strong>+</strong></td>
+<td>lists records that repeat</td>
+</tr>
+<tr>
+<td><code>REMOVE EMPTY</code> <strong>+</strong></td>
+<td>removes empty rows and columns</td>
+</tr>
+</tbody>
+</table>
+<h3 id="count-and-compare">Count and compare</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LIST *</code></td>
+<td>what is in the records?</td>
+</tr>
+<tr>
+<td><code>FREQ Ill</code></td>
+<td>how many of each?</td>
+</tr>
+<tr>
+<td><code>DESCRIBE *</code> <strong>+</strong></td>
+<td>what is in each variable, and what is missing?</td>
+</tr>
+<tr>
+<td><code>TABLE1 Age Sex BY Ill</code> <strong>+</strong></td>
+<td>who are these people, group by group?</td>
+</tr>
+<tr>
+<td><code>TABLES Vanilla Ill</code></td>
+<td>does the illness go with the exposure?</td>
+</tr>
+<tr>
+<td><code>TABLES Vanilla Ill STRATAVAR=Sex</code></td>
+<td>is it still so within each sex?</td>
+</tr>
+<tr>
+<td><code>TABLES Ate Ill WEIGHTVAR=Count</code></td>
+<td>the same, when each row stands for many people</td>
+</tr>
+<tr>
+<td><code>MATCH Milk Ill MATCHVAR=Pair</code></td>
+<td>the same, for matched cases and controls</td>
+</tr>
+<tr>
+<td><code>MEANS Age Ill</code></td>
+<td>does the average differ between groups?</td>
+</tr>
+<tr>
+<td><code>TTEST Before After</code> <strong>+</strong></td>
+<td>did the same people change?</td>
+</tr>
+<tr>
+<td><code>CORRELATE Age Weight</code> <strong>+</strong></td>
+<td>do two numbers move together?</td>
+</tr>
+</tbody>
+</table>
+<h3 id="models">Models</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REGRESS Weight = Age Sex</code></td>
+<td>what explains a number?</td>
+</tr>
+<tr>
+<td><code>LOGISTIC Ill = Vanilla Age</code></td>
+<td>what explains a yes or no?</td>
+</tr>
+<tr>
+<td><code>KMSURVIVAL Days = Arm * Event (1)</code></td>
+<td>how long until it happens, group by group?</td>
+</tr>
+<tr>
+<td><code>COXPH Days = Age Arm * Event (1)</code></td>
+<td>what makes it happen sooner?</td>
+</tr>
+</tbody>
+</table>
+<h3 id="graphs-and-maps">Graphs and maps</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It draws</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GRAPH Onset GRAPHTYPE=&quot;Epi Curve&quot; INTERVAL=&quot;1 Days&quot;</code></td>
+<td>cases by day</td>
+</tr>
+<tr>
+<td><code>GRAPH Sex GRAPHTYPE=&quot;Column&quot;</code></td>
+<td>also <code>&quot;Bar&quot;</code>, <code>&quot;Line&quot;</code>, <code>&quot;Pie&quot;</code>,
+<code>&quot;Box Plot&quot;</code> <strong>+</strong></td>
+</tr>
+<tr>
+<td><code>GRAPH Age Weight GRAPHTYPE=&quot;Scatter&quot;</code></td>
+<td>one dot for each person</td>
+</tr>
+<tr>
+<td><code>MAP POINTS Latitude Longitude</code></td>
+<td>each record on a map</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-report-and-the-program">The report and the program</h3>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>It does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HEADER 1 &quot;Title&quot;</code> · <code>TYPEOUT &quot;Text&quot;</code></td>
+<td>a title; a sentence of your own</td>
+</tr>
+<tr>
+<td><code>ROUTEOUT {report.html} REPLACE</code> ·
+<code>CLOSEOUT</code></td>
+<td>sends the output to a file; closes it</td>
+</tr>
+<tr>
+<td><code>RUNPGM {other.pgm}</code></td>
+<td>runs another program</td>
+</tr>
+<tr>
+<td><code>DIALOG &quot;Oldest age?&quot; MaxAge NUMERIC</code></td>
+<td>asks the person a question</td>
+</tr>
+<tr>
+<td><code>SET MISSING = ON</code></td>
+<td>counts missing values in tables</td>
+</tr>
+<tr>
+<td><code>QUIT</code></td>
+<td>stops</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-a-whole-program">9. A whole program</h2>
+<p>This is the outbreak of Oswego, 1940: 75 people at a church supper,
+46 ill. The file is <a href="oswego.csv">oswego.csv</a>. Read the notes,
+then the commands.</p>
+<pre class="epi"><code>* Who, among the adults, fell ill after which food?
+READ {oswego.csv}
+
+* 1. Look before you count
+DISPLAY DBVARIABLES
+SELECT AGE = (.)
+SELECT
+
+* 2. Choose the people
+SELECT AGE &gt;= 15
+
+* 3. Make what you need
+RECODE AGE TO AgeBand
+  LOVALUE - 39 = &quot;15 to 39&quot;
+  40 - HIVALUE = &quot;40 and over&quot;
+END
+
+* 4. Answer the question
+FREQ ILL
+TABLES VANILLA ILL
+TABLES VANILLA ILL STRATAVAR=AgeBand</code></pre>
+<p>It is a good shape for any program: open, look, choose, make, answer.
+The notes say <strong>why</strong>. In six months you will thank
+yourself for them.</p>
+<h2 id="10-when-it-goes-wrong">10. When it goes wrong</h2>
+<p>Sieben stops at the first mistake, and names the line. What ran
+before it is still there.</p>
+<table>
+<thead>
+<tr>
+<th>It says</th>
+<th>It means</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>there is no variable called &quot;Column&quot;</td>
+<td>the name is spelt otherwise, or a command above changed the
+names</td>
+<td>look at the list of variables on the left</td>
+</tr>
+<tr>
+<td>&quot;Ate&quot; already exists</td>
+<td>you ran <code>DEFINE</code> twice</td>
+<td>use <strong>Run all</strong>: it starts afresh</td>
+</tr>
+<tr>
+<td><code>SELECT: 0 of 6 records</code></td>
+<td>nobody passed</td>
+<td>is it Yes/No? Then write <code>(+)</code>, not
+<code>&quot;Yes&quot;</code></td>
+</tr>
+<tr>
+<td>more records than you hoped</td>
+<td><code>OR</code> without brackets, or <code>NOT</code> let the
+missing in</td>
+<td>read <a href="#5-logic">Logic</a> again</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Run all</strong> opens the file again and runs every line.
+<strong>Run selection</strong> goes on from where you are. When in
+doubt, use <strong>Run all</strong>.</p>
+<hr />
+<p>Sources: CDC, <em>Epi Info 7 User Guide</em>, chapters 13 and 14, for
+the commands and functions. Every example here has been run in
+Sieben.</p>
+</body>
+</html>
