@@ -869,15 +869,15 @@ fn a_combined_result_is_not_combined_again() {
 #[test]
 fn unknown_variable_names_the_current_columns_and_the_closest_match() {
 	let mut session = Session::default();
-	let data = "Count,Colum,Egg Salad Total,Age,Place,Day,Group,Score,Week,Month\n1,2,3,4,5,6,7,8,9,10\n";
+	let data = "Count,Colum,Fried Rice Total,Age,Place,Day,Group,Score,Week,Month\n1,2,3,4,5,6,7,8,9,10\n";
 	session.data = Some(epi_data::csv_reader::read_csv(data.as_bytes()).unwrap());
 	for name in ["Column", "CoLuMNx"] {
 		let cmd = parse(&format!("FREQ {name}")).unwrap();
 		let error = session.run(&cmd).unwrap_err();
-		assert_eq!(error.message, format!("there is no variable called \"{name}\". Did you mean Colum? The variables now are: Count, Colum, [Egg Salad Total], Age, Place, Day, Group, Score, and 2 more."));
+		assert_eq!(error.message, format!("there is no variable called \"{name}\". Did you mean Colum? The variables now are: Count, Colum, [Fried Rice Total], Age, Place, Day, Group, Score, and 2 more."));
 	}
-	let error = session.run(&parse("FREQ Egg Salad Total").unwrap()).unwrap_err();
-	assert!(error.message.contains("Did you mean [Egg Salad Total]?"), "{error}");
+	let error = session.run(&parse("FREQ Fried Rice Total").unwrap()).unwrap_err();
+	assert!(error.message.contains("Did you mean [Fried Rice Total]?"), "{error}");
 	let error = session.run(&parse("KEEP Count Age\nFREQ Unknown").unwrap()).unwrap_err();
 	assert_eq!(
 		error.message,

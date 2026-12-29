@@ -65,6 +65,26 @@ fn every_condition_keeps_whom_it_says() {
 	assert!(checked >= 20, "{checked}");
 }
 
+/// The water samples of the LIKE section: each pattern finds those listed.
+#[test]
+fn every_pattern_finds_the_samples_it_says() {
+	let section = MANUAL.split("### Find a word inside a text: LIKE").nth(1).unwrap();
+	let section = section.split("\n## ").next().unwrap();
+	let mut checked = 0;
+	for line in section.lines().filter(|l| l.starts_with("| `") && l.contains(" LIKE ")) {
+		let cells: Vec<&str> = line.trim_matches('|').split(" | ").map(str::trim).collect();
+		let condition = cells[0].trim_matches('`');
+		let session = run(&format!("READ {{water.csv}}\nSELECT {condition}"));
+		let samples = &session.data.as_ref().unwrap().column("Sample").unwrap().data;
+		let selection = session.selection();
+		let kept = selection.iter().enumerate().filter(|(_, keep)| **keep);
+		let found: Vec<String> = kept.filter_map(|(row, _)| samples.display(row)).collect();
+		assert_eq!(found.join(", "), cells[2], "{condition}");
+		checked += 1;
+	}
+	assert_eq!(checked, 5);
+}
+
 #[test]
 fn every_listed_command_is_valid() {
 	let list = MANUAL.split("## 8. All the commands").nth(1).unwrap();

@@ -66,12 +66,13 @@ const MANUAL: &str = include_str!("../../../docs/manual.html");
 /// The Epi Info language: the manual links to it.
 const LANGUAGE: &str = include_str!("../../../docs/language.html");
 /// The practice files of the manual and of the language page.
-const PRACTICE: [(&str, &str); 5] = [
+const PRACTICE: [(&str, &str); 6] = [
 	("oswego.csv", include_str!("../../../docs/manual/oswego.csv")),
 	("linelist.csv", include_str!("../../../docs/manual/linelist.csv")),
 	("villages.csv", include_str!("../../../docs/manual/villages.csv")),
 	("stock.csv", include_str!("../../../docs/manual/stock.csv")),
 	("people.csv", include_str!("../../../docs/manual/people.csv")),
+	("water.csv", include_str!("../../../docs/manual/water.csv")),
 ];
 
 /// The guide's pictures; the manual carries its own. Drawn by make.py there.

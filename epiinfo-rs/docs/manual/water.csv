@@ -1,0 +1,9 @@
+Sample,Place,Collected,Result
+W1,Hotel cooling tower,2026-08-03,Legionella pneumophila serogroup 1
+W2,Hotel shower 204,2026-08-03,Legionella pneumophila serogroup 1
+W3,Hotel shower 310,2026-08-03,Legionella pneumophila serogroup 10
+W4,Hotel pool,2026-08-03,No Legionella found
+W5,Market fountain,2026-08-04,No Legionella found
+W6,Market cooling tower,2026-08-04,Legionella anisa
+W7,Town hall tap,2026-08-05,
+W10,School shower,2026-08-05,No Legionella found

@@ -236,41 +236,7 @@ either.
 | `SELECT Town LIKE "North*"` | 1, 2, 5 |
 | `SELECT Town LIKE "*Bay"` | 3, 4 |
 
-Use `*` for any number of letters, even none. SQL uses `%` here.
-Use `?` for one character. For example, in a file of food questions
-you can search the headings after turning them into a variable called `Column`.
-
-| Write | It finds | Such as |
-|---|---|---|
-| `Column LIKE "Bev*"` | starts with Bev | Beverage Eat Yes |
-| `Column LIKE "*Yes"` | ends with Yes | Egg Salad Eat Yes |
-| `Column LIKE "*Salad*"` | has Salad anywhere | Egg Salad Eat No |
-| `Code LIKE "A?"` | A and one more letter or digit | A1, but not A12 |
-
-You can use `LIKE` wherever a condition goes. Check for empty text first
-with `SELECT Column = (.)`, then run `SELECT` alone to bring everyone back.
-An empty text fails the test. It would go to the `ELSE` group below.
-
-If every entry is either a beverage or egg salad, group the answers like this.
-
-```
-DEFINE Food TEXTINPUT
-IF Column LIKE "Bev*" THEN
-  ASSIGN Food = "Beverage"
-ELSE
-  ASSIGN Food = "Egg salad"
-END
-```
-
-To record whether the text ends with Yes, use the condition in `ASSIGN`.
-
-```
-DEFINE Ate YN
-ASSIGN Ate = Column LIKE "*Yes"
-```
-
-Here an empty text becomes No. To leave it missing, check for a gap
-first as in [IF](#if-decide).
+For more, see [LIKE](#find-a-word-inside-a-text-like).
 
 **One `SELECT` adds to the last.**
 
@@ -285,6 +251,77 @@ SELECT
 The first keeps three people. The second keeps one of those three. `SELECT`
 alone brings all six back. Read the line in the output after each one: it says
 how many records are left.
+
+### Find a word inside a text: LIKE
+
+People in one town have Legionnaires' disease, a pneumonia caught by breathing
+in fine drops of water. Where does it come from? The team took eight water
+samples. The laboratory typed each result as a sentence. This outbreak is
+invented; the file is [water.csv](manual/water.csv).
+
+| Sample | Place | Result |
+|---|---|---|
+| W1 | Hotel cooling tower | Legionella pneumophila serogroup 1 |
+| W2 | Hotel shower 204 | Legionella pneumophila serogroup 1 |
+| W3 | Hotel shower 310 | Legionella pneumophila serogroup 10 |
+| W4 | Hotel pool | No Legionella found |
+| W5 | Market fountain | No Legionella found |
+| W6 | Market cooling tower | Legionella anisa |
+| W7 | Town hall tap | |
+| W10 | School shower | No Legionella found |
+
+`=` wants the whole text. `LIKE` is content with a part. Put a `*` where any
+other letters may stand, and a `?` for exactly one.
+
+| Write | It finds | Samples |
+|---|---|---|
+| `Result LIKE "Legionella*"` | starts with Legionella | W1, W2, W3, W6 |
+| `Result LIKE "*serogroup 1"` | ends with serogroup 1, so not 10 | W1, W2 |
+| `Place LIKE "*tower*"` | has tower anywhere | W1, W6 |
+| `Sample LIKE "W?"` | W and one more letter or digit, so not W10 | W1, W2, W3, W4, W5, W6, W7 |
+| `Result LIKE "*Legionella*"` | has Legionella anywhere | W1, W2, W3, W4, W5, W6, W10 |
+
+Look at the last line. It also finds "**No** Legionella found". Read what your
+pattern caught before you count it.
+
+Capitals do not matter: `"legionella*"` finds the same four. The sign is `*`,
+not the `%` of SQL.
+
+Use `LIKE` wherever a condition stands. To keep some records:
+
+```epi
+READ {water.csv}
+SELECT Result LIKE "Legionella*"
+LIST Sample Place Result
+```
+
+To make groups from the words in a text:
+
+```epi
+READ {water.csv}
+DEFINE Site TEXTINPUT
+IF Place LIKE "Hotel*" THEN
+  ASSIGN Site = "Hotel"
+ELSE
+  ASSIGN Site = "Elsewhere"
+END
+FREQ Site
+```
+
+To make a Yes/No variable:
+
+```epi
+READ {water.csv}
+DEFINE Found YN
+IF Result <> (.) THEN
+  ASSIGN Found = Result LIKE "Legionella*"
+END
+FREQ Found
+```
+
+Four of seven have Legionella. Why seven? The result of W7 has not come back.
+An empty text is not like anything, so without the `IF` it would count as No.
+A test that is not finished is not a negative test.
 
 ## 6. Make variables
 
