@@ -128,3 +128,61 @@ fn a_report_that_cannot_be_written_says_so() {
 	assert!(!app.save_report(&report));
 	assert!(app.status.starts_with("Could not save"), "{}", app.status);
 }
+
+#[test]
+fn failed_command_is_shown_once_even_after_partial_output() {
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("counts.csv");
+	std::fs::write(&path, "Count\n2\n3\n").unwrap();
+	let command = "FREQ Count Column";
+	let source = format!("READ {{{}}}\n{command}\nFREQ Count", path.display());
+	let mut app = App::new(None, None);
+	app.run_history_example(&source);
+	app.run_history_example("TYPEOUT \"Next run\"");
+	app.viewed_run = 0;
+	let (blocks, graphs, run) = app.viewed_output();
+	assert_eq!(run.unwrap().source, source);
+	assert!(matches!(blocks, [.., Block::Heading(h), Block::Error(_)] if h == command));
+	let headings = blocks.iter().filter(|b| matches!(b, Block::Heading(h) if h == command));
+	assert_eq!(headings.count(), 1);
+	let report = parts(blocks, graphs, "");
+	assert!(matches!(report.as_slice(), [.., Part::Lined(h), Part::Paragraph(e)]
+		if h == command && e.starts_with("Error:")));
+	assert_eq!(
+		report.iter().filter(|p| matches!(p, Part::Lined(h) if h == command)).count(),
+		1
+	);
+	let page = dir.path().join("counts.html");
+	assert!(app.save_output_to(page.to_str().unwrap()), "{}", app.status);
+	let html = std::fs::read_to_string(page).unwrap();
+	assert_eq!(html.matches(&format!("<h3>{command}</h3>")).count(), 1);
+	assert!(html.contains(&format!("<summary>Program</summary><pre>{source}</pre>")));
+}
+
+#[test]
+fn failed_condition_shows_the_block_and_a_failed_branch_shows_its_command() {
+	let mut app = App::new(None, None);
+	let whole = "IF Unknown = 1 THEN\n  FREQ Group\nELSE\n  FREQ Score\nEND";
+	app.run_history_example(&format!("{whole}\nFREQ Later"));
+	assert!(
+		matches!(app.output.as_slice(), [Block::Heading(h), Block::Error(_)] if h == whole)
+	);
+	app.run_history_example("IF 1 = 1 THEN\n  IF 2 = 2 THEN\n    FREQ Group\n  END\nEND");
+	assert!(
+		matches!(app.output.as_slice(), [Block::Heading(h), Block::Error(_)] if h == "FREQ Group")
+	);
+}
+
+#[test]
+fn syntax_error_keeps_the_selected_source() {
+	let mut app = App::new(None, None);
+	let source = "\n\nIF 1 = 1 THEN\n  FREQ Score";
+	app.execute(source, Opens::AtBlock(0), Some("lines 3–4".into()));
+	let (blocks, graphs, run) = app.viewed_output();
+	assert!(matches!(blocks, [Block::Heading(h), Block::Error(_)] if h == "IF 1 = 1 THEN"));
+	let html = output_html("Output", blocks, graphs, &run.unwrap().source);
+	assert!(html.contains(&format!("<summary>Program</summary><pre>{source}</pre>")));
+	assert!(
+		matches!(parts(blocks, graphs, "").as_slice(), [Part::Lined(h), Part::Paragraph(_)] if h == "IF 1 = 1 THEN")
+	);
+}

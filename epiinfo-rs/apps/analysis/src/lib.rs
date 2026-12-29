@@ -366,6 +366,7 @@ struct Running {
 struct RunResult {
 	session: Session,
 	result: Result<(), RunError>,
+	failed_lines: Option<(usize, usize)>,
 	vars: Option<Vars>,
 	elapsed: Duration,
 }

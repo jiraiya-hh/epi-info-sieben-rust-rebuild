@@ -103,7 +103,7 @@ impl VarDialog {
 			"IF" => Self::If(If::default()),
 			"RESHAPE" => Self::Reshape(Reshape {
 				long: true,
-				names: "Visit".into(),
+				names: "Column".into(),
 				values: "Value".into(),
 				..Default::default()
 			}),

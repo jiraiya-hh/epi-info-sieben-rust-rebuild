@@ -1151,8 +1151,9 @@ ID,ID,review
 Linked within,Vinculados a menos de,review
 Name field in the file,Campo del nombre en el archivo,review
 New columns from,Nuevas columnas desde,review
-New label column,Nueva columna de etiqueta,review
-New value column,Nueva columna de valor,review
+Column for the old headings,Columna para los encabezados anteriores,review
+Column for the numbers,Columna para los números,review
+Column for the values,Columna para los valores,review
 New: distance (km),Nuevo: distancia (km),review
 New: nearest facility,Nuevo: establecimiento más cercano,review
 Rows to columns (wide): one row per ID,Filas a columnas (ancho): una fila por ID,review
@@ -1160,8 +1161,8 @@ Shades each area by its number of records. The name field holds the same area na
 Smallest cluster,Grupo más pequeño,review
 Smallest cluster must be a number above 0,El grupo más pequeño debe ser un número mayor que 0,review
 Type a name for the distance variable,Escriba un nombre para la variable de distancia,review
-Type a name for the new label column,Escriba un nombre para la nueva columna de etiqueta,review
-Type a name for the new value column,Escriba un nombre para la nueva columna de valor,review
+Name the column for the old headings,Nombre la columna para los encabezados anteriores,review
+Name the column for the values,Nombre la columna para los valores,review
 Type the area name field in the boundary file,Escriba el campo del nombre de área del archivo de límites,review
 "Type the condition, e.g. Age >= 15","Escriba la condición, p. ej. Age >= 15",review
 Type the value when true,Escriba el valor cuando es verdadero,review

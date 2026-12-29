@@ -414,7 +414,7 @@ impl Shape {
 
 /// Letters to add, remove or replace to turn `a` into `b` (Levenshtein);
 /// `None` when more than `most`, said as soon as that is sure.
-fn edits(a: &[char], b: &[char], most: usize) -> Option<usize> {
+pub(super) fn edits(a: &[char], b: &[char], most: usize) -> Option<usize> {
 	let mut row: Vec<usize> = (0..=b.len()).collect();
 	for (i, x) in a.iter().enumerate() {
 		let mut corner = row[0];

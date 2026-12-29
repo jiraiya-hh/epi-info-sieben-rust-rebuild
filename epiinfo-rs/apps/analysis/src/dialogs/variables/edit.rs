@@ -466,6 +466,17 @@ pub struct If {
 	pub(super) target: String,
 	pub(super) then: String,
 	pub(super) otherwise: String,
+	pub(super) yes_no: bool,
+}
+
+fn yes_no_word(word: &str) -> Option<&'static str> {
+	if word.eq_ignore_ascii_case("yes") {
+		Some("(+)")
+	} else if word.eq_ignore_ascii_case("no") {
+		Some("(-)")
+	} else {
+		None
+	}
 }
 
 impl CommandForm for If {
@@ -474,13 +485,23 @@ impl CommandForm for If {
 	}
 
 	fn command(&self, known: &[String]) -> Result<String, String> {
-		let Self { condition, target, then, otherwise } = self;
+		let Self { condition, target, then, otherwise, yes_no } = self;
 		let condition = need(condition, "Type the condition, e.g. Age >= 15")?;
 		let target = need(target, "Choose or type the variable to set")?;
 		let then = need(then, "Type the value when true")?;
-		let (a, b) = (recode_value(&then), recode_value(otherwise.trim()));
+		let other = otherwise.trim();
+		let new = is_new(known, &target);
+		let boolean = *yes_no
+			|| (new && yes_no_word(&then).is_some()
+				&& (other.is_empty() || yes_no_word(other).is_some()));
+		let value = |word: &str| match yes_no_word(word) {
+			Some(code) if boolean => code.to_owned(),
+			_ => recode_value(word),
+		};
+		let a = value(&then);
+		let b = if other.is_empty() { String::new() } else { value(other) };
 		let mut c = String::new();
-		if is_new(known, &target) {
+		if new {
 			let kind = if [&a, &b]
 				.iter()
 				.all(|v| v.is_empty() || v.parse::<f64>().is_ok())
@@ -497,7 +518,7 @@ impl CommandForm for If {
 			c.push_str(&format!("DEFINE {} {kind}\n", q(&target)));
 		}
 		c.push_str(&format!("IF {condition} THEN\n  ASSIGN {t} = {a}\n", t = q(&target)));
-		if !otherwise.trim().is_empty() {
+		if !other.is_empty() {
 			c.push_str(&format!("ELSE\n  ASSIGN {t} = {b}\n", t = q(&target)));
 		}
 		c.push_str("END");
@@ -505,7 +526,7 @@ impl CommandForm for If {
 	}
 
 	fn ui(&mut self, ui: &mut egui::Ui, vars: &Vars) {
-		let Self { condition, target, then, otherwise } = self;
+		let Self { condition, target, then, otherwise, yes_no } = self;
 		ui.label(tr("If"));
 		ui.add(egui::TextEdit::singleline(condition)
 			.hint_text("Age >= 15")
@@ -520,6 +541,10 @@ impl CommandForm for If {
 		ui.label("");
 		ui.add(egui::TextEdit::singleline(target).hint_text(tr("or type a new name")));
 		ui.end_row();
+		*yes_no = vars
+			.list
+			.iter()
+			.any(|v| v.name.eq_ignore_ascii_case(target.trim()) && v.kind == "yes/no");
 		ui.label(tr("To"));
 		ui.add(egui::TextEdit::singleline(then).hint_text("Adult").desired_width(160.0));
 		ui.end_row();

@@ -141,6 +141,16 @@ pub struct Reshape {
 	pub(super) id: String,
 }
 
+pub(super) fn value_column(chosen: &[String], vars: &Vars) -> &'static str {
+	let number =
+		|name: &String| vars.list.iter().any(|v| v.name == *name && v.kind == "number");
+	if !chosen.is_empty() && chosen.iter().all(number) {
+		"Column for the numbers"
+	} else {
+		"Column for the values"
+	}
+}
+
 impl CommandForm for Reshape {
 	fn title(&self) -> &'static str {
 		"Reshape"
@@ -153,8 +163,8 @@ impl CommandForm for Reshape {
 			if chosen.len() < 2 {
 				return Err(tr("Choose the columns to stack (at least two)").into());
 			}
-			let names = need(names, "Type a name for the new label column")?;
-			let values = need(values, "Type a name for the new value column")?;
+			let names = need(names, "Name the column for the old headings")?;
+			let values = need(values, "Name the column for the values")?;
 			let cols = names_list(chosen);
 			Ok(format!(
 				"RESHAPE LONG {cols} TO {} {} ID={}",
@@ -184,10 +194,10 @@ impl CommandForm for Reshape {
 			ui.label(tr("Columns to stack"));
 			checklist(ui, "reshape-vars", chosen, &vars.names(any));
 			ui.end_row();
-			ui.label(tr("New label column"));
+			ui.label(tr("Column for the old headings"));
 			ui.text_edit_singleline(names);
 			ui.end_row();
-			ui.label(tr("New value column"));
+			ui.label(tr(value_column(chosen, vars)));
 			ui.text_edit_singleline(values);
 			ui.end_row();
 		} else {

@@ -66,6 +66,36 @@ impl App {
 		self.execute(&src, added, Some(label));
 	}
 
+	/// Remember the source even when a syntax error stops the run before it starts.
+	fn start_run(
+		&mut self,
+		src: &str,
+		started: Instant,
+	) -> Option<Vec<epi_analysis::program::Located>> {
+		let program = parse(src);
+		self.latest_run = Some(RunInfo {
+			id: self.run_id,
+			started: epi_data::DateTime::local_now(),
+			first_command: first_command(src, program.as_deref().unwrap_or_default()),
+			source: program_for_storage(src),
+		});
+		match program {
+			Ok(p) => Some(p),
+			Err(e) => {
+				self.show_error(
+					(e.line, e.line),
+					format!("{e}. No commands ran in this run."),
+				);
+				self.status = tr("Syntax error after {seconds} s. See Output.")
+					.replace(
+						"{seconds}",
+						&format!("{:.2}", started.elapsed().as_secs_f64()),
+					);
+				None
+			}
+		}
+	}
+
 	/// Run `src`: a selection adds to the results already there, anything
 	/// else starts afresh. `opens` says which result to show at the end.
 	pub(super) fn execute(&mut self, src: &str, opens: Opens, label: Option<String>) {
@@ -82,28 +112,7 @@ impl App {
 			self.vars_from_session = false;
 		}
 		self.run_id += 1;
-		let program = parse(src);
-		self.latest_run = Some(RunInfo {
-			id: self.run_id,
-			started: epi_data::DateTime::local_now(),
-			first_command: first_command(src, program.as_deref().unwrap_or_default()),
-			source: program_for_storage(src),
-		});
-		let program = match program {
-			Ok(p) => p,
-			Err(e) => {
-				self.jump_to = Some(self.output.len());
-				self.output.push(Block::Error(format!(
-					"{e}. No commands ran in this run."
-				)));
-				self.status = tr("Syntax error after {seconds} s. See Output.")
-					.replace(
-						"{seconds}",
-						&format!("{:.2}", started.elapsed().as_secs_f64()),
-					);
-				return;
-			}
-		};
+		let Some(program) = self.start_run(src, started) else { return };
 		let base = self.base_dir();
 		let mut session = self.session.take().unwrap_or_else(|| new_session(base));
 		if let Some(ctx) = &self.ctx {
@@ -153,7 +162,22 @@ impl App {
 				let data = session.data.as_ref()?;
 				Some(vars_of(data, &session.selection()))
 			});
-			let _ = dtx.send(RunResult { session, result, vars, elapsed });
+			let failed_lines =
+				result.as_ref().err().filter(|e| !e.is_stopped()).map(|error| {
+					let top = session
+						.command_output
+						.as_deref()
+						.and_then(|v| v.last());
+					let line = top.map_or(error.line, |&(_, line)| line);
+					failed_command(&program, line, error.line)
+				});
+			let _ = dtx.send(RunResult {
+				session,
+				result,
+				failed_lines,
+				vars,
+				elapsed,
+			});
 			if let Some(c) = wake {
 				c.request_repaint();
 			}
@@ -249,67 +273,13 @@ impl App {
 	/// Show what a finished run printed and drew.
 	pub(super) fn finish(&mut self, run: Running, result: RunResult) {
 		self.status = run.final_status(&result);
-		let run_opens = run.opens;
-		let RunResult { mut session, result, vars, .. } = result;
+		let RunResult { mut session, result, failed_lines, vars, .. } = result;
 		self.vars_from_session = vars.is_some();
 		if let Some(vars) = vars {
 			self.vars = vars;
 		}
 		session.asker = None;
-		// "[graph n: title]" lines mark where each graph goes; FREQ, MEANS and
-		// TYPEOUT ranges carry their own richer pieces, in the order they ran.
-		let mut start = run.before;
-		let mut pieces: Vec<(std::ops::Range<usize>, Piece)> = Vec::new();
-		for table in session.frequency_output.take().unwrap_or_default() {
-			let range = table.range.clone();
-			pieces.push((range, Piece::Freq(table)));
-		}
-		for typed in session.typeout_output.take().unwrap_or_default() {
-			let range = typed.range.clone();
-			pieces.push((range, Piece::Typeout(typed.html)));
-		}
-		pieces.extend(session
-			.timing_output
-			.take()
-			.unwrap_or_default()
-			.into_iter()
-			.map(|range| (range, Piece::Timing)));
-		let source = self.latest_run.as_ref().map(|r| r.source.clone()).unwrap_or_default();
-		pieces.extend(command_headings(
-			&session.output,
-			start,
-			&session.command_output.take().unwrap_or_default(),
-			&source,
-		)
-		.into_iter()
-		.map(|(at, line, text)| (at..at, Piece::Heading(line, text))));
-		// a heading comes before anything else starting at the same place
-		pieces.sort_by_key(|a| (a.0.start, !matches!(a.1, Piece::Heading(..))));
-		// where each command's result starts: its line and its block
-		let mut results: Vec<(usize, usize)> = Vec::new();
-		for (range, piece) in pieces {
-			append_output(&mut self.output, &session.output[start..range.start]);
-			match piece {
-				Piece::Heading(line, text) => {
-					results.push((line, self.output.len()));
-					self.output.push(Block::Heading(text));
-				}
-				Piece::Freq(table) => {
-					let plain = session.output[range.clone()].to_owned();
-					self.output.push(Block::Frequency(table, plain));
-				}
-				Piece::Timing => self.output.push(Block::Timing(
-					session.output[range.clone()].to_owned(),
-				)),
-				Piece::Typeout(html) => {
-					let plain = session.output[range.clone()].to_owned();
-					self.output.push(Block::Typeout { html, plain });
-				}
-			}
-			start = range.end;
-		}
-		append_output(&mut self.output, &session.output[start..]);
-		self.jump_to = block_to_show(run_opens, &results);
+		self.collect_output(&mut session, run.before, run.opens, failed_lines);
 		self.graphs = session.graphs.clone();
 		self.dataset = session.data.as_ref().map(|d| {
 			let vars = d.columns.iter().map(variable_of).collect();
@@ -339,14 +309,113 @@ impl App {
 				vars,
 			)
 		});
-		if let Err(error) = result {
-			if !error.is_stopped() {
-				self.jump_to = Some(self.output.len());
-				self.output.push(Block::Error(error.to_string()));
-			}
+		if let (Err(error), Some(lines)) = (result, failed_lines) {
+			self.show_error(lines, error.to_string());
 		}
 		self.session = Some(session);
 	}
+
+	fn collect_output(
+		&mut self,
+		session: &mut Session,
+		before: usize,
+		opens: Opens,
+		failed_lines: Option<(usize, usize)>,
+	) {
+		// "[graph n: title]" lines mark where each graph goes; FREQ, MEANS and
+		// TYPEOUT ranges carry their own richer pieces, in the order they ran.
+		let mut start = before;
+		let mut pieces: Vec<(std::ops::Range<usize>, Piece)> = Vec::new();
+		for table in session.frequency_output.take().unwrap_or_default() {
+			let range = table.range.clone();
+			pieces.push((range, Piece::Freq(table)));
+		}
+		for typed in session.typeout_output.take().unwrap_or_default() {
+			let range = typed.range.clone();
+			pieces.push((range, Piece::Typeout(typed.html)));
+		}
+		pieces.extend(session
+			.timing_output
+			.take()
+			.unwrap_or_default()
+			.into_iter()
+			.map(|range| (range, Piece::Timing)));
+		let source = self.latest_run.as_ref().map_or("", |r| r.source.as_str());
+		pieces.extend(command_headings(
+			&session.output,
+			start,
+			&session.command_output.take().unwrap_or_default(),
+			source,
+		)
+		.into_iter()
+		// A command can print partial results before it fails.
+		.filter(|(_, line, _)| failed_lines.is_none_or(|(first, _)| first != *line))
+		.map(|(at, line, text)| (at..at, Piece::Heading(line, text))));
+		// a heading comes before anything else starting at the same place
+		pieces.sort_by_key(|a| (a.0.start, !matches!(a.1, Piece::Heading(..))));
+		// where each command's result starts: its line and its block
+		let mut results: Vec<(usize, usize)> = Vec::new();
+		for (range, piece) in pieces {
+			append_output(&mut self.output, &session.output[start..range.start]);
+			match piece {
+				Piece::Heading(line, text) => {
+					results.push((line, self.output.len()));
+					self.output.push(Block::Heading(text));
+				}
+				Piece::Freq(table) => {
+					let plain = session.output[range.clone()].to_owned();
+					self.output.push(Block::Frequency(table, plain));
+				}
+				Piece::Timing => self.output.push(Block::Timing(
+					session.output[range.clone()].to_owned(),
+				)),
+				Piece::Typeout(html) => {
+					let plain = session.output[range.clone()].to_owned();
+					self.output.push(Block::Typeout { html, plain });
+				}
+			}
+			start = range.end;
+		}
+		append_output(&mut self.output, &session.output[start..]);
+		self.jump_to = block_to_show(opens, &results);
+	}
+
+	fn show_error(&mut self, (first, last): (usize, usize), message: String) {
+		self.jump_to = Some(self.output.len());
+		if let Some(run) = &self.latest_run {
+			let command = run
+				.source
+				.lines()
+				.skip(first.saturating_sub(1))
+				.take(last - first + 1)
+				.collect::<Vec<_>>()
+				.join("\n");
+			if !command.trim().is_empty() {
+				self.output.push(Block::Heading(command.trim().to_owned()));
+			}
+		}
+		self.output.push(Block::Error(message));
+	}
+}
+
+/// An IF reports its own line for a bad condition, or a line in one of its branches.
+fn failed_command(
+	program: &[epi_analysis::program::Located],
+	start: usize,
+	line: usize,
+) -> (usize, usize) {
+	let Some(command) = program.iter().find(|c| c.line == start) else { return (start, start) };
+	if let Stmt::If { then, otherwise, .. } = &command.stmt {
+		for branch in [then, otherwise] {
+			let inner = branch
+				.iter()
+				.find(|c| c.line > start && (c.line..=c.end_line).contains(&line));
+			if let Some(inner) = inner {
+				return failed_command(branch, inner.line, line);
+			}
+		}
+	}
+	(start, command.end_line)
 }
 
 /// How a run is named in History: its first command, as written.

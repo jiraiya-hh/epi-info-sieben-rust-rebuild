@@ -171,7 +171,7 @@ fn generated_commands_parse() {
 				(*before, *swap) = ("Visit Date".into(), true);
 				(*short_years, *at_most) = (true, true);
 			}
-			VarDialog::If(If { condition, target, then, otherwise }) => {
+			VarDialog::If(If { condition, target, then, otherwise, .. }) => {
 				(*condition, *target, *then, *otherwise) = (
 					"Age >= 15".into(),
 					"Adult".into(),
@@ -300,4 +300,62 @@ fn groups_to_compare_with_come_from_the_selected_records() {
 	assert_eq!(all.groups["Level"], ["Low", "Middle", "High"]);
 	let some = crate::vars_of(&data, &[false, true, true]);
 	assert_eq!(some.groups["Level"], ["Middle", "High"]);
+}
+
+#[test]
+fn reshape_names_the_old_headings_and_their_values() {
+	let vars = vars();
+	let Some(VarDialog::Reshape(mut form)) = VarDialog::for_command("RESHAPE") else {
+		panic!("missing Reshape window")
+	};
+	assert_eq!(tables::value_column(&form.vars, &vars), "Column for the values");
+	form.vars.push("Age".into());
+	assert_eq!(tables::value_column(&form.vars, &vars), "Column for the numbers");
+	form.vars.push("ILL".into());
+	assert_eq!(tables::value_column(&form.vars, &vars), "Column for the values");
+	form.vars = vec!["Day1".into(), "Day2".into()];
+	form.id = "Site".into();
+	assert_eq!(form.command(&[]).unwrap(), "RESHAPE LONG Day1 Day2 TO Column Value ID=Site");
+}
+
+#[test]
+fn if_writes_yes_no_only_for_a_new_or_yes_no_variable() {
+	use epi_analysis::program::{parse, Session};
+	use epi_data::{Column, ColumnData::*, Dataset};
+	let data = Dataset {
+		columns: vec![
+			Column::new("Age", Number(vec![Some(18.), Some(12.)])),
+			Column::new("Flag", YesNo(vec![None, None])),
+			Column::new("Word", Text(vec![None, None])),
+		],
+	};
+	let vars = crate::vars_of(&data, &[true, true]);
+	for (name, other) in [("Adult", "No"), ("Older", ""), ("Flag", "No"), ("Word", "No")] {
+		let mut form = If {
+			target: name.into(),
+			condition: "Age >= 15".into(),
+			then: "yES".into(),
+			otherwise: other.into(),
+			..Default::default()
+		};
+		let ctx = egui::Context::default();
+		let mut out = ctx.run_ui(Default::default(), |ui| {
+			egui::Grid::new("if").show(ui, |ui| form.ui(ui, &vars));
+		});
+		out.textures_delta.clear();
+		let command = form.command(&names_of(&vars)).unwrap();
+		if matches!(name, "Adult" | "Older") {
+			assert!(command.starts_with(&format!("DEFINE {name} YN\n")));
+		}
+		let mut session = Session::default();
+		session.data = Some(data.clone());
+		session.run(&parse(&command).unwrap()).unwrap();
+		let result = session.data.unwrap();
+		let expected = match name {
+			"Word" => Text(vec![Some("yES".into()), Some("No".into())]),
+			"Older" => YesNo(vec![Some(true), None]),
+			_ => YesNo(vec![Some(true), Some(false)]),
+		};
+		assert_eq!(result.column(name).unwrap().data, expected, "{command}");
+	}
 }

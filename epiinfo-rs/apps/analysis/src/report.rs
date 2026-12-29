@@ -140,12 +140,12 @@ enum Part<'a> {
 }
 
 /// The output as pieces of a report. What only helps while working is left out:
-/// the command lines, the times and "Ran lines 3–4".
+/// successful command lines, the times and "Ran lines 3–4".
 fn parts<'a>(blocks: &'a [Block], graphs: &'a [epi_graph::Chart], title: &str) -> Vec<Part<'a>> {
 	let mut parts = Vec::new();
 	let mut command = "";
 	let mut titled = false;
-	for block in blocks {
+	for (index, block) in blocks.iter().enumerate() {
 		match block {
 			Block::Heading(line) => command = line,
 			Block::Note(_) | Block::Timing(_) => {}
@@ -162,7 +162,12 @@ fn parts<'a>(blocks: &'a [Block], graphs: &'a [epi_graph::Chart], title: &str) -
 				parts.push(Part::Table(table))
 			}
 			Block::Frequency(_, plain) => parts.push(Part::Lined(trimmed(plain))),
-			Block::Error(e) => parts.push(Part::Paragraph(format!("Error: {e}"))),
+			Block::Error(e) => {
+				if let Some(Block::Heading(text)) = blocks[..index].last() {
+					parts.push(Part::Lined(text.clone()));
+				}
+				parts.push(Part::Paragraph(format!("Error: {e}")));
+			}
 			Block::Graph(n) => parts.extend(graphs.get(*n).map(Part::Graph)),
 		}
 	}

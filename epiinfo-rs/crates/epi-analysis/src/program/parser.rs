@@ -91,6 +91,8 @@ pub enum DialogKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Located {
 	pub line: usize,
+	/// Last line of the command, including END for a block.
+	pub end_line: usize,
 	pub stmt: Stmt,
 	/// The dates written in it as 12/01/2026, whose order must be known.
 	pub dates: Vec<WrittenDate>,
@@ -889,7 +891,12 @@ impl Parser {
 			let stmt = self.statement()?;
 			let end = self.pos.min(self.toks.len());
 			let dates = WrittenDate::all(&self.toks[start..end]);
-			out.push(Located { line, stmt, dates });
+			let end_line = self.toks[start..end]
+				.iter()
+				.rev()
+				.find(|t| t.tok != Tok::Newline)
+				.map_or(line, |t| t.line);
+			out.push(Located { line, end_line, stmt, dates });
 			self.skip_newlines();
 		}
 		Ok(out)

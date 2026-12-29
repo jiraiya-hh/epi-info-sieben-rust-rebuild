@@ -461,8 +461,7 @@ impl Session {
 		p
 	}
 
-	/// "there is no variable called X": add "Did you mean Y?" when exactly
-	/// one variable starts with X.
+	/// Show the names in the current data, which may have changed since READ.
 	fn suggest_name(&self, error: &mut RunError) {
 		let Some(data) = &self.data else { return };
 		let Some(name) = error
@@ -472,12 +471,45 @@ impl Session {
 		else {
 			return;
 		};
-		let prefix = name.to_lowercase();
-		let mut matches =
-			data.columns.iter().filter(|c| c.name.to_lowercase().starts_with(&prefix));
-		if let (Some(column), None) = (matches.next(), matches.next()) {
-			error.message.push_str(&format!(". Did you mean {}?", column.name));
+		let names = data.names();
+		if names.is_empty() {
+			return;
 		}
+		let wanted = name.to_lowercase();
+		let letters: Vec<_> = wanted.chars().collect();
+		// two wrong letters in a short name make another word
+		let most = (letters.len() / 3).clamp(1, 2);
+		let mut closest = None;
+		let mut best = most + 1;
+		let mut prefixes = Vec::new();
+		for &column in &names {
+			let lower = column.to_lowercase();
+			if lower.starts_with(&wanted) {
+				prefixes.push(column);
+			}
+			let other: Vec<_> = lower.chars().collect();
+			if letters.len().abs_diff(other.len()) > most {
+				continue;
+			}
+			let Some(n) = super::tidy::edits(&letters, &other, most) else { continue };
+			if n <= best {
+				// A tie gives no reason to pick one spelling over the other.
+				closest = (n < best).then_some(column);
+				best = n;
+			}
+		}
+		error.message.push('.');
+		if let Some(column) = closest {
+			error.message.push_str(&format!(" Did you mean \"{column}\"?"));
+		} else if let [column] = prefixes.as_slice() {
+			error.message.push_str(&format!(" Did you mean {column}?"));
+		}
+		error.message.push_str(" The variables now are: ");
+		error.message.push_str(&names[..names.len().min(8)].join(", "));
+		if names.len() > 8 {
+			error.message.push_str(&format!(", and {} more", names.len() - 8));
+		}
+		error.message.push('.');
 	}
 
 	pub fn set_progress(&mut self, progress: Arc<Progress>) {

@@ -137,6 +137,7 @@ impl Session {
 				self.exec(
 					&Located {
 						line,
+						end_line: line,
 						dates: Vec::new(),
 						stmt: Stmt::Tables(TablesSpec {
 							force_exact: *force_exact,
@@ -166,6 +167,7 @@ impl Session {
 					self.exec(
 						&Located {
 							line,
+							end_line: line,
 							dates: Vec::new(),
 							stmt: Stmt::Tables(TablesSpec {
 								force_exact: *force_exact,
