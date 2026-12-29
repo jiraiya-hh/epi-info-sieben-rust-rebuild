@@ -105,6 +105,13 @@ pub struct FilePreview {
 	rows: Vec<PreviewRow>,
 }
 
+impl RecordsFile {
+	/// When it was made, at the computer that sent it.
+	pub fn made(&self) -> &str {
+		&self.made
+	}
+}
+
 fn wrong_file() -> DataError {
 	DataError::Format(
 		"This file cannot be opened here. It was locked for another project, or it is damaged."

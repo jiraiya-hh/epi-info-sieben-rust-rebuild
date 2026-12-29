@@ -1646,3 +1646,47 @@ Address for others…,Endereço para os outros…,review
 Address for others,Endereço para os outros,review
 "In Enter, they open “Open a shared project on a server”, paste this address and type the password for others.","No Enter, eles abrem “Abrir um projeto compartilhado em um servidor”, colam este endereço e digitam a senha para os outros.",review
 The password for others is the one you chose when you set up the base. Sieben cannot show it again.,A senha para os outros é a que você escolheu ao configurar a base. O Sieben não pode mostrá-la de novo.,review
+I wrote it down,Já anotei,review
+If this computer breaks one day,Se este computador avariar um dia,review
+"The form file can carry a locked spare of this base. With the file and this password, another computer can go on in its place.","O arquivo do formulário pode levar uma reserva bloqueada desta base. Com o arquivo e esta senha, outro computador pode continuar em seu lugar.",review
+Use 12 letters or more.,Use 12 letras ou mais.,review
+Write the password on paper now. Keep the paper away from this computer.,Anote agora a senha em papel. Guarde o papel longe deste computador.,review
+Sieben cannot show it again. Do not send it with the form file.,O Sieben não pode mostrá-la de novo. Não a envie com o arquivo do formulário.,review
+Without a spare,Sem reserva,review
+Then only a backup of the project helps when this computer breaks.,"Nesse caso, só uma cópia de segurança do projeto ajuda se este computador avariar.",review
+Make this computer the base,Tornar este computador a base,review
+Make this computer the base…,Tornar este computador a base…,review
+"When the base computer is lost, and you have its password",Quando o computador da base se perdeu e você tem a senha dele,review
+Is the base computer lost? Type the password that was written down there. This computer then collects the records.,O computador da base se perdeu? Digite a senha que foi anotada lá. Este computador passa então a reunir os registros.,review
+The password from the paper,A senha anotada no papel,review
+Is the old base still working? Then cancel: two bases would each have only a part of the records.,A base antiga ainda funciona? Então cancele: duas bases teriam cada uma só uma parte dos registros.,review
+This is a form file for phones. A phone opens it with the app EpiInfoSieben Collect.,Este é um arquivo de formulário para telefones. Um telefone o abre com o aplicativo EpiInfoSieben Collect.,review
+"This file has no spare of the base. Ask for a newer form file, or for a backup of the base's project.",Este arquivo não tem uma reserva da base. Peça um arquivo de formulário mais recente ou uma cópia de segurança do projeto da base.,review
+This file has no spare of the base.,Este arquivo não tem uma reserva da base.,review
+This is not the password of the base.,Esta não é a senha da base.,review
+The password is too short.,A senha é curta demais.,review
+Where to save the base's project,Onde salvar o projeto da base,review
+"This computer is the base now. It has no records yet. In each copy, also your own, choose Share, then Send everything again…. Open the files here with Open a received file….","Este computador é agora a base. Ainda não tem registros. Em cada cópia, também na sua, escolha Compartilhar e depois Enviar tudo de novo…. Abra os arquivos aqui com Abrir um arquivo recebido….",review
+Send everything again,Enviar tudo de novo,review
+Send everything again…,Enviar tudo de novo…,review
+When the base lost its records and asks for them,Quando a base perdeu os registros e os pede,review
+"Only when the base asks for it, because it lost its records. All records on this computer then wait to be sent. Nothing here is changed.","Só quando a base pedir, porque perdeu os registros. Todos os registros deste computador ficam então à espera de envio. Nada muda aqui.",review
+There are no records here to send.,Não há registros para enviar aqui.,review
+Waiting to be sent again: {count},À espera de novo envio: {count},review
+New password…,Nova senha…,review
+"When the paper is lost: choose another password for the spare of this base, and send everyone the new form file.",Se o papel se perdeu: escolha outra senha para a reserva desta base e envie a todos o novo arquivo do formulário.,review
+Open received files,Abrir arquivos recebidos,review
+This is not a file with records.,Este não é um arquivo com registros.,review
+First file from there,Primeiro arquivo desse lugar,review
+Older form,Formulário mais antigo,review
+Files with records,Arquivos com registros,review
+Choose a folder for the receipts,Escolher uma pasta para os recibos,review
+Receipts saved: {count}. The name of each file says where to send it.,Recibos salvos: {count}. O nome de cada arquivo diz para onde enviá-lo.,review
+"Last step: save the receipts, and send each one back to its place.",Último passo: salve os recibos e devolva cada um ao seu lugar.,review
+Save all receipts…,Salvar todos os recibos…,review
+Without receipts,Sem recibos,review
+Add all to this project,Adicionar tudo a este projeto,review
+New,Novos,review
+Changed,Alterados,review
+You decide,Você decide,review
+Here already,Já estão aqui,review

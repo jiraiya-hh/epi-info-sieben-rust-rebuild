@@ -306,6 +306,16 @@ extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_forget<'
 }
 
 #[no_mangle]
+extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_again<'a>(
+	mut env: JNIEnv<'a>,
+	_: JClass<'a>,
+	form: JString<'a>,
+) -> JString<'a> {
+	let result = read(&mut env, &form).and_then(|form| forms()?.again(&form));
+	told(&env, result)
+}
+
+#[no_mangle]
 extern "system" fn Java_io_github_jiraiya_1hh_epiinfosieben_link_Native_call<'a>(
 	mut env: JNIEnv<'a>,
 	_: JClass<'a>,

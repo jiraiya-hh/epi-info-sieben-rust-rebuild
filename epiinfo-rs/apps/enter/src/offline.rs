@@ -2,6 +2,11 @@ mod asking;
 mod clinic_file;
 mod conflicts;
 mod files;
+mod many;
+mod spare;
+mod words;
+
+pub(crate) use spare::For;
 
 use super::{record_import, tr, App};
 use crate::computers::line::OLD_KEY;
@@ -31,6 +36,8 @@ pub struct Offline {
 	/// This copy can make files for the base.
 	by_file: bool,
 	file: Option<files::Step>,
+	/// The place for its project is being chosen.
+	becoming: Option<spare::Become>,
 	/// A question to a base that is reached with a key.
 	asked: Option<asking::Asked>,
 }
@@ -52,6 +59,9 @@ enum Dialog {
 	ClinicFile(clinic_file::ClinicFile),
 	Address(BaseAddress),
 	Name(String),
+	Choose(spare::Choose),
+	Become(spare::Become),
+	SendAgain,
 }
 
 impl Offline {
@@ -271,6 +281,15 @@ impl App {
 									ui, base,
 								)
 							}
+							Dialog::Choose(choose) => {
+								spare::choose_dialog(ui, choose)
+							}
+							Dialog::Become(base) => {
+								spare::become_dialog(ui, base)
+							}
+							Dialog::SendAgain => {
+								spare::again_dialog(ui)
+							}
 							Dialog::Name(name) => {
 								clinic_file::name_dialog(ui, name)
 							}
@@ -299,6 +318,9 @@ impl App {
 				Dialog::ClinicFile(file) => self.choose_clinic_file(ctx, file),
 				Dialog::Name(name) => self.name_clinic(name),
 				Dialog::Address(_) => {}
+				Dialog::Choose(choose) => self.words_chosen(ctx, choose),
+				Dialog::Become(base) => self.choose_new_base(ctx, base),
+				Dialog::SendAgain => self.send_again(ctx),
 				Dialog::Hours(hours) => {
 					let Some(entry) = &self.entry else { return };
 					match entry.project.set_sending_hours(&hours) {

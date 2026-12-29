@@ -760,7 +760,7 @@ impl App {
 			Press::Nothing => {}
 			Press::Start => phones.try_start(ctx),
 			Press::SaveCode => self.ask_where_to_save_code(ctx),
-			Press::SaveForm => self.ask_phone_form(ctx),
+			Press::SaveForm => self.ask_form_file_for(ctx, crate::offline::For::Phones),
 			Press::Close => self.close_phones(running),
 		}
 		if came {
@@ -783,7 +783,7 @@ impl App {
 		self.files.show(ctx, CODE, title, start, ("PNG", &["png"]), Some("phone-code.png"));
 	}
 
-	fn ask_phone_form(&mut self, ctx: &egui::Context) {
+	pub(super) fn ask_phone_form(&mut self, ctx: &egui::Context) {
 		let Some(phones) = &self.phones else { return };
 		let name = format!("{}-for-phones.sieben", phones.target.form);
 		let start = epi_ui::files::start_dir("");

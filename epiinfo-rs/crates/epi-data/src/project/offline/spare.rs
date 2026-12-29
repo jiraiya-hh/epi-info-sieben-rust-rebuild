@@ -149,9 +149,8 @@ pub fn new_base(spare: &str, password: &str, destination: &Path) -> Result<Proje
 		return Err(newer());
 	}
 	let closed = STANDARD.decode(&spare.closed).map_err(|_| no_spare())?;
-	let key = locked::open_key(&closed, &plain(password)).ok_or_else(|| {
-		DataError::Format("This is not the password for the spare key.".into())
-	})?;
+	let key = locked::open_key(&closed, &plain(password))
+		.ok_or_else(|| DataError::Format("This is not the password of the base.".into()))?;
 	let name = destination.file_stem().unwrap_or_default().to_string_lossy();
 	Project::create_with(destination, &name, |base| {
 		spare.design.install(base)?;
@@ -163,7 +162,7 @@ pub fn new_base(spare: &str, password: &str, destination: &Path) -> Result<Proje
 }
 
 fn no_spare() -> DataError {
-	DataError::Format("This file has no spare key.".into())
+	DataError::Format("This file has no spare of the base.".into())
 }
 
 fn newer() -> DataError {

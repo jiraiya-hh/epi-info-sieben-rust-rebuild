@@ -130,7 +130,6 @@ impl App {
 		false
 	}
 
-	/// The More menu: this form in the Dashboard, Map or Line list, and Print.
 	/// As Epi Info 7's Enter toolbar: this form in the other tools, then the
 	/// rest under More (Epi Info 7's Edit Form is the Design form switch).
 	pub(super) fn tool_buttons(&mut self, ui: &mut egui::Ui) {
@@ -149,6 +148,9 @@ impl App {
 			("Dashboard", &[][..], "Open this form in the Dashboard"),
 			("Map", &["--map"][..], "Map this form's records"),
 		] {
+			if label == "Map" && !self.has_places() {
+				continue;
+			}
 			if ui.add_enabled(local, egui::Button::new(tr(label)))
 				.on_hover_text(format!("{}{why}", tr(hover)))
 				.clicked()
@@ -160,17 +162,27 @@ impl App {
 		ui.menu_button(tr("More"), |ui| self.more_menu(ui));
 	}
 
+	/// Whether the form asks for a latitude and a longitude. Other maps, such
+	/// as cases by district, start from Create Maps.
+	pub(super) fn has_places(&self) -> bool {
+		self.entry.as_ref().is_some_and(|e| !crate::model::gps_pairs(&e.form).is_empty())
+	}
+
 	/// The Share menu: collecting with phones and with other computers, and
 	/// data packages.
 	fn share_menu(&mut self, ui: &mut egui::Ui, local: bool) {
 		self.phone_item(ui);
-		if local {
-			self.computers_item(ui);
-		} else {
+		let copy = self.offline.source.is_some();
+		if !local {
 			self.clinic_file_item(ui);
+		} else if !copy {
+			self.computers_item(ui);
 		}
 		self.received_item(ui);
 		self.join_item(ui);
+		if local && copy {
+			self.lost_base_items(ui);
+		}
 		ui.separator();
 		self.package_items(ui, local);
 	}

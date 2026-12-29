@@ -6,6 +6,7 @@
 use super::desk::{same_file, Only};
 use super::receive;
 use crate::computers::settings::Settings;
+use crate::offline::For;
 use crate::{base_setup, tr, App};
 use eframe::egui;
 use epi_ui::icons::{self, Icon};
@@ -40,6 +41,7 @@ enum Press {
 	Nothing,
 	Start,
 	FormFile,
+	Password,
 	Received,
 	Close,
 	Server,
@@ -177,6 +179,10 @@ impl App {
 		if !self.computers.window || self.entry.is_none() {
 			return;
 		}
+		// a file that cannot be read says so when the form file is saved
+		let has_password = self.entry.as_ref().is_some_and(|entry| {
+			matches!(entry.project.base_password_made(), Ok(Some(_)))
+		});
 		let mut press = Press::Nothing;
 		egui::Window::new(tr("Collect with other computers"))
 			.collapsible(false)
@@ -184,7 +190,7 @@ impl App {
 			.default_pos([220.0, 110.0])
 			.show(ctx, |ui| {
 				ui.set_width(560.0);
-				press = ready_ui(ui);
+				press = ready_ui(ui, has_password);
 				if let Some(why) = &self.computers.error {
 					ui.add_space(8.0);
 					ui.colored_label(ui.visuals().error_fg_color, why);
@@ -193,7 +199,8 @@ impl App {
 		match press {
 			Press::Nothing => {}
 			Press::Start => self.start_receive(),
-			Press::FormFile => self.ask_form_file(ctx),
+			Press::FormFile => self.ask_form_file_for(ctx, For::Computers),
+			Press::Password => self.choose_words(For::Computers, true),
 			Press::Received => {
 				self.computers.window = false;
 				self.ask_received(ctx);
@@ -211,7 +218,7 @@ impl App {
 }
 
 /// The two ways, each with what goes from where to where.
-fn ready_ui(ui: &mut egui::Ui) -> Press {
+fn ready_ui(ui: &mut egui::Ui, has_password: bool) -> Press {
 	let mut press = Press::Nothing;
 	ui.label(tr("This computer is the base: it collects the records of the others."));
 	ui.add_space(12.0);
@@ -228,9 +235,19 @@ fn ready_ui(ui: &mut egui::Ui) -> Press {
 	ui.add_space(8.0);
 	way(ui, Icon::Forms, tr("1. This computer → others"));
 	ui.label(tr("Send them the form file, once."));
-	if ui.button(tr("Save the form file…")).clicked() {
-		press = Press::FormFile;
-	}
+	ui.horizontal(|ui| {
+		if ui.button(tr("Save the form file…")).clicked() {
+			press = Press::FormFile;
+		}
+		let new = egui::Button::new(tr("New password…")).frame(false);
+		if has_password
+			&& ui.add(new)
+				.on_hover_text(tr("When the paper is lost: choose another password for the spare of this base, and send everyone the new form file."))
+				.clicked()
+		{
+			press = Press::Password;
+		}
+	});
 	ui.add_space(8.0);
 	way(ui, Icon::FileLock, tr("2. Others → this computer"));
 	ui.label(tr("They send a locked file with their records. Only this project can open it."));

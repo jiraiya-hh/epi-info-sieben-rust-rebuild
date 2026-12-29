@@ -771,8 +771,8 @@ impl App {
 			ui.disable();
 		}
 		self.close_requested(&ctx);
-		if let Some((tag, p)) = self.files.take() {
-			self.file_chosen(tag, p);
+		if let Some((tag, paths)) = self.files.take_paths() {
+			self.files_chosen(tag, paths);
 		}
 		self.keys(&ctx, message_open);
 		self.dropped_picture(&ctx, message_open);

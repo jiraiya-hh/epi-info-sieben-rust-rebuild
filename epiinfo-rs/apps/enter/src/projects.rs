@@ -631,6 +631,14 @@ impl App {
 		};
 	}
 
+	pub(super) fn files_chosen(&mut self, tag: String, paths: Vec<PathBuf>) {
+		if tag == "received" {
+			self.open_received_files(&paths);
+		} else if let Some(path) = paths.into_iter().next() {
+			self.file_chosen(tag, path);
+		}
+	}
+
 	/// Use the file chosen in the file window. The tag says what it was for.
 	pub(super) fn file_chosen(&mut self, tag: String, p: PathBuf) {
 		let path = p.display().to_string();
@@ -650,9 +658,10 @@ impl App {
 			"record-import" => self.open_record_import(&p, false),
 			"offline-copy" => self.save_local_copy(&p),
 			"clinic-file" => self.save_clinic_file(&p),
+			"new-base" => self.make_new_base(&p),
 			"form-file" => self.save_form_file(&p),
 			"records-file" => self.make_records_file(&p),
-			"received" => self.open_received(&p),
+			"receipts" => self.save_receipts(&p),
 			"receipt" => self.save_receipt(&p),
 			"package-receive" => self.open_package(&p),
 			"package-save" => self.save_package(&p),

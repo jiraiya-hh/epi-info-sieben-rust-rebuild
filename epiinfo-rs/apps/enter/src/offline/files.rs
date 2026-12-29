@@ -2,6 +2,7 @@
 //! gives a form file, the others send locked files with their records, and
 //! the base answers with a receipt.
 
+use super::many::{many_ui, Many};
 use super::{offline_error, with_count};
 use crate::phone::file::{self as phone, PhoneLook};
 use crate::{record_import, tr, App};
@@ -25,6 +26,8 @@ pub(super) enum Step {
 	Phone { file: Box<PhoneFile>, look: PhoneLook },
 	/// It has the records, and the sender does not know it yet.
 	Receipt(Receipt),
+	/// Several files at once.
+	Many(Many),
 }
 
 pub(super) struct Receipt {
@@ -35,11 +38,12 @@ pub(super) struct Receipt {
 	notes: Vec<String>,
 }
 
-enum Press {
+pub(super) enum Press {
 	Nothing,
 	Close,
 	Add,
 	Save,
+	SaveAll,
 	Folder(PathBuf),
 }
 
@@ -57,13 +61,12 @@ impl App {
 	}
 
 	pub(crate) fn ask_received(&mut self, ctx: &egui::Context) {
-		self.files.show(
+		self.files.pick_files(
 			ctx,
 			"received",
-			tr("Open a received file"),
+			tr("Open received files"),
 			epi_ui::files::start_dir(""),
 			epi_ui::files::RECEIVED,
-			None,
 		);
 	}
 
@@ -78,7 +81,7 @@ impl App {
 		self.received_item(ui);
 	}
 
-	fn ask_records_file(&mut self, ctx: &egui::Context) {
+	pub(super) fn ask_records_file(&mut self, ctx: &egui::Context) {
 		if self.ask_clinic_name() || !self.save_current() {
 			return;
 		}
@@ -141,7 +144,10 @@ impl App {
 		if !self.save_current() {
 			return;
 		}
-		if for_phones(file) {
+		if let Some(form) = for_phones(file) {
+			if let Some(spare) = form.spare {
+				return self.ask_to_become(spare, true);
+			}
 			self.notice = Some(tr("This is a form for phones. Send it to a phone, and open it there with the app EpiInfoSieben Collect.").into());
 			return;
 		}
@@ -281,7 +287,8 @@ impl App {
 				egui::Frame::new()
 					.inner_margin(16)
 					.show(ui, |ui| {
-						ui.set_width(440.0);
+						let many = matches!(step, Step::Many(_));
+						ui.set_width(if many { 760.0 } else { 440.0 });
 						match step {
 							Step::Made { file, count } => {
 								made_ui(ui, file, *count)
@@ -295,6 +302,7 @@ impl App {
 							Step::Receipt(receipt) => {
 								receipt_ui(ui, receipt)
 							}
+							Step::Many(many) => many_ui(ui, many),
 						}
 					})
 					.inner
@@ -303,6 +311,7 @@ impl App {
 		match modal.inner {
 			Press::Nothing => {}
 			Press::Close => self.offline.file = None,
+			Press::SaveAll => self.ask_receipts_folder(ctx),
 			Press::Folder(folder) => {
 				self.status = epi_ui::files::open_with_desktop(&folder);
 			}
@@ -322,6 +331,7 @@ impl App {
 					self.add_records(records, preview);
 				}
 				Some(Step::Phone { file, .. }) => self.add_phone_records(&file),
+				Some(Step::Many(many)) => self.add_many(many),
 				_ => {}
 			},
 		}
@@ -446,13 +456,14 @@ fn receipt_ui(ui: &mut egui::Ui, receipt: &Receipt) -> Press {
 }
 
 /// Our own form file for phones, opened on a computer by mistake.
-fn for_phones(file: &Path) -> bool {
+fn for_phones(file: &Path) -> Option<FormFile> {
 	let small = std::fs::metadata(file).is_ok_and(|m| m.len() < 20 * 1024 * 1024);
-	small && std::fs::read(file).is_ok_and(|bytes| FormFile::read(&bytes).is_some())
+	let bytes = small.then(|| std::fs::read(file).ok()).flatten()?;
+	FormFile::read(&bytes)?.ok()
 }
 
 /// The bytes of a locked file; None when it is something else.
-fn read(file: &Path) -> Result<Option<Vec<u8>>, DataError> {
+pub(super) fn read(file: &Path) -> Result<Option<Vec<u8>>, DataError> {
 	use std::io::Read;
 	let mut reader = std::fs::File::open(file).map_err(DataError::Io)?.take(LIMIT);
 	let mut bytes = vec![0; 32];
@@ -471,7 +482,7 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, DataError> {
 }
 
 /// "records-North_20261226_1530.sieben", without what a file name cannot hold.
-fn file_name(what: &str, place: &str) -> String {
+pub(super) fn file_name(what: &str, place: &str) -> String {
 	let plain = |c: char| if c.is_control() || "/\\:*?\"<>|".contains(c) { '-' } else { c };
 	let place: String = place.chars().map(plain).take(40).collect();
 	epi_ui::files::dated(&format!("{what}-{}", place.trim()), "sieben")
@@ -479,6 +490,7 @@ fn file_name(what: &str, place: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+	use super::super::spare::Become;
 	use super::*;
 	use epi_data::project::{FieldDef, FieldType, Project};
 
@@ -538,6 +550,66 @@ mod tests {
 		base.notice = None;
 		base.open_received(&at("bad.sieben"));
 		assert!(base.notice.is_some());
+	}
+
+	/// The base breaks. The form file and the password make another computer
+	/// the base, and the others' records come together there again.
+	#[test]
+	fn another_computer_becomes_the_base() {
+		let dir = tempfile::tempdir().unwrap();
+		let at = |name: &str| dir.path().join(name);
+		let mut project = Project::create(&at("base.db"), "Base").unwrap();
+		let page = project.add_form("Cases").unwrap().pages[0].page_id;
+		let age = FieldDef::new("Age", "Age", FieldType::Text);
+		project.add_field("Cases", page, &age).unwrap();
+		project.set_base_password("anchor basil clover").unwrap();
+		drop(project);
+		let mut base = open(&at("base.db"));
+		base.save_form_file(&at("north.db"));
+
+		let mut north = App::new(None, None, None);
+		north.open_received(&at("north.db"));
+		north.name_clinic("North".into());
+		north.offline.dialog = None;
+		enter(&mut north, "41");
+		north.make_records_file(&at("r.sieben"));
+		let received = give(&mut base, &at("r.sieben"));
+		assert_eq!(received, 1);
+		base.save_receipt(&at("receipt.sieben"));
+		north.offline.file = None;
+		north.open_received(&at("receipt.sieben"));
+		assert_eq!(north.offline.counts.pending, 0, "{:?}", north.notice);
+		drop(base);
+		std::fs::remove_file(at("base.db")).unwrap();
+
+		// any copy has the spare; first a wrong password, then the right one
+		let spare = north.entry.as_ref().unwrap().project.spare().unwrap().unwrap();
+		let mut second = App::new(None, None, None);
+		second.offline.becoming = Some(Become::typed(spare.clone(), "anchor basil lemons"));
+		second.make_new_base(&at("new.db"));
+		assert!(second.offline.dialog_open() && !at("new.db").exists());
+		second.offline.dialog = None;
+		second.offline.becoming = Some(Become::typed(spare, " Anchor basil  clover"));
+		second.make_new_base(&at("new.db"));
+		assert!(second.entry.as_ref().unwrap().records.is_empty());
+
+		let again = north.entry.as_ref().unwrap().project.send_all_again().unwrap();
+		assert_eq!(again, 1);
+		north.make_records_file(&at("again.sieben"));
+		assert_eq!(give(&mut second, &at("again.sieben")), 1);
+		assert_eq!(second.entry.as_ref().unwrap().records.len(), 1);
+	}
+
+	/// Opens a file with records at the base, and adds them.
+	fn give(base: &mut App, file: &Path) -> usize {
+		base.notice = None;
+		base.open_received(file);
+		let Some(Step::Look { records, preview, .. }) = base.offline.file.take() else {
+			panic!("{:?}", base.notice)
+		};
+		let new = preview.counts.new;
+		base.add_records(records, preview);
+		new
 	}
 
 	#[test]

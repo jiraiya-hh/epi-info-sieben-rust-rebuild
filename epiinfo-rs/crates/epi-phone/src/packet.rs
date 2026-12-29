@@ -175,6 +175,7 @@ mod tests {
 			version: "1".into(),
 			xml: "<x/>".into(),
 			lock: "age1".into(),
+			spare: Some("spare".into()),
 		};
 		assert_eq!(FormFile::read(&form.write().unwrap()), Some(Ok(form)));
 		assert_eq!(FormFile::read(b"SQLite format 3"), None);

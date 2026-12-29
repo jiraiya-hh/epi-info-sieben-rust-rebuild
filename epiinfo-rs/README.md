@@ -20,6 +20,27 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [DEVELOPING.md](DEVELOPING.md) and
   [HOW_WE_WORK.md](HOW_WE_WORK.md).
 
+## Release notes for 0.12.1
+
+Another computer can go on when the base is lost. Projects, forms and records
+stay as they are.
+
+- **A password for the base.** The first time you save a form file, Enter shows
+  a password of five words. Write it on paper. From then on every form file, for
+  computers and for phones, carries a locked spare of the base: its forms and
+  its key, and no records.
+- **Make this computer the base…** is new in the Share menu of a copy. With the
+  password, that computer opens what the others send.
+- **Send everything again…** is new beside it, and in EpiInfoSieben Collect
+  0.2.2. The new base gets all records that are still on the others' computers
+  and phones. A record that comes twice is kept once.
+- **Open many files at once.** Choose all files the others sent. Enter shows one
+  list, adds them together, and saves the receipts in one folder.
+- **Map in Enter** appears only when the form asks for a latitude and a
+  longitude. For other maps, use Create Maps on the start page.
+- **Still make backups.** Records that were typed at the base itself are in no
+  form file. [What to do when the base is lost](docs/sending-records.md#if-the-base-computer-is-lost).
+
 ## Release notes for 0.12.0
 
 Check a logistic or Cox model beside its result, see why a condition keeps

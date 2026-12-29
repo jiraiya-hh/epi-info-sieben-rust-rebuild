@@ -397,6 +397,10 @@ records.
 If a file is lost, nothing is lost. The next one holds every record the base
 has not confirmed.
 
+The first time, Enter shows a password. Write it on paper, and keep the paper
+away from the base computer. If that computer is lost, another one can go on in
+its place: [what to do then](sending-records.md#if-the-base-computer-is-lost).
+
 ### Phones
 
 ![Morning: the phone takes the form. All day: no network needed. Evening: it sends the records](pictures/day.svg)

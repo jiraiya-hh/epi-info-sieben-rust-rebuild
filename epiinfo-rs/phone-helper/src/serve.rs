@@ -175,6 +175,7 @@ mod tests {
 			version: "1".into(),
 			xml: "<model></model>".into(),
 			lock: locked::public(&locked::new_key()).unwrap(),
+			spare: None,
 		};
 		forms.open_file(&form.write().unwrap()).unwrap();
 		let server = Server::start(forms.clone(), 0).unwrap();

@@ -776,6 +776,44 @@ fn records_of_a_far_phone_come_in_a_file() {
 	assert!(look(&p, &other).is_err() && take(&path, &other).is_err());
 }
 
+/// The base is lost. Its form file for phones and the password make another
+/// one, and that one opens what a phone locked for the first.
+#[test]
+fn a_new_base_opens_the_records_of_the_phones() {
+	use super::file::take;
+	use epi_data::project::offline::{new_base, Opened};
+	use epi_phone::locked;
+	use epi_phone::packet::{FormFile, PhoneFile, PhoneRecord};
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("base.db");
+	let mut p = Project::create(&path, "P").unwrap();
+	survey(&mut p);
+	p.set_base_password("anchor basil clover").unwrap();
+	let target = Target { project: path.clone(), form: "Visit".into() };
+	let form = FormFile::read(&target.form_file().unwrap()).unwrap().unwrap();
+	let xml = sent(&p, FIRST, ANSWERED);
+	let file = PhoneFile {
+		version: 1,
+		form: form.id.clone(),
+		sender: "word".into(),
+		name: "North".into(),
+		reply_to: locked::public(&locked::new_key()).unwrap(),
+		records: vec![PhoneRecord { id: FIRST.into(), xml, files: Vec::new() }],
+	};
+	let locked_file = file.lock(&form.lock).unwrap();
+	drop(p);
+	std::fs::remove_file(&path).unwrap();
+
+	let path = dir.path().join("new.db");
+	let base = new_base(&form.spare.unwrap(), "anchor basil clover", &path).unwrap();
+	let Opened::Phone(file) = base.open_locked_file(&locked_file).unwrap() else { panic!() };
+	assert_eq!(take(&path, &file).unwrap().new, 1);
+	// phones that take the form anew see the same form
+	let target = Target { project: path, form: "Visit".into() };
+	let again = FormFile::read(&target.form_file().unwrap()).unwrap().unwrap();
+	assert_eq!((again.id, again.lock), (form.id, form.lock));
+}
+
 /// The base's part when a phone is tried by hand, in the folder that
 /// SIEBEN_BY_HAND names: first it makes the project and the form for phones;
 /// from then on it takes records*.sieben and answers with a receipt.

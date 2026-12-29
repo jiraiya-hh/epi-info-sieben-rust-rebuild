@@ -1646,3 +1646,47 @@ Address for others…,Adresse pour les autres…,review
 Address for others,Adresse pour les autres,review
 "In Enter, they open “Open a shared project on a server”, paste this address and type the password for others.","Dans Enter, ils ouvrent « Ouvrir un projet partagé sur un serveur », collent cette adresse et saisissent le mot de passe pour les autres.",review
 The password for others is the one you chose when you set up the base. Sieben cannot show it again.,Le mot de passe pour les autres est celui que vous avez choisi en configurant la base. Sieben ne peut pas l’afficher de nouveau.,review
+I wrote it down,Je l’ai noté,review
+If this computer breaks one day,Si cet ordinateur tombe en panne un jour,review
+"The form file can carry a locked spare of this base. With the file and this password, another computer can go on in its place.","Le fichier de formulaire peut contenir une copie de secours verrouillée de cette base. Avec le fichier et ce mot de passe, un autre ordinateur peut prendre le relais.",review
+Use 12 letters or more.,Utilisez 12 lettres ou plus.,review
+Write the password on paper now. Keep the paper away from this computer.,Notez maintenant le mot de passe sur papier. Gardez le papier loin de cet ordinateur.,review
+Sieben cannot show it again. Do not send it with the form file.,Sieben ne peut pas l’afficher de nouveau. Ne l’envoyez pas avec le fichier de formulaire.,review
+Without a spare,Sans copie de secours,review
+Then only a backup of the project helps when this computer breaks.,"Dans ce cas, seule une sauvegarde du projet aide si cet ordinateur tombe en panne.",review
+Make this computer the base,Faire de cet ordinateur la base,review
+Make this computer the base…,Faire de cet ordinateur la base…,review
+"When the base computer is lost, and you have its password",Quand l’ordinateur de la base est perdu et que vous avez son mot de passe,review
+Is the base computer lost? Type the password that was written down there. This computer then collects the records.,L’ordinateur de la base est-il perdu ? Saisissez le mot de passe qui y a été noté. Cet ordinateur recueille ensuite les enregistrements.,review
+The password from the paper,Le mot de passe noté sur le papier,review
+Is the old base still working? Then cancel: two bases would each have only a part of the records.,L’ancienne base fonctionne-t-elle encore ? Alors annulez : deux bases n’auraient chacune qu’une partie des enregistrements.,review
+This is a form file for phones. A phone opens it with the app EpiInfoSieben Collect.,Ceci est un fichier de formulaire pour téléphones. Un téléphone l’ouvre avec l’application EpiInfoSieben Collect.,review
+"This file has no spare of the base. Ask for a newer form file, or for a backup of the base's project.",Ce fichier ne contient pas de copie de secours de la base. Demandez un fichier de formulaire plus récent ou une sauvegarde du projet de la base.,review
+This file has no spare of the base.,Ce fichier ne contient pas de copie de secours de la base.,review
+This is not the password of the base.,Ce n’est pas le mot de passe de la base.,review
+The password is too short.,Le mot de passe est trop court.,review
+Where to save the base's project,Où enregistrer le projet de la base,review
+"This computer is the base now. It has no records yet. In each copy, also your own, choose Share, then Send everything again…. Open the files here with Open a received file….","Cet ordinateur est maintenant la base. Il n’a pas encore d’enregistrements. Dans chaque copie, y compris la vôtre, choisissez Partager, puis Tout renvoyer…. Ouvrez les fichiers ici avec Ouvrir un fichier reçu….",review
+Send everything again,Tout renvoyer,review
+Send everything again…,Tout renvoyer…,review
+When the base lost its records and asks for them,Quand la base a perdu ses enregistrements et les redemande,review
+"Only when the base asks for it, because it lost its records. All records on this computer then wait to be sent. Nothing here is changed.","Seulement si la base le demande, parce qu’elle a perdu ses enregistrements. Tous les enregistrements de cet ordinateur attendent alors d’être envoyés. Rien n’est modifié ici.",review
+There are no records here to send.,Il n’y a pas d’enregistrements à envoyer ici.,review
+Waiting to be sent again: {count},En attente d’un nouvel envoi : {count},review
+New password…,Nouveau mot de passe…,review
+"When the paper is lost: choose another password for the spare of this base, and send everyone the new form file.",Si le papier est perdu : choisissez un autre mot de passe pour la copie de secours de cette base et envoyez à tous le nouveau fichier de formulaire.,review
+Open received files,Ouvrir des fichiers reçus,review
+This is not a file with records.,Ce n’est pas un fichier d’enregistrements.,review
+First file from there,Premier fichier de cet endroit,review
+Older form,Formulaire plus ancien,review
+Files with records,Fichiers d’enregistrements,review
+Choose a folder for the receipts,Choisir un dossier pour les reçus,review
+Receipts saved: {count}. The name of each file says where to send it.,Reçus enregistrés : {count}. Le nom de chaque fichier indique à qui l’envoyer.,review
+"Last step: save the receipts, and send each one back to its place.",Dernière étape : enregistrez les reçus et renvoyez chacun à son expéditeur.,review
+Save all receipts…,Enregistrer tous les reçus…,review
+Without receipts,Sans reçus,review
+Add all to this project,Tout ajouter à ce projet,review
+New,Nouveaux,review
+Changed,Modifiés,review
+You decide,À vous de décider,review
+Here already,Déjà ici,review

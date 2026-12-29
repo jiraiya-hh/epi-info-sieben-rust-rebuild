@@ -231,6 +231,14 @@ impl Forms {
 		}
 	}
 
+	/// The base lost its records. Its receipts no longer count, so that the
+	/// records can be handed over and sent once more.
+	pub fn again(&self, form: &str) -> Result<(), String> {
+		let _alone = self.alone();
+		self.kept(form)?;
+		write(&self.dir.join(form).join("arrived"), b"")
+	}
+
 	/// Keep what ODK Collect hands over. `more`: other pictures of the same
 	/// record follow. When this returns well, the record is on the disk.
 	pub fn receive(
@@ -447,6 +455,7 @@ mod tests {
 			version: "1".into(),
 			xml: "<model></model>".into(),
 			lock: lock.into(),
+			spare: None,
 		}
 	}
 
@@ -512,6 +521,13 @@ mod tests {
 		// sent by ODK Collect once more: known, and not sent again
 		forms.receive(id, &xml("11111111"), &[], false).unwrap();
 		assert_eq!(forms.waiting(id).unwrap(), ["22222222"]);
+		// the base lost its records and asks for all of them
+		forms.again(id).unwrap();
+		forms.receive(id, &xml("11111111"), &[], false).unwrap();
+		assert_eq!(forms.waiting(id).unwrap(), ["11111111", "22222222"]);
+		forms.open_file(&receipt).unwrap();
+		assert_eq!(forms.waiting(id).unwrap(), ["22222222"]);
+		assert!(forms.again("sieben_b_1").is_err());
 		// the newer form keeps the records and the key
 		forms.open_file(&file).unwrap();
 		assert_eq!(forms.waiting(id).unwrap(), ["22222222"]);

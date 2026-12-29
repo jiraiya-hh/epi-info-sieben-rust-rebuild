@@ -87,7 +87,7 @@ Three files travel. Send them any way you like: email, a messenger, a USB stick.
 | Receipt (`.sieben`) | base → others | after each file with records |
 
 The records and the receipt are locked. Only this base can open the records,
-and only that computer can open its receipt. There is no password to remember.
+and only that computer can open its receipt.
 
 **At the base, once**
 
@@ -112,6 +112,12 @@ and only that computer can open its receipt. There is no password to remember.
 2. Read who sent it and what is in it. Click **Add to this project**.
 3. Click **Save the receipt…**. Send it back.
 
+Many files came? Choose them all in the file window: hold Ctrl (Cmd on a Mac)
+and click each one. Enter shows one list: who sent each file and what is in it.
+Click **Add all to this project**, then **Save all receipts…**. The name of
+each receipt says where to send it. A file that cannot be opened is named in
+the list, and the others are added without it.
+
 **When the receipt comes back**
 
 Click **Open a received file…** and choose it. Those records now count as
@@ -129,15 +135,51 @@ confirmed.
 - *Someone changed the same record at both places?* The base keeps its version
   and asks you. Click the line about records that need checking, compare the
   two, and choose. The next receipt takes the decision back.
-- *The base computer breaks?* The key that opens the files is inside the
-  project file. Restore the project from your backup, and the files open again.
-  Without a backup nobody can open them. Back up the base. Records the base had
-  confirmed after that backup are not sent again: ask the others for a copy of
-  their own project file, and choose **More → Bring in records…**.
+- *The base computer breaks?* See [If the base computer is lost](#if-the-base-computer-is-lost).
 
 Both ways do not work for forms with pictures, and the others cannot delete
 records. For an office that uses Epi Info 7, make a package instead: **Share →
 Package for transport (.edp7)…**.
+
+### If the base computer is lost
+
+Only the base can open the records. A form file can carry a locked spare of
+the base, so that another computer can go on in its place.
+
+**While the base still works**
+
+1. The first time you save a form file, for computers or for phones, Enter
+   shows a password of five words. You can type your own instead.
+2. Write the password on paper. Keep the paper away from the base computer,
+   and never send it with the form file. Sieben cannot show it again.
+3. Keep a copy of the form file yourself, for example in your e-mail. The
+   others have one too.
+
+After you change the form, save the form file again and send it out. The
+password stays the same. If the paper is lost, click **New password…** beside
+**Save the form file…**, and send out the new form file. Older form files
+still open with the old password.
+
+**When the base is lost**
+
+1. On another computer, open the newest form file in Enter with **Open a
+   received file…**.
+2. Choose **Share → Make this computer the base…**. Type the password. Choose
+   where to save the project. For a form file for phones, Enter asks for the
+   password as soon as you open it.
+3. The new base has the forms and no records. Ask the others to send
+   everything again. At a computer: **Share → Send everything again…**. On a
+   phone with EpiInfoSieben Collect 0.2.2 or later: the menu, then **Send
+   everything again**.
+4. Open each file at the new base. A record that comes twice is kept once.
+
+If the old base works again, do not go on with both: each would have only a
+part of the records.
+
+**What the spare cannot bring back:** records that were typed at the base
+itself, changes that were made there, and records that a phone or computer no
+longer has. Only a backup holds those. Keep backing up the base. If you have a
+backup, start from it, and ask for everything again after that.
 
 ## 3. Phones on the same Wi-Fi
 
