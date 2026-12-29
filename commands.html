@@ -1,23 +1,26 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Classic Analysis reference · Epi Info Sieben</title><style>
-body { font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: #141413; background: #fcfcfb; max-width: 760px; margin: 32px auto; padding: 0 18px; line-height: 1.55; font-size: 16px; }
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Classic Analysis reference · Epi Info Sieben</title><style>
+:root { color-scheme: light dark; --ink: #141413; --bg: #fcfcfb; --code: #f0efea; --note: #f4f3ee; --edge: #b0aea5; --line: #e1e0d9; --blue: #1F4F9A; --grey: #6b6a64; }
+@media (prefers-color-scheme: dark) { :root { --ink: #E6EAF0; --bg: #111318; --code: #1C1F26; --note: #1C1F26; --edge: #A8D6FF; --line: #333a46; --blue: #A8D6FF; --grey: #a3aab6; } }
+a { color: var(--blue); }
+body { font-family: 'Noto Sans', 'Noto Sans Myanmar', sans-serif; color: var(--ink); background: var(--bg); max-width: 760px; margin: 32px auto; padding: 0 18px; line-height: 1.55; font-size: 16px; }
 h1 { font-family: 'Noto Sans', sans-serif; font-size: 28px; margin-bottom: 4px; }
-h2 { font-family: 'Noto Sans', sans-serif; font-size: 19px; margin-top: 34px; border-bottom: 1px solid #e1e0d9; padding-bottom: 4px; }
+h2 { font-family: 'Noto Sans', sans-serif; font-size: 19px; margin-top: 34px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 h3 { font-size: 16px; margin: 20px 0 4px; }
-code { background: #f0efea; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
-pre { background: #f0efea; padding: 10px 12px; border-radius: 6px; font-size: 14px; overflow-x: auto; }
-.note { background: #f4f3ee; border-left: 3px solid #b0aea5; padding: 8px 12px; font-size: 14px; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+pre { background: var(--code); padding: 10px 12px; border-radius: 6px; font-size: 14px; overflow-x: auto; }
+.note { background: var(--note); border-left: 3px solid var(--edge); padding: 8px 12px; font-size: 14px; }
 img { max-width: 100%; height: auto; }
 nav a { margin-right: 12px; white-space: nowrap; }
-table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; font-size: 14px; }
-.i { width: 26px; height: 26px; fill: none; stroke: #1F4F9A; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
-.i.to { width: 16px; height: 16px; stroke: #8a8980; margin: 0 5px; }
+table { border-collapse: collapse; } td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; font-size: 14px; }
+.i { width: 26px; height: 26px; fill: none; stroke: var(--blue); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.i.to { width: 16px; height: 16px; stroke: var(--grey); margin: 0 5px; }
 .way { white-space: nowrap; margin-right: 8px; }
-.ways td { border: 0; border-bottom: 1px solid #e1e0d9; padding: 10px 14px 10px 0; font-size: 16px; }
-details { border: 1px solid #e1e0d9; border-radius: 6px; padding: 8px 14px; margin: 10px 0; }
+.ways td { border: 0; border-bottom: 1px solid var(--line); padding: 10px 14px 10px 0; font-size: 16px; }
+details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 10px 0; }
 summary { cursor: pointer; font-weight: 600; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align: top; }
-</style><h1>Classic Analysis reference</h1>
+</style></head><body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p><h1>Classic Analysis reference</h1>
 <p>Commands and functions work as they do in Epi Info 7. The page number opens the same command in CDC's Epi Info 7 user guide. Where Sieben differs, the last column says how.</p>
 <h2>Data</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">READ</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=577">p. 13-67</a></td><td><b>Description</b><p>Open a dataset.</p><b>Syntax</b><pre>READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]
@@ -174,4 +177,4 @@ END</pre><b>Comments</b><p>The window under Clean writes this for you. Choose th
 <tr><th scope="row">QUARTER</th><td>Added in Sieben</td><td><pre>QUARTER(Onset)</pre>Calendar quarter from 1 (January through March) through 4 (October through December).<p>In R: lubridate::quarter().</p></td></tr>
 <tr><th scope="row">EXCELDATE</th><td>Added in Sieben</td><td><b>Description</b><p>Convert an Excel serial number to a date.</p><b>Syntax</b><pre>EXCELDATE(number)</pre><b>Comments</b><p>Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded.</p><b>Example</b><pre>DEFINE VisitDate DATEFORMAT&#10;ASSIGN VisitDate = EXCELDATE(VisitSerial)</pre><b>Difference from Epi Info 7</b><p>Epi Info 7 has no EXCELDATE function.</p><p>In R: janitor::excel_numeric_to_date().</p></td></tr>
 </tbody></table>
-</html>
+</body></html>
