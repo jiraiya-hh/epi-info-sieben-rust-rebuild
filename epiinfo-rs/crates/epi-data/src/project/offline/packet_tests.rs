@@ -7,7 +7,7 @@ use crate::project::{FieldDef, FieldValue};
 use std::path::PathBuf;
 use tempfile::TempDir;
 
-fn base(dir: &TempDir) -> Project {
+pub(super) fn base(dir: &TempDir) -> Project {
 	let mut base = Project::create(&dir.path().join("base.db"), "Base").unwrap();
 	let page = base.add_form("Cases").unwrap().pages[0].page_id;
 	for name in ["Answer", "Village"] {
@@ -17,7 +17,7 @@ fn base(dir: &TempDir) -> Project {
 	base
 }
 
-fn copy(base: &Project, dir: &TempDir, place: &str) -> Project {
+pub(super) fn copy(base: &Project, dir: &TempDir, place: &str) -> Project {
 	let path = dir.path().join(format!("{place}.db"));
 	base.save_form_file("Cases", &path).unwrap();
 	let copy = Project::open(&path).unwrap();
@@ -25,13 +25,13 @@ fn copy(base: &Project, dir: &TempDir, place: &str) -> Project {
 	copy
 }
 
-fn save(project: &mut Project, id: Option<&str>, text: &str) -> String {
+pub(super) fn save(project: &mut Project, id: Option<&str>, text: &str) -> String {
 	let form = project.form("Cases").unwrap();
 	let values = [("Answer".to_string(), FieldValue::Text(text.into()))];
 	project.save(&form, id, &values).unwrap()
 }
 
-fn answer(project: &Project, form: &str, id: &str) -> String {
+pub(super) fn answer(project: &Project, form: &str, id: &str) -> String {
 	let form = project.form(form).unwrap();
 	let values = project.load(&form, id).unwrap();
 	let value = values.into_iter().find(|(name, _)| name == "Answer").unwrap().1;
@@ -41,7 +41,7 @@ fn answer(project: &Project, form: &str, id: &str) -> String {
 	}
 }
 
-fn file(copy: &Project) -> Vec<u8> {
+pub(super) fn file(copy: &Project) -> Vec<u8> {
 	let to = tempfile::NamedTempFile::new().unwrap();
 	copy.make_records_file(to.path()).unwrap().expect("something to send");
 	std::fs::read(to.path()).unwrap()
@@ -55,18 +55,18 @@ fn open(base: &Project, file: &[u8]) -> Result<RecordsFile, DataError> {
 }
 
 /// Open and add, as the base does with two clicks.
-fn add(base: &Project, file: &[u8]) -> Result<(SendCounts, Vec<u8>), DataError> {
+pub(super) fn add(base: &Project, file: &[u8]) -> Result<(SendCounts, Vec<u8>), DataError> {
 	let records = open(base, file)?;
 	let preview = base.preview_records_file(&records)?;
 	let receipt = base.take_records_file(&records, &preview)?.expect("nothing changed");
 	Ok((preview.counts, receipt))
 }
 
-fn new(count: usize) -> SendCounts {
+pub(super) fn new(count: usize) -> SendCounts {
 	SendCounts { new: count, ..Default::default() }
 }
 
-fn why<T>(result: Result<T, DataError>) -> String {
+pub(super) fn why<T>(result: Result<T, DataError>) -> String {
 	result.err().expect("it must be refused").to_string()
 }
 

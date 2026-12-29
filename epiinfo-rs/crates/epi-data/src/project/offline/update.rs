@@ -47,6 +47,7 @@ impl Project {
 				"This form file comes from another project.".into(),
 			));
 		}
+		self.keep_spare(base.spare()?.as_deref())?;
 		self.update_form_from(&source, &base, backup)
 	}
 

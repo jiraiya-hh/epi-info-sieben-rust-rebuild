@@ -25,6 +25,7 @@ impl Target {
 			xml: form.xml.replacen(&is(&form.version), &is(&version), 1),
 			version,
 			lock: project.file_lock().map_err(|e| e.to_string())?,
+			spare: project.spare().map_err(|e| e.to_string())?,
 		};
 		file.write()
 	}

@@ -26,7 +26,7 @@ use std::path::Path;
 
 /// So that a later program can tell an older file.
 const VERSION: u32 = 1;
-const BASE_KEY: &str = "FileKey";
+pub(super) const BASE_KEY: &str = "FileKey";
 
 /// In a copy: the base's lock, what opens the receipts, and the word the
 /// base knows this copy by.
@@ -220,7 +220,7 @@ impl Project {
 		public(&own)
 	}
 
-	fn file_key(&self) -> Result<Option<String>, DataError> {
+	pub(super) fn file_key(&self) -> Result<Option<String>, DataError> {
 		if !self.db.has_table("SiebenSettings")? {
 			return Ok(None);
 		}

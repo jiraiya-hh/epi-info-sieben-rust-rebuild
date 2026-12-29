@@ -8,6 +8,7 @@ mod log;
 mod packet;
 mod preview;
 mod send;
+mod spare;
 mod update;
 
 pub(super) use send::CONFLICTS;
@@ -16,6 +17,7 @@ pub use conflicts::Conflict;
 pub use line::{ask_forms, refusal, take_form, Arrived, Asking, Taken};
 pub use packet::{save_whole, FilePreview, Opened, RecordsFile};
 pub use preview::{OfflineStatus, SendCounts, SendOutcome, SendPreview};
+pub use spare::{long_enough, new_base};
 
 use super::{grid_table, new_guid, now_text, q, FieldType, Form, Project, StoredField};
 use crate::db::{Db, Val};
@@ -163,6 +165,7 @@ impl Project {
 		}
 		// a base on a server takes no files: its copies send to the server
 		let lock = if self.is_shared() { None } else { Some(self.file_lock()?) };
+		let spare = self.spare()?;
 		let tx = self.db.begin_reading()?;
 		let forms = family::family(self, form_name)?;
 		design::check_supported(self, &forms)?;
@@ -196,6 +199,7 @@ impl Project {
 			}
 			if let Some(lock) = lock {
 				copy.set_file_lock(lock)?;
+				copy.keep_spare(spare.as_deref())?;
 			}
 			if choice == LocalCopy::FormAndRecords {
 				for form in &forms {
@@ -360,5 +364,7 @@ mod grid_tests;
 mod line_tests;
 #[cfg(test)]
 mod packet_tests;
+#[cfg(test)]
+mod spare_tests;
 #[cfg(test)]
 mod tests;

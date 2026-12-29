@@ -21,6 +21,9 @@ pub struct FormFile {
 	pub xml: String,
 	/// The base's lock, for the records.
 	pub lock: String,
+	/// The base's spare: the phone only carries it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub spare: Option<String>,
 }
 
 /// What a phone locks for its base.
