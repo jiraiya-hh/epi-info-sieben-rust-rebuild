@@ -809,6 +809,65 @@ gives both numbers and the reason.
 **To take the data to Excel,** choose **Data → Write (Export)** and **Excel
 file (.xlsx)**.
 
+### Read and write a command
+
+Every window writes a command, and shows it to you before it runs. Read a few
+and you can soon type your own. The language is Epi Info 7's, with some
+additions.
+
+A command says what to do, then to which variables, then how:
+
+```
+KMSURVIVAL Days = Arm * Event (1)
+```
+
+| Part | Means |
+|---|---|
+| `KMSURVIVAL` | what to do: draw survival curves |
+| `Days` | the result you study: here, the time |
+| `= Arm` | what may explain it: here, the groups to compare |
+| `* Event (1)` | who had the event: here, those with the value 1 |
+
+The other models read the same way: the result, then `=`, then what may explain
+it. `LOGISTIC ILL = VANILLA AGE` asks whether vanilla and age explain the
+illness.
+
+| Sign | Use it for | Example |
+|---|---|---|
+| `{ }` | a file | `READ {clinic.csv}` |
+| `" "` | words and names of groups | `SELECT Town = "North"` |
+| `[ ]` | a variable with a space or a sign in its name | `FREQ [Blood group]` |
+| `( )` | in a model or Table 1: this number is a code for groups | `REGRESS Weight = (Clinic)` |
+| `*` between two | a pair: in a model, whether they act together | `REGRESS Weight = Age Sex Age*Sex` |
+| `*` alone | everything | `LIST *` |
+| `*` at the start of a line | a note to yourself; it does not run | `* Adults only` |
+| `NAME=value` | an option, at the end | `TABLES Milk Ill STRATAVAR=Sex` |
+| `END` | the end of `IF` or `RECODE` | |
+
+Write one command on a line. Capitals do not matter in the names of commands
+and variables. Run the commands in order: `DEFINE` a variable before you
+`ASSIGN` to it.
+
+**If you share a program with someone who uses Epi Info 7,** leave out what
+Sieben added. Epi Info 7 does not know it.
+
+| Added in Sieben | What it does |
+|---|---|
+| `TABLE1` `DESCRIBE` `TTEST` `CORRELATE` | tables and tests |
+| `CLEANNAMES` `CLEANTEXT` `CLEANDATE` `CLEANAGE` `DUPLICATES` `REMOVE EMPTY` | clean the data |
+| `RESHAPE` `KEEP` `DROP` `RENAME` `HIDE` `UNHIDE` | arrange the variables |
+| `NEAREST` `CLUSTERS` | distance, and cases close in place and time |
+| `CHECKS=ON` | in `MEANS`, `TTEST` and `REGRESS`: check what the test assumes |
+| `ORDER=ON` | in `RECODE`: keep the groups in your order |
+| `REF=` | in a model: the group to compare with |
+| `EXACT=ON` | in `TABLES`: exact results for large tables in layers |
+| `HEADER=` `SOURCE=` `FILL` `PROBLEMS=` | in `READ`: awkward files, and several files at once |
+| `ONCE` `UNIQUE` `FOUND=` | in `RELATE`: keys that repeat or do not match |
+
+The menus mark an added command **NEW**. The
+[command reference](commands.html) says *Added in Sieben* beside it, and gives
+the page of CDC's user guide for the rest.
+
 ## 9. Make a dashboard and a map
 
 A dashboard shows many results at once and follows the data as it grows.
@@ -882,7 +941,7 @@ Your files come with you, and the originals are never changed.
 |---|---|
 | A project (`.prj`, `.mdb`) to go on with | **Enter Data → Choose and import…** makes a copy to work in |
 | A project you only want to analyse | **Read data…** in Analysis opens it as it is |
-| A program (`.pgm`) | **Open program…**, then **Run all** |
+| A program (`.pgm`) | **Open program…**, then **Run all**. To send one back, see [Read and write a command](#read-and-write-a-command) |
 | A dashboard (`.cvs7`) or map (`.map7`) | **Open dashboard…** in the Dashboard |
 | A form template (`.xml`) | **Templates** in Create Forms |
 | A data package (`.edp7`) | **Share → Receive a data package (.edp7)…** in Enter |
