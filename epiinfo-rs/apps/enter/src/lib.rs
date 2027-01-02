@@ -209,6 +209,8 @@ struct Server {
 	user: String,
 	password: String,
 	error: Option<String>,
+	/// Open project was clicked: with the address, or with its parts.
+	connecting: Option<bool>,
 }
 
 impl Server {
@@ -464,7 +466,7 @@ impl App {
 		egui::Panel::left("design-outline")
 			.resizable(true)
 			.default_size(250.0)
-			.show_collapsible(ui, &mut !properties_open, |ui| {
+			.show_collapsible(ui, &mut !(properties_open || d.full), |ui| {
 				ui.horizontal(|ui| {
 					if ui.selectable_label(
 						d.arrange && !d.show_preview,
@@ -826,6 +828,10 @@ impl App {
 		self.keys(&ctx, message_open);
 		self.dropped_picture(&ctx, message_open);
 
+		if self.full_page(&ctx) {
+			self.form_frame(ui, &ctx);
+			return;
+		}
 		epi_ui::strip::show(ui, egui::Panel::top("top"), |ui| {
 			ui.add_space(6.0);
 			self.top_bar(ui);
@@ -849,6 +855,21 @@ impl App {
 		self.form_frame(ui, &ctx);
 	}
 
+	/// Is the designer's page on the whole screen, without the bars? Without a
+	/// page to show, the window comes back as it was.
+	fn full_page(&mut self, ctx: &egui::Context) -> bool {
+		let d = &mut self.designer;
+		if !d.full {
+			return false;
+		}
+		let page = self.mode == Mode::Design && self.entry.is_some();
+		if !page || !d.arrange || d.show_preview {
+			d.full = false;
+			ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+		}
+		d.full
+	}
+
 	/// The form, its windows and its check code. Any of them can start to
 	/// close the form; the rest then waits, so nothing acts on a form being left.
 	fn form_frame(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -864,9 +885,11 @@ impl App {
 		for problem in problems {
 			self.add_status(&problem);
 		}
-		epi_ui::strip::show(ui, egui::Panel::bottom("status"), |ui| {
-			ui.label(egui::RichText::new(&self.status).weak());
-		});
+		if !self.designer.full {
+			epi_ui::strip::show(ui, egui::Panel::bottom("status"), |ui| {
+				ui.label(egui::RichText::new(&self.status).weak());
+			});
+		}
 		if let Some(a) = self.designer.ask.take() {
 			self.confirm = Some(match a {
 				Ask::DeleteFieldData(id, name, n) => {
@@ -1173,6 +1196,7 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 			epi_ui::fonts::install_for_forms(&cc.egui_ctx);
 			epi_ui::lifecycle::started(&cc.egui_ctx);
 			epi_ui::lifecycle::keep_on_screen(&cc.egui_ctx);
+			epi_ui::pinch::listen(cc);
 			icons::install(&cc.egui_ctx);
 			if let Some(t) = args.theme {
 				cc.egui_ctx.set_theme(t);

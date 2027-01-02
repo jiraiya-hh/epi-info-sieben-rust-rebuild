@@ -17,12 +17,60 @@ pub(super) fn zoom_step(current: Zoom, now: f32, up: bool) -> Zoom {
 	next.map_or(current, Zoom::Fixed)
 }
 
-/// Ctrl + mouse wheel and Ctrl + / - / 0 zoom the page, as in a web browser.
-/// The keys are taken before egui's own whole-window zoom sees them.
-pub(super) fn zoom_input(ui: &Ui, d: &mut Designer, paper: Vec2) {
+/// Who gets the keys on the designer's page.
+#[derive(Clone, Copy)]
+struct Keys {
+	page: egui::Id,
+	/// The frame the page was last drawn in.
+	frame: u64,
+	/// Something is selected or copied.
+	useful: bool,
+}
+
+fn keys_id() -> egui::Id {
+	egui::Id::unique("designer-keys")
+}
+
+pub(super) fn keep_keys(ctx: &egui::Context, page: egui::Id, useful: bool) {
+	let keys = Keys { page, frame: ctx.cumulative_frame_nr(), useful };
+	ctx.data_mut(|m| m.insert_temp(keys_id(), keys));
+}
+
+/// Is a text box, or anything else than the page, waiting for keys?
+pub(super) fn typing(ctx: &egui::Context) -> bool {
+	let page = ctx.data(|m| m.get_temp::<Keys>(keys_id())).map(|k| k.page);
+	ctx.memory(|m| m.focused()).is_some_and(|id| Some(id) != page)
+}
+
+/// Keep Space for moving the page: egui would take it as a click on it.
+pub(super) fn take_space(ui: &Ui) {
+	if typing(ui.ctx()) {
+		return;
+	}
+	ui.input_mut(|i| {
+		i.events.retain(|event| {
+			!matches!(
+				event,
+				egui::Event::Key { key: egui::Key::Space, pressed: true, .. }
+			)
+		})
+	});
+}
+
+/// The page's scale after turning the wheel or pinching by `sum` (a
+/// logarithm), or `None` until that makes one whole percent.
+pub(super) fn pinched(now: f32, sum: f32) -> Option<f32> {
+	let to = ((now * sum.exp()).clamp(now.min(0.5), 3.0) * 100.0).round() / 100.0;
+	(to != (now * 100.0).round() / 100.0).then_some(to)
+}
+
+/// Ctrl + mouse wheel (or a pinch) and Ctrl + / - / 0 zoom the page, as in a
+/// web browser. The keys are taken before egui's own whole-window zoom sees
+/// them. Returns the spot to keep under the pointer.
+pub(super) fn zoom_input(ui: &Ui, d: &mut Designer, paper: Vec2) -> Option<Pos2> {
 	let ctx = ui.ctx();
 	let mut up = None;
-	if !ctx.egui_wants_keyboard_input() {
+	if !typing(ctx) {
 		ctx.input_mut(|i| {
 			let cmd = egui::Modifiers::COMMAND;
 			if i.consume_key(cmd, egui::Key::Num0) {
@@ -39,7 +87,7 @@ pub(super) fn zoom_input(ui: &Ui, d: &mut Designer, paper: Vec2) {
 		});
 	}
 	if ui.rect_contains_pointer(ui.max_rect()) {
-		// a wheel notch is one step; a touchpad's small steps add up first
+		// a touchpad's smallest steps add up first
 		let id = egui::Id::unique("designer-zoom-wheel");
 		let delta = ctx.input(|i| i.zoom_delta()).ln();
 		let sum = ctx.data_mut(|m| {
@@ -47,15 +95,16 @@ pub(super) fn zoom_input(ui: &Ui, d: &mut Designer, paper: Vec2) {
 			*sum += delta;
 			std::mem::take(sum)
 		});
-		if sum.abs() >= 0.1 {
-			up = Some(sum > 0.0);
-		} else {
-			ctx.data_mut(|m| m.insert_temp(id, sum));
+		if let Some(to) = pinched(d.zoom.scale(paper, ui.available_size()), sum) {
+			d.zoom = Zoom::Fixed(to);
+			return ctx.input(|i| i.pointer.latest_pos());
 		}
+		ctx.data_mut(|m| m.insert_temp(id, sum));
 	}
 	if let Some(up) = up {
 		d.zoom = zoom_step(d.zoom, d.zoom.scale(paper, ui.available_size()), up);
 	}
+	None
 }
 
 /// Alt suspends guides, except that Alt+Shift keeps them as draw.io does.
@@ -65,10 +114,14 @@ pub(super) fn guides_enabled(m: egui::Modifiers) -> bool {
 
 /// Keep native text clipboard behavior while giving the canvas the raw keys.
 pub(crate) fn route_text_clipboard(ctx: &egui::Context, input: &mut egui::RawInput) {
-	let canvas_id =
-		ctx.data(|m| m.get_temp::<egui::Id>(egui::Id::unique("canvas-clipboard-focus")));
-	let canvas_focused = canvas_id.is_some_and(|id| ctx.memory(|m| m.has_focus(id)))
-		&& !egui::Popup::is_any_open(ctx);
+	// with the keyboard nowhere, the page answers for what is selected on it
+	let canvas_focused = ctx.data(|m| m.get_temp::<Keys>(keys_id())).is_some_and(|keys| {
+		let drawn = ctx.cumulative_frame_nr().saturating_sub(keys.frame) <= 2;
+		match ctx.memory(|m| m.focused()) {
+			Some(id) => id == keys.page,
+			None => drawn && keys.useful,
+		}
+	}) && !egui::Popup::is_any_open(ctx);
 	input.events.retain_mut(|event| {
 		let egui::Event::Key { key, modifiers, pressed: true, .. } = event else {
 			return true;
@@ -168,6 +221,53 @@ pub(super) fn clipboard_input(
 		if let Err(err) = result {
 			d.message = err.to_string();
 		}
+	}
+}
+
+/// Delete removes the selected questions, as the right-click menu does, and
+/// Ctrl/Cmd+A selects every question on the page.
+pub(super) fn edit_input(
+	ui: &Ui,
+	e: &mut Entry,
+	d: &mut Designer,
+	r: &egui::Response,
+	(page, page_id): (Rect, i64),
+	placed: &[(usize, Placement)],
+) {
+	if ui.memory(|m| m.focused()).is_some_and(|id| id != r.id)
+		|| d.tabs.next.is_some()
+		|| d.format.is_some()
+		|| d.ask.is_some()
+		|| egui::Popup::is_any_open(ui.ctx())
+	{
+		return;
+	}
+	let none = egui::Modifiers::NONE;
+	let (all, delete) = ui.input_mut(|i| {
+		(
+			i.consume_key(egui::Modifiers::COMMAND, egui::Key::A),
+			i.consume_key(none, egui::Key::Delete)
+				|| i.consume_key(none, egui::Key::Backspace),
+		)
+	});
+	if all {
+		d.selected = placed.iter().map(|(i, _)| e.form.fields[*i].field_id).collect();
+	}
+	if !delete {
+		return;
+	}
+	let result = match d.selected[..] {
+		[] => Ok(()),
+		[id] => placed
+			.iter()
+			.find(|(i, _)| e.form.fields[*i].field_id == id)
+			.map_or(Ok(()), |&(i, at)| {
+				apply_field_action(e, d, i, FieldAction::Delete, at, page)
+			}),
+		_ => arrange(e, d, page_id, Arrange::Delete),
+	};
+	if let Err(err) = result {
+		d.message = err.to_string();
 	}
 }
 

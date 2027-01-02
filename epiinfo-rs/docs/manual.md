@@ -284,6 +284,7 @@ Sieben names the field. The type determines what you can analyse.
 | A heading | Label / title |
 
 Drag to move a question. **Ctrl+D** copies it (**⌘D** on a Mac). **Ctrl+Z** undoes a layout change.
+For more room, **Full screen** or **F11** shows only the page and its tools. **Esc** brings the window back.
 
 ### Give every person a number
 
@@ -592,7 +593,9 @@ For your own data, click **Create Maps**, then **Open data…**.
   `.kml`) and give the variable naming each area. Under **Shade by** choose **Rate per population**.
   The boundary file must hold the population of each area.
 
-Drag to move, turn the wheel to zoom and point to read a value. **Whole map** takes you back.
+Drag to move, turn the wheel to zoom and point to read a value. **Most cases** goes to where
+most cases are, **Whole map** shows them all, and **Full screen** or **F11** gives the map the
+whole screen.
 **Street map** needs the internet the first time. To watch the outbreak grow, choose a **Time field**
 such as onset under **Map settings**, then press ▶ under the map.
 

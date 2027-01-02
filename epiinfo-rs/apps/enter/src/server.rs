@@ -46,7 +46,19 @@ impl App {
 			!self.server.database.trim().is_empty()
 		};
 		ui.add_space(12.0);
-		let open = ui.add_enabled(ready, egui::Button::new(tr("Open project"))).clicked();
+		// said first, and tried in the next frame: an answer can take a while
+		let connecting = self.server.connecting.take();
+		if ui.add_enabled(ready, egui::Button::new(tr("Open project"))).clicked() {
+			self.server.connecting = Some(address);
+			self.server.error = None;
+			ui.ctx().request_repaint();
+		}
+		if address && !ready {
+			ui.label(tr("The address starts with postgres:// - copy all of it from the base."));
+		}
+		if self.server.connecting.is_some() {
+			ui.label(tr("Connecting…"));
+		}
 		if let Some(e) = &self.server.error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
 		}
@@ -54,7 +66,7 @@ impl App {
 		ui.label(egui::RichText::new(tr("No steady internet?")).strong());
 		ui.add_space(4.0);
 		ui.label(tr("Ask the base for its file for others. Open it with Open… above, like any project, and send your records later."));
-		if open {
+		if let Some(address) = connecting {
 			self.open_shared(address);
 		}
 	}
@@ -74,6 +86,9 @@ impl App {
 		self.open_project(None);
 		if self.entry.is_none() && self.pending.is_none() {
 			self.server.error = Some(self.status.clone());
+			// nothing is open, so nothing of it stays in the top bar
+			self.path.clear();
+			self.forms.clear();
 		}
 	}
 

@@ -20,6 +20,35 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [developing.md](developing.md) and
   [how-we-work.md](how-we-work.md).
 
+## Release notes for the next version
+
+From the full test on a Windows computer, and a smoother Form Designer.
+
+- **Questions no longer cover each other.** In the Form Designer the next
+  question goes clear below the last one. On a full page it starts a new column.
+- **The Form Designer moves like a drawing program.** Zoom stays at the pointer.
+  Space and drag moves the page. Ctrl-drag drops a copy, Shift keeps a straight
+  line, and Esc puts everything back. Delete and Ctrl+A work.
+- **Full screen** (F11) shows only the page and its tools.
+- **Export to Excel** writes dates as dates. They were text.
+- **CSV from Excel** with letters such as é opens, and Sieben says how it read
+  them.
+- **Today** shows in a date box while you use it.
+- **Larger text or a narrow window:** the bars go on in a second row. Buttons
+  were cut off on the right.
+- **Windows:** a minimised tool comes back when you choose it on the start page.
+- **Shared server:** a wrong address says why, and a failed connection leaves
+  nothing in the top bar.
+- **Maps** open where most cases are, and say how many lie outside the view.
+  A few wrong coordinates no longer leave you over the sea. **Most cases** goes
+  back there, **Whole map** shows them all. **Full screen** (F11) gives the map
+  the whole screen. The street map's credit no longer covers the scale.
+- **Pinch to zoom** on a touchpad works on Linux too, in maps and in the Form
+  Designer.
+- **Notes on dates** in the Dashboard and Maps wait behind their number, such as
+  "7 notes". They took half of a small screen.
+- **Dark theme:** questions on a light group box can be read in the Form Designer.
+
 ## Release notes for 0.12.2
 
 Mostly for Windows, from the first test on a Windows computer.

@@ -299,10 +299,14 @@ pub(super) fn paint_page(
 	d: &Designer,
 	page: Rect,
 	placed: &[(usize, Placement)],
-	drag: Option<(usize, Part, Vec2, bool)>,
+	drag: Option<Drag>,
 ) -> Option<usize> {
 	let preview = drag.map(|drag| dragged_places(e, d, page, placed, drag)).unwrap_or_default();
+	let copies = drag.is_some_and(|drag| drag.copy);
 	let shown = |i: usize, at: Placement| {
+		if copies {
+			return at;
+		}
 		preview.iter().find(|(k, _)| *k == i).map_or(at, |(_, p)| *p)
 	};
 	for &(i, at) in placed {
@@ -318,6 +322,15 @@ pub(super) fn paint_page(
 			);
 		}
 	}
+	// dark words on a light box in the dark theme, as in Enter
+	let filled: Vec<(Rect, Color32)> = placed
+		.iter()
+		.filter_map(|&(i, at)| {
+			let (def, at) = (&e.form.fields[i].def, shown(i, at));
+			let fill = def.background.filter(|_| def.kind == FieldType::Group)?;
+			Some((Rect::from_min_size(at.control, at.size), fill_of(fill)))
+		})
+		.collect();
 	let mut tab = None;
 	let selection = egui::Stroke::new(1.5, ACTIVE);
 	for &(i, at) in placed {
@@ -327,7 +340,7 @@ pub(super) fn paint_page(
 		if f.def.kind == FieldType::Group {
 			continue;
 		}
-		paint_field(ui, f, at);
+		paint_field(ui, f, at, ink_at(&filled, at.control));
 		if d.selected.contains(&f.field_id) {
 			ui.painter().rect_stroke(
 				at.rect().expand(2.0),
@@ -340,12 +353,25 @@ pub(super) fn paint_page(
 			tab = Some(i);
 		}
 	}
+	if copies {
+		for &(i, at) in &preview {
+			let f = &e.form.fields[i];
+			if f.def.kind == FieldType::Group {
+				let rect = Rect::from_min_size(at.control, at.size);
+				paint_group(ui, rect, &f.def, true, f.def.background);
+			} else {
+				paint_field(ui, f, at, ink_at(&filled, at.control));
+			}
+		}
+	}
 	tab
 }
 
-/// A question's text, a label, or a related-form button, and its box.
-pub(super) fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
+/// A question's text, a label, or a related-form button, and its box. `ink` is
+/// the words' colour on a box with a colour of its own.
+fn paint_field(ui: &Ui, field: &StoredField, at: Placement, ink: Option<Color32>) {
 	let def = &field.def;
+	let ink = ink.unwrap_or(ui.visuals().text_color());
 	let text = def.prompt.as_str();
 	match def.kind {
 		FieldType::Related | FieldType::CommandButton => {
@@ -367,9 +393,13 @@ pub(super) fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 				ui.visuals().text_color(),
 			);
 		}
-		FieldType::Label => {
-			paint_text(ui, Rect::from_min_size(at.control, at.size), def, text, None)
-		}
+		FieldType::Label => paint_text(
+			ui,
+			Rect::from_min_size(at.control, at.size),
+			def,
+			(text, ink),
+			None,
+		),
 		FieldType::Checkbox if at.single => {
 			draw_control(ui, at.control, at.size, def);
 			let side = (at.size.y - 4.0).clamp(8.0, 18.0);
@@ -378,7 +408,7 @@ pub(super) fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 				pos2(at.control.x + side + 8.0, y),
 				vec2(at.size.x - side - 8.0, at.label.y),
 			);
-			paint_text(ui, rect, def, text, None);
+			paint_text(ui, rect, def, (text, ink), None);
 		}
 		_ => {
 			let control = Rect::from_min_size(at.control, at.size);
@@ -386,7 +416,7 @@ pub(super) fn paint_field(ui: &Ui, field: &StoredField, at: Placement) {
 				ui,
 				Rect::from_min_size(at.prompt, at.label),
 				def,
-				text,
+				(text, ink),
 				Some(control),
 			);
 			draw_control(ui, at.control, at.size, def);
@@ -406,7 +436,13 @@ pub(crate) fn label_wrap(stored: f32, natural: f32) -> f32 {
 }
 
 /// Text at the top left of its place, in the field's font (Bold, Italic).
-pub(super) fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str, control: Option<Rect>) {
+fn paint_text(
+	ui: &Ui,
+	rect: Rect,
+	def: &FieldDef,
+	(text, ink): (&str, Color32),
+	control: Option<Rect>,
+) {
 	if text.is_empty() {
 		return;
 	}
@@ -415,7 +451,7 @@ pub(super) fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str, contro
 	let mut job = egui::text::LayoutJob::default();
 	let format = egui::TextFormat {
 		font_id: title_font(def),
-		color: ui.visuals().text_color(),
+		color: ink,
 		italics: title_spec(def).is_some_and(FontSpec::italic),
 		..Default::default()
 	};
@@ -440,7 +476,7 @@ pub(super) fn paint_text(ui: &Ui, rect: Rect, def: &FieldDef, text: &str, contro
 	if let Some(control) = control.filter(|control| visible.intersects(*control)) {
 		pos.y = control.top() - visible.height() - 2.0;
 	}
-	painter.galley(pos, galley, ui.visuals().text_color());
+	painter.galley(pos, galley, ink);
 }
 
 /// Draw the control face without giving a design click to a data-entry widget.

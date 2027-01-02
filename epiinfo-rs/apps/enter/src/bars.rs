@@ -25,7 +25,7 @@ impl App {
 			let rest = ui.data(|m| m.get_temp::<f32>(rest_id)).unwrap_or(0.0);
 			let width = epi_ui::app_bar_box(ui, 260.0, rest);
 			let r = epi_ui::files::project_path(ui, &mut self.path, width);
-			let path_right = r.rect.right();
+			let (path_right, path_top) = (r.rect.right(), r.rect.top());
 			if r.changed() {
 				self.secret = None;
 			}
@@ -58,7 +58,10 @@ impl App {
 				ui.separator();
 				self.mode_switch(ui);
 			}
-			let now = ui.cursor().left() - path_right + ui.spacing().item_spacing.x;
+			let mut now = ui.cursor().left() - path_right + ui.spacing().item_spacing.x;
+			if ui.cursor().top() > path_top + ui.spacing().interact_size.y / 2.0 {
+				now = f32::INFINITY; // the rest went on in a second row
+			}
 			if (now - rest).abs() > 0.5 {
 				ui.data_mut(|m| m.insert_temp(rest_id, now));
 				ui.ctx().request_repaint();

@@ -3,6 +3,9 @@ use crate::model;
 use egui::{Context, Event, PointerButton, RawInput};
 use epi_data::project::Project;
 
+/// Moving, copying, zooming and looking at the page.
+mod fluid;
+
 #[test]
 fn imported_single_line_input_fits_short_boxes_and_coordinates() {
 	let ctx = Context::default();
@@ -343,10 +346,12 @@ fn create_at_pointer_and_keep_position_after_edit() {
 	d.draft.prompt = "Home village".into();
 	crate::design::save_draft(&mut e, &mut d).unwrap();
 	assert!(d.arrange);
-	// typing a form fast: the next question waits one row lower
+	// typing a form fast: the next question waits below, clear of this box
 	let (_, next) = d.new_position.expect("the next question keeps a place");
-	assert_eq!(next, chosen + vec2(0.0, 40.0));
 	let f = e.form.field("Village").unwrap();
+	assert!((next.x - chosen.x).abs() <= 4.1);
+	let bottom = (f.def.top + f.def.height) as f32 * PAGE.y;
+	assert!((bottom + 8.0..bottom + 24.0).contains(&next.y), "{next:?}, {bottom}");
 	let (x, y) = f.def.prompt_position.unwrap();
 	assert!((x * PAGE.x as f64 - chosen.x as f64).abs() <= 4.1);
 	assert!((y * PAGE.y as f64 - chosen.y as f64).abs() <= 4.1);
@@ -484,10 +489,10 @@ fn resizing_near_other_edges_snaps_and_draws_guides() {
 		sex.control.x - age.control.x - age.size.x - 4.0,
 		sex.control.y - age.control.y - age.size.y - 4.0,
 	);
-	let mut drag = (i, Part::Resize(true, true), raw, false);
-	let guides = smart_guides(&e, &placed, page, &mut drag, 1.0, Some(10.0));
-	assert!((drag.2.x - raw.x - 4.0).abs() < 0.01, "right edge snaps");
-	assert!((drag.2.y - raw.y - 4.0).abs() < 0.01, "bottom edge snaps");
+	let mut drag = Drag::new(i, Part::Resize(true, true), raw);
+	let guides = smart_guides(&e, &[], &placed, page, &mut drag, 1.0, Some(10.0));
+	assert!((drag.by.x - raw.x - 4.0).abs() < 0.01, "right edge snaps");
+	assert!((drag.by.y - raw.y - 4.0).abs() < 0.01, "bottom edge snaps");
 	assert!(guides
 		.lines
 		.iter()
@@ -497,9 +502,9 @@ fn resizing_near_other_edges_snaps_and_draws_guides() {
 		.iter()
 		.any(|line| { line.iter().all(|p| (p.y - sex.control.y).abs() < 0.01) }));
 
-	let mut off = (i, Part::Resize(true, true), raw, false);
-	let guides = smart_guides(&e, &placed, page, &mut off, 1.0, None);
-	assert_eq!(off.2, raw, "Snap off leaves the size alone");
+	let mut off = Drag::new(i, Part::Resize(true, true), raw);
+	let guides = smart_guides(&e, &[], &placed, page, &mut off, 1.0, None);
+	assert_eq!(off.by, raw, "Snap off leaves the size alone");
 	assert!(guides.lines.is_empty());
 	let _ = std::fs::remove_file(path);
 }
@@ -513,9 +518,9 @@ fn page_centre_snaps_and_returns_a_full_page_orange_line() {
 	let i = e.form.fields.iter().position(|f| f.def.name == "Age").unwrap();
 	let at = placed[0].1;
 	let raw = vec2(page.center().x + 2.0 - (at.control.x + at.size.x / 2.0), 0.0);
-	let mut drag = (i, Part::Control, raw, false);
-	let guides = smart_guides(&e, &placed, page, &mut drag, 1.0, Some(10.0));
-	assert_eq!(drag.2.x, raw.x - 2.0, "2 px off centre snaps onto it");
+	let mut drag = Drag::new(i, Part::Control, raw);
+	let guides = smart_guides(&e, &[], &placed, page, &mut drag, 1.0, Some(10.0));
+	assert_eq!(drag.by.x, raw.x - 2.0, "2 px off centre snaps onto it");
 	assert_eq!(PAGE_GUIDE, Color32::from_rgb(0xFF, 0xA5, 0x00));
 	assert!(guides.page_lines.iter().any(|line| {
 		line.iter().all(|p| p.x == page.center().x)
@@ -863,7 +868,8 @@ fn group_moves_its_fields_and_takes_in_a_dropped_one() {
 	let gi = e.form.fields.iter().position(|f| f.field_id == group.field_id).unwrap();
 	d.selected.clear();
 	// drag the group's title 40 px right: Milk and Water go with it
-	let moves = dragged_places(&e, &d, page, &placed, (gi, Part::Whole, vec2(40.0, 0.0), true));
+	let moves =
+		dragged_places(&e, &d, page, &placed, Drag::new(gi, Part::Whole, vec2(40.0, 0.0)));
 	assert_eq!(moves.len(), 3);
 	save_places(&mut e, &mut d, page, page_id, &moves).unwrap();
 	e.reload().unwrap();
@@ -1163,7 +1169,7 @@ fn background_fonts_and_label_align_round_trip() {
 		&form,
 		&mut new,
 		pos2(100.0, 100.0),
-		Snap { step: 8.0, on: false, prompt: true, field: true },
+		Snap { step: 8.0, on: false, prompt: true, field: true, held: [false; 2] },
 	);
 	assert!(new.left > new.prompt_position.unwrap().0);
 	assert!((new.top - new.prompt_position.unwrap().1).abs() < 1e-9);

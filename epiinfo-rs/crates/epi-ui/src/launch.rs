@@ -26,7 +26,45 @@ pub(crate) const FRONT: &str = "EPI_INFO_FRONT";
 /// Ask a tool started by [`launch_child`] to bring its window forward.
 pub fn to_front(child: &mut Child) -> bool {
 	use std::io::Write as _;
+	#[cfg(windows)]
+	windows_to_front(child.id());
 	child.stdin.as_mut().is_some_and(|pipe| pipe.write_all(b"front\n").is_ok())
+}
+
+/// A minimised window draws nothing on Windows, so the tool itself never gets
+/// to the request. The start window has just been clicked: Windows lets it
+/// bring another program's window forward.
+#[cfg(windows)]
+fn windows_to_front(process: u32) {
+	use std::ffi::c_void;
+	type Window = *mut c_void;
+	#[link(name = "user32")]
+	unsafe extern "system" {
+		fn EnumWindows(each: extern "system" fn(Window, isize) -> i32, of: isize) -> i32;
+		fn GetWindowThreadProcessId(window: Window, process: *mut u32) -> u32;
+		fn IsWindowVisible(window: Window) -> i32;
+		fn IsIconic(window: Window) -> i32;
+		fn ShowWindow(window: Window, how: i32) -> i32;
+		fn SetForegroundWindow(window: Window) -> i32;
+	}
+	/// Back to the size it had before it was minimised.
+	const SW_RESTORE: i32 = 9;
+	extern "system" fn each(window: Window, of: isize) -> i32 {
+		let mut owner = 0;
+		// SAFETY: Windows gives a valid window, and `owner` outlives the call
+		unsafe {
+			GetWindowThreadProcessId(window, &mut owner);
+			if owner as isize == of && IsWindowVisible(window) != 0 {
+				if IsIconic(window) != 0 {
+					ShowWindow(window, SW_RESTORE);
+				}
+				SetForegroundWindow(window);
+			}
+		}
+		1
+	}
+	// SAFETY: `each` has the form Windows asks for and keeps nothing
+	unsafe { EnumWindows(each, process as isize) };
 }
 
 /// Always run this program. A Windows folder may still have old tool executables.

@@ -194,6 +194,30 @@ pub(crate) fn page_size(form: &Form) -> Vec2 {
 	}
 }
 
+/// Where the next question goes after `def` was put on the page: below it, or
+/// at the top of a new column when the page has no more room.
+pub(crate) fn next_spot(form: &Form, page_id: i64, def: &FieldDef, step: f32) -> Option<Pos2> {
+	/// Room between one question and the next.
+	const NEXT: f32 = 12.0;
+	let _z = unzoomed();
+	let page = Rect::from_min_size(Pos2::ZERO, page_size(form));
+	let prompt = point(page, def.prompt_position?);
+	let control = point(page, (def.left, def.top));
+	let size = control_size(page, def);
+	let own = Rect::from_min_size(prompt, prompt_size(def))
+		.union(Rect::from_min_size(control, size));
+	// on the grid, and never rounded up into the box above
+	let down = |y: f32| ((y + NEXT) / step).ceil() * step;
+	let below = pos2(prompt.x, down(own.bottom()));
+	if below.y + own.height() <= page.bottom() {
+		return Some(below);
+	}
+	let others = page_fields(form, page_id, page);
+	let all = others.iter().map(|(_, at)| at.rect()).fold(own, |a, b| a.union(b));
+	let right = pos2(down(all.right()), all.top());
+	Some(if right.x + own.width() <= page.right() { right } else { below })
+}
+
 pub(crate) fn place_new(form: &Form, def: &mut FieldDef, pos: Pos2, snap: Snap) {
 	let _z = unzoomed();
 	let page = Rect::from_min_size(Pos2::ZERO, page_size(form));

@@ -9,6 +9,7 @@ mod keys;
 mod paint;
 mod place;
 mod settings;
+mod view;
 
 pub(crate) use arrange::*;
 pub(crate) use entry::*;
@@ -17,6 +18,7 @@ pub(crate) use keys::*;
 pub(crate) use paint::*;
 pub(crate) use place::*;
 pub use settings::*;
+use view::*;
 
 use super::{cell_input, cell_prompt, Designer, Entry, Extra};
 use eframe::egui::{self, pos2, vec2, Color32, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
@@ -175,6 +177,8 @@ pub(super) struct Snap {
 	on: bool,
 	prompt: bool,
 	field: bool,
+	/// Held by a guide, across and down: that place is exact already.
+	held: [bool; 2],
 }
 
 impl Snap {
@@ -184,12 +188,20 @@ impl Snap {
 			on: d.snap,
 			prompt: d.grid.snap_prompt,
 			field: d.grid.snap_field,
+			held: [false; 2],
 		}
 	}
 
 	fn point(self, page: Rect, p: Pos2) -> Pos2 {
 		let q = p - page.min;
-		page.min + vec2((q.x / self.step).round(), (q.y / self.step).round()) * self.step
+		let on_grid = |v: f32, held: bool| {
+			if held {
+				v
+			} else {
+				(v / self.step).round() * self.step
+			}
+		};
+		page.min + vec2(on_grid(q.x, self.held[0]), on_grid(q.y, self.held[1]))
 	}
 }
 
@@ -472,7 +484,7 @@ const FAMILIES: &[&str] = &[
 	"Courier New",
 ];
 
-/// A drag in progress on the canvas.
+/// What a drag takes hold of.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Part {
 	/// The question (or a group's title, a label): the whole field moves.
@@ -484,11 +496,30 @@ enum Part {
 	Resize(bool, bool),
 }
 
+/// A drag in progress on the canvas, or just let go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Drag {
+	field: usize,
+	part: Part,
+	/// How far on the page so far.
+	by: Vec2,
+	done: bool,
+	/// Ctrl (⌘) held: the questions stay, and copies go with the pointer.
+	copy: bool,
+	/// Held by a guide, or by Shift, across and down.
+	held: [bool; 2],
+}
+
+impl Drag {
+	fn new(field: usize, part: Part, by: Vec2) -> Drag {
+		Drag { field, part, by, done: false, copy: false, held: [false; 2] }
+	}
+}
+
 /// What happened to fields this frame.
 #[derive(Default)]
 struct Gestures {
-	/// (field, part, delta so far, released)
-	drag: Option<(usize, Part, Vec2, bool)>,
+	drag: Option<Drag>,
 	click: Option<(usize, bool)>,
 	double: Option<usize>,
 	action: Option<(usize, FieldAction)>,
@@ -527,19 +558,24 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 	let mut region = region.intersect(ui.available_rect_before_wrap());
 	region.min.y = ui.cursor().top();
 	let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(region));
+	full_keys(ui, d);
 	let paper = page_size(&e.form);
-	zoom_input(ui, d, paper);
+	take_space(ui);
+	let anchor = zoom_input(ui, d, paper);
 	let z = d.zoom.scale(paper, ui.available_size());
 	let _z = set_zoom(z);
 	// each page keeps its own place, so a new form starts at its top
-	egui::ScrollArea::both().id_salt(("design-page", page_id)).show(ui, |ui| {
+	let mut area = egui::ScrollArea::both().id_salt(("design-page", page_id));
+	if let Some(offset) = kept_spot(ui, page_id, z, paper, d.zoom, anchor) {
+		area = area.scroll_offset(offset);
+	}
+	let shown = area.show(ui, |ui| {
 		let (page, response) = ui.allocate_exact_size(
 			(page_size(&e.form) * z).round(),
 			Sense::click_and_drag(),
 		);
-		ui.ctx().data_mut(|m| {
-			m.insert_temp(egui::Id::unique("canvas-clipboard-focus"), response.id)
-		});
+		keep_keys(ui.ctx(), response.id, !d.selected.is_empty() || !d.clipboard.is_empty());
+		let panning = pan(ui);
 		let background =
 			e.form.pages
 				.iter()
@@ -559,29 +595,41 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 			ui.scroll_to_rect(at.rect(), None);
 		}
 		let mut g = Gestures::default();
-		interact(ui, e, d, &placed, &mut g);
+		if !panning {
+			interact(ui, e, d, page, &placed, &mut g);
+		}
 		// Alt held: no guides; Alt+Shift keeps them, as draw.io does
 		let free = ui.input(|x| !guides_enabled(x.modifiers));
 		let reach = d.snap.then_some(d.grid.size);
+		if let Some(drag) = &mut g.drag {
+			if ui.input(|x| x.modifiers.shift) {
+				straighten(drag);
+			}
+			if !drag.done {
+				scroll_at_edge(ui);
+			}
+		}
 		let guides =
-			g.drag.as_mut()
-				.filter(|_| !free)
-				.map(|drag| smart_guides(e, &placed, page, drag, z, reach));
+			g.drag.as_mut().filter(|_| !free).map(|drag| {
+				smart_guides(e, &d.selected, &placed, page, drag, z, reach)
+			});
 		g.tab = paint_page(ui, e, d, page, &placed, g.drag);
 		if let Some(id) = g.group_hover.filter(|_| g.drag.is_none()) {
 			paint_group_move(ui, &e.form, d, &placed, id);
 		}
 		if let (Some(guides), Some(drag)) = (&guides, g.drag) {
-			paint_guides(ui, e, page, &placed, guides, drag, z);
+			paint_guides(ui, e, &d.selected, page, &placed, guides, drag);
 		}
 		ghost(ui, d, page, page_id, z);
 		quick_card(ui, e, d, page, page_id, z);
-		band_select(ui, e, d, &response, &placed);
-		page_click(ui, e, d, &response, page, page_id);
+		if !panning {
+			band_select(ui, e, d, &response, &placed);
+			page_click(ui, e, d, &response, page, page_id);
+		}
 		page_menu(&response, e, d, page_id);
 		if (response.clicked()
 			|| response.drag_stopped()
-			|| g.click.is_some() || g.drag.is_some_and(|(_, _, _, done)| done))
+			|| g.click.is_some() || g.drag.is_some_and(|drag| drag.done))
 			&& !egui::Popup::is_any_open(ui.ctx())
 			&& !response.has_focus()
 		{
@@ -590,8 +638,10 @@ pub(super) fn designer(ui: &mut Ui, e: &mut Entry, d: &mut Designer) {
 		}
 		handle_gestures(e, d, page, page_id, &placed, g);
 		clipboard_input(ui, e, d, &response, page_id);
+		edit_input(ui, e, d, &response, (page, page_id), &placed);
 		nudge_input(ui, e, d, &response, page_id);
 	});
+	remember_view(ui, page_id, z, shown.state.clamped_offset(), shown.inner_rect);
 }
 
 /// The quick-add card under a right-clicked spot: type, question, name and
@@ -787,12 +837,17 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			d.format = Some(Format::PageSetup);
 		}
 		ui.menu_button(tr("Tabs"), |ui| d.tabs.menu(ui));
-		let label = ZOOMS.iter().find(|(_, v)| *v == d.zoom).map_or("Zoom", |(n, _)| *n);
-		egui::ComboBox::from_id_salt("designer-zoom").selected_text(tr(label)).width(90.0).show_ui(ui, |ui| {
+		let now = ZOOMS.iter().find(|(_, v)| *v == d.zoom).map(|(n, _)| tr(n).to_string());
+		let now = now.unwrap_or_else(|| match d.zoom {
+			Zoom::Fixed(scale) => format!("{:.0}%", scale * 100.0),
+			_ => tr("Zoom").into(),
+		});
+		egui::ComboBox::from_id_salt("designer-zoom").selected_text(now).width(90.0).show_ui(ui, |ui| {
 			for &(name, value) in ZOOMS {
 				ui.selectable_value(&mut d.zoom, value, tr(name));
 			}
 		});
+		full_screen_button(ui, d);
 		if ui
 			.button(tr("Preview"))
 			.on_hover_text(tr("This page as it will look, in the browser (fields work; Tab follows the tab order)"))
@@ -821,10 +876,45 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			 Drag on an empty spot to select several; Ctrl-click adds one. Double-click opens Properties.",
 		);
 		let add_field = tr("Right-click the page or use + Add field");
+		let more = tr("Ctrl-drag copies. While dragging, Shift keeps a straight line, Alt leaves the guides and Esc puts everything back. \
+			 Hold Space and drag to move the page; Ctrl and the wheel zoom.");
 		ui.add(egui::Label::new(hint).truncate())
-			.on_hover_text(format!("{add_field}\n{gestures}"));
+			.on_hover_text(format!("{add_field}\n{gestures}\n{more}"));
 		toolbar_arrange(ui, e, d, page_id);
 	});
+}
+
+/// The page on the whole screen, and back.
+fn full_screen_button(ui: &mut Ui, d: &mut Designer) {
+	let (label, hint) = if d.full {
+		("Leave full screen", "Back to the window (Esc or F11)")
+	} else {
+		("Full screen", "Only the page and its tools, on the whole screen (F11)")
+	};
+	if ui.button(tr(label)).on_hover_text(tr(hint)).clicked() {
+		set_full(ui.ctx(), d, !d.full);
+	}
+}
+
+fn set_full(ctx: &egui::Context, d: &mut Designer, full: bool) {
+	d.full = full;
+	ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(full));
+}
+
+/// F11 goes to the full screen and back. Esc goes back too, when there is
+/// nothing else for it to close.
+fn full_keys(ui: &Ui, d: &mut Designer) {
+	let busy =
+		d.quick || d.panel
+			|| d.format.is_some() || d.tabs.next.is_some()
+			|| d.check_code.is_some()
+			|| typing(ui.ctx()) || ui.input(|i| i.pointer.any_down())
+			|| egui::Popup::is_any_open(ui.ctx());
+	let none = egui::Modifiers::NONE;
+	let f11 = ui.input_mut(|i| i.consume_key(none, egui::Key::F11));
+	if f11 || (d.full && !busy && ui.input(|i| i.key_pressed(egui::Key::Escape))) {
+		set_full(ui.ctx(), d, !d.full);
+	}
 }
 
 fn tab_hint(ui: &mut Ui, d: &mut Designer) {

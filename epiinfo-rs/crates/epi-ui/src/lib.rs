@@ -16,6 +16,7 @@ pub mod lifecycle;
 pub mod map;
 pub mod options;
 pub mod picture;
+pub mod pinch;
 pub mod portable;
 pub mod postgres;
 pub mod recent;
@@ -102,7 +103,7 @@ pub fn app_bar(
 
 /// The top bar of a program: its name, what it puts on the `left`, and the
 /// shared menus on the right. When they do not fit, the menus go on a row of
-/// their own.
+/// their own, and a long left side goes on in the next row.
 pub fn app_bar_with_tools(
 	ui: &mut eframe::egui::Ui,
 	name: impl Into<eframe::egui::RichText>,
@@ -126,7 +127,7 @@ pub fn app_bar_with_tools(
 			}
 		});
 	};
-	let own_row = ui.horizontal(|ui| {
+	let own_row = ui.horizontal_wrapped(|ui| {
 		let heading_size = egui::TextStyle::Heading.resolve(ui.style()).size;
 		line_logo(ui, heading_size).on_hover_text(env!("CARGO_PKG_VERSION"));
 		ui.label(egui::RichText::new("Epi Info Sieben ·").weak().small());
@@ -165,12 +166,28 @@ pub fn segmented<T: PartialEq + Copy>(
 	current: &mut T,
 	options: &[(T, &str)],
 ) -> bool {
+	use eframe::egui;
+	const GAP: f32 = 2.0;
 	let before = *current;
+	// the parts stay together: in the next row if this one has no room
+	let font = egui::TextStyle::Button.resolve(ui.style());
+	let pad = 2.0 * ui.spacing().button_padding.x + GAP;
+	let wide = |(_, label): &(T, &str)| {
+		let text = (*label).to_owned();
+		let text =
+			ui.painter().layout_no_wrap(text, font.clone(), egui::Color32::PLACEHOLDER);
+		text.size().x + pad
+	};
+	let wide: f32 = options.iter().map(wide).sum();
+	if ui.layout().main_wrap() && wide > ui.available_size_before_wrap().x {
+		ui.end_row();
+	}
 	ui.scope(|ui| {
-		ui.spacing_mut().item_spacing.x = 2.0;
+		ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+		ui.spacing_mut().item_spacing.x = GAP;
 		for (value, label) in options {
 			let chosen = *current == *value;
-			if ui.add(eframe::egui::Button::new(*label).selected(chosen)).clicked() {
+			if ui.add(egui::Button::new(*label).selected(chosen)).clicked() {
 				*current = *value;
 			}
 		}

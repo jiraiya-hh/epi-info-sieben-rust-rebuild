@@ -87,8 +87,9 @@ pub(super) fn date_widget(
 			ui.data_mut(|m| m.remove::<String>(shown_id));
 		}
 		date_note(ui, &response, text, order, compact);
-		let mut today = false;
+		let mut today;
 		if compact {
+			today = today_in_box(ui, &response, &shown);
 			response.context_menu(|ui| {
 				if ui.button(tr("Today")).clicked() {
 					today = true;
@@ -99,6 +100,7 @@ pub(super) fn date_widget(
 			today = ui.small_button(tr("Today")).clicked();
 		}
 		if today {
+			ui.data_mut(|m| m.remove::<String>(shown_id));
 			let now = epi_data::DateTime::local_now();
 			*text = if d.kind == FieldType::Date {
 				now.date().to_string()
@@ -127,6 +129,29 @@ pub(super) fn date_widget(
 pub(super) fn entered_day(text: &str, order: epi_data::DateOrder) -> Option<epi_data::Date> {
 	let text = text.trim();
 	order.read(text.split_once(' ').map_or(text, |(day, _)| day))
+}
+
+/// Today, at the right inside a date box that has its place on the page: there
+/// while the box is in use or under the pointer, if it covers nothing typed.
+/// Tab goes past it, to the next question. True when clicked.
+fn today_in_box(ui: &mut egui::Ui, date: &egui::Response, shown: &str) -> bool {
+	let button = egui::Button::new(egui::RichText::new(tr("Today")).small())
+		.small()
+		.sense(egui::Sense::CLICK);
+	let font = egui::TextStyle::Body.resolve(ui.style());
+	let wide = |text: &str| {
+		let galley =
+			ui.painter().layout_no_wrap(text.into(), font.clone(), egui::Color32::RED);
+		galley.size().x
+	};
+	let size = egui::vec2(wide(tr("Today")) + 8.0, date.rect.height() - 4.0);
+	let right = date.rect.right_center() - egui::vec2(3.0 + size.x / 2.0, 0.0);
+	let place = egui::Rect::from_center_size(right, size);
+	let used = date.has_focus() || ui.rect_contains_pointer(date.rect);
+	if !used || !date.enabled() || date.rect.left() + wide(shown) + 12.0 > place.left() {
+		return false;
+	}
+	ui.place(place, button).clicked()
 }
 
 pub(super) fn date_error(

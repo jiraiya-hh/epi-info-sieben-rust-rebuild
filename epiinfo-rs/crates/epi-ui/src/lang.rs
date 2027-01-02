@@ -151,7 +151,11 @@ mod tests {
 			}
 			let rest = &text[at + 4..];
 			if let Some(end) = rest.find("\")") {
-				used.insert(rest[..end].replace("\\\"", "\""));
+				// a line that goes on in the next one
+				let mut parts = rest[..end].split("\\\n");
+				let mut text = parts.next().unwrap_or_default().to_string();
+				parts.for_each(|more| text.push_str(more.trim_start()));
+				used.insert(text.replace("\\\"", "\""));
 			}
 		}
 	}

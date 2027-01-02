@@ -16,6 +16,7 @@ pub(super) fn interact(
 	ui: &mut Ui,
 	e: &Entry,
 	d: &Designer,
+	page: Rect,
 	placed: &[(usize, Placement)],
 	g: &mut Gestures,
 ) {
@@ -84,16 +85,11 @@ pub(super) fn interact(
 					ui.input(|x| x.modifiers.command || x.modifiers.ctrl),
 				));
 			}
-			let shift = ui.input(|x| x.modifiers.shift);
-			let part = match part {
-				Part::Whole
-					if shift && !at.single && !field.def.prompt.is_empty() =>
-				{
-					Part::Prompt
-				}
-				p => p,
-			};
-			if let Some(drag) = drag_of(ui, &r, i, part) {
+			let apart =
+				part == Part::Whole && !at.single && !field.def.prompt.is_empty();
+			let part =
+				if apart && shift_at_start(ui, &r) { Part::Prompt } else { part };
+			if let Some(drag) = drag_of(ui, &r, page, i, part) {
 				g.drag = Some(drag);
 			}
 		}
@@ -116,7 +112,7 @@ pub(super) fn interact(
 				egui::Stroke::new(1.0, ACTIVE),
 				egui::StrokeKind::Inside,
 			);
-			if let Some(drag) = drag_of(ui, &r, i, Part::Resize(w, h)) {
+			if let Some(drag) = drag_of(ui, &r, page, i, Part::Resize(w, h)) {
 				g.drag = Some(drag);
 			}
 		}
@@ -386,64 +382,112 @@ pub(super) fn line_between(m: &Rect, o: &Rect, across: bool) -> Option<[Pos2; 2]
 	Some(if across { [pos2(v, c0), pos2(v, c1)] } else { [pos2(c0, v), pos2(c1, v)] })
 }
 
+/// The fields that go with a drag: the one held, or all that are selected, and
+/// what is inside a group.
+pub(super) fn moving(e: &Entry, selected: &[i64], drag: Drag) -> Vec<i64> {
+	let id = e.form.fields[drag.field].field_id;
+	let among = selected.contains(&id);
+	match drag.part {
+		Part::Resize(..) => vec![id],
+		Part::Control | Part::Prompt if selected.len() <= 1 || !among => vec![id],
+		_ if among => with_members(&e.form, selected),
+		_ => with_members(&e.form, &[id]),
+	}
+}
+
+/// What lines up with the guides: the parts of one field, or the box round
+/// several, as draw.io does.
+fn held_rects(e: &Entry, ids: &[i64], placed: &[(usize, Placement)], drag: Drag) -> Vec<Rect> {
+	if ids.len() > 1 {
+		let all = placed.iter().filter(|(j, _)| ids.contains(&e.form.fields[*j].field_id));
+		return all
+			.map(|(_, at)| at.rect())
+			.reduce(|a, b| a.union(b))
+			.into_iter()
+			.collect();
+	}
+	let at = placed.iter().find(|(j, _)| *j == drag.field);
+	at.map_or_else(Vec::new, |&(j, at)| moving_rects(e, j, at, drag.part))
+}
+
+/// Shift while dragging: straight across or straight down.
+pub(super) fn straighten(drag: &mut Drag) {
+	if matches!(drag.part, Part::Resize(..) | Part::Prompt) {
+		return;
+	}
+	if drag.by.x.abs() > drag.by.y.abs() {
+		drag.by.y = 0.0;
+		drag.held[1] = true;
+	} else {
+		drag.by.x = 0.0;
+		drag.held[0] = true;
+	}
+}
+
 /// Guides while dragging, after draw.io's: equal spacing first, then edges
 /// and centres; the snap reach is half a grid step at this zoom (2 px at
-/// least), and nothing snaps with Snap off. Returns what to draw.
+/// least), and nothing snaps with Snap off. What a guide holds is not put on
+/// the grid afterwards. Returns what to draw.
 pub(super) fn smart_guides(
 	e: &Entry,
+	selected: &[i64],
 	placed: &[(usize, Placement)],
 	page: Rect,
-	drag: &mut (usize, Part, Vec2, bool),
+	drag: &mut Drag,
 	z: f32,
 	snap: Option<f32>,
 ) -> Guides {
-	let (i, part, delta, _) = drag;
-	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == *i) else {
+	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == drag.field) else {
 		return Guides::default();
 	};
 	let tol = snap.map_or(0.0, |grid| (grid / 2.0 * z).max(2.0));
-	let others: Vec<Rect> = placed
+	let ids = moving(e, selected, *drag);
+	// what moves along is no guide; a copy may line up with what it came from
+	let still: Vec<&(usize, Placement)> = placed
 		.iter()
-		.filter(|(j, _)| *j != *i)
-		.flat_map(|&(j, a)| moving_rects(e, j, a, Part::Whole))
+		.filter(|(j, _)| drag.copy || !ids.contains(&e.form.fields[*j].field_id))
 		.collect();
-	if let Part::Resize(w, h) = *part {
-		return resize_guides(at, &others, page, w, h, delta, tol);
+	let others: Vec<Rect> =
+		still.iter().flat_map(|&&(j, a)| moving_rects(e, j, a, Part::Whole)).collect();
+	if let Part::Resize(w, h) = drag.part {
+		let before = drag.by;
+		let guides = resize_guides(at, &others, page, w, h, &mut drag.by, tol);
+		drag.held = [drag.by.x != before.x, drag.by.y != before.y];
+		return guides;
 	}
-	let mine = moving_rects(e, *i, at, *part);
+	let mine = held_rects(e, &ids, placed, *drag);
 	if mine.is_empty() {
 		return Guides::default();
 	}
-	let whole: Vec<Rect> =
-		placed.iter().filter(|(j, _)| *j != *i).map(|(_, a)| a.rect()).collect();
+	let whole: Vec<Rect> = still.iter().map(|(_, a)| a.rect()).collect();
 	let all = |d: Vec2| mine.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(d);
 	let moved = |d: Vec2| mine.iter().map(|r| r.translate(d)).collect::<Vec<_>>();
 	let mut guides = Guides::default();
-	for across in [true, false] {
+	for (axis, across) in [(0, true), (1, false)] {
+		if drag.held[axis] {
+			continue;
+		}
 		let (shift, on_page) =
-			if let Some(gap) = equal_gap(&whole, all(*delta), across, tol).0 {
+			if let Some(gap) = equal_gap(&whole, all(drag.by), across, tol).0 {
 				(Some(gap), None)
 			} else {
 				prefer_page(
-					align_shift(&moved(*delta), &others, across, tol),
-					page_alignment(&moved(*delta), page, across, tol),
+					align_shift(&moved(drag.by), &others, across, tol),
+					page_alignment(&moved(drag.by), page, across, tol),
 				)
 			};
 		if let Some(s) = shift {
-			if across {
-				delta.x += s
-			} else {
-				delta.y += s
-			}
+			drag.by[axis] += s;
+			drag.held[axis] = true;
 		}
 		if let Some(at) = on_page {
 			guides.page_lines.push(page_line(page, at, across));
 		}
 	}
 	for across in [true, false] {
-		guides.gaps.extend(equal_gap(&whole, all(*delta), across, 0.5).1);
+		guides.gaps.extend(equal_gap(&whole, all(drag.by), across, 0.5).1);
 	}
-	for m in moved(*delta) {
+	for m in moved(drag.by) {
 		for o in &others {
 			guides.lines.extend([true, false]
 				.into_iter()
@@ -459,12 +503,13 @@ pub(super) fn smart_guides(
 pub(super) fn paint_guides(
 	ui: &Ui,
 	e: &Entry,
+	selected: &[i64],
 	page: Rect,
 	placed: &[(usize, Placement)],
 	guides: &Guides,
-	(i, part, delta, _): (usize, Part, Vec2, bool),
-	z: f32,
+	drag: Drag,
 ) {
+	let (z, delta) = (zoom(), drag.by);
 	let painter = ui.painter_at(page);
 	let stroke = egui::Stroke::new(1.0, GUIDE);
 	for &line in &guides.lines {
@@ -480,9 +525,9 @@ pub(super) fn paint_guides(
 		painter.line_segment([a - tick, a + tick], stroke);
 		painter.line_segment([b - tick, b + tick], stroke);
 	}
-	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == i) else { return };
+	let Some(&(_, at)) = placed.iter().find(|(j, _)| *j == drag.field) else { return };
 	let control = Rect::from_min_size(at.control, at.size);
-	let (outline, values) = match part {
+	let (outline, values) = match drag.part {
 		Part::Resize(w, h) => {
 			let grow =
 				vec2(if w { delta.x } else { 0.0 }, if h { delta.y } else { 0.0 });
@@ -490,7 +535,7 @@ pub(super) fn paint_guides(
 			(r, [("W", r.width() / z), ("H", r.height() / z)])
 		}
 		_ => {
-			let rects = moving_rects(e, i, at, part);
+			let rects = held_rects(e, &moving(e, selected, drag), placed, drag);
 			let r = rects
 				.iter()
 				.fold(Rect::NOTHING, |u, r| u.union(*r))
@@ -535,23 +580,52 @@ pub(super) fn paint_guides(
 	ui.painter().galley(pill.min + vec2(8.0, 4.0), galley, Color32::WHITE);
 }
 
-/// A drag on one handle: how far so far, and whether it was let go. egui
-/// forgets the distance on the frame the button is released, so the last
-/// one is kept.
+/// Whether Shift was down when the drag began: then the question moves
+/// alone. Pressed later, it keeps the drag straight.
+fn shift_at_start(ui: &Ui, r: &egui::Response) -> bool {
+	let id = r.id.with("alone");
+	if r.drag_started() {
+		let shift = ui.input(|x| x.modifiers.shift);
+		ui.data_mut(|m| m.insert_temp(id, shift));
+	}
+	ui.data(|m| m.get_temp::<bool>(id)).unwrap_or(false)
+}
+
+/// A drag on one handle: how far on the page so far (which may have been
+/// scrolled meanwhile), and whether it was let go. egui forgets the distance
+/// on the frame the button is released, so the last one is kept. Esc ends a
+/// drag with nothing moved.
 pub(super) fn drag_of(
 	ui: &Ui,
 	r: &egui::Response,
-	i: usize,
+	page: Rect,
+	field: usize,
 	part: Part,
-) -> Option<(usize, Part, Vec2, bool)> {
+) -> Option<Drag> {
+	let from = r.id.with("page");
+	if r.drag_started_by(egui::PointerButton::Primary) {
+		ui.data_mut(|m| m.insert_temp(from, page.min));
+	}
+	let began = ui.data(|m| m.get_temp::<Pos2>(from))?;
+	let copy = !matches!(part, Part::Resize(..)) && ui.input(|i| i.modifiers.command);
 	if r.drag_stopped() {
-		let delta = ui.data_mut(|m| m.remove_temp::<Vec2>(r.id)).or(r.total_drag_delta())?;
-		return Some((i, part, delta, true));
+		let last = ui.data_mut(|m| {
+			m.remove_temp::<Pos2>(from);
+			m.remove_temp::<Vec2>(r.id)
+		});
+		if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+			return None;
+		}
+		let by = last.or(r.total_drag_delta())?;
+		return Some(Drag { done: true, copy, ..Drag::new(field, part, by) });
 	}
 	if r.dragged() {
-		let delta = r.total_drag_delta()?;
-		ui.data_mut(|m| m.insert_temp(r.id, delta));
-		return Some((i, part, delta, false));
+		let by = r.total_drag_delta()? + (began - page.min);
+		ui.data_mut(|m| m.insert_temp(r.id, by));
+		if copy {
+			ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
+		}
+		return Some(Drag { copy, ..Drag::new(field, part, by) });
 	}
 	None
 }
@@ -562,10 +636,11 @@ pub(super) fn dragged_places(
 	d: &Designer,
 	page: Rect,
 	placed: &[(usize, Placement)],
-	(i, part, delta, _): (usize, Part, Vec2, bool),
+	drag: Drag,
 ) -> Vec<(usize, Placement)> {
+	let (i, part, delta) = (drag.field, drag.part, drag.by);
 	let Some(&(_, at)) = placed.iter().find(|(k, _)| *k == i) else { return Vec::new() };
-	let snap = Snap::of(d);
+	let snap = Snap { held: drag.held, ..Snap::of(d) };
 	let id = e.form.fields[i].field_id;
 	match part {
 		Part::Resize(w, h) => {
@@ -614,12 +689,7 @@ pub(super) fn dragged_places(
 			vec![(i, next)]
 		}
 		_ => {
-			let start: Vec<i64> = if d.selected.contains(&id) {
-				d.selected.clone()
-			} else {
-				vec![id]
-			};
-			let ids = with_members(&e.form, &start);
+			let ids = moving(e, &d.selected, drag);
 			let set: Vec<(usize, Placement)> = placed
 				.iter()
 				.filter(|(k, _)| ids.contains(&e.form.fields[*k].field_id))
@@ -671,7 +741,22 @@ pub(super) fn ghost(ui: &Ui, d: &Designer, page: Rect, page_id: i64, z: f32) {
 	painter.extend(dashed);
 }
 
-/// A box drawn on an empty spot selects what it touches (Ctrl adds).
+/// The fields a box drawn on the page touches (a group: holds whole).
+fn touched(e: &Entry, placed: &[(usize, Placement)], band: Rect) -> Vec<(i64, Rect)> {
+	placed.iter()
+		.filter(|(i, at)| {
+			if e.form.fields[*i].def.kind == FieldType::Group {
+				band.contains_rect(Rect::from_min_size(at.control, at.size))
+			} else {
+				band.intersects(at.rect())
+			}
+		})
+		.map(|(i, at)| (e.form.fields[*i].field_id, at.rect()))
+		.collect()
+}
+
+/// A box drawn on an empty spot selects what it touches (Ctrl adds), shown
+/// while it is drawn. Esc leaves the selection as it was.
 pub(super) fn band_select(
 	ui: &Ui,
 	e: &Entry,
@@ -679,46 +764,45 @@ pub(super) fn band_select(
 	response: &egui::Response,
 	placed: &[(usize, Placement)],
 ) {
+	// kept from the page's corner, which moves when the page is scrolled
 	let band_id = response.id.with("band");
-	if response.drag_started() && d.tabs.next.is_none() {
+	let corner = response.rect.min;
+	if response.drag_started_by(egui::PointerButton::Primary) && d.tabs.next.is_none() {
 		let start =
 			ui.input(|i| i.pointer.press_origin()).or(response.interact_pointer_pos());
 		if let Some(p) = start {
-			ui.data_mut(|m| m.insert_temp(band_id, p));
+			ui.data_mut(|m| m.insert_temp(band_id, p - corner));
 		}
 	}
-	let start = ui.data(|m| m.get_temp::<Pos2>(band_id));
+	let start = ui.data(|m| m.get_temp::<Vec2>(band_id));
 	let (Some(start), Some(now)) = (start, ui.input(|i| i.pointer.interact_pos())) else {
 		return;
 	};
-	let band = Rect::from_two_pos(start, now);
+	let band = Rect::from_two_pos(corner + start, now);
 	if response.dragged() {
-		let color = ui.visuals().selection.stroke.color;
-		let stroke = egui::Stroke::new(1.0, color);
-		ui.painter().rect(
-			band,
-			0.0,
-			color.gamma_multiply(0.12),
-			stroke,
-			egui::StrokeKind::Inside,
-		);
+		let stroke = egui::Stroke::new(1.0, ui.visuals().selection.stroke.color);
+		let fill = stroke.color.gamma_multiply(0.12);
+		ui.painter().rect(band, 0.0, fill, stroke, egui::StrokeKind::Inside);
+		for (_, rect) in touched(e, placed, band) {
+			let active = egui::Stroke::new(1.5, ACTIVE);
+			let round = rect.expand(2.0);
+			ui.painter().rect_stroke(round, 2.0, active, egui::StrokeKind::Outside);
+		}
+		scroll_at_edge(ui);
 	}
 	if !response.drag_stopped() {
 		return;
 	}
-	ui.data_mut(|m| m.remove_temp::<Pos2>(band_id));
+	ui.data_mut(|m| m.remove_temp::<Vec2>(band_id));
+	if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+		return;
+	}
 	if !ui.input(|i| i.modifiers.command || i.modifiers.ctrl) {
 		d.selected.clear();
 	}
-	for &(i, at) in placed {
-		let f = &e.form.fields[i];
-		let touched = if f.def.kind == FieldType::Group {
-			band.contains_rect(Rect::from_min_size(at.control, at.size))
-		} else {
-			band.intersects(at.rect())
-		};
-		if touched && !d.selected.contains(&f.field_id) {
-			d.selected.push(f.field_id);
+	for (id, _) in touched(e, placed, band) {
+		if !d.selected.contains(&id) {
+			d.selected.push(id);
 		}
 	}
 }
@@ -799,14 +883,19 @@ pub(super) fn handle_gestures(
 				.err();
 		}
 	}
-	if let Some((i, part, delta, true)) = g.drag {
-		let id = e.form.fields[i].field_id;
+	if let Some(drag) = g.drag.filter(|drag| drag.done) {
+		let id = e.form.fields[drag.field].field_id;
 		if !d.selected.contains(&id) {
 			d.selected = vec![id];
 		}
-		if delta != Vec2::ZERO || matches!(part, Part::Resize(..)) {
-			let changes = dragged_places(e, d, page, placed, (i, part, delta, true));
-			problem = save_places(e, d, page, page_id, &changes).err().or(problem);
+		if drag.by != Vec2::ZERO || matches!(drag.part, Part::Resize(..)) {
+			let changes = dragged_places(e, d, page, placed, drag);
+			let saved = if drag.copy {
+				drop_copies(e, d, page, page_id, &changes)
+			} else {
+				save_places(e, d, page, page_id, &changes)
+			};
+			problem = saved.err().or(problem);
 		}
 	}
 	if let Some((i, action)) = g.action {
@@ -824,6 +913,28 @@ pub(super) fn handle_gestures(
 	if let Some(err) = problem {
 		d.message = err.to_string();
 	}
+}
+
+/// Ctrl-drag: copies where the pointer let go, and the questions as they were.
+fn drop_copies(
+	e: &mut Entry,
+	d: &mut Designer,
+	page: Rect,
+	page_id: i64,
+	places: &[(usize, Placement)],
+) -> Result<(), epi_data::DataError> {
+	let Some(all) = places.iter().map(|(_, at)| at.rect()).reduce(|a, b| a.union(b)) else {
+		return Ok(());
+	};
+	let defs: Vec<FieldDef> =
+		places.iter().map(|(i, _)| e.form.fields[*i].def.clone()).collect();
+	// the drag has put them on the grid or on a guide already
+	let snap = std::mem::replace(&mut d.snap, false);
+	let pasted = paste_fields(e, d, page_id, Some((all.min - page.min).to_pos2()), Some(&defs));
+	d.snap = snap;
+	pasted?;
+	d.message = tr(COPY_STATUS).into();
+	Ok(())
 }
 
 /// Clicking the page puts the field open in Properties there, when it has

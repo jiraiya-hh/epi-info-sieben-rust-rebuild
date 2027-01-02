@@ -116,9 +116,6 @@ fn live_font(e: &mut Entry, d: &mut Designer, form: &Form) {
 	reload(e, d);
 }
 
-/// How far below the last quick-added question the next one goes (page px).
-const NEXT_ROW: f32 = 40.0;
-
 /// Design state.
 pub struct Designer {
 	pub arrange: bool,
@@ -127,6 +124,8 @@ pub struct Designer {
 	/// The small quick-add card at a right-clicked spot is open.
 	pub quick: bool,
 	pub show_preview: bool,
+	/// Only the page and its tools, on the whole screen.
+	pub full: bool,
 	pub new_position: Option<(i64, egui::Pos2)>,
 	pub snap: bool,
 	pub tabs: super::canvas::Tabs,
@@ -222,7 +221,7 @@ impl SheetForm {
 			ui.label(tr("Not used: {items}")
 				.replace("{items}", &self.ignored.join(", ")));
 		}
-		for note in self.data.date_notes() {
+		for note in self.data.letter_note().into_iter().chain(self.data.date_notes()) {
 			ui.label(note);
 		}
 	}
@@ -295,6 +294,7 @@ impl Default for Designer {
 			panel: false,
 			quick: false,
 			show_preview: false,
+			full: false,
 			new_position: None,
 			snap: grid.1,
 			tabs: Default::default(),
@@ -398,8 +398,10 @@ pub fn save_draft(e: &mut Entry, d: &mut Designer) -> Result<String, String> {
 				.and_then(|f| save_rules(e, &f.def.name, &d.draft).map(|_| f))
 				.map_err(|err| err.to_string())?;
 			added = Some(f.field_id);
-			let next =
-				d.new_position.map(|(pg, p)| (pg, p + egui::vec2(0.0, NEXT_ROW)));
+			let next = d.new_position.and_then(|(pg, _)| {
+				let step = d.grid.size.max(2.0);
+				Some((pg, crate::canvas::next_spot(&form, pg, &def, step)?))
+			});
 			d.arrange |= next.is_some();
 			// the next question, same type, cursor ready, one row lower
 			d.open(Draft { kind: def.kind, ..Draft::new_field() });

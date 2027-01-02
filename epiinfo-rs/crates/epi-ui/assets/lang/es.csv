@@ -1703,3 +1703,16 @@ If others cannot connect,Si los demás no pueden conectarse,review
 Are both computers on the same Wi-Fi? Some guest networks keep them apart: use this computer's hotspot.,¿Están las dos computadoras en la misma red Wi-Fi? Algunas redes de invitados las separan: use el punto de acceso de esta computadora.,review
 Bookmark,Marcador,review
 Check code error,Error en el código de comprobación,review
+Full screen,Pantalla completa,review
+Leave full screen,Salir de pantalla completa,review
+Back to the window (Esc or F11),Volver a la ventana (Esc o F11),review
+"Only the page and its tools, on the whole screen (F11)","Solo la página y sus herramientas, en toda la pantalla (F11)",review
+Connecting…,Conectando…,review
+The address starts with postgres:// - copy all of it from the base.,La dirección empieza con postgres:// - copie la dirección completa de la base.,review
+"Ctrl-drag copies. While dragging, Shift keeps a straight line, Alt leaves the guides and Esc puts everything back. Hold Space and drag to move the page; Ctrl and the wheel zoom.","Ctrl y arrastrar copia. Al arrastrar, Mayús mantiene la línea recta, Alt ignora las guías y Esc deja todo como estaba. Mantenga Espacio y arrastre para mover la página; Ctrl y la rueda cambian el zoom.",review
+Most cases,La mayoría de los casos,review
+Go to where most of the cases are,Ir a donde está la mayoría de los casos,review
+"Only the map and its buttons, on the whole screen (F11)","Solo el mapa y sus botones, en toda la pantalla (F11)",review
+{n} notes,{n} notas,review
+How dates and letters in this file were read,Cómo se leyeron las fechas y letras de este archivo,review
+{n} cases outside this view,{n} casos fuera de esta vista,review
