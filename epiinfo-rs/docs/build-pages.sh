@@ -74,12 +74,21 @@ grep -q "the start window of $version\.$" brand/README.md || {
 }
 cp brand/start-window-light.png brand/start-window-dark.png "$site/img/"
 cp form-designer.png analysis-window.png dashboard.png statcalc.png map-johnsnow.png "$site/img/"
-home='<p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="language.html">Language</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>'
+# dress PAGE: the home page's bar above it and the contents beside it (docs.css
+# and docs.js, on the gh-pages branch). The offline pages stay plain.
+dress() {
+	bar='<header class="bar"><a class="brand" href="index.html"><picture><source media="(prefers-color-scheme: dark)" srcset="img/egret-line-light.png"><img src="img/egret-line-blue.png" alt="" width="34" height="32"></picture><span>Epi Info Sieben</span></a><nav><a href="manual.html">Manual</a><a href="language.html">Language</a><a href="guide.html">Guide</a><a href="commands.html">Commands</a></nav></header>'
+	bar=$(echo "$bar" | sed "s|<a href=\"$1.html\"|& aria-current=\"page\"|")
+	look='<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script>'
+	contents='<aside class="toc"><details><summary>Contents</summary></details></aside>'
+	sed -e "s|</head>|$look</head>|" \
+		-e "s|<body>|<body>$bar<div class=\"doc\">$contents<main>|" \
+		-e 's|</body>|</main></div></body>|'
+}
 cp manual/*.csv "$site/"
 mkdir -p "$site/pictures"
 cp pictures/*.svg "$site/pictures/"
 for page in manual language commands coming-from-r; do
-	sed "s|<body>|<body>$home|" "$page.html" > "$site/$page.html"
+	dress "$page" < "$page.html" > "$site/$page.html"
 done
-sed -e "s|<body>|<body>$home|" -e 's|\.\./\.\./\.\./docs/||g' \
-	../apps/launcher/src/guide.html > "$site/guide.html"
+sed 's|\.\./\.\./\.\./docs/||g' ../apps/launcher/src/guide.html | dress guide > "$site/guide.html"

@@ -252,6 +252,8 @@ that GitHub or a licence expects stay in capitals: `README`, `LICENSE`, `NOTICE`
 - `apps/launcher/src/guide.html` is the guide.
 - `docs/commands.html` is made from the program:
   `cargo test -p analysis -- --ignored regen`.
+- On the website these pages get the home page's bar and the contents beside the
+  text, from `docs.css` and `docs.js` there. The offline pages stay plain.
 - The website is the `gh-pages` branch. Check it out beside the code and run
   `docs/build-pages.sh path/to/gh-pages`, then commit there. The download
   buttons find the latest release by themselves.
