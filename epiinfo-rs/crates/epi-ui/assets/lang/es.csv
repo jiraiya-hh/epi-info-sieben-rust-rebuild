@@ -1701,3 +1701,4 @@ Is a firewall on? It must let in UDP port {port}.,¿Hay un firewall activado? De
 "On this Mac, open System Settings, then Privacy & Security, then Local Network. Epi Info Sieben must be switched on. If it is on already, switch it off and on again.","En esta Mac, mire en Ajustes del Sistema, luego Privacidad y seguridad, luego Red local: Epi Info Sieben debe estar activado. Si ya lo está, desactívelo y vuelva a activarlo.",review
 If others cannot connect,Si los demás no pueden conectarse,review
 Are both computers on the same Wi-Fi? Some guest networks keep them apart: use this computer's hotspot.,¿Están las dos computadoras en la misma red Wi-Fi? Algunas redes de invitados las separan: use el punto de acceso de esta computadora.,review
+Bookmark,Marcador,review
