@@ -29,6 +29,8 @@ pub(super) struct LiveMap {
 	pub full: bool,
 	/// Go to where most cases are, once the map is there.
 	to_cases: bool,
+	/// The last scrolling was two fingers on a touchpad, not a wheel.
+	fingers: bool,
 	/// How many cases the part shown leaves out.
 	outside: usize,
 	/// Latitude and longitude were already looked for in this data.
@@ -55,6 +57,7 @@ impl LiveMap {
 			settings,
 			full: false,
 			to_cases: true,
+			fingers: false,
 			outside: 0,
 			offered: false,
 			look: None,
@@ -315,7 +318,8 @@ impl LiveMap {
 		}
 	}
 
-	/// Follow the mouse: drag, wheel or pinch, double-click.
+	/// Follow the mouse: drag, wheel or pinch, double-click. Two fingers on a
+	/// touchpad move the map, as the arrow keys do.
 	fn moves(
 		&mut self,
 		ui: &egui::Ui,
@@ -326,16 +330,57 @@ impl LiveMap {
 		if response.dragged() {
 			self.drag(whole, response.drag_delta());
 		}
+		self.keys(ui, whole);
 		let Some(pointer) = response.hover_pos() else { return };
 		let from_middle = pointer - frame.center();
 		let at = (f64::from(from_middle.x), f64::from(from_middle.y));
-		let (wheel, pinch) = ui.input(|i| (i.smooth_scroll_delta().y, i.zoom_delta()));
+		let (slide, pinch, fingers) = ui.input(|i| {
+			let last = i.events.iter().rev().find_map(by_fingers);
+			(i.smooth_scroll_delta(), i.zoom_delta(), last)
+		});
+		self.fingers = fingers.unwrap_or(self.fingers);
+		let (by, wheel) = if self.fingers {
+			(slide, 0.0)
+		} else {
+			(egui::vec2(slide.x, 0.0), slide.y)
+		};
+		if by != egui::Vec2::ZERO {
+			self.drag(whole, by);
+		}
 		let mut factor = (f64::from(wheel) / 200.0).exp() * f64::from(pinch);
 		if response.double_clicked() {
 			factor *= 2.0;
 		}
 		if factor != 1.0 {
 			self.zoom(whole, factor, at);
+		}
+	}
+
+	/// The arrow keys move the map, + and − zoom, unless a box has the keyboard.
+	fn keys(&mut self, ui: &egui::Ui, whole: Look) {
+		/// How far one press goes, in points.
+		const STEP: f32 = 80.0;
+		if ui.memory(|m| m.focused()).is_some() || egui::Popup::is_any_open(ui.ctx()) {
+			return;
+		}
+		use egui::Key;
+		for (key, x, y) in [
+			(Key::ArrowLeft, STEP, 0.0),
+			(Key::ArrowRight, -STEP, 0.0),
+			(Key::ArrowUp, 0.0, STEP),
+			(Key::ArrowDown, 0.0, -STEP),
+		] {
+			let n = ui
+				.input_mut(|i| i.count_and_consume_key(egui::Modifiers::NONE, key));
+			if n > 0 {
+				self.drag(whole, egui::vec2(x, y) * n as f32);
+			}
+		}
+		for (key, factor) in [(Key::Plus, 1.5), (Key::Equals, 1.5), (Key::Minus, 1.0 / 1.5)]
+		{
+			if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)) {
+				self.zoom(whole, factor, (0.0, 0.0));
+			}
 		}
 	}
 
@@ -355,6 +400,14 @@ impl LiveMap {
 		let png = epi_ui::picture::png(&svg, 2.0)?;
 		std::fs::write(file, png).map_err(|e| e.to_string())
 	}
+}
+
+/// Whether a scroll came from two fingers on a touchpad. Linux does not say so,
+/// but a wheel counts in lines there, and a touchpad in points.
+fn by_fingers(event: &egui::Event) -> Option<bool> {
+	let egui::Event::MouseWheel { unit, source, .. } = event else { return None };
+	let points = *unit == egui::MouseWheelUnit::Point;
+	Some(points && *source != egui::MouseWheelSource::Wheel)
 }
 
 /// The variables that hold latitude and longitude, by their usual names.
@@ -643,6 +696,53 @@ mod tests {
 		assert_eq!(live.look.unwrap().centre.0, look.centre.0 - 250.0);
 		live.whole();
 		assert!(live.look.is_none());
+	}
+
+	#[test]
+	fn fingers_and_arrow_keys_move_the_map_and_a_wheel_zooms() {
+		let ctx = egui::Context::default();
+		let room = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+		let wheel = |unit| egui::Event::MouseWheel {
+			unit,
+			delta: egui::vec2(30.0, 50.0),
+			phase: egui::TouchPhase::Move,
+			modifiers: egui::Modifiers::NONE,
+			source: egui::MouseWheelSource::Unknown,
+		};
+		let arrow = egui::Event::Key {
+			key: egui::Key::ArrowRight,
+			physical_key: None,
+			pressed: true,
+			repeat: false,
+			modifiers: egui::Modifiers::NONE,
+		};
+		let after = |event: egui::Event| {
+			let mut live = LiveMap::new(0, false);
+			for n in 0..40 {
+				let mut events = vec![egui::Event::PointerMoved(room.center())];
+				events.extend((n == 2).then(|| event.clone()));
+				let input = egui::RawInput {
+					screen_rect: Some(room),
+					events,
+					..Default::default()
+				};
+				ctx.run_ui(input, |ui| {
+					let sense = egui::Sense::click_and_drag();
+					let (_, response) =
+						ui.allocate_exact_size(room.size(), sense);
+					live.moves(ui, &response, WHOLE, room);
+				})
+				.textures_delta
+				.clear();
+			}
+			live.look.unwrap()
+		};
+		let slid = after(wheel(egui::MouseWheelUnit::Point));
+		assert_eq!(slid.per_pixel, WHOLE.per_pixel);
+		assert!(slid.centre.0 < -2000.0 && slid.centre.1 > 4000.0, "{slid:?}");
+		assert!(after(wheel(egui::MouseWheelUnit::Line)).per_pixel < WHOLE.per_pixel);
+		let pressed = after(arrow);
+		assert_eq!(pressed, Look { centre: (8000.0, 0.0), ..WHOLE });
 	}
 
 	#[test]

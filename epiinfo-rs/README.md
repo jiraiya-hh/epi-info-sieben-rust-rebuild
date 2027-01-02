@@ -43,8 +43,9 @@ From the full test on a Windows computer, and a smoother Form Designer.
   A few wrong coordinates no longer leave you over the sea. **Most cases** goes
   back there, **Whole map** shows them all. **Full screen** (F11) gives the map
   the whole screen. The street map's credit no longer covers the scale.
-- **Pinch to zoom** on a touchpad works on Linux too, in maps and in the Form
-  Designer.
+- **On a touchpad** two fingers move the map and a pinch zooms it. Pinching now
+  works on Linux too, in maps and in the Form Designer. The arrow keys move the
+  map as well.
 - **Notes on dates** in the Dashboard and Maps wait behind their number, such as
   "7 notes". They took half of a small screen.
 - **Dark theme:** questions on a light group box can be read in the Form Designer.

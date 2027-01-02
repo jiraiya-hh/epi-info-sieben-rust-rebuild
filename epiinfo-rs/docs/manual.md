@@ -593,7 +593,8 @@ For your own data, click **Create Maps**, then **Open data…**.
   `.kml`) and give the variable naming each area. Under **Shade by** choose **Rate per population**.
   The boundary file must hold the population of each area.
 
-Drag to move, turn the wheel to zoom and point to read a value. **Most cases** goes to where
+Drag to move, turn the wheel to zoom and point to read a value. On a touchpad, slide two fingers to
+move and pinch to zoom. **Most cases** goes to where
 most cases are, **Whole map** shows them all, and **Full screen** or **F11** gives the map the
 whole screen.
 **Street map** needs the internet the first time. To watch the outbreak grow, choose a **Time field**
