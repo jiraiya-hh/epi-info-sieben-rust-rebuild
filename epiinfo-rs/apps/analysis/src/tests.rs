@@ -93,10 +93,11 @@ fn output_header_draws_a_bookmark_label() {
 	app.run_history_example("TYPEOUT \"Report\"");
 	let ctx = egui::Context::default();
 	epi_ui::fonts::install(&ctx);
-	let out = ctx.run_ui(Default::default(), |ui| app.output_header(ui));
+	let mut out = ctx.run_ui(Default::default(), |ui| app.output_header(ui));
 	assert!(out.shapes.iter().any(|shape| {
 		matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == "Bookmark")
 	}));
+	out.textures_delta.clear();
 }
 
 #[test]

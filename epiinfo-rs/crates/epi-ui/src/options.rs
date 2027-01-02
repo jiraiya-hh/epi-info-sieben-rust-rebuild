@@ -323,7 +323,7 @@ mod tests {
 			}],
 			..Default::default()
 		};
-		let _ = ctx.run_ui(input, |ui| windows(ui.ctx(), false));
+		ctx.run_ui(input, |ui| windows(ui.ctx(), false)).textures_delta.clear();
 		assert_eq!(ctx.data(|d| d.get_temp::<bool>(about_id())), Some(false));
 		assert!(ctx
 			.data(|d| d.get_temp::<(settings::Defaults, String)>(options_id()))
