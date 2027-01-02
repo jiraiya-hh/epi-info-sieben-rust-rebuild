@@ -29,6 +29,7 @@ Mostly for Windows, from the first test on a Windows computer.
 - **Open and Open folder** after Save report open the report and its folder.
   They opened Documents.
 - **The start window** moves up when its lower edge would be off the screen.
+  The tools do the same, and fill the screen of a small laptop.
 - **Create Forms and Create Maps** have their own window titles.
 - **Escape** closes About.
 - **Bookmark** in the Output bar is a word now. Its star was not always drawn.

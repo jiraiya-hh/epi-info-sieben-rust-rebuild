@@ -1396,6 +1396,7 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 		Box::new(move |cc| {
 			epi_ui::fonts::install(&cc.egui_ctx);
 			epi_ui::lifecycle::started(&cc.egui_ctx);
+			epi_ui::lifecycle::keep_on_screen(&cc.egui_ctx);
 			egui_extras::install_image_loaders(&cc.egui_ctx);
 			if let Some(t) = args.theme {
 				cc.egui_ctx.set_theme(t);

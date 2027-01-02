@@ -62,6 +62,7 @@ pub fn run(
 			let ctx = &cc.egui_ctx;
 			epi_ui::fonts::install_for_forms(ctx);
 			epi_ui::lifecycle::started(ctx);
+			epi_ui::lifecycle::keep_on_screen(ctx);
 			epi_ui::fonts::load_theme(ctx, theme);
 			come_when_called(ctx, &settings);
 			let wake = ctx.clone();
