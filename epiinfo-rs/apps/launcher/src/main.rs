@@ -204,6 +204,10 @@ impl App {
 	fn help_menu(&mut self, ui: &mut egui::Ui) {
 		ui.menu_button(tr("Help"), |ui| {
 			epi_ui::options::about_item(ui);
+			if ui.button(tr("Credits")).clicked() {
+				self.credits = true;
+				ui.close();
+			}
 			if let Some(said) = epi_ui::options::guide_items(ui) {
 				self.status = said;
 			}
@@ -248,9 +252,6 @@ impl App {
 		self.help_menu(ui);
 		if ui.button(tr("Options")).clicked() {
 			epi_ui::options::open_options(ui.ctx());
-		}
-		if ui.button(tr("Credits")).clicked() {
-			self.credits = !self.credits;
 		}
 	}
 

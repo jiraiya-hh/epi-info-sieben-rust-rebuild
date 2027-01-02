@@ -91,6 +91,25 @@ fn designer_start_makes_project_files_only() {
 	assert!(!texts.iter().any(server), "{texts:?}");
 }
 
+/// One way to add a field and one Preview; Demo project is for the first look.
+#[test]
+fn each_button_is_there_once() {
+	let mut app = App::new(None, None, None);
+	assert!(ui_texts(|ui| app.top_bar(ui)).contains(&"Demo project".into()));
+
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("once.db");
+	Project::create(&path, "Study").unwrap().add_form("Case").unwrap();
+	let mut app = App::new(Some(path.display().to_string()), Some("Case".into()), None);
+	assert!(!ui_texts(|ui| app.top_bar(ui)).contains(&"Demo project".into()));
+	app.mode = Mode::Design;
+	let texts = ui_texts(|ui| app.design_view(ui));
+	for (button, times) in [("+ Add field", 1), ("Preview", 1), ("Tabs", 0)] {
+		let n = texts.iter().filter(|t| *t == button).count();
+		assert_eq!(n, times, "{button}: {texts:?}");
+	}
+}
+
 #[test]
 fn switching_among_many_forms_restores_each_layout() {
 	let path = std::env::temp_dir().join(format!("sieben-forms-{}.db", std::process::id()));

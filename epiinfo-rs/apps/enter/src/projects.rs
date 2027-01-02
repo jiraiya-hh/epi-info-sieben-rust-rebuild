@@ -415,12 +415,6 @@ impl App {
 					None,
 				);
 			}
-			ui.add(egui::TextEdit::singleline(&mut self.import_from)
-				.hint_text("or type ~/Documents/old/Sample.mdb")
-				.desired_width(260.0));
-			if ui.button(tr("Import")).clicked() {
-				self.import_project();
-			}
 		});
 		if let Some(e) = &self.import_error {
 			ui.label(egui::RichText::new(e).color(ui.visuals().error_fg_color));
@@ -661,7 +655,6 @@ impl App {
 		self.designer.message = match setup {
 			Ok(()) => {
 				self.designer.arrange = false;
-				self.designer.show_preview = false;
 				let workbook = plan.sheet_count > 1;
 				self.designer.sheet = Some(plan);
 				if workbook {

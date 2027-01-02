@@ -700,10 +700,6 @@ impl App {
 				self.recoding = !self.recoding;
 			}
 			ui.separator();
-			if ui.button(tr("Open dashboard…")).on_hover_text(tr("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)")).clicked() {
-				let ctx = ui.ctx().clone();
-				self.leave(&ctx, Leaving::Open);
-			}
 			let hint = if self.named {
 				format!("Save to {} (it also runs in Analysis)", self.file)
 			} else {
@@ -714,6 +710,11 @@ impl App {
 				self.save(&ctx);
 			}
 			ui.menu_button(tr("More"), |ui| {
+				if ui.button(tr("Open dashboard…")).on_hover_text(tr("Open a saved dashboard (.pgm), or an Epi Info 7 one (.cvs7, .map7)")).clicked() {
+					let ctx = ui.ctx().clone();
+					self.leave(&ctx, Leaving::Open);
+					ui.close();
+				}
 				if ui.button(tr("Auto-arrange")).clicked() {
 					self.dash.reset_places();
 					ui.close();

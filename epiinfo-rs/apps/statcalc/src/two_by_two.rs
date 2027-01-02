@@ -119,9 +119,6 @@ impl TwoByTwoPanel {
 			{
 				self.fill_example();
 			}
-			if ui.button(tr("Stratified example")).clicked() {
-				self.fill_strata_example();
-			}
 			if ui.button(tr("Clear")).clicked() {
 				*self = Self { confidence: self.confidence, ..Default::default() };
 			}

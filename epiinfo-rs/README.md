@@ -49,6 +49,10 @@ From the full test on a Windows computer, and a smoother Form Designer.
 - **Bookmark** in Analysis asks for a name, such as "Final table", and lists the
   result first under History. History now says what each run did. Before, every
   run was called by its READ line.
+- **Fewer buttons.** What you seldom need moved one step in. Form Designer: Tabs
+  and the paper size are in Format. Analysis: Print Program and the program's
+  Clear are in More. Dashboard: Open dashboard… is in More. Start page: Credits
+  is in Help. Doubles are gone, and Demo project leaves once a project is open.
 - **Notes on dates** in the Dashboard and Maps wait behind their number, such as
   "7 notes". They took half of a small screen.
 - **Dark theme:** questions on a light group box can be read in the Form Designer.

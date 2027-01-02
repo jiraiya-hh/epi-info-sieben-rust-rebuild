@@ -66,7 +66,16 @@ pub(super) fn page_menu(response: &egui::Response, e: &mut Entry, d: &mut Design
 	}
 }
 
-/// The Format menu: alignment, page setup, grid, background and default fonts.
+/// The paper by name and the way it is turned, such as "A4 · Portrait".
+fn paper_name(form: &Form) -> String {
+	let paper =
+		PAPERS.iter().find(|(_, size)| *size == form.paper).map_or("Custom", |(n, _)| *n);
+	let turn = if form.landscape { "Landscape" } else { "Portrait" };
+	format!("{} · {}", tr(paper), tr(turn))
+}
+
+/// The Format menu: alignment, tab order, page setup, grid, background and
+/// default fonts.
 pub(super) fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	let mut align = None;
 	let current =
@@ -75,6 +84,7 @@ pub(super) fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id:
 			.find(|p| p.page_id == page_id)
 			.and_then(|p| p.background.clone());
 	let several = d.selected.len() > 1;
+	let paper = paper_name(&e.form);
 	ui.menu_button(tr("Format"), |ui| {
 		ui.menu_button(tr("Alignment"), |ui| {
 			for (label, how) in
@@ -86,6 +96,7 @@ pub(super) fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id:
 				}
 			}
 		});
+		ui.menu_button(tr("Tabs"), |ui| d.tabs.menu(ui));
 		let background = current
 			.unwrap_or(Background { layout: "None".into(), ..Default::default() });
 		let font = |input| Format::Font {
@@ -99,7 +110,11 @@ pub(super) fn format_menu(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id:
 			("Set Default Prompt Font…", font(false)),
 			("Set Default Input Font…", font(true)),
 		] {
-			if ui.button(tr(label)).clicked() {
+			let mut button = egui::Button::new(tr(label));
+			if matches!(open, Format::PageSetup) {
+				button = button.shortcut_text(&paper);
+			}
+			if ui.add(button).clicked() {
 				d.format = Some(open);
 				ui.close();
 			}

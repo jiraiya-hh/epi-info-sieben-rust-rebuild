@@ -32,11 +32,13 @@ impl App {
 			if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
 				self.open_project(None);
 			}
-			if ui.button(tr("Demo project"))
-				.on_hover_text(format!(
+			// for the first look; with a project open it is only in the way
+			if self.entry.is_none()
+				&& ui.button(tr("Demo project"))
+					.on_hover_text(format!(
 					"Make (or open) {DEMO}: a small outbreak form to try"
 				))
-				.clicked()
+					.clicked()
 			{
 				self.open_demo();
 			}

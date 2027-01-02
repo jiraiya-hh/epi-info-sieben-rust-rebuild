@@ -123,7 +123,6 @@ pub struct Designer {
 	pub panel: bool,
 	/// The small quick-add card at a right-clicked spot is open.
 	pub quick: bool,
-	pub show_preview: bool,
 	/// Only the page and its tools, on the whole screen.
 	pub full: bool,
 	pub new_position: Option<(i64, egui::Pos2)>,
@@ -157,8 +156,6 @@ pub struct Designer {
 	pub create_error: Option<String>,
 	/// A project file that already exists at the name typed (offer to open it).
 	pub existing: Option<String>,
-	/// What the preview holds (not saved anywhere).
-	pub preview: Vec<String>,
 	/// A permanent removal to confirm (the app asks).
 	pub ask: Option<Ask>,
 	/// The Templates list is open.
@@ -293,7 +290,6 @@ impl Default for Designer {
 			arrange: true,
 			panel: false,
 			quick: false,
-			show_preview: false,
 			full: false,
 			new_position: None,
 			snap: grid.1,
@@ -322,7 +318,6 @@ impl Default for Designer {
 			message: String::new(),
 			create_error: None,
 			existing: None,
-			preview: Vec::new(),
 			ask: None,
 			templates_open: false,
 			template_name: String::new(),

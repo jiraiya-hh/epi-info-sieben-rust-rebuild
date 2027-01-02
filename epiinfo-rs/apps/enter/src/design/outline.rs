@@ -165,13 +165,6 @@ pub fn outline(ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer) {
 	field_list(ui, e, d, &form);
 	ui.add_space(6.0);
 	ui.horizontal_wrapped(|ui| {
-		if ui.button(tr("+ Add field")).clicked() && leave(e, d) {
-			d.open(Draft::new_field());
-			d.arrange = true;
-			d.panel = true;
-			d.show_preview = false;
-			d.message = "New field: fill it in, then press Add to page".into();
-		}
 		ui.menu_button(tr("More fields"), |ui| {
 		if ui.button(tr("+ GPS location")).on_hover_text(tr("Two number fields, Latitude (−90 to 90) and Longitude (−180 to 180); in Enter a pasted location or map link fills both")).clicked() && leave(e, d) {
 			d.message = match form.pages.get(d.page) {

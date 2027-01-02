@@ -731,7 +731,7 @@ Keep the old program until you have done a full round of work in the new one.
 | A project (`.prj`, `.mdb`) to go on with | **Enter Data → Choose and import…** makes a copy to work in |
 | A project you only want to analyse | **Read data…** in Analysis opens it as it is |
 | A program (`.pgm`) | **Open program…**, then **Run all** |
-| A dashboard (`.cvs7`) or map (`.map7`) | **Open dashboard…** in the Dashboard |
+| A dashboard (`.cvs7`) or map (`.map7`) | **More → Open dashboard…** in the Dashboard |
 | A form template (`.xml`) | **Templates** in Create Forms |
 | A data package (`.edp7`) | **Share → Receive a data package (.edp7)…** in Enter |
 

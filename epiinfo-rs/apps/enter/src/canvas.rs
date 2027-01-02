@@ -810,8 +810,8 @@ fn free_spot(form: &Form, page_id: i64) -> Pos2 {
 	Pos2::new(x, (bottom + 16.0).min(page.bottom() - 40.0))
 }
 
-/// The designer's toolbar: add a field, format, page size, tab order, zoom,
-/// preview, undo and redo, and a hint about the selection.
+/// The designer's toolbar: add a field, format, zoom, full screen, preview,
+/// undo and redo, and a hint about the selection.
 fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 	ui.horizontal_wrapped(|ui| {
 		ui.heading(&e.form.pages[d.page].name);
@@ -826,17 +826,6 @@ fn toolbar(ui: &mut Ui, e: &mut Entry, d: &mut Designer, page_id: i64) {
 			d.panel = false;
 		}
 		format_menu(ui, e, d, page_id);
-		// the paper in plain sight (Format > Page Setup changes it)
-		let paper = PAPERS.iter().find(|(_, size)| *size == e.form.paper).map_or("Custom", |(n, _)| *n);
-		let turn = if e.form.landscape { "Landscape" } else { "Portrait" };
-		if ui
-			.button(format!("{} · {}", tr(paper), tr(turn)))
-			.on_hover_text(tr("Page size and orientation (Format > Page Setup)"))
-			.clicked()
-		{
-			d.format = Some(Format::PageSetup);
-		}
-		ui.menu_button(tr("Tabs"), |ui| d.tabs.menu(ui));
 		let now = ZOOMS.iter().find(|(_, v)| *v == d.zoom).map(|(n, _)| tr(n).to_string());
 		let now = now.unwrap_or_else(|| match d.zoom {
 			Zoom::Fixed(scale) => format!("{:.0}%", scale * 100.0),

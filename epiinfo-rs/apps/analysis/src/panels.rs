@@ -506,6 +506,19 @@ impl App {
 		}
 	}
 
+	fn print_program(&mut self) {
+		match program_print_page(&program_for_storage(&self.program), &self.path) {
+			Ok(page) => {
+				self.status = open_with_desktop(&page);
+				self.print_pages.push(page);
+			}
+			Err(e) => {
+				self.status =
+					format!("Could not prepare the program for printing: {e}")
+			}
+		}
+	}
+
 	/// The program's file and editing buttons.
 	pub(super) fn file_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
 		if ui.button(tr("Open program…"))
@@ -545,31 +558,6 @@ impl App {
 				self.save();
 			}
 		}
-		if ui.add_enabled(
-			!self.program.trim().is_empty(),
-			egui::Button::new(tr("Print Program")),
-		)
-		.on_hover_text(tr("Print the current editor text in your browser"))
-		.clicked()
-		{
-			match program_print_page(&program_for_storage(&self.program), &self.path) {
-				Ok(page) => {
-					self.status = open_with_desktop(&page);
-					self.print_pages.push(page);
-				}
-				Err(e) => {
-					self.status = format!(
-						"Could not prepare the program for printing: {e}"
-					)
-				}
-			}
-		}
-		if ui.add_enabled(!self.program.is_empty(), egui::Button::new(tr("Clear")))
-			.on_hover_text(tr("Empty the program (Undo brings it back)"))
-			.clicked()
-		{
-			self.clear_program();
-		}
 		ui.menu_button(tr("More"), |ui| {
 			if ui.button(tr("Save as…")).clicked() {
 				let name = epi_ui::files::file_name(&self.path, "analysis.pgm");
@@ -581,6 +569,21 @@ impl App {
 					epi_ui::files::PROGRAM,
 					Some(&name),
 				);
+			}
+			let some = !self.program.trim().is_empty();
+			if ui.add_enabled(some, egui::Button::new(tr("Print Program")))
+				.on_hover_text(tr("Print the current editor text in your browser"))
+				.clicked()
+			{
+				self.print_program();
+				ui.close();
+			}
+			if ui.add_enabled(!self.program.is_empty(), egui::Button::new(tr("Clear")))
+				.on_hover_text(tr("Empty the program (Undo brings it back)"))
+				.clicked()
+			{
+				self.clear_program();
+				ui.close();
 			}
 			ui.add(egui::TextEdit::singleline(&mut self.path)
 				.hint_text(tr("no file yet"))

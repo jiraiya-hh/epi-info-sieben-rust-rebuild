@@ -436,8 +436,8 @@ impl App {
 		}
 	}
 
-	/// The designer: the outline on the left, and the page, the field editor or the
-	/// preview beside it.
+	/// The designer: the outline on the left, and the page or the field editor
+	/// beside it.
 	fn design_view(&mut self, ui: &mut egui::Ui) {
 		if let Some(w) = self.designer.want_file.take() {
 			self.design_file_dialog(ui, w);
@@ -462,85 +462,41 @@ impl App {
 		}
 		// one side panel at a time: while Properties is open the page gets
 		// the outline's room (the canvas is where the work is)
-		let properties_open = d.panel && d.arrange && !d.show_preview;
+		let properties_open = d.panel && d.arrange;
 		egui::Panel::left("design-outline")
 			.resizable(true)
 			.default_size(250.0)
 			.show_collapsible(ui, &mut !(properties_open || d.full), |ui| {
 				ui.horizontal(|ui| {
-					if ui.selectable_label(
-						d.arrange && !d.show_preview,
-						tr("Page"),
-					)
-					.clicked() && design::leave(e, d)
+					if ui.selectable_label(d.arrange, tr("Page")).clicked()
+						&& design::leave(e, d)
 					{
 						d.arrange = true;
-						d.show_preview = false;
 					}
 					if ui.selectable_label(
-						(d.panel || !d.arrange) && !d.show_preview,
+						d.panel || !d.arrange,
 						tr("Properties"),
 					)
 					.clicked()
 					{
 						d.arrange = true;
 						d.panel = true;
-						d.show_preview = false;
-					}
-					if ui.selectable_label(d.show_preview, tr("Preview"))
-						.clicked() && design::leave(e, d)
-					{
-						d.show_preview = true;
 					}
 				});
 				egui::ScrollArea::vertical()
 					.show(ui, |ui| design::outline(ui, e, d));
 			});
-		if d.arrange && !d.show_preview {
+		if d.arrange {
 			if d.panel {
 				properties_panel(ui, e, d);
 			}
 			canvas::designer(ui, e, d);
 			return;
 		}
-		if d.preview.len() != e.form.fields.len() {
-			d.preview = vec![String::new(); e.form.fields.len()];
-		}
-		let preview = |ui: &mut egui::Ui, e: &mut Entry, d: &mut Designer| {
-			// the editor may have just added or removed a field
-			if d.preview.len() != e.form.fields.len() {
-				d.preview = vec![String::new(); e.form.fields.len()];
-			}
-			let page_id = e.form.pages.get(d.page).map(|p| p.page_id);
-			ui.label(egui::RichText::new("Preview").strong());
-			ui.label(egui::RichText::new(
-				"as it looks in Enter; typing here saves nothing",
-			)
-			.small()
-			.weak());
-			ui.separator();
-			let shown = model::shown_for(&e.form, &e.rules, &d.preview);
-			let calc = calculated(&e.form, &e.rules);
-			fields_grid(
-				ui,
-				"preview",
-				&e.form,
-				page_id,
-				&mut d.preview,
-				&Extra { shown: &shown, calc: &calc, ..Default::default() },
-			);
-		};
 		egui::CentralPanel::default().show(ui, |ui| {
-			egui::ScrollArea::both().id_salt(("design-panel", d.show_preview)).show(
-				ui,
-				|ui| {
-					if d.show_preview {
-						preview(ui, e, d);
-					} else {
-						design::editor(ui, e, d);
-					}
-				},
-			);
+			egui::ScrollArea::both()
+				.id_salt("design-panel")
+				.show(ui, |ui| design::editor(ui, e, d));
 		});
 	}
 }
@@ -863,7 +819,7 @@ impl App {
 			return false;
 		}
 		let page = self.mode == Mode::Design && self.entry.is_some();
-		if !page || !d.arrange || d.show_preview {
+		if !page || !d.arrange {
 			d.full = false;
 			ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
 		}
