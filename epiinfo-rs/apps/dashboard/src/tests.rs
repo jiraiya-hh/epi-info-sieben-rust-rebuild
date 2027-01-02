@@ -46,7 +46,7 @@ fn opening_a_map7_switches_save_to_a_neighbouring_pgm() {
 		)
 		.unwrap();
 	let app = App::new(Some(file.display().to_string()), None);
-	assert_eq!(app.file, file.with_extension("pgm").display().to_string());
+	assert_eq!(PathBuf::from(&app.file), file.with_extension("pgm"));
 	assert_eq!(app.dash.cards.len(), 1);
 	assert!(app.dash.cards[0].cluster);
 	assert!(!app.dash.cards[0].background);

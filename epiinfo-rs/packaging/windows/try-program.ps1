@@ -53,22 +53,28 @@ function Picture([string] $name) {
 	$image.Save("$pictures/$name.png")
 }
 
-# Start a tool and wait for its window.
+# Start a tool and wait for its window, and for what is drawn in it.
 function Open-Tool([string] $exe, [string[]] $words) {
 	$p = if ($words) { Start-Process $exe $words -PassThru } else { Start-Process $exe -PassThru }
-	foreach ($i in 1..60) {
+	foreach ($i in 1..120) {
 		Start-Sleep -Milliseconds 500
 		$p.Refresh()
 		if ($p.HasExited) { throw "it ended at once, code 0x$('{0:X8}' -f $p.ExitCode)" }
-		if ($p.MainWindowHandle -ne 0) { Start-Sleep 3; $p.Refresh(); return $p }
+		if ($p.MainWindowTitle -like "*Epi Info Sieben*" -and $p.Responding) {
+			$script:waited = $i / 2
+			Start-Sleep 3
+			$p.Refresh()
+			return $p
+		}
 	}
+	Picture "no-window"
 	Stop-Process $p
-	throw "no window after 30 seconds"
+	throw "no window after a minute"
 }
 
 function Close-Tool($p) {
 	[void] $p.CloseMainWindow()
-	if (-not $p.WaitForExit(10000)) { Stop-Process $p; throw "it did not close" }
+	if (-not $p.WaitForExit(10000)) { Picture "not-closed"; Stop-Process $p; throw "it did not close" }
 }
 
 "`n| | Check | What happened |`n|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
@@ -112,16 +118,14 @@ Check "300,000 records" {
 	Want $script:said "Yes 184000"
 	"$([Math]::Round($time.TotalSeconds, 2)) seconds"
 }
-Check "A folder with spaces and Burmese letters" {
-	$folder = New-Item -ItemType Directory "$work\စမ်းသပ် test"
-	Copy-Item EpiInfoSieben, oswego.csv $folder -Recurse
-	Want (& "$folder\EpiInfoSieben\epi.exe" freq "$folder\oswego.csv" ILL) "Yes 46"
-	$p = Open-Tool "$folder\EpiInfoSieben\EpiInfoSieben.exe" "epi-analysis"
-	Picture "burmese-folder"
-	Close-Tool $p
-}
 
 # --- the windows ----------------------------------------------------------
+Check "The first start" {
+	$p = Open-Tool $app
+	Picture "first-start"
+	Close-Tool $p
+	"window after $script:waited seconds"
+}
 Check "The start window is all above the taskbar" {
 	$p = Open-Tool $app
 	$box = New-Object Box
@@ -134,7 +138,7 @@ Check "The start window is all above the taskbar" {
 	if ($box.Bottom -gt $room.Bottom + 10 -or $box.Top -lt -10) { throw $where }
 	$where
 }
-Check "Each tool opens, with a title of its own" {
+Check "Each tool opens on the screen, with a title of its own" {
 	$tools = [ordered] @{
 		"enter" = "epi-enter"; "forms" = "epi-enter --design"; "analysis" = "epi-analysis"
 		"dashboard" = "epi-dashboard"; "maps" = "epi-dashboard --map"; "statcalc" = "epi-statcalc"
@@ -143,10 +147,24 @@ Check "Each tool opens, with a title of its own" {
 		$p = Open-Tool $app ($tools[$name] -split " ")
 		$p.MainWindowTitle
 		Picture $name
+		$box = New-Object Box
+		[void] [Win]::GetWindowRect($p.MainWindowHandle, [ref] $box)
 		Close-Tool $p
+		$room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+		if ($box.Bottom -gt $room.Bottom + 10 -or $box.Right -gt $room.Right + 10) {
+			throw "$name goes to $($box.Right), $($box.Bottom): room $($room.Width) x $($room.Bottom)"
+		}
 	}
 	if (@($titles | Sort-Object -Unique).Count -ne 6) { throw ($titles -join "; ") }
 	$titles -join "; "
+}
+Check "A folder with spaces and Burmese letters" {
+	$folder = New-Item -ItemType Directory "$work\စမ်းသပ် test"
+	Copy-Item EpiInfoSieben, oswego.csv $folder -Recurse
+	Want (& "$folder\EpiInfoSieben\epi.exe" freq "$folder\oswego.csv" ILL) "Yes 46"
+	$p = Open-Tool "$folder\EpiInfoSieben\EpiInfoSieben.exe" "epi-analysis"
+	Picture "burmese-folder"
+	Close-Tool $p
 }
 Check "Analysis runs a program and draws a graph" {
 	Set-Content oswego.pgm "READ {oswego.csv}`nTABLES VANILLA ILL`nGRAPH DATEONSET GRAPHTYPE=""Epi Curve"" INTERVAL=""1 Hours"""
@@ -175,6 +193,9 @@ Check "Nothing is written outside the program's folder" {
 
 # --- without Microsoft's C runtime, as on a fresh Windows -----------------
 $hidden = @()
+$path = $env:PATH
+# other programs on this computer bring a C runtime too
+$env:PATH = "$env:WINDIR\System32;$env:WINDIR"
 foreach ($dll in Get-ChildItem "$env:WINDIR\System32\vcruntime140*.dll", "$env:WINDIR\System32\msvcp140*.dll") {
 	takeown /f $dll.FullName | Out-Null
 	icacls $dll.FullName /grant "${env:USERNAME}:F" | Out-Null
@@ -200,6 +221,7 @@ Check "Without the C runtime the new one starts" {
 	Close-Tool $p
 	Want (& $epi freq oswego.csv ILL) "Yes 46"
 }
+$env:PATH = $path
 foreach ($dll in $hidden) { Rename-Item "$dll.hidden" (Split-Path $dll -Leaf) }
 
 if ($failed) { throw "$failed checks failed" }

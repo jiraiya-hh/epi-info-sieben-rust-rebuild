@@ -134,6 +134,7 @@ fn tab_order_changes_keyboard_navigation_without_moving_fields() {
 		let i = form.fields.iter().position(|f| f.def.name == name).unwrap();
 		assert!(ctx.memory(|m| m.has_focus(super::super::field_id(i))), "{name}");
 	}
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -161,6 +162,7 @@ fn empty_prompts_have_only_the_control_hit_area_and_preview_hover() {
 		assert!(!html.contains(&format!(">{name}<")));
 	}
 	assert!(!html.contains("<div class=\"prompt\""));
+	drop(project);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -224,6 +226,7 @@ fn long_label_wraps_in_its_box_and_grips_only_when_selected() {
 	d.selected = vec![age_id];
 	texts(&ctx, &mut e, &mut d);
 	assert!(grip(&ctx).is_some(), "grips on the selected field");
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -245,6 +248,7 @@ fn stored_field_size_survives_resize_and_reopening() {
 	let page = Rect::from_min_size(Pos2::ZERO, PAGE);
 	let position = Placement::read(page, saved.field("Town").unwrap()).unwrap();
 	assert_eq!(position.size, vec2(PAGE.x / 2.0, PAGE.y / 8.0));
+	drop(project);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -275,6 +279,7 @@ fn copy_paste_and_layout_history_reopen() {
 			Some(&expected)
 		);
 	}
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -287,6 +292,7 @@ fn a4_landscape_survives_reopening() {
 	project.set_paper(&mut form, *a4, true).unwrap();
 	let saved = Project::open(&path).unwrap().form("Cases").unwrap();
 	assert_eq!(page_size(&saved), vec2(a4.1 as f32, a4.0 as f32));
+	drop(project);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -664,6 +670,7 @@ fn canvas_arrows_use_page_pixels_and_undo_a_held_key_together() {
 	.textures_delta
 	.clear();
 	assert_eq!(e.form.field("Age"), Some(&field));
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -682,6 +689,7 @@ fn undo_and_redo_new_questions_from_both_add_paths() {
 		d.history.step(&mut e, true).unwrap();
 		assert_eq!(e.form.field(name), Some(&added));
 	}
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -705,6 +713,7 @@ fn undo_keeps_a_new_question_with_rules_or_data() {
 	assert!(d.history.step(&mut e, false).unwrap_err().to_string().contains("has data"));
 	assert_eq!(e.project.values_in(&e.form, ids(&e, &["Town"])[0]).unwrap(), 1);
 	assert!(d.history.redo.is_empty());
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -729,6 +738,7 @@ fn arrange_matches_first_box_and_refuses_overlap() {
 	arrange(&mut e, &mut d, page_id, Arrange::LineUp(true)).unwrap();
 	assert_eq!(d.message, "That arrangement would overlap fields.");
 	assert!(d.history.undo.is_empty());
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -806,6 +816,7 @@ fn band_selects_then_align_stack_and_same_width_undo() {
 	assert!((e.form.field("Sex").unwrap().def.width - 0.2).abs() < 1e-6);
 	let saved = Project::open(&path).unwrap().form("Cases").unwrap();
 	assert!((saved.field("Sex").unwrap().def.width - 0.2).abs() < 1e-6);
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -876,6 +887,7 @@ fn group_moves_its_fields_and_takes_in_a_dropped_one() {
 	d.history.step(&mut e, false).unwrap();
 	let g = e.form.fields.iter().find(|f| f.def.kind == FieldType::Group).unwrap();
 	assert_eq!(g.def.choices, vec!["Milk".to_string(), "Water".to_string()]);
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -893,6 +905,7 @@ fn unsuccessful_multi_field_paste_leaves_no_fields_or_undo_step() {
 	d.clipboard.pop();
 	paste(&mut e, &mut d, page, pos2(120.0, 150.0)).unwrap();
 	assert!(e.form.field("Age1").is_some());
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -922,6 +935,7 @@ fn undo_delete_restores_tab_order_and_earlier_layout_history_after_reload() {
 	assert_eq!(e.form.field("Middle"), Some(&moved));
 	d.history.step(&mut e, false).unwrap();
 	assert_eq!(e.form.field("Middle"), Some(&original));
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -969,6 +983,7 @@ fn a_long_question_wraps_beside_its_box() {
 		})
 		.unwrap();
 	assert!(size.x <= 0.3 * PAGE.x && size.y > 30.0, "{size:?}");
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -1014,6 +1029,7 @@ fn one_click_shows_the_question_in_open_properties() {
 	click(&mut e, &mut d, "Sex");
 	assert_eq!(d.draft.name, "Sex");
 	assert_eq!(d.selected, ids(&e, &["Sex"]));
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -1048,6 +1064,7 @@ fn duplicate_uses_unique_names_and_keeps_the_clipboard() {
 	assert_eq!(rules[0].field, "Age");
 	d.history.step(&mut e, false).unwrap();
 	assert!(e.form.field("Age2").is_none());
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -1087,6 +1104,7 @@ fn paste_several_keeps_layout_renames_group_and_undo_removes() {
 		(back.left, back.top, back.prompt_position),
 		(before.left, before.top, before.prompt_position)
 	);
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
@@ -1153,5 +1171,6 @@ fn background_fonts_and_label_align_round_trip() {
 	e.project.set_background(page_id, None).unwrap();
 	let form = Project::open(&path).unwrap().form("Cases").unwrap();
 	assert_eq!(form.pages[0].background, None);
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }

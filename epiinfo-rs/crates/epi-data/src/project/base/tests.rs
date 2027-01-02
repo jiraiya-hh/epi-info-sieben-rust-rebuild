@@ -135,6 +135,7 @@ fn base_copy_rolls_back_if_a_grid_answer_would_be_left_out() {
 	let Err(error) = made else { panic!("base creation should fail") };
 	assert!(error.to_string().contains("Cases.Visits.OldDose"));
 	assert!(!dest.exists());
+	drop(source);
 	std::fs::remove_dir_all(dir).unwrap();
 }
 

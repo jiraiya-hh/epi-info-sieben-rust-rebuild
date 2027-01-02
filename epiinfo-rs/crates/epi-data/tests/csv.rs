@@ -80,7 +80,7 @@ fn resolve_written_paths() {
 	assert_eq!(epi_data::resolve(base, " \"/data/a b.csv\" "), PathBuf::from("/data/a b.csv"));
 	assert_eq!(epi_data::resolve(base, "file:///data/x.mdb"), PathBuf::from("/data/x.mdb"));
 	assert_eq!(epi_data::resolve(base, "sub\\x.csv"), PathBuf::from("/work/project/sub/x.csv"));
-	let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+	let home = epi_data::home().unwrap();
 	assert_eq!(epi_data::resolve(base, "~/x.csv"), home.join("x.csv"));
 }
 

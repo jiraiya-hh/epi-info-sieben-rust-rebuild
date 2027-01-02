@@ -339,6 +339,7 @@ mod tests {
 				|| html.contains("left:78px;top:102px"),
 			"{html}"
 		);
+		drop(project);
 		std::fs::remove_file(path).unwrap();
 	}
 }

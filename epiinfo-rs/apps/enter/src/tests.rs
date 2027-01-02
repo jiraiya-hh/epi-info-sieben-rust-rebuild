@@ -640,7 +640,7 @@ fn create_explains_and_leaves_nothing_half_made() {
 	let mut again = App::new(None, None, None);
 	again.create_project(&p.display().to_string(), "Cases");
 	assert!(again.designer.create_error.as_deref().unwrap().contains("already exists"));
-	assert_eq!(again.designer.existing.as_deref(), Some(p.display().to_string().as_str()));
+	assert_eq!(again.designer.existing.map(PathBuf::from), Some(p));
 }
 
 #[test]
@@ -977,6 +977,7 @@ fn positioned_fields_keep_date_and_calculation_notes_off_the_page() {
 	assert!(notes.pos.y - notes_box.top() < 8.0, "multiline stays at the top");
 	let age = ctx.read_response(field_id(1)).unwrap();
 	assert!(age.rect.width() < 45.0, "{:?}", age.rect);
+	drop(project);
 	std::fs::remove_file(file).unwrap();
 }
 

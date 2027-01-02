@@ -1,0 +1,3 @@
+# Git on Windows would otherwise change line ends, and the tests compare files
+# byte for byte.
+* -text

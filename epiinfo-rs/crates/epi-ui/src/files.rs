@@ -318,7 +318,7 @@ mod tests {
 		let f = tmp.join("x.csv");
 		assert_eq!(start_dir(&f.display().to_string()), tmp);
 		assert_eq!(start_dir(&format!("{{{}}}", f.display())), tmp);
-		let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+		let home = epi_data::home().unwrap();
 		let s = start_dir("");
 		assert!(s == home.join("Documents/EpiInfo") || s == home);
 		assert_eq!(file_name("~/a/b/report.pgm", "x.pgm"), "report.pgm");

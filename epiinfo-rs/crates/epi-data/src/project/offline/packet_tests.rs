@@ -42,9 +42,10 @@ pub(super) fn answer(project: &Project, form: &str, id: &str) -> String {
 }
 
 pub(super) fn file(copy: &Project) -> Vec<u8> {
-	let to = tempfile::NamedTempFile::new().unwrap();
-	copy.make_records_file(to.path()).unwrap().expect("something to send");
-	std::fs::read(to.path()).unwrap()
+	// a name only: Windows replaces no file that is still open
+	let to = tempfile::NamedTempFile::new().unwrap().into_temp_path();
+	copy.make_records_file(&to).unwrap().expect("something to send");
+	std::fs::read(&to).unwrap()
 }
 
 fn open(base: &Project, file: &[u8]) -> Result<RecordsFile, DataError> {

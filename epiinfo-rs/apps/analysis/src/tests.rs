@@ -229,7 +229,7 @@ fn output_file_names() {
 	};
 	assert_eq!(file("report"), PathBuf::from("/work/report.html"));
 	assert_eq!(file("out/Oswego.HTML"), PathBuf::from("/work/out/Oswego.HTML"));
-	let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+	let home = epi_data::home().unwrap();
 	assert_eq!(file("~/Documents/EpiInfo/a"), home.join("Documents/EpiInfo/a.html"));
 }
 

@@ -502,6 +502,7 @@ fn command_buttons_run_their_click_code_and_colour_groups() {
 	assert_eq!(get(&e, "Diag"), "--");
 	e.cc_run(&Scope::Field("NextPage".into()), When::Click);
 	assert_eq!(e.cc_out.goto.as_deref(), Some("2"));
+	drop(e);
 	std::fs::remove_file(path).unwrap();
 }
 
