@@ -802,6 +802,11 @@ impl Session {
 		)
 	}
 
+	/// CMD keeps its commands for the session; CALL runs them.
+	fn cmd_command(&mut self, name: &str, body: &[Located]) {
+		self.commands.insert(name.to_ascii_uppercase(), Arc::from(body));
+	}
+
 	fn cmd_call(&mut self, line: usize, name: &str) -> Result<(), RunError> {
 		let key = name.to_ascii_uppercase();
 		let fail = |message| RunError { line, message };
@@ -845,16 +850,10 @@ impl Session {
 			Read { path, what, heading, .. } => {
 				self.cmd_read(line, path, what, *heading)?
 			}
-			Command { name, body } => {
-				self.commands.insert(
-					name.to_ascii_uppercase(),
-					Arc::from(body.as_slice()),
-				);
-			}
+			Command { name, body } => self.cmd_command(name, body),
 			Call(name) => self.cmd_call(line, name)?,
 			ReadStack(spec) => self.cmd_read_stack(line, spec)?,
-			Select(None) => self.cancel_select(),
-			Select(Some(e)) => self.cmd_select(line, e)?,
+			Select(e) => self.cmd_select(line, e.as_ref())?,
 			Execute(launch) => self.cmd_execute(line, launch)?,
 			PrintOut(path) => self.cmd_print(line, path.as_deref())?,
 			Beep => self.cmd_beep(),
@@ -1053,7 +1052,11 @@ impl Session {
 		self.say("\n  SORT cancelled: records in their original order\n");
 	}
 
-	fn cmd_select(&mut self, line: usize, e: &Expr) -> Result<(), RunError> {
+	fn cmd_select(&mut self, line: usize, e: Option<&Expr>) -> Result<(), RunError> {
+		let Some(e) = e else {
+			self.cancel_select();
+			return Ok(());
+		};
 		let fail = |message: String| RunError { line, message };
 		let d = self.data(line)?;
 		let mut sel = self.selection();

@@ -931,6 +931,22 @@ impl Parser {
 		Ok(Stmt::Command { name, body })
 	}
 
+	/// SELECT with a condition, or alone to bring all records back.
+	fn parse_select(&mut self) -> Result<Stmt, ParseError> {
+		let e = if self.at_eol() { None } else { Some(self.expr()?) };
+		if matches!(e, Some(Expr::Var(_)))
+			&& matches!(self.peek().map(|t| &t.tok), Some(Tok::Ident(_)))
+			&& !self.is_kw("ELSE")
+			&& !self.is_kw("END")
+		{
+			return Err(self.err(
+				r#"SELECT needs a condition, such as SELECT SEX = "Female". To show variables, use LIST."#,
+			));
+		}
+		self.end_line()?;
+		Ok(Stmt::Select(e))
+	}
+
 	/// One command, by its first word. Commands this program does not run are read
 	/// to the end of the line and reported when they are reached.
 	fn statement(&mut self) -> Result<Stmt, ParseError> {
@@ -984,21 +1000,7 @@ impl Parser {
 				self.merge_relate(line, cmd.eq_ignore_ascii_case("MERGE"))
 			}
 			"READ" => self.parse_read(line),
-			"SELECT" => {
-				let e = if self.at_eol() { None } else { Some(self.expr()?) };
-				if matches!(e, Some(Expr::Var(_)))
-					&& matches!(
-						self.peek().map(|t| &t.tok),
-						Some(Tok::Ident(_))
-					) && !self.is_kw("ELSE") && !self.is_kw("END")
-				{
-					return Err(self.err(
-						r#"SELECT needs a condition, such as SELECT SEX = "Female". To show variables, use LIST."#,
-					));
-				}
-				self.end_line()?;
-				Ok(Stmt::Select(e))
-			}
+			"SELECT" => self.parse_select(),
 			"CANCEL" if self.is_kw("SELECT") => {
 				self.pos += 1;
 				self.end_line()?;
