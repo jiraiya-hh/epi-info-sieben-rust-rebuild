@@ -1,0 +1,55 @@
+name: windows
+
+# We have no Windows computer. GitHub's runs all the tests here, and tries the
+# finished download as a person would: start it, look at it, close it.
+
+on:
+  push:
+    branches: [rust-rebuild, "feature/**"]
+    paths:
+      - "epiinfo-rs/apps/**"
+      - "epiinfo-rs/crates/**"
+      - "epiinfo-rs/Cargo.*"
+      - "epiinfo-rs/.cargo/**"
+      - "epiinfo-rs/packaging/windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run: { working-directory: epiinfo-rs }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: epiinfo-rs, key: windows-tests }
+      - run: cargo test --workspace --no-fail-fast
+
+  # The zip of the newest good build of this branch (workflow epiinfo-rs).
+  try:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: get the programs
+        shell: pwsh
+        run: |
+          $run = gh run list --workflow epiinfo-rs.yml --branch $env:GITHUB_REF_NAME --status success --limit 1 --json databaseId,headSha | ConvertFrom-Json
+          "Trying the build of $($run.headSha)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          gh run download $run.databaseId --name EpiInfoSieben-windows --dir new
+          gh release download v0.12.1 --pattern "*windows-portable.zip" --dir old
+      - name: try them
+        shell: pwsh
+        run: epiinfo-rs/packaging/windows/try-program.ps1 (Get-Item new/*.zip) (Get-Item old/*.zip)
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-pictures
+          path: pictures/
