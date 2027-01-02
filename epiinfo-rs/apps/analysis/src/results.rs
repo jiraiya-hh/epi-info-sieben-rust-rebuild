@@ -332,19 +332,7 @@ impl App {
 				.max_height(320.0)
 				.show(ui, |ui| self.history_items(ui));
 		});
-		if let Some(id) = self.viewed_output().2.map(|run| run.id) {
-			let marked = self.bookmarks.contains(&id);
-			if ui.add(egui::Button::new(tr("Bookmark")).selected(marked))
-				.on_hover_text(if marked {
-					"Remove the bookmark"
-				} else {
-					"Bookmark this output: it stays at the top of History"
-				})
-				.clicked() && !self.bookmarks.remove(&id)
-			{
-				self.bookmarks.insert(id);
-			}
-		}
+		self.bookmark_button(ui);
 		self.jump_menu(ui);
 		if self.viewed_output().0.iter().any(|b| matches!(b, Block::Graph(_))) {
 			graph_size_menu(ui);
@@ -353,6 +341,63 @@ impl App {
 			self.output_actions(ui);
 		}
 		self.saved_page(ui);
+	}
+
+	/// Bookmark marks the result shown and asks what to call it; History then
+	/// lists it first, under that name (Epi Info 7's Bookmark).
+	fn bookmark_button(&mut self, ui: &mut egui::Ui) {
+		let Some((id, did)) = self.viewed_output().2.map(|run| (run.id, run.did.clone()))
+		else {
+			return;
+		};
+		let marked = self.bookmarks.get(&id);
+		let hint = match marked {
+			Some(name) => tr("Bookmarked as {name}").replace("{name}", name),
+			None => {
+				tr("Give this result a name, to find it again under History").into()
+			}
+		};
+		let button = egui::Button::new(tr("Bookmark")).selected(marked.is_some());
+		let button = ui.add(button).on_hover_text(hint);
+		if button.clicked() {
+			self.bookmarks.entry(id).or_insert_with(|| did.clone());
+		}
+		egui::Popup::from_toggle_button_response(&button)
+			.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+			.show(|ui| self.bookmark_name(ui, id, &did, button.clicked()));
+	}
+
+	/// The box for a bookmark's name. `opened`: it has just been opened.
+	fn bookmark_name(&mut self, ui: &mut egui::Ui, id: u64, did: &str, opened: bool) {
+		let Some(name) = self.bookmarks.get_mut(&id) else { return };
+		ui.label(tr("Name of this result"));
+		let mut text = egui::TextEdit::singleline(name).desired_width(280.0).show(ui);
+		if opened {
+			// the whole name is chosen, so typing replaces it
+			use egui::text::{CCursor, CCursorRange};
+			let end = CCursor::new(name.chars().count());
+			text.state
+				.cursor
+				.set_char_range(Some(CCursorRange::two(CCursor::default(), end)));
+			text.state.store(ui.ctx(), text.response.id);
+			text.response.request_focus();
+		}
+		let left = text.response.lost_focus();
+		if left && name.trim().is_empty() {
+			*name = did.into();
+		}
+		let note = tr("It stands first under History until you close Analysis.");
+		ui.label(egui::RichText::new(note).small().weak());
+		ui.horizontal(|ui| {
+			let enter = left && ui.input(|i| i.key_pressed(egui::Key::Enter));
+			if ui.button(tr("Done")).clicked() || enter {
+				ui.close();
+			}
+			if ui.button(tr("Remove")).clicked() {
+				self.bookmarks.remove(&id);
+				ui.close();
+			}
+		});
 	}
 
 	/// "Jump to" one command's result, when there are several.
@@ -445,16 +490,22 @@ impl App {
 		}
 		// bookmarked first, then newest first
 		let mut runs: Vec<_> = runs.rev().collect();
-		runs.sort_by_key(|(_, run)| !self.bookmarks.contains(&run.id));
+		runs.sort_by_key(|(_, run)| !self.bookmarks.contains_key(&run.id));
+		let marked = self.bookmarks.len();
 		let mut chosen = None;
-		for (index, run) in runs {
-			let mark =
-				if self.bookmarks.contains(&run.id) { "Bookmarked: " } else { "" };
-			if ui.selectable_label(
-				index == self.viewed_run,
-				format!("{mark}{}", run.title()),
-			)
-			.clicked()
+		for (n, (index, run)) in runs.into_iter().enumerate() {
+			let name =
+				self.bookmarks.get(&run.id).filter(|name| !name.trim().is_empty());
+			if n == marked && n > 0 {
+				ui.separator();
+			}
+			let text = match name {
+				Some(name) => egui::RichText::new(name).strong(),
+				None => run.title().into(),
+			};
+			if ui.selectable_label(index == self.viewed_run, text)
+				.on_hover_text(run.title())
+				.clicked()
 			{
 				chosen = Some(index);
 			}

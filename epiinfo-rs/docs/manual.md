@@ -679,6 +679,10 @@ What should the team do next? Lead with the decision. Give counts and rates, the
 Show who was in each group. In Oswego, **Statistics → Table 1** or `TABLE1 AGE SEX BY ILL`
 describes those who fell ill and those who stayed well.
 
+After many runs, **Bookmark** helps you find the good one again. Click it above Output and type a
+name, such as *Final table*. The result then stands first under **History** until you close
+Analysis. A bookmark keeps the result, not the commands.
+
 Click **Save report…** above Output. Give a title and your name. Choose **Word** to finish the document
 or **Web page** for one file to send or print.
 

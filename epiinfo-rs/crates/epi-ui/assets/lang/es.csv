@@ -1716,3 +1716,8 @@ Go to where most of the cases are,Ir a donde está la mayoría de los casos,revi
 {n} notes,{n} notas,review
 How dates and letters in this file were read,Cómo se leyeron las fechas y letras de este archivo,review
 {n} cases outside this view,{n} casos fuera de esta vista,review
+"Give this result a name, to find it again under History",Póngale un nombre a este resultado para encontrarlo en Historial,review
+Bookmarked as {name},Marcado como {name},review
+Name of this result,Nombre de este resultado,review
+It stands first under History until you close Analysis.,Aparece primero en Historial hasta que cierre Análisis.,review
+ and {n} more, y {n} más,review

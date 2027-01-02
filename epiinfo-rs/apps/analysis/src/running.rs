@@ -80,7 +80,7 @@ impl App {
 		self.latest_run = Some(RunInfo {
 			id: self.run_id,
 			started: epi_data::DateTime::local_now(),
-			first_command: first_command(src, program.as_deref().unwrap_or_default()),
+			did: what_it_did(src, program.as_deref().unwrap_or_default()),
 			source: program_for_storage(src),
 		});
 		match program {
@@ -426,15 +426,31 @@ fn failed_command(
 	(start, command.end_line)
 }
 
-/// How a run is named in History: its first command, as written.
-fn first_command(src: &str, program: &[epi_analysis::program::Located]) -> String {
-	program.first()
-		.and_then(|command| src.lines().nth(command.line.saturating_sub(1)))
-		.or_else(|| src.lines().find(|line| !line.trim().is_empty()))
-		.map_or_else(
-			|| "Empty program".into(),
-			|line| program_for_storage(line).trim().chars().take(100).collect(),
-		)
+/// What a run did, to know it again in History: its commands without READ,
+/// which most runs begin with. A run that only reads is named by that.
+pub(super) fn what_it_did(src: &str, program: &[epi_analysis::program::Located]) -> String {
+	use epi_analysis::program::Stmt;
+	/// So many commands are named; more become a number.
+	const NAMED: usize = 2;
+	// a name is shown on the screen, so no password of a database in it
+	let short = |line: &str| -> String {
+		program_for_storage(line).trim().chars().take(60).collect()
+	};
+	let line = |cmd: &epi_analysis::program::Located| {
+		short(src.lines().nth(cmd.line.saturating_sub(1)).unwrap_or_default())
+	};
+	let reads = |s: &Stmt| matches!(s, Stmt::Read { .. } | Stmt::ReadStack(_));
+	let did: Vec<String> = program.iter().filter(|c| !reads(&c.stmt)).map(line).collect();
+	if did.is_empty() {
+		let written = || src.lines().find(|line| !line.trim().is_empty()).map(short);
+		let first = program.first().map(line).or_else(written);
+		return first.unwrap_or_else(|| "Empty program".into());
+	}
+	let mut text = did[..did.len().min(NAMED)].join(", ");
+	if did.len() > NAMED {
+		text += &tr(" and {n} more").replace("{n}", &(did.len() - NAMED).to_string());
+	}
+	text
 }
 
 /// The first line (from 1) where `new` differs from `old`; `None` when

@@ -46,6 +46,9 @@ From the full test on a Windows computer, and a smoother Form Designer.
 - **On a touchpad** two fingers move the map and a pinch zooms it. Pinching now
   works on Linux too, in maps and in the Form Designer. The arrow keys move the
   map as well.
+- **Bookmark** in Analysis asks for a name, such as "Final table", and lists the
+  result first under History. History now says what each run did. Before, every
+  run was called by its READ line.
 - **Notes on dates** in the Dashboard and Maps wait behind their number, such as
   "7 notes". They took half of a small screen.
 - **Dark theme:** questions on a light group box can be read in the Form Designer.

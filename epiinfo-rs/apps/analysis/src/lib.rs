@@ -263,14 +263,15 @@ struct RunInfo {
 	id: u64,
 	/// When the run started, in the computer's local time.
 	started: epi_data::DateTime,
-	first_command: String,
+	/// Its commands in short, such as `FREQ ILL, TABLES VANILLA ILL`.
+	did: String,
 	source: String,
 }
 
 impl RunInfo {
 	fn title(&self) -> String {
 		let (h, m, s) = self.started.time();
-		format!("{} {h:02}:{m:02}:{s:02}  ·  {}", self.started.date(), self.first_command)
+		format!("{} {h:02}:{m:02}:{s:02}  ·  {}", self.started.date(), self.did)
 	}
 }
 
@@ -304,8 +305,9 @@ struct App {
 	history: Vec<PastOutput>,
 	history_example: bool,
 	viewed_run: usize,
-	/// Runs marked to come back to (their ids), listed first in History.
-	bookmarks: std::collections::BTreeSet<u64>,
+	/// Results to come back to: the run's id and the name given to it. They
+	/// are listed first in History.
+	bookmarks: std::collections::BTreeMap<u64, String>,
 	/// The program as Run all last ran it, to find what is new in it.
 	last_full_run: Option<String>,
 	/// A block of the viewed run to scroll to: a new result, or the one

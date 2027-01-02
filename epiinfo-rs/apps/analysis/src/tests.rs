@@ -80,7 +80,7 @@ fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
 	let (blocks, _, run) = app.viewed_output();
 	assert!(matches!(blocks, [Block::Heading(h), Block::Typeout { plain, .. }]
 				if h == "TYPEOUT \"First report\"" && plain.contains("First report")));
-	assert_eq!(run.unwrap().first_command, "TYPEOUT \"First report\"");
+	assert_eq!(run.unwrap().did, "TYPEOUT \"First report\"");
 	app.run_history_example("TYPEOUT \"Third report\"");
 	assert_eq!(app.viewed_run, 2);
 	assert_eq!(app.history[1].run.source, "TYPEOUT \"Second report\"");
@@ -98,6 +98,76 @@ fn output_header_draws_a_bookmark_label() {
 		matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == "Bookmark")
 	}));
 	out.textures_delta.clear();
+}
+
+#[test]
+fn a_run_is_named_by_what_it_did_and_never_shows_a_password() {
+	let name = |src: &str| {
+		let program = epi_analysis::program::parse(src);
+		crate::running::what_it_did(src, program.as_deref().unwrap_or_default())
+	};
+	assert_eq!(name("READ {a.csv}\nFREQ ILL"), "FREQ ILL");
+	assert_eq!(name("READ {a.csv}"), "READ {a.csv}");
+	assert_eq!(name(""), "Empty program");
+	let read = "READ {postgres://ana:secret@host/db}:cases";
+	for src in [read.to_string(), format!("FREQ ILL\n{}", read.replace("READ", "MERGE"))] {
+		assert!(!name(&src).contains("secret"), "{}", name(&src));
+	}
+}
+
+/// Every text drawn.
+fn texts(out: &egui::FullOutput) -> Vec<String> {
+	out.shapes
+		.iter()
+		.filter_map(|s| match &s.shape {
+			egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+			_ => None,
+		})
+		.collect()
+}
+
+#[test]
+fn a_bookmark_has_a_name_and_stands_first_in_history() {
+	let mut app = App::new(None, None);
+	app.run_history_example("TYPEOUT \"First\"\nTYPEOUT \"b\"\nTYPEOUT \"c\"");
+	app.run_history_example("TYPEOUT \"Second\"");
+	assert_eq!(app.history[0].run.did, "TYPEOUT \"First\", TYPEOUT \"b\" and 1 more");
+	app.viewed_run = 0;
+	let ctx = egui::Context::default();
+	epi_ui::fonts::install(&ctx);
+	let frame = |app: &mut App, events: Vec<egui::Event>| {
+		let input = egui::RawInput { events, ..Default::default() };
+		let mut out = ctx.run_ui(input, |ui| {
+			ui.horizontal(|ui| app.output_header(ui));
+		});
+		out.textures_delta.clear();
+		out
+	};
+	let out = frame(&mut app, vec![]);
+	let at = out.shapes.iter().find_map(|s| match &s.shape {
+		egui::Shape::Text(t) if t.galley.text() == "Bookmark" => {
+			Some(t.visual_bounding_rect().center())
+		}
+		_ => None,
+	});
+	let click = |pressed| egui::Event::PointerButton {
+		pos: at.unwrap(),
+		button: egui::PointerButton::Primary,
+		pressed,
+		modifiers: Default::default(),
+	};
+	frame(&mut app, vec![egui::Event::PointerMoved(at.unwrap()), click(true)]);
+	frame(&mut app, vec![click(false)]);
+	frame(&mut app, vec![]);
+	// typing replaces the name offered
+	frame(&mut app, vec![egui::Event::Text("Final table".into())]);
+	assert_eq!(app.bookmarks.values().collect::<Vec<_>>(), ["Final table"]);
+
+	let mut out = ctx.run_ui(Default::default(), |ui| app.history_items(ui));
+	out.textures_delta.clear();
+	let listed = texts(&out);
+	assert_eq!(listed[0], "Final table", "{listed:?}");
+	assert!(listed[1].ends_with("TYPEOUT \"Second\""), "{listed:?}");
 }
 
 #[test]
