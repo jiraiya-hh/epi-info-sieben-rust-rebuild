@@ -91,14 +91,11 @@ there, so it becomes a conflict with `parent_missing`. Once the parent is back,
 the next send takes it in. The fingerprint covers the family. For one form alone
 it is as before, because clinics hold copies: a test pins it.
 
-**From any network (26 December 2026, on trial).** `apps/enter/src/clinic_line.rs`
-opens an iroh line from the clinic's Enter to the base's, as EpiInfoSieben Link does for
-phones. The base leads each connection to its own PostgreSQL on 127.0.0.1, but
-first reads PostgreSQL's opening message: only the clinic login and the shared
-database pass. Enter does not receive where `pg_hba.conf` says `trust`. The
-clinic file holds the base's public key (`SiebenOfflineLine`).
+**From another network.** Version 0.7.1 had a line over the internet for this, on
+trial. It was taken out in 0.8.0: a computer far away sends a locked file
+([steps](sending-records.md)).
 
-**Without a server.** The base can be a plain project file. Its Enter answers
+**Without a server.** On the same Wi-Fi the base can be a plain project file. Its Enter answers
 questions over an encrypted iroh line (`apps/enter/src/computers`): which forms
 there are, a copy of one, what a send would do, and the send itself. The rules
 are the ones above; `crates/epi-data/src/project/offline/line.rs` asks and

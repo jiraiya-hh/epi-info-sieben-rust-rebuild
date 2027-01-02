@@ -402,8 +402,6 @@ Also:
 - The code follows one style throughout, with no warnings from Rust's
   checker.
 
-Earlier releases: [docs/release-notes.md](release-notes.md).
-
 ## Release notes for 0.1.9
 
 - Opens Epi Info 7 projects as they are: `.prj` project files and Access 2007 `.accdb` as well as `.mdb`. CDC's own sample programs run from start to end.

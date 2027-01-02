@@ -9,6 +9,7 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `RELATE` | `dplyr::left_join()` / `dplyr::inner_join()` | Add lookup fields by key. Use `MATCHING` to keep only matches. |
 | `RELATE … UNIQUE` | `dplyr::left_join(relationship = "many-to-one")` | Stop if any lookup key repeats, even a key that has no match. |
 | `MERGE` | `dplyr::rows_upsert()` / `rows_update()` / `rows_insert()` | Update or add records by key. `APPEND` skips keys already present. |
+| **View data** (a button, not a command) | `View()` | Opens the records in the browser to sort, filter and search. |
 | **Clean and reshape data** | | |
 | `CLEANNAMES` | `janitor::clean_names()` | Standardises the variable names and lists the changes. `STYLE=PASCAL` writes PatientLastName. |
 | `READ {f.xlsx} HEADER=5` | `readxl::read_excel("f.xlsx", skip = 4)` | Headings in row 5; the rows above are left out. |
@@ -28,7 +29,6 @@ Use this table to find the Classic Analysis command for a task you do in R.
 | `RESHAPE LONG` / `RESHAPE WIDE` | `tidyr::pivot_longer()` / `tidyr::pivot_wider()` | Move repeat measurements between rows and columns. |
 | `ROUND()` | `janitor::round_half_up()` | Round numbers to a chosen number of decimal places. |
 | **Work with text** | | |
-| **View data** (a button, not a command) | `View()` | Opens the records in the browser to sort, filter and search. |
 | `REPLACE(x, "a", "b")` | `stringr::str_replace_all(x, fixed("a"), "b")` | Changes every "a" in the text. |
 | `TRIM()` | `stringr::str_squish()` | Remove spaces at both ends and repeated spaces inside. |
 | **Work with dates** | | |

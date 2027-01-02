@@ -1,5 +1,9 @@
 # AnthStat design
 
+> **Kept as a record.** This is the design of 2 December 2026, built since.
+> In the program: StatCalc → **Nutritional anthropometry**, the nutrition form,
+> and the Dashboard's growth chart.
+
 Epi Info Sieben is an independent Rust rebuild. CDC has not made, reviewed or endorsed it.
 
 Start with one visit and three WHO child growth scores. The WHO 2006, WHO 2007 and CDC 2000 tables ship inside the download, unmodified, each with its own notice (see below). Everything works offline. A saved calculation names its reference and version.

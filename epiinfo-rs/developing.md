@@ -10,8 +10,8 @@ this way is in [how-we-work.md](how-we-work.md).
 
 ## What is where
 
-`epiinfo-rs/` is a Cargo workspace: about 115,000 lines of Rust and 850
-tests (December 2026). CDC's original C# and VB.NET are beside it in `cdc-epi-info-7/`,
+`epiinfo-rs/` is a Cargo workspace: about 130,000 lines of Rust and 1,040
+tests (January 2027). CDC's original C# and VB.NET are beside it in `cdc-epi-info-7/`,
 unchanged, as the specification.
 
 **Libraries** (`crates/`)
@@ -23,6 +23,7 @@ unchanged, as the specification.
 | `epi-analysis` | The Analysis language and every command | `Epi.Core.Interpreter`, `Epi.Analysis.Statistics` |
 | `epi-graph` | Charts and maps as SVG | Analysis and Dashboard graphs |
 | `epi-map` | Boundary files, projection, street tiles | Epi Info Maps |
+| `epi-phone` | What Enter and the phone app share: the locked file and HTTP | — |
 | `epi-ui` | Fonts, display settings, the file window, portable mode | — |
 
 **Applications** (`apps/`)
@@ -32,7 +33,7 @@ opens in a separate process. `epi` is the command-line program.
 
 | Command and crate | What it is |
 |---|---|
-| `epi-info` (`launcher`) | The start window: a button per tool, recent projects, Help |
+| `epi-info` (`launcher`) | The start window: a button per tool, and Help |
 | `epi-info epi-enter` (`enter`) | Enter, with the Form Designer built in |
 | `epi-info epi-analysis` (`analysis`) | Classic Analysis |
 | `epi-info epi-dashboard` (`dashboard`) | The Dashboard |
@@ -41,7 +42,9 @@ opens in a separate process. `epi` is the command-line program.
 
 The windows use [egui](https://github.com/emilk/egui). Other folders:
 `oracle/` (the CDC and R checks), `benchmarks/` (speed), `packaging/` (the
-downloads), `docs/`, and `../.github/workflows/epiinfo-rs.yml` (the builds).
+downloads), `phone-helper/` (the Rust part of the phone app) and `docs/`. In
+`../.github/workflows/`, `epiinfo-rs.yml` tests and builds, and `windows.yml`
+runs the tests on Windows and opens the finished program there.
 
 Use Rust for shared logic. If a feature needs another language, prefer a
 maintained open-source Go or Python library that runs offline on all three
@@ -194,7 +197,7 @@ cargo clippy --workspace --all-targets   # must print no warnings
 cargo test
 ```
 
-GitHub checks the first two on every push (the `style` job). A few
+GitHub checks all three on every push to `rust-rebuild`. A few
 functions carry an explicit `#[allow]` with a reason; index loops are
 allowed where they follow a matrix formula. On Ubuntu the tools are the
 `rustfmt-1.97` and `rust-1.97-clippy` packages; run clippy with
@@ -222,10 +225,13 @@ version, and the last full release stays "Latest".
 
 1. Bump the version in `Cargo.toml` (and `Cargo.lock`).
 2. Turn the README's draft notes into the release's notes.
-3. Push, wait for the build to pass, look at the screenshots.
-4. Tag and push the tag. If a Mac has to confirm something, tag an `-rc`
+3. If a window changed, take its picture in `docs/pictures/` again. Rebuild the
+   pages (below) and run all the tests.
+4. Push and wait for the build to pass. Then run the `windows` workflow on that
+   build and look at its pictures: it opens the zip that users will download.
+5. Tag and push the tag. If a Mac has to confirm something, tag an `-rc`
    first and wait for the report.
-5. Update the website (below).
+6. Update the website (below).
 
 - **Windows:** a zip. Unzip and run `EpiInfoSieben.exe`. With
   `portable.txt` beside it, everything stays in the `Data` folder.

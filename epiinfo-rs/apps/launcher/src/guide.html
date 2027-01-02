@@ -42,11 +42,11 @@ summary { cursor: pointer; font-weight: 600; }
 <p><img src="../../../docs/pictures/work.svg" alt="Ask, record, bring together, find out, show"></p>
 <p><b>Help → About</b> shows the version, licence and credits in every tool. <b>Tools → Options</b> gathers display and typing-date settings, the working folder, and defaults used when starting a Classic Analysis session.</p>
 <p>The start window has a button for each tool. To open a project, choose <b>Enter Data</b>, then <b>Open…</b>. As in Epi Info 7, each tool keeps your recent files: Enter on its opening page, Analysis in the READ dialog (<b>Recent data sources</b>), and the Dashboard under <b>Recent</b> beside Open….</p>
-<p>Everything works offline. Only two things use the internet, and only if you ask: street maps under a map, and a shared project on a PostgreSQL server.</p>
+<p>Everything works offline. The internet is used only if you ask: for street maps under a map, a shared project on a PostgreSQL server far away, phones that send straight over the internet, and news of a new version. Records from phones and other computers nearby come over your own Wi-Fi.</p>
 
 <p>Open <b>Display</b> in any tool for larger text or high contrast. <b>Auto</b> follows your system theme.</p>
 <h3>Languages</h3>
-<p><b>Tools → Options → Language</b> shows Sieben in Español, Français or Português, or in your own language from a language table. Wording that Epi Info 7 does not have is our own and has not been checked by a native speaker; corrections are welcome. Save defaults, then open the window again. <b>Export language table</b> writes every text with its translation to <code>language-table.csv</code> in your working folder: fill in the second column in a spreadsheet, save it as CSV, and type its path under Language. A text you leave empty stays in English. All five programs are translated: buttons, menus, dialogs and messages. The command language, field names and your data stay as they are.</p>
+<p><b>Tools → Options → Language</b> shows Sieben in Español, Français or Português, or in your own language from a language table. Wording that Epi Info 7 does not have is our own and has not been checked by a native speaker; corrections are welcome. Save defaults, then open the window again. <b>Export language table</b> writes every text with its translation to <code>language-table.csv</code> in your working folder: fill in the second column in a spreadsheet, save it as CSV, and type its path under Language. A text you leave empty stays in English. Every tool is translated: buttons, menus, dialogs and messages. The command language, field names and your data stay as they are.</p>
 
 <h2 id="forms">Make a form</h2>
 <p>Press <b>Create Forms</b>, then <b>New project</b>. Give the file a name and the first form a name, such as <code>Cases</code>. Press <b>Create</b>.</p>
@@ -73,9 +73,10 @@ summary { cursor: pointer; font-weight: 600; }
 <p>In New project, choose <b>Clinic</b>. Register each patient once. Use Find to open their Patient ID, then choose <b>Visits</b> to record a consultation. Registration and visit dates start as today and can be changed.</p>
 <p>AgeYears and AgeMonths describe age on RegistrationDate. Supply the birth date when known. Otherwise enter the reported age and its unit. For children under two, use months when known. For babies under one month, use days. Converting a reported age in days gives an estimate using 30.4375 days per month and 365.25 days per year. For age at a later visit, use DateOfBirth and VisitDate in Analysis after relating the forms.</p>
 <p>Choose the head village, sub-village and village. For an unlisted place, choose <b>Other / new village</b> and type its name. Count VillageID for place reports. Enter the clinical diagnosis as written and choose DiagnosisCode for disease counts. The example lists can be replaced with your programme’s own.</p>
-<h3>Load list choices</h3>
+<h3>Buttons and tab order</h3>
 <p>A <b>Button</b> field runs its own check code when clicked in Enter (its <i>Click</i> block): go to another page, fill in a value, colour a group box. Buttons in forms made in Epi Info 7 work the same way.</p>
 <p>To see the order in which Tab visits fields, right-click the designer page and choose <b>Tabs → Show Tab Order</b>. Choose <b>Start New Tab Order</b> and click the fields in entry order. To change part of the sequence, choose <b>Continue Tab Order</b>, click the field to continue after, then click the next fields. Choose <b>Done</b> when finished. Each page has its own order.</p>
+<h3>Load list choices</h3>
 <p>Select a list or Codes field in Designer and choose <b>Load from file…</b>. The first row holds headings. For a workbook, use the first sheet. Match the columns, check the preview, choose <b>Add to choices</b>, then save the field. Loading again keeps existing entries.</p>
 <h3>Rules</h3>
 <p>Open <b>Rules</b> under a field: <i>show only if</i> (skip questions that do not apply), <i>calculated as</i>, <i>check</i> (with a message), and <i>starts as</i> (a value for new records).</p>
@@ -237,7 +238,7 @@ summary { cursor: pointer; font-weight: 600; }
 <p>Use <code>DISPLAY DBVARIABLES</code> to see the first five values of each variable in the selected records. Use <code>DESCRIBE *</code> to see missing counts and a summary of every variable, or list the variables you want.</p>
 <p>Use <code>RESHAPE LONG</code> to move repeated measurements from columns to rows or <code>RESHAPE WIDE</code> to put them in columns again.</p>
 <p>Use <code>TABLE1 Age Sex BY Ill</code> to make a summary table for a paper, and add <code>PVALUE</code> to compare the groups.</p>
-<p>Choose <b>READ</b>, then <b>Choose…</b> to pick a data file. For Excel, select the sheet. The dialog writes the command for you. If you keep the data beside a saved program, you can use the filename alone.</p>
+<p>Choose <b>Read data…</b>, then <b>Choose…</b> to pick a data file. For Excel, select the sheet. The dialog writes the command for you. If you keep the data beside a saved program, you can use the filename alone.</p>
 <pre>READ {survey.db}:Cases
 FREQ SEX
 TABLES VANILLA ILL
@@ -245,8 +246,8 @@ MEANS AGE ILL
 GRAPH ONSET GRAPHTYPE="Epi Curve" INTERVAL="1 day"</pre>
 <p>The <b>TTEST</b> dialog lists the number variables: pick the first and second measurement. The <b>GRAPH</b> dialogs take a title and, except for a pie, X-axis and Y-axis labels; leave them empty for the automatic ones.</p>
 <p>Choose <b>Print Program</b> beside Save to print the text in the editor, including unsaved changes. Your browser opens its print dialog, where you can choose a printer or save a PDF.</p>
-<p><b>Run all</b> starts fresh (⌘+Return on Mac, Ctrl+Enter elsewhere). <b>Run selection</b> runs the highlighted lines or the current line using the loaded data. In SELECT, choose a variable to insert it in the condition. Variables shows the current record count after SELECT.</p>
-<p>Choose <b>SUMMARIZE</b> to count records, group them, or average a numeric variable. Drag the divider below Variables to see more fields. FREQ shows a table per variable with exact 95% limits. Open <b>Plain text</b> for the classic report, which uses Wilson limits from 300 records.</p>
+<p><b>Run all</b> starts fresh (⌘+Return on Mac, Ctrl+Enter elsewhere). <b>Run selection</b> runs the highlighted lines or the current line using the loaded data. In SELECT, choose a variable to insert it in the condition. SELECT writes in the output how many records are selected.</p>
+<p>Choose <b>SUMMARIZE</b> to count records, group them, or average a numeric variable. Drag the divider below <b>Fields</b> to see more fields. FREQ shows a table per variable with exact 95% limits. In the saved web page, open <b>Plain text</b> for the classic report, which uses Wilson limits from 300 records.</p>
 <p>For an outbreak, choose <b>Statistics → Tables</b> and tick each food under <b>Exposures</b>, or list the foods before the outcome: <code>TABLES Beansprouts Icecream Freshcelery ILL</code>. You get each 2×2 table, then one attack-rate table for all the foods, with risk ratios.</p>
 <p>For a box plot, choose a numeric variable and optionally a group. The line inside each box marks the median. Whiskers reach the outermost observations within 1.5 times the interquartile range of the hinges. Points beyond them are plotted separately.</p>
 <p>A program can be saved, run again on new data, and shared. <b>Save report</b> keeps the results with a title and author, as a Word document to finish and share, a web page to print or send, or Markdown.</p>
@@ -316,7 +317,7 @@ RELATE {villages.csv} VillageID::VillageID</pre>
 <p>Right-click a result and choose <b>Print</b> to open your browser’s print dialog, or <b>Save as picture</b> to save a PNG. Both options capture the visible calculator area.</p>
 
 <h2 id="nutrition">Nutritional anthropometry</h2>
-<p>Open Nutritional anthropometry from <b>Tools</b> at the bottom of the start window. Choose a reference and sex, then enter age in days or months, or the birth and visit dates. Enter the measured weight and length or height in the displayed units. Select the measurement position and record oedema. Each result shows the z-score, percentile and plausibility flag. A flagged score stays visible for review.</p>
+<p>Open <b>StatCalc</b> and choose <b>Nutritional anthropometry</b> in the list, under <b>Child growth</b>. Choose a reference and sex, then enter age in days or months, or the birth and visit dates. Enter the measured weight and length or height in the displayed units. Select the measurement position and record oedema. Each result shows the z-score, percentile and plausibility flag. A flagged score stays visible for review.</p>
 <p>Choose NCHS 1977/78 for historical records. It gives weight, length or height for age and weight for length or height. Select how the child was measured. This reference provides no plausibility flags.</p>
 <p>WHO 2007 starts at 61 months. Use WHO 2006 for younger children through day 1856. Before nine months, a standing measurement keeps its recorded value, following anthro 1.1.0. From nine months through day 730, add 0.7 cm to standing height. From day 731, subtract 0.7 cm from recumbent length. The calculator shows the adjusted measurement. CDC age scores use completed-month bins.</p>
 <p>In Dashboard, open the visits data and choose Chart → Growth chart. Choose the reference, indicator and sex. Pick the age in months, the measurement in the units shown, the child ID field and the child. For weight by size, choose the measured length or height in cm. Dots show visits in age order. Lines show the 5th, 50th and 95th percentiles. Save the dashboard to keep your choices.</p>

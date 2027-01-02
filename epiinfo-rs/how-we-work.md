@@ -41,15 +41,16 @@ To these we add three of our own:
 - **A new engine, not a new program.** Same forms, files, commands and
   numbers. Rust replaces Windows .NET, so it runs on Windows, macOS and
   Linux.
-- **Local and offline.** No account, no server, no internet. A street map
-  and a shared PostgreSQL project are the only network uses, and both are
-  the user's choice.
+- **Local and offline.** No account, no server, no internet needed. Street
+  maps, a shared PostgreSQL project, records from phones and other computers,
+  and news of a new version use a network, and each is the user's choice.
 - **Never lose data quietly.** Nothing half-saved; nothing typed lost.
   Leaving a record that isn't saved asks first. Anything that can't be
   undone asks first. Backups are one click.
 
-We do not copy Epi Info 7 pixel for pixel. Forms are one column, keyboard
-first, with errors shown beside the field.
+We do not copy Epi Info 7 pixel for pixel. Fields stand where the form's
+designer put them, as in Epi Info 7. Entry is keyboard first, with errors shown
+beside the field.
 
 ## 2. How it is written: the kernel's way
 
@@ -108,8 +109,9 @@ looking, not guessing.
 
 In order of value to a field team:
 
-1. **Testing on real machines.** Windows laptops in particular, and the
-   speed comparison with Epi Info 7 (developing.md).
+1. **Testing by people on real machines.** GitHub's Windows runs every test and
+   opens the program, but it cannot print, join a Wi-Fi or say what is hard to
+   find. The speed comparison with Epi Info 7 also waits (developing.md).
 2. **Translations checked by native speakers.** Spanish, French and
    Portuguese are there, but most of the newer text has had no such check.
 3. **Whatever field teams report.** A report with steps to repeat is worth

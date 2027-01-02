@@ -1,6 +1,6 @@
 # Chapter 13 command checklist
 
-This checklist follows the printed chapter, including EXECUTE and REGRESS, which the web introduction omits from its Analysis table. Page numbers below use the guide’s numbering. “Works” means the stated operation runs. “Partial” names a working form and a limit. “Missing” means the command has no implementation for its documented purpose. The review covers command behavior in source and existing tests, not every option or guide example. [CDC user guide, chapter 13](https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf) · [CDC command index](https://www.cdc.gov/epiinfo/user-guide/command-reference/introduction.html)
+This checklist follows the printed chapter, including EXECUTE and REGRESS, which the web introduction omits from its Analysis table. Page numbers below use the guide’s numbering. “Works” means the stated operation runs. “Differs” means it runs, but not as in Epi Info 7. “Partial” names a working form and a limit. “Missing” means the command has no implementation for its documented purpose. The review covers command behavior in source and existing tests, not every option or guide example. [CDC user guide, chapter 13](https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf) · [CDC command index](https://www.cdc.gov/epiinfo/user-guide/command-reference/introduction.html)
 
 ## Enter check code
 
@@ -54,11 +54,11 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-49 | FREQ | Works | Counts named variables or all fields with optional EXCEPT exclusions, strata and weights. |
 | 13-52 | GRAPH | Works | Draws charts, including epi curves, scatter, box and normal Q–Q plots. Q–Q plots can use `* GROUP` for panels. WEIGHTVAR counts each record by its weight. |
 | 13-55 | IF / THEN / ELSE | Works | Runs the chosen branch. A condition with no data field (constants, GLOBAL/PERMANENT values, DIALOG answers, or functions of them) is evaluated once and any command may run inside; a condition that uses data fields is evaluated per record, where ASSIGN, DEFINE, RECODE and nested IF run only on the branch's records and other commands report a clear error (Epi Info 7 runs those once over the whole data set). |
-| 13-58 | KMSURVIVAL | Done | Calculates and plots survival. OUTTABLE saves the life table (group, time, at risk, failures, censored, survival, standard error, confidence limits) as a session table to READ; Epi Info 7 reads OUTTABLE but does not save a table. |
+| 13-58 | KMSURVIVAL | Works | Calculates and plots survival. OUTTABLE saves the life table (group, time, at risk, failures, censored, survival, standard error, confidence limits) as a session table to READ; Epi Info 7 reads OUTTABLE but does not save a table. |
 | 13-59 | LIST | Works | Lists named fields or all visible fields; * EXCEPT drops named fields and GRIDTABLE is accepted as a display option. |
 | 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). Without the constant, the first categorical term keeps every value, as R does. RESIDUALS plots unweighted model diagnostics. |
-| 13-61 | MEANS | Done | Reports numeric summaries and Shapiro–Wilk W/p (R's `shapiro.test`, 3–5000 values) with an optional group, weight or STRATAVAR (one report per stratum). Grouped results include Tukey HSD pairwise differences, simultaneous 95% limits and adjusted p-values (R's `TukeyHSD(aov())`). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
-| 13-63 | MERGE | Differs | Differs: Sieben changes the data in memory. Use WRITE to save it. Epi Info 7 changes the table on disk. |
+| 13-61 | MEANS | Works | Reports numeric summaries and Shapiro–Wilk W/p (R's `shapiro.test`, 3–5000 values) with an optional group, weight or STRATAVAR (one report per stratum). Grouped results include Tukey HSD pairwise differences, simultaneous 95% limits and adjusted p-values (R's `TukeyHSD(aov())`). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
+| 13-63 | MERGE | Differs | Sieben changes the data in memory. Use WRITE to save it. Epi Info 7 changes the table on disk. |
 | 13-65 | PRINTOUT | Works | Epi Info 7 prints directly on Windows; here the browser's Print dialog is used on every system. |
 | 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
 | 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb, .prj project files and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |
@@ -77,4 +77,4 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-87 | UNDELETE | Works | Restores records marked deleted: on a writable project form it sets RECSTATUS back to 1; elsewhere it returns the session-marked records. |
 | 13-88 | WRITE | Works | Writes CSV, Excel (.xlsx, one sheet; APPEND adds rows) and Epi7 database tables. Access (.mdb) output is left out on purpose: .mdb files are read, and new data is written as CSV, Excel or SQLite. |
 
-Chapter 14 covers functions and operators. It still needs its own review.
+Functions and operators are in the [chapter 14 checklist](chapter-14.md).

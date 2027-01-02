@@ -1,5 +1,9 @@
 # Work for a Mac
 
+> **Kept as a record.** A Mac tester did this work on 29 December 2026, and it
+> is in the program since 0.12.1. Still open: the points marked "not tried" or
+> "not looked at". Send new Mac work to `rust-rebuild`.
+
 The branch `mac-fixes` is for faults that only a Mac can show. Everything
 else is done on Linux in `rust-rebuild`.
 

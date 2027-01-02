@@ -1,14 +1,15 @@
 # Collect with phones
 
-Enter can be the server for **ODK Collect**, the free Android app. The laptop
-and the phones share a Wi-Fi for a few minutes in the morning and the evening.
-In between, the phones need no network.
+Enter can send a form to phones and receive their records. An Android phone
+uses our free app, **EpiInfoSieben Collect**, or the original **ODK Collect** it
+is made from. The laptop and the phones share a Wi-Fi for a few minutes in the
+morning and the evening. In between, the phones need no network.
 
 Only the steps, without the details:
 [Sending records to the base](sending-records.md).
 
-    Sieben form ──► phone form ──► ODK Collect ──► record ──► the open project
-                                                              (file or PostgreSQL)
+    Sieben form ──► phone form ──► app on the phone ──► record ──► the open project
+                                                                   (file or PostgreSQL)
 
 The phone never talks to the database. The laptop receives each record and
 saves it in the project that is open, so several laptops can receive into one
@@ -37,8 +38,9 @@ The window lists what applies to the form at hand.
   applies them when the record arrives.
 - Seeing whether an ID is already used. A second `A1` is saved as `A1-2`, and
   the window says so.
-- Encryption on the way, except over Tailscale. The password is never sent as it is, but the records
-  can be read by others on the same Wi-Fi. Use your own network with a password.
+- Encryption on the way from the original ODK Collect or the web page, except
+  over Tailscale: others on the same Wi-Fi could read those records. Use your own
+  network with a password. EpiInfoSieben Collect encrypts its records.
 
 ## One code for all phones
 
@@ -82,26 +84,30 @@ saves the record the same way.
 | Other laptops, no phones | The base gives a key; they take the form, enter records offline and send ([steps](sending-records.md#1-computers-on-the-same-wi-fi)) |
 | A place with internet | Its laptop has the base's PostgreSQL project open. Phones send to the laptop, which saves at the base at once |
 | A place with poor internet | Its laptop has a local copy (**Take a local copy**). Phones send to the laptop over Wi-Fi without internet; later the laptop sends all to the base. Not for forms with photos: a local copy does not hold them |
-| Phones far away | A locked file by any messenger or email, with the app EpiInfoSieben Link ([steps](sending-records.md#4-phones-far-away)) |
+| Phones far away | A locked file by any messenger or email, with the app EpiInfoSieben Collect ([steps](sending-records.md#4-phones-far-away)) |
 | Phones with internet, no laptop near | Tailscale on the phone and on the base computer. Choose the Tailscale address when starting. Encrypted on the way; the base computer must be on and receiving |
 
 ## Far away, with a file
 
-    base ── form for phones ──► EpiInfoSieben Link ──► ODK Collect
-    base ◄── locked file ────── EpiInfoSieben Link ◄── finished records
-    base ── receipt ──────────► EpiInfoSieben Link
+    base ── form for phones ──► EpiInfoSieben Collect
+    base ◄── locked file ────── EpiInfoSieben Collect
+    base ── receipt ──────────► EpiInfoSieben Collect
+
+- [EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect)
+  (on trial) does it alone. It is made from ODK Collect and has our Rust part
+  inside (`phone-helper`, feature `inside-collect`).
+- The phone keeps each record until the receipt names it. The base's project file
+  holds the key that opens the files: back it up.
+- A record without a place in the form at the base is named there, left out of
+  the receipt, and stays on the phone.
+
+**The older way** needs two apps, EpiInfoSieben Link beside ODK Collect. The
+files are the same, so the base sees no difference.
 
 - ODK Collect needs no settings: Link gives it an address inside the phone each
   time. The form names that address too, so ODK's own **Send** also goes to Link,
   whatever server its project has.
-- Link keeps each record until the receipt names it. The base's project file
-  holds the key that opens the files: back it up.
-- A record without a place in the form at the base is named there, left out of
-  the receipt, and stays on the phone.
 - Tried on a virtual phone with Android 11 and ODK Collect 2026.4.1.
-- On trial: [EpiInfoSieben Collect](https://github.com/jiraiya-hh/epi-info-sieben-collect), one app in the place of both. It is made
-  from ODK Collect and has Link's Rust part inside (`phone-helper`, feature
-  `inside-collect`). The files are the same, so the base sees no difference.
 
 ## Straight over the internet, with EpiInfoSieben Link (on trial)
 
@@ -133,8 +139,9 @@ The small helper app **EpiInfoSieben Link** runs on the phone beside ODK Collect
 ## When a record arrives
 
 - The window shows which phone sent it (the start of its ID), and the record
-  keeps the whole ID in `FirstSaveLogonName`, as `phone aB3dE6…`. Enter and Analysis do not show
-  that column yet. It is ODK Collect's own ID, made when the app is
+  keeps the whole ID in `FirstSaveLogonName`, as `phone aB3dE6…`. Enter shows it beside
+  the record (**From phone aB3dE6…**); the lists in Analysis leave that column
+  out. It is the app's own ID, made when the app is
   installed: a new installation has a new one, and it is not a phone number.
 - It keeps the ID the phone gave it. Sent twice, it is saved once, and a
   correction made in the office stays.

@@ -37,11 +37,9 @@ OTHER MATERIAL
   project's owner with Gemini, Google's AI.
 - No CDC artwork is used: not the Epi Info logo (a CDC trademark), not its icons.
 - Selawik, Noto Sans and Noto Sans Myanmar fonts: SIL Open Font License 1.1
-  (OFL-Selawik.txt, OFL-Noto.txt).
+  (crates/epi-ui/assets/fonts/OFL-*.txt).
 - Growth references: WHO-NOTICE.txt and CDC-2000-NOTICE.txt state their terms.
 
-- Fonts: Noto Sans and Noto Sans Myanmar, under the SIL Open Font License 1.1
-  (crates/epi-ui/assets/fonts/OFL-*.txt).
 - Street maps, when chosen: tiles from OpenStreetMap, data © OpenStreetMap
   contributors, under the Open Database License; the credit is shown on
   every such map.

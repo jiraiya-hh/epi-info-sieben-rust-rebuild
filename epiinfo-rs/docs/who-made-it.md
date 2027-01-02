@@ -105,7 +105,7 @@ open-source one that runs on Windows, macOS and Linux.
 
 | Epi Info 7 (CDC) | Epi Info Sieben |
 |---|---|
-| C# and VB.NET on .NET Framework 4.8, Windows only | Rust, compiled to one native program per tool; no runtime to install |
+| C# and VB.NET on .NET Framework 4.8, Windows only | Rust, compiled to one native program with all the tools; no runtime to install |
 | WinForms, WPF and Silverlight windows | egui, one toolkit for every window |
 | Microsoft Access `.mdb` through the Jet/ACE engine; SQL Server | SQLite (one `.db` file, public domain) for a project; PostgreSQL for several people at once |
 | Opening old `.mdb` needs Microsoft's Access engine | jetdb, a pure-Rust reader: old projects open on any system |
@@ -115,7 +115,7 @@ open-source one that runs on Windows, macOS and Linux.
 | Check code read by a GOLD parser grammar | A small Rust reader and runner for the same check code |
 | Statistics in C# and VB.NET (`StatisticsRepository`, `Epi.Statistics`) | `epi-stats` in Rust, checked against that same CDC code and R |
 | Installer and updater | Portable zip on Windows, an app on macOS, a folder with `install.sh` on Linux |
-| Segoe UI (Windows font) | Noto Sans (free, with Myanmar) |
+| Segoe UI (Windows font) | Selawik, with Noto Sans for other scripts and Myanmar (free) |
 
 Things kept as they were: Epi Info 7's project layout (`metaViews`,
 `metaFields`, page tables), its check code, its Analysis command language,
@@ -176,8 +176,9 @@ from Epi Info 7 are listed in the [README](../README.md#where-results-differ-fro
 - **Field testing is thin.** The owner on Linux; one tester on a Mac, who
   checked the numbers on Epi Info 7's EColi project, sent records to another
   computer and gave a fix for the Mac; and one tester with a phone. These
-  trials had a handful of made-up records. The Windows build
-  has been built, not used in the field. The speed comparison with Epi Info
+  trials had a handful of made-up records. On Windows, one tester has tried
+  the first parts, and GitHub's Windows runs every test and opens the
+  program; nobody has used it in the field there. The speed comparison with Epi Info
   7 has not been measured yet.
 - **Not all of Epi Info 7.** Two parts work in another way, still on trial:
   - *Android*: phones use our own app, EpiInfoSieben Collect, not CDC's.

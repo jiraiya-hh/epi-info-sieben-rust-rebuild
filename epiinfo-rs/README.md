@@ -767,8 +767,8 @@ as text) cleans in a few clicks.
 The start window and all four tools share one program. On Windows,
 use `EpiInfoSieben.exe` in place of `epi-info` in the commands below.
 
-**The start window** (`epi-info`): a button for each tool, Open a
-project, and Help, offline. Recent files are in each tool.
+**The start window** (`epi-info`): a button for each tool, and Help,
+offline. You open projects inside the tools, and each keeps its recent files.
 
 **Enter and the Form Designer** (`epi-info epi-enter`)
 

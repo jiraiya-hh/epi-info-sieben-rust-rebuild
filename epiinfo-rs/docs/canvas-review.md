@@ -1,5 +1,8 @@
 # Form Designer canvas usability review
 
+> **Kept as a record.** This is a review of 21 December 2026. The five
+> changes it asks for at the end have been made since.
+
 The canvas is approachable once you know where to click. The quick-add card keeps typing on the page, and guides help put questions in line without measuring. A new user can see Undo, Preview and the page size, but has to learn right-click and the difference between dragging a question and dragging its answer box before getting the full benefit. The first priority is to make those existing actions easier to find.
 
 Reviewed at `552af3dd` using the [canvas handlers](../apps/enter/src/canvas.rs), [field editor and outline](../apps/enter/src/design.rs), [Designer view](../apps/enter/src/lib.rs), and the Mac 0.1.20 report's Designer observation. I imported `$EPI_SAMPLES/EColi/EColi.mdb` into a scratch database and checked the FoodHistory page positions, group membership and box widths. The four tasks on each form were traced from code from the perspective of a health worker with no IT background. They were not clicked by hand or timed. The app's `--screenshot` run with a 45-second timeout failed to connect to a compositor, so there are no screenshots or live UI observations.

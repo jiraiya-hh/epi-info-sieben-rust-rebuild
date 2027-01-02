@@ -1,4 +1,4 @@
-The seven tile icons on the start window are Lucide icons
+The six tile icons on the start window, and the ruler, are Lucide icons
 (https://lucide.dev, github.com/lucide-icons/lucide): clipboard-list (forms),
 list-plus (enter), map (maps), calculator (statcalc), code (classic),
 chart-column (dashboard) and ruler (nutrition). Their stored stroke colour is

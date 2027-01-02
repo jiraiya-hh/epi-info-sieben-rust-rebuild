@@ -14,10 +14,11 @@ Every example on this page was run in Sieben and gives the result shown.
 If you know R, the last column of each table names the nearest tidyverse
 or base-R function.
 
-## Before you start: the templates
+## Before you start: what the brackets mean
 
-Clicking a command in the left panel puts a template into the program, for
-example:
+Each command has a dialog: choose it from the menus above the output, fill it
+in, and it writes the command for you. If you type commands yourself, the
+[command reference](commands.html) shows a pattern for each, for example:
 
 ```
 DEFINE <new_variable> NUMERIC
@@ -340,7 +341,7 @@ All graphs use GRAPH with a `GRAPHTYPE`. `*` adds a second variable to group by.
 | **MAP (areas)** | Shades each district by a count or average. **Needs a boundary file** (see below). | `MAP COUNT(ID) District :: {districts.kml} : Name` |
 | **MAP (points)** | Plots each record at its latitude and longitude. Needs no boundary file, only two number columns. | `MAP POINTS Latitude Longitude` |
 
-In Oswego, 44 of the 46 cases fell ill between 21:00 on 18 April and 02:00
+In Oswego, 44 of the 46 cases fell ill between 21:00 on 18 April and 02:30
 the next morning: one meal, one source. The case at 15:00, before the
 supper began, is worth a closer look.
 

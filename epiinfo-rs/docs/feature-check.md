@@ -12,12 +12,12 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 ## 1. Start window
 
 - [ ] Options → Language → Español, Save defaults, reopen: the start window, Enter, Form Designer,
-      Classic Analysis (command tree too), Dashboard and StatCalc are in Spanish; commands stay English;
+      Classic Analysis (menus too), Dashboard and StatCalc are in Spanish; commands stay English;
       Export language table writes language-table.csv; a CSV with one row changed shows it.
 - [ ] Opens; the "Independent rebuild" note shows.
 - [ ] Each tile opens its tool. Clicking a tile again for a tool that is
-      open says "already open" and starts no second copy; the note clears
-      after a few seconds.
+      open brings its window to the front and starts no second copy; a note
+      says so and clears after a few seconds.
 - [ ] Recent files are in each tool, as in Epi Info 7: Analysis READ →
       Recent data sources, Dashboard → Recent ▾, Enter's opening page.
 
@@ -51,9 +51,9 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       plain message.
 - [ ] Moving to the next/previous record saves the current one (as Epi
       Info 7 does).
-- [ ] With unsaved typing, More → Dashboard (and Map, Line list) asks
+- [ ] With unsaved typing, Dashboard, Map or Line Listing above the form asks
       **Save / Don't save / Cancel**. Don't save leaves the record as it
-      was; Cancel stays. The More menu closes.
+      was; Cancel stays.
 - [ ] With unsaved typing, Design form asks the same question.
 - [ ] Check code (EColi): type 102 in Highest fever temp with Fever not
       ticked, leave the field: the warning shows. With Fever ticked: no
@@ -62,9 +62,9 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       fills Onset Week.
 - [ ] Checkboxes left unticked are saved as No (FREQ in Analysis shows No,
       not missing).
-- [ ] Display → Typing dates: DD/MM/YYYY. Type 10/12/2026: the box becomes
-      2026-12-10 and shows "10 Dec 2026". Switch to MM/DD/YYYY: 12/10/2026
-      gives the same date. 2026-12-10 always works. Today fills today.
+- [ ] Display → Typing dates: DD/MM/YYYY. Type 10/12/2026: the
+      date in words is 10 Dec 2026 (rest the pointer on a box placed on the
+      page). Switch to MM/DD/YYYY: the same box reads 12/10/2026. 2026-12-10 always works. Today fills today.
 - [ ] Place pin: the map opens; tick Street map (needs internet once): the
       streets line up with the borders; the credit shows; Accept fills
       Latitude and Longitude; Cancel changes nothing.
@@ -122,8 +122,8 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
       with that file; the file appears in Recent.
 - [ ] READ {project.db} with several forms says how to name one
       (READ {file}:Form).
-- [ ] Clicking a command on the left puts it after the cursor's line,
-      never in the middle of a word.
+- [ ] A command chosen from the menus opens its dialog; Insert puts it after
+      the cursor's line, never in the middle of a word.
 - [ ] FREQ, MEANS (ANOVA, Kruskal-Wallis), TABLES (2x2 and larger),
       SELECT, SORT, LIST give the numbers you expect (compare with a
       hand count or R on a small file).
@@ -166,11 +166,11 @@ projects (EColi, Oswego/Sample), and any CSV or Excel line list.
 - [ ] Create Maps with EColi FoodHistory: the cases show at once; drag, wheel, + and −, Whole map; circles split; pointing names a place; Street map; Save picture… keeps the view with legend and scale.
 - [ ] Big map on a dashboard card fills the window; All cards goes back.
 - [ ] Open both sample .map7 files: points and shaded areas appear; Save
+      targets a neighbouring .pgm; street tiles stay off until chosen.
 - [ ] Dashboard map: Dot density with One dot = 5 shows dots inside the areas and "One dot = 5 records".
 - [ ] Points map with Rings 5 km and group Facility: rings round facilities only; "k of N records within 5 km".
 - [ ] Points map with a Time field: ▶ steps through the dates; Up to / This period only change the points.
-      targets a neighbouring .pgm; street tiles stay off until chosen.
-- [ ] Opened from Enter's More menu after a Save: the new record counts.
+- [ ] Opened with Enter's Dashboard button after a Save: the new record counts.
 
 ## 8. StatCalc and Nutrition
 

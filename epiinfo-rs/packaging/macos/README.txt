@@ -9,7 +9,7 @@ https://www.cdc.gov/epiinfo
 
 Drag Epi Info Sieben.app into Applications and double-click it. Enter, Analysis,
 Dashboard and StatCalc share one program inside the app.
-Map opens Dashboard in map mode. Nutrition opens the growth calculator in StatCalc.
+Create Maps opens the Dashboard's map. Child growth is in StatCalc's list.
 
 On macOS 15, if the first launch is blocked, click Done. In System Settings,
 open Privacy & Security, scroll to Security and click Open Anyway. Confirm with
