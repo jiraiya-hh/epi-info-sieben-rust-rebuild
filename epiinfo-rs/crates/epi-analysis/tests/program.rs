@@ -884,3 +884,55 @@ fn unknown_variable_names_the_current_columns_and_the_closest_match() {
 		"there is no variable called \"Unknown\". The variables now are: Count, Age."
 	);
 }
+
+#[test]
+fn command_blocks_run_only_when_called() {
+	let mut session = Session::default();
+	let program = parse(
+		"CMD Demo\nIF 1 THEN\nTYPEOUT \"called\"\nEND\nEND-CMD\nSUB Other\nCALL Demo\nEND-SUB",
+	)
+	.unwrap();
+	session.run(&program).unwrap();
+	assert!(session.output.is_empty());
+	session.run(&parse("CALL other\nCALL DEMO").unwrap()).unwrap();
+	assert_eq!(session.output.matches("called").count(), 2);
+}
+
+#[test]
+fn call_errors_use_the_line_that_failed() {
+	let mut session = Session::default();
+	for (program, line, message) in [
+		("CALL Missing", 1, "Unknown command Missing."),
+		("CMD A\nCALL A\nEND\nCALL A", 2, "Command A calls itself."),
+		("CMD A\nCALL B\nEND\nCMD B\nCALL a\nEND\nCALL A", 5, "Command a calls itself."),
+		("CMD A\nLIST *\nEND\nCALL A", 2, "no data: use READ first"),
+	] {
+		let error = session.run(&parse(program).unwrap()).unwrap_err();
+		assert_eq!(error.line, line);
+		assert_eq!(error.message, message);
+	}
+}
+
+#[test]
+fn stop_reaches_a_called_command() {
+	use epi_analysis::program::Progress;
+	use std::sync::atomic::Ordering::Relaxed;
+	use std::sync::Arc;
+
+	thread_local! {
+		static PROGRESS: Arc<Progress> = Arc::default();
+	}
+	let mut session = Session::default();
+	session.set_progress(PROGRESS.with(Arc::clone));
+	session.command_context = Some(|name| {
+		if name == "TYPEOUT" {
+			PROGRESS.with(|progress| progress.stop.store(true, Relaxed));
+		}
+		""
+	});
+	let program =
+		parse("CMD Demo\nTYPEOUT \"first\"\nTYPEOUT \"second\"\nEND\nCALL Demo").unwrap();
+	assert!(session.run(&program).unwrap_err().is_stopped());
+	assert!(session.output.contains("first"));
+	assert!(!session.output.contains("second"));
+}

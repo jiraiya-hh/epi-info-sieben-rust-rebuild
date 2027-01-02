@@ -235,7 +235,9 @@ impl Entry {
 			}
 		}
 		for (n, on) in &fx.required {
-			if let Some(i) = pos(n) {
+			if let Some(i) =
+				pos(n).filter(|&i| self.form.fields[i].def.kind != FieldType::Group)
+			{
 				self.cc_required[i] = *on;
 			}
 		}

@@ -448,7 +448,7 @@ for lines left out here; sections 5 and 6 show them whole.
 | `READ {file.csv}` | opens a file: CSV, Excel, Access or a project |
 | `READ {project.db}:Form` | opens one form of a project |
 | `RELATE {lab.csv} ID::CaseID` | adds the **columns** of another table, where the keys match |
-| `MERGE {more.csv} ID::ID` | adds or updates **records** from another table |
+| `MERGE {more.csv} ID::ID` | adds or updates **records** in memory. Use WRITE to save the result. |
 | `READ {clinic_*.csv} SOURCE=Clinic` **+** | puts the files of several places under one another |
 | `WRITE REPLACE "Text" {out.csv} *` | saves the open table as a new file |
 | `DELETE Age < 0` · `UNDELETE *` | marks records as deleted; takes the marks away |

@@ -35,6 +35,9 @@ Mostly for Windows, from the first test on a Windows computer.
 - **Programs from Epi Info 7:** `%` works like `MOD`. `TXTTODATE` reads a month
   written as a word, such as `Jul 4, 1976`; it gave a missing value. `HOURS`,
   `MINUTES` and `SECONDS` take two clock times of the same day.
+  `MERGE` says to use `WRITE` to save the result.
+  `CMD` stores a block for `CALL` to run.
+  Enter check code can enable, disable, hide, show, or clear a group’s questions.
 
 ## Release notes for 0.12.1
 

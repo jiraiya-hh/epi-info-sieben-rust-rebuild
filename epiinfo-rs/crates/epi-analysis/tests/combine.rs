@@ -50,6 +50,11 @@ fn merge_update_append_both() {
 	// both (default): case 2's age updated, PHONE added, case 5 added
 	let (out, d) = run("READ {cases.csv}\nMERGE {update.csv} ID::ID\n").unwrap();
 	assert!(out.contains("1 record(s) updated, 1 added; now 5 records"), "{out}");
+	assert!(
+		out.lines().any(|line| line.trim()
+			== "The file itself is not changed; use WRITE to keep the result."),
+		"{out}"
+	);
 	assert_eq!(num(&d, "AGE"), [Some(34.0), Some(9.0), Some(61.0), Some(19.0), Some(27.0)]);
 	assert_eq!(d.column("PHONE").unwrap().data.display(1).as_deref(), Some("0911")); // leading zero kept
 	assert_eq!(d.column("ID").unwrap().data.display(4).as_deref(), Some("5"));

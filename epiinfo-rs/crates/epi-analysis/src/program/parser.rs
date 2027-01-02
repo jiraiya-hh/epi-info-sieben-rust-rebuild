@@ -202,6 +202,11 @@ pub struct DateLimit {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
+	Command {
+		name: String,
+		body: Vec<Located>,
+	},
+	Call(String),
 	/// READ {file}:form   (`what` = form, table or sheet)
 	Read {
 		path: String,
@@ -892,7 +897,10 @@ impl Parser {
 			let start = self.pos;
 			let stmt = self.statement()?;
 			let end = self.pos.min(self.toks.len());
-			let dates = WrittenDate::all(&self.toks[start..end]);
+			let dates = match stmt {
+				Stmt::Command { .. } => Vec::new(),
+				_ => WrittenDate::all(&self.toks[start..end]),
+			};
 			let end_line = self.toks[start..end]
 				.iter()
 				.rev()
@@ -904,12 +912,37 @@ impl Parser {
 		Ok(out)
 	}
 
+	fn command_block(&mut self, line: usize) -> Result<Stmt, ParseError> {
+		let name = self.ident("a command name")?;
+		self.end_line()?;
+		let body = self.statements(&["END"])?;
+		if !self.is_kw("END") {
+			return Err(self.err_at(line, format!("missing END for command {name}")));
+		}
+		self.pos += 1;
+		if self.is_op("-") && self.joins[self.pos] {
+			self.pos += 1;
+			if !(self.is_kw("CMD") || self.is_kw("SUB")) {
+				return Err(self.err("expected END, END-CMD or END-SUB"));
+			}
+			self.pos += 1;
+		}
+		self.end_line()?;
+		Ok(Stmt::Command { name, body })
+	}
+
 	/// One command, by its first word. Commands this program does not run are read
 	/// to the end of the line and reported when they are reached.
 	fn statement(&mut self) -> Result<Stmt, ParseError> {
 		let line = self.line();
 		let cmd = self.ident("a command")?;
 		match cmd.to_ascii_uppercase().as_str() {
+			"CMD" | "SUB" => self.command_block(line),
+			"CALL" => {
+				let name = self.ident("a command name")?;
+				self.end_line()?;
+				Ok(Stmt::Call(name))
+			}
 			"EXECUTE" => self.parse_execute(),
 			"PRINTOUT" => self.parse_printout(),
 			"BEEP" => {

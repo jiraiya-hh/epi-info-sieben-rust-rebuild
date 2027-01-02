@@ -368,7 +368,7 @@ impl Session {
 				&& deleted.as_ref().is_none_or(|rows| !rows[i])
 		});
 		let mut note = format!(
-			"\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n",
+			"\n  MERGE: {} record(s) updated, {} added; now {} records, {} variables\n  The file itself is not changed; use WRITE to keep the result.\n",
 			r.updated,
 			r.appended,
 			in_use.count(),

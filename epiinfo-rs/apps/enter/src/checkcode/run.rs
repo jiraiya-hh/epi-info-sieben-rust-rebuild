@@ -51,6 +51,38 @@ impl Record<'_> {
 		self.form.fields.iter().position(|f| f.def.name.eq_ignore_ascii_case(name))
 	}
 
+	/// Direct members of a group, as listed in the project.
+	fn group_members(&self, name: &str) -> &[String] {
+		self.field(name)
+			.map(|i| &self.form.fields[i].def)
+			.filter(|def| def.kind == epi_data::project::FieldType::Group)
+			.map_or(&[], |def| def.choices.as_slice())
+	}
+
+	fn group_targets(&self, names: &[String]) -> Vec<String> {
+		names.iter()
+			.flat_map(|name| std::iter::once(name).chain(self.group_members(name)))
+			.cloned()
+			.collect()
+	}
+
+	fn clear(&mut self, names: &[String]) {
+		for name in names {
+			if let Some(i) = self.field(name) {
+				self.buf[i].clear();
+			}
+			let members = self
+				.group_members(name)
+				.iter()
+				.filter_map(|member| self.field(member))
+				.filter(|&i| self.form.fields[i].def.kind.has_data())
+				.collect::<Vec<_>>();
+			for i in members {
+				self.buf[i].clear();
+			}
+		}
+	}
+
 	/// Replace each ISUNIQUE(field, ...) with Yes or No for the values on
 	/// screen (CDC's GuiMediator.IsUnique searches the form's records).
 	fn resolve_unique(&self, e: &Expr) -> Result<Expr, String> {
@@ -338,15 +370,9 @@ pub(super) fn exec(
 			}
 			Stmt::Assign { field, expr } => run_assign(p, rec, fx, field, expr),
 			Stmt::Define(d) => run_define(p, rec, fx, d),
-			Stmt::Clear(ns) => {
-				for n in ns {
-					if let Some(i) = rec.field(n) {
-						rec.buf[i].clear();
-					}
-				}
-			}
-			Stmt::Enable(ns, on) => set(&mut fx.enabled, ns, *on),
-			Stmt::Hide(ns, on) => set(&mut fx.hidden, ns, *on),
+			Stmt::Clear(ns) => rec.clear(ns),
+			Stmt::Enable(ns, on) => set(&mut fx.enabled, &rec.group_targets(ns), *on),
+			Stmt::Hide(ns, on) => set(&mut fx.hidden, &rec.group_targets(ns), *on),
 			Stmt::Highlight(ns, on) => set(&mut fx.highlighted, ns, *on),
 			Stmt::SetRequired(ns, on) => set(&mut fx.required, ns, *on),
 			Stmt::Goto(t) => fx.goto = Some(t.clone()),

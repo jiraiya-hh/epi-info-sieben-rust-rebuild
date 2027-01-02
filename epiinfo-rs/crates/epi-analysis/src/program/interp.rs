@@ -195,6 +195,8 @@ impl ReadPreview {
 /// The state of an Analysis session.
 #[derive(Debug, Default)]
 pub struct Session {
+	commands: std::collections::BTreeMap<String, Arc<[Located]>>,
+	calls: Vec<String>,
 	objects: super::portable::Objects,
 	groups: std::collections::BTreeMap<String, Vec<String>>,
 	/// Folder that relative READ paths start from (the program's folder).
@@ -523,7 +525,7 @@ impl Session {
 	pub fn run(&mut self, program: &[Located]) -> Result<(), RunError> {
 		DATE_ORDER.with(|o| o.set(Some(self.display_date_order)));
 		epi_data::date::set_typing(self.display_date_order);
-		match self.progress.clone().filter(|_| self.depth == 0) {
+		match self.progress.clone().filter(|_| self.depth == 0 && self.calls.is_empty()) {
 			Some(progress) => {
 				epi_stats::cancel::with_stop(progress.stop.clone(), || {
 					self.run_statements(program)
@@ -537,7 +539,7 @@ impl Session {
 	/// outermost run also tells the window how far it is and which part of the
 	/// output belongs to which command.
 	fn run_statements(&mut self, program: &[Located]) -> Result<(), RunError> {
-		let top_level = self.depth == 0;
+		let top_level = self.depth == 0 && self.calls.is_empty();
 		if top_level {
 			self.written = written::Written::default();
 			self.writes = program
@@ -800,7 +802,31 @@ impl Session {
 		)
 	}
 
+	fn cmd_call(&mut self, line: usize, name: &str) -> Result<(), RunError> {
+		let key = name.to_ascii_uppercase();
+		let fail = |message| RunError { line, message };
+		if self.calls.contains(&key) {
+			return Err(fail(format!("Command {name} calls itself.")));
+		}
+		if self.calls.len() >= 32 {
+			return Err(fail("CALL goes more than 32 commands deep.".into()));
+		}
+		let body = self
+			.commands
+			.get(&key)
+			.cloned()
+			.ok_or_else(|| fail(format!("Unknown command {name}.")))?;
+		self.calls.push(key);
+		let result = self.run_statements(&body);
+		self.calls.pop();
+		result
+	}
+
 	fn exec(&mut self, s: &Located, mask: &[bool]) -> Result<(), RunError> {
+		RunError::check_stop()?;
+		if self.quit {
+			return Ok(());
+		}
 		let Some(context) = self.command_context else {
 			return self.exec_statement(s, mask);
 		};
@@ -819,6 +845,13 @@ impl Session {
 			Read { path, what, heading, .. } => {
 				self.cmd_read(line, path, what, *heading)?
 			}
+			Command { name, body } => {
+				self.commands.insert(
+					name.to_ascii_uppercase(),
+					Arc::from(body.as_slice()),
+				);
+			}
+			Call(name) => self.cmd_call(line, name)?,
 			ReadStack(spec) => self.cmd_read_stack(line, spec)?,
 			Select(None) => self.cancel_select(),
 			Select(Some(e)) => self.cmd_select(line, e)?,
@@ -1088,6 +1121,8 @@ fn command_name(s: &Stmt) -> &'static str {
 		Stmt::Define { .. } => "DEFINE",
 		Stmt::Assign { .. } => "ASSIGN",
 		Stmt::If { .. } => "IF",
+		Stmt::Command { .. } => "CMD",
+		Stmt::Call(_) => "CALL",
 		Stmt::Recode { .. } => "RECODE",
 		Stmt::Freq { .. } => "FREQ",
 		Stmt::Tables(TablesSpec { .. }) => "TABLES",

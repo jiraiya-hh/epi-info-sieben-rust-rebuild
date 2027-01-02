@@ -215,7 +215,7 @@ fn data_details(label: &str) -> Option<(&'static str, &'static str, &'static str
 		"MERGE" => (
 			"MERGE {file}[:table] [HEADER=row] current_key::other_key [AND current_key::other_key ...] [APPEND|UPDATE]",
 			"Use READ to open the main data. Give the key in each file, with the current key first. Use AND between key pairs when all pairs must match. APPEND adds records whose keys are absent from the current data and reports skipped keys. UPDATE copies non-missing values into matching records. HEADER=5 takes the other file's headings from row 5 (CSV or Excel). Omit both options to update matches and add new records. Output reports how many records were updated and added. Use WRITE to save the result.",
-			"Sieben lists the keys of records skipped by APPEND and can merge CSV, Excel and SQLite data.",
+			"Epi Info 7 changes the table opened by READ. Sieben merges in memory. Use WRITE to save the result. Sieben lists the keys skipped by APPEND and can merge CSV, Excel and SQLite data.",
 		),
 		"RELATE" => (
 			"RELATE {file}[:table] [HEADER=row] current_key::other_key [AND current_key::other_key ...] [ALL|MATCHING] [ONCE|UNIQUE] [FOUND=new_variable]",
@@ -393,6 +393,16 @@ fn reference() -> String {
 		}
 		html.push_str("</tbody></table>\n");
 	}
+	table(&mut html, "Named commands", "Command");
+	row(
+		&mut html,
+		"CMD / CALL",
+		"—",
+		"CMD stores a block for the session. CALL runs it by name.",
+		"CMD Demo\n  TYPEOUT \"called\"\nEND\nCALL Demo",
+		"Unknown names and recursive calls report errors.",
+	);
+	html.push_str("</tbody></table>\n");
 	functions(&mut html);
 	html.push_str("</body></html>\n");
 	html

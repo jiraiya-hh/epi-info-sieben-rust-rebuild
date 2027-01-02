@@ -11,7 +11,7 @@ The [check-code interpreter](../apps/enter/src/checkcode.rs) and its [tests](../
 | 13-2 | ASSIGN | Works | Assigns expressions to fields and variables. Windows DLL calls are left out on purpose; the epidemic-week and unique-ID objects are built in. |
 | 13-4 | AUTOSEARCH | Works | Searches matching fields, shows matching records and lets the user continue typing. |
 | 13-6 | BEEP | Works | Plays the desktop alert if sound is available. |
-| 13-7 | CLEAR | Works | Clears named fields. |
+| 13-7 | CLEAR | Works | Clears named fields or the questions in a group. |
 | 13-9 | COMMENTS | Works | Skips text inside /* … */ comments. |
 | 13-10 | DEFINE | Works | Defines variables in Enter check code: STANDARD resets on each new record, GLOBAL keeps its value across records and related forms for the session, and PERMANENT is read and written from the same permanent-variables.json as Analysis. `DEFINE name = expression` evaluates and stores the value. |
 | 13-13 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
@@ -20,8 +20,11 @@ The [check-code interpreter](../apps/enter/src/checkcode.rs) and its [tests](../
 | 13-15 | CLICK / END-CLICK | Works | Runs the field’s click block. |
 | 13-16 | EXECUTE | Works | Opens documents and http/https/mailto links with the platform opener, and runs programs after a Yes/No approval — kept as a deliberate safety difference (Epi Info 7 runs with no confirmation). On Windows, .bat and .cmd run through cmd /C as programs, matching Epi Info 7's Enter rule. Quote paths and each argument separately; WAITFOREXIT waits for the launched process. |
 | 13-18 | GOTO | Works | Moves to a field or a page by name or number; `GOTO +1` and `GOTO -1` move relative to the current page and stay put at the ends. `GOTO +2` moves two pages on; Epi Info 7 treats only +1 and -1 as relative and reads `+2` as page 2. |
-| 13-20 | HIDE | Works | Hides named fields and preserves their values. |
-| 13-20 | UNHIDE | Works | Shows hidden fields again. |
+| 13-20 | HIDE | Works | Hides fields or a group and its questions. Keeps their values. |
+| 13-20 | UNHIDE | Works | Shows hidden fields or a group and its questions. |
+| — | DISABLE / ENABLE | Works | Disables or enables fields or a group and its questions. |
+| — | HIGHLIGHT / UNHIGHLIGHT | Works | Changes the named fields or group box only. |
+| — | SET-REQUIRED / SET-NOT-REQUIRED | Works | Changes whether a field needs a value. Group names have no effect. |
 | 13-22 | IF / THEN / ELSE | Works | Runs conditional blocks, including nested conditions. |
 | 13-26 | NEWRECORD | Works | Requests a new record through Enter’s navigation logic. |
 | — | DIALOG (check code) | Works | Shows messages, and asks for a value (text, number, yes/no, date or a choice from a list) into a field or DEFINEd variable; the rest of the block, also after an IF, runs once it is answered. Cancel leaves the value as it was. |
@@ -38,6 +41,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-30 | BEEP | Works | Plays the desktop alert if sound is available. |
 | 13-31 | CANCEL SELECT / SORT | Works | Clears the selection or restores the original row order. |
 | 13-32 | CLOSEOUT | Works | Stops writing to the current output file. |
+| — | CMD / CALL | Works | CMD stores commands for the session. CALL runs them by name. Unknown names and recursive calls report errors. |
 | 13-33 | COXPH | Works | Fits a Cox model; a time function (`AGE :LN(STIME):`, or Extended terms in the dialog) fits the extended Cox model. Epi Info 7 reads time functions but does not use them, so R `coxph(tt = )` is the check. |
 | 13-35 | DEFINE | Works | Creates working variables with STANDARD (default, per current data), GLOBAL (one value across READs) and PERMANENT (kept in permanent-variables.json in the settings folder across sessions, shared with Enter; Epi Info 7 uses EpiInfo.Config.xml). `DEFINE name = expression` evaluates and stores the value. |
 | 13-37 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
@@ -54,7 +58,7 @@ The [parser](../crates/epi-analysis/src/program/parser.rs) reads commands. The [
 | 13-59 | LIST | Works | Lists named fields or all visible fields; * EXCEPT drops named fields and GRIDTABLE is accepted as a display option. |
 | 13-60 | LOGISTIC | Works | Fits ordinary and matched models; NOINTERCEPT fits without the constant (checked against R's glm). Without the constant, the first categorical term keeps every value, as R does. RESIDUALS plots unweighted model diagnostics. |
 | 13-61 | MEANS | Done | Reports numeric summaries and Shapiro–Wilk W/p (R's `shapiro.test`, 3–5000 values) with an optional group, weight or STRATAVAR (one report per stratum). Grouped results include Tukey HSD pairwise differences, simultaneous 95% limits and adjusted p-values (R's `TukeyHSD(aov())`). OUTTABLE saves one row per variable, stratum and group (Obs, Total, Mean, Variance, StdDev, Minimum, P25, Median, P75, Maximum, Mode) as a session table to READ; Epi Info 7 saves its internal value/count table instead. |
-| 13-63 | MERGE | Works | Updates matched rows, appends new rows, or does both. |
+| 13-63 | MERGE | Differs | Differs: Sieben changes the data in memory. Use WRITE to save it. Epi Info 7 changes the table on disk. |
 | 13-65 | PRINTOUT | Works | Epi Info 7 prints directly on Windows; here the browser's Print dialog is used on every system. |
 | 13-66 | QUIT | Works | Stops the program. Epi Info 7 also closes Analysis; here the window stays open so the results can still be read. |
 | 13-67 | READ | Works | Opens CSV, Excel, SQLite, PostgreSQL, Access .mdb and .accdb, .prj project files and session tables. Server databases (SQL Server, MySQL, MongoDB), REDCap (read its CSV export) and Web Survey are left out on purpose. |

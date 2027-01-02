@@ -1122,3 +1122,53 @@ fn a_correction_from_elsewhere_is_not_undone() {
 	assert_eq!(get(&here, "Address"), "Third road");
 	assert!(!here.changed());
 }
+
+#[test]
+fn group_check_code_uses_the_saved_members() {
+	use crate::checkcode::{Scope, When};
+	use epi_data::project::FieldDef;
+
+	let dir = tempfile::tempdir().unwrap();
+	let mut project = Project::create(&dir.path().join("group.db"), "Study").unwrap();
+	let form = project.add_form("Cases").unwrap();
+	let page = form.pages[0].page_id;
+	for name in ["First", "Second", "Outside"] {
+		project.add_field("Cases", page, &FieldDef::new(name, name, FieldType::Text))
+			.unwrap();
+	}
+	let mut group = FieldDef::new("Pair", "Pair", FieldType::Group);
+	group.choices = vec!["First".into(), "Second".into()];
+	project.add_field("Cases", page, &group).unwrap();
+	let mut e = Entry::open(project, "Cases").unwrap();
+	let index = |name| e.form.fields.iter().position(|f| f.def.name == name).unwrap();
+	let (first, second, outside, pair) =
+		(index("First"), index("Second"), index("Outside"), index("Pair"));
+
+	e.cc = crate::checkcode::parse(
+		"Record\nBefore\nDISABLE pair\nENABLE First\nHIDE Pair\nUNHIDE First\n\
+		 HIGHLIGHT Second\nHIGHLIGHT Pair\nUNHIGHLIGHT Pair\n\
+		 SET-REQUIRED Second\nSET-REQUIRED Pair\nSET-NOT-REQUIRED Pair\n\
+		 CLEAR Pair\nASSIGN First = \"new\"\nEnd-Before\nEnd-Record",
+		"Cases",
+	);
+	for name in ["First", "Second", "Outside"] {
+		set(&mut e, name, "old");
+	}
+	e.cc_run(&Scope::Record, When::Before);
+	for flags in [&e.cc_disabled, &e.cc_hidden, &e.cc_high, &e.cc_required] {
+		assert!(!flags[first] && flags[second] && !flags[outside]);
+	}
+	assert!(!e.cc_required[pair]);
+	assert_eq!(get(&e, "First"), "new");
+	assert_eq!(get(&e, "Second"), "");
+	assert_eq!(get(&e, "Outside"), "old");
+
+	e.cc = crate::checkcode::parse(
+		"Record\nBefore\nENABLE Pair\nUNHIDE Pair\nHIGHLIGHT Pair\nSET-REQUIRED Pair\nEnd-Before\nEnd-Record",
+		"Cases",
+	);
+	e.cc_run(&Scope::Record, When::Before);
+	assert!(!e.cc_disabled[second] && !e.cc_hidden[second]);
+	assert!(e.cc_high[pair] && !e.cc_high[first]);
+	assert!(!e.cc_required[pair] && !e.cc_required[first]);
+}
