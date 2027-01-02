@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// Room for a program whose IFs and brackets go as deep as the parser allows.
+/// A thread has 2 MB unless told otherwise, too little for that.
+const STACK: usize = 16 << 20;
+
 impl App {
 	/// Run the whole program in a fresh session (output cleared).
 	pub(super) fn run(&mut self) {
@@ -155,7 +159,7 @@ impl App {
 		let cached = reuse_vars.then(|| self.vars.clone());
 		let progress = Arc::new(Progress::default());
 		session.set_progress(progress.clone());
-		std::thread::spawn(move || {
+		let work = move || {
 			let result = session.run(&program);
 			let elapsed = started.elapsed();
 			let vars = cached.or_else(|| {
@@ -181,7 +185,11 @@ impl App {
 			if let Some(c) = wake {
 				c.request_repaint();
 			}
-		});
+		};
+		std::thread::Builder::new()
+			.stack_size(STACK)
+			.spawn(work)
+			.expect("the system could not start a thread");
 		self.running = Some(Running {
 			opens,
 			done: drx,

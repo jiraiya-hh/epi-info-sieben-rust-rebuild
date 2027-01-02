@@ -192,3 +192,90 @@ fn logistic_pvalue_still_accepts_a_percent_sign() {
 	let program = parse("LOGISTIC Ill = Age PVALUE=95%").unwrap();
 	assert!(matches!(&program[0].stmt, Stmt::Logistic(spec) if spec.confidence == 0.95));
 }
+
+/// The levels of an expression, counted without recursion.
+fn height(e: &Expr) -> usize {
+	let (mut most, mut open) = (0, vec![(e, 1)]);
+	while let Some((e, level)) = open.pop() {
+		most = most.max(level);
+		match e {
+			Expr::Neg(x) | Expr::Not(x) => open.push((x, level + 1)),
+			Expr::Bin(_, l, r) => open.extend([(&**l, level + 1), (&**r, level + 1)]),
+			Expr::Call(_, args) => open.extend(args.iter().map(|a| (a, level + 1))),
+			_ => {}
+		}
+	}
+	most
+}
+
+/// Run on the stack a program has (Windows gives a test thread less).
+fn with_room(test: fn()) {
+	std::thread::Builder::new().stack_size(16 << 20).spawn(test).unwrap().join().unwrap();
+}
+
+#[test]
+fn a_long_list_of_conditions_makes_a_low_tree() {
+	with_room(|| {
+		for word in ["OR", "AND"] {
+			let list: Vec<_> = (0..20_000).map(|i| format!("AGE = {i}")).collect();
+			let e = parse_expr(&list.join(&format!(" {word} "))).unwrap();
+			assert!(height(&e) < 80, "{word}: {}", height(&e));
+			// every condition is still there, in order
+			let (mut seen, mut open) = (Vec::new(), vec![&e]);
+			while let Some(e) = open.pop() {
+				match e {
+					Expr::Bin(BinOp::Eq, _, n) => seen.push((**n).clone()),
+					Expr::Bin(_, l, r) => open.extend([&**r, &**l]),
+					other => panic!("{other:?}"),
+				}
+			}
+			assert!(seen.into_iter().eq((0..20_000).map(|i| Expr::Num(f64::from(i)))));
+		}
+	});
+}
+
+#[test]
+fn a_short_list_of_conditions_keeps_its_shape() {
+	let e = parse_expr("A OR B OR C XOR D OR E").unwrap();
+	let v = |s: &str| Box::new(Expr::Var(s.into()));
+	let or = |l, r| Box::new(Expr::Bin(BinOp::Or, l, r));
+	let left = Box::new(Expr::Bin(BinOp::Xor, or(or(v("A"), v("B")), v("C")), v("D")));
+	assert_eq!(e, *or(left, v("E")));
+}
+
+#[test]
+fn a_wild_program_gets_a_message_and_no_crash() {
+	with_room(|| {
+		let nested = |n: usize, open: &str, close: &str| {
+			format!("SELECT {}AGE{} > 0", open.repeat(n), close.repeat(n))
+		};
+		let ifs = |n: usize| {
+			format!("{}X = 1\n{}", "IF AGE > 0 THEN\n".repeat(n), "END\n".repeat(n))
+		};
+		let sum = |n: usize| format!("X = 1{}", " + 1".repeat(n));
+		for good in [
+			nested(250, "(", ")"),
+			nested(250, "ABS(", ")"),
+			nested(250, "-", ""),
+			ifs(250),
+			sum(1000),
+		] {
+			parse(&good).unwrap();
+		}
+		for (bad, says) in [
+			(nested(251, "(", ")"), "250 brackets"),
+			(nested(100_000, "(", ")"), "250 brackets"),
+			(nested(100_000, "ABS(", ")"), "250 brackets"),
+			(nested(100_000, "-", ""), "250 brackets"),
+			(nested(100_000, "NOT ", ""), "250 brackets"),
+			(format!("X = 2{}", " ^ 2".repeat(100_000)), "250 brackets"),
+			(ifs(251), "250 IF blocks"),
+			(ifs(100_000), "250 IF blocks"),
+			(sum(1001), "1000 values"),
+			(sum(100_000), "1000 values"),
+		] {
+			let error = parse(&bad).unwrap_err().message;
+			assert!(error.contains(says), "{error}");
+		}
+	});
+}

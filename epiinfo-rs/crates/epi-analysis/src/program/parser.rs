@@ -719,7 +719,7 @@ impl From<LexError> for ParseError {
 pub fn parse(src: &str) -> Result<Vec<Located>, ParseError> {
 	let mut joins = Vec::new();
 	let toks = lex_with_joins(src, &mut joins)?;
-	let mut p = Parser { toks, joins, pos: 0 };
+	let mut p = Parser { toks, joins, ..Parser::default() };
 	let stmts = p.statements(&[])?;
 	if let Some(t) = p.peek() {
 		return Err(p.err_at(t.line, format!("unexpected {}", describe(&t.tok))));
@@ -729,7 +729,7 @@ pub fn parse(src: &str) -> Result<Vec<Located>, ParseError> {
 
 /// One predictor, including any interaction and comparison group.
 pub(crate) fn parse_term(src: &str) -> Result<crate::TermSpec, ParseError> {
-	let mut p = Parser { toks: lex(src)?, joins: Vec::new(), pos: 0 };
+	let mut p = Parser { toks: lex(src)?, ..Parser::default() };
 	let term = p.model_term()?;
 	p.skip_newlines();
 	if p.peek().is_some() {
@@ -742,7 +742,7 @@ pub(crate) fn parse_term(src: &str) -> Result<crate::TermSpec, ParseError> {
 /// (check code's show-if rules use this).
 pub fn parse_expr(src: &str) -> Result<Expr, ParseError> {
 	let toks = lex(src)?;
-	let mut p = Parser { toks, joins: Vec::new(), pos: 0 };
+	let mut p = Parser { toks, ..Parser::default() };
 	let e = p.expr()?;
 	p.skip_newlines();
 	if let Some(t) = p.peek() {
@@ -800,10 +800,22 @@ fn file_extensions(filter: &str) -> Vec<String> {
 	exts
 }
 
+/// How deep brackets or IF blocks may go inside each other. The program reads
+/// and runs them by recursion: without a limit a wild program would overflow
+/// the stack and end Sieben with no message.
+const MAX_LEVELS: usize = 250;
+
+#[derive(Default)]
 struct Parser {
 	toks: Vec<Token>,
 	joins: Vec<bool>,
 	pos: usize,
+	/// Blocks (IF, CMD) open now.
+	blocks: usize,
+	/// Brackets, NOT, - and ^ open now.
+	levels: usize,
+	/// Values joined with & + - * / in the whole expression so far.
+	links: usize,
 }
 
 /// NAME=value options after a command's variables.
@@ -890,6 +902,20 @@ impl Parser {
 
 	/// Statements until one of `stop` (e.g. ELSE, END) or the end.
 	fn statements(&mut self, stop: &[&str]) -> Result<Vec<Located>, ParseError> {
+		// the program itself is the first block
+		if self.blocks > MAX_LEVELS {
+			return Err(self.err(format!(
+				"more than {MAX_LEVELS} IF blocks inside each other. End some of them first, or use RECODE."
+			)));
+		}
+		self.blocks += 1;
+		let body = self.block_body(stop);
+		self.blocks -= 1;
+		body
+	}
+
+	/// The statements of one block.
+	fn block_body(&mut self, stop: &[&str]) -> Result<Vec<Located>, ParseError> {
 		let mut out = Vec::new();
 		self.skip_newlines();
 		while self.peek().is_some() && !stop.iter().any(|s| self.is_kw(s)) {

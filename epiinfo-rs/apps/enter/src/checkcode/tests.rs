@@ -425,39 +425,41 @@ fn cdc_samples_check_code() {
 	assert!(forms >= 20, "{forms}");
 }
 
-/// IF, THEN, ELSE and END need no line breaks between them.
-#[test]
-fn if_parts_on_any_line() {
+/// Field A's After code, run with A answered: the answers to A, B, C and Note.
+fn run_a(code: &str, a: &str) -> Vec<String> {
 	let f = form(&[
 		("A", FieldType::Number),
 		("B", FieldType::Number),
 		("C", FieldType::Number),
 		("Note", FieldType::Text),
 	]);
-	let run_a = |code: &str, a: &str| {
-		let p = parse(code, "Case");
-		assert!(
-			p.problems.is_empty() && p.skipped().is_empty(),
-			"{code}: {:?} {:?}",
-			p.problems,
-			p.skipped()
-		);
-		let mut buf = vec![a.to_string(), String::new(), String::new(), String::new()];
-		let mut vars = Vec::new();
-		run(
-			&p,
-			&Scope::Field("A".into()),
-			When::After,
-			&mut Record {
-				form: &f,
-				buf: &mut buf,
-				vars: &mut vars,
-				record_count: 0,
-				is_unique: None,
-			},
-		);
-		buf
-	};
+	let p = parse(code, "Case");
+	assert!(
+		p.problems.is_empty() && p.skipped().is_empty(),
+		"{code}: {:?} {:?}",
+		p.problems,
+		p.skipped()
+	);
+	let mut buf = vec![a.to_string(), String::new(), String::new(), String::new()];
+	let mut vars = Vec::new();
+	run(
+		&p,
+		&Scope::Field("A".into()),
+		When::After,
+		&mut Record {
+			form: &f,
+			buf: &mut buf,
+			vars: &mut vars,
+			record_count: 0,
+			is_unique: None,
+		},
+	);
+	buf
+}
+
+/// IF, THEN, ELSE and END need no line breaks between them.
+#[test]
+fn if_parts_on_any_line() {
 	let wrap = |body: &str| format!("Field A\nAfter\n{body}\nEnd-After\nEnd-Field");
 	// all on one line
 	assert_eq!(run_a(&wrap("IF A = 1 THEN ASSIGN B = 2 END"), "1")[1], "2");
@@ -484,6 +486,40 @@ fn if_parts_on_any_line() {
 		)[1],
 		"1"
 	);
+}
+
+#[test]
+fn a_long_else_if_list_reaches_its_end() {
+	let list = |n: usize| {
+		let ifs: String = (0..n)
+			.map(|i| format!("IF A = {i} THEN\nASSIGN B = {i}\nELSE\n"))
+			.collect();
+		format!(
+			"Field A\nAfter\n{ifs}ASSIGN B = 999\n{}End-After\nEnd-Field",
+			"END\n".repeat(n)
+		)
+	};
+	// it used to stop after 32 without a word
+	assert_eq!(run_a(&list(100), "99")[1], "99");
+	assert_eq!(run_a(&list(100), "500")[1], "999");
+}
+
+#[test]
+fn a_sub_that_calls_itself_stops_with_a_message() {
+	let code =
+		"Sub Again\nCALL Again\nEnd-Sub\nField A\nAfter\nCALL Again\nEnd-After\nEnd-Field";
+	let f = form(&[("A", FieldType::Number)]);
+	let (mut buf, mut vars) = (vec!["1".to_string()], Vec::new());
+	let mut record = Record {
+		form: &f,
+		buf: &mut buf,
+		vars: &mut vars,
+		record_count: 0,
+		is_unique: None,
+	};
+	let fx = run(&parse(code, "Case"), &Scope::Field("A".into()), When::After, &mut record);
+	assert_eq!(fx.problems.len(), 1, "{:?}", fx.problems);
+	assert!(fx.problems[0].contains("calls itself"), "{:?}", fx.problems);
 }
 
 #[test]

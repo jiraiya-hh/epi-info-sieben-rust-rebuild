@@ -39,6 +39,9 @@ Mostly for Windows, from the first test on a Windows computer.
   `CMD` stores a block for `CALL` to run.
   Enter check code can enable, disable, hide, show, or clear a group’s questions.
   Form After check code runs when you leave a form.
+- **Long programs.** A condition can hold thousands of `AND`s and `OR`s. Brackets
+  or `IF`s more than 250 deep give a message; they ended Sieben. In check code an
+  `ELSE IF` list may have 250 steps; after 32 the rest was left out without a word.
 
 ## Release notes for 0.12.1
 

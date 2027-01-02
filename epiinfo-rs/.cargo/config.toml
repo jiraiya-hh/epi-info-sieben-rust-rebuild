@@ -1,4 +1,5 @@
 # Link the runtime into the Windows executables so the zip needs no redistributable.
 # Setting RUSTFLAGS replaces these flags.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+# Windows gives a program 1 MB of stack; 8 MB, as Linux and macOS do.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/STACK:8388608"]

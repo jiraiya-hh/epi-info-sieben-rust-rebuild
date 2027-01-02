@@ -327,6 +327,11 @@ pub(super) fn run_define(p: &Program, rec: &mut Record, fx: &mut Effects, d: &De
 	}
 }
 
+/// How deep check code may go: an IF inside another counts 1, a CALL 8, as a
+/// Sub that calls itself must stop sooner.
+const MAX_DEPTH: usize = 256;
+const CALL_DEPTH: usize = 8;
+
 /// Run statements. A DIALOG question stops here: the result is what is left
 /// to run after the answer (this body's remaining statements after those of
 /// the IF or Sub it is inside).
@@ -337,7 +342,11 @@ pub(super) fn exec(
 	fx: &mut Effects,
 	depth: usize,
 ) -> Option<Vec<Stmt>> {
-	if depth > 32 {
+	if depth > MAX_DEPTH {
+		let problem = "check code goes too deep: more than 256 IFs inside each other, or a Sub that calls itself. The innermost part did not run.";
+		if !fx.problems.iter().any(|p| p == problem) {
+			fx.problems.push(problem.into());
+		}
 		return None;
 	}
 	for (k, s) in body.iter().enumerate() {
@@ -385,9 +394,13 @@ pub(super) fn exec(
 			Stmt::Call(name) => {
 				match p.block(&Scope::Sub(name.clone()), When::Before) {
 					Some(b) => {
-						if let Some(mut rest) =
-							exec(p, &b.body, rec, fx, depth + 1)
-						{
+						if let Some(mut rest) = exec(
+							p,
+							&b.body,
+							rec,
+							fx,
+							depth + CALL_DEPTH,
+						) {
 							rest.extend(after());
 							return Some(rest);
 						}
