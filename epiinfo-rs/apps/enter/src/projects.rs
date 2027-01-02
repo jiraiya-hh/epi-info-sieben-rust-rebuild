@@ -398,7 +398,7 @@ impl App {
 		ui.add_space(18.0);
 		epi_ui::section(ui, "Import an Epi Info 7 project");
 		ui.label(egui::RichText::new("Access project (.mdb, .accdb, .prj): its forms, fields and records, ready to enter into").small().weak());
-		ui.horizontal(|ui| {
+		ui.horizontal_wrapped(|ui| {
 			if ui
 				.button(tr("Choose and import…"))
 				.on_hover_text(

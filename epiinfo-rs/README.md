@@ -25,11 +25,12 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 Mostly for Windows, from the first test on a Windows computer.
 
 - **Nothing to install.** The programs no longer need the Microsoft Visual C++
-  Redistributable. We have yet to try them on a clean Windows computer.
+  Redistributable.
 - **Open and Open folder** after Save report open the report and its folder.
   They opened Documents.
 - **The start window** moves up when its lower edge would be off the screen.
-  The tools do the same, and fill the screen of a small laptop.
+  The tools do the same, and fill the screen of a small laptop. On a narrow
+  screen the Import button on Enter's first page is no longer cut off.
 - **Create Forms and Create Maps** have their own window titles.
 - **Escape** closes About.
 - **Bookmark** in the Output bar is a word now. Its star was not always drawn.
@@ -43,6 +44,11 @@ Mostly for Windows, from the first test on a Windows computer.
 - **Long programs.** A condition can hold thousands of `AND`s and `OR`s. Brackets
   or `IF`s more than 250 deep give a message; they ended Sieben. In check code an
   `ELSE IF` list may have 250 steps; after 32 the rest was left out without a word.
+
+**Tried on Windows by a script, with pictures:** all tests, each tool's window,
+an Epi Info 7 project, and a start without the Redistributable. **Not tried
+there by a person yet:** printing, the Open and Save windows, and collecting
+over Wi-Fi. Please tell us what you see.
 
 ## Release notes for 0.12.1
 

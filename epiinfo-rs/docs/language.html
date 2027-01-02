@@ -834,8 +834,10 @@ a negative test.</p>
 ASSIGN AgeMonths = Age * 12</code></pre>
 <p><code>+ - * /</code> do what you expect, and <code>^</code> is &quot;to
 the power of&quot;. <code>*</code> and <code>/</code> come before
-<code>+</code> and <code>-</code>. <code>&amp;</code> joins texts. If
-one part is missing, the answer to a sum is missing.</p>
+<code>+</code> and <code>-</code>. <code>MOD</code> and <code>%</code>
+give the remainder at the same level as <code>*</code> and
+<code>/</code>. <code>&amp;</code> joins texts. If one part is missing,
+the answer to a sum is missing.</p>
 <p>A condition has the answer yes or no, so it can fill a Yes/No
 variable:</p>
 <pre class="epi"><code>DEFINE FromNorth YN
@@ -923,6 +925,11 @@ second.</p>
 <td><code>DAYS(Onset, Visit)</code>: whole days</td>
 </tr>
 <tr>
+<td><strong>Time between two clock times</strong></td>
+<td><code>HOURS</code> <code>MINUTES</code> <code>SECONDS</code></td>
+<td><code>MINUTES(&quot;08:15&quot;, &quot;10:45:30&quot;)</code> gives 150.5</td>
+</tr>
+<tr>
 <td><strong>Part of a date</strong></td>
 <td><code>DAY</code> <code>MONTH</code> <code>YEAR</code>
 <code>HOUR</code>, <code>WEEKDAY</code> <strong>+</strong>
@@ -949,7 +956,8 @@ second.</p>
 <td><strong>Text to a date</strong></td>
 <td><code>YMD</code> <code>DMY</code> <code>MDY</code>
 <strong>+</strong>, <code>TXTTODATE</code></td>
-<td><code>DMY(&quot;05/03/2026&quot;)</code>: 5 March 2026</td>
+<td><code>DMY(&quot;05/03/2026&quot;)</code> gives 5 March 2026.
+<code>TXTTODATE(&quot;Jul 4, 1976&quot;)</code> reads the month name.</td>
 </tr>
 <tr>
 <td><strong>Today</strong></td>
@@ -1031,7 +1039,8 @@ match</td>
 </tr>
 <tr>
 <td><code>MERGE {more.csv} ID::ID</code></td>
-<td>adds or updates <strong>records</strong> from another table</td>
+<td>adds or updates <strong>records</strong> in memory. Use WRITE to
+save the result.</td>
 </tr>
 <tr>
 <td><code>READ {clinic_*.csv} SOURCE=Clinic</code>
