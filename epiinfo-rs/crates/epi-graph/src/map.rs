@@ -141,26 +141,60 @@ fn span(b: Bounds) -> f64 {
 	(b[2] - b[0]).max(b[3] - b[1])
 }
 
+/// Where most cases are: the closest half of them, and what lies near it. A
+/// few wrong coordinates, such as 0 and 0, do not draw the map to the sea.
+fn crowd(cases: &[MapPoint]) -> Option<Bounds> {
+	/// So many cases are measured, and so many tried as the middle.
+	const MEASURED: usize = 4000;
+	const TRIED: usize = 200;
+	let every = |n: usize, most: usize| n.div_ceil(most).max(1);
+	let places: Vec<(f64, f64)> = cases
+		.iter()
+		.flat_map(|q| std::iter::repeat_n((q.x, q.y), q.count.clamp(1, 1000)))
+		.filter(|(x, y)| x.is_finite() && y.is_finite())
+		.collect();
+	let some: Vec<_> = places.iter().step_by(every(places.len(), MEASURED)).collect();
+	let half = some.len().checked_sub(1)? / 2;
+	let far = |a: &(f64, f64), b: &(f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+	let (reach, middle) = some
+		.iter()
+		.step_by(every(some.len(), TRIED))
+		.map(|middle| {
+			let mut all: Vec<f64> = some.iter().map(|q| far(q, middle)).collect();
+			(*all.select_nth_unstable_by(half, f64::total_cmp).1, **middle)
+		})
+		.min_by(|a, b| a.0.total_cmp(&b.0))?;
+	let reach = (reach * 3.0).max(LEAST / 2.0);
+	bounds_of(places.into_iter().filter(|q| far(q, &middle) <= reach)).map(widened)
+}
+
+/// Cases all at one place still show about this much round them (metres).
+const LEAST: f64 = 300.0;
+
+fn widened([x0, y0, x1, y1]: Bounds) -> Bounds {
+	let more = ((LEAST - span([x0, y0, x1, y1])) / 2.0).max(0.0);
+	[x0 - more, y0 - more, x1 + more, y1 + more]
+}
+
 /// The part of the map to show, or None when nothing has coordinates: all of
 /// it, or only the cases when the areas under them are far larger (a world
 /// map under one district's cases). True: the areas run over the edge.
 fn map_bounds(m: &MapPlot) -> Option<(Bounds, bool)> {
 	/// With this many times the cases' width, the areas are only background.
 	const FAR_LARGER: f64 = 8.0;
-	/// Cases all at one place still show about this much round them (metres).
-	const LEAST: f64 = 300.0;
 	let areas = m.areas.iter().flat_map(|a| a.rings.iter().flatten().copied());
 	let cases = || {
 		let rings = m.rings.iter().flat_map(|r| r.iter().copied());
-		rings.chain(m.points.iter().chain(&m.sites).map(|q| (q.x, q.y)))
+		// every case: the circles drawn may be only those now in view
+		let all = if m.singles.is_empty() { &m.points } else { &m.singles };
+		rings.chain(all.iter().chain(&m.sites).map(|q| (q.x, q.y)))
 	};
 	let all = bounds_of(areas.chain(cases()))?;
 	let near = bounds_of(cases()).filter(|_| m.geo && m.classes.is_empty());
-	let Some([x0, y0, x1, y1]) = near.filter(|b| span(*b) * FAR_LARGER < span(all)) else {
+	let Some(near) = near.filter(|b| span(*b) * FAR_LARGER < span(all)) else {
 		return Some((all, false));
 	};
-	let more = ((LEAST - span([x0, y0, x1, y1])) / 2.0).max(0.0);
-	Some(([x0 - more, y0 - more, x1 + more, y1 + more], true))
+	Some((widened(near), true))
 }
 
 /// One ring as SVG path data, skipping points closer than half a pixel.
@@ -240,8 +274,19 @@ fn map_frame(c: &Chart, m: &MapPlot, width: f64, height: f64) -> [f64; 4] {
 /// `None` when the chart is no map or has nothing to show.
 pub fn whole(c: &Chart, size: (f64, f64)) -> Option<Look> {
 	let Kind::Map(m) = &c.kind else { return None };
+	fitted(c, m, size, map_bounds(m)?.0)
+}
+
+/// Where most cases are, in the map's frame. `None` when there are no cases.
+pub fn most_cases(c: &Chart, size: (f64, f64)) -> Option<Look> {
+	let Kind::Map(m) = &c.kind else { return None };
+	let all = if m.singles.is_empty() { &m.points } else { &m.singles };
+	fitted(c, m, size, crowd(all).filter(|_| m.geo)?)
+}
+
+fn fitted(c: &Chart, m: &MapPlot, size: (f64, f64), bounds: Bounds) -> Option<Look> {
 	let frame = map_frame(c, m, size.0, size.1);
-	let view = MapView::fit(map_bounds(m)?.0, frame, 1.0, (0.0, 0.0))?;
+	let view = MapView::fit(bounds, frame, 1.0, (0.0, 0.0))?;
 	let middle = ((frame[0] + frame[2]) / 2.0, (frame[1] + frame[3]) / 2.0);
 	Some(Look { centre: view.projected(middle.0, middle.1), per_pixel: 1.0 / view.scale })
 }
@@ -339,10 +384,18 @@ fn point_radius(q: &MapPoint, dot: f64) -> f64 {
 
 /// A line with its length on the ground, a round number of metres or
 /// kilometres. Mercator stretches away from the equator, so the length is
-/// that of the middle of the map.
-fn scale_bar(o: &mut String, p: &Palette, view: &MapView, frame: [f64; 4], font: &str) {
+/// that of the middle of the map. A `credit` so wide that it would meet the
+/// line in the corner lifts it.
+fn scale_bar(
+	o: &mut String,
+	p: &Palette,
+	view: &MapView,
+	frame: [f64; 4],
+	font: &str,
+	credit: f64,
+) {
 	const EARTH: f64 = 6_378_137.0;
-	let [left, top, _, bottom] = frame;
+	let [left, top, right, bottom] = frame;
 	let (_, y) = view.projected(left, (top + bottom) / 2.0);
 	let metres = 1.0 / view.scale / (y / EARTH).cosh();
 	let power = 10f64.powf((110.0 * metres).log10().floor());
@@ -356,7 +409,9 @@ fn scale_bar(o: &mut String, p: &Palette, view: &MapView, frame: [f64; 4], font:
 	} else {
 		format!("{length} m")
 	};
-	let (x, y, w) = (left + 8.0, bottom - 10.0, length / metres);
+	let (x, w) = (left + 8.0, length / metres);
+	let lift = if x + w + 8.0 > right - credit { 16.0 } else { 0.0 };
+	let y = bottom - 10.0 - lift;
 	let ink = p.ink;
 	writeln!(o, r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="24" fill="{}" fill-opacity="0.8"/><path d="M{x:.1},{:.1}V{y:.1}H{:.1}V{:.1}" fill="none" stroke="{ink}" stroke-width="1.5"/><text x="{:.1}" y="{:.1}" {font} font-size="11" text-anchor="middle" fill="{ink}">{text}</text>"#, x - 4.0, y - 19.0, w + 8.0, p.surface, y - 5.0, x + w, y - 5.0, x + w / 2.0, y - 7.0).unwrap();
 }
@@ -472,13 +527,14 @@ pub(super) fn draw_map(
 	map_areas(o, p, m, &view, dark, bg);
 	map_rings(o, p, m, &view);
 	map_points(o, p, m, &view, font);
+	let credit = if bg && !m.credit.is_empty() { text_w(&m.credit, 10.0) + 10.0 } else { 0.0 };
 	let fill = if m.classes.is_empty() { p.ink } else { "#fff" };
 	for site in &m.sites {
 		let (x, y) = view.screen(site.x, site.y);
 		writeln!(o, r##"<rect x="{:.1}" y="{:.1}" width="9" height="9" fill="{fill}" stroke="#20201f"><title>{}</title></rect>"##, x - 4.5, y - 4.5, esc(&site.label)).unwrap();
 	}
 	if look.is_some() && m.geo {
-		scale_bar(o, if bg { &LIGHT } else { p }, &view, frame, font);
+		scale_bar(o, if bg { &LIGHT } else { p }, &view, frame, font, credit);
 	}
 	if cut {
 		writeln!(o, "</g>").unwrap();
@@ -513,8 +569,8 @@ pub(super) fn draw_map(
 		)
 		.unwrap();
 	}
-	if bg && !m.credit.is_empty() {
-		let w = text_w(&m.credit, 10.0) + 10.0;
+	if credit > 0.0 {
+		let w = credit;
 		writeln!(o, r##"<rect x="{:.1}" y="{:.1}" width="{w:.1}" height="15" fill="#ffffff" fill-opacity="0.8"/><text x="{:.1}" y="{:.1}" text-anchor="end" {font} font-size="10" fill="#333333">{}</text>"##, right - w, bottom - 15.0, right - 5.0, bottom - 4.0, esc(&m.credit)).unwrap();
 	}
 }
@@ -584,6 +640,30 @@ mod tests {
 	}
 
 	#[test]
+	fn the_map_goes_to_where_most_cases_are() {
+		let mut cases: Vec<MapPoint> = (0..60)
+			.map(|n| {
+				point(
+					9e6 + f64::from(n % 8) * 400.0,
+					2e6 + f64::from(n / 8) * 400.0,
+				)
+			})
+			.collect();
+		// wrong coordinates, and a town far away
+		cases.extend([point(0.0, 0.0), point(0.0, 0.0), point(2e6, 9e6)]);
+		cases.extend((0..20).map(|n| point(9.5e6 + f64::from(n), 2.4e6)));
+		let [x0, y0, x1, y1] = crowd(&cases).unwrap();
+		assert_eq!((x0, y0, x1, y1), (9e6, 2e6, 9_002_800.0, 2_002_800.0));
+		assert_eq!(span(crowd(&cases[..1]).unwrap()), 300.0);
+		assert!(crowd(&[]).is_none());
+
+		// the whole map has them all, whatever part is in view now
+		let all = bounds_of(cases.iter().map(|q| (q.x, q.y))).unwrap();
+		let plot = MapPlot { geo: true, singles: cases, ..Default::default() };
+		assert_eq!(map_bounds(&plot).unwrap().0, all);
+	}
+
+	#[test]
 	fn pointing_reads_cases_before_areas_and_skips_holes() {
 		let mut area = square("North", 1000.0);
 		area.value = Some("12".into());
@@ -614,6 +694,21 @@ mod tests {
 		assert_eq!(at(1200.0, 500.0), None);
 	}
 
+	#[test]
+	fn a_wide_credit_lifts_the_scale_bar() {
+		let frame = [0.0, 0.0, 300.0, 200.0];
+		let view = MapView::of(Look { centre: (0.0, 0.0), per_pixel: 100.0 }, frame);
+		let top = |credit: f64| {
+			let mut o = String::new();
+			scale_bar(&mut o, &LIGHT, &view, frame, "", credit);
+			let y = o.split("y=\"").nth(1).unwrap().split('"').next().unwrap();
+			y.parse::<f64>().unwrap()
+		};
+		assert_eq!(top(0.0), top(150.0));
+		// the credit is 15 high, the bar's own box 24
+		assert!(top(250.0) + 24.0 <= 185.0, "{}", top(250.0));
+	}
+
 	/// At 60 degrees Mercator is stretched twice: 100 map metres are 50 real ones.
 	#[test]
 	fn the_scale_bar_gives_the_length_on_the_ground() {
@@ -624,7 +719,7 @@ mod tests {
 				[0.0, 0.0, 900.0, 480.0],
 			);
 			let mut o = String::new();
-			scale_bar(&mut o, &LIGHT, &view, [0.0, 0.0, 900.0, 480.0], "");
+			scale_bar(&mut o, &LIGHT, &view, [0.0, 0.0, 900.0, 480.0], "", 0.0);
 			let width: f64 = o
 				.split("width=\"")
 				.nth(1)

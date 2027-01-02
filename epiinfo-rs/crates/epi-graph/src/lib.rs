@@ -23,8 +23,8 @@ mod residuals;
 pub use curve_axis::epi_week;
 use map::draw_map;
 pub use map::{
-	at_point, frame as map_frame, whole as whole_map, Look, MapArea, MapPlot, MapPoint,
-	MapTile, MapView,
+	at_point, frame as map_frame, most_cases, whole as whole_map, Look, MapArea, MapPlot,
+	MapPoint, MapTile, MapView,
 };
 pub use residuals::ResidualMarks;
 

@@ -25,6 +25,12 @@ pub(super) struct LiveMap {
 	pub card: usize,
 	/// The settings are open beside the map.
 	pub settings: bool,
+	/// Only the map and its buttons, on the whole screen.
+	pub full: bool,
+	/// Go to where most cases are, once the map is there.
+	to_cases: bool,
+	/// How many cases the part shown leaves out.
+	outside: usize,
 	/// Latitude and longitude were already looked for in this data.
 	pub offered: bool,
 	/// The part shown; `None`: the whole map.
@@ -47,6 +53,9 @@ impl LiveMap {
 		Self {
 			card,
 			settings,
+			full: false,
+			to_cases: true,
+			outside: 0,
 			offered: false,
 			look: None,
 			chart: None,
@@ -62,6 +71,7 @@ impl LiveMap {
 	/// Show the whole map again.
 	pub fn whole(&mut self) {
 		self.look = None;
+		self.to_cases = false;
 	}
 
 	/// Zoom by `factor` (over 1: closer), keeping the place at `at` where it is.
@@ -154,6 +164,21 @@ impl LiveMap {
 			Some(Err(e)) => self.problem = format!("No street map: {e}"),
 			None => {}
 		}
+	}
+
+	/// Count the cases beyond the edges, before `group` leaves them out.
+	fn count_outside(&mut self, look: Look, size: egui::Vec2) {
+		let Some((_, Chart { kind: epi_graph::Kind::Map(plot), .. })) = &self.chart else {
+			return;
+		};
+		let all = if plot.singles.is_empty() { &plot.points } else { &plot.singles };
+		let half = size * 0.5;
+		let (dx, dy) =
+			(f64::from(half.x) * look.per_pixel, f64::from(half.y) * look.per_pixel);
+		let seen = |q: &epi_graph::MapPoint| {
+			(q.x - look.centre.0).abs() <= dx && (q.y - look.centre.1).abs() <= dy
+		};
+		self.outside = all.iter().filter(|q| !seen(q)).map(|q| q.count.max(1)).sum();
 	}
 
 	/// Group the cases in view into circles for this zoom.
@@ -253,12 +278,20 @@ impl LiveMap {
 				.translate(rect.min.to_vec2())
 		});
 		if let (Some(whole), Some(frame)) = (whole, frame) {
+			if std::mem::take(&mut self.to_cases) {
+				self.look = self
+					.chart
+					.as_ref()
+					.and_then(|c| epi_graph::most_cases(&c.1, size));
+				self.moved = Instant::now();
+			}
 			if hold && self.look.is_none() {
 				self.look = Some(whole);
 			}
 			self.moves(ui, &response, whole, frame);
 			let look = self.look.unwrap_or(whole);
 			self.street_map(ui.ctx(), streets, look, size);
+			self.count_outside(look, frame.size());
 			self.group(look, size);
 		}
 		let key = Key {
@@ -438,7 +471,7 @@ impl App {
 		);
 		if place(&self.dash.cards[i]) != before {
 			if let Some(live) = &mut self.live {
-				live.whole();
+				live.to_cases = true;
 			}
 		}
 		if let Some((i, what)) = action {
@@ -485,13 +518,16 @@ impl App {
 		let mut back = false;
 		ui.horizontal_wrapped(|ui| {
 			let icon = icons::image(ui, Icon::ArrowLeft, icons::Size::Small);
-			back = ui.button((icon, tr("All cards"))).clicked();
-			ui.separator();
+			if !live.full {
+				back = ui.button((icon, tr("All cards"))).clicked();
+				ui.separator();
+			}
 			if ui.selectable_label(live.settings, tr("Map settings")).clicked() {
 				live.settings = !live.settings;
 			}
 			ui.separator();
 			self.view_buttons(ui, live);
+			full_button(ui, live);
 			ui.separator();
 			let ready = live.shown.is_some();
 			if ui.add_enabled(ready, egui::Button::new(tr("Save picture…")))
@@ -507,6 +543,11 @@ impl App {
 					epi_ui::files::PICTURE,
 					Some(&epi_ui::files::dated("map", "png")),
 				);
+			}
+			if live.outside > 0 {
+				let text = tr("{n} cases outside this view");
+				let text = text.replace("{n}", &live.outside.to_string());
+				ui.label(egui::RichText::new(text).weak());
 			}
 			if !live.problem.is_empty() {
 				ui.label(egui::RichText::new(&live.problem)
@@ -533,6 +574,16 @@ impl App {
 		if ui.button(tr("Whole map")).clicked() {
 			live.whole();
 		}
+		let cases = live.chart.as_ref().is_some_and(|(_, c)| {
+			matches!(&c.kind, epi_graph::Kind::Map(m) if m.geo && !(m.singles.is_empty() && m.points.is_empty()))
+		});
+		if cases && ui
+			.button(tr("Most cases"))
+			.on_hover_text(tr("Go to where most of the cases are"))
+			.clicked()
+		{
+			live.to_cases = true;
+		}
 		if let Some(card) = self.dash.cards.get_mut(live.card) {
 			ui.checkbox(&mut card.background, tr("Street map")).on_hover_text(tr(
 				"Streets from OpenStreetMap. Needs the internet the first time; kept for 30 days. The map site sees which area you look at.",
@@ -551,6 +602,25 @@ impl App {
 			}
 			Err(e) => format!("Could not save {}: {e}", file.display()),
 		};
+	}
+}
+
+/// The map on the whole screen, and back: the button, F11, and Esc.
+fn full_button(ui: &mut egui::Ui, live: &mut LiveMap) {
+	let (label, hint) = if live.full {
+		("Leave full screen", "Back to the window (Esc or F11)")
+	} else {
+		("Full screen", "Only the map and its buttons, on the whole screen (F11)")
+	};
+	let clicked = ui.button(tr(label)).on_hover_text(tr(hint)).clicked();
+	let typing = ui.memory(|m| m.focused()).is_some() || egui::Popup::is_any_open(ui.ctx());
+	let keys = ui.input_mut(|i| {
+		i.consume_key(egui::Modifiers::NONE, egui::Key::F11)
+			|| (live.full && !typing && i.key_pressed(egui::Key::Escape))
+	});
+	if clicked || keys {
+		live.full = !live.full;
+		ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(live.full));
 	}
 }
 

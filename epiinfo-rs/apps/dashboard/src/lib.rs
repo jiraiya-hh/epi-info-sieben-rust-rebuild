@@ -126,6 +126,8 @@ struct App {
 	/// The recoded-variables panel is open; Fill ranges boxes per recode.
 	recoding: bool,
 	filtering: bool,
+	/// The notes on how the file was read are shown.
+	notes_open: bool,
 	fill: std::collections::HashMap<usize, (String, String, String)>,
 	last_run: Instant,
 	/// Bumped on every run so graph images are redrawn.
@@ -183,6 +185,7 @@ impl App {
 			last_time_step: Instant::now(),
 			recoding: false,
 			filtering: false,
+			notes_open: false,
 			fill: Default::default(),
 			last_run: Instant::now(),
 			run_id: 0,
@@ -654,9 +657,18 @@ impl App {
 				} else {
 					format!("{} of {} records (filtered)", r.shown, r.total)
 				});
+				// one note is a line; more wait behind their number
+				let n = r.date_notes.len();
+				if n > 1 {
+					let notes = tr("{n} notes").replace("{n}", &n.to_string());
+					ui.toggle_value(&mut self.notes_open, notes).on_hover_text(
+						tr("How dates and letters in this file were read"),
+					);
+				}
 			}
 		});
-		if let Some(r) = self.results.as_ref().filter(|_| self.error.is_none()) {
+		let notes = self.results.as_ref().filter(|_| self.error.is_none());
+		if let Some(r) = notes.filter(|r| self.notes_open || r.date_notes.len() == 1) {
 			for note in &r.date_notes {
 				ui.add(egui::Label::new(egui::RichText::new(note).weak()).wrap());
 			}
@@ -1184,8 +1196,11 @@ impl eframe::App for App {
 			self.advance_playback();
 			ctx.request_repaint_after(Duration::from_millis(250));
 		}
-		self.top(ui);
-		egui::Panel::bottom("status").show(ui, |ui| {
+		let full = self.live.as_ref().is_some_and(|live| live.full);
+		if !full {
+			self.top(ui);
+		}
+		egui::Panel::bottom("status").show_collapsible(ui, &mut !full, |ui| {
 			ui.horizontal_wrapped(|ui| {
 				ui.label(egui::RichText::new(&self.status).small());
 				if let Some(note) =
@@ -1195,7 +1210,7 @@ impl eframe::App for App {
 				}
 			});
 		});
-		if self.recoding {
+		if self.recoding && !full {
 			egui::Panel::left("defined-variables")
 				.resizable(true)
 				.default_size(400.0)
@@ -1203,7 +1218,7 @@ impl eframe::App for App {
 					egui::ScrollArea::both().show(ui, |ui| self.recodes(ui));
 				});
 		}
-		if self.filtering {
+		if self.filtering && !full {
 			egui::Panel::right("data-filters")
 				.resizable(true)
 				.default_size(240.0)
@@ -1397,6 +1412,7 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 			epi_ui::fonts::install(&cc.egui_ctx);
 			epi_ui::lifecycle::started(&cc.egui_ctx);
 			epi_ui::lifecycle::keep_on_screen(&cc.egui_ctx);
+			epi_ui::pinch::listen(cc);
 			egui_extras::install_image_loaders(&cc.egui_ctx);
 			if let Some(t) = args.theme {
 				cc.egui_ctx.set_theme(t);
