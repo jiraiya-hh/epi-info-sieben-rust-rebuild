@@ -15,7 +15,7 @@ The [check-code interpreter](../apps/enter/src/checkcode.rs) and its [tests](../
 | 13-9 | COMMENTS | Works | Skips text inside /* … */ comments. |
 | 13-10 | DEFINE | Works | Defines variables in Enter check code: STANDARD resets on each new record, GLOBAL keeps its value across records and related forms for the session, and PERMANENT is read and written from the same permanent-variables.json as Analysis. `DEFINE name = expression` evaluates and stores the value. |
 | 13-13 | DEFINE DLLOBJECT | Works | The guide’s epidemic-week and unique-ID objects map to built-in Rust functions. Other Windows DLL objects are left out on purpose and report their name. |
-| 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. |
+| 13-13 | AFTER / END-AFTER | Works | Runs the block after its entry event. Form After runs when you leave the form, after any save. Field changes in Form After are temporary. |
 | 13-14 | BEFORE / END-BEFORE | Works | Runs the block before its entry event. |
 | 13-15 | CLICK / END-CLICK | Works | Runs the field’s click block. |
 | 13-16 | EXECUTE | Works | Opens documents and http/https/mailto links with the platform opener, and runs programs after a Yes/No approval — kept as a deliberate safety difference (Epi Info 7 runs with no confirmation). On Windows, .bat and .cmd run through cmd /C as programs, matching Epi Info 7's Enter rule. Quote paths and each argument separately; WAITFOREXIT waits for the launched process. |

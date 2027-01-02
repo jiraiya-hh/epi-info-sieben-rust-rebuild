@@ -21,6 +21,18 @@ fn is_project(path: &Path) -> bool {
 		})
 }
 
+/// A form ready to show, or a project waiting for its first form.
+pub(super) enum ProjectForm {
+	Entry(Box<Entry>),
+	Empty(Box<Project>),
+}
+
+/// A project ready to install once the old form has closed.
+pub(super) struct OpenProject {
+	forms: Vec<String>,
+	form: ProjectForm,
+}
+
 impl App {
 	/// Open the project in the path box at the given form, or its first. An Epi
 	/// Info 7 project is imported and the copy opened. The record being typed is
@@ -50,20 +62,37 @@ impl App {
 			self.path.clone_from(&self.open_path);
 			return;
 		}
-		self.find = None;
-		// an Epi Info 7 Access project (or its .prj) is brought in once, by Import
-		let lower = self.path.trim().to_ascii_lowercase();
-		if !epi_data::db::is_url(&self.path)
-			&& (lower.ends_with(".mdb")
-				|| lower.ends_with(".accdb") || lower.ends_with(".prj"))
-		{
-			self.import_from = self.path.clone();
-			self.entry = None;
-			self.status = "This is an Epi Info 7 project (.mdb, .accdb, .prj). Press Import to bring its forms and records in, once; then open the copy.".into();
-			return;
+		let finish_old = self.needs_form_after(true);
+		let secret = self.secret.clone();
+		let opened = self.prepare_project(form);
+		match opened {
+			Ok(opened) if finish_old => {
+				self.start_form_leave(form_after::Destination::Project(Box::new(
+					opened,
+				)));
+			}
+			Ok(opened) => self.install_project(opened),
+			Err(err) => {
+				self.status = err;
+				if finish_old {
+					// the old form stays open, with its path and password
+					self.path.clone_from(&self.open_path);
+					self.secret = secret;
+				} else {
+					self.find = None;
+					self.trail.clear();
+					self.pending = None;
+					self.offline = offline::Offline::default();
+					if form.is_none() {
+						self.entry = None;
+					}
+				}
+			}
 		}
-		self.trail.clear();
-		self.pending = None;
+	}
+
+	/// Read the new project first so a failed open can leave the old form in place.
+	fn prepare_project(&mut self, form: Option<&str>) -> Result<OpenProject, String> {
 		if epi_data::db::is_url(&self.path) {
 			if let Some(password) =
 				epi_data::postgres_security::uri_password(&self.path)
@@ -74,71 +103,73 @@ impl App {
 		} else {
 			self.secret = None;
 		}
+		let p = Project::open(&self.resolved()).map_err(|err| err.to_string())?;
+		let forms = p
+			.form_names()
+			.map_err(|err| format!("The project's forms could not be listed: {err}"))?;
+		let form = match form.or_else(|| forms.first().map(String::as_str)) {
+			Some(name) => ProjectForm::Entry(Box::new(
+				Entry::open(p, name).map_err(|err| err.to_string())?,
+			)),
+			None => ProjectForm::Empty(Box::new(p)),
+		};
+		Ok(OpenProject { forms, form })
+	}
+
+	/// Replace the open project and clear state that belongs to it.
+	pub(super) fn install_project(&mut self, opened: OpenProject) {
+		self.find = None;
+		self.trail.clear();
+		self.pending = None;
 		self.offline = offline::Offline::default();
-		match Project::open(&self.resolved()) {
-			Ok(p) => {
-				// tests leave the real recent list alone
-				if !cfg!(test) {
-					if epi_data::db::is_url(&self.path) {
-						epi_ui::recent::add(Path::new(&self.path));
-					} else {
-						epi_ui::recent::add(&self.resolved());
-					}
-				}
-				self.forms = match p.form_names() {
-					Ok(forms) => forms,
-					Err(err) => {
-						self.entry = None;
-						self.status = format!("The project's forms could not be listed: {err}");
-						return;
-					}
-				};
-				let pick = form
-					.map(str::to_string)
-					.or_else(|| self.forms.first().cloned());
-				match pick {
-					Some(f) => self.open_form_in(p, &f),
-					None => {
-						self.entry = None;
-						self.pending = Some(p);
-						self.status = "This project has no forms yet: make one below.".into();
-					}
-				}
+		// tests leave the real recent list alone
+		if !cfg!(test) {
+			if epi_data::db::is_url(&self.path) {
+				epi_ui::recent::add(Path::new(&self.path));
+			} else {
+				epi_ui::recent::add(&self.resolved());
 			}
-			Err(e) => {
+		}
+		self.forms = opened.forms;
+		match opened.form {
+			ProjectForm::Entry(e) => self.install_entry(*e),
+			ProjectForm::Empty(p) => {
 				self.entry = None;
-				self.status = e.to_string();
+				self.pending = Some(*p);
+				self.status =
+					"This project has no forms yet: make one below.".into();
 			}
 		}
 	}
 
-	pub(super) fn open_form_in(&mut self, p: Project, form: &str) {
+	/// Open a form of a project already in hand.
+	fn open_form_in(&mut self, p: Project, form: &str) {
 		match Entry::open(p, form) {
-			Ok(e) => {
-				if self.open_path != self.path
-					|| self.entry
-						.as_ref()
-						.is_none_or(|old| old.form.name != e.form.name)
-				{
-					self.designer = Designer {
-						snap: self.designer.snap,
-						grid: self.designer.grid,
-						zoom: self.designer.zoom,
-						new_project: self.designer.new_project.clone(),
-						..Designer::default()
-					};
-				}
-				self.open_path.clone_from(&self.path);
-				self.status =
-					format!("{}: {} records", e.form.name, e.records.len());
-				self.entry = Some(e);
-				self.offline = offline::Offline::default();
-				self.sender = None;
-				self.refresh_offline();
-				self.ask_clinic_name();
-			}
+			Ok(e) => self.install_entry(e),
 			Err(e) => self.status = e.to_string(),
 		}
+	}
+
+	/// Show the new entry and set up its designer and sharing controls.
+	fn install_entry(&mut self, e: Entry) {
+		if self.open_path != self.path
+			|| self.entry.as_ref().is_none_or(|old| old.form.name != e.form.name)
+		{
+			self.designer = Designer {
+				snap: self.designer.snap,
+				grid: self.designer.grid,
+				zoom: self.designer.zoom,
+				new_project: self.designer.new_project.clone(),
+				..Designer::default()
+			};
+		}
+		self.open_path.clone_from(&self.path);
+		self.status = format!("{}: {} records", e.form.name, e.records.len());
+		self.entry = Some(e);
+		self.offline = offline::Offline::default();
+		self.sender = None;
+		self.refresh_offline();
+		self.ask_clinic_name();
 	}
 
 	/// A related-form button: save this record, open the linked records.
@@ -169,6 +200,8 @@ impl App {
 			}
 		};
 		let back = Back {
+			has_after: form_after::has_after(e),
+			globals: e.globals(),
 			form: e.form.name.clone(),
 			parent: e.parent.clone(),
 			record: gid.clone(),
@@ -212,15 +245,25 @@ impl App {
 
 	/// Back from a related form to the record that opened it.
 	pub(super) fn go_back(&mut self) {
-		if !self.save_current() {
+		if self.trail.is_empty()
+			|| !self.save_current()
+			|| self.start_form_leave(form_after::Destination::Back)
+		{
 			return;
 		}
+		self.return_to_parent(&[]);
+	}
+
+	/// Reopen the parent record and carry back globals from its related forms.
+	pub(super) fn return_to_parent(&mut self, closing_globals: &[(String, String)]) {
 		let (Some(b), Some(e)) = (self.trail.pop(), self.entry.take()) else { return };
 		let globals = e.globals();
 		match Entry::open_with(e.project, &b.form, b.parent) {
 			Ok(mut p) => {
 				let moved = p.go_to_id(&b.record);
+				p.adopt_globals(&b.globals);
 				p.adopt_globals(&globals);
+				p.adopt_globals(closing_globals);
 				self.status = match moved {
 					Ok(_) => format!(
 						"Back to {}. {}",
@@ -258,7 +301,7 @@ impl App {
 			// a check-code message is waiting; it says what to do
 		} else if self.entry.as_ref().is_some_and(Entry::changed) {
 			self.leaving = Some(Leave::Design);
-		} else {
+		} else if !self.start_form_leave(form_after::Destination::Design) {
 			self.mode = Mode::Design;
 		}
 	}

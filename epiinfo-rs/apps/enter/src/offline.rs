@@ -368,7 +368,9 @@ impl App {
 				let password = self.secret.clone();
 				self.path = path.display().to_string();
 				self.open_project(None);
-				self.offline.password = password.unwrap_or_default();
+				self.after_project_open(move |app| {
+					app.offline.password = password.unwrap_or_default()
+				});
 			}
 			Err(error) => self.notice = Some(offline_error(&error)),
 		}

@@ -912,6 +912,7 @@ impl Parser {
 		Ok(out)
 	}
 
+	/// CMD or SUB name, its commands, then END, END-CMD or END-SUB.
 	fn command_block(&mut self, line: usize) -> Result<Stmt, ParseError> {
 		let name = self.ident("a command name")?;
 		self.end_line()?;

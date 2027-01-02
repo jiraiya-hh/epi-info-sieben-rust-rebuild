@@ -55,7 +55,7 @@ impl Entry {
 	/// PERMANENT variables shared with Analysis: reload their values from
 	/// the shared file into this form's slots (a define in the form declares
 	/// which ones this form uses).
-	pub(super) fn load_permanent_values(&mut self) {
+	pub(crate) fn load_permanent_values(&mut self) {
 		let map = epi_analysis::program::load_permanents();
 		for (name, (_, value)) in map {
 			if let Some(slot) =

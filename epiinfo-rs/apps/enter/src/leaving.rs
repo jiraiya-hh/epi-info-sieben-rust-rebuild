@@ -188,8 +188,10 @@ impl App {
 			match to {
 				Leave::Open(what, extra) => self.launch_in(&what, &extra),
 				Leave::Design => {
-					self.mode = Mode::Design;
-					self.reload_entry();
+					if !self.start_form_leave(form_after::Destination::Design) {
+						self.mode = Mode::Design;
+						self.reload_entry();
+					}
 				}
 			}
 		}
@@ -282,6 +284,9 @@ impl App {
 	/// Closing saves the field being designed, as moving on does; if it cannot
 	/// be saved, ask before losing it. Open Check Code asks its own question.
 	pub(super) fn close_requested(&mut self, ctx: &egui::Context) {
+		if self.form_closed || self.form_leave.is_some() {
+			return;
+		}
 		let check_code_unsaved = self.mode == Mode::Design
 			&& self.designer.check_code.as_ref().is_some_and(|editor| editor.changed());
 		if ctx.input(|i| i.viewport().close_requested()) && check_code_unsaved {
@@ -295,8 +300,13 @@ impl App {
 		}
 		if self.confirm.is_some() || !self.save_current() {
 			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-		} else if !self.leave_design() {
+		} else if self.start_form_leave(form_after::Destination::Window)
+			|| !self.leave_design()
+		{
 			ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+			if self.form_leave.is_some() {
+				return;
+			}
 			let why = self
 				.designer
 				.message

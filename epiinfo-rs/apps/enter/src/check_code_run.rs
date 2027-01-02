@@ -16,7 +16,7 @@ impl App {
 			self.cc_focus = None;
 			return;
 		};
-		if !self.cc_dialogs.is_empty() {
+		if self.form_leave.is_some() || !self.cc_dialogs.is_empty() {
 			return;
 		}
 		if let Some(t) = self.cc_goto.take() {
@@ -26,7 +26,7 @@ impl App {
 		// `opened` is a fresh number for each Entry, so a change of form or
 		// project shows here
 		let form_changed = self.cc_form_seen != Some(e.opened);
-		let record_changed = prev.is_none_or(|k| k.0 != e.shown);
+		let record_changed = form_changed || prev.is_none_or(|k| k.0 != e.shown);
 		let n = e.form.fields.len();
 		let focused = ctx.memory(|m| m.focused());
 		let now = focused.and_then(|f| (0..n).find(|&i| field_id(i) == f));
@@ -442,7 +442,13 @@ impl App {
 			run = ui.button(tr("Run")).clicked();
 		});
 		if run {
-			let path = self.resolved();
+			let path = if let Some(e) =
+				self.entry.as_ref().filter(|_| self.form_leave.is_some())
+			{
+				e.project.path.clone()
+			} else {
+				self.resolved()
+			};
 			let base = path
 				.parent()
 				.filter(|p| p.is_dir())
@@ -457,11 +463,17 @@ impl App {
 						);
 					});
 				}
+				Err(err) if self.form_leave.is_some() => {
+					if let Some(e) = &mut self.entry {
+						e.cc_out.problems.push(format!("EXECUTE: {err}"));
+					}
+				}
 				Err(err) => self.status = format!("EXECUTE: {err}"),
 			}
 		}
 		if run || skip {
 			self.entry.as_mut().unwrap().cc_out.launches.remove(0);
+			ctx.request_repaint();
 		}
 		ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
 		self.track_recovery();

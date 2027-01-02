@@ -1176,3 +1176,208 @@ fn a_new_record_starts_at_the_first_question() {
 	app.save_key();
 	assert_eq!(app.status, "Nothing to save yet");
 }
+
+fn form_after_app(body: &str) -> App {
+	let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp-enter-tests");
+	std::fs::create_dir_all(&dir).unwrap();
+	let file = dir.join(format!("form-after-{}.db", epi_data::project::new_guid()));
+	model::create_demo(&file).unwrap();
+	let mut app = App::new(Some(file.display().to_string()), Some("Outbreak".into()), None);
+	if !body.is_empty() {
+		app.entry.as_mut().unwrap().cc = checkcode::parse(
+			&format!("Form\nAfter\n{body}\nEnd-After\nEnd-Form"),
+			"Outbreak",
+		);
+	}
+	app
+}
+
+fn form_after_frame(
+	app: &mut App,
+	ctx: &egui::Context,
+	close: bool,
+	key: Option<egui::Key>,
+) -> Vec<egui::ViewportCommand> {
+	let mut input = egui::RawInput::default();
+	if close {
+		input.viewports
+			.get_mut(&egui::ViewportId::ROOT)
+			.unwrap()
+			.events
+			.push(egui::ViewportEvent::Close);
+	}
+	if let Some(key) = key {
+		input.events.push(egui::Event::Key {
+			key,
+			physical_key: Some(key),
+			pressed: true,
+			repeat: false,
+			modifiers: egui::Modifiers::NONE,
+		});
+	}
+	let mut out = ctx.run_ui(input, |ui| app.frame_body(ui));
+	out.textures_delta.clear();
+	std::mem::take(&mut out.viewport_output.get_mut(&egui::ViewportId::ROOT).unwrap().commands)
+}
+
+#[test]
+fn form_after_saves_first_and_waits_once_for_dialog() {
+	use egui::{Key, ViewportCommand};
+	let mut app = form_after_app("IF Name = \"saved name\" THEN\nDIALOG \"saved name\"\nEND-IF\nASSIGN Name = \"temporary\"");
+	let e = app.entry.as_mut().unwrap();
+	let field = |name| e.form.fields.iter().position(|f| f.def.name == name).unwrap();
+	let (id, name) = (field("CaseID"), field("Name"));
+	e.buf[id] = "1".into();
+	e.buf[name] = "saved name".into();
+	let ctx = egui::Context::default();
+	for _ in 0..2 {
+		let commands = form_after_frame(&mut app, &ctx, true, None);
+		assert!(commands.contains(&ViewportCommand::CancelClose));
+		assert!(!commands.contains(&ViewportCommand::Close));
+		assert_eq!(app.cc_dialogs.len(), 1);
+		let e = app.entry.as_ref().unwrap();
+		assert_eq!(
+			model::load(&e.project, &e.form, &e.current_id().unwrap()).unwrap()[name],
+			"saved name"
+		);
+	}
+	assert!(app.cc_dialogs[0].1.contains("saved name"));
+	form_after_frame(&mut app, &ctx, false, Some(Key::Enter));
+	assert!(form_after_frame(&mut app, &ctx, false, None).contains(&ViewportCommand::Close));
+	assert!(app.cc_dialogs.is_empty());
+	assert_eq!(app.entry.as_ref().unwrap().buf[name], "saved name");
+	assert!(!form_after_frame(&mut app, &ctx, true, None)
+		.contains(&ViewportCommand::CancelClose));
+	assert!(app.cc_dialogs.is_empty());
+}
+
+#[test]
+fn form_after_does_not_run_if_save_refuses_close() {
+	let mut app = form_after_app("DIALOG \"Leaving\"");
+	let e = app.entry.as_mut().unwrap();
+	let name = e.form.fields.iter().position(|f| f.def.name == "Name").unwrap();
+	e.buf[name] = "Name without the required case ID".into();
+	let ctx = egui::Context::default();
+	let commands = form_after_frame(&mut app, &ctx, true, None);
+	assert!(commands.contains(&egui::ViewportCommand::CancelClose));
+	assert!(app.form_leave.is_none());
+	assert!(app.cc_dialogs.is_empty());
+}
+
+#[test]
+fn form_after_quit_finishes_and_no_block_closes_at_once() {
+	use egui::ViewportCommand;
+	for body in ["QUIT\nDIALOG \"Unreachable\"", ""] {
+		let mut app = form_after_app(body);
+		let ctx = egui::Context::default();
+		let commands = form_after_frame(&mut app, &ctx, true, None);
+		assert!(app.cc_dialogs.is_empty());
+		if body.is_empty() {
+			assert!(!commands.contains(&ViewportCommand::CancelClose));
+		} else {
+			assert!(commands.contains(&ViewportCommand::Close));
+		}
+		assert!(app.form_leave.is_none());
+	}
+}
+
+#[test]
+fn form_after_error_can_be_acknowledged_and_closed() {
+	use egui::{Key, ViewportCommand};
+	let mut app = form_after_app("ASSIGN UnknownField = 1");
+	let ctx = egui::Context::default();
+	let commands = form_after_frame(&mut app, &ctx, true, None);
+	assert!(!commands.contains(&ViewportCommand::Close));
+	assert_eq!(app.cc_dialogs[0].0, tr("Check code error"));
+	form_after_frame(&mut app, &ctx, false, Some(Key::Escape));
+	assert!(form_after_frame(&mut app, &ctx, false, None).contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn form_after_runs_before_the_next_forms_before() {
+	let mut app = form_after_app("DIALOG \"Old form After\"");
+	let e = app.entry.as_mut().unwrap();
+	let next = e.project.add_form("Contacts").unwrap();
+	e.project
+		.write_foreign_check_code(
+			&next,
+			"Form\nBefore\nDIALOG \"New form Before\"\nEnd-Before\nEnd-Form",
+		)
+		.unwrap();
+	app.open_project(Some("Contacts"));
+	let ctx = egui::Context::default();
+	form_after_frame(&mut app, &ctx, false, None);
+	assert_eq!(app.entry.as_ref().unwrap().form.name, "Outbreak");
+	assert_eq!(app.cc_dialogs.len(), 1);
+	assert_eq!(app.cc_dialogs[0].1, "Old form After");
+
+	form_after_frame(&mut app, &ctx, false, Some(egui::Key::Enter));
+	form_after_frame(&mut app, &ctx, false, None);
+	assert_eq!(app.entry.as_ref().unwrap().form.name, "Contacts");
+	form_after_frame(&mut app, &ctx, false, None);
+	assert_eq!(app.cc_dialogs.len(), 1);
+	assert_eq!(app.cc_dialogs[0].1, "New form Before");
+}
+
+#[test]
+fn form_after_back_restores_parent_form_before() {
+	use epi_data::project::FieldDef;
+	let mut app = form_after_app("");
+	let e = app.entry.as_mut().unwrap();
+	e.project.add_form("Contacts").unwrap();
+	let mut link = FieldDef::new("ContactList", "Contacts", FieldType::Related);
+	link.related = Some("Contacts".into());
+	e.project.add_field("Outbreak", e.form.pages[0].page_id, &link).unwrap();
+	e.project
+		.write_foreign_check_code(&e.form, "Form\nBefore\nHIDE Name\nEnd-Before\nEnd-Form")
+		.unwrap();
+	e.reload().unwrap();
+	let field = |name: &str| e.form.fields.iter().position(|f| f.def.name == name).unwrap();
+	let (name, link, case_id) = (field("Name"), field("ContactList"), field("CaseID"));
+	e.buf[case_id] = "C1".into();
+	let ctx = egui::Context::default();
+	form_after_frame(&mut app, &ctx, false, None);
+	assert!(app.entry.as_ref().unwrap().cc_hidden[name]);
+	app.open_related(link);
+	assert_eq!(app.entry.as_ref().unwrap().form.name, "Contacts");
+	form_after_frame(&mut app, &ctx, false, None);
+	app.go_back();
+	assert_eq!(app.entry.as_ref().unwrap().form.name, "Outbreak");
+	form_after_frame(&mut app, &ctx, false, None);
+	assert!(app.entry.as_ref().unwrap().cc_hidden[name]);
+}
+
+#[test]
+fn form_after_waits_for_a_dialog_answer_and_resumes() {
+	use egui::ViewportCommand;
+	let mut app = form_after_app(
+		"DIALOG \"What is your name?\" Name TEXTINPUT\nIF Name = \"Answer\" THEN\nDIALOG \"Received\"\nEND-IF",
+	);
+	let ctx = egui::Context::default();
+	assert!(!form_after_frame(&mut app, &ctx, true, None).contains(&ViewportCommand::Close));
+	let e = app.entry.as_mut().unwrap();
+	assert_eq!(e.cc_out.pending.as_ref().unwrap().ask.prompt, "What is your name?");
+	e.cc_answer(Some("Answer".into()));
+	assert!(!form_after_frame(&mut app, &ctx, false, None).contains(&ViewportCommand::Close));
+	assert_eq!(app.cc_dialogs[0].1, "Received");
+	form_after_frame(&mut app, &ctx, false, Some(egui::Key::Enter));
+	assert!(form_after_frame(&mut app, &ctx, false, None).contains(&ViewportCommand::Close));
+	assert!(!app.entry.as_ref().unwrap().changed());
+}
+
+#[test]
+fn cancelling_design_keeps_the_form_open_without_form_after() {
+	let mut app = form_after_app("DIALOG \"Leaving\"");
+	let e = app.entry.as_mut().unwrap();
+	let name = e.form.fields.iter().position(|f| f.def.name == "Name").unwrap();
+	e.buf[name] = "Typing".into();
+	app.edit_form();
+	assert_eq!(app.leaving, Some(Leave::Design));
+	let ctx = egui::Context::default();
+	form_after_frame(&mut app, &ctx, false, Some(egui::Key::Escape));
+	assert!(app.leaving.is_none());
+	assert!(app.form_leave.is_none());
+	assert!(app.cc_dialogs.is_empty());
+	assert!(app.mode == Mode::Enter);
+	assert_eq!(app.entry.as_ref().unwrap().buf[name], "Typing");
+}

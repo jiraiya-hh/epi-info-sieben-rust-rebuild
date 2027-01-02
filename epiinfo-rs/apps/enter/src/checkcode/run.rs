@@ -59,6 +59,8 @@ impl Record<'_> {
 			.map_or(&[], |def| def.choices.as_slice())
 	}
 
+	/// The names with each group's members added: a command on a group
+	/// reaches the questions in it.
 	fn group_targets(&self, names: &[String]) -> Vec<String> {
 		names.iter()
 			.flat_map(|name| std::iter::once(name).chain(self.group_members(name)))
@@ -66,6 +68,7 @@ impl Record<'_> {
 			.collect()
 	}
 
+	/// CLEAR: empty the named questions, and those in the named groups.
 	fn clear(&mut self, names: &[String]) {
 		for name in names {
 			if let Some(i) = self.field(name) {

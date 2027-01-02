@@ -11,6 +11,7 @@
 
 mod bars;
 mod check_code_run;
+mod form_after;
 mod form_view;
 mod leaving;
 mod paper;
@@ -67,6 +68,7 @@ enum Mode {
 }
 
 impl Mode {
+	/// The tool this mode is, for the window's name and the dock.
 	fn tool(self) -> epi_ui::dock::Tool {
 		match self {
 			Self::Enter => epi_ui::dock::Tool::Enter,
@@ -151,6 +153,10 @@ struct App {
 	confirm: Option<Confirm>,
 	/// Leaving a record with unsaved changes: ask Save / Don't save / Cancel.
 	leaving: Option<Leave>,
+	/// A form waiting for its closing check code to finish.
+	form_leave: Option<form_after::Closing>,
+	/// The window has been cleared to close, even if another close event arrives.
+	form_closed: bool,
 	/// Just imported (original, copy): said plainly until closed.
 	imported: Option<(PathBuf, PathBuf)>,
 	/// A result to read and close (backup, records brought in, export).
@@ -287,6 +293,10 @@ fn with_password(url: &str, password: &str) -> String {
 }
 
 struct Back {
+	/// The form has a Form After, to run if everything closes from below it.
+	has_after: bool,
+	/// Its GLOBAL values, given back when it opens again.
+	globals: Vec<(String, String)>,
 	form: String,
 	parent: Option<String>,
 	record: String,
@@ -372,6 +382,8 @@ impl App {
 			jump: None,
 			confirm: None,
 			leaving: None,
+			form_leave: None,
+			form_closed: false,
 			imported: None,
 			notice: None,
 			backup_age: None,
@@ -750,7 +762,9 @@ impl eframe::App for App {
 
 	/// Save the record being edited when the window closes.
 	fn on_exit(&mut self) {
-		self.save_current();
+		if !self.form_closed {
+			self.save_current();
+		}
 		// saved: no copy needed; not saved (errors marked): keep it to offer
 		self.track_recovery();
 	}
@@ -788,6 +802,12 @@ impl App {
 		{
 			return;
 		}
+		self.close_requested(&ctx);
+		if self.form_leave_screen(&ctx) {
+			// an empty page: with nothing drawn the window would turn black
+			egui::CentralPanel::default().show(ui, |_| {});
+			return;
+		}
 		let message_open = !self.cc_dialogs.is_empty()
 			|| self.record_import.is_some()
 			|| self.offline.dialog_open()
@@ -796,9 +816,12 @@ impl App {
 		if message_open {
 			ui.disable();
 		}
-		self.close_requested(&ctx);
 		if let Some((tag, paths)) = self.files.take_paths() {
 			self.files_chosen(tag, paths);
+		}
+		if self.form_leave.is_some() {
+			ctx.request_repaint();
+			return;
 		}
 		self.keys(&ctx, message_open);
 		self.dropped_picture(&ctx, message_open);
@@ -823,6 +846,16 @@ impl App {
 				self.backup_reminder(ui);
 			}
 		});
+		self.form_frame(ui, &ctx);
+	}
+
+	/// The form, its windows and its check code. Any of them can start to
+	/// close the form; the rest then waits, so nothing acts on a form being left.
+	fn form_frame(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+		if self.form_leave.is_some() {
+			ctx.request_repaint();
+			return;
+		}
 		let problems = self
 			.entry
 			.as_mut()
@@ -842,7 +875,11 @@ impl App {
 				Ask::DeleteForm(f) => Confirm::Form(f),
 			});
 		}
-		self.windows(&ctx);
+		self.windows(ctx);
+		if self.form_leave.is_some() {
+			ctx.request_repaint();
+			return;
+		}
 		if self.mode == Mode::Enter && self.find.is_none() && self.entry.is_some() {
 			egui::Panel::left("enter-pages")
 				.resizable(true)
@@ -861,13 +898,21 @@ impl App {
 			}
 		});
 		if let (Mode::Design, Some(e)) = (self.mode, self.entry.as_mut()) {
-			checkcode_window::show(&ctx, e, &mut self.designer);
+			checkcode_window::show(ctx, e, &mut self.designer);
 		}
 		// first, so that a GOTO in the check code has the last word
-		self.jump_to_problem(&ctx);
-		self.cc_events(&ctx);
-		self.cc_dialog_window(&ctx);
-		self.cc_ask_window(&ctx);
+		self.jump_to_problem(ctx);
+		if self.form_leave.is_some() {
+			ctx.request_repaint();
+			return;
+		}
+		self.cc_events(ctx);
+		if self.form_leave.is_some() {
+			ctx.request_repaint();
+			return;
+		}
+		self.cc_dialog_window(ctx);
+		self.cc_ask_window(ctx);
 		self.track_recovery();
 	}
 }

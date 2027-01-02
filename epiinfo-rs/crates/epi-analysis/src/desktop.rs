@@ -152,10 +152,13 @@ fn opener(windows: bool) -> &'static str {
 	}
 }
 
+/// Windows programs want `\` in a path; some refuse `/`.
 fn windows_slashes(path: &str) -> String {
 	path.replace('/', "\\")
 }
 
+/// The full path to hand to another program, which may not start in our
+/// folder. `windows` is passed in so that every system can test both.
 fn desktop_path(path: &std::path::Path, windows: bool) -> io::Result<std::path::PathBuf> {
 	if !windows {
 		return Ok(path.to_path_buf());

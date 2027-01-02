@@ -1702,3 +1702,4 @@ Is a firewall on? It must let in UDP port {port}.,Há um firewall ligado? Ele de
 If others cannot connect,Se os outros não conseguem conectar,review
 Are both computers on the same Wi-Fi? Some guest networks keep them apart: use this computer's hotspot.,Os dois computadores estão na mesma rede Wi-Fi? Algumas redes de visitantes os separam: use o ponto de acesso deste computador.,review
 Bookmark,Marcador,review
+Check code error,Erro no código de verificação,review

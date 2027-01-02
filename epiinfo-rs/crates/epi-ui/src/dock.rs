@@ -18,6 +18,7 @@ pub enum Tool {
 }
 
 impl Tool {
+	/// The tool's name, as its window shows it.
 	pub fn title(self) -> &'static str {
 		match self {
 			Self::Forms => "Create Forms — Epi Info Sieben",

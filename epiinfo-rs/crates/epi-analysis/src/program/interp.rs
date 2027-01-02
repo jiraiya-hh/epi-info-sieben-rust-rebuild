@@ -195,7 +195,9 @@ impl ReadPreview {
 /// The state of an Analysis session.
 #[derive(Debug, Default)]
 pub struct Session {
+	/// Blocks kept by CMD, by name in capitals.
 	commands: std::collections::BTreeMap<String, Arc<[Located]>>,
+	/// The CALLs running now, outermost first, to stop one that calls itself.
 	calls: Vec<String>,
 	objects: super::portable::Objects,
 	groups: std::collections::BTreeMap<String, Vec<String>>,
@@ -807,6 +809,8 @@ impl Session {
 		self.commands.insert(name.to_ascii_uppercase(), Arc::from(body));
 	}
 
+	/// CALL runs a block kept by CMD. A block that calls itself would never
+	/// end, so that is an error.
 	fn cmd_call(&mut self, line: usize, name: &str) -> Result<(), RunError> {
 		let key = name.to_ascii_uppercase();
 		let fail = |message| RunError { line, message };

@@ -38,6 +38,7 @@ Mostly for Windows, from the first test on a Windows computer.
   `MERGE` says to use `WRITE` to save the result.
   `CMD` stores a block for `CALL` to run.
   Enter check code can enable, disable, hide, show, or clear a group’s questions.
+  Form After check code runs when you leave a form.
 
 ## Release notes for 0.12.1
 

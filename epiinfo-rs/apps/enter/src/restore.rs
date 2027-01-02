@@ -7,7 +7,7 @@ impl App {
 	/// the end of each frame, so it holds this frame's keystrokes.
 	pub(super) fn track_recovery(&mut self) {
 		// while last time's record is being offered, leave its copy alone
-		if !self.recover_on || self.offer.is_some() {
+		if !self.recover_on || self.offer.is_some() || self.form_leave.is_some() {
 			return;
 		}
 		let typing =
@@ -66,7 +66,13 @@ impl App {
 		self.mode = Mode::Enter;
 		self.path = p.project.clone();
 		self.open_project(Some(&p.form));
-		let Some(e) = &mut self.entry else {
+		self.after_project_open(move |app| app.restore_record(p));
+	}
+
+	/// Put the typing kept from last time back on the form, once it is open.
+	/// If its project did not open, keep the copy and offer it again.
+	fn restore_record(&mut self, p: recovery::Pending) {
+		let Some(e) = self.entry.as_mut().filter(|_| self.open_path == p.project) else {
 			self.status = format!("Could not open {} to restore the record. It is kept; try again after opening the project.", p.project);
 			self.offer = Some(p);
 			return;
