@@ -20,7 +20,7 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [developing.md](developing.md) and
   [how-we-work.md](how-we-work.md).
 
-## Release notes for the next version
+## Release notes for 0.12.3
 
 From the full test on a Windows computer, and a smoother Form Designer.
 
@@ -56,6 +56,11 @@ From the full test on a Windows computer, and a smoother Form Designer.
 - **Notes on dates** in the Dashboard and Maps wait behind their number, such as
   "7 notes". They took half of a small screen.
 - **Dark theme:** questions on a light group box can be read in the Form Designer.
+
+**Tried:** all tests on Linux and Windows, and each tool's window on Windows by a
+script, with pictures. Maps and Bookmark were tried by a person on Linux. **Not
+tried on Windows yet:** a minimised tool coming back from the start page, and a
+pinch on a touchpad. Please tell us what you see.
 
 ## Release notes for 0.12.2
 
