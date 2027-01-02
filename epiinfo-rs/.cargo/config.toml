@@ -1,0 +1,4 @@
+# Link the runtime into the Windows executables so the zip needs no redistributable.
+# Setting RUSTFLAGS replaces these flags.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

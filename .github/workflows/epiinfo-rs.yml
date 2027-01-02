@@ -82,6 +82,7 @@ jobs:
           mkdir -p dist/EpiInfoSieben
           cp target/release/epi.exe dist/EpiInfoSieben/
           cp target/release/epi-info.exe dist/EpiInfoSieben/EpiInfoSieben.exe
+          bash packaging/windows/check-dlls.sh dist/EpiInfoSieben/EpiInfoSieben.exe dist/EpiInfoSieben/epi.exe
           cp packaging/windows/portable.txt packaging/windows/README.txt dist/EpiInfoSieben/
           OUT=dist/EpiInfoSieben
           # licence, notice (independent of CDC), libraries' licences, fonts

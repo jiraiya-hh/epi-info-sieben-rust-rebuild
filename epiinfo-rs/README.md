@@ -20,6 +20,11 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 - **Work on it:** [developing.md](developing.md) and
   [how-we-work.md](how-we-work.md).
 
+## Release notes for 0.12.2
+
+- **Windows.** The programs no longer need the Microsoft Visual C++
+  Redistributable. We have yet to try them on a clean Windows computer.
+
 ## Release notes for 0.12.1
 
 Another computer can go on when the base is lost. Projects, forms and records

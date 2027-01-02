@@ -229,6 +229,8 @@ version, and the last full release stays "Latest".
 
 - **Windows:** a zip. Unzip and run `EpiInfoSieben.exe`. With
   `portable.txt` beside it, everything stays in the `Data` folder.
+  Windows builds link the C runtime statically, and `check-dlls.sh` checks
+  both programs for runtime DLL imports before packing the zip.
 - **macOS:** one `.app` for Apple and Intel chips, all tools inside. On
   macOS 15 a blocked first launch is approved in System Settings →
   Privacy & Security.
