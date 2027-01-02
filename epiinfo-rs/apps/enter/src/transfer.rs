@@ -331,7 +331,7 @@ Backup file: {}",
 	pub(super) fn notice_window(&mut self, ctx: &egui::Context) {
 		let Some(text) = self.notice.clone() else { return };
 		let mut ok = false;
-		epi_ui::dialog(ctx, "Done", |ui| {
+		epi_ui::dialog(ctx, tr("Note"), |ui| {
 			ui.set_max_width(480.0);
 			ui.label(text);
 			ui.add_space(8.0);

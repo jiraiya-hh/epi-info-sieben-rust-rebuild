@@ -12,6 +12,7 @@ pub mod edp7;
 pub mod excel;
 pub mod files;
 pub mod heading;
+pub mod letters;
 pub mod mdb;
 pub mod open;
 pub mod pages;
@@ -189,6 +190,8 @@ pub struct Column {
 	/// The file's own heading, when an earlier column had it too and this
 	/// one was given a number (Type_2).
 	pub repeats: Option<String>,
+	/// It holds letters of a file that was not in UTF-8 ([`letters`]).
+	pub letters_guessed: bool,
 }
 
 impl Column {
@@ -224,6 +227,7 @@ impl Column {
 			prompt: self.prompt.clone(),
 			dates: None,
 			repeats: None,
+			letters_guessed: false,
 			data,
 		}
 	}
@@ -237,6 +241,7 @@ impl Column {
 			prompt: None,
 			dates: None,
 			repeats: None,
+			letters_guessed: false,
 		}
 	}
 
@@ -268,11 +273,20 @@ impl Dataset {
 		self.columns.iter().filter_map(|c| Some(c.dates.as_ref()?.text(&c.name))).collect()
 	}
 
-	/// What to tell the person after reading: repeated headings, then dates.
+	/// What to tell the person after reading: repeated headings, guessed
+	/// letters, then dates.
 	pub fn read_notes(&self) -> Vec<String> {
 		let mut notes = heading::repeat_notes(&self.columns);
+		notes.extend(self.letter_note());
 		notes.extend(self.date_notes());
 		notes
+	}
+
+	/// What to tell the person when the file was not in UTF-8.
+	pub fn letter_note(&self) -> Option<String> {
+		let guessed = self.columns.iter().filter(|c| c.letters_guessed);
+		let names: Vec<&str> = guessed.map(|c| c.name.as_str()).collect();
+		(!names.is_empty()).then(|| letters::note(&names))
 	}
 
 	/// Add a column, replacing one with the same name (ignoring case).
@@ -327,6 +341,7 @@ impl Dataset {
 					prompt: c.prompt.clone(),
 					dates: None,
 					repeats: None,
+					letters_guessed: false,
 					data: match &c.data {
 						ColumnData::Number(v) => {
 							ColumnData::Number(pick(v, rows))
@@ -379,6 +394,10 @@ impl DataError {
 impl std::fmt::Display for DataError {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
+			// Windows' own words end in "(os error 32)" and help nobody
+			DataError::Io(e) if cfg!(windows) && e.raw_os_error() == Some(32) => {
+				write!(f, "The file is open in another program, such as Excel. Close it there and try again.")
+			}
 			DataError::Io(e) => write!(f, "{e}"),
 			DataError::Csv(e) => write!(f, "CSV: {e}"),
 			DataError::Sql(e) => write!(f, "database: {e}"),

@@ -326,3 +326,54 @@ fn merge_copies_matching_grid_columns_and_names_lost_answers() {
 	let merged = target.grid_rows(&form, "Visits", &id).unwrap();
 	assert_eq!(merged, [vec!["3 days", "Hospital", ""]]);
 }
+
+#[test]
+fn dates_go_to_excel_as_dates_and_a_wrong_one_stays_as_typed() {
+	let dir = dir("excel-dates");
+	let mut p = Project::create(&dir.join("dates.db"), "Dates").unwrap();
+	let page = p.add_form("Cases").unwrap().pages[0].page_id;
+	for (name, kind) in [
+		("Onset", FieldType::Date),
+		("Seen", FieldType::DateTime),
+		("Left", FieldType::Date),
+	] {
+		p.add_field("Cases", page, &FieldDef::new(name, name, kind)).unwrap();
+	}
+	let form = p.form("Cases").unwrap();
+	let day = |d| FieldValue::Date(epi_data::Date::from_ymd(2026, 12, d).unwrap());
+	let seen = epi_data::DateTime::parse("2026-12-10 14:30").unwrap();
+	p.save(
+		&form,
+		None,
+		&[
+			("Onset".into(), day(10)),
+			("Seen".into(), FieldValue::DateTime(seen)),
+			("Left".into(), day(12)),
+		],
+	)
+	.unwrap();
+	p.save(&form, None, &[("Left".into(), day(13))]).unwrap();
+	let id = p.records(&form).unwrap()[1].global_id.clone();
+	// an older program can leave a date that does not exist
+	let db = rusqlite::Connection::open(dir.join("dates.db")).unwrap();
+	let table = format!("Cases{page}");
+	db.execute(
+		&format!(
+			"UPDATE \"{table}\" SET \"Left\" = '31/31/2026' WHERE GlobalRecordId = ?1"
+		),
+		[&id],
+	)
+	.unwrap();
+	let file = dir.join("cases.xlsx");
+	let data = p.readable_dataset(&form).unwrap();
+	epi_data::write::write_xlsx(&file, None, &data, epi_data::write::WriteMode::Replace)
+		.unwrap();
+	let back = epi_data::excel::read_sheet(&file, None).unwrap();
+	let column = |n: &str| &back.column(n).unwrap().data;
+	assert_eq!(column("Onset").kind(), epi_data::Kind::Date);
+	assert_eq!(column("Onset").display(0).as_deref(), Some("2026-12-10"));
+	assert_eq!(column("Onset").display(1), None);
+	assert_eq!(column("Seen").display(0).as_deref(), Some("2026-12-10 14:30"));
+	assert_eq!(column("Left").display(0).as_deref(), Some("2026-12-12"));
+	assert_eq!(column("Left").display(1).as_deref(), Some("31/31/2026"));
+}

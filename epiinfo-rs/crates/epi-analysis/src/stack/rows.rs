@@ -51,6 +51,22 @@ impl Collector {
 				input.other_sheets.join(", ")
 			));
 		}
+		if input.letters_guessed {
+			let guessed: Vec<&str> = (input.names.iter().enumerate())
+				.filter(|(i, name)| {
+					let mut cells =
+						input.rows.iter().filter_map(|r| r.1[*i].as_ref());
+					!name.is_ascii() || cells.any(|c| !c.is_ascii())
+				})
+				.map(|(_, name)| name.as_str())
+				.collect();
+			if !guessed.is_empty() {
+				notes.push(format!(
+					"{stem}: {}",
+					epi_data::letters::note(&guessed)
+				));
+			}
+		}
 		let mapped: Vec<_> =
 			self.schema.iter().map(|(name, _)| position(schema, name)).collect();
 		let mut records = 0;

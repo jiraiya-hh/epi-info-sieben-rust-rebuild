@@ -12,6 +12,7 @@ csv.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 calamine.workspace = true
+encoding_rs.workspace = true
 rusqlite.workspace = true
 postgres.workspace = true
 jetdb.workspace = true

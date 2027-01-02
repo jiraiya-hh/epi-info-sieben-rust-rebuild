@@ -4,7 +4,7 @@
 //! Nothing here skips a row by itself: [`top`] suggests a row, and the person
 //! (or the program, with `HEADER=13`) decides.
 
-use crate::{csv_reader, excel, stack_input, Column, DataError, Dataset, Kind};
+use crate::{csv_reader, excel, letters, stack_input, Column, DataError, Dataset, Kind};
 use std::path::Path;
 
 /// How far down to look for the headings, and how many rows below them to
@@ -48,7 +48,7 @@ pub fn top(path: &Path, sheet: Option<&str>) -> Result<Option<Top>, DataError> {
 		return Ok(None);
 	}
 	let rows = if matches!(extension(path).as_str(), "csv" | "txt") {
-		stack_input::csv_rows(&std::fs::read(path)?, ENOUGH)?
+		stack_input::csv_rows(&letters::to_utf8(std::fs::read(path)?).0, ENOUGH)?
 	} else {
 		excel::stack_rows(path, sheet, ENOUGH)?.0
 	};
@@ -101,11 +101,15 @@ fn kind<'a>(cells: impl IntoIterator<Item = Option<&'a String>>) -> Kind {
 pub fn open_from(path: &Path, sheet: Option<&str>, row: usize) -> Result<Dataset, DataError> {
 	let data = match extension(path).as_str() {
 		"csv" | "txt" => {
-			let bytes = std::fs::read(path)?;
+			let (bytes, guessed) = letters::to_utf8(std::fs::read(path)?);
 			let start = csv_start(&bytes, row)?;
-			csv_reader::read_csv(&bytes[start..]).map_err(|e| {
+			let mut data = csv_reader::read_csv(&bytes[start..]).map_err(|e| {
 				DataError::Format(format!("{e} (counting from row {row})"))
-			})?
+			})?;
+			if guessed {
+				letters::mark(&mut data);
+			}
+			data
 		}
 		_ if has_rows(path) => excel::read_sheet_from(path, sheet, Some(row))?,
 		_ => return Err(DataError::Format("HEADER= is for CSV and Excel files".into())),

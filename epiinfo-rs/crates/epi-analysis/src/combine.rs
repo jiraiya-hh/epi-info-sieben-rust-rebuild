@@ -358,6 +358,7 @@ pub fn merge(
 				prompt: c.prompt.clone(),
 				dates: None,
 				repeats: None,
+				letters_guessed: false,
 			});
 		}
 	}

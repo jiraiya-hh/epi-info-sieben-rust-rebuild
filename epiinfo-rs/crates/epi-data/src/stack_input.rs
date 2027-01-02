@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, path::Path};
 
-use crate::{csv_reader::is_missing, excel, heading, summary_rows, DataError};
+use crate::{csv_reader::is_missing, excel, heading, letters, summary_rows, DataError};
 
 pub type Cells = Vec<Option<String>>;
 pub type Rows = Vec<(usize, Cells)>;
@@ -15,11 +15,26 @@ fn extension(path: &Path) -> String {
 	path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
-/// The file's rows, and the names of the workbook's other sheets.
-pub fn read(path: &Path, sheet: Option<&str>) -> Result<(Rows, Vec<String>), DataError> {
+/// A file as it stands, before its headings are looked for.
+pub struct Raw {
+	pub rows: Rows,
+	/// The workbook's other sheets.
+	pub other_sheets: Vec<String>,
+	/// The file was not in UTF-8 ([`crate::letters`]).
+	pub letters_guessed: bool,
+}
+
+pub fn read(path: &Path, sheet: Option<&str>) -> Result<Raw, DataError> {
 	match extension(path).as_str() {
-		"csv" => Ok((csv_rows(&std::fs::read(path)?, usize::MAX)?, Vec::new())),
-		"xls" | "xlsx" => excel::stack_rows(path, sheet, usize::MAX),
+		"csv" => {
+			let (bytes, letters_guessed) = letters::to_utf8(std::fs::read(path)?);
+			let rows = csv_rows(&bytes, usize::MAX)?;
+			Ok(Raw { rows, other_sheets: Vec::new(), letters_guessed })
+		}
+		"xls" | "xlsx" => {
+			let (rows, other_sheets) = excel::stack_rows(path, sheet, usize::MAX)?;
+			Ok(Raw { rows, other_sheets, letters_guessed: false })
+		}
 		_ => Err(DataError::Format("choose CSV, XLS or XLSX files".into())),
 	}
 }
@@ -91,6 +106,8 @@ fn skip_blank_lines(bytes: &[u8], offset: &mut usize, line: &mut usize, rows: &m
 pub struct Input {
 	/// Other sheets of the workbook, when none was named.
 	pub other_sheets: Vec<String>,
+	/// The file was not in UTF-8.
+	pub letters_guessed: bool,
 	pub names: Vec<String>,
 	pub rows: Vec<(usize, Cells, Vec<String>)>,
 	pub empty_rows: usize,
@@ -224,6 +241,7 @@ pub fn prepare(rows: Rows, expected: &[String]) -> Result<Input, DataError> {
 	let (data, left_out) = summary_rows::take_out(data);
 	Ok(Input {
 		other_sheets: Vec::new(),
+		letters_guessed: false,
 		names,
 		rows: data.into_iter().map(|r| (r.line, r.values, r.extra)).collect(),
 		empty_rows,

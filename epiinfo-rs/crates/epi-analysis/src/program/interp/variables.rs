@@ -430,6 +430,7 @@ impl Session {
 			prompt,
 			dates: None,
 			repeats: None,
+			letters_guessed: false,
 		});
 		debug_assert_eq!(d.column(name).unwrap().data.len(), n);
 		Ok(())

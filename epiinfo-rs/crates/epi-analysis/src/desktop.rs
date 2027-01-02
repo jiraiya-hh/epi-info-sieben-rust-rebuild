@@ -183,16 +183,17 @@ pub struct Launch {
 	pub wait: bool,
 }
 
+/// A word in quotes, with its odd signs made visible. A Windows path keeps its
+/// single backslashes.
+fn shown(word: &String) -> String {
+	format!("{word:?}").replace("\\\\", "\\")
+}
+
 impl Launch {
 	pub fn description(&self) -> String {
 		self.targets
 			.iter()
-			.map(|words| {
-				words.iter()
-					.map(|word| format!("{word:?}"))
-					.collect::<Vec<_>>()
-					.join(" ")
-			})
+			.map(|words| words.iter().map(shown).collect::<Vec<_>>().join(" "))
 			.collect::<Vec<_>>()
 			.join(" or ")
 	}

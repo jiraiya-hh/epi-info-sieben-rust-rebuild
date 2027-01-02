@@ -5,12 +5,27 @@
 //! with a time of day), date, otherwise text. A column of 05/02/2026 dates is
 //! read one way throughout ([`crate::date::written_order`]). 1/0 columns stay numbers. Missing: an empty cell, `NA`, `.` or `(.)`.
 
-use crate::{Column, ColumnData, DataError, Dataset, Date, DateNote};
+use crate::{letters, Column, ColumnData, DataError, Dataset, Date, DateNote};
 use std::io::Read;
 use std::path::Path;
 
 pub fn read_csv_path(path: &Path) -> Result<Dataset, DataError> {
-	read_csv(std::fs::File::open(path)?)
+	let decoded = || -> Result<_, DataError> { Ok(letters::to_utf8(std::fs::read(path)?)) };
+	if letters::file_marked(path)? {
+		return read_csv(decoded()?.0.as_slice());
+	}
+	// The whole file is looked at again only if the reader stopped.
+	let stopped = match read_csv(std::fs::File::open(path)?) {
+		Err(e @ (DataError::Csv(_) | DataError::Format(_))) => e,
+		other => return other,
+	};
+	let (text, guessed) = decoded()?;
+	if !guessed {
+		return Err(stopped);
+	}
+	let mut data = read_csv(text.as_slice())?;
+	letters::mark(&mut data);
+	Ok(data)
 }
 
 pub fn read_csv(reader: impl Read) -> Result<Dataset, DataError> {
@@ -18,7 +33,7 @@ pub fn read_csv(reader: impl Read) -> Result<Dataset, DataError> {
 		csv::ReaderBuilder::new().flexible(false).trim(csv::Trim::All).from_reader(reader);
 	let headers: Vec<String> = rdr
 		.headers()
-		.map_err(|e| DataError::Csv(e.to_string()))?
+		.map_err(|e| letters::csv_error(&e))?
 		.iter()
 		.map(str::to_string)
 		.collect();
@@ -28,7 +43,7 @@ pub fn read_csv(reader: impl Read) -> Result<Dataset, DataError> {
 	// Keep each raw column in a contiguous buffer until its type is known.
 	let mut raw = vec![csv::StringRecord::new(); headers.len()];
 	let mut row = csv::StringRecord::new();
-	while rdr.read_record(&mut row).map_err(|e| DataError::Csv(e.to_string()))? {
+	while rdr.read_record(&mut row).map_err(|e| letters::csv_error(&e))? {
 		for (col, cell) in raw.iter_mut().zip(row.iter()) {
 			col.push_field(if is_missing(cell) { "" } else { cell });
 		}

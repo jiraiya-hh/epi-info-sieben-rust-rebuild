@@ -243,6 +243,28 @@ fn newer(theirs: &Option<String>, mine: &Option<String>) -> bool {
 	}
 }
 
+/// A column of dates, or of dates with a time. `None` if it holds anything
+/// else, such as a date that does not exist: that stays as it was typed.
+fn dates(values: &[FieldValue]) -> Option<ColumnData> {
+	let kept = || values.iter().filter(|v| !matches!(v, FieldValue::Missing));
+	kept().next()?;
+	if kept().all(|v| matches!(v, FieldValue::Date(_))) {
+		let day = |v: &FieldValue| match v {
+			FieldValue::Date(d) => Some(*d),
+			_ => None,
+		};
+		return Some(ColumnData::Date(values.iter().map(day).collect()));
+	}
+	if kept().all(|v| matches!(v, FieldValue::DateTime(_))) {
+		let time = |v: &FieldValue| match v {
+			FieldValue::DateTime(d) => Some(*d),
+			_ => None,
+		};
+		return Some(ColumnData::DateTime(values.iter().map(time).collect()));
+	}
+	None
+}
+
 /// A value as a person reads it: Yes/No, an option's or list's label.
 fn readable(def: &FieldDef, v: &FieldValue) -> Option<String> {
 	Some(match v {
@@ -867,11 +889,18 @@ impl Project {
 							})
 							.collect(),
 					),
-					_ => ColumnData::Text(
-						recs.iter()
-							.map(|r| readable(&f.def, &value(r, name)))
-							.collect(),
-					),
+					_ => {
+						let values: Vec<_> = recs
+							.iter()
+							.map(|r| value(r, name))
+							.collect();
+						let words = |v| readable(&f.def, v);
+						dates(&values).unwrap_or_else(|| {
+							ColumnData::Text(
+								values.iter().map(words).collect(),
+							)
+						})
+					}
 				};
 				Column::new(name.clone(), data)
 			})

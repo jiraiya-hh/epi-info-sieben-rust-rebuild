@@ -34,6 +34,10 @@ pub fn read_sites_with_skipped(
 	};
 	if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("csv")) {
 		let data = read_csv_path(path).map_err(|e| e.to_string())?;
+		// the names go on a map, where nothing could say that they were guessed
+		if data.letter_note().is_some() {
+			return Err(epi_data::letters::SAVE_AGAIN.into());
+		}
 		let coord = |names: &[&str], label| {
 			names.iter()
 				.find_map(|name| data.column(name))

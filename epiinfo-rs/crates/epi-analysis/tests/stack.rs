@@ -172,3 +172,16 @@ fn stacking_skips_titles_that_every_file_has() {
 		assert!(notes.contains("a: 2 title row(s) skipped"), "{notes}");
 	}
 }
+
+/// Excel's plain CSV: é is one byte there.
+#[test]
+fn a_file_of_excel_letters_is_read_and_said() {
+	let dir = files("letters", &[("c1.csv", "Town,Age\nDawei,3\n")]);
+	std::fs::write(dir.join("c2.csv"), b"Town,Age\nMontr\xe9al,4\n").unwrap();
+	let result = read(&spec(&["c?.csv"]), &dir).unwrap();
+	let town = &result.data.column("Town").unwrap().data;
+	assert_eq!(town.display(1).as_deref(), Some("Montr\u{e9}al"));
+	let said = |k: usize| result.files[k].notes.join("\n");
+	assert!(said(1).contains("Windows-1252") && said(1).contains("Town"), "{}", said(1));
+	assert_eq!(said(0), "");
+}

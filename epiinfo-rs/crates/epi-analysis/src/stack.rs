@@ -257,27 +257,30 @@ fn load_inputs(spec: &StackSpec, base: &Path) -> Result<Vec<(PathBuf, Input)>, S
 	for (path, sheet) in &spec.files {
 		for path in expand(epi_data::resolve(base, path))? {
 			match stack_input::read(&path, sheet.as_deref()) {
-				Ok((rows, others)) => {
-					let others =
-						if sheet.is_none() { others } else { Vec::new() };
-					raw.push((path, rows, others));
+				Ok(mut read) => {
+					if sheet.is_some() {
+						read.other_sheets.clear();
+					}
+					raw.push((path, read));
 				}
 				Err(error) => errors.push(format!("{}: {error}", file_name(&path))),
 			}
 		}
 	}
 	let hints: Vec<_> =
-		raw.iter().map(|(_, rows, _)| stack_input::likely_headings(rows)).collect();
+		raw.iter().map(|(_, read)| stack_input::likely_headings(&read.rows)).collect();
 	let mut inputs = Vec::new();
-	for (i, (path, rows, other_sheets)) in raw.into_iter().enumerate() {
+	for (i, (path, read)) in raw.into_iter().enumerate() {
 		let expected: Vec<_> = hints
 			.iter()
 			.enumerate()
 			.filter(|(j, _)| i != *j)
 			.flat_map(|(_, names)| names.iter().cloned())
 			.collect();
+		let stack_input::Raw { rows, other_sheets, letters_guessed } = read;
 		match stack_input::prepare(rows, &expected) {
-			Ok(input) => inputs.push((path, Input { other_sheets, ..input })),
+			Ok(input) => inputs
+				.push((path, Input { other_sheets, letters_guessed, ..input })),
 			Err(error) => errors.push(format!("{}: {error}", file_name(&path))),
 		}
 	}

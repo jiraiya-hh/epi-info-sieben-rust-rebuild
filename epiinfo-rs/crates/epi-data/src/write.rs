@@ -340,7 +340,7 @@ pub fn write_xlsx(
 	if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
 		std::fs::create_dir_all(dir).map_err(io)?;
 	}
-	let mut z = zip::ZipWriter::new(std::fs::File::create(path).map_err(io)?);
+	let mut z = zip::ZipWriter::new(std::fs::File::create(path)?);
 	let opts = zip::write::SimpleFileOptions::default()
 		.compression_method(zip::CompressionMethod::Deflated);
 	for (p, body) in parts {

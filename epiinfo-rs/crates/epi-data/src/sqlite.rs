@@ -417,6 +417,7 @@ pub fn read_form_scoped(path: &Path, form: &str, scope: Scope) -> Result<Dataset
 			prompt: f.prompt.clone(),
 			dates: None,
 			repeats: None,
+			letters_guessed: false,
 		});
 	}
 	Ok(Dataset { columns })

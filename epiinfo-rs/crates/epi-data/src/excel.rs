@@ -7,7 +7,7 @@
 //! missing.
 
 use crate::csv_reader::infer_column;
-use crate::{Column, ColumnData, DataError, Dataset, Date, DateTime};
+use crate::{letters, Column, ColumnData, DataError, Dataset, Date, DateTime};
 use calamine::{open_workbook_auto, Data, Reader};
 use std::path::Path;
 
@@ -227,11 +227,10 @@ pub fn list_rows(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), DataErr
 			.map_err(|e| DataError::Csv(e.to_string()))?;
 		let columns =
 			|r: &csv::StringRecord| r.iter().map(str::to_owned).collect::<Vec<_>>();
-		let headers =
-			columns(reader.headers().map_err(|e| DataError::Csv(e.to_string()))?);
+		let headers = columns(reader.headers().map_err(|e| letters::csv_error(&e))?);
 		let rows = reader
 			.records()
-			.map(|r| r.map(|r| columns(&r)).map_err(|e| DataError::Csv(e.to_string())))
+			.map(|r| r.map(|r| columns(&r)).map_err(|e| letters::csv_error(&e)))
 			.collect::<Result<_, _>>()?;
 		return Ok((headers, rows));
 	}
