@@ -335,8 +335,8 @@ ASSIGN AgeMonths = Age * 12
 ```
 
 `+ - * /` do what you expect, and `^` is "to the power of". `*` and `/` come
-before `+` and `-`. `&` joins texts. If one part is missing, the answer to a
-sum is missing.
+before `+` and `-`. `MOD` and `%` give the remainder at the same level as `*` and `/`.
+`&` joins texts. If one part is missing, the answer to a sum is missing.
 
 A condition has the answer yes or no, so it can fill a Yes/No variable:
 
@@ -420,11 +420,12 @@ MEANS Delay
 | For | Function | Gives |
 |---|---|---|
 | **Time between two dates** | `DAYS` `MONTHS` `YEARS` `HOURS` `MINUTES` `SECONDS` | `DAYS(Onset, Visit)`: whole days |
+| **Time between two clock times** | `HOURS` `MINUTES` `SECONDS` | `MINUTES("08:15", "10:45:30")` gives 150.5 |
 | **Part of a date** | `DAY` `MONTH` `YEAR` `HOUR`, `WEEKDAY` **+** `QUARTER` **+** | `MONTH(Onset)`: 1 to 12 |
 | **Week of the epidemic** | `EPIWEEK` | `EPIWEEK(Onset)` |
 | **Move a date** | `Onset + 7`, `ADDMONTHS` **+** | `ADDMONTHS(Onset, 1)`: a month later |
 | **First day of the week or month** | `FLOORDATE` **+** | `FLOORDATE(Onset, "month")` |
-| **Text to a date** | `YMD` `DMY` `MDY` **+**, `TXTTODATE` | `DMY("05/03/2026")`: 5 March 2026 |
+| **Text to a date** | `YMD` `DMY` `MDY` **+**, `TXTTODATE` | `DMY("05/03/2026")` gives 5 March 2026. `TXTTODATE("Jul 4, 1976")` reads the month name. |
 | **Today** | `SYSTEMDATE` | |
 | **Round** | `ROUND` `TRUNC` | `ROUND(37.46, 1)`: 37.5; `TRUNC(37.9)`: 37 |
 | **Mathematics** | `ABS` `EXP` `LN` `LOG` `SQRT` | `LN` is the natural log, `LOG` to base 10 |

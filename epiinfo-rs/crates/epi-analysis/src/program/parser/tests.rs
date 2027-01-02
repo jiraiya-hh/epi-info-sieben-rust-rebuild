@@ -186,3 +186,9 @@ fn a_name_in_brackets_may_have_brackets_or_a_line_break() {
 		assert_eq!(names(&format!("LIST {}", crate::program::name_ref(name))), [name]);
 	}
 }
+
+#[test]
+fn logistic_pvalue_still_accepts_a_percent_sign() {
+	let program = parse("LOGISTIC Ill = Age PVALUE=95%").unwrap();
+	assert!(matches!(&program[0].stmt, Stmt::Logistic(spec) if spec.confidence == 0.95));
+}

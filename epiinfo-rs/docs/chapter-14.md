@@ -5,7 +5,7 @@ This checklist follows chapter 14 of the Epi Info 7 user guide (Functions and Op
 | Page | Function or operator | Status | Notes |
 |---|---|---|---|
 | 14-5 | AND, OR, XOR, NOT | Works | A missing value in a comparison is false, as in Epi Info. |
-| 14-6 | Arithmetic: `+ - * / ^ MOD`, `&` (join text), date + days | Works | |
+| 14-6 | Arithmetic: `+ - * / ^ MOD %`, `&` (join text), date + days | Works | |
 | 14-8 | Comparisons: `= <> < > <= >=` | Works | `x = (.)` tests for a missing value. |
 | 14-10 | LIKE | Works | `*` any text, `?` one character, ignoring case. |
 | 14-13 | ABS | Works | |
@@ -17,7 +17,7 @@ This checklist follows chapter 14 of the Epi Info 7 user guide (Functions and Op
 | 14-16 | FINDTEXT | Works | 1-based position, ignoring case; 0 if not found. |
 | 14-17 | FORMAT | Works | The guide's named formats (General Number, Currency, Fixed, Standard, Percent, Scientific, Yes/No, True/False, On/Off, General/Long/Medium/Short Date, Long/Medium/Short Time) and common patterns such as `"0.00"`, `"#,##0"`, `"0%"`, `"dd/MM/yyyy HH:mm"`. Differs: the “system” formats use one fixed style (e.g. Long Date = “March 1, 2024”), not the computer's regional settings. |
 | 14-20 | HOUR | Works | Also MINUTE and SECOND, which CDC has but the guide does not list. |
-| 14-21 | HOURS | Works | |
+| 14-21 | HOURS | Works | HOURS, MINUTES and SECONDS also subtract two clock times on the same day. |
 | 14-21 | LN | Works | |
 | 14-22 | LOG | Works | Base 10. |
 | 14-23 | MINUTES | Works | |
@@ -33,7 +33,7 @@ This checklist follows chapter 14 of the Epi Info 7 user guide (Functions and Op
 | 14-31 | SYSTEMDATE | Works | |
 | 14-32 | SYSTEMTIME | Works | |
 | 14-32 | TRUNC | Works | |
-| 14-33 | TXTTODATE | Works | ISO, US month/day/year and year/month/day text. Differs: text that is not a date gives a missing value; Epi Info 7 returns the text unchanged. |
+| 14-33 | TXTTODATE | Works | ISO, numeric date text and dates with a month name, such as `Jul 4, 1976`. Differs: text that is not a date gives a missing value; Epi Info 7 returns the text unchanged. |
 | 14-33 | TXTTONUM | Works | |
 | 14-34 | UPPERCASE | Works | LOWERCASE, PROPERCASE, TRIM and REPLACE too. TRIM removes spaces at both ends and repeated spaces inside. |
 | 14-35 | YEAR | Works | |

@@ -41,8 +41,13 @@ fn full_year(two_digits: i32, first: i32) -> i32 {
 }
 
 /// A date with the month as a word: October 06, 1989, 6 Oct 1989 or
-/// 18-Dec-17; and whether its year has two digits.
-fn month_word_date(text: &str, first_year: Option<i32>) -> Option<(Date, bool)> {
+/// 18-Dec-17; and whether its year has two digits. Strict mode only
+/// accepts full or three-letter month names and four-digit years.
+pub(super) fn month_word_date(
+	text: &str,
+	first_year: Option<i32>,
+	strict: bool,
+) -> Option<(Date, bool)> {
 	const MONTHS: [&str; 12] = [
 		"january",
 		"february",
@@ -71,6 +76,20 @@ fn month_word_date(text: &str, first_year: Option<i32>) -> Option<(Date, bool)> 
 		found.or((word == "sept").then_some(8)).map(|m| m as u32 + 1)
 	};
 	let (month, day) = month(a).map(|m| (m, b)).or(month(b).map(|m| (m, a)))?;
+	if strict {
+		let name = MONTHS[(month - 1) as usize];
+		let word = if day == a { b } else { a };
+		let written = text.split_whitespace().collect::<Vec<_>>().join(" ");
+		if (word != name && word != &name[..3])
+			|| year.len() != 4 || !year.bytes().all(|c| c.is_ascii_digit())
+			|| !day.bytes().all(|c| c.is_ascii_digit())
+			|| (written != format!("{word} {day}, {year}")
+				&& written != format!("{day} {word} {year}")
+				&& written != format!("{day}-{word}-{year}"))
+		{
+			return None;
+		}
+	}
 	let day = ["st", "nd", "rd", "th"]
 		.iter()
 		.find_map(|end| day.strip_suffix(end))
@@ -141,7 +160,7 @@ pub fn date(
 		};
 	}
 	let written = |short| if short { Written::ShortYear } else { Written::Typed };
-	if let Some((date, short)) = month_word_date(text, first_year) {
+	if let Some((date, short)) = month_word_date(text, first_year, false) {
 		return Some((Some(date), written(short)));
 	}
 	let (text, short) = with_slashes(text, first_year);

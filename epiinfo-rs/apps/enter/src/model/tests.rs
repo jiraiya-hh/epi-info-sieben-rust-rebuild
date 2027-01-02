@@ -428,7 +428,7 @@ fn epi_info_check_code_runs_in_enter() {
 	let p = dir.join("cc-enter.db");
 	let _ = std::fs::remove_file(&p);
 	create_demo(&p).unwrap();
-	let code = "Page [Page 1]\n\tBefore\n\t\tIF Age < 15 THEN\n\t\t\tDISABLE Village\n\t\tELSE\n\t\t\tENABLE Village\n\t\tEND\n\t\tHIDE Name\n\tEnd-Before\nEnd-Page\nField Sex\n\tClick\n\t\tIF Sex = \"2\" THEN\n\t\t\tASSIGN Name = \"(female)\"\n\t\tEND\n\tEnd-Click\nEnd-Field\nRecord\n\tAfter\n\t\tIF Age > 100 THEN\n\t\t\tDIALOG \"Over 100: check\"\n\t\tEND\n\tEnd-After\nEnd-Record";
+	let code = "Page [Page 1]\n\tBefore\n\t\tIF Age < 15 THEN\n\t\t\tDISABLE Village\n\t\tELSE\n\t\t\tENABLE Village\n\t\tEND\n\t\tHIDE Name\n\tEnd-Before\nEnd-Page\nField Sex\n\tClick\n\t\tIF Sex = \"2\" THEN\n\t\t\tASSIGN Name = \"(female)\"\n\t\t\tASSIGN Age = 7 % 3\n\t\tEND\n\tEnd-Click\nEnd-Field\nRecord\n\tAfter\n\t\tIF Age > 100 THEN\n\t\t\tDIALOG \"Over 100: check\"\n\t\tEND\n\tEnd-After\nEnd-Record";
 	let db = epi_data::db::Db::open(&p.display().to_string()).unwrap();
 	db.exec(
 		"UPDATE metaViews SET CheckCode = ?1 WHERE Name = 'Outbreak'",
@@ -452,6 +452,7 @@ fn epi_info_check_code_runs_in_enter() {
 	set(&mut e, "Sex", "2- Female");
 	e.cc_run(&Scope::Field("Sex".into()), When::Click);
 	assert_eq!(get(&e, "Name"), "(female)");
+	assert_eq!(get(&e, "Age"), "1");
 	// Record After on save
 	set(&mut e, "CaseID", "A1");
 	set(&mut e, "Age", "101");

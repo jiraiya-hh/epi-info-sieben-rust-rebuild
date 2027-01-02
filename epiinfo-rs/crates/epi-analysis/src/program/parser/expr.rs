@@ -84,7 +84,7 @@ impl Parser {
 				BinOp::Mul
 			} else if self.is_op("/") {
 				BinOp::Div
-			} else if self.is_kw("MOD") {
+			} else if self.is_kw("MOD") || self.is_op("%") {
 				BinOp::Mod
 			} else {
 				return Ok(l);

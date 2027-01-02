@@ -409,7 +409,8 @@ pub(super) fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 				(Some(x), _) if x.time() == (0, 0, 0) => Val::Date(x.date()),
 				(Some(x), _) => Val::DateTime(x),
 				(None, Some(d)) => Val::Date(d),
-				_ => Val::Missing,
+				_ => crate::program::tidy::month_word_date(&t, None, true)
+					.map_or(Val::Missing, |(d, _)| Val::Date(d)),
 			}
 		}
 		"NUMTOTIME" => {
@@ -468,6 +469,19 @@ pub(super) fn call_date_convert(c: &Call) -> Result<Option<Val>, String> {
 	}))
 }
 
+/// Seconds since midnight for clock text in a Time field or CSV column.
+fn clock_seconds(v: &Val) -> Option<u32> {
+	let Val::Text(t) = v else { return None };
+	let (hour, rest) = t.trim().split_once(':')?;
+	let (minute, second) = rest.split_once(':').unwrap_or((rest, "0"));
+	let (h, m, s) = (
+		hour.parse::<u32>().ok()?,
+		minute.parse::<u32>().ok()?,
+		second.parse::<u32>().ok()?,
+	);
+	(h < 24 && m < 60 && s < 60).then(|| h * 3600 + m * 60 + s)
+}
+
 /// Dates and times (made from text or numbers: [`call_date_convert`]).
 pub(super) fn call_date(c: &Call) -> Result<Option<Val>, String> {
 	let (f, a) = (c.f, c.a);
@@ -483,7 +497,21 @@ pub(super) fn call_date(c: &Call) -> Result<Option<Val>, String> {
 		}
 		"HOURS" | "MINUTES" | "SECONDS" | "DAYS" => {
 			c.argc(2)?;
-			let s = (c.date(&a[1])?.seconds - c.date(&a[0])?.seconds) as f64;
+			let clocks = if f == "DAYS" {
+				(None, None)
+			} else {
+				(clock_seconds(&a[0]), clock_seconds(&a[1]))
+			};
+			let s = match clocks {
+				(Some(from), Some(to)) => f64::from(to) - f64::from(from),
+				(Some(_), None) if as_datetime(&a[1]).is_some() => {
+					return Err(format!("{f}(): use two times or two dates"));
+				}
+				(None, Some(_)) if as_datetime(&a[0]).is_some() => {
+					return Err(format!("{f}(): use two times or two dates"));
+				}
+				_ => (c.date(&a[1])?.seconds - c.date(&a[0])?.seconds) as f64,
+			};
 			Val::Num(match f {
 				"HOURS" => s / 3600.0,
 				"MINUTES" => s / 60.0,

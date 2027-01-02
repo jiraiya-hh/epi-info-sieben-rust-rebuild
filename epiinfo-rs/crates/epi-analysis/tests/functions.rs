@@ -297,3 +297,86 @@ fn exceldate_handles_the_excel_leap_year_bug_and_missing_values() {
 	}
 	assert!(eval(&parse_expr("EXCELDATE(1, 2)").unwrap(), &data(), 0).is_err());
 }
+
+#[test]
+fn elapsed_clock_times_from_project_and_csv() {
+	use epi_data::project::{FieldDef, FieldType, FieldValue, Project};
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("times.db");
+	let mut project = Project::create(&path, "Study").unwrap();
+	let form = project.add_form("Visits").unwrap();
+	let values = [("Start", "08:15"), ("Finish", "10:45:30")];
+	for (name, _) in values {
+		project.add_field(
+			"Visits",
+			form.pages[0].page_id,
+			&FieldDef::new(name, name, FieldType::Time),
+		)
+		.unwrap();
+	}
+	let record = values.map(|(name, time)| (name.into(), FieldValue::Text(time.into())));
+	project.save(&project.form("Visits").unwrap(), None, &record).unwrap();
+	drop(project);
+	let csv = dir.path().join("times.csv");
+	std::fs::write(&csv, "Start,Finish\n08:15:00,10:45:30\n").unwrap();
+	for (path, table) in [(&path, Some("Visits")), (&csv, None)] {
+		let dataset = epi_data::open(path, table).unwrap();
+		assert!(matches!(dataset.column("Start").unwrap().data, ColumnData::Text(_)));
+		let run = |expr: &str| eval(&parse_expr(expr).unwrap(), &dataset, 0);
+		assert!(matches!(dataset.column("Finish").unwrap().data, ColumnData::Text(_)));
+		for (function, expected) in
+			[("HOURS", 9030.0 / 3600.0), ("MINUTES", 150.5), ("SECONDS", 9030.0)]
+		{
+			assert_eq!(
+				run(&format!("{function}(Start, Finish)")).unwrap(),
+				Val::Num(expected)
+			);
+			assert_eq!(
+				run(&format!("{function}(Finish, Start)")).unwrap(),
+				Val::Num(-expected)
+			);
+			for args in [r#"Start, "1976-07-04""#, r#""1976-07-04", Finish"#] {
+				assert_eq!(
+					run(&format!("{function}({args})")).unwrap_err(),
+					format!("{function}(): use two times or two dates")
+				);
+			}
+		}
+		assert!(run("DAYS(Start, Finish)").unwrap_err().contains("is not a date"));
+	}
+	assert_eq!(num(r#"HOURS("1976-07-04 23:00", "1976-07-05 01:30")"#, 0), 2.5);
+	assert_eq!(num(r#"SECONDS("23:00", "01:30")"#, 0), -77400.0);
+}
+
+#[test]
+fn percent_is_mod_in_an_assignment() {
+	use epi_analysis::program::{parse, Session};
+	let mut session = Session::new(".");
+	session.data = Some(data());
+	let program = parse("DEFINE R NUMERIC\nASSIGN R = 7 % 3").unwrap();
+	session.run(&program).unwrap();
+	assert_eq!(
+		session.data.unwrap().column("R").unwrap().data.display(0).as_deref(),
+		Some("1")
+	);
+	for (percent, modulo) in [
+		("2 + 7 % 3 * 2", "2 + 7 MOD 3 * 2"),
+		("-7 % 3^2", "-7 MOD 3^2"),
+		("7 % 0", "7 MOD 0"),
+	] {
+		assert_eq!(at(percent, 0), at(modulo, 0));
+	}
+	assert_eq!(at(r#" "95%" "#, 0), Val::Text("95%".into()));
+	assert_eq!(at(r#" "95%" LIKE "*%" "#, 0), Val::Bool(true));
+}
+
+#[test]
+fn txttodate_reads_written_months() {
+	let date = Date::from_ymd(1976, 7, 4).unwrap();
+	for written in ["Jul 4, 1976", "July 4, 1976", "4 Jul 1976", "4 July 1976", "4-Jul-1976"] {
+		assert_eq!(at(&format!(r#"TXTTODATE("{written}")"#), 0), Val::Date(date));
+	}
+	for written in ["Jul 4, 76", "4 Jul 976", "31 Jul 1976 extra", "31 Jun 1976", "4 1976"] {
+		assert_eq!(at(&format!(r#"TXTTODATE("{written}")"#), 0), Val::Missing);
+	}
+}
