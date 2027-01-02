@@ -186,8 +186,8 @@ th { background: var(--tint); }
 li { margin: 4px 0; }
 @media print { body { max-width: none; font-size: 11pt; } h2 { break-after: avoid; } table, pre { break-inside: avoid; } }
 </style>
-</head>
-<body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="language.html">Language</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head>
+<body><header class="bar"><a class="brand" href="index.html"><picture><source media="(prefers-color-scheme: dark)" srcset="img/egret-line-light.png"><img src="img/egret-line-blue.png" alt="" width="34" height="32"></picture><span>Epi Info Sieben</span></a><nav><a href="manual.html">Manual</a><a href="language.html" aria-current="page">Language</a><a href="guide.html">Guide</a><a href="commands.html">Commands</a></nav></header><div class="doc"><aside class="toc"><details><summary>Contents</summary></details></aside><main>
 <h1 id="the-epi-info-language">The Epi Info language</h1>
 <p>How to read it, write it, and think in it.</p>
 <p>You can do all your work in Sieben by clicking. But each window
@@ -1473,5 +1473,5 @@ doubt, use <strong>Run all</strong>.</p>
 <p>Sources: CDC, <em>Epi Info 7 User Guide</em>, chapters 13 and 14, for
 the commands and functions. Every example here has been run in
 Sieben.</p>
-</body>
+</main></div></body>
 </html>

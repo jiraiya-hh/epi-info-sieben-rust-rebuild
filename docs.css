@@ -1,0 +1,79 @@
+/* The manual, language, guide, commands and R pages: the home page's bar and
+   colours, and the contents beside the text. Each page also carries its own
+   plain style, for reading offline; this one goes over it. */
+:root {
+  --code: var(--tint); --note: var(--tint); --edge: var(--blue); --grey: var(--ink2);
+  --mark: #E4EDF8;
+  scroll-padding-top: 80px;
+}
+@media (prefers-color-scheme: dark) { :root { --mark: #1D2A3B; } }
+body { max-width: none; margin: 0; padding: 0; font-family: inherit; font-size: 17px; line-height: 1.65; background: var(--bg); color: var(--ink); }
+.bar { font-size: 16px; line-height: 1.55; margin: 0; text-align: left; }
+.bar .brand { white-space: nowrap; }
+.bar nav a { margin: 0; }
+.bar nav a[aria-current] { color: var(--blue); font-weight: 700; }
+
+.doc { display: grid; grid-template-columns: 264px minmax(0, 720px); gap: 64px; justify-content: center; padding: 0 24px; }
+.doc main { padding: 40px 0 96px; min-width: 0; }
+
+/* contents */
+.toc { position: sticky; top: 57px; max-height: calc(100vh - 57px); overflow-y: auto; align-self: start; padding: 40px 0; font-size: 15px; line-height: 1.4; }
+.toc summary { display: none; }
+.toc details { border: 0; padding: 0; margin: 0; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--ink2); text-decoration: none; }
+.toc a:hover { color: var(--blue); background: var(--tint); }
+.toc .now > a { color: var(--blue); background: var(--mark); font-weight: 600; }
+.toc ul ul { display: none; margin: 4px 0 8px 12px; border-left: 1px solid var(--line); padding-left: 4px; }
+.toc .now ul { display: block; }
+.toc ul ul a { font-size: 14px; padding: 4px 12px; }
+.toc ul ul a.here { color: var(--blue); font-weight: 600; }
+
+/* text */
+.doc h1 { font-family: inherit; font-size: 36px; line-height: 1.15; margin: 0 0 16px; color: var(--blue); }
+.doc h2 { font-family: inherit; font-size: 25px; line-height: 1.25; margin: 72px 0 12px; padding: 0; border: 0; color: var(--blue); }
+.doc h3 { font-size: 18px; margin: 36px 0 8px; }
+.doc p, .doc ul, .doc ol { margin-top: 0; margin-bottom: 16px; }
+.doc main li { margin: 6px 0; }
+.doc code { font-family: "JetBrains Mono", "Noto Sans Mono", ui-monospace, monospace; font-size: .86em; background: var(--code); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+.doc pre { background: var(--code); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; line-height: 1.5; }
+.doc pre code { border: 0; padding: 0; background: none; }
+.doc blockquote, .doc .note { background: none; border: 0; border-left: 3px solid var(--blue); margin: 24px 0; padding: 2px 0 2px 16px; font-size: 15px; color: var(--ink2); }
+.doc blockquote p:last-child { margin: 0; }
+.doc main img { border-radius: 10px; }
+.doc table { display: table; width: 100%; border-collapse: collapse; margin: 0 0 28px; }
+.doc th, .doc td { border: 0; border-bottom: 1px solid var(--line); padding: 10px 16px 10px 0; font-size: 15px; line-height: 1.5; text-align: left; vertical-align: top; background: none; }
+.doc thead th { color: var(--ink2); font-weight: 600; border-bottom-color: var(--ink2); }
+.doc details { border-color: var(--line); border-radius: 10px; }
+.scroll { overflow-x: auto; }
+
+/* a short page has no contents */
+.doc:not(:has(.toc li)) { grid-template-columns: minmax(0, 860px); }
+.toc:not(:has(li)) { display: none; }
+
+/* beside the contents, the page's own list says it twice */
+@media (min-width: 1001px) { .own-list { display: none; } }
+
+@media (max-width: 1000px) {
+  .doc { display: block; max-width: 768px; margin: 0 auto; }
+  .doc main { padding-top: 24px; }
+  .toc { top: 57px; z-index: 1; max-height: 80vh; padding: 12px 0; background: var(--bg); }
+  .toc details { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
+  .toc summary { display: block; padding: 10px 0; font-weight: 600; cursor: pointer; }
+  .toc summary::after { content: "▾"; float: right; color: var(--ink2); }
+  .toc details[open] { padding-bottom: 12px; }
+  .toc a { padding: 9px 12px; }
+  .own-list { display: none; }
+}
+@media (max-width: 640px) {
+  :root { scroll-padding-top: 72px; }
+  .bar { display: block; padding: 8px 16px 0; position: static; }
+  .toc { top: 0; }
+  .bar nav { gap: 20px; overflow-x: auto; padding: 8px 0; }
+  .bar nav a:first-child { display: block; }
+  .doc { padding: 0 16px; }
+  .doc h1 { font-size: 29px; }
+  .doc h2 { font-size: 22px; margin-top: 56px; }
+}
+@media print { .bar, .toc { display: none; } .doc { display: block; padding: 0; } .own-list { display: block; } }

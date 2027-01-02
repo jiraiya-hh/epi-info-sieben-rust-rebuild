@@ -20,7 +20,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid var(--line); pad
 details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 10px 0; }
 summary { cursor: pointer; font-weight: 600; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; } td, th { vertical-align: top; }
-</style></head><body><p><a href="index.html">Epi Info Sieben</a> · <a href="manual.html">Manual</a> · <a href="language.html">Language</a> · <a href="guide.html">Guide</a> · <a href="commands.html">Commands</a></p><h1>Classic Analysis reference</h1>
+</style><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head><body><header class="bar"><a class="brand" href="index.html"><picture><source media="(prefers-color-scheme: dark)" srcset="img/egret-line-light.png"><img src="img/egret-line-blue.png" alt="" width="34" height="32"></picture><span>Epi Info Sieben</span></a><nav><a href="manual.html">Manual</a><a href="language.html">Language</a><a href="guide.html">Guide</a><a href="commands.html" aria-current="page">Commands</a></nav></header><div class="doc"><aside class="toc"><details><summary>Contents</summary></details></aside><main><h1>Classic Analysis reference</h1>
 <p>Commands and functions work as they do in Epi Info 7. The page number opens the same command in CDC's Epi Info 7 user guide. Where Sieben differs, the last column says how.</p>
 <h2>Data</h2><table><thead><tr><th>Command</th><th>Epi Info 7</th><th>In Sieben</th></tr></thead><tbody>
 <tr><th scope="row">READ</th><td><a href="https://stacks.cdc.gov/view/cdc/40256/cdc_40256_DS1.pdf#page=577">p. 13-67</a></td><td><b>Description</b><p>Open a dataset.</p><b>Syntax</b><pre>READ {file}[:sheet] [ {file}[:sheet] ... ] [SOURCE=column] [FILL] [PROBLEMS=OUT|IN|STOP]
@@ -180,4 +180,4 @@ END</pre><b>Comments</b><p>The window under Clean writes this for you. Choose th
 <tr><th scope="row">QUARTER</th><td>Added in Sieben</td><td><pre>QUARTER(Onset)</pre>Calendar quarter from 1 (January through March) through 4 (October through December).<p>In R: lubridate::quarter().</p></td></tr>
 <tr><th scope="row">EXCELDATE</th><td>Added in Sieben</td><td><b>Description</b><p>Convert an Excel serial number to a date.</p><b>Syntax</b><pre>EXCELDATE(number)</pre><b>Comments</b><p>Uses the Excel 1900 date system. Serial 1 is 1900-01-01, 59 is 1900-02-28 and 61 is 1900-03-01. Serial 60 (the fictitious 1900-02-29), missing and invalid numbers return missing. The fractional part is time of day and is discarded.</p><b>Example</b><pre>DEFINE VisitDate DATEFORMAT&#10;ASSIGN VisitDate = EXCELDATE(VisitSerial)</pre><b>Difference from Epi Info 7</b><p>Epi Info 7 has no EXCELDATE function.</p><p>In R: janitor::excel_numeric_to_date().</p></td></tr>
 </tbody></table>
-</body></html>
+</main></div></body></html>
