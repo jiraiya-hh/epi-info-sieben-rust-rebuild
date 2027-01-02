@@ -60,12 +60,16 @@ pub fn print_report(file: Option<&std::path::Path>, text: &str) -> io::Result<()
 			page
 		}
 	};
-	Command::new(opener(windows)).arg(&path).spawn().map(|_| ()).map_err(|err| {
-		io::Error::new(
-			err.kind(),
-			format!("Could not open {} in your browser: {err}", path.display()),
-		)
-	})
+	Command::new(opener(windows))
+		.arg(desktop_path(&path, windows)?)
+		.spawn()
+		.map(|_| ())
+		.map_err(|err| {
+			io::Error::new(
+				err.kind(),
+				format!("Could not open {} in your browser: {err}", path.display()),
+			)
+		})
 }
 
 /// The current output wrapped as a standalone page, like the Analysis window's
@@ -148,6 +152,22 @@ fn opener(windows: bool) -> &'static str {
 	}
 }
 
+fn windows_slashes(path: &str) -> String {
+	path.replace('/', "\\")
+}
+
+fn desktop_path(path: &std::path::Path, windows: bool) -> io::Result<std::path::PathBuf> {
+	if !windows {
+		return Ok(path.to_path_buf());
+	}
+	let absolute = std::path::absolute(path)?;
+	// Preserve Windows paths containing non-Unicode names.
+	Ok(match absolute.to_str() {
+		Some(path) if path.contains('/') => windows_slashes(path).into(),
+		_ => absolute,
+	})
+}
+
 fn is_batch(word: &str) -> bool {
 	std::path::Path::new(word).extension().and_then(|s| s.to_str()).is_some_and(|ext| {
 		ext.eq_ignore_ascii_case("bat") || ext.eq_ignore_ascii_case("cmd")
@@ -191,6 +211,11 @@ impl Launch {
 				is_executable_file(&file)?,
 				windows,
 			);
+			let kind = if kind == TargetKind::Program && file.is_dir() {
+				TargetKind::Document
+			} else {
+				kind
+			};
 			let mut command =
 				match kind {
 					TargetKind::Url => {
@@ -208,7 +233,11 @@ impl Launch {
 							return Err(io::Error::other("A document takes no program arguments"));
 						}
 						let mut c = Command::new(opener(windows));
-						c.arg(file.canonicalize()?);
+						c.arg(if windows {
+							desktop_path(&file, windows)?
+						} else {
+							file.canonicalize()?
+						});
 						c
 					}
 					TargetKind::Program => {
@@ -254,7 +283,18 @@ impl Launch {
 
 #[cfg(test)]
 mod tests {
-	use super::{target_kind, TargetKind};
+	use super::{desktop_path, target_kind, windows_slashes, TargetKind};
+
+	#[test]
+	fn windows_local_paths_use_backslashes() {
+		assert_eq!(
+			windows_slashes("C:/Test folder/report.html"),
+			r"C:\Test folder\report.html"
+		);
+		assert_eq!(windows_slashes("//server/share/folder"), r"\\server\share\folder");
+		let path = std::path::Path::new("reports/latest.html");
+		assert_eq!(desktop_path(path, false).unwrap(), path);
+	}
 
 	#[test]
 	fn classify_urls() {

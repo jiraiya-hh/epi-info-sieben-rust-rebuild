@@ -114,6 +114,23 @@ struct App {
 
 /// Full start-page cards (1 : φ², two golden rectangles) and the gap between.
 const TILE_W: f32 = 272.0;
+/// Fit the wanted client height and window frame above the Windows taskbar.
+#[cfg(any(target_os = "windows", test))]
+fn start_position(
+	outer: Option<egui::Rect>,
+	inner: Option<egui::Rect>,
+	monitor_height: f32,
+	wanted_height: f32,
+) -> Option<egui::Pos2> {
+	let outer = outer?;
+	if !(0.0..monitor_height).contains(&outer.min.y) {
+		return None;
+	}
+	let frame_height = inner.map_or(32.0, |inner| (outer.height() - inner.height()).max(0.0));
+	let top = (monitor_height - 56.0 - wanted_height - frame_height).max(0.0);
+	(outer.min.y > top).then(|| egui::pos2(outer.min.x, top))
+}
+
 /// The start window: two tile rows and the Analyze Data band. Recent files
 /// are in each tool, as in Epi Info 7 (READ, Dashboard's Recent, Enter).
 const START_SIZE: egui::Vec2 = egui::vec2(720.0, 590.0);
@@ -308,6 +325,15 @@ impl App {
 		let want = (START_SIZE + egui::vec2(0.0, news)).min(monitor * 0.95);
 		if inner.is_none_or(|r| (r.size() - want).length() > 1.0) {
 			ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
+		}
+		#[cfg(target_os = "windows")]
+		if let Some(pos) = start_position(
+			ctx.input(|i| i.viewport().outer_rect),
+			inner,
+			monitor.y,
+			want.y,
+		) {
+			ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
 		}
 	}
 
@@ -886,6 +912,32 @@ mod tests {
 		let menu = frame(vec![]);
 		for item in ["User manual", "User guide", "Command reference", "Report a problem"] {
 			assert!(menu.contains_key(tr(item)), "{item}: {:?}", menu.keys());
+		}
+	}
+
+	#[test]
+	fn start_window_moves_up_to_fit_the_wanted_size() {
+		let rect = |y, height| {
+			egui::Rect::from_min_size(egui::pos2(100.0, y), egui::vec2(720.0, height))
+		};
+		let outer = rect(280.0, 430.0);
+		let inner = rect(310.0, 400.0);
+		assert_eq!(start_position(Some(outer), Some(inner), 864.0, 400.0), None);
+		assert_eq!(
+			start_position(Some(outer), Some(inner), 864.0, 590.0),
+			Some(egui::pos2(100.0, 188.0))
+		);
+		let zoom = 1.2;
+		let scaled = |r: egui::Rect| egui::Rect::from_min_max(r.min / zoom, r.max / zoom);
+		let pos = start_position(Some(scaled(outer)), Some(scaled(inner)), 720.0, 590.0)
+			.unwrap();
+		assert!((pos - egui::pos2(100.0 / zoom, 49.0)).length() < 0.01);
+		assert_eq!(
+			start_position(Some(outer), None, 600.0, 590.0),
+			Some(egui::pos2(100.0, 0.0))
+		);
+		for outer in [None, Some(rect(-50.0, 430.0)), Some(rect(864.0, 430.0))] {
+			assert_eq!(start_position(outer, Some(inner), 864.0, 590.0), None);
 		}
 	}
 

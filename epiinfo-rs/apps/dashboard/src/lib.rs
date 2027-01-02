@@ -1383,7 +1383,7 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	let tool = if args.map { epi_ui::dock::Tool::Maps } else { epi_ui::dock::Tool::Dashboard };
 	let options = eframe::NativeOptions {
 		viewport: epi_ui::dock::viewport(tool)
-			.with_title("Dashboard — Epi Info Sieben")
+			.with_title(tool.title())
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),
 		persist_window: args.screenshot.is_none(),

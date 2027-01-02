@@ -334,7 +334,7 @@ impl App {
 		});
 		if let Some(id) = self.viewed_output().2.map(|run| run.id) {
 			let marked = self.bookmarks.contains(&id);
-			if ui.button(if marked { "★" } else { "☆" })
+			if ui.add(egui::Button::new(tr("Bookmark")).selected(marked))
 				.on_hover_text(if marked {
 					"Remove the bookmark"
 				} else {
@@ -448,10 +448,11 @@ impl App {
 		runs.sort_by_key(|(_, run)| !self.bookmarks.contains(&run.id));
 		let mut chosen = None;
 		for (index, run) in runs {
-			let star = if self.bookmarks.contains(&run.id) { "★ " } else { "" };
+			let mark =
+				if self.bookmarks.contains(&run.id) { "Bookmarked: " } else { "" };
 			if ui.selectable_label(
 				index == self.viewed_run,
-				format!("{star}{}", run.title()),
+				format!("{mark}{}", run.title()),
 			)
 			.clicked()
 			{

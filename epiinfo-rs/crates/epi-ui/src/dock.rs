@@ -18,6 +18,18 @@ pub enum Tool {
 }
 
 impl Tool {
+	pub fn title(self) -> &'static str {
+		match self {
+			Self::Forms => "Create Forms — Epi Info Sieben",
+			Self::Enter => "Enter — Epi Info Sieben",
+			Self::Receive => "Receive — Epi Info Sieben",
+			Self::Classic => "Analysis — Epi Info Sieben",
+			Self::Dashboard => "Dashboard — Epi Info Sieben",
+			Self::Maps => "Create Maps — Epi Info Sieben",
+			Self::StatCalc => "StatCalc — Epi Info Sieben",
+		}
+	}
+
 	/// The symbol and colour the tool has on the start page.
 	fn png(self) -> &'static [u8] {
 		match self {
@@ -45,6 +57,14 @@ pub fn viewport(tool: Tool) -> ViewportBuilder {
 #[cfg(test)]
 mod tests {
 	use super::Tool;
+
+	#[test]
+	fn creation_tools_have_distinct_titles() {
+		assert_eq!(Tool::Forms.title(), "Create Forms — Epi Info Sieben");
+		assert_eq!(Tool::Maps.title(), "Create Maps — Epi Info Sieben");
+		assert_ne!(Tool::Forms.title(), Tool::Enter.title());
+		assert_ne!(Tool::Maps.title(), Tool::Dashboard.title());
+	}
 
 	#[test]
 	fn every_tool_has_a_dock_picture() {

@@ -88,6 +88,18 @@ fn output_history_keeps_prior_runs_when_browsing_and_running_again() {
 }
 
 #[test]
+fn output_header_draws_a_bookmark_label() {
+	let mut app = App::new(None, None);
+	app.run_history_example("TYPEOUT \"Report\"");
+	let ctx = egui::Context::default();
+	epi_ui::fonts::install(&ctx);
+	let out = ctx.run_ui(Default::default(), |ui| app.output_header(ui));
+	assert!(out.shapes.iter().any(|shape| {
+		matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == "Bookmark")
+	}));
+}
+
+#[test]
 fn graphs_grow_to_the_chosen_size_and_never_past_the_pane() {
 	let widths = |pane| [0, 1, 2, 3].map(|size| graph_width(pane, size));
 	assert_eq!(widths(2324.0), [600.0, 900.0, 1400.0, 2300.0]);

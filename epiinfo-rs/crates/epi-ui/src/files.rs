@@ -278,6 +278,18 @@ pub fn open_with_desktop(path: &Path) -> String {
 	} else {
 		"xdg-open"
 	};
+	let absolute;
+	let path = if cfg!(target_os = "windows") {
+		absolute = match std::path::absolute(path) {
+			Ok(path) => path,
+			Err(e) => {
+				return format!("Could not make {} absolute: {e}", path.display())
+			}
+		};
+		absolute.as_path()
+	} else {
+		path
+	};
 	match std::process::Command::new(program)
 		.arg(path)
 		.stdin(std::process::Stdio::null())

@@ -66,6 +66,15 @@ enum Mode {
 	Design,
 }
 
+impl Mode {
+	fn tool(self) -> epi_ui::dock::Tool {
+		match self {
+			Self::Enter => epi_ui::dock::Tool::Enter,
+			Self::Design => epi_ui::dock::Tool::Forms,
+		}
+	}
+}
+
 /// An EI7 template's check code goes on below the form's own (it runs in
 /// Enter, and the Check Code window shows it); then what was left out.
 fn keep_ei7_code(e: &mut model::Entry, t: &ei7_template::Ei7Template) -> String {
@@ -106,6 +115,7 @@ struct App {
 	entry_zoom: Option<f32>,
 	status: String,
 	mode: Mode,
+	titled_mode: Option<Mode>,
 	designer: Designer,
 	/// Find records, open in place of the form page.
 	find: Option<find::FindView>,
@@ -341,6 +351,7 @@ impl App {
 			entry_zoom: epi_ui::settings::Defaults::load().enter_zoom,
 			status: "Open a project (.db), import one, or try the demo project.".into(),
 			mode: Mode::Enter,
+			titled_mode: None,
 			designer: Designer::default(),
 			find: None,
 			offer: None,
@@ -730,6 +741,11 @@ impl eframe::App for App {
 		epi_ui::report::bar(ui, "enter");
 		self.files.set_parent(frame);
 		self.frame_body(ui);
+		if self.titled_mode.replace(self.mode) != Some(self.mode) {
+			ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(
+				self.mode.tool().title().into(),
+			));
+		}
 	}
 
 	/// Save the record being edited when the window closes.
@@ -941,7 +957,7 @@ fn enter_window_options(
 ) -> eframe::NativeOptions {
 	eframe::NativeOptions {
 		viewport: epi_ui::dock::viewport(tool)
-			.with_title("Enter — Epi Info Sieben")
+			.with_title(tool.title())
 			.with_inner_size([1280.0, 800.0])
 			.with_min_inner_size([700.0, 500.0]),
 		clipboard_shortcuts: false, // Route canvas keys before native text clipboard handling.
@@ -1099,7 +1115,7 @@ pub fn run(args: impl Iterator<Item = String>) -> eframe::Result {
 	if args.receiver {
 		return computers::receive::run(args.theme, args.screenshot);
 	}
-	let tool = if args.design { epi_ui::dock::Tool::Forms } else { epi_ui::dock::Tool::Enter };
+	let tool = if args.design || args.check_code { Mode::Design } else { Mode::Enter }.tool();
 	let options = enter_window_options(
 		tool,
 		args.screenshot.is_none(),

@@ -25,6 +25,7 @@ use program_file::*;
 use results::*;
 
 use eframe::egui;
+use epi_ui::files::open_with_desktop;
 use epi_ui::icons::{self, Icon};
 use epi_ui::lang::tr;
 
@@ -600,28 +601,6 @@ fn selected_lines(program: &str, a: usize, b: usize) -> Option<(String, String)>
 		format!("lines {}–{}", first + 1, first + count)
 	};
 	Some((format!("{}{lines}", "\n".repeat(first)), label))
-}
-
-/// Open a file or folder with the desktop's default application
-/// (`xdg-open` on Linux, `open` on macOS, `explorer` on Windows).
-fn open_with_desktop(path: &std::path::Path) -> String {
-	let program = if cfg!(target_os = "macos") {
-		"open"
-	} else if cfg!(target_os = "windows") {
-		"explorer"
-	} else {
-		"xdg-open"
-	};
-	match std::process::Command::new(program)
-		.arg(path)
-		.stdin(std::process::Stdio::null())
-		.stdout(std::process::Stdio::null())
-		.stderr(std::process::Stdio::null())
-		.spawn()
-	{
-		Ok(_) => format!("Opened {}", path.display()),
-		Err(e) => format!("Could not open {} ({program}: {e})", path.display()),
-	}
 }
 
 #[cfg(test)]

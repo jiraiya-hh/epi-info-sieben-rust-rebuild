@@ -22,8 +22,16 @@ own code, R and CDC's sample projects. ("Sieben" is German for seven.)
 
 ## Release notes for 0.12.2
 
-- **Windows.** The programs no longer need the Microsoft Visual C++
+Mostly for Windows, from the first test on a Windows computer.
+
+- **Nothing to install.** The programs no longer need the Microsoft Visual C++
   Redistributable. We have yet to try them on a clean Windows computer.
+- **Open and Open folder** after Save report open the report and its folder.
+  They opened Documents.
+- **The start window** moves up when its lower edge would be off the screen.
+- **Create Forms and Create Maps** have their own window titles.
+- **Escape** closes About.
+- **Bookmark** in the Output bar is a word now. Its star was not always drawn.
 
 ## Release notes for 0.12.1
 

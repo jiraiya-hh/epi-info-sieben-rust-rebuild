@@ -141,7 +141,9 @@ pub fn windows(ctx: &egui::Context, analysis: bool) {
 /// of new versions: the start window looks for them there.
 pub fn windows_with(ctx: &egui::Context, analysis: bool, mut updates: impl FnMut(&mut egui::Ui)) {
 	let mut about = ctx.data(|d| d.get_temp::<bool>(about_id())).unwrap_or(false);
-	if about {
+	if about && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+		ctx.data_mut(|d| d.insert_temp(about_id(), false));
+	} else if about {
 		egui::Window::new(tr("About Epi Info Sieben"))
 			.open(&mut about)
 			.collapsible(false)
@@ -302,6 +304,32 @@ fn analysis_defaults(ui: &mut egui::Ui, defaults: &mut settings::Defaults) {
 
 #[cfg(test)]
 mod tests {
+	use super::*;
+
+	#[test]
+	fn escape_closes_about_and_keeps_options() {
+		let ctx = egui::Context::default();
+		ctx.data_mut(|d| {
+			d.insert_temp(about_id(), true);
+			d.insert_temp(options_id(), (settings::Defaults::default(), String::new()));
+		});
+		let input = egui::RawInput {
+			events: vec![egui::Event::Key {
+				key: egui::Key::Escape,
+				physical_key: None,
+				pressed: true,
+				repeat: false,
+				modifiers: egui::Modifiers::NONE,
+			}],
+			..Default::default()
+		};
+		let _ = ctx.run_ui(input, |ui| windows(ui.ctx(), false));
+		assert_eq!(ctx.data(|d| d.get_temp::<bool>(about_id())), Some(false));
+		assert!(ctx
+			.data(|d| d.get_temp::<(settings::Defaults, String)>(options_id()))
+			.is_some());
+	}
+
 	/// Every page or picture a help page names is written beside it.
 	#[test]
 	fn help_pages_link_to_each_other_offline() {
